@@ -26,6 +26,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 ## 更新方法
 
+2026-09-28 手机灵动岛拖动与收起更新：`ChatService.kt::headerGestures/positionPanel/collapsePanel` 拥有标题手势、窗口位置及展开状态，收起保留胶囊、草稿和服务；系统边界适配及维护约束见 [聊天与蓝牙指导](references/chat-bluetooth.md)。Wi-Fi ADB 真机拖动/收起/草稿证据见 `docs/verification/Island_2026-09-28.md` 的同日追加小节。
+
 2026-09-28 手机灵动岛默认开启与连接外圈更新：偏好/服务生命周期、`ConnectionIslandDrawable.kt` 的虚线流动及成功实线淡出见 [聊天与蓝牙指导](references/chat-bluetooth.md)。实际已验证范围与待联测项见 `docs/verification/Island_2026-09-28.md`。
 
 2026-09-28 后续 UI 修复：Windows 展开聊天窗标题拖动见 [聊天与蓝牙指导](references/chat-bluetooth.md)；手机图片经系统照片选择器/旧系统图库选择见 [文件指导](references/files.md)。构建与手机图库入口已核对，电脑原生拖动及其余选图联测限制见 `docs/verification/Floating_Gallery_2026-09-28.md`；不以编译成功代替行为验收。
