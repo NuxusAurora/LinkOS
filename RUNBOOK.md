@@ -106,4 +106,19 @@ PLA-AL10 的附近设备权限在应用信息 → 其他权限 → 附近设备�
 
 ## 界面参考
 
+相关 UI 任务默认使用以下全局技能，触发规则见 `AGENTS.md`：
+
+- `C:/Users/jacky/.codex/skills/ios-hig-design/SKILL.md`：整体苹果风格设计。
+- `C:/Users/jacky/.codex/skills/widgetkit/SKILL.md`：小组件卡片、尺寸、刷新和交互状态。
+- `C:/Users/jacky/.codex/skills/activitykit/SKILL.md`：实时活动、进度、倒计时和灵动岛式呈现。
+
+2026-09-28 已使用 Codex skill-installer 安装。技能在用户全局目录，不随项目提交；下一轮对话可发现新技能。其他机器可用 Skills CLI 恢复：
+
+```powershell
+rtk npx skills add wondelai/skills --skill ios-hig-design -a codex -g -y
+rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activitykit -a codex -g -y
+```
+
+确认三个 `SKILL.md` 存在，并在新对话中确认技能可见。只采用适用设计原则，实现仍使用 Compose / Tauri；本轮没有修改界面。
+
 本机设计参考：`D:/Code/codex/codex-study/awesome-design-md/design-md/apple/DESIGN.md`，只借鉴中性色、蓝色操作和间距。Toast 使用 `D:/Code/codex/codex-study/awesome-design-md/.agents/skills/transitions-dev/22-toast.md`，保留减少动态效果支持。
