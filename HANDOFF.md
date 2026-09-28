@@ -2,6 +2,9 @@
 
 ## Completed
 
+- 2026-09-28：新增项目内 `linkos-feature-maintenance` skill（`.agents/skills/linkos-feature-maintenance/SKILL.md`），覆盖发现、绑定/安全会话、UI、开发工具和后续 V1 规划功能；`AGENTS.md` 要求每次功能变更同步维护指导，`RUNBOOK.md` 登记入口。本轮未修改业务实现；Sprint 2 已有未提交开发文件，不能视为完整交付或真机验收。
+- 本轮验证：skill 元数据结构、参考入口及核心源码/文档路径静态检查通过；静态场景审查覆盖发现更新、绑定协议变更和未授权后续功能。`git diff --cached --check` 通过。通用 `quick_validate.py` 因缺少 PyYAML 运行失败；未执行技能行为实验或业务构建，本轮不改变运行代码。
+
 - 2026-09-28：全局安装 `ios-hig-design`（wondelai/skills）、`widgetkit` 和 `activitykit`（dpearson2699/swift-ios-skills）到 `C:/Users/jacky/.codex/skills/`；三个 SKILL.md 已验证存在。`AGENTS.md` 已设为相关 UI 任务默认技能，恢复方法见 `RUNBOOK.md`。本轮仅安装与配置，没有重设计界面或改动 BLE 功能。
 
 - 2026-09-28：Sprint 1 在本机 Windows 11 / Intel Bluetooth 与 PLA-AL10 / Android 12（API 31）组合完成 BLE 真机验收。手机实际显示 My PC、我的电脑（12 UTF-8 字节）、Windows 11 和 RSSI（观测约 -41～-47 dBm）。仅证明 BLE 发现；Sprint 2–6 未实施。
@@ -14,9 +17,13 @@
 - Android 实际检查：`:core:test :app:assembleDebug :app:lintDebug` 再次成功；核心测试 9/9，lint 0 errors / 10 warnings。启动失败释放、停止失败回调隔离、旧错误隔离测试保留。最新 APK 已安装。
 - 验证记录：`docs/verification/Sprint_1_2026-09-28.md`；生成截图与脱敏诊断保存在忽略的 `artifacts/2026-09-28/`。
 
+## Uncommitted
+
+- 进入本轮前已存在 Sprint 2 的构建配置、Rust/Kotlin 绑定实现、配对协议、向量生成器和计划改动；保留在工作树，本轮文档提交不包含这些业务开发文件。AGENTS 中既有的 Sprint 2 授权及配对契约规则也保留为未提交改动。
+
 ## Next
 
-1. 当前授权仅 Sprint 1。后续可按 `docs/LinkOS_V1_Spec.md` 讨论 Sprint 2 的绑定与安全会话，需用户明确扩展范围后实施。
+1. 当前授权 Sprint 1–2（2026-09-28 已授权 Sprint 2，见 AGENTS 和 `docs/plans/Sprint_2.md`）。继续以磁盘源码确认 Sprint 2 实施进度，完成两端接入及验证；Sprint 3–6 仍需用户扩展授权。
 2. 扩展设备矩阵时重复 `RUNBOOK.md` 的真机验收；当前结果不代表全部 Android 厂商/版本或 Windows 蓝牙驱动。
 
 ## Needs investigation

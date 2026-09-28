@@ -1,0 +1,60 @@
+# 功能维护指导
+
+以下源码路径相对项目根目录。本文件记录更新约束；具体参数以协议及当前源码为准，构建命令及输出以 `RUNBOOK.md` 为准。
+
+## 发现
+
+入口：`protocol/discovery-v1.json`；Windows `windows/src-tauri/src/{protocol,bluetooth,main}.rs`；Android `android/core/src/main/kotlin/dev/linkos/core/{DiscoveryPacket,DiscoveryController}.kt`、`android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt`、`MainActivity.kt` 和 `discovery/DiscoveryViewModel.kt`。
+
+- 报文编解码保持纯函数；名称最多 12 UTF-8 字节，拒绝控制字符、截断和未知版本。随机 discovery_id 是进程内发现标识，不能转成永久身份。0xFFFF 仅开发测试，发布前需合法方案。
+- Windows 广播状态由 WinRT 回调决定；Start 返回不能替代 Started。修改启停时检查事件解绑、异常和退出释放。
+- Android Controller 拥有 30 秒窗口、10 秒过期、60 秒清除、重扫节流和旧回调隔离。报文不得延长截止时间或重置倒计时。Activity 管权限/前台生命周期，Scanner 只适配系统 API。
+- 列表按发现 ID 去重；停止后标记历史结果，RSSI 只表达信号，不推算距离。蓝牙关闭、权限拒绝/撤回和无适配器均保留明确恢复路径。
+
+更新后执行 RUNBOOK 的 `windows-check`、`android-check` 中相关检查；关键回归在 `android/core/src/test/kotlin/dev/linkos/core/DiscoveryTest.kt`，桌面呈现在 `windows/tests/presentation.test.mjs`。协议变化两端测试都执行。按 RUNBOOK 的 BLE 真机步骤复验名称、过期、停止、后台、旋转和异常恢复。已有证据 `docs/verification/Sprint_1_2026-09-28.md` 仅覆盖记录中的设备组合；新增硬件结果另记。
+
+## 绑定与安全会话
+
+先读 `docs/plans/Sprint_2.md`、`protocol/pairing-v1.json`。入口：Windows `windows/src-tauri/src/{session_protocol,identity,trust,session,main}.rs`；Android core `PairingProtocol.kt`、`PairingController.kt`；系统适配 `android/app/src/main/java/dev/linkos/app/pairing/{PhoneKey,TrustDatabase,PairingClient,PairingViewModel}.kt`；共享测试 `android/core/src/test/kotlin/dev/linkos/core/PairingProtocolTest.kt`。
+
+当前文件属于开发中状态。更新前检查 UI 是否接入、测试实际结果及生命周期调用；不得引用 Sprint 1 证据证明配对成功。
+
+- 协议拥有字段、签名转录、指纹和严格校验；固定公钥身份与证书校验均不可跳过。WSS / TLS 1.3 套件、地址格式和超时限制以契约为准。
+- Windows Identity 管 DPAPI 私钥和证书；TrustStore 管公开信任记录；SessionService 管 listener、短时一次性二维码、连接和撤销。Android Keystore 管私钥、Room 管公开电脑身份，Controller 组合可替换存储/身份/传输，UI 读取只读 StateFlow。
+- 二维码过期、重新生成、停止和消费后失效；令牌消费及持久化并发边界必须审查。令牌和认证消息不能进入日志或文档证据。
+- 重连验证已保存身份与新挑战；密钥丢失、损坏信任数据和写入失败须明确失败，不能静默重建身份或清空信任。存储 schema 改动明确迁移及失败行为，禁止破坏式重建已有信任。
+- 撤销立即关闭相关连接；离线本地删除提示另一端仍需移除。前台退出断开，取消后旧任务不得写回在线状态。限制连接数、消息大小、认证/空闲超时；业务授权保持空，不能顺带授权后续能力。
+
+检查 `scripts/generate-pairing-vectors.mjs` 后才决定是否重新生成向量：它生成随机公开测试材料并写契约，不是只读验证命令。变更契约时同步 Rust/Kotlin 向量测试。执行两端 check 并按 Sprint 2 验收检查错误指纹、TLS 1.2、过期/复用令牌、重放、未知设备、存储失败、重启恢复、撤销及退后台。完整交付还需真机扫码、重连和界面验证；缺少结果时保留开发中标记。
+
+## 界面
+
+入口：`windows/src/{main.ts,presentation.mjs,style.css}`、`android/app/src/main/java/dev/linkos/app/ui/DiscoveryScreen.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。
+
+修改卡片、层级、间距和交互时同时检查窄窗口、长中英文名称、字体缩放、加载/禁用/错误/空列表/历史结果。实时计时由业务 Controller/服务拥有；显示不能把发现包装成认证连接。新增绑定 UI 须显式调用前台生命周期清理，过期二维码清除，不把令牌作为文本显示。网页预览无原生 BLE 桥，不能冒充在线设备。
+
+执行呈现测试、TypeScript/Vite 或 Android 构建/lint；外观改变在实际 Tauri / Compose 中目视检查并记录。静态和编译检查不证明视觉质量。
+
+## 开发工具
+
+入口：`scripts/dev.ps1`、`scripts/repair-adb-interface.ps1`、`scripts/generate-pairing-vectors.mjs`、`windows/vite.config.ts`、两端构建配置/锁文件、`windows/app-icon.svg` 和 `windows/src-tauri/icons/`。
+
+- 构建脚本保留非零退出失败、便携工具链与代理无凭据约束；依赖更新检查双方工具版本兼容，锁文件随必要依赖变化更新。修改 Vite 监听规则保留 Rust 输出目录排除。
+- 图标源及必需 PNG/ICO 可提交；APK/EXE、缓存、诊断、截图放忽略的输出目录。向量不得包含生产私钥或真实令牌。
+- ADB 修复是独立工具：默认只读，Apply/Undo 的设备筛选、管理员及回退标记不可放宽。当前设备已修复；不能为了应用更新重跑修复或并发重启共享 ADB。
+
+按 RUNBOOK 执行受影响的脚本/构建，并记录退出结果；检查脚本失败路径和产物路径是否仍正确。环境改动与应用功能验收分别记录。
+
+## 后续功能
+
+下列全部为规划。先读 `docs/LinkOS_V1_Spec.md` 对应 Sprint；实施前确认用户已扩大授权。当前无已交付源码/运行入口，不创建假功能或声称已有验收。获授权后为实际模块补充独立指导、协议、两端入口、授权开关和证据，并登记技能索引。
+
+| 功能 | 更新必须保留的约束 | 后续验证重点 |
+| --- | --- | --- |
+| 文件（Sprint 3） | SAF 用户选取；可信设备另行授权；流式分块；大小/并发/内存限制；拒绝路径穿越；不覆盖、不执行；校验后原子完成、断连清理 | 100 MiB SHA-256 一致；吞吐/耗时/内存实测；取消、重名、断网、磁盘满、恶意路径 |
+| 文本剪贴板（Sprint 4） | 显式开关；可信设备授权；长度限制、去重和防循环；无历史持久化；Android 前台/分享路径遵守平台限制 | 双端文本互通、重复环路、关闭立即停止；后台读写按真机和版本记录 |
+| 远控（Sprint 5） | 电脑显式授权与活跃提示、紧急停止；认证后 SendInput；限速/键码限制；断连释放按键；遵守 UIPI | 相对移动/点击/文本输入；撤权和断连立即停止；卡键、限速、普通权限边界 |
+| 通知（Sprint 6） | 用户系统授权 NotificationListenerService；应用允许列表；默认不转发全部通知或 OTP；大小/频率/重复/撤销控制；Toast 转义；仅显示 | 允许/禁止应用、撤销、重复/超长/恶意文本；目标 Android 版本敏感通知过滤真机检查 |
+| mDNS / 后台连接 | 仅候选地址，继续验证已绑定身份；后台运行遵守 Android 用户授权和平台策略，不能从 BLE 获取信任 | 地址变化、伪造候选、AP 隔离、防火墙、后台取消和设备矩阵 |
+
+新业务与发现/会话保持边界：会话认证只是前提，每类业务独立授权、状态与系统适配器；撤销和断连必须触发对应资源清理。

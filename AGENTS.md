@@ -1,5 +1,16 @@
 # LinkOS
 
+## 项目功能更新技能（必读）
+
+- 本项目代理说明统一使用本文件 `AGENTS.md`，不另建 `agent.md`，避免规则分叉。
+- 新增、修改、修复或重构任何功能前，读取 `.agents/skills/linkos-feature-maintenance/SKILL.md`，再按其索引读取对应功能指导。
+- 所有功能都必须留下可供后续更新的 skill 指导，包括协议、状态机、系统适配、UI、持久化和开发工具；规划功能明确标记未实现。
+- 每次功能变更同步维护对应指导：源码入口、依赖边界、关键约束、更新步骤、验证方法、当前证据与限制。新增功能在技能索引登记；删除或迁移功能同步移除旧入口。
+- skill 是更新指导，不替代磁盘源码、协议契约、授权范围或验收证据。交付前检查指导覆盖本轮全部功能，并更新 `HANDOFF.md`、`RUNBOOK.md`。
+
+## 项目基线
+
+
 - 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权范围：Sprint 1。
 - 先读 `HANDOFF.md`、`RUNBOOK.md` 和 `docs/plans/Sprint_1.md`。
 - Android 原生 Kotlin / Compose；Windows Tauri 2 / Rust / TypeScript。

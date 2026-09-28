@@ -6,6 +6,8 @@ Sprint 1：Windows BLE 广播与 Android 限时前台扫描。2026-09-28 已通�
 
 ## 目录与入口
 
+功能更新前读取项目技能 `.agents/skills/linkos-feature-maintenance/SKILL.md`，其 `references/features.md` 覆盖所有现有功能和 V1 规划功能。根目录 `AGENTS.md` 是强制入口。新增或修改功能时同步更新对应指导的源码/资产路径、约束、运行与验证方法及证据状态；规划指导不授予后续 Sprint 实施权限。本轮仅文档和 skill 变更，无新增运行入口。
+
 | 路径 | 用途 |
 | --- | --- |
 | `docs/LinkOS_V1_Spec.md` | 审查后的完整 V1 规格 |
