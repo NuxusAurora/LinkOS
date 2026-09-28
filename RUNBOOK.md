@@ -2,7 +2,7 @@
 
 ## 当前范围
 
-Sprint 1–3：BLE 发现、扫码绑定、WSS 安全会话、可信记录、解绑及双向文件互传。Sprint 1/2 结果见各自验证文件；Sprint 3 自动检查与本机 USB/Wi-Fi 双向 100 MiB、两端系统选择器、手机深/浅主题证据见 `docs/verification/Sprint_3_2026-09-28.md`。新增聊天/后台悬浮/仅蓝牙授权范围见 `docs/plans/Chat_Bluetooth.md`；输入与通知镜像未授权。
+Sprint 1–3 基线已实现并完成记录中的本机验收。追加的聊天、后台胶囊、小球/拖入、最近文件/目录浏览、收件直接打开、可信自动接收及仅蓝牙已加入源码入口，最终回归和设备/视觉验收待用户后续联测。历史证据见各 Sprint 的 verification，新增范围/证据见 `docs/plans/Chat_Bluetooth.md` 和 `docs/verification/Chat_Bluetooth_2026-09-28.md`；输入与通知镜像未授权。
 
 ## 默认测试策略与后续联测
 
@@ -61,7 +61,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 
 图标按 Android 现有图形制作。重新生成：`rtk npm --prefix windows run tauri -- icon app-icon.svg --output ../artifacts/generated-icons`，再将其中的 `icon.ico` 与 `icon.png` 复制至 `windows/src-tauri/icons/`。Tauri 的 `gen/` 与编译缓存忽略，不提交。
 
-只预览网页：`rtk npm --prefix windows run dev`，地址 `http://127.0.0.1:1420`。普通浏览器没有原生桥，文件发送/目录选择及蓝牙按钮禁用并明确显示预览状态；不能用于证明广播或传输有效。关闭桌面客户端会释放 Publisher/连接及文件任务，不隐藏到托盘。
+只预览网页：`rtk npm --prefix windows run dev`，地址 `http://127.0.0.1:1420`。普通浏览器没有原生桥，不能证明广播、蓝牙、浮窗或传输。关闭桌面主窗口隐藏到托盘；托盘“退出 LinkOS”才释放广播、连接、后台文件任务和 RFCOMM。
 
 ## Android 开发环境
 
@@ -126,7 +126,7 @@ PLA-AL10 的附近设备权限在应用信息 → 其他权限 → 附近设备�
 
 1. 两设备连接可互访的局域网。Windows 启动 `windows/src-tauri/target/release/linkos.exe`，点击左侧“安全连接”，选择手机可访问的本机 IPv4，开启连接服务。只监听所选地址的 TCP 53317；不自动新增防火墙规则。
 2. 点击“生成绑定二维码”；手机打开“安全连接”→“扫码绑定”，按系统提示允许相机后扫描。二维码 120 秒有效、只能消费一次；重新生成立即使旧码失效。
-3. 两端都显示安全会话已连接才算成功。蓝牙发现与 Wi-Fi 连接独立；手机退后台会断开，返回后在已绑定电脑卡片点击“连接”。
+3. 两端都显示安全会话已连接才算成功。蓝牙发现与连接独立；手机默认退后台断开，启用聊天页“后台灵动胶囊”后由前台服务保留，返回后可在已绑定电脑卡片重连。
 4. 地址变化时，电脑停止并在新 IPv4 开启服务；手机“更新地址”输入 `wss://新IPv4:53317/linkos` 后连接。仍核对原电脑公钥，不因地址变化自动接受新身份。
 5. 双端提供解除绑定。在线手机解绑会请求电脑同时撤销；离线仅移除本机并提示在电脑移除。电脑解绑使该手机全部旧会话失效。二维码或连接失败时检查有效期、两端时间、所选网卡、AP 隔离、防火墙和 VPN；不得关闭证书验证来排障。
 
@@ -185,9 +185,9 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 ## Sprint 3 使用与入口
 
 1. 用 Sprint 2 步骤建立安全连接。默认进入“文件互传”；手机底部可切换“文件 / 连接 / 发现”。在线状态来自认证会话，BLE 信号不授予文件权限。
-2. 手机→电脑：点已连接电脑的“选择文件发送”，在系统文件选择器选取图片、视频、PDF、ZIP 或其他文件；电脑弹窗明确“接收”后开始。可在电脑对某已绑定手机显式开启“自动接收此手机”，默认关闭，可撤回且重连保留。
-3. 电脑→手机：在文件页选择已连接手机，再点“选择文件发送”，用原生文件选择器选文件；手机底部请求点“接收”后开始。手机每次接收均确认。
-4. 顶部黑色进度胶囊显示真实字节、百分比与耗时，可展开/收起及取消；对端完成长度/SHA-256 校验与保存后才显示完成。传输期间保持手机 LinkOS 在前台；进入系统文件选择器短暂保留连接，普通后台断开。
+2. 手机→电脑：点已连接电脑的“选择文件发送”，在系统选择器选图片、视频、PDF、ZIP 或其他文件；可信设备默认自动接收，电脑关闭对应手机“自动接收此手机”后显示确认弹窗，偏好重连保留。
+3. 电脑→手机：文件页选择已连接手机，再用原生选择器选文件；手机默认自动接收，聊天页关闭“可信设备自动接收”后显示底部确认请求。
+4. 顶部进度胶囊显示真实字节、百分比与耗时，可展开/收起及取消；对端完成长度/SHA-256 校验与保存后才显示完成。后台传输须启用前台服务，平台/OEM 限制与实际效果待本轮联测。
 5. Windows 默认 Documents/LinkOS/Received，可点“更改”选择目录；Android 存 Download/LinkOS/Received。重名另存，不覆盖、不自动打开/执行。2 GiB 上限、64 KiB 分块、每连接一个任务、Windows 同时最多两个。取消/断连需重新选文件发送。
 
 | 功能 | 源码与所有者 |
@@ -225,3 +225,47 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 界面夹具：启动 Vite 后打开 `http://127.0.0.1:1420/tests/transfer-preview.html`，用“测试状态”切换与操作。仅提供固定数据，正式 index 不导入，生产 dist 不包含夹具。任何夹具状态不能作为在线/互通证据。
 
 限制：Android OkHttp 在回调前组帧，应用帧限制不能保证恶意已信任电脑的巨帧内存上限；Windows 强杀/掉电可能留下 .partial，当前不自动扫描删除用户目录。普通取消/断连的清理已自动测试，真实删除失败/满盘与掉电仍待验证。
+
+## 聊天、后台胶囊、小球与仅蓝牙
+
+本轮代码入口已实现，最终自动测试、手机安装与双端/视觉验收待用户后续联测。先实现、稍后集中测试是本轮最新安排。手机暂不可用时仅执行构建/静态检查：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-compile
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build
+```
+
+windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build 编译 core 测试源码、Debug APK 与 lint，均不执行测试。windows-build 输出正式 EXE，构建前从托盘真正退出此前客户端。后续开始联测时运行 windows-check/android-check，并按下表核对实际设备；不用历史结果代替本轮回归。
+
+使用步骤：
+
+1. Wi-Fi 沿用安全连接页。仅蓝牙则先在两端系统蓝牙设置配对，电脑停止现有服务后点“仅蓝牙”；显示 bt:// 地址后，首次在手机扫码绑定，已有绑定在手机“聊天”→“仅蓝牙”选择对应系统已配对电脑。始终校验原公钥，无需 Wi-Fi；两个服务模式互斥，停止后切换。
+2. 两端聊天页发送文本，点“复制”手动复制消息/验证码；＋可选图片/文件。聊天仅内存保存每设备最近 200 条，进程退出丢弃，没有离线队列；“已送达”仅表示对端收到，30 秒无确认/断连显示未送达。
+3. 手机聊天页启用“后台灵动胶囊”，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；离开/关闭主界面后，前台服务维持会话。上方胶囊点击展开可输入、发送、复制或打开文件选择器。隐藏只收起入口，通知可恢复；通知“停止连接”真正停服务并清理。强行停止/OEM 杀进程不保证继续收发。
+4. 电脑默认显示可拖动小球，点击展开聊天，选择接收手机；拖入最多 20 个文件会依次发送到拖入时选定的在线设备，失败/断连停止剩余。×隐藏，小球隐藏至本进程退出；托盘可恢复小球/主窗。关闭主窗保留连接，托盘“退出 LinkOS”真正结束。
+5. 电脑＋上方显示 Desktop/Documents/Downloads 已检索范围内最新修改的 5 文件；最多 20000 项、深度 6，并标明检索边界。下方根目录、路径输入、上一级、文件夹列表及当前目录名称筛选可选文件，另有系统选择器。只浏览元数据，点击文件或拖入才读取/发送。
+6. 可信设备默认自动接收，电脑可逐设备关闭、手机聊天页可全局关闭，关闭后恢复原接收确认。免逐文件确认不免身份、撤销和 SHA-256 检查；已存空 Windows 权限按用户最新要求解释为自动，旧客户端不认识 files_require_confirmation，新数据请用本轮版本。
+7. 手机“互传”与“聊天”中的“收到的文件”列出本应用最近 50 个已保存收件，点击即用合适查看应用打开，临时只读权限，无需文件管理器定位；缺少查看应用会提示。不会自动打开/执行。
+
+| 功能 | 入口/状态所有者 |
+| --- | --- |
+| 聊天协议与共享向量 | protocol/chat-v1.json；Rust chat.rs、Kotlin core ChatController.kt |
+| 通用分派与应用生命周期 | SessionRouter/SessionExtension；LinkApplication.kt/LinkRuntime、PairingViewModel.kt、MainActivity.kt |
+| 手机后台/悬浮/复制 | app/chat/ChatService.kt；Manifest connectedDevice 服务及权限 |
+| 电脑小球、托盘与手动复制 | src-tauri/src/floating.rs；floating.html、src/floating.ts/.css、src/chat.ts/.css |
+| 最近文件/可视路径/拖入发送 | src-tauri/src/local_files.rs/main.rs；transfer.rs send_pending 与任务终态 |
+| 可信接收及收件打开 | trust.rs；LinkRuntime 偏好、AndroidFileAccess.received、TransferScreen/ChatScreen、MainActivity ACTION_VIEW |
+| 真正仅蓝牙数据通道 | protocol/bluetooth-session-v1.json；rfcomm.rs/session.rs；PairingClient/BluetoothClient.kt；core BluetoothStreams.kt |
+| 更新与验收记录 | .agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md；docs/verification/Chat_Bluetooth_2026-09-28.md |
+
+待用户后续联测：
+
+| 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
+| --- | --- | --- | --- | --- | --- |
+| 最终自动回归 | 当前源码、工具链、可用手机 | windows-check、android-check；设备脚本仅按需要运行 | 自动检查通过，失败修复后复查 | 连接手机并安排联测 | 待用户后续联测 |
+| 聊天/验证码/附件 | 两端新构建、安全连接、测试文本/图片/文件 | 双向消息/复制、＋选附件、超长/断连/ACK 失败 | 内容一致、真实送达状态，失败不丢草稿，附件哈希一致 | 手机输入与选择器 | 待用户后续联测 |
+| 后台胶囊 | 手机悬浮/附近设备/通知权限 | 启用→退主界面→展开输入复制/选文件→隐藏/恢复→停止；拒绝/撤回权限、旋转/IME/主题 | 后台实际双向收发，隐藏不占界面；停止断连清理、可恢复错误 | 允许必要权限、前后台切换 | 待用户后续联测 |
+| 小球/托盘/近期文件 | Windows 新 EXE、在线手机、可发送夹具 | 拖动/点击/隐藏恢复/关主窗；拖 1/多文件；＋近期排序与路径浏览；真正退出 | 发送至明确目标、逐件完成、失败停止、最新 5 项正确，DPI 不裁切，Exit 释放资源 | 手机接收与核对 | 待用户后续联测 |
+| 可信自动接收/文件打开 | 已绑定设备、测试图片/PDF/无查看器类型 | 默认双向免确认、关闭后确认、重启保留；收到列表点开；重名/取消/撤销 | 未知设备拒绝、校验不绕过、直接打开或明确提示、无未完成发布 | 手机点开/权限/解绑 | 待用户后续联测 |
+| 仅蓝牙 | 系统已配对、支持 Classic RFCOMM、两端新构建 | 关闭两端 Wi-Fi；电脑仅蓝牙→手机选择电脑/首次 QR；双向文本/图片/文件，错误身份、关蓝牙、撤销、停止 | endpoint bt://，无 IP 依赖，真实双向一致，异常清理/无明文降级 | 系统配对、Wi-Fi/蓝牙切换 | 待用户后续联测 |

@@ -1,7 +1,7 @@
 # Project LinkOS · V1 开发规格
 
 审查日期：2026-09-28。目标：Android 手机与 Windows 电脑在本地网络协作，无账号、无云依赖。
-2026-09-28 用户授权实施 Sprint 1–3，并明确 Sprint 3 扩展为 Android ↔ Windows 双向文件互传、参考 iPhone / Mac 的动态界面。Sprint 4–6 是未授权规划。各项实际验收以 docs/verification 和 HANDOFF 为准；本轮真机测试按用户要求稍后进行。
+2026-09-28 用户授权 Sprint 1–3 双向文件，并追加聊天、手机后台胶囊、电脑小球/拖入、最近 5 文件/目录浏览、手机收件打开、可信自动接收与仅蓝牙。其余 Sprint 4–6 是未授权规划。各项实际验收以 docs/verification 和 HANDOFF 为准；本轮按用户要求先实现，稍后联测。
 
 ## 1. 审查结论
 
@@ -24,7 +24,7 @@
 
 - Android 最低 API 31（Android 12），目标/编译 API 36（Android 16）；不使用 API 36.1 专属 API。
 - Windows 10 22H2 / 11；标准桌面权限、WebView2、支持 BLE 广播的适配器与驱动。
-- BLE 只发现；WiFi/LAN 承载后续业务。V1 不建立 WiFi Direct 热点。
+- BLE 只发现；WiFi/LAN 或 Classic RFCOMM 固定身份 TLS 承载业务。仅蓝牙模式不需要 IP/Wi-Fi，V1 不建立 WiFi Direct 热点。
 - Android：Kotlin、Compose、Coroutines；Room 随 Sprint 2 的信任持久化引入。
 - Windows：Tauri 2、Rust；界面使用 TypeScript + Vite。
 - `android/` 与 `windows/` 独立构建；`protocol/` 保存共享契约与测试向量。
@@ -47,13 +47,23 @@ Android Room 保存 device_id、device_name、public_key、last_seen；私钥放
 
 验收涵盖重启识别、过期/复用二维码、错误指纹、重放、未知设备拒绝、撤销后现存连接失效。
 
-### Sprint 3 · 双向文件互传（已实现，真机验收待进行）
+### Sprint 3 · 双向文件互传（历史本机验收通过，扩展待联测）
 
-Android Storage Access Framework / Windows 原生文件选择器选择用户文件；图片、视频、PDF、ZIP、普通文件统一走双向流式分块传输。接收方确认后才开始写入；Windows 可明确开启某可信设备的自动接收，默认关闭。Windows 目录为用户 Documents/LinkOS/Received，可配置；Android 使用 MediaStore 的 Download/LinkOS/Received，逐次确认，不自动执行文件。顶部进度胶囊可展开/收起，显示真实字节、进度与耗时，完成后收起；保留 Compose / Tauri 技术栈。
+Android Storage Access Framework / Windows 原生文件选择器选择用户文件；图片、视频、PDF、ZIP、普通文件统一走双向流式分块传输。按用户追加授权，认证可信设备默认自动接收，可关闭恢复逐文件确认，身份与 SHA-256 检查保持。Windows 目录为用户 Documents/LinkOS/Received，可配置；Android 使用 MediaStore 的 Download/LinkOS/Received，用户可在本应用列表直接点开，不自动执行文件。顶部进度胶囊可展开/收起，显示真实字节、进度与耗时，完成后收起；保留 Compose / Tauri 技术栈。
 
 契约为 `protocol/transfer-v1.json`：包含 id、名称、长度、SHA-256、分块偏移、确认、取消和错误。2 GiB 上限、64 KiB 二进制分块、逐块 ACK；每连接一个任务，Windows 最多两个任务；决定超时 120 秒、块超时 30 秒。不做断点续传。拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后发布，取消/断连清理。Android OkHttp 在应用回调前组帧，不能把合法分块的缓冲限制当成恶意服务端的严格内存上限。
 
 验收：100 MiB 视频哈希一致；显示耗时、平均吞吐和内存峰值，不预先承诺网速；取消、重名、断网、磁盘满、恶意路径测试。
+
+### 用户追加 · 聊天与轻量后台入口（源码已实现，待联测）
+
+双向文本聊天，手动复制消息/验证码，＋图片/文件。手机通过用户前台启动的 connectedDevice 服务与悬浮权限保持连接，灵动岛式胶囊可展开输入/收发/复制、隐藏并从通知恢复；强行停止或 OEM 杀进程不保证继续。电脑用可隐藏/拖动小球，关闭主窗口驻留托盘，点开聊天、拖入文件按明确在线目标依次发送；真正退出在托盘。
+
+电脑＋面板上方为 Desktop/Documents/Downloads 已检索范围内最近修改 5 个文件（20000 项/深度 6），下方传统路径/目录浏览；本地点击/拖入才读取并发送。手机列出本应用最近 50 个已保存收件，用户点击后用合适查看器直接打开，缺少应用明确提示。
+
+仅蓝牙契约 bluetooth-session-v1：系统配对的 Classic RFCOMM，TLS 1.3/AES-256 与固定 SPKI，再复用原签名认证/撤销、chat-v1、transfer-v1；帧直接走 RFC6455，不进行 HTTP Upgrade、不建 IP listener。蓝牙选择/地址只提供候选，不产生信任或免密码学验证。聊天内存历史每设备 200 条，2048 字节文本、20 条/秒、ACK 30 秒；不自动读取短信/剪贴板、不保存历史、不离线排队。
+
+入口、约束与待测试清单见 `docs/plans/Chat_Bluetooth.md`、RUNBOOK 和对应维护指导；本轮实现不构成设备验收通过。
 
 ### Sprint 4 · 文本剪贴板（待实施）
 

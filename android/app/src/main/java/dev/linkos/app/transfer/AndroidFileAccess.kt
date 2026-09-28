@@ -7,10 +7,21 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import dev.linkos.core.*
 import java.io.FileOutputStream
+import android.webkit.MimeTypeMap
+
+data class ReceivedFile(val uri:Uri,val name:String,val mime:String,val size:Long)
 
 class AndroidFileAccess(private val context:Context,private val folder:String="Download/LinkOS/Received/"):ReceiveDestination {
     private val resolver=context.contentResolver
     private var initialized=false
+    fun received():List<ReceivedFile> {
+        val rows=mutableListOf<ReceivedFile>();val collection=MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        resolver.query(collection,arrayOf(MediaStore.Downloads._ID,MediaStore.Downloads.DISPLAY_NAME,MediaStore.Downloads.MIME_TYPE,MediaStore.Downloads.SIZE),
+            "${MediaStore.Downloads.IS_PENDING}=0 AND ${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.OWNER_PACKAGE_NAME}=?",arrayOf(folder,context.packageName),"${MediaStore.Downloads.DATE_ADDED} DESC")?.use {c->
+            while(c.moveToNext() && rows.size<50) {val name=c.getString(1);val mime=c.getString(2).takeUnless {it=="application/octet-stream"}?:mimeFor(name);rows+=ReceivedFile(android.content.ContentUris.withAppendedId(collection,c.getLong(0)),name,mime,c.getLong(3))}
+        };return rows
+    }
+    private fun mimeFor(name:String)=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase())?:"application/octet-stream"
     fun selected(uri:Uri):SelectedFile {
         val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {c->if(c.moveToFirst()) c.getString(0) else null}?:error("无法读取文件名称")
         return object:SelectedFile {override val name=name;override fun open()=resolver.openInputStream(uri)?:error("无法读取所选文件")}
@@ -26,7 +37,7 @@ class AndroidFileAccess(private val context:Context,private val folder:String="D
     @Synchronized override fun create(name:String):PendingFile {
         cleanAbandoned()
         require(TransferProtocol.validName(name))
-        val values=ContentValues().apply {put(MediaStore.Downloads.DISPLAY_NAME,name);put(MediaStore.Downloads.MIME_TYPE,"application/octet-stream");put(MediaStore.Downloads.RELATIVE_PATH,folder);put(MediaStore.Downloads.IS_PENDING,1)}
+        val values=ContentValues().apply {put(MediaStore.Downloads.DISPLAY_NAME,name);put(MediaStore.Downloads.MIME_TYPE,mimeFor(name));put(MediaStore.Downloads.RELATIVE_PATH,folder);put(MediaStore.Downloads.IS_PENDING,1)}
         val uri=resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:error("无法创建收件文件，请检查存储空间")
         try {
             val descriptor=resolver.openFileDescriptor(uri,"w")?:error("无法打开收件文件")

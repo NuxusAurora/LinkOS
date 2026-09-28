@@ -25,6 +25,16 @@ class TransferControllerTest {
         override fun sendBinary(bytes:ByteArray) {largestFrame=maxOf(largestFrame,bytes.size);check(outgoing.trySend(SessionFrame.Binary(bytes)).isSuccess)}
         override fun close() {outgoing.close()}
     }
+    @Test fun trustedAutoReceiveCompletesWithoutUiAcceptance()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val sink=Sink();val sender=TransferController(Sink(),scope);val receiver=TransferController(sink,scope,autoReceive={true});val a=Connection();val b=Connection()
+        try {
+            sender.connected(PairingTarget("PC","a".repeat(64),""),a);receiver.connected(PairingTarget("Phone","b".repeat(64),""),b)
+            scope.launch {for(frame in a.outgoing)receiver.frame(frame)};scope.launch {for(frame in b.outgoing)sender.frame(frame)}
+            val bytes=ByteArray(100000){(it%251).toByte()}
+            sender.send(object:SelectedFile {override val name="自动接收.txt";override fun open()=ByteArrayInputStream(bytes)})
+            withTimeout(5000){sender.state.first {it.phase=="completed"}};assertArrayEquals(bytes,sink.committed)
+        }finally {sender.disconnected(a);receiver.disconnected(b);scope.cancel()}
+    }
     @Test fun chunksRequireAcceptanceAndBothDirectionsCompleteWithMatchingContent()= runBlocking {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val leftSink=Sink();val rightSink=Sink();val left=TransferController(leftSink,scope);val right=TransferController(rightSink,scope);val a=Connection();val b=Connection()
         try {

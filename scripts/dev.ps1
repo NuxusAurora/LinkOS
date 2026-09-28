@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('windows-check','windows-dev','windows-build','android-check','android-test-build','device-host','transfer-host')]
+    [ValidateSet('windows-check','windows-compile','windows-dev','windows-build','android-check','android-build','android-test-build','device-host','transfer-host')]
     [string]$Task = 'windows-check'
 )
 $ErrorActionPreference = 'Stop'
@@ -23,16 +23,18 @@ try {
             } finally { Pop-Location }
         }
         'windows-dev' { Push-Location windows; try { & npm.cmd run tauri -- dev; Check-Exit } finally { Pop-Location } }
+        'windows-compile' { Push-Location windows; try { & npm.cmd run build; Check-Exit; & cargo check --tests --manifest-path src-tauri/Cargo.toml; Check-Exit } finally { Pop-Location } }
         'windows-build' { Push-Location windows; try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location } }
         'device-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_bridge_host -- --ignored --nocapture; Check-Exit }
         'transfer-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_transfer_host -- --ignored --nocapture; Check-Exit }
-        { $_ -in @('android-check','android-test-build') } {
+        { $_ -in @('android-check','android-build','android-test-build') } {
             if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
             $jdk = Get-ChildItem (Join-Path $repo '.tools\java') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
             $env:GRADLE_USER_HOME = Join-Path $repo '.tools\gradle-home'
             $gradleArgs = @(':core:test', ':app:assembleDebug', ':app:lintDebug', '--console=plain')
             if ($Task -eq 'android-test-build') { $gradleArgs = @(':app:assembleDebug', ':app:assembleDebugAndroidTest', '--console=plain') }
+            if ($Task -eq 'android-build') { $gradleArgs = @(':core:testClasses', ':app:assembleDebug', ':app:lintDebug', '--console=plain') }
             # Gradle/Java do not automatically use the shell's HTTP proxy variables.
             $proxyAddress = if ($env:HTTPS_PROXY) { $env:HTTPS_PROXY } else { $env:HTTP_PROXY }
             if ($proxyAddress) {

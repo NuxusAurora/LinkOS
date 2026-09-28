@@ -4,6 +4,8 @@ import "./style.css";
 import "./transfer.css";
 import { mountPairing } from "./pairing";
 import { mountTransfers } from "./transfer";
+import { mountChat } from "./chat";
+import "./chat.css";
 
 type Snapshot = { phase: string; detail: string; name: string; windowsVersion: number; discoveryId: string };
 const root = document.querySelector<HTMLDivElement>("#app")!;
@@ -11,7 +13,7 @@ root.innerHTML = `
   <aside class="sidebar">
     <a class="wordmark" href="#main" aria-label="LinkOS 我的设备空间"><span class="logo" aria-hidden="true">L</span>LinkOS</a>
     <p class="sidebar-label">我的设备空间</p>
-    <nav class="app-nav" aria-label="功能"><button data-view="files" class="nav-current">文件互传</button><button data-view="pairing">安全连接</button><button data-view="discovery-page">附近发现</button></nav>
+    <nav class="app-nav" aria-label="功能"><button data-view="files" class="nav-current">文件互传</button><button data-view="chat">设备聊天</button><button data-view="pairing">安全连接</button><button data-view="discovery-page">附近发现</button></nav>
     <div class="sidebar-bottom"><span class="local-dot"></span>本地优先<br><small>你的设备，你的连接。</small><p>开发预览 · Sprint 3</p></div>
   </aside>
   <main id="main">
@@ -36,7 +38,7 @@ root.innerHTML = `
       <div id="status-detail" class="status-detail" role="status" aria-live="polite">正在读取客户端状态…</div>
     </section>
     <section class="instructions" aria-labelledby="next-heading"><h2 id="next-heading">在手机上继续</h2><ol><li><span>1</span><div>打开 LinkOS<small>Android 12 或更新版本</small></div></li><li><span>2</span><div>允许附近设备权限<small>并保持蓝牙开启</small></div></li><li><span>3</span><div>查看设备列表<small>名称、系统与信号强度</small></div></li></ol></section>
-    </div><section id="pairing" class="pairing" aria-label="绑定与安全连接" hidden></section>
+    </div><section id="pairing" class="pairing" aria-label="绑定与安全连接" hidden></section><section id="chat" aria-label="设备聊天" hidden></section>
     <footer><span>文件在你的设备间直接传输。</span><span>本地连接 · Sprint 3</span></footer>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
@@ -102,8 +104,9 @@ if (desktop) {
 validate();
 mountPairing(el("#pairing"), toast, () => input.value);
 function navigate(view:string) {
-  for(const id of ["files","pairing","discovery-page"]) el(`#${id}`).hidden=id!==view;
+  for(const id of ["files","chat","pairing","discovery-page"]) el(`#${id}`).hidden=id!==view;
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{b.classList.toggle("nav-current",b.dataset.view===view);b.setAttribute("aria-current",b.dataset.view===view?"page":"false");});
 }
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view!)));
 mountTransfers(el("#files"),toast,()=>navigate("pairing"));
+mountChat(el("#chat"),toast);

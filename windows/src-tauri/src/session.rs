@@ -24,6 +24,7 @@ struct Shared {
     sessions: BTreeMap<String, String>,
     fault: Option<String>,
     files: Arc<crate::transfer::Hub>,
+    chat: Arc<crate::chat::Hub>,
 }
 impl Shared {
     fn authorize(&mut self, auth: &Auth, id: String, at: Instant) -> Result<(), String> {
@@ -41,6 +42,7 @@ impl Shared {
     }
     fn revoke(&mut self, id: &str) -> Result<(), String> {
         self.files.close_device(id);
+        self.chat.revoke(id);
         self.ticket = None;
         self.sessions.retain(|_, device| device != id);
         let result = self.trust.remove(id);
@@ -59,6 +61,7 @@ pub struct Snapshot {
 pub struct QrDisplay { svg: String, expires: u64 }
 pub struct SessionService {
     pub files: Arc<crate::transfer::Hub>,
+    pub chat: Arc<crate::chat::Hub>,
     dir: PathBuf,
     shared: Option<Arc<Mutex<Shared>>>,
     identity: String,
@@ -66,6 +69,7 @@ pub struct SessionService {
     cancel: Option<watch::Sender<bool>>,
     changes: watch::Sender<u64>,
     task: Option<JoinHandle<()>>,
+    bluetooth:Option<crate::rfcomm::Listener>,
     error: Option<String>,
 }
 impl SessionService {
@@ -74,12 +78,12 @@ impl SessionService {
         let received=dir.join("Received");Self::with_received_dir(dir,received)
     }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
-        Self { files:crate::transfer::Hub::new(dir.clone(),received),dir, shared: None, identity: String::new(), endpoint: String::new(), cancel: None, changes: watch::channel(0).0, task: None, error: None }
+        Self { files:crate::transfer::Hub::new(dir.clone(),received),chat:Arc::new(crate::chat::Hub::default()),dir, shared: None, identity: String::new(), endpoint: String::new(), cancel: None, changes: watch::channel(0).0, task: None,bluetooth:None, error: None }
     }
     pub fn snapshot(&self) -> Snapshot {
         let mut devices = vec![]; let mut qr_expires = None;
         let running = self.task.as_ref().is_some_and(|t| !t.is_finished());
-        let mut detail = self.error.clone().unwrap_or_else(|| if running { "局域网服务已开启；等待扫码或可信设备连接".into() } else { "局域网服务已停止".into() });
+        let mut detail = self.error.clone().unwrap_or_else(|| if running { if self.endpoint.starts_with("bt://"){"仅蓝牙服务已开启；等待手机连接".into()}else{"局域网服务已开启；等待扫码或可信设备连接".into()} } else { "连接服务已停止".into() });
         if let Some(shared) = &self.shared { if let Ok(s) = shared.lock() {
             devices = s.trust.list().into_iter().map(|device| DeviceSnapshot { connected: running && s.sessions.values().any(|id| *id == device.device_id), device }).collect();
             qr_expires = s.ticket.as_ref().filter(|t| Instant::now() < t.deadline && now() < t.qr.expires).map(|t| t.qr.expires);
@@ -95,12 +99,21 @@ impl SessionService {
         let identity = Identity::load(&self.dir, vec![ip.clone()])?;
         let trust = TrustStore::open(self.dir.join("trusted_devices.json"))?;
         let listener = TcpListener::bind((parsed, 53317)).await.map_err(|_| "无法监听端口 53317，请检查占用")?;
-        let shared = Arc::new(Mutex::new(Shared { trust, ticket: None, sessions: BTreeMap::new(), fault: None,files:self.files.clone() }));
+        let shared = Arc::new(Mutex::new(Shared { trust, ticket: None, sessions: BTreeMap::new(), fault: None,files:self.files.clone(),chat:self.chat.clone() }));
         let (cancel, receiver) = watch::channel(false);
         self.identity = identity.id.clone(); self.endpoint = format!("wss://{ip}:53317/linkos"); self.error = None;
         self.task = Some(tokio::spawn(serve(listener, TlsAcceptor::from(identity.config), identity.id, shared.clone(), receiver, self.changes.clone())));
         self.shared = Some(shared); self.cancel = Some(cancel);
         Ok(self.snapshot())
+    }
+    pub async fn start_bluetooth(&mut self)->Result<Snapshot,String>{
+        self.files.load()?;if self.task.is_some(){return Err("请先停止已有服务".into())}
+        let identity=Identity::load(&self.dir,vec!["127.0.0.1".into()])?;let trust=TrustStore::open(self.dir.join("trusted_devices.json"))?;
+        let (listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
+        let shared=Arc::new(Mutex::new(Shared{trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone()}));
+        let(cancel,stop)=watch::channel(false);self.identity=identity.id.clone();self.endpoint=endpoint;self.error=None;
+        self.task=Some(tokio::spawn(serve_bluetooth(receiver,TlsAcceptor::from(identity.config),identity.id,shared.clone(),stop,self.changes.clone())));
+        self.shared=Some(shared);self.cancel=Some(cancel);self.bluetooth=Some(listener);Ok(self.snapshot())
     }
     pub fn qr(&mut self, name: String) -> Result<QrDisplay, String> {
         if !protocol::valid_name(&name) { return Err("设备名称需为 1–64 UTF-8 字节且不含控制字符".into()); }
@@ -126,6 +139,7 @@ impl SessionService {
         s.trust.auto_receive(&id,enabled)?;s.files.auto_receive(&id,enabled);drop(s);Ok(self.snapshot())
     }
     pub async fn stop(&mut self) -> Snapshot {
+        self.bluetooth.take();
         if let Some(cancel) = self.cancel.take() { let _ = cancel.send(true); }
         if let Some(task) = self.task.take() { let _ = task.await; }
         if let Some(shared) = &self.shared { if let Ok(mut s) = shared.lock() { s.ticket = None; s.sessions.clear(); } }
@@ -159,16 +173,40 @@ struct Active { shared: Arc<Mutex<Shared>>, session_id: String }
 impl Drop for Active { fn drop(&mut self) { if let Ok(mut s) = self.shared.lock() { s.sessions.remove(&self.session_id); } } }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
-    let mut changed = changes.subscribe();
-    let (mut ws, id, session_id) = timeout(Duration::from_secs(15), async {
+    let ws=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
-        let mut ws = accept_hdr_async_with_config(stream, |req: &Request, response: Response| -> Result<Response, ErrorResponse> {
+        let ws = accept_hdr_async_with_config(stream, |req: &Request, response: Response| -> Result<Response, ErrorResponse> {
             if req.uri().path_and_query().map(|p| p.as_str()) != Some("/linkos") || req.headers().contains_key("origin") {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(Some("Forbidden".into())).unwrap());
             }
             Ok(response)
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
+        Ok::<_,String>(ws)
+    }).await.map_err(|_|"握手超时")??;
+    authenticated(ws,server_id,shared,changes).await
+}
+async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Networking::Sockets::StreamSocket>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
+    let mut tasks=JoinSet::new();let slots=Arc::new(Semaphore::new(16));
+    loop{tokio::select!{biased;
+        _=cancel.changed()=>break,
+        Some(_)=tasks.join_next(),if !tasks.is_empty()=>{},
+        socket=receiver.recv()=>{let Some(socket)=socket else{break};let Ok(slot)=slots.clone().try_acquire_owned() else{let _=socket.Close();continue};
+            let tls=tls.clone();let server=server_id.clone();let shared=shared.clone();let changes=changes.clone();
+            tasks.spawn(async move{let _slot=slot;let run=async{
+                let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
+                let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
+                let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
+                let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
+                authenticated(ws,server,shared,changes).await
+            };let _=run.await;});
+            tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
+        }
+    }}tasks.abort_all();while tasks.join_next().await.is_some(){}if let Ok(mut s)=shared.lock(){s.sessions.clear();s.ticket=None;}
+}
+async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>)->Result<(),String>{
+    let mut changed=changes.subscribe();
+    let (id,session_id)=timeout(Duration::from_secs(15),async{
         let challenge = protocol::random()?;
         ws.send(Message::Text(serde_json::json!({"v":1,"type":"challenge","server_id":server_id,"challenge":challenge}).to_string().into())).await.map_err(|_| "连接中断")?;
         let text = match ws.next().await { Some(Ok(Message::Text(t))) => t, _ => return Err("缺少认证消息".into()) };
@@ -184,13 +222,15 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
             }
             s.sessions.insert(session_id.clone(), id.clone());
         }
-        Ok::<_, String>((ws, id, session_id))
+        Ok::<_, String>((id, session_id))
     }).await.map_err(|_| "认证超时")??;
     let _active = Active { shared: shared.clone(), session_id: session_id.clone() };
-    ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
     let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
-    let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.permissions(&id).contains(&"files_auto_receive".into()))};
+    let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.receives_automatically(&id))};
     let (_files_guard,mut output)=files.attach(session_id.clone(),id.clone(),name,auto_receive);
+    let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
+    let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
+    ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
     loop {
         {
             let s = shared.lock().map_err(|_| "状态不可用")?;
@@ -199,6 +239,10 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
         tokio::select! {
             biased;
             _ = changed.changed() => {},
+            Some(message)=chat_output.recv()=> {
+                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
+                ws.send(message).await.map_err(|_|"聊天连接已断开")?;
+            },
             Some(message)=output.recv()=> {
                 {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
                 ws.send(message).await.map_err(|_|"文件连接已断开")?;
@@ -217,6 +261,7 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
                 },
                 Ok(Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))))=> {
                     {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
+                    if let Message::Text(text)=&message {if crate::chat::handles(text) {chat.route(&session_id,text)?;continue;}}
                     files.route(&session_id,message)?;
                 },
                 _ => break,

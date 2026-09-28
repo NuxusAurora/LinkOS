@@ -1,0 +1,38 @@
+package dev.linkos.app
+
+import android.app.Application
+import android.content.Intent
+import androidx.room.Room
+import dev.linkos.app.pairing.*
+import dev.linkos.app.transfer.AndroidFileAccess
+import dev.linkos.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+class LinkApplication:Application() {
+    lateinit var runtime:LinkRuntime;private set
+    override fun onCreate(){super.onCreate();runtime=LinkRuntime(this)}
+}
+class LinkRuntime(val app:Application) {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).build()
+    private val preferences=app.getSharedPreferences("linkos-chat",0)
+    val fileAccess=AndroidFileAccess(app)
+    val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
+    val chat=ChatController()
+    val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
+        extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)))
+    private val running=MutableStateFlow(false);val background=running.asStateFlow()
+    private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
+    private val automaticMutable=MutableStateFlow(preferences.getBoolean("auto-receive",true));val automatic=automaticMutable.asStateFlow()
+    init {
+        scope.launch {while(isActive){delay(1000);chat.expire()}}
+        scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
+        scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
+    }
+    fun backgroundStarted(value:Boolean){running.value=value}
+    fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
+    fun refreshReceived(){receivedMutable.value=fileAccess.received()}
+    fun stopBackground(){app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));running.value=false;controller.disconnect()}
+}

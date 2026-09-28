@@ -14,7 +14,7 @@ pub struct Progress {
 #[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress> }
 #[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
 pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
-struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>> }
+struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool> }
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64 }
 pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf }
 impl Hub {
@@ -39,8 +39,12 @@ impl Hub {
         let peers:Vec<_>=s.peers.values().filter(|p|p.device==device).collect();
         if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
         let peer=peers[0];
+        let sending=matches!(&input,Input::Send(_));
+        if sending {
+            if s.tasks.values().any(|p|p.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&p.phase.as_str())) || peer.send_pending.compare_exchange(false,true,Ordering::SeqCst,Ordering::SeqCst).is_err() {return Err("该手机正在传输，请完成后再发送".into());}
+        }
         if let Input::Cancel(id)=&input {if s.tasks.values().any(|p|p.device_id==device && p.id==*id) {peer.cancel.store(true,Ordering::Relaxed);}}
-        peer.input.try_send(input).map_err(|_|"文件任务繁忙，请稍后重试".into())
+        peer.input.try_send(input).map_err(|_|{if sending {peer.send_pending.store(false,Ordering::SeqCst)};"文件任务繁忙，请稍后重试".into()})
     }
     pub fn route(&self,session:&str,message:Message)->Result<(),String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;let peer=s.peers.get(session).ok_or("连接已关闭")?;
@@ -53,21 +57,25 @@ impl Hub {
     }
     pub fn auto_receive(&self,id:&str,enabled:bool) {let s=self.state.lock().unwrap();for p in s.peers.values().filter(|p|p.device==id) {p.auto_receive.store(enabled,Ordering::Relaxed);}}
     pub fn attach(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool)->(Guard,mpsc::Receiver<Message>) {
-        let (tx,rx)=mpsc::channel(8);let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));
-        {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone()});
+        let (tx,rx)=mpsc::channel(8);let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
+        {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone()});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now()};
+        let engine=Engine {hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
 }
 pub struct Guard {hub:Arc<Hub>,session:String,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,task:JoinHandle<()>}
-impl Drop for Guard {fn drop(&mut self) {self.cancel.store(true,Ordering::Relaxed);*self.live.lock().unwrap()=false;self.task.abort();self.hub.state.lock().unwrap().peers.remove(&self.session);} }
+impl Drop for Guard {fn drop(&mut self) {
+    self.cancel.store(true,Ordering::Relaxed);*self.live.lock().unwrap()=false;self.task.abort();
+    let mut s=self.hub.state.lock().unwrap();s.peers.remove(&self.session);s.sequence+=1;let sequence=s.sequence;
+    if let Some(task)=s.tasks.get_mut(&self.session){if ["preparing","waiting","offered","transferring","verifying"].contains(&task.phase.as_str()){task.phase="failed".into();task.detail="连接已断开，未完成文件已清理".into();task.updated_at=sequence;}}
+} }
 struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64 }
 impl Drop for Receiving {fn drop(&mut self) {self.file.take(); let _=std::fs::remove_file(&self.temp);} }
 struct Sending {file:File,offset:u64,awaiting:u64,finished:bool}
 struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant}
-struct Engine {hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant}
+struct Engine {hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=s.tasks.get(&self.session).cloned().unwrap_or_default();
@@ -86,7 +94,10 @@ impl Engine {
                 continue;
             }};
             let Some(next)=next else {break};
-            if let Err(detail)=self.handle(next).await {self.fail("invalid",&detail).await;}
+            let sending=matches!(&next,Input::Send(_));
+            let handled=self.handle(next).await;
+            if sending {self.send_pending.store(false,Ordering::SeqCst);}
+            if let Err(detail)=handled {self.fail("invalid",&detail).await;}
         }
     }
     async fn reserve(&mut self,offer:Control,direction:&str)->Result<(),String> {
@@ -124,7 +135,7 @@ impl Engine {
     }
     async fn control(&mut self,c:Control)->Result<(),String> {
         if let Control::Offer{..}=&c {
-            if self.active.is_some() {self.emit(Control::Error {v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
+            if self.active.is_some() || self.send_pending.load(Ordering::SeqCst) {self.emit(Control::Error {v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
             if let Err(_)=self.reserve(c.clone(),"receive").await {self.emit(Control::Error{v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
             self.progress("offered",0,"请求向你发送文件");if self.auto_receive.load(Ordering::Relaxed) {self.accept().await?;}return Ok(());
         }

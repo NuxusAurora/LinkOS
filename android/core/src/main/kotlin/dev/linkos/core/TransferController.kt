@@ -18,7 +18,7 @@ data class TransferState(
     val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String=""
 ) {val active get()=phase in setOf("preparing","waiting","offered","transferring","verifying")}
 
-class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime):SessionExtension {
+class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime,private val autoReceive:()->Boolean={false}):SessionExtension {
     private val mutable=MutableStateFlow(TransferState());val state=mutable.asStateFlow()
     private val lifecycle=Any()
     @Volatile private var socket:SecureConnection?=null
@@ -36,14 +36,18 @@ class TransferController(private val destination:ReceiveDestination,private val 
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
         mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，未完成文件已清理" else state.value.detail)
     }
-    fun send(file:SelectedFile) {if(!state.value.active) enqueue(Input.Send(file))}
+    fun send(file:SelectedFile)=synchronized(lifecycle) {
+        val current=engine?:error("请先建立安全连接，再传输文件")
+        check(!state.value.active && current.sendPending.compareAndSet(false,true)) {"已有文件任务，请完成后再发送"}
+        if(current.queue.trySend(Input.Send(file)).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
+    }
     fun accept()=enqueue(Input.Accept)
     fun reject()=enqueue(Input.Reject)
     fun cancel() {engine?.cancelled?.set(true);enqueue(Input.Cancel)}
     fun message(detail:String) {mutable.value=state.value.copy(detail=detail)}
     private fun enqueue(input:Input) {if(engine?.queue?.trySend(input)?.isSuccess!=true) message("请先建立安全连接，再传输文件")}
     private inner class Engine(val connection:SecureConnection) {
-        val queue=Channel<Input>(8);val cancelled=AtomicBoolean(false)
+        val queue=Channel<Input>(8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
         var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
         var offset=0L;var awaiting=0L;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
         fun live()=engine===this && socket===connection
@@ -63,7 +67,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
             try {while(currentCoroutineContext().isActive) {
                 val next=if(offer==null) queue.receive() else withTimeoutOrNull(((deadline-nanos())/1000000).coerceAtLeast(1)) {queue.receive()}
                 if(next==null) {fail("timeout","等待超时，请重新发送");continue}
-                try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {fail("storage",e.message?:"传输失败，请检查文件或存储空间")}
+                try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {fail("storage",e.message?:"传输失败，请检查文件或存储空间")} finally {if(next is Input.Send)sendPending.set(false)}
             }} finally {runCatching {cleanup()};queue.close()}
         }
         fun begin(o:FileControl,direction:String) {
@@ -96,7 +100,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
             emit(FileControl("accept",o.id));publish("transferring",0,"正在接收")
         }
         fun control(c:FileControl) {
-            if(c.type=="offer") {if(offer!=null) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");return}
+            if(c.type=="offer") {if(offer!=null || sendPending.get()) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");if(autoReceive())accept();return}
             val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}
             when(c.type) {
                 "accept" -> {require(source!=null && offset==0L && awaiting==0L && !finished);pump()}

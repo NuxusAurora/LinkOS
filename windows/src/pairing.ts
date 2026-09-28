@@ -5,11 +5,11 @@ type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; 
 type Qr = { svg: string; expires: number };
 
 export function mountPairing(host: HTMLElement, notify: (message: string) => void, computerName: () => string) {
-  host.innerHTML = `<div class="section-heading"><div><h2>绑定与安全连接</h2><p>手机和电脑接入同一局域网，再用手机扫描二维码。</p></div><span class="section-index">02 / CONNECTION</span></div>
-    <label for="local-ip">电脑的局域网地址</label><div class="input-row"><select id="local-ip" aria-label="电脑的局域网地址"></select><button id="session-start">开启连接服务</button><button id="session-stop" class="secondary" disabled>停止服务</button></div>
+  host.innerHTML = `<div class="section-heading"><div><h2>绑定与安全连接</h2><p>选择 Wi-Fi 或仅蓝牙，再用手机扫描二维码。仅蓝牙需先在系统设置配对。</p></div><span class="section-index">02 / CONNECTION</span></div>
+    <label for="local-ip">电脑的局域网地址</label><div class="input-row"><select id="local-ip" aria-label="电脑的局域网地址"></select><button id="session-start">开启 Wi-Fi 服务</button><button id="bluetooth-start" class="secondary">仅蓝牙</button><button id="session-stop" class="secondary" disabled>停止服务</button></div>
     <p id="session-detail" role="status" aria-live="polite">正在读取安全连接状态…</p>
     <div class="pairing-layout"><div><button id="qr-create" class="secondary" disabled>生成绑定二维码</button><p id="qr-hint">二维码仅用于绑定，120 秒内有效。请勿分享给他人。</p><img id="pairing-qr" alt="使用手机 LinkOS 扫描此二维码绑定电脑" width="320" height="320" hidden></div>
-    <div class="trusted-panel"><h3>已绑定的手机</h3><div id="trusted-devices">尚未读取可信设备</div><p class="pairing-note">连接后，在“文件互传”中双向发送文件。接收请求需要单独确认。</p></div></div>`;
+    <div class="trusted-panel"><h3>已绑定的手机</h3><div id="trusted-devices">尚未读取可信设备</div><p class="pairing-note">连接后可聊天和双向发送文件，可信设备默认自动接收。</p></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");
@@ -21,6 +21,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   function clearQr() { expiry = 0; qrImage.hidden = true; qrImage.removeAttribute("src"); }
   function controls() {
     el<HTMLButtonElement>("session-start").disabled = !native || busy || Boolean(snapshot?.running) || !ip.value;
+    el<HTMLButtonElement>("bluetooth-start").disabled = !native || busy || Boolean(snapshot?.running);
     el<HTMLButtonElement>("session-stop").disabled = !native || busy || !snapshot?.running;
     el<HTMLButtonElement>("qr-create").disabled = !native || busy || !snapshot?.running;
     ip.disabled = busy || Boolean(snapshot?.running);
@@ -69,6 +70,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     finally { busy = false; controls(); await refresh(); }
   }
   el("session-start").addEventListener("click", () => void command("start_session", { ip: ip.value }));
+  el("bluetooth-start").addEventListener("click", () => void command("start_bluetooth_session"));
   el("session-stop").addEventListener("click", () => void command("stop_session"));
   el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: computerName() }));
   ip.addEventListener("change", controls);

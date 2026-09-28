@@ -6,7 +6,7 @@
 
 - 入口：`windows/src-tauri/src/session_protocol.rs`、`android/core/src/main/kotlin/dev/linkos/core/PairingProtocol.kt`；契约 `protocol/pairing-v1.json`。
 - 身份：P-256 DER SubjectPublicKeyInfo 的 SHA-256 小写十六进制；Base64 必须标准、带填充。签名为 SHA256withECDSA / ASN.1 DER，不是 P1363。转录以 `LinkOS/auth/v1` 开头，字段按契约排列并保留末尾 LF；名称先 UTF-8 再 Base64。
-- QR 是平面 JSON：v、name、server_id、endpoint、token、expires。拒绝重复/未知字段、非 WSS、域名、用户信息、查询串和非 `/linkos` 路径。有效期 120 秒；电脑还使用单调时钟约束 TTL，系统时间回拨不能延长服务端票据。
+- QR 是平面 JSON：v、name、server_id、endpoint、token、expires。地址接受 WSS/IPv4 或 bluetooth-session-v1 的 bt://大写单播 MAC/linkos；拒绝重复/未知字段、其他 scheme、域名、用户信息、查询串和非 `/linkos` 路径。有效期 120 秒；电脑还使用单调时钟约束 TTL，系统时间回拨不能延长服务端票据。
 - 修改顺序：先更改契约和版本策略，再同时改两端编解码/校验/测试。不要单边改变 Base64、签名格式、字段顺序、时间单位或端口。新增算法必须显式版本化，不能自动降级。
 - `scripts/generate-pairing-vectors.mjs` 会重写契约与随机公开测试向量，临时私钥不落盘；仅在有意更新向量时执行。普通验证运行两端 check。保留中文转录、签名篡改、mode/token/server_id 变更和挑战重放的反例。
 
@@ -19,7 +19,7 @@
 
 ## 可信记录与迁移
 
-- Windows：`trust.rs`；`trusted_devices.json` version=1，最多 64 条，公开公钥与 ID 必须一致，不允许重复身份。Sprint 3 兼容空 permissions 或仅 ["files_auto_receive"]；其他/重复权限拒绝。启用必须用户显式操作，resume 保留策略，解绑删除策略。写 `.pending`、fsync，再通过 MoveFileExW 原子替换。修改时保持先写盘成功再发布内存快照。
+- Windows：`trust.rs`；`trusted_devices.json` version=1，最多 64 条，公开公钥与 ID 必须一致，不允许重复身份。本次用户授权可信设备默认自动接收：兼容空 permissions（自动）、仅 files_auto_receive 或仅 files_require_confirmation；其他/重复权限拒绝，resume 保留，解绑删除。旧版本不认识新关闭标记，勿用旧版本读取新数据。写 `.pending`、fsync，再通过 MoveFileExW 原子替换。修改时保持先写盘成功再发布内存快照。
 - Android：`pairing/TrustDatabase.kt`；`linkos-trust.db` 的 Room schema 位于 `android/app/schemas/`。`PreserveTrustOnCorruption` 禁止 SQLite 默认删除损坏库；不要移除该 factory，也不要启用 destructive migration。
 - Android `pairing/PhoneKey.kt`：正式 Keystore alias `linkos.identity.v1`。私钥不导出；已有可信记录时缺失 alias 必须报错。改变 alias 视为身份迁移，必须设计显式重新绑定流程。
 - Android `res/xml/data_extraction_rules.xml` 排除数据库与设置的备份/设备迁移，避免恢复公开信任记录却没有对应 Keystore 私钥。增加其他存储域时同步检查备份策略。
@@ -29,7 +29,7 @@
 ## Windows 会话、二维码与撤销
 
 - 入口：`session.rs` 的 `SessionService` / `Shared`；Tauri `main.rs` 只暴露 session_status、start_session、stop_session、pairing_qr、revoke_device 命令。
-- `SessionService` 拥有 listener 与取消句柄；`Shared` 同一锁内消费令牌、保存信任和登记会话。认证前 15 秒、最多 16 个连接、全局 10 次/秒接入、认证/控制文本 4 KiB、45 秒空闲。Sprint 3 二进制文件消息/帧上限 65576 字节；ready 后才注册文件引擎，逐条校验会话，撤销先关闭文件保存许可。停止时取消并等待全部连接任务。
+- `SessionService` 拥有 Wi-Fi 或 RFCOMM listener 与取消句柄；`Shared` 同一锁内消费令牌、保存信任和登记会话。认证前 15 秒、最多 16 个连接、全局 10 次/秒接入、认证/控制文本 4 KiB、45 秒空闲。二进制上限 65576 字节；认证后先 attach 文件/聊天，再发 ready，避免客户端立即发送的竞态。逐条校验会话，撤销先关闭文件保存许可与聊天。停止时取消并等待全部连接任务；蓝牙细节见 chat-bluetooth.md。
 - 每个连接独立随机 challenge，签名验证先于信任写入；TLS CertificateVerify 提供电脑持钥证明。生成新 QR 使旧 token 失效，成功消费/解绑/停止同样清除。令牌只在 QR 图片显示，不进入日志。
 - 撤销清除该设备所有 session_id，再落盘并广播状态变化；旧 session_id 即使遇到同一公钥重新绑定也不能恢复。处理撤销消息时再次检查 session_id，避免等待期间发生撤销/重绑的竞态。
 - 存储写失败后 fault 拒绝所有认证，并唤醒已有连接关闭。扩展业务时，每条消息仍需检查会话、设备授权与撤销代数，不能把握手成功永久缓存为业务权限。
@@ -40,8 +40,8 @@
 - 入口：core `PairingController.kt`。接口 `ComputerStore`、`PhoneIdentity`、`PairingTransport`/`SecureConnection` 可替换；加密调度器和时钟可注入。测试使用同一个 TestCoroutineScheduler，不能让虚拟超时与真实 IO 调度混跑。
 - 接收到匹配 server_id 的 ready 后才保存可信记录；保存成功才公开 connectedId。UI 消费只读 StateFlow，发现控制器不管理会话。
 - `disconnect()` 先提升 generation，再取消任务、关闭连接；旧任务 finally 不得清空新连接。超时单独映射为明确提示，不能当作用户取消后留下“验证中”。
-- `MainActivity.onStop` 停止前台会话，`PairingViewModel.onCleared` 关闭资源；仅用户正在选择文件期间暂保留连接，相机结果走注册的 ScanContract，不添加 exported QR 注入入口。重连使用已保存公钥，用户更新 IP 不能改变该公钥。Sprint 3 `SessionExtension` 是可选通用帧/连接生命周期接口；配对不导入具体文件引擎，状态持久化成功后调用 connected，匹配 socket 断开通知，旧 finally 不可影响新文件会话。
-- 本机移除立即停止该会话。在线先尝试已认证 revoke/ack；超时或离线仍可本机删除，但提示电脑端仍需移除。将来支持后台连接时，需把 owner 迁到合规服务，再补前后台交接测试。
+- LinkApplication/LinkRuntime 拥有资源，PairingViewModel 借用，不在 onCleared 断连/关库。MainActivity 普通 onStop 断开，选择器期间或已启用 ChatService 则保留；ScanContract 不添加 exported QR 注入入口。重连使用已保存公钥，更新 IP/蓝牙地址不改变身份。SessionExtension 可选通用生命周期与 removed 通知；配对不导入具体业务，持久化成功后 connected，旧 finally 不可影响新会话，移除可信记录后通知聊天清除该设备内存历史。
+- 本机移除立即停止该会话。在线先尝试已认证 revoke/ack；超时或离线仍可本机删除，但提示电脑端仍需移除。后台 owner 和服务清理见 chat-bluetooth.md，前后台交接测试待后续联测。
 - 测试入口：`PairingControllerTest.kt`；覆盖 ready 前不落盘、错误身份不发凭据、写盘失败不在线、超时结束 busy、断开释放与损坏记录关闭。
 
 ## Android 固定身份 TLS 适配

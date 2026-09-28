@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "limits": {"message_bytes":4096,"text_bytes":2048,"history_per_peer":200,"messages_per_second":20,"ack_seconds":30},
+  "delivery":"Authenticated sessions only. chat_ack confirms receipt in memory, not reading or durable storage. No offline queue or automatic clipboard access.",
+  "vectors":{
+    "valid":["{\"v\":1,\"type\":\"chat\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"验证码 123456\"}","{\"v\":1,\"type\":\"chat_ack\",\"id\":\"00112233445566778899aabbccddeeff\"}"],
+    "invalid":["{\"v\":1,\"v\":1,\"type\":\"chat_ack\",\"id\":\"00112233445566778899aabbccddeeff\"}","{\"v\":1,\"type\":\"chat\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"\"}","{\"v\":1,\"type\":\"chat\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"hello\",\"extra\":1}","{\"v\":1,\"type\":\"chat_ack\",\"id\":\"../unsafe\"}","{\"v\":\"1\",\"type\":\"chat_ack\",\"id\":\"00112233445566778899aabbccddeeff\"}"]
+  }
+}

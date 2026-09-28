@@ -7,6 +7,10 @@ mod trust;
 mod session;
 mod transfer_protocol;
 mod transfer;
+mod chat;
+mod local_files;
+mod floating;
+mod rfcomm;
 
 use std::sync::Mutex;
 use bluetooth::{Advertiser, Snapshot};
@@ -14,9 +18,26 @@ use tauri::Manager;
 type Sessions = tokio::sync::Mutex<session::SessionService>;
 
 #[tauri::command]
+async fn chat_status(state:tauri::State<'_,Sessions>)->Result<Vec<chat::Entry>,String> {Ok(state.lock().await.chat.snapshot())}
+#[tauri::command]
+async fn chat_send(device:String,text:String,state:tauri::State<'_,Sessions>)->Result<(),String> {state.lock().await.chat.send(&device,text)}
+#[tauri::command]
+async fn recent_files(app:tauri::AppHandle)->Result<local_files::Recent,String>{let roots=vec![app.path().desktop_dir(),app.path().document_dir(),app.path().download_dir()].into_iter().flatten().collect();tauri::async_runtime::spawn_blocking(move||local_files::recent(roots)).await.map_err(|_|"近期文件检索失败".into())}
+#[tauri::command]
+async fn browse_files(path:String)->Result<Vec<local_files::FileEntry>,String>{tauri::async_runtime::spawn_blocking(move||local_files::browse(path.into())).await.map_err(|_|"目录读取失败")?}
+#[tauri::command]
+async fn send_file_path(device:String,path:String,state:tauri::State<'_,Sessions>)->Result<(),String>{
+    let path=std::path::PathBuf::from(path);if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
+    let files=state.lock().await.files.clone();if files.snapshot().tasks.iter().any(|t|t.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&t.phase.as_str())){return Err("该手机正在传输，请完成后再发送".into())}
+    files.request(&device,transfer::Input::Send(path))
+}
+
+#[tauri::command]
 async fn session_status(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { Ok(state.lock().await.snapshot()) }
 #[tauri::command]
 async fn start_session(ip: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { state.lock().await.start(ip).await }
+#[tauri::command]
+async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{state.lock().await.start_bluetooth().await}
 #[tauri::command]
 async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { Ok(state.lock().await.stop().await) }
 #[tauri::command]
@@ -60,12 +81,14 @@ fn main() {
         .manage(Mutex::new(Advertiser::new().expect("系统随机数不可用")))
         .setup(|app| {
             app.manage(Sessions::new(session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))));
+            floating::create(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, stop_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action])
+        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, start_bluetooth_session,stop_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,browse_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(tauri::generate_context!())
         .expect("无法启动 LinkOS")
         .run(|app, event| {
+            if let tauri::RunEvent::WindowEvent{label,event:tauri::WindowEvent::CloseRequested{api,..},..}=&event {api.prevent_close();if let Some(w)=app.get_webview_window(label){let _=w.hide();}}
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
                 if let Ok(mut state) = app.state::<Mutex<Advertiser>>().lock() { state.stop(); }

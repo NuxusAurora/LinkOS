@@ -27,6 +27,10 @@ object PairingProtocol {
     fun validName(name: String) = name.isNotBlank() && name.toByteArray().size <= 64 && name.none { Character.isISOControl(it) }
     fun validId(id: String) = id.matches(Regex("[0-9a-f]{64}"))
     fun validateEndpoint(endpoint: String) {
+        if(endpoint.startsWith("bt://")){
+            val m=Regex("bt://([0-9A-F]{2}(?::[0-9A-F]{2}){5})/linkos").matchEntire(endpoint)?:error("蓝牙地址无效")
+            val bytes=m.groupValues[1].split(':').map {it.toInt(16)};require(bytes.any {it!=0} && bytes[0] and 1==0);return
+        }
         val match = Regex("wss://([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+):([0-9]+)/linkos").matchEntire(endpoint) ?: error("需要 wss://IPv4:端口/linkos 地址")
         val ip = match.groupValues[1].split('.').map { require(it == "0" || !it.startsWith('0')); it.toInt() }
         require(ip.all { it in 0..255 } && ip[0] !in 224..239 && ip != listOf(0,0,0,0) && ip != listOf(255,255,255,255) && !(ip[0] == 169 && ip[1] == 254)) { "无效 IPv4 地址" }

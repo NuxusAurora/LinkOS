@@ -31,14 +31,23 @@ import dev.linkos.app.ui.TransferScreen
 import dev.linkos.app.ui.TransferIsland
 import dev.linkos.app.ui.ReceiveFileSheet
 import androidx.compose.foundation.isSystemInDarkTheme
+import dev.linkos.app.ui.ChatScreen
+import dev.linkos.app.transfer.ReceivedFile
+import dev.linkos.app.chat.ChatService
+import dev.linkos.app.chat.copyMessage
 
 class MainActivity : ComponentActivity() {
     private val model: DiscoveryViewModel by viewModels()
     private val pairing: PairingViewModel by viewModels()
     private var pickingFile=false
+    private var pendingBackground=false
+    private var chatRequest by mutableStateOf(0)
+    private val nearbySettings=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && hasPermissions();pendingBackground=false;if(resume)setBackground(true)}
+    private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {if(pendingBackground && Settings.canDrawOverlays(this))setBackground(true);pendingBackground=false}
+    private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {startChatService()}
     private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()) {uri ->
         pickingFile=false
-        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(_:Exception) {pairing.files.message("无法读取所选文件，请重新选择")}
+        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}
     }
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let { pairing.controller.pair(it) }
@@ -47,8 +56,8 @@ class MainActivity : ComponentActivity() {
     private var requested = false
     private var foreground = false
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (hasPermissions()) { if (foreground) model.start() }
-        else model.fail("未获得附近设备权限。点击“授权并扫描”重新授权；永久拒绝时可在应用设置中开启")
+        if (hasPermissions()) { if (foreground) model.start();if(pendingBackground){pendingBackground=false;setBackground(true)} }
+        else {pendingBackground=false;model.fail("未获得附近设备权限。点击“授权并扫描”重新授权；永久拒绝时可在应用设置中开启")}
     }
 
     @OptIn(ExperimentalMaterial3Api::class)
@@ -60,7 +69,12 @@ class MainActivity : ComponentActivity() {
             val state by model.state.collectAsStateWithLifecycle()
             val pairingState by pairing.state.collectAsStateWithLifecycle()
             val transferState by pairing.files.state.collectAsStateWithLifecycle()
+            val chatState by pairing.chat.state.collectAsStateWithLifecycle()
+            val background by pairing.runtime.background.collectAsStateWithLifecycle()
+            val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
+            val received by pairing.runtime.received.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(2) }
+            androidx.compose.runtime.LaunchedEffect(chatRequest) {if(intent.getBooleanExtra("chat",false)){tab=3;intent.removeExtra("chat")};if(intent.getBooleanExtra("pickFile",false)){intent.removeExtra("pickFile");pickFile(false)}}
             val dark=isSystemInDarkTheme()
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
@@ -72,10 +86,14 @@ class MainActivity : ComponentActivity() {
                         else if(tab==1) PairingScreen(pairingState, onScan = {
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove)
-                        else TransferScreen(pairingState,transferState,onPick={pickingFile=true;filePicker.launch(arrayOf("*/*"))},onConnect={pairing.controller.resume(it)},onPair={tab=1})
+                        else if(tab==2) TransferScreen(pairingState,transferState,onPick={pickFile(false)},onConnect={pairing.controller.resume(it)},onPair={tab=1},received=received,onOpen=::openReceived)
+                        else ChatScreen(pairingState,chatState,received,background,automatic,
+                            onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
+                            onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
+                            onConnect={pairing.controller.resume(it)},onBluetooth=::chooseBluetooth)
                     }
                     NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
-                        listOf("附近","连接","互传").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("◎","L","⇄")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
+                        listOf("附近","连接","互传","聊天").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("◎","L","⇄","··")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
                     }
                 }
                 }
@@ -83,20 +101,48 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);chatRequest++}
     override fun onStart() {
         super.onStart()
         foreground = true
         if (hasPermissions()) model.start()
         else if (!requested) requestScan()
     }
-    override fun onStop() { foreground = false; model.stop(); if(!pickingFile) pairing.controller.disconnect(); super.onStop() }
+    override fun onStop() { foreground = false; model.stop(); if(!pickingFile && !pendingBackground && !pairing.runtime.background.value) pairing.controller.disconnect(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("permissionRequested", requested); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    private fun pickFile(image:Boolean){pickingFile=true;filePicker.launch(arrayOf(if(image)"image/*" else "*/*"))}
+    private fun setBackground(enabled:Boolean){
+        if(!enabled){pendingBackground=false;pairing.runtime.stopBackground();return}
+        if(!hasPermissions()){pendingBackground=true;requestScan();return}
+        if(!Settings.canDrawOverlays(this)){pendingBackground=true;overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
+        if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else startChatService()
+    }
+    private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}
+    private fun openReceived(file:ReceivedFile){
+        try{val view=Intent(Intent.ACTION_VIEW).setDataAndType(file.uri,file.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if(view.resolveActivity(packageManager)==null)throw android.content.ActivityNotFoundException()
+            startActivity(Intent.createChooser(view,"打开 ${file.name}"))}
+        catch(_:android.content.ActivityNotFoundException){android.widget.Toast.makeText(this,"手机还没有可打开此类文件的应用，文件已安全保存",android.widget.Toast.LENGTH_LONG).show()}
+        catch(_:Exception){android.widget.Toast.makeText(this,"暂时无法打开文件，请检查文件是否仍存在",android.widget.Toast.LENGTH_LONG).show()}
+    }
+    private fun chooseBluetooth(device:dev.linkos.core.TrustedComputer){
+        if(!hasPermissions()){requestScan();return}
+        try {
+            val adapter=getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
+            val devices=adapter?.bondedDevices?.toList().orEmpty()
+            if(devices.isEmpty()){pairing.controller.message("先在系统蓝牙设置中与电脑配对，再选择仅蓝牙连接");startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS));return}
+            android.app.AlertDialog.Builder(this).setTitle("选择已配对的电脑").setItems(devices.map {it.name?:it.address}.toTypedArray()){_,index->pairing.controller.resume(device,"bt://${devices[index].address}/linkos")}.setNegativeButton("取消",null).show()
+        }catch(_:SecurityException){pairing.controller.message("蓝牙权限已撤回，请重新授权附近设备")}
+        catch(_:Exception){pairing.controller.message("蓝牙不可用，请开启蓝牙并授予附近设备权限")}
+    }
     private fun requestScan() {
         if (hasPermissions()) { model.start(); return }
         if (requested && permissions.any { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(it) }) {
-            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            val settings=Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+            if(pendingBackground)nearbySettings.launch(settings)else startActivity(settings)
             return
         }
         requested = true

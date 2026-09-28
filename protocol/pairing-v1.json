@@ -21,13 +21,13 @@
     "token": "32 random bytes, standard padded Base64",
     "server_id": "lowercase SHA-256 hex of DER SubjectPublicKeyInfo",
     "expires": "Unix seconds; exclusive upper bound",
-    "endpoint": "wss://IPv4:port/linkos; no redirect, hostname, query, userinfo"
+    "endpoint": "wss://IPv4:port/linkos or bt://uppercase-MAC/linkos (bluetooth-session-v1.json); no redirect, hostname, query, userinfo"
   },
   "identity": {
     "algorithm": "P-256",
     "public_key": "DER SubjectPublicKeyInfo, standard padded Base64",
     "signature": "SHA256withECDSA, ASN.1 DER, standard padded Base64",
-    "server_proof": "TLS 1.3 CertificateVerify against QR/stored SPKI fingerprint; certificate validity, self-signature and IP SAN verified"
+    "server_proof": "TLS 1.3 CertificateVerify against QR/stored SPKI fingerprint; certificate validity and self-signature verified; IP SAN verified for WSS, no IP SAN on RFCOMM"
   },
   "transcript": "UTF-8: LinkOS/auth/v1\\n{server_id}\\n{challenge}\\n{mode}\\n{public_key}\\n{base64_utf8_name}\\n{token}\\n",
   "messages": {

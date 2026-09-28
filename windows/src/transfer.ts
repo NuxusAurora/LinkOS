@@ -14,7 +14,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,onConnec
     <div id="file-empty" class="file-empty"><strong>把手机带到这里。</strong><p>在电脑开启连接服务，用手机扫描绑定二维码。<br>连接后，选择一个文件发送。</p><button id="file-empty-connect" class="secondary">绑定手机</button></div>
     <div class="send-bar"><div><strong id="send-to">选择一台已连接的手机</strong><small>图片、视频、文档与其他文件 · 最大 2 GiB</small></div><button id="choose-send" disabled>选择文件发送</button></div>
     <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="choose-folder" class="secondary">更改</button></div>
-    <div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">手机收到文件时会请你确认。传输期间请保持手机 LinkOS 在前台。</p>`;
+    <div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">可信设备默认自动接收，可关闭。手机启用后台聊天后，离开主界面仍保持连接。</p>`;
   const island=document.createElement("aside");island.className="transfer-island t-resize";island.hidden=true;island.dataset.expanded="true";
   island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
   document.body.append(island);
@@ -49,7 +49,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,onConnec
         const avatar=document.createElement("span");avatar.className="device-avatar";avatar.innerHTML=phone;
         const name=document.createElement("strong");name.textContent=d.device_name;const status=document.createElement("small");status.textContent=d.connected?"已连接 · 可以互传":"已绑定 · 等待手机连接";
         button.append(avatar,name,status);button.onclick=()=>{selected=d.device_id;deviceKey="";render(devices,files);};
-        const auto=document.createElement("label");auto.className="auto-receive";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=d.permissions.includes("files_auto_receive");checkbox.disabled=busy;
+        const auto=document.createElement("label");auto.className="auto-receive";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=!d.permissions.includes("files_require_confirmation");checkbox.disabled=busy;
         checkbox.onchange=()=>void command("file_auto_receive",{id:d.device_id,enabled:checkbox.checked});auto.append(checkbox,document.createTextNode("自动接收此手机"));wrapper.append(button,auto);list.append(wrapper);
       }
     }

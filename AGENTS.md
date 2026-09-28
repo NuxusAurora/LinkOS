@@ -14,7 +14,7 @@
 - 先读 `HANDOFF.md`、`RUNBOOK.md` 和相关计划 `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md`。
 - Android 原生 Kotlin / Compose；Windows Tauri 2 / Rust / TypeScript。
 - BLE 发现是不可信输入，不能授予文件、剪贴板、通知或远控权限。
-- 协议变更同时更新对应 `protocol/*-v1.json`、Rust/Kotlin 实现和交叉测试；BLE 契约为 `discovery-v1.json`，绑定契约为 `pairing-v1.json`，文件契约为 `transfer-v1.json`。
+- 协议变更同时更新对应 `protocol/*-v1.json`、Rust/Kotlin 实现和交叉测试；BLE、绑定、文件、聊天、仅蓝牙契约分别为 discovery-v1、pairing-v1、transfer-v1、chat-v1、bluetooth-session-v1.json。
 - 状态通过只读快照向 UI 暴露；系统适配器不依赖 UI。
 - 不加入模拟在线设备，不把编译成功描述为真机成功。
 - 不使用子代理，除非用户明确要求。

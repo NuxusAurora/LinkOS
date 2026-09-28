@@ -17,6 +17,7 @@ interface SessionExtension {
     fun connected(target:PairingTarget,connection:SecureConnection)
     suspend fun frame(frame:SessionFrame)
     fun disconnected(connection:SecureConnection)
+    fun removed(peerId:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取可信设备…")
@@ -45,7 +46,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     fun resume(device: TrustedComputer, address: String = device.endpoint) {
         if (!state.value.loaded || removing) return
         try { PairingProtocol.validateEndpoint(address); connect(PairingTarget(device.deviceName, device.deviceId, address)) }
-        catch (_: Exception) { message("地址无效，请输入 wss://局域网IPv4:53317/linkos") }
+        catch (_: Exception) { message("地址无效，请输入 wss://局域网IPv4:53317/linkos 或选择已配对电脑的蓝牙地址") }
     }
     private fun connect(target: PairingTarget) {
         disconnect()
@@ -71,11 +72,13 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     require(ready.keys == setOf("v","type","server_id","session_id") && ready["v"] == "1" && ready["type"] == "ready" && ready["server_id"] == target.serverId)
                     require(PairingProtocol.decode(ready.getValue("session_id")).size == 32)
                 }
-                store.save(TrustedComputer(target.serverId, target.name, PairingProtocol.b64(socket.serverPublicKey), target.endpoint, now()))
+                // Keep the saved Wi-Fi address when a trusted peer is temporarily reached over Bluetooth.
+                val savedEndpoint=if(target.endpoint.startsWith("bt://") && target.token.isEmpty()) devices.find {it.deviceId==target.serverId}?.endpoint?:target.endpoint else target.endpoint
+                store.save(TrustedComputer(target.serverId, target.name, PairingProtocol.b64(socket.serverPublicKey), savedEndpoint, now()))
                 val saved = checkedDevices()
                 ensureActive()
                 extension?.connected(target,socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, busy = false, message = "已建立安全会话 · TLS 1.3")
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, busy = false, message = "已建立安全会话 · TLS 1.3 · "+if(target.endpoint.startsWith("bt://"))"仅蓝牙" else "Wi-Fi")
                 while (true) {
                     val message = socket.receiveFrame()
                     if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); break }
@@ -113,6 +116,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 }
                 if (state.value.connectedId == id || socket != null) disconnect()
                 store.remove(id)
+                extension?.removed(id)
                 mutable.value = state.value.copy(devices = checkedDevices(), message = if (remote) "双方已解除绑定" else "本机已移除；请同时在电脑端移除此手机")
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { disconnect(); message("无法删除可信记录；会话已关闭，请检查存储") }

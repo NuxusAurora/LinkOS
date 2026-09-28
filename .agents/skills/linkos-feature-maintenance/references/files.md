@@ -12,9 +12,9 @@
 
 ## Windows 引擎、授权与保存
 
-- `transfer.rs` 的 Hub 拥有 peers、只读 Snapshot、任务与许可；Engine 拥有流、偏移、哈希和超时。`session.rs` ready 后 attach，逐条路由前/发出前检查已认证 session；Guard 断连 abort 引擎并清理。BLE 不参与此链。
+- `transfer.rs` 的 Hub 拥有 peers、只读 Snapshot、任务与许可；Engine 拥有流、偏移、哈希和超时。`session.rs` 认证后先 attach 再发 ready，逐条路由前/发出前检查已认证 session；Guard 断连终结活跃任务并 abort 清理。send_pending 防止多窗口重复排队；BLE 不参与此链。
 - `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。rfd 原生选择器返回用户路径，不能让远端提供发送路径。
-- `trust.rs` version=1 兼容 Sprint 2 空权限，新增仅 files_auto_receive 的显式持久策略；resume 保留，撤销删除。每次接收默认确认，发送授权来自本地选择动作。Android 每次接收确认。
+- 用户追加授权可信设备默认自动接收。`trust.rs` version=1 接受空权限/仅 files_auto_receive（自动）或仅 files_require_confirmation（关闭）；resume 保留，撤销删除。Android auto-receive 默认 true，可关闭后逐次确认。发送仍须本地点选或拖入；身份、长度/哈希、发布和不覆盖检查不变，详见 chat-bluetooth.md。
 - 收件设置 `transfer-settings.json` version=1，绝对目录、严格解析，原子写入；默认用户 Documents/LinkOS/Received。修改目录仅影响后续接收，已有任务保留创建时目录。
 - `.linkos-{id}.partial` 使用 create_new；64 KiB 同步写确保 abort 后关闭句柄；哈希与长度一致才 fsync、关闭、MoveFileExW（不允许替换）发布。同名后缀 `(n)`，Drop 尝试删除未完成文件。
 - live 锁与取消位保护写入/最终提交；撤销先关闭 live，断连 Guard 同样关闭。不要在 live 锁内取得 Hub/会话锁，以免与撤销形成锁逆序。进度 updated_at 是 Hub 序号，UI 选择最近状态而非最长耗时。
@@ -22,16 +22,16 @@
 
 ## Android 引擎、SAF 与 MediaStore
 
-- core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app `pairing/PairingViewModel.kt` 组合。
+- core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟与 autoReceive 策略。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app LinkRuntime 组合，PairingViewModel 借用。
 - `AndroidFileAccess.kt` SAF 输入仅用户选择的 Uri，流式哈希后二次打开发送，变化由最终校验拒绝。接收 MediaStore Download/LinkOS/Received，IS_PENDING=1；SHA 校验后 flush/fd.sync、关闭再发布。系统分配重名；取消/断连删除 pending。
 - 初始化清理仅本包、本目录、IS_PENDING=1；cleanAbandoned 与 create 同锁，首次创建前确保清理结束，不删除公开文件或其他应用数据。存储操作失败显示失败；保留正式信任数据。
 - 引擎工作在 IO；生命周期锁保护写入/最终发布与 disconnected 的先后，旧引擎通过 socket/engine 身份检查不能更新新会话。取消预先置位，哈希每块检查。清理先脱离引用再关闭流/abort，失败也不留下可复用的旧任务。
 - `PairingClient.kt` 有限帧 Channel；文本/二进制限长后交付。保留 Sprint 2 TLS pin、SAN、@Keep 与 Keystore 约束。OkHttp 回调前组帧，合法流式传输缓冲有界，不代表恶意服务端巨帧内存上限已加固。
-- `MainActivity.kt` OpenDocument 结果调用 fileAccess/控制器；选择器期间暂保留会话，普通 onStop 与 ViewModel 清理断开。旋转、长时间选择器、后台限制需真机验证。
+- `MainActivity.kt` OpenDocument 结果调用 fileAccess/控制器；选择器期间或后台 ChatService 活跃时保留会话，普通 onStop 断开；ViewModel 不拥有连接。收件列表/直接打开与后台清理见 chat-bluetooth.md，旋转、选择器与后台限制需真机验证。
 
 ## UI 与动画
 
-- Windows `src/transfer.ts` / `transfer.css` 读取真实绑定/连接与传输快照；`main.ts` 挂载三页导航。名称始终 textContent。没有网络演示设备。500ms 刷新，系统选择器等待时仍刷新状态。
+- Windows `src/transfer.ts` / `transfer.css` 读取真实绑定/连接与传输快照；`main.ts` 挂载四页导航。名称始终 textContent。没有网络演示设备。500ms 刷新，系统选择器等待时仍刷新状态；聊天附件与浮窗复用文件引擎。
 - 全局黑色胶囊显示实际字节/耗时，可展开/收起，终态 2.5 秒后收起，取消直达引擎。ResizeObserver 为胶囊高度预留布局空间，不能遮住标题或操作。CSS t-resize/t-modal；prefers-reduced-motion 禁用过渡和按钮位移。
 - 接收 dialog 必须 showModal 保持焦点范围，默认拒绝、Escape 拒绝，接收需明确点击；状态变化后关闭，不能因为背景点击默许接收。
 - Android `ui/TransferScreen.kt` 包含 TransferScreen、TransferIsland、ReceiveFileSheet；入口 MainActivity 的根 Surface 必须使用主题 background / onBackground，避免系统窗口白底与深色卡片混用。系统主题字体/颜色与原绘设备轮廓，底部页签；弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。

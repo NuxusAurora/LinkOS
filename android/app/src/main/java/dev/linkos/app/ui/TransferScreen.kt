@@ -61,7 +61,7 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
     }
 }
 
-@Composable fun TransferScreen(pairing:PairingState,transfer:TransferState,onPick:()->Unit,onConnect:(TrustedComputer)->Unit,onPair:()->Unit) {
+@Composable fun TransferScreen(pairing:PairingState,transfer:TransferState,onPick:()->Unit,onConnect:(TrustedComputer)->Unit,onPair:()->Unit,received:List<dev.linkos.app.transfer.ReceivedFile> = emptyList(),onOpen:(dev.linkos.app.transfer.ReceivedFile)->Unit={}) {
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         item {Text("文件互传",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold);Text("从你的设备，到你的设备。",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))}
         item {
@@ -82,7 +82,9 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
                 }
             }
         }
-        item {Text("手机收到文件时会请你确认。文件保存在 下载 / LinkOS / Received。传输期间保持 LinkOS 在前台。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=12.dp))}
+        item {Text("可信设备默认自动接收，可在聊天页关闭。收到的文件点此列表直接打开。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=12.dp))}
+        if(received.isNotEmpty())item {Text("收到的文件",style=MaterialTheme.typography.titleMedium)}
+        items(received,key={it.uri.toString()}) {file->OutlinedButton(onClick={onOpen(file)},modifier=Modifier.fillMaxWidth()) {Column(Modifier.fillMaxWidth()){Text(file.name);Text("${fileSize(file.size)} · 打开",style=MaterialTheme.typography.bodySmall)}}}
         if(transfer.phase=="completed" && transfer.location.isNotEmpty()) item {Text(transfer.location,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }

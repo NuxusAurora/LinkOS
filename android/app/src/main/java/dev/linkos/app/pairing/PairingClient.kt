@@ -12,8 +12,13 @@ import javax.net.ssl.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class PairingClient : PairingTransport {
-    override suspend fun open(target: PairingTarget): SecureConnection = suspendCancellableCoroutine { continuation ->
+class PairingClient(private val app: android.content.Context? = null) : PairingTransport {
+    override suspend fun open(target: PairingTarget): SecureConnection {
+        PairingProtocol.validateEndpoint(target.endpoint)
+        if (target.endpoint.startsWith("bt://")) return BluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
+        return openWifi(target)
+    }
+    private suspend fun openWifi(target: PairingTarget): SecureConnection = suspendCancellableCoroutine { continuation ->
         PairingProtocol.validateEndpoint(target.endpoint)
         val trust = PinnedTrust(target.serverId, java.net.URI(target.endpoint).host)
         val context = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf<TrustManager>(trust), null) }

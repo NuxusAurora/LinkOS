@@ -1,0 +1,46 @@
+# 聊天、悬浮入口、收件打开与仅蓝牙维护
+
+2026-09-28 用户追加授权，已实现源码与运行入口；最终自动/双端/视觉验收待用户后续联测。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。测试安排遵守 AGENTS 默认策略，无可用手机时用 `windows-compile` / `android-build`，不运行含自动测试的 check。
+
+## 聊天协议与状态
+
+- 契约 `protocol/chat-v1.json`；Rust `chat.rs`，Kotlin core `ChatController.kt`。文本最多 2048 UTF-8 字节，完整控制帧 4096；id 128 位随机数/32 小写十六进制；拒绝未知/重复字段、错误类型、空白、非法 Unicode 和控制字符（允许换行/Tab）。两端读取共享向量。
+- 每设备 200 条内存记录，重启丢弃；20 条/秒入站；同 id 同文本重复入站只 ACK，不重复记录，冲突拒绝。ACK 仅代表对方内存收到，30 秒无 ACK/断连转未送达，不自动重发、不保存验证码、不读取短信或系统剪贴板。复制必须来自本地点击。
+- Kotlin ChatController 拥有 StateFlow，只通过 send/connected/frame/disconnected/expire 修改；Application 每秒驱动 expire。SessionRouter 通用分派，不让 PairingController 导入聊天/文件。Windows Hub 独立拥有队列/状态，认证后 attach；设备同时有多条会话时发送拒绝，解绑清除聊天历史并关闭旧会话。
+- 修改协议同时改共享契约、两端解析与 `ChatControllerTest.kt` / `chat::tests`。核对重复/限长/ACK/超时/断连、未认证拒绝，以及 session_tests 的真实 TLS 聊天路径。最终回归尚未执行。
+
+## Android 后台与悬浮胶囊
+
+- `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。Activity 普通离开仍断开，选择器期间或用户已启用后台服务则保留。
+- `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。主界面“后台灵动胶囊”请求附近设备、悬浮与 Android 13+ 通知权限；拒绝/撤回保留恢复提示。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。
+- 胶囊收起约 190dp、展开最多 320dp并限制屏宽。展开可读/输入/发送/复制/+文件；展开窗口允许键盘焦点且不拦截外部应用触摸。隐藏胶囊不停止连接，通知恢复；通知“停止连接”移除浮窗、取消服务协程、断开所有业务。
+- START_NOT_STICKY，不自动开机、不绕过用户强行停止。系统/OEM 强杀、权限撤回、断连时不能承诺后台持续在线。修改服务前核对 FGS 类型/权限、开始必须来自前台、onDestroy 清理和输入法布局；这些需实际 Android 版本/OEM 验收。
+
+## Windows 托盘、小球、拖入与文件浏览
+
+- 原生 `floating.rs` 创建 chat-ball Webview 与托盘：默认显示小球，关闭主窗隐藏并保留进程；托盘恢复主窗、显示/隐藏小球或真正退出。真正 Exit 由 main.rs 清理广播、连接/引擎及 RFCOMM。隐藏持续至进程退出，不新增自启动。
+- `floating.html` / `src/floating.ts/.css` 小球 82×82，聊天窗约 380×560；尺寸由 native 命令和视口 CSS 共同约束；支持原生拖动，拖动不误触展开。窗口操作命令核对 chat-ball label。多页 Vite 打包只包括正式 index/floating，不加入开发夹具。
+- `src/chat.ts/.css` 主窗/浮窗复用同一组件和后端消息快照，支持设备选择、Enter 发送/ShiftEnter 换行、IME、防超长、复制、附件、真实文件状态。每 500ms 刷新，textContent 渲染远端文本；短展开动画服从 reduced-motion。最终布局和键盘/大字体待测。
+- 原生 Drop paths 才触发发送，目标固定为拖入时已选在线且唯一安全连接的手机；一次最多 20 文件、逐个等待校验完成。失败/断连停止剩余，不保留离线队列；失败展开聊天显示提示。Hub send_pending 原子位阻止主窗/浮窗并发重复队列，断连旧任务必须终结，不能阻塞后续重连。
+- `local_files.rs` 只读元数据：Desktop/Documents/Downloads，最多扫描 20000 项、深度 6；跳过隐藏/系统/重解析点及构建目录，选修改时间最新 5 个；达到边界标 truncated。`browse_files` 常规绝对路径浏览，目录优先、最多 2000 项，当前目录按名称筛选；系统选择器为补充入口。点选/拖入后才读取文件内容，远端消息不能指定本地发送路径。
+- `main.rs` 命令 recent_files/browse_files/send_file_path；copy_chat_text 只处理有效聊天文本，Win32 Clipboard 正确交接全局内存，错误释放，只有用户点击才调用。路径读取使用 spawn_blocking，不阻塞主线程。
+- 修改后先编译，后续联测核对托盘 true Exit、隐藏/恢复、多显示器/DPI、长路径、最近排序、拖入 1/多文件与传输取消/错误。不要用浏览器夹具证明原生 Drop/TLS 传输。
+
+## 可信自动接收与手机直接打开
+
+- 认证仍强制进行，用户免的是逐文件确认。Windows TrustStore version=1 接受空 permissions（旧数据按本次用户授权解释为自动）、仅 files_auto_receive 或仅 files_require_confirmation；关闭保存后一项，重连保留。更旧客户端不认识关闭标记，不能将新信任存储交给旧版本启动。
+- Android linkos-chat SharedPreferences 中 auto-receive 默认 true；偏好在 LinkRuntime 和接收 offer 时读取，关闭后显示原底部确认面板。此版本手机是全局可信接收策略，Windows 是逐设备；均只对认证会话生效，未知设备拒绝。
+- 文件状态机、限长/路径/offset/SHA-256、不覆盖、发布和撤销清理仍遵循 files.md。自动接收产生 accept 后才创建/传输，不免密码学检查。
+- AndroidFileAccess.received 查询仅本包、Received 目录、已发布的 MediaStore 条目，最近 50 个；完成接收刷新，只读列表用于 TransferScreen/ChatScreen。MIME 从扩展名推断，旧 octet-stream 文件同样推断。
+- 用户点击后 MainActivity ACTION_VIEW + 临时只读 Uri 权限，图片也由合适查看器直接显示；无可处理应用给出易懂提示。Manifest 的 queries 只用于判断查看应用存在。不会自动执行/打开，也不读取其他应用文件。
+
+## 仅蓝牙：真正加密数据通道
+
+- 契约 `protocol/bluetooth-session-v1.json`，Classic RFCOMM UUID `4c696e6b-4f53-4001-8001-000000000001`。地址严格为 bt://大写单播非零MAC/linkos；PairingProtocol/session_protocol 两端共享合法/非法向量，QR 支持此地址。
+- Windows `rfcomm.rs` owns provider/listener/event token；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP，与 Wi-Fi 服务互斥，停止后切换。
+- Android `pairing/BluetoothClient.kt` 从 BluetoothSocket 流接入 core `BluetoothTlsStream`；Socket connect/读写在 IO，取消直接 close 中断阻塞。TLS 1.3 + TLS_AES_256_GCM_SHA384、固定 SPKI、自签名与有效期必须保留；蓝牙没有 IP SAN，地址不能当信任依据。证书后仍使用原挑战/签名/一次性票据认证。
+- TLS 后直接 RFC6455 帧，无 HTTP Upgrade；Android 客户端加掩码，服务器不加掩码；只接受 FIN/无扩展/正确 opcode、长度与 UTF-8。TLS record 18432、完整文本 4096、二进制 65576，分配前检查；队列上限 8、15 秒 Ping。BluetoothStreams 为通用流/SSLEngine 适配，不依赖 Android/业务 UI。
+- Android 选择系统已配对电脑，再用已存公钥 resume；临时蓝牙重连保留已有 Wi-Fi endpoint。首次可扫码绑定蓝牙地址。系统蓝牙配对按 OS 要求只做一次；应用可信接收不取消 OS 配对。
+- 构建通过不能证明驱动、SDP 发现、Conscrypt SSLEngine、系统配对与真实吞吐。必须关闭两端 Wi-Fi、确认 endpoint bt:// 后真实双向消息/图片/文件；错误 pin、权限撤回、蓝牙关闭、撤销、超时及服务停止待用户联测。
+
+平台依据：[Android SSLEngine](https://developer.android.com/reference/javax/net/ssl/SSLEngine)、[BluetoothSocket close 中断](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[Windows RFCOMM 广告](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.rfcomm.rfcommserviceprovider.startadvertising)。

@@ -17,14 +17,21 @@ pub fn public_key(value: &str) -> Result<Vec<u8>, String> {
     VerifyingKey::from_public_key_der(&key).map_err(|_| "无效 P-256 公钥")?;
     Ok(key)
 }
-pub fn endpoint(value: &str) -> Result<Ipv4Addr, String> {
+pub fn endpoint(value: &str) -> Result<(), String> {
+    if value.starts_with("bt://") {
+        let mac=value.strip_prefix("bt://").and_then(|v|v.strip_suffix("/linkos")).ok_or("蓝牙地址无效")?;
+        let parts=mac.split(':').collect::<Vec<_>>();
+        if parts.len()!=6 || parts.iter().any(|v|v.len()!=2 || !v.bytes().all(|b|b.is_ascii_digit()||(b'A'..=b'F').contains(&b))) {return Err("蓝牙地址无效".into())}
+        let bytes=parts.iter().map(|v|u8::from_str_radix(v,16).unwrap()).collect::<Vec<_>>();
+        if bytes.iter().all(|v|*v==0) || bytes[0]&1!=0 {return Err("蓝牙地址无效".into())}return Ok(())
+    }
     let addr = value.strip_prefix("wss://").and_then(|v| v.strip_suffix("/linkos"))
         .ok_or("只支持 wss://IPv4:port/linkos")?;
     let (ip, port) = addr.split_once(':').ok_or("无效地址")?;
     let ip: Ipv4Addr = ip.parse().map_err(|_| "需要 IPv4 地址")?;
     let port: u16 = port.parse().map_err(|_| "无效端口")?;
     if port == 0 || ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() || ip.is_link_local() { return Err("无效地址".into()); }
-    Ok(ip)
+    Ok(())
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -87,6 +94,9 @@ mod tests {
     }
     #[test]
     fn qr_bounds_and_addresses() {
+        let vectors:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/bluetooth-session-v1.json")).unwrap();
+        for value in vectors["vectors"]["valid_endpoints"].as_array().unwrap() {assert!(endpoint(value.as_str().unwrap()).is_ok());}
+        for value in vectors["vectors"]["invalid_endpoints"].as_array().unwrap() {assert!(endpoint(value.as_str().unwrap()).is_err());}
         let mut qr = PairingQr { v: 1, name: "我的电脑".into(), server_id: "a".repeat(64), endpoint: "wss://192.168.1.2:53317/linkos".into(), token: b64(&[0;32]), expires: 220 };
         assert!(qr.validate(100).is_ok());
         assert!(qr.validate(220).is_err());

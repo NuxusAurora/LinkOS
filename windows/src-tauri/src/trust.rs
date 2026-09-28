@@ -9,7 +9,7 @@ pub struct TrustedDevice {
     pub device_name: String,
     pub public_key: String,
     pub last_seen: u64,
-    // Only explicit per-device settings may grant automatic file reception.
+    // User-authorized default is automatic reception for authenticated trusted peers.
     pub permissions: Vec<String>,
 }
 #[derive(Serialize, Deserialize)]
@@ -24,7 +24,7 @@ impl TrustStore {
             let file: FileData = serde_json::from_slice(&fs::read(&path).map_err(|_| "信任文件无法读取")?).map_err(|_| "信任文件损坏；服务已关闭，请保留文件后处理")?;
             if file.version != 1 || file.devices.len() > 64 { return Err("不支持的信任文件".into()); }
             for d in file.devices {
-                if fingerprint(&public_key(&d.public_key)?) != d.device_id || !valid_name(&d.device_name) || !(d.permissions.is_empty() || d.permissions==["files_auto_receive"]) || devices.contains_key(&d.device_id) {
+                if fingerprint(&public_key(&d.public_key)?) != d.device_id || !valid_name(&d.device_name) || !(d.permissions.is_empty() || d.permissions==["files_auto_receive"] || d.permissions==["files_require_confirmation"]) || devices.contains_key(&d.device_id) {
                     return Err("信任文件校验失败".into());
                 }
                 devices.insert(d.device_id.clone(), d);
@@ -35,8 +35,9 @@ impl TrustStore {
     pub fn list(&self) -> Vec<TrustedDevice> { self.devices.values().cloned().collect() }
     pub fn contains(&self, id: &str) -> bool { self.devices.contains_key(id) }
     pub fn permissions(&self,id:&str)->Vec<String> {self.devices.get(id).map(|d|d.permissions.clone()).unwrap_or_default()}
+    pub fn receives_automatically(&self,id:&str)->bool {self.contains(id) && !self.permissions(id).iter().any(|p|p=="files_require_confirmation")}
     pub fn auto_receive(&mut self,id:&str,enabled:bool)->Result<(),String> {
-        let mut device=self.devices.get(id).ok_or("设备未绑定")?.clone();device.permissions=if enabled {vec!["files_auto_receive".into()]} else {vec![]};self.save(device)
+        let mut device=self.devices.get(id).ok_or("设备未绑定")?.clone();device.permissions=if enabled {vec!["files_auto_receive".into()]} else {vec!["files_require_confirmation".into()]};self.save(device)
     }
     pub fn save(&mut self, device: TrustedDevice) -> Result<(), String> {
         let mut next = self.devices.clone();

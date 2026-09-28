@@ -20,7 +20,7 @@ fn ticket(id: &str, endpoint: &str) -> Ticket {
 #[test]
 fn token_is_single_use_and_store_survives_restart() {
     let dir = temp_dir("authorize"); let path = dir.join("trusted_devices.json");
-    let mut s = Shared { files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
+    let mut s = Shared { chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
     let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
     let token = s.ticket.as_ref().unwrap().qr.token.clone();
     let a = auth(&key,"server","challenge",&token); let id = protocol::fingerprint(&protocol::decode(&a.public_key).unwrap());
@@ -30,13 +30,14 @@ fn token_is_single_use_and_store_survives_restart() {
     assert!(s.authorize(&a,id.clone(),Instant::now()).is_ok());
     assert!(s.authorize(&a,id.clone(),Instant::now()).is_err());
     assert!(s.trust.permissions(&id).is_empty());
+    assert!(s.trust.receives_automatically(&id));assert!(!s.trust.receives_automatically("unbound"));
     assert!(s.trust.auto_receive("unbound",true).is_err());
     s.trust.auto_receive(&id,true).unwrap();
     s.trust = TrustStore::open(path.clone()).unwrap();
     assert!(s.authorize(&resume,id.clone(),Instant::now()).is_ok());
     assert_eq!(s.trust.permissions(&id),["files_auto_receive"]);
     s.trust.auto_receive(&id,false).unwrap();
-    assert!(TrustStore::open(path.clone()).unwrap().permissions(&id).is_empty());
+    assert!(!TrustStore::open(path.clone()).unwrap().receives_automatically(&id));
     s.sessions.insert("old-connection".into(),id.clone()); s.revoke(&id).unwrap();
     assert!(s.sessions.is_empty());
     assert!(s.authorize(&resume,id,Instant::now()).is_err());
@@ -53,7 +54,7 @@ async fn connect(port: u16, cert: rustls::pki_types::CertificateDer<'static>) ->
     assert_eq!(tls.get_ref().1.negotiated_cipher_suite().unwrap().suite(),rustls::CipherSuite::TLS13_AES_256_GCM_SHA384);
     client_async(format!("wss://127.0.0.1:{port}/linkos"),tls).await.unwrap().0
 }
-async fn authenticate(ws: &mut Client, key: &SigningKey, token: &str) -> Auth {
+async fn authenticate<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws: &mut WebSocketStream<S>, key: &SigningKey, token: &str) -> Auth {
     let msg = ws.next().await.unwrap().unwrap().into_text().unwrap();
     let challenge: serde_json::Value = serde_json::from_str(&msg).unwrap();
     let a = auth(key,challenge["server_id"].as_str().unwrap(),challenge["challenge"].as_str().unwrap(),token);
@@ -67,7 +68,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let restart = Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap(); assert_eq!(identity.id,restart.id);
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap(); let port = listener.local_addr().unwrap().port();
     let ticket = ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos")); let token = ticket.qr.token.clone();
-    let shared = Arc::new(Mutex::new(Shared { files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
+    let shared = Arc::new(Mutex::new(Shared { chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
     let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
@@ -82,6 +83,17 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let mut ws = connect(port,identity.certificate.clone()).await;
     let old_auth = authenticate(&mut ws,&key,&token).await;
     assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    // Chat shares the authenticated session but has an independent contract and ACK.
+    let phone_id=protocol::fingerprint(&protocol::decode(&old_auth.public_key).unwrap());
+    let text="{\"v\":1,\"type\":\"chat\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"验证码 654321\"}";
+    ws.send(Message::Text(text.into())).await.unwrap();
+    assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
+    let chat=shared.lock().unwrap().chat.clone();assert_eq!(chat.snapshot()[0].text,"验证码 654321");
+    chat.send(&phone_id,"电脑回复".into()).unwrap();
+    let reply=crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap();
+    let crate::chat::Control::Chat{id,..}=reply else {panic!("expected chat")};
+    ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat_ack","id":id}).to_string().into())).await.unwrap();
+    timeout(Duration::from_secs(2),async{while chat.snapshot().last().unwrap().status!="delivered" {tokio::time::sleep(Duration::from_millis(10)).await}}).await.unwrap();
     let mut replay = connect(port,identity.certificate.clone()).await;
     replay.next().await.unwrap().unwrap(); replay.send(Message::Text(serde_json::to_string(&old_auth).unwrap().into())).await.unwrap();
     assert!(!matches!(replay.next().await,Some(Ok(Message::Text(_)))));
@@ -143,11 +155,44 @@ async fn android_transfer_host() {
     }}).await.ok();service.stop().await;
 }
 
-async fn file_control(ws:&mut Client)->crate::transfer_protocol::Control {
+async fn file_control<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:&mut WebSocketStream<S>)->crate::transfer_protocol::Control {
     loop {match timeout(Duration::from_secs(10),ws.next()).await.unwrap().unwrap().unwrap() {
         Message::Text(t)=>return crate::transfer_protocol::Control::parse(&t).unwrap(),
         Message::Ping(data)=>{ws.send(Message::Pong(data)).await.unwrap();},other=>panic!("unexpected frame: {other:?}")
     }}
+}
+
+#[tokio::test]
+async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
+    use crate::transfer_protocol::{self as fp,Control};
+    use sha2::{Digest,Sha256};
+    let dir=temp_dir("raw-tls");let received=dir.join("Received");
+    let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
+    let ticket=ticket(&identity.id,"bt://02:12:34:56:78:9A/linkos");let token=ticket.qr.token.clone();
+    let shared=Arc::new(Mutex::new(Shared{chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),received.clone()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
+    let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
+    let task=tokio::spawn(async move {
+        let tls=acceptor.accept(server).await.unwrap();
+        let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;
+        authenticated(ws,server_id,shared_server,watch::channel(0).0).await
+    });
+    let mut roots=rustls::RootCertStore::empty();roots.add(identity.certificate).unwrap();
+    let cfg=rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
+    let tls=TlsConnector::from(Arc::new(cfg)).connect(ServerName::try_from("127.0.0.1").unwrap(),client).await.unwrap();
+    let mut ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Client,None).await;
+    let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let auth=authenticate(&mut ws,&key,&token).await;
+    assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    let device=protocol::fingerprint(&protocol::decode(&auth.public_key).unwrap());assert!(shared.lock().unwrap().trust.receives_automatically(&device));
+    ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"00112233445566778899aabbccddeeff","text":"蓝牙会话文本"}).to_string().into())).await.unwrap();
+    assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
+    let id="a".repeat(32);let bytes=b"trusted auto receive";
+    ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
+    assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
+    ws.send(Message::Binary(fp::chunk(&id,0,bytes).unwrap().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Ack{..}));
+    ws.send(Message::Text(Control::Finish{v:1,id}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Complete{..}));
+    assert_eq!(std::fs::read(received.join("auto.txt")).unwrap(),bytes);
+    ws.close(None).await.unwrap();timeout(Duration::from_secs(5),task).await.unwrap().unwrap().unwrap();
+    assert!(dir.starts_with(std::env::temp_dir()) && dir.file_name().unwrap().to_string_lossy().starts_with("linkos-raw-tls-"));std::fs::remove_dir_all(dir).unwrap();
 }
 async fn wait_phase(files:&crate::transfer::Hub,phase:&str) {
     timeout(Duration::from_secs(5),async {loop {if files.snapshot().tasks.iter().any(|p|p.phase==phase) {break;}tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();
@@ -158,11 +203,12 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     let dir=temp_dir("file-tls");let received=dir.join("Received");let files=Hub::new(dir.clone(),received.clone());
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();let port=listener.local_addr().unwrap().port();
     let ticket=ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos"));let token=ticket.qr.token.clone();
-    let shared=Arc::new(Mutex::new(Shared {trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
+    let shared=Arc::new(Mutex::new(Shared {chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
     let (cancel,receiver)=watch::channel(false);let changes=watch::channel(0).0;
     let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
     let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let mut ws=connect(port,identity.certificate).await;
     let auth=authenticate(&mut ws,&key,&token).await;let device=protocol::fingerprint(&protocol::decode(&auth.public_key).unwrap());ws.next().await.unwrap().unwrap();
+    shared.lock().unwrap().trust.auto_receive(&device,false).unwrap();files.auto_receive(&device,false);
     let id="00112233445566778899aabbccddeeff".to_string();let data=vec![37u8;100000];let hash=format!("{:x}",Sha256::digest(&data));
     for round in 0..2 {
         ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"视频.mp4".into(),size:data.len() as u64,sha256:hash.clone()}.text().into())).await.unwrap();
