@@ -48,9 +48,12 @@
 
 - 入口：`pairing/PairingClient.kt`。保留 OkHttp 默认 hostname verifier；PinnedTrust 验证精确 SPKI、自签名和有效期。禁止 TrustAll、空 checkServerTrusted 或 always-true hostname verifier。
 - Android/OkHttp 通过反射使用三参数 `checkServerTrusted(chain, authType, host)` 清理证书链。本机实际发现：缺少此方法时，TLS 建连后 `peerCertificates` 为空，导致配对失败。保留 `@Keep` 与该验证入口，执行真实 Android 测试；仅 JVM 测试不覆盖此行为。
+- Conscrypt 的无主机名蓝牙 SSLEngine 会向同一反射入口传 null host，Kotlin 参数必须可空。仅 `BluetoothClient` 注入的空 expectedHost 可将 null 规范为 ""；Wi-Fi expectedHost 保持精确 IPv4，不允许 null/空/其他地址。三参数入口仍调用完整二参数证书校验：精确 SPKI、自签名、有效期、密钥类型不变。`PinnedTrustDeviceTest` 通过反射覆盖 null host 和 Wi-Fi 地址拒绝；本轮先 2 failures，修复后真机 OK (2 tests)，有效证书实际蓝牙握手与双向消息/文件另经验证。不能用接受空 host 代替证书验证。
 - 禁止重定向和隐式重试，握手后再次核对 TLS 1.3/AES-256 与 serverPublicKey。取消必须关闭 websocket、Channel、连接池和专属 executor。
 - 当前应用层拒绝超过 4 KiB 的文本和超过 65576 字节的二进制完整消息，缓冲 Channel 上限 8；文件使用二进制小块与逐块 ACK。OkHttp 在回调前会重组帧，因此这不是恶意已固定身份服务端的严格流式内存上限；后续加固需要网络层消息上限，不得误报当前恶意输入峰值内存已受限。
 - TLS 平台或 OkHttp 升级需重跑 `scripts/sprint2-device-test.ps1`；检查错误 pin、证书 SAN、Keystore 签名与 Room 恢复，不以构建代替互通。
+- 此反射适配入口变化时，另外运行 `scripts/dev.ps1 android-test-build`、安装生成的 app/debug 与 androidTest/debug APK，再执行 `adb shell am instrument -w -e class dev.linkos.app.pairing.PinnedTrustDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求 OK (2 tests)。测试使用空证书链验证地址分支仍进入证书拒绝，不读取或修改正式身份/信任；完整 WSS 回归用上述 Sprint 2 脚本。
+- 本轮 null host 修复后 Sprint 2 真机 WSS 设备桥 OK (1 test)、Windows host 1 passed，固定身份、错误 pin、Keystore/Room、重连与撤销通过；收尾正式客户端沿用绑定 Wi-Fi/TLS 1.3 重连与双向消息也通过。产物版本、并发 UI 更新及证据界限见 `docs/verification/Chat_Bluetooth_2026-09-28.md`。
 
 ## 两端界面
 

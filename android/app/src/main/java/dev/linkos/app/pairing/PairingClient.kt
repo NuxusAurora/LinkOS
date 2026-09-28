@@ -81,8 +81,9 @@ internal class PinnedTrust(private val expected: String, private val expectedHos
     // Without it, the fallback cleaner has no public CA anchors for our pinned self-signed identity.
     @androidx.annotation.Keep
     @Throws(CertificateException::class)
-    fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, host: String): List<X509Certificate> {
-        if (host != expectedHost) throw CertificateException("连接地址发生变化")
+    fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, host: String?): List<X509Certificate> {
+        // Conscrypt passes null for the hostless Bluetooth SSLEngine; Wi-Fi still requires its exact host.
+        if ((host ?: "") != expectedHost) throw CertificateException("连接地址发生变化")
         checkServerTrusted(chain, authType)
         return chain.toList()
     }

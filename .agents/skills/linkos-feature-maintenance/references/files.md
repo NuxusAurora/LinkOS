@@ -23,6 +23,7 @@
 ## Android 引擎、SAF 与 MediaStore
 
 - core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟与 autoReceive 策略。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app LinkRuntime 组合，PairingViewModel 借用。
+- 与聊天共享会话时，ChatProtocol.handles 必须经 SessionRouter.controlType 仅读严格信封/type，不得用 PairingProtocol.fields 提前验证文件 size/offset。2026-09-28 真机复现此错误导致 offer/ack 分派前断连；混合 offer/聊天/chunk/ack 回归和修复后双向附件已通过，入口/约束见 chat-bluetooth.md。只组合文件扩展的 USB 引擎测试不覆盖该组合边界。
 - `AndroidFileAccess.kt` SAF 输入仅用户选择的 Uri，流式哈希后二次打开发送，变化由最终校验拒绝。接收 MediaStore Download/LinkOS/Received，IS_PENDING=1；SHA 校验后 flush/fd.sync、关闭再发布。系统分配重名；取消/断连删除 pending。
 - 初始化清理仅本包、本目录、IS_PENDING=1；cleanAbandoned 与 create 同锁，首次创建前确保清理结束，不删除公开文件或其他应用数据。存储操作失败显示失败；保留正式信任数据。
 - 引擎工作在 IO；生命周期锁保护写入/最终发布与 disconnected 的先后，旧引擎通过 socket/engine 身份检查不能更新新会话。取消预先置位，哈希每块检查。清理先脱离引用再关闭流/abort，失败也不留下可复用的旧任务。
@@ -44,3 +45,4 @@
 - `make-transfer-fixture.mjs` 用 ffmpeg 生成 4 秒 MP4 并合法 free atom 填充到 100 MiB。测试 Android `TransferDeviceTest.kt` 使用独立 alias/数据库、私有发送文件与专门 Download/LinkOS/TestReceived；双向保存后核对 SHA，记录耗时、端到端平均吞吐（包括准备/确认/保存）、基线/峰值 PSS（采样100ms）。Windows `sample-transfer-memory.ps1` 每200ms记录测试进程 WorkingSet/Private。
 - 输出 artifacts/sprint3-device：视频、测试主机日志、benchmark.json、windows-memory.csv，均忽略；finally 移除专用 reverse/QR/私有测试文件与测试媒体，不重启 ADB。USB 成功不证明 Wi-Fi、SAF 手动操作或 Compose 外观，三者另行验收。
 - 交付同步 HANDOFF/RUNBOOK/验证文件，按实际证据列未测矩阵：100 MiB USB/Wi-Fi、手机预览/大字体/横屏、系统选择器、磁盘满、掉电残留、网络故障、更多设备。不得提前承诺网速或把构建描述成真机成功。
+- 本轮开始联测：USB 双向各 100 MiB 通过（在混合分派修复前）；修复后正式 Wi-Fi txt/PNG/手机回传与蓝牙双向 131073 字节（三块）通过，源/实收 SHA-256 一致，默认免确认。原广播方式蓝牙再次回传生成 `(1)` 且原/新哈希一致、图片同样重名另存；实际图片图库打开已验证。完整 evidence 与剩余项在 `docs/verification/Chat_Bluetooth_2026-09-28.md`，不将小文件结果扩展为蓝牙大文件吞吐保证。

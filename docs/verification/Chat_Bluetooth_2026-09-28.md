@@ -1,10 +1,53 @@
 # 聊天、后台悬浮与仅蓝牙：实现记录
 
-本轮实现用户追加的全部入口：双向聊天及手动复制、图片/文件附件、手机后台服务和悬浮胶囊、电脑托盘和可隐藏小球/拖入文件、最近改动 5 文件及目录浏览、可信设备默认自动接收、手机收件列表直接打开、RFCOMM 加密数据通道。
+## 本轮联测与缺陷修复（用户“开始测试”，2026-09-28）
+
+手机为 PLA-AL10 / Android 12，通过 USB 可用。使用真实绑定和正式 Windows 客户端，不加入模拟在线设备；用户确认已系统蓝牙配对。以下结果替代旧小节中“最终未测试”的当前状态，旧记录保留为历史。
+
+### 自动检查与 USB 基线
+
+- `scripts/dev.ps1 windows-check`：前端 2 passed，TypeScript/Vite 通过，Rust 14 passed / 2 ignored（两个设备主机需要单独入口）。`android-check`：core 26 passed，Debug APK 与 lint 通过；lint 0 errors / 19 warnings / 2 hints。最后一次 core 为 UP-TO-DATE，引用本轮路由修复后实际执行的 26 项结果，之后 core 未再修改。
+- `scripts/sprint3-device-test.ps1`：instrumentation OK (1 test)，Windows host 1 passed。USB reverse 下双向各 104857600 字节，实收 SHA-256 均为 `a772570f573ad404b04ac683c258453061bbe0c7f74f44dd49f677c7599bdea2`。手机→电脑 30257 ms / 3.3050 MiB/s，电脑→手机 18789 ms / 5.3223 MiB/s；手机 PSS 基线 56718、峰值 79739 KiB。吞吐是含准备/确认/保存的端到端值，不是蓝牙或纯链路速度。
+- USB 脚本用独立信任/alias/收件夹，不读取正式身份；finally 清除专用 reverse/QR/夹具。此测试在混合会话修复之前，而且只组合文件扩展，不能覆盖聊天路由抢先解析文件的问题。修复后的实际客户端附件测试另列下方。
+- `PinnedTrustDeviceTest` 新增两项 Android instrumentation 回归：原代码 2 failures，改正后 OK (2 tests)。通过反射模拟 Conscrypt 的 null host，断言蓝牙仍拒绝空证书链，Wi-Fi 的 null/空/其他 host 都按证书异常拒绝，正确 host 仍进入完整证书验证。此测试不替代真实有效证书握手，实际蓝牙/Wi-Fi另行验证。
+- 证书修复后的 `scripts/sprint2-device-test.ps1`：instrumentation OK (1 test)，Windows android_bridge_host 1 passed，真实固定身份 WSS/Keystore/Room、错误 pin 拒绝、重连和撤销通过；正式身份/信任未改，脚本完成后 reverse 为空。
+
+### 真机发现并修复的问题
+
+1. 混合聊天与文件连接：电脑发送 74 字节 txt 时会话立即结束。`ChatProtocol.handles` 调用 `PairingProtocol.fields`，后者不接受文件 offer 的 size 或 ack 的 offset 数值；在分派前抛“字段类型无效”。先新增真实 SessionRouter 组合回归复现（25 tests / 1 failed），再以 `SessionRouter.controlType` 仅读 type 分派，业务解析仍完整校验。严格 JSON/4096 字节/重复顶层字段/type 字符串/单文档检查保留，另加非法信封与业务字段回归。修复后 core 26 通过，双向真机附件通过。
+2. 蓝牙 TLS：Android Conscrypt 为无主机名 SSLEngine 反射调用三参数 `PinnedTrust.checkServerTrusted`，host 为 null；原非空 Kotlin 参数引发 NPE/SSLHandshakeException。改 host 为可空，仅在 expectedHost 为空的蓝牙入口将 null 规范成空；WSS 仍必须精确匹配，SPKI/自签名/有效期及握手后的身份复核保留。临时诊断日志已移除，未记录聊天、令牌或私钥。
+
+初次 RFCOMM socket.connect 曾出现 read failed / socket closed or timeout，目标地址正确、discovery=false。临时对照微软广播示例的允许发现选项后进入 TLS；证书修复后恢复原 `StartAdvertising`，认证、手机→电脑 131073 字节文件和电脑→手机 PNG 均成功。因此未确定初次 RFCOMM失败原因，试验 Windows 改动已撤回，不将广播选项列为修复。后续复现先查 adapter/SDP/socket.connect 阶段，不能直接放宽身份/加密。[微软 RFCOMM 服务示例](https://github.com/microsoft/Windows-universal-samples/blob/main/Samples/BluetoothRfcommChat/cs/Scenario2_ChatServer.xaml.cs)仅用作对照依据。
+
+### 实际客户端与外观
+
+| 场景 | 结果与证据范围 |
+| --- | --- |
+| Wi-Fi 双向聊天 | 手机 ASCII 测试文本、电脑中文/English/数字实际收到，两端送达状态；无 USB reverse |
+| 手机后台胶囊 | 允许悬浮权限、启用服务后回到桌面，电脑消息在胶囊收到，胶囊回复在电脑收到；隐藏后连接保留。修复后后台自动接收文件也通过 |
+| 最近 5 文件与取消 | 生成六个已知时间顺序 txt，面板正确显示 6/5/4/3/2 和扫描边界提示；主窗草稿“取消附件后应保留的草稿 123456”在原生对话框取消后保留，无新增任务 |
+| 修复后 Wi-Fi 附件 | 主窗近期 txt6→手机、浮窗原生选 PNG→手机、手机 OpenDocument txt6→电脑，均完成/免确认/连接保留/保存哈希一致 |
+| 收件直接打开 | 手机点击 PNG→系统 chooser→图库，实际显示蓝底白色 L；txt 仅出现 chooser，未选择查看器 |
+| 浮窗/小球 | 本机 96×96 圆形四边完整；320×560 长中文/英文多行换行，输入和两侧按钮可见，消息已送达。使用 set_value，不能据此证明真实 IME；其他 DPI/显示器未测 |
+| 仅蓝牙 | Windows bt:// 服务，手机 Wi-Fi=0，电脑 53317 TCP 监听为空、reverse 为空；已有绑定认证 TLS 1.3 后双向文本送达，双向 131073 字节（三个块）文件保存哈希一致；手机收件约 1.1 秒，电脑回传保存约 3.9 秒，只是本次小文件界面耗时。停止服务后手机断开且保留信任。电脑 Wi-Fi用于本聊天，两端同时关闭尚未测 |
+
+文件 SHA-256：txt6 `5d81805bd4d272e5673a4d1d7b653e5ec569108bec9e632f4e6600488fb7b2bd`；PNG `845460cd3691fd2523009dd382b6d8d10b27bf5c0a540945aa60b49dd981598e`；131073 字节 bin `dd84db969f4ff2abb79c8c2fbc06e8d8e02c46d6481c958e057f7ad7a24c58a7`。源在 Documents/LinkOS/TestSend，实收在两端 LinkOS/Received。截图与临时操作工具位于忽略的 `artifacts/chat-device/`，USB日志/benchmark在 `artifacts/sprint3-device/`；生成产物和真实信任不提交。
+
+原 Windows 广播方式下再次手机→电脑 bin 生成 `linkos-bluetooth-131073 (1).bin`，原/新文件哈希均一致；电脑→手机 PNG生成 `linkos-chat-image (1).png`，原/新哈希同样一致，重名不覆盖通过。本轮修复版 APK SHA-256 `b1e476a53c5101fa8d40c864b2aad69e3b50e2ad21ffa21659a7cce09909b133`，EXE `b4459955580d8fe81e2415d5f25281bcd555aa00f9dfb2e97318d22282463bdf`。前一个仅路由修复版 APK 为 `be7395c64fcfd7b95b00a7fd08295a99cd4f9ee6004af02fd97850c3dbb85ab8`；修复版 APK 另加入 null host 修复。
+
+收尾时并发开发更新了 MainActivity/图片选择器与 Windows 悬浮窗源码，并替换产物；保留其改动，不重复构建追赶版本。此时 APK SHA-256 为 `f4d505b34a959f4192012cf64bd9869b0c375f563d3b8e08433180f82f3ddb8f`（已核对手机实际安装 base.apk），EXE 为 `35f44a2349509998a0d425abdb7c87ac64a033486f1abc5753efdaecd7902629`。仅对这两个新产物追加正式客户端 Wi-Fi 收尾复测：沿用原信任记录建立 TLS 1.3，无 USB reverse；手机文本 `LinkOS-final-WiFi-20260928` 在电脑收到且手机显示已送达，电脑文本 `LinkOS 最终 Wi-Fi 复测：中文、English、123456。` 在手机收到且电脑显示已送达。手机证据 `artifacts/chat-device/wifi-final-received.png/.xml`；完整自动/附件/蓝牙结果仍归属前述本轮修复构建，未据此宣称新增界面改动验收通过。收尾 Wi-Fi/连接保持、手机后台胶囊关闭、可信自动接收开启，电脑悬浮窗隐藏。
+
+未验收：复制后粘贴、超长/断连草稿与 ACK 超时实际体验；胶囊选择附件/通知停止/恢复/权限撤回/旋转/主题/真实 IME；托盘/拖入单多文件/不同 DPI 与屏幕边缘；免确认开关持久化、逐次确认、PDF/无查看器、撤销/满盘/权限失败；蓝牙首次 QR/错误身份/关蓝牙/断连传输/大文件与两端 Wi-Fi同时关闭。胶囊在前台可覆盖连接按钮，需先隐藏/关闭入口再操作，尚未调整前台自动隐藏策略。累计操作与标准见 RUNBOOK。
+
+### 依赖边界复查
+
+路由只拥有信封/type，完整协议校验仍在各业务解析器；无 PairingController→聊天/文件、core→Android/UI 的新反向引用。null host 适配属于 Android 证书系统入口，不迁移信任、不改变线协议、文件引擎或 UI。新增混合分派和反射证书测试分别覆盖其边界；构建与结构复查不替代上述实机/外观结果。
+
+此前已实现用户追加的入口，以下为历史实现记录：双向聊天及手动复制、图片/文件附件、手机后台服务和悬浮胶囊、电脑托盘和可隐藏小球/拖入文件、最近改动 5 文件及目录浏览、可信设备默认自动接收、手机收件列表直接打开、RFCOMM 加密数据通道。
 
 ## 证据范围
 
-- 用户最新安排为“先做实现，稍后再测”。手机断开后不再安装、不启动设备脚本、不轮询 ADB；后续自动测试与双端/视觉验收按 AGENTS 默认策略延期。
+- 以下是开始联测之前的历史证据。当时用户安排“先做实现，稍后再测”；当前用户已要求“开始测试”，已执行结果见顶部本轮联测小节。
 - 此前已执行的阶段检查：聊天/自动接收策略加入后 Windows 前端 2 项、Rust 13 项通过，2 个设备主机测试忽略；Android core 21 项通过，APK 构建/lint 通过。上述结果早于最终蓝牙适配及收尾，不代表最终源码回归通过。
 - 电脑阶段实际打开过主界面聊天与小球展开、收起、隐藏；最终自适应尺寸、附件面板和拖入发送尚未验收。手机新 APK 尚未安装，后台胶囊没有真机证据。
 - 最终 windows-compile 通过：TypeScript/Vite、cargo check --tests；windows-build 通过并生成 release/linkos.exe。android-build 通过：core 测试源码编译、Debug APK、lint（0 errors / 19 warnings / 2 hints）。没有执行最终测试。

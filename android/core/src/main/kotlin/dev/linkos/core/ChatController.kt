@@ -1,6 +1,10 @@
 package dev.linkos.core
 
 import com.google.gson.Gson
+import com.google.gson.Strictness
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import java.io.StringReader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.SecureRandom
@@ -16,7 +20,7 @@ object ChatProtocol {
     }
     fun validText(text:String)=text.isNotBlank() && text.toByteArray().size<=2048 && Charsets.UTF_8.newEncoder().canEncode(text) && text.none {it=='\u0000' || (Character.isISOControl(it) && it!='\n' && it!='\t')}
     fun encode(c:ChatControl):String=Gson().toJson(c).also {parse(it)}
-    fun handles(frame:SessionFrame)=frame is SessionFrame.Text && PairingProtocol.fields(frame.value)["type"] in setOf("chat","chat_ack")
+    fun handles(frame:SessionFrame)=SessionRouter.controlType(frame) in setOf("chat","chat_ack")
 }
 data class ChatMessage(val id:String,val peerId:String,val text:String,val outgoing:Boolean,val status:String,val receivedAt:Long)
 data class ChatState(val connectedId:String?=null,val messages:List<ChatMessage> = emptyList(),val detail:String="连接设备后开始聊天")
@@ -62,6 +66,25 @@ class ChatController(private val now:()->Long=System::currentTimeMillis):Session
 }
 
 class SessionRouter(private val routes:List<Pair<(SessionFrame)->Boolean,SessionExtension>>):SessionExtension {
+    companion object {
+        // Routing only owns the discriminator; each business protocol validates its own fields.
+        fun controlType(frame:SessionFrame):String? {
+            if(frame !is SessionFrame.Text)return null
+            require(frame.value.toByteArray(Charsets.UTF_8).size<=4096) {"消息过大"}
+            val names=mutableSetOf<String>();var type:String?=null
+            JsonReader(StringReader(frame.value)).use {reader->
+                reader.strictness=Strictness.STRICT;reader.beginObject()
+                while(reader.hasNext()) {
+                    val name=reader.nextName();require(names.add(name)) {"重复字段"}
+                    if(name=="type") {require(reader.peek()==JsonToken.STRING) {"消息类型无效"};type=reader.nextString()}
+                    else reader.skipValue()
+                }
+                reader.endObject();require(reader.peek()==JsonToken.END_DOCUMENT)
+            }
+            require(type!=null) {"缺少消息类型"}
+            return type
+        }
+    }
     override fun connected(target:PairingTarget,connection:SecureConnection) {routes.forEach {it.second.connected(target,connection)}}
     override suspend fun frame(frame:SessionFrame) {val route=routes.firstOrNull {it.first(frame)}?:error("不支持的消息");route.second.frame(frame)}
     override fun disconnected(connection:SecureConnection) {routes.forEach {it.second.disconnected(connection)}}

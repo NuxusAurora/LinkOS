@@ -1,13 +1,13 @@
 # 聊天、悬浮入口、收件打开与仅蓝牙维护
 
-2026-09-28 用户追加授权，已实现源码与运行入口；最终自动/双端/视觉验收待用户后续联测。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。测试安排遵守 AGENTS 默认策略，无可用手机时用 `windows-compile` / `android-build`，不运行含自动测试的 check。
+2026-09-28 用户追加授权，已实现源码与运行入口；本轮自动回归与部分 Wi-Fi 真机/视觉验证通过，仅蓝牙及剩余矩阵按最新 verification 登记。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。测试安排遵守 AGENTS 默认策略，无可用手机时用 `windows-compile` / `android-build`，不运行含自动测试的 check。
 
 ## 聊天协议与状态
 
 - 契约 `protocol/chat-v1.json`；Rust `chat.rs`，Kotlin core `ChatController.kt`。文本最多 2048 UTF-8 字节，完整控制帧 4096；id 128 位随机数/32 小写十六进制；拒绝未知/重复字段、错误类型、空白、非法 Unicode 和控制字符（允许换行/Tab）。两端读取共享向量。
 - 每设备 200 条内存记录，重启丢弃；20 条/秒入站；同 id 同文本重复入站只 ACK，不重复记录，冲突拒绝。ACK 仅代表对方内存收到，30 秒无 ACK/断连转未送达，不自动重发、不保存验证码、不读取短信或系统剪贴板。复制必须来自本地点击。
-- Kotlin ChatController 拥有 StateFlow，只通过 send/connected/frame/disconnected/expire 修改；Application 每秒驱动 expire。SessionRouter 通用分派，不让 PairingController 导入聊天/文件。Windows Hub 独立拥有队列/状态，认证后 attach；设备同时有多条会话时发送拒绝，解绑清除聊天历史并关闭旧会话。
-- 修改协议同时改共享契约、两端解析与 `ChatControllerTest.kt` / `chat::tests`。核对重复/限长/ACK/超时/断连、未认证拒绝，以及 session_tests 的真实 TLS 聊天路径。最终回归尚未执行。
+- Kotlin ChatController 拥有 StateFlow，只通过 send/connected/frame/disconnected/expire 修改；Application 每秒驱动 expire。SessionRouter 通用分派，不让 PairingController 导入聊天/文件。`controlType` 只读取严格 JSON 信封的 type，保留 4096 字节、重复顶层字段、字符串类型和单文档限制；不得在 handles 中调用绑定字段解析器，否则文件 size/offset 数值会提前失败。完整字段校验由 ChatProtocol/TransferProtocol 负责，不能以分派通过代替业务验证。混合 offer/聊天/chunk/ack 及严格信封回归在 ChatControllerTest；本轮先复现失败，再修复并真机验证双向附件。Windows Hub 独立拥有队列/状态，认证后 attach；设备同时有多条会话时发送拒绝，解绑清除聊天历史并关闭旧会话。
+- 修改协议同时改共享契约、两端解析与 `ChatControllerTest.kt` / `chat::tests`。核对重复/限长/ACK/超时/断连、未认证拒绝，以及 session_tests 的真实 TLS 聊天路径。本轮 Windows 前端 2/Rust 14（忽略 2 设备主机）、Android core 26 通过；实际 Wi-Fi 聊天/后台/附件及尚未测试子项见最新 verification。
 
 ## Android 后台与悬浮胶囊
 
@@ -42,8 +42,10 @@
 - 契约 `protocol/bluetooth-session-v1.json`，Classic RFCOMM UUID `4c696e6b-4f53-4001-8001-000000000001`。地址严格为 bt://大写单播非零MAC/linkos；PairingProtocol/session_protocol 两端共享合法/非法向量，QR 支持此地址。
 - Windows `rfcomm.rs` owns provider/listener/event token；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP，与 Wi-Fi 服务互斥，停止后切换。
 - Android `pairing/BluetoothClient.kt` 从 BluetoothSocket 流接入 core `BluetoothTlsStream`；Socket connect/读写在 IO，取消直接 close 中断阻塞。TLS 1.3 + TLS_AES_256_GCM_SHA384、固定 SPKI、自签名与有效期必须保留；蓝牙没有 IP SAN，地址不能当信任依据。证书后仍使用原挑战/签名/一次性票据认证。
+- Android Conscrypt 向 PinnedTrust 的三参数反射入口传 null host（无主机名 SSLEngine）。host 参数须可空，仅蓝牙空 expectedHost 将 null 当空并继续完整证书验证；WSS 仍精确匹配地址。`PinnedTrustDeviceTest` 先失败再通过 OK (2 tests)，有效证书蓝牙实际握手/双向消息/三块附件通过；修改后还须 Sprint 2 完整 WSS 设备桥回归，详见 pairing.md。
 - TLS 后直接 RFC6455 帧，无 HTTP Upgrade；Android 客户端加掩码，服务器不加掩码；只接受 FIN/无扩展/正确 opcode、长度与 UTF-8。TLS record 18432、完整文本 4096、二进制 65576，分配前检查；队列上限 8、15 秒 Ping。BluetoothStreams 为通用流/SSLEngine 适配，不依赖 Android/业务 UI。
 - Android 选择系统已配对电脑，再用已存公钥 resume；临时蓝牙重连保留已有 Wi-Fi endpoint。首次可扫码绑定蓝牙地址。系统蓝牙配对按 OS 要求只做一次；应用可信接收不取消 OS 配对。
-- 构建通过不能证明驱动、SDP 发现、Conscrypt SSLEngine、系统配对与真实吞吐。必须关闭两端 Wi-Fi、确认 endpoint bt:// 后真实双向消息/图片/文件；错误 pin、权限撤回、蓝牙关闭、撤销、超时及服务停止待用户联测。
+- 构建通过不能证明驱动、SDP 发现、Conscrypt SSLEngine、系统配对与真实吞吐。本轮手机 Wi-Fi关闭、reverse为空、电脑无 TCP服务监听，实际双向消息/131073 字节附件和电脑→手机图片通过，停止服务后断连/信任保留；重名另存且哈希一致。电脑 Wi-Fi用于本聊天，两端同时关闭仍待测；首次 QR/错误 pin/权限撤回/蓝牙关闭/撤销/中断传输/大文件等仍待用户后续联测。
+- 初次 RFCOMM connect 失败时，临时尝试微软样例的允许发现广播；随后进入 TLS。修复 null host 后恢复原 StartAdvertising 也认证/收发成功，未能确定初次失败原因；试验改动与诊断日志撤回，不把广播选项宣称为修复。后续若复现，先按阶段收集 adapter/SDP/socket.connect 证据，不削弱加密或直接反复重新配对。
 
 平台依据：[Android SSLEngine](https://developer.android.com/reference/javax/net/ssl/SSLEngine)、[BluetoothSocket close 中断](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[Windows RFCOMM 广告](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.rfcomm.rfcommserviceprovider.startadvertising)。
