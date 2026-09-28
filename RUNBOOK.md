@@ -10,7 +10,7 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 1. 无手机时继续开发和必要的文档/静态检查或编译构建；`windows-check`、`android-check` 包含自动测试，默认暂缓，不能当作单纯构建命令使用。设备脚本、安装、双端联调和手机视觉检查也暂缓。不反复等待/轮询设备，不自动重启 ADB 或修复驱动。文档静态检查不属于运行应用测试。
 2. 每轮交付在回复和 `HANDOFF.md` 中提出本轮测试需求，标记“待用户后续联测”。已有未完成项保留，重复项合并；本轮未测试的实现与历史通过的设备结果分开记录。
-3. 用户后续连接手机并开始联测后，先确认当前源码/构建和手机可用状态，再按累计清单运行相关自动测试、设备脚本与手动验收。仅运行本轮相关检查，逐项记录通过、失败或仍未测试，并写入对应 `docs/verification/` 证据文件及 `HANDOFF.md`。
+3. 用户后续连接手机并开始联测后，先确认当前源码/构建和手机可用状态，再按下节“测试申请与排队”取得资格，运行累计清单中的相关自动测试、设备脚本与手动验收。排队期间不改代码；结束/失败后清理并释放。仅运行本轮相关检查，逐项记录通过、失败或仍未测试，并写入对应 `docs/verification/` 证据文件及 `HANDOFF.md`。本文后续所有测试命令均在取得资格后运行。
 
 测试需求使用以下格式，内容按实际改动填写，不把未实现功能写成可测：
 
@@ -19,6 +19,37 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 | 本轮受影响功能及关键异常路径 | 手机、连接方式、权限、构建产物、测试文件等 | 可复现的操作顺序或本文对应命令 | 可观察的界面/连接/保存/清理结果 | 接线、授权、扫码、前后台切换等实际所需操作 | 待用户后续联测；执行后登记结果与证据路径 |
 
 没有执行的测试明确写“未测试”；编译成功只证明构建，不证明双端互通、手机行为或视觉质量。单纯文档规则更新只需文档静态核对，无需安排手机联测。
+
+## 测试申请与排队
+
+项目默认技能：`.agents/skills/linkos-test-queue/SKILL.md`；执行入口：该目录的 `scripts/reserve.py`，需要 Python 3 与 Git（本机 `python` 可用）。自动测试、设备脚本、手动功能/视觉验收、双端联调及队列自身回归均先申请；纯静态检查/编译遵循技能的共享资源边界。此流程不覆盖无手机时默认暂缓测试的条件，也不额外要求用户批准已有授权。
+
+从仓库根目录执行；`chat-id` 换成聊天 ID 或一次生成后沿用的 UUID，票号换成申请实际返回值：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "Windows 本轮回归" --command "scripts/dev.ps1 windows-check"
+# 等候时仅查询自己已提交的申请，不修改代码或先运行测试：
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket 1 --owner "chat-id"
+# 仅在 ready=true、state=active、退出码 0 后执行原命令：
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check
+# 测试进程结束且测试资源清理后释放（失败填 failed，中断填 interrupted，未执行填 not-run）：
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 1 --owner "chat-id" --result passed --note "实际结果及证据路径；进程/资源已清理" --confirm-stopped
+# 等待时要改代码或取消，先撤回申请；之后开发完重新申请，不能保留旧排位：
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel --ticket 1 --owner "chat-id" --note "撤回申请，调整实现后重新排队"
+```
+
+同一仓库/关联 worktree 共用 Git common-dir 下 `linkos-test-queue/queue.sqlite3`，自动建库，不进入提交。SQLite 事务原子发号，严格 FIFO；无活动申请且自己是队首时立即获得资格，否则退出码 2、`ready=false`。释放后队首通过 `poll` 取得资格，新申请不会插队。退出码 1 为错误，参数错误可能为 2，始终同时核对 JSON 状态。跨目录调用在 action 前加 `--project "仓库或 worktree 路径"`。
+
+等待约每 15–30 秒查询一次，单次等待不超过 60 秒；报告票号/排位，不在等待期间编辑、格式化、生成或还原代码/配置/协议/资源，不切分支/合并，也不安装产物、占用测试端口或更改设备状态。轮到后核对源码/产物，再执行本轮测试。需要修复时先结束并释放资格，开发后重新排队。
+
+未登记的外部测试不会自动检测，首次申请前核对现有测试日志/进程/占用信息；有未登记测试时先登记其占用，再排自己的申请，细节按技能执行。聊天/工具进程退出不自动释放活动票，以免其测试子进程还在运行。没有超时抢占：原占用确认全部停止且清理后，按票号及 owner 取消等待票或用 `finish --result interrupted --confirm-stopped` 关闭活动票；数据库异常不删除或重建。代码冻结由技能协作规则落实，脚本不拦截文件写入。
+
+队列工具回归：取得本项目测试资格后执行 `rtk proxy python -B .agents/skills/linkos-test-queue/scripts/check_queue.py`。它仅创建临时 Git 仓库，验证跨进程 FIFO、8 个并发申请仅一个活动、取消/失败释放、错误 owner/提前释放拒绝、重复申请幂等及关联 worktree 共享；不使用应用数据或手机，不代替应用回归/实际协作等待验收。
+
+| 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
+| --- | --- | --- | --- | --- | --- |
+| 多聊天真实测试排队与代码冻结 | 可用于本轮验收的手机；两个已授权测试聊天共用该仓库 | A 申请并测试，B 申请并等待；A 清理释放后 B poll 并执行；对比 B 等待期间相关源码状态 | 同时最多一个测试；票号顺序一致；B 等待时无代码修改/冲突操作；失败/取消不残留错误占用 | 后续开始联测时安排两个聊天，连接手机并按实际功能授权操作 | 待用户后续联测；不为验证队列默认创建新聊天或子代理 |
 
 ## 目录与入口
 
@@ -38,6 +69,7 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 | `android/core/src/main/kotlin/dev/linkos/core/DiscoveryController.kt` | 扫描窗口、去重、过期、节流和回调隔离 |
 | `android/app/src/main/java/dev/linkos/app/ui/DiscoveryScreen.kt` | Compose 设备列表 |
 | `scripts/dev.ps1` | 本地构建便捷入口 |
+| `.agents/skills/linkos-test-queue/SKILL.md` / `scripts/reserve.py` / `scripts/check_queue.py`（后两项位于该技能目录） | 默认测试申请、FIFO 队列、代码冻结指导及工具自身回归 |
 | `scripts/repair-adb-interface.ps1` | 单个 Huawei/Honor WinUSB ADB 接口的只读诊断及可回退修复 |
 | `windows/vite.config.ts` | 排除 Rust 构建目录的前端文件监听配置 |
 | `windows/app-icon.svg` / `windows/src-tauri/icons/` | 桌面图标源文件与构建所需 PNG/ICO |

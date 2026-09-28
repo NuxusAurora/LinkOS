@@ -1,0 +1,73 @@
+---
+name: linkos-test-queue
+description: LinkOS 项目默认测试申请与 FIFO 排队。执行自动测试、真机测试、双端联调或测试队列自身回归前使用；申请后等待期间不改动代码，取得测试资格后执行并释放。
+---
+
+# LinkOS 测试申请与排队
+
+由项目根目录 `AGENTS.md` 默认启用。路径相对仓库根目录，所有聊天及关联 Git worktree 使用同一队列；不派生子代理。
+
+## 触发与边界
+
+- 需要实际执行自动测试、设备测试、手动功能/视觉验收、双端联调或队列工具自身回归时，先按本技能提交申请；`windows-check` / `android-check` 和设备脚本均包含测试。
+- 保留 `AGENTS.md` 的手机条件：无已连接、可用于本轮验收的手机且用户未单独要求该项测试时，记录“待用户后续联测”，暂不申请或占队。只读检查、文档静态核对、纯编译不自动入队；若会覆盖别人正在验收的共享 APK/EXE、操作测试端口或设备，也先申请。
+- “申请”是登记队列，不是再次向用户征求许可。现有授权内的测试，轮到后直接执行。
+- 本技能是协作约定，不是代码写入拦截器。未登记的外部测试不会被脚本自动识别；不能用空队列证明机器没有测试。
+
+## 提交申请
+
+1. 完成实现并保存测试命令、范围、当前 HEAD/相关源码状态及产物位置；一次申请只覆盖本轮必要测试。选择稳定且唯一的 `owner`（聊天 ID，或生成一次 UUID）；后续调用沿用它。
+2. 读取队列 `status`，并核对现有测试日志/进程和其他聊天的占用信息。若有未登记的已运行测试，先为该次测试登记 `owner=existing-<唯一标识>` 的占用申请，记录实际进程/测试入口；不要启动第二个测试或停止原测试。原测试结束且资源清理后，关闭该占用。无法确认原测试是否结束时继续等待。
+3. 使用项目内工具提交申请，填写真实命令描述（不写凭据、二维码或个人数据）：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "本轮测试范围" --command "scripts/dev.ps1 windows-check"
+```
+
+申请原子分配递增 `ticket`。无活动申请且自己是队首时返回 `state=active`、`ready=true`、退出码 **0**，立即进入测试；否则返回 `state=waiting`、`ready=false`、退出码 **2**，开始排队。报告申请号、排位、测试范围和代码冻结状态。重复同 owner、同范围/命令申请返回原票号；不同申请须先关闭旧申请。
+
+## 排队与代码冻结
+
+- 从提交申请到取得资格，**不新增、编辑、删除、格式化、生成或还原本轮代码**，包括测试源码、配置、依赖、协议和影响构建的资源；不通过其他聊天代改，不切分支、不拉取/合并。只允许只读查看、等待、查询队列及保存独立测试记录。代码冻结是本申请者的约定，不假定其他开发工作已经停止。
+- 等待时不能先运行测试、安装/覆盖待验收产物、占用端口、改设备状态、重启 ADB 或启动冲突构建。
+- 使用短工具调用查询自己的申请；间隔约 15–30 秒，单次等待不超过 60 秒，维持必要进度沟通。不因等待过久插队，也不重复创建票号：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket 2 --owner "chat-id"
+```
+
+- **只有 `state=active`、`ready=true` 且退出码 0 才能启动测试**；`status` 看见队首仍不足以取得资格。释放上一票后，队首通过 `poll` 原子取得资格，新申请不能越过已有等待者。
+- 如果需要改代码/范围或用户取消，先 `cancel` 自己的等待申请，再恢复开发；改完重新申请并排到队尾。取消是明确撤回申请，不能把等候时间当成取消或授权：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel --ticket 2 --owner "chat-id" --note "撤回申请，修改实现后重新排队"
+```
+
+## 执行、释放与中断恢复
+
+1. 取得资格后核对实际源码/产物及手机状态。其他聊天改变了源码时，记录当前版本及差异，验证本轮相关部分；不得用旧产物结果声称当前改动通过。如需修复，先清理并关闭申请，再开发、重新排队。
+2. 执行原测试，保留原命令、参数、环境与退出判定。测试期间保持被测代码稳定；排队工具只分配资格，不执行测试，也不管理设备。
+3. 全部测试及后台主机结束、测试端口/reverse/临时资源清理后，登记真实结果并释放；失败也要释放，不能占着资格修代码：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 2 --owner "chat-id" --result passed --note "实际结果及证据路径；测试进程和资源已清理" --confirm-stopped
+```
+
+`result` 可用 `passed`、`failed`、`interrupted`、`not-run`。`--confirm-stopped` 是执行者基于进程/清理证据的声明，不是要求用户再次批准；不能提前声明。测试尚未执行但已取得资格，使用 `not-run`。
+
+脚本调用进程退出不会自动释放，因为测试可能跨多次工具调用。中断/聊天关闭留下的等待票或活动票不按时间失效；不要删除数据库或覆盖别人申请。恢复时核对票号、owner、原测试进程及子进程、端口/设备状态：确认已停止后，等待票用 `cancel`，活动票用 `finish --result interrupted --note "原占用、确认已停止的证据" --confirm-stopped`。确实仍在运行时保留占用。
+
+## 维护与验证
+
+- 状态归属：`scripts/reserve.py` 独占管理队列，SQLite `BEGIN IMMEDIATE` 保护分配/转换，唯一索引保证一个活动申请及每 owner 一个未关闭申请。只依赖 Python 标准库和 Git；不导入应用模块，不修改业务源码，不运行应用/ADB/测试进程。
+- 持久化：`git rev-parse --git-common-dir` 下 `linkos-test-queue/queue.sqlite3`，同仓库 worktree 共享，同机不同仓库隔离；不提交数据库。记录 HEAD 不是未提交源码摘要，验收者另保存本轮实际源码/产物证据。锁冲突、数据库损坏、未知 schema 均报错退出，不重置队列。
+- 命令必须从当前项目运行，或在 action 前加 `--project "仓库或 worktree 路径"`。退出码 1 为运行错误，参数错误也可能返回 2，必须同时检查 JSON `ready`/`state`，不能只看退出码。
+- 更新工具时保留 FIFO、事务、owner 校验、重复申请幂等、停止确认与同仓库共享路径；同步根目录规则、功能维护索引、`RUNBOOK.md` / `HANDOFF.md`。
+- 自身回归入口 `scripts/check_queue.py` 在临时 Git 仓库中验证跨进程 FIFO、8 个并发申请仅一个活动、取消/失败释放/错误 owner/提前释放拒绝、重复申请和关联 worktree 共享。也须先通过本项目队列取得资格：
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/check_queue.py
+```
+
+结果与限制见 `HANDOFF.md` 的“测试申请与排队”；协作聊天实际等待和手机联调不得仅凭这些工具回归宣称通过。
