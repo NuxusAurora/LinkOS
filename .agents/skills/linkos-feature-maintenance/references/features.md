@@ -2,6 +2,8 @@
 
 以下源码路径相对项目根目录。本文件记录更新约束；具体参数以协议及当前源码为准，构建命令及输出以 `RUNBOOK.md` 为准。
 
+以下各节的测试与真机验收步骤均服从 `AGENTS.md` 的“默认测试策略”和 `RUNBOOK.md` 的“默认测试策略与后续联测”：无可用手机连接时默认暂缓，先提出具体测试需求并写入 HANDOFF，待用户后续联测；静态检查/构建与测试结果分别记录。用户明确要求的单项测试按该次要求处理。
+
 ## 发现
 
 入口：`protocol/discovery-v1.json`；Windows `windows/src-tauri/src/{protocol,bluetooth,main}.rs`；Android `android/core/src/main/kotlin/dev/linkos/core/{DiscoveryPacket,DiscoveryController}.kt`、`android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt`、`MainActivity.kt` 和 `discovery/DiscoveryViewModel.kt`。
