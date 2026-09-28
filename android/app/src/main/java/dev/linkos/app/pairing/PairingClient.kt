@@ -1,0 +1,80 @@
+package dev.linkos.app.pairing
+
+import dev.linkos.core.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.*
+import java.io.IOException
+import java.security.cert.CertificateException
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
+import javax.net.ssl.*
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+class PairingClient : PairingTransport {
+    override suspend fun open(target: PairingTarget): SecureConnection = suspendCancellableCoroutine { continuation ->
+        PairingProtocol.validateEndpoint(target.endpoint)
+        val trust = PinnedTrust(target.serverId, java.net.URI(target.endpoint).host)
+        val context = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf<TrustManager>(trust), null) }
+        val client = OkHttpClient.Builder()
+            .sslSocketFactory(context.socketFactory, trust)
+            // Keep OkHttp's default hostname verifier: the numeric address must match an IP SAN.
+            .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_3).cipherSuites(CipherSuite.TLS_AES_256_GCM_SHA384).build()))
+            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+            .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).pingInterval(15, TimeUnit.SECONDS).build()
+        val messages = Channel<String>(8)
+        var peer = ByteArray(0)
+        fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
+        val socket = client.newWebSocket(Request.Builder().url(target.endpoint).build(), object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                try {
+                    val handshake = response.handshake ?: error("没有 TLS 握手")
+                    require(handshake.tlsVersion == TlsVersion.TLS_1_3 && handshake.cipherSuite == CipherSuite.TLS_AES_256_GCM_SHA384)
+                    peer = (handshake.peerCertificates.first() as X509Certificate).publicKey.encoded
+                    require(PairingProtocol.fingerprint(peer) == target.serverId)
+                    val connection = object : SecureConnection {
+                        override val serverPublicKey get() = peer.copyOf()
+                        override suspend fun receive() = messages.receive()
+                        override fun send(text: String) { check(text.toByteArray().size <= 4096 && webSocket.send(text)) { "发送失败" } }
+                        override fun close() { webSocket.cancel(); messages.close(); release() }
+                    }
+                    if (continuation.isActive) continuation.resume(connection) { _, value, _ -> value.close() } else connection.close()
+                } catch (error: Exception) { webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(IOException("TLS 身份校验失败", error)); release() }
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                if (text.toByteArray().size > 4096 || messages.trySend(text).isFailure) { messages.close(IOException("会话消息超过限制")); webSocket.cancel() }
+            }
+            override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) { messages.close(IOException("不支持二进制消息")); webSocket.cancel() }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { messages.close(IOException("连接已关闭")); webSocket.close(code, null) }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { messages.close(); release() }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                val error = IOException("连接失败，请检查身份与局域网服务", t)
+                messages.close(error); if (continuation.isActive) continuation.resumeWithException(error); release()
+            }
+        })
+        continuation.invokeOnCancellation { socket.cancel(); messages.close(); release() }
+    }
+}
+
+internal class PinnedTrust(private val expected: String, private val expectedHost: String) : X509TrustManager {
+    override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+    override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) { throw CertificateException("不支持客户端证书") }
+    override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+        if (chain == null || chain.size != 1) throw CertificateException("需要固定身份的自签证书")
+        val cert = chain[0]
+        cert.checkValidity()
+        if (PairingProtocol.fingerprint(cert.publicKey.encoded) != expected) throw CertificateException("电脑身份已变化")
+        PairingProtocol.publicKey(PairingProtocol.b64(cert.publicKey.encoded))
+        cert.verify(cert.publicKey)
+    }
+    // Android/OkHttp use this reflected overload to clean a validated chain.
+    // Without it, the fallback cleaner has no public CA anchors for our pinned self-signed identity.
+    @androidx.annotation.Keep
+    @Throws(CertificateException::class)
+    fun checkServerTrusted(chain: Array<X509Certificate>, authType: String, host: String): List<X509Certificate> {
+        if (host != expectedHost) throw CertificateException("连接地址发生变化")
+        checkServerTrusted(chain, authType)
+        return chain.toList()
+    }
+}

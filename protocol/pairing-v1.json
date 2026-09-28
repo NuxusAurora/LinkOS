@@ -1,0 +1,178 @@
+{
+  "version": 1,
+  "transport": {
+    "path": "/linkos",
+    "tls": "1.3",
+    "cipher": "TLS_AES_256_GCM_SHA384",
+    "max_message_bytes": 4096,
+    "auth_timeout_seconds": 15,
+    "max_connections": 16
+  },
+  "qr": {
+    "fields": [
+      "v",
+      "name",
+      "server_id",
+      "endpoint",
+      "token",
+      "expires"
+    ],
+    "lifetime_seconds": 120,
+    "token": "32 random bytes, standard padded Base64",
+    "server_id": "lowercase SHA-256 hex of DER SubjectPublicKeyInfo",
+    "expires": "Unix seconds; exclusive upper bound",
+    "endpoint": "wss://IPv4:port/linkos; no redirect, hostname, query, userinfo"
+  },
+  "identity": {
+    "algorithm": "P-256",
+    "public_key": "DER SubjectPublicKeyInfo, standard padded Base64",
+    "signature": "SHA256withECDSA, ASN.1 DER, standard padded Base64",
+    "server_proof": "TLS 1.3 CertificateVerify against QR/stored SPKI fingerprint; certificate validity, self-signature and IP SAN verified"
+  },
+  "transcript": "UTF-8: LinkOS/auth/v1\\n{server_id}\\n{challenge}\\n{mode}\\n{public_key}\\n{base64_utf8_name}\\n{token}\\n",
+  "messages": {
+    "challenge": {
+      "v": 1,
+      "type": "challenge",
+      "server_id": "hex",
+      "challenge": "32 random bytes, Base64"
+    },
+    "auth": "v, mode (pair/resume), public_key, name (1-64 UTF-8 bytes), token (empty for resume), signature; unknown/duplicate fields rejected",
+    "ready": {
+      "v": 1,
+      "type": "ready",
+      "server_id": "hex",
+      "session_id": "32 random bytes, Base64"
+    },
+    "revoke": "{\"type\":\"revoke\"}",
+    "revoked": "{\"type\":\"revoked\"}",
+    "heartbeat": "WebSocket ping every 15s; idle timeout 45s; no business messages"
+  },
+  "auth_vectors": [
+    {
+      "name": "valid_pair",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": true
+    },
+    {
+      "name": "valid_resume",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "resume",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "",
+        "signature": "MEUCIQCCtUmJeHjqerffovGhpCoBwbF0DtD72qS0IbtNcyRCgQIgF0nW0G0Mj7JLTJpvl6yE/SAHQ59Zveb9TnvlckFPm9U="
+      },
+      "valid": true
+    },
+    {
+      "name": "old_challenge_replay",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg=",
+      "auth": {
+        "v": 1,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    },
+    {
+      "name": "changed_server_identity",
+      "server_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    },
+    {
+      "name": "tampered_name",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "另一台手机",
+        "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    },
+    {
+      "name": "tampered_mode",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "resume",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    },
+    {
+      "name": "tampered_token",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 1,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "CgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    },
+    {
+      "name": "unknown_version",
+      "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+      "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+      "auth": {
+        "v": 2,
+        "mode": "pair",
+        "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+        "name": "测试手机",
+        "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+        "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+      },
+      "valid": false
+    }
+  ],
+  "transcript_vector": {
+    "server_id": "23f6cb397ced2ede76041888e7caf5efaad6e6a00a342fba6bda50d736da6a71",
+    "challenge": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+    "auth": {
+      "v": 1,
+      "mode": "pair",
+      "public_key": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwPtlEHMlGjhf+16TSPVJU0dMnX2ggwKxL76tm59ZIBPssaFIDdLD27O2zxmtLUthobBXAKZ77SALl6Cocw7W8g==",
+      "name": "测试手机",
+      "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+      "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
+    },
+    "utf8_base64": "TGlua09TL2F1dGgvdjEKMjNmNmNiMzk3Y2VkMmVkZTc2MDQxODg4ZTdjYWY1ZWZhYWQ2ZTZhMDBhMzQyZmJhNmJkYTUwZDczNmRhNmE3MQpCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPQpwYWlyCk1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRXdQdGxFSE1sR2poZisxNlRTUFZKVTBkTW5YMmdnd0t4TDc2dG01OVpJQlBzc2FGSURkTEQyN08yenhtdExVdGhvYkJYQUtaNzdTQUxsNkNvY3c3VzhnPT0KNXJXTDZLK1Y1b21MNXB5NgpDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrPQo="
+  }
+}

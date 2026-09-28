@@ -10,12 +10,11 @@
 
 ## 项目基线
 
-
-- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权范围：Sprint 1。
-- 先读 `HANDOFF.md`、`RUNBOOK.md` 和 `docs/plans/Sprint_1.md`。
+- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权范围：Sprint 1–2（2026-09-28 用户授权开始 Sprint 2）。
+- 先读 `HANDOFF.md`、`RUNBOOK.md` 和相关计划 `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md`。
 - Android 原生 Kotlin / Compose；Windows Tauri 2 / Rust / TypeScript。
 - BLE 发现是不可信输入，不能授予文件、剪贴板、通知或远控权限。
-- 协议变更同时更新 `protocol/discovery-v1.json`、Rust/Kotlin 实现和交叉测试。
+- 协议变更同时更新对应 `protocol/*-v1.json`、Rust/Kotlin 实现和交叉测试；BLE 契约为 `discovery-v1.json`，绑定契约为 `pairing-v1.json`。
 - 状态通过只读快照向 UI 暴露；系统适配器不依赖 UI。
 - 不加入模拟在线设备，不把编译成功描述为真机成功。
 - 不使用子代理，除非用户明确要求。

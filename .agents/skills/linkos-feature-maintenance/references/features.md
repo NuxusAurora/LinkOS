@@ -17,7 +17,7 @@
 
 先读 `docs/plans/Sprint_2.md`、`protocol/pairing-v1.json`。入口：Windows `windows/src-tauri/src/{session_protocol,identity,trust,session,main}.rs`；Android core `PairingProtocol.kt`、`PairingController.kt`；系统适配 `android/app/src/main/java/dev/linkos/app/pairing/{PhoneKey,TrustDatabase,PairingClient,PairingViewModel}.kt`；共享测试 `android/core/src/test/kotlin/dev/linkos/core/PairingProtocolTest.kt`。
 
-当前文件属于开发中状态。更新前检查 UI 是否接入、测试实际结果及生命周期调用；不得引用 Sprint 1 证据证明配对成功。
+详细更新步骤见 [绑定专项指导](pairing.md)，按协议、身份、持久化、Windows 会话、Android 状态机、TLS 适配、UI 和设备测试工具分别维护。UI 已接入；实际测试结果见 `docs/verification/Sprint_2_2026-09-28.md`，不得引用 Sprint 1 证据证明配对成功。
 
 - 协议拥有字段、签名转录、指纹和严格校验；固定公钥身份与证书校验均不可跳过。WSS / TLS 1.3 套件、地址格式和超时限制以契约为准。
 - Windows Identity 管 DPAPI 私钥和证书；TrustStore 管公开信任记录；SessionService 管 listener、短时一次性二维码、连接和撤销。Android Keystore 管私钥、Room 管公开电脑身份，Controller 组合可替换存储/身份/传输，UI 读取只读 StateFlow。
@@ -29,7 +29,7 @@
 
 ## 界面
 
-入口：`windows/src/{main.ts,presentation.mjs,style.css}`、`android/app/src/main/java/dev/linkos/app/ui/DiscoveryScreen.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。
+入口：`windows/src/{main.ts,pairing.ts,presentation.mjs,style.css}`、`android/app/src/main/java/dev/linkos/app/ui/{DiscoveryScreen,PairingScreen}.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。
 
 修改卡片、层级、间距和交互时同时检查窄窗口、长中英文名称、字体缩放、加载/禁用/错误/空列表/历史结果。实时计时由业务 Controller/服务拥有；显示不能把发现包装成认证连接。新增绑定 UI 须显式调用前台生命周期清理，过期二维码清除，不把令牌作为文本显示。网页预览无原生 BLE 桥，不能冒充在线设备。
 
@@ -37,7 +37,7 @@
 
 ## 开发工具
 
-入口：`scripts/dev.ps1`、`scripts/repair-adb-interface.ps1`、`scripts/generate-pairing-vectors.mjs`、`windows/vite.config.ts`、两端构建配置/锁文件、`windows/app-icon.svg` 和 `windows/src-tauri/icons/`。
+入口：`scripts/dev.ps1`、`scripts/repair-adb-interface.ps1`、`scripts/generate-pairing-vectors.mjs`、`scripts/sprint2-device-test.ps1`、`windows/vite.config.ts`、两端构建配置/锁文件、`windows/app-icon.svg` 和 `windows/src-tauri/icons/`。设备桥的独立身份、临时 QR、清理和结果判定见 [绑定专项指导](pairing.md)。
 
 - 构建脚本保留非零退出失败、便携工具链与代理无凭据约束；依赖更新检查双方工具版本兼容，锁文件随必要依赖变化更新。修改 Vite 监听规则保留 Rust 输出目录排除。
 - 图标源及必需 PNG/ICO 可提交；APK/EXE、缓存、诊断、截图放忽略的输出目录。向量不得包含生产私钥或真实令牌。

@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { isActive, nameError, phaseLabel } from "./presentation.mjs";
 import "./style.css";
+import { mountPairing } from "./pairing";
 
 type Snapshot = { phase: string; detail: string; name: string; windowsVersion: number; discoveryId: string };
 const root = document.querySelector<HTMLDivElement>("#app")!;
@@ -9,7 +10,7 @@ root.innerHTML = `
     <a class="wordmark" href="#main" aria-label="LinkOS 设备发现"><span class="logo" aria-hidden="true">L</span>LinkOS</a>
     <p class="sidebar-label">我的设备空间</p>
     <div class="nav-current"><span aria-hidden="true">◉</span> 设备发现 <span class="nav-count">01</span></div>
-    <div class="sidebar-bottom"><span class="local-dot"></span>本地优先<br><small>你的设备，你的连接。</small><p>开发预览 · Sprint 1</p></div>
+    <div class="sidebar-bottom"><span class="local-dot"></span>本地优先<br><small>你的设备，你的连接。</small><p>开发预览 · Sprint 2</p></div>
   </aside>
   <main id="main">
     <header><span class="eyebrow">连接，从发现开始</span><span class="platform">WINDOWS CLIENT</span></header>
@@ -31,7 +32,8 @@ root.innerHTML = `
       <div id="status-detail" class="status-detail" role="status" aria-live="polite">正在读取客户端状态…</div>
     </section>
     <section class="instructions" aria-labelledby="next-heading"><h2 id="next-heading">在手机上继续</h2><ol><li><span>1</span><div>打开 LinkOS<small>Android 12 或更新版本</small></div></li><li><span>2</span><div>允许附近设备权限<small>并保持蓝牙开启</small></div></li><li><span>3</span><div>查看设备列表<small>名称、系统与信号强度</small></div></li></ol></section>
-    <footer><span>发现设备后，后续版本将支持扫码绑定。</span><span>BLE 发现 · 尚未建立连接</span></footer>
+    <section id="pairing" class="pairing" aria-label="绑定与安全连接"></section>
+    <footer><span>BLE 发现与安全会话分别管理。</span><span>本地连接 · Sprint 2</span></footer>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
 
@@ -94,3 +96,4 @@ if (desktop) {
   render({ phase: "unavailable", name: "My PC", windowsVersion: 0, discoveryId: "", detail: "这是界面预览。请运行 LinkOS Windows 桌面客户端以使用真实蓝牙广播。" });
 }
 validate();
+mountPairing(el("#pairing"), toast, () => input.value);

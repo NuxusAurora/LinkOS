@@ -1,0 +1,78 @@
+package dev.linkos.core
+
+import com.google.gson.Gson
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import com.google.gson.Strictness
+import java.io.StringReader
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.interfaces.ECPublicKey
+import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
+
+data class PairingTarget(val name: String, val serverId: String, val endpoint: String, val token: String = "", val expires: Long = 0)
+data class AuthMessage(val v: Int = 1, val mode: String, val public_key: String, val name: String, val token: String, val signature: String = "")
+
+object PairingProtocol {
+    private val gson = Gson()
+    fun b64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
+    fun decode(value: String): ByteArray {
+        val bytes = Base64.getDecoder().decode(value)
+        require(b64(bytes) == value) { "非法 Base64" }
+        return bytes
+    }
+    fun fingerprint(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    fun validName(name: String) = name.isNotBlank() && name.toByteArray().size <= 64 && name.none { Character.isISOControl(it) }
+    fun validId(id: String) = id.matches(Regex("[0-9a-f]{64}"))
+    fun validateEndpoint(endpoint: String) {
+        val match = Regex("wss://([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+):([0-9]+)/linkos").matchEntire(endpoint) ?: error("需要 wss://IPv4:端口/linkos 地址")
+        val ip = match.groupValues[1].split('.').map { require(it == "0" || !it.startsWith('0')); it.toInt() }
+        require(ip.all { it in 0..255 } && ip[0] !in 224..239 && ip != listOf(0,0,0,0) && ip != listOf(255,255,255,255) && !(ip[0] == 169 && ip[1] == 254)) { "无效 IPv4 地址" }
+        require(match.groupValues[2].toInt() in 1..65535) { "无效端口" }
+    }
+    // Flat, bounded JSON only. Reject duplicates before a map can overwrite them.
+    fun fields(text: String): Map<String, String> {
+        require(text.toByteArray().size <= 4096) { "消息过大" }
+        val result = mutableMapOf<String, String>()
+        JsonReader(StringReader(text)).use { reader ->
+            reader.strictness = Strictness.STRICT
+            reader.beginObject()
+            while (reader.hasNext()) {
+                val key = reader.nextName()
+                require(!result.containsKey(key)) { "重复字段" }
+                val type = reader.peek()
+                require(type == JsonToken.STRING || type == JsonToken.NUMBER) { "字段类型无效" }
+                require(if (key == "v" || key == "expires") type == JsonToken.NUMBER else type == JsonToken.STRING) { "字段类型无效" }
+                result[key] = reader.nextString()
+            }
+            reader.endObject(); require(reader.peek() == JsonToken.END_DOCUMENT)
+        }
+        return result.toMap()
+    }
+    fun parseQr(text: String, now: Long): PairingTarget {
+        val f = fields(text)
+        require(f.keys == setOf("v","name","server_id","endpoint","token","expires") && f["v"] == "1") { "不支持的绑定二维码" }
+        val t = PairingTarget(f.getValue("name"), f.getValue("server_id"), f.getValue("endpoint"), f.getValue("token"), f.getValue("expires").toLong())
+        require(validName(t.name) && validId(t.serverId) && decode(t.token).size == 32) { "无效绑定二维码" }
+        validateEndpoint(t.endpoint)
+        require(t.expires > now && t.expires <= now + 120) { "二维码已过期或时间不一致，请在电脑重新生成" }
+        return t
+    }
+    fun transcript(serverId: String, challenge: String, auth: AuthMessage) =
+        "LinkOS/auth/v1\n$serverId\n$challenge\n${auth.mode}\n${auth.public_key}\n${b64(auth.name.toByteArray(Charsets.UTF_8))}\n${auth.token}\n".toByteArray(Charsets.UTF_8)
+    fun encode(auth: AuthMessage): String = gson.toJson(auth)
+    fun publicKey(encoded: String): ECPublicKey {
+        val der = decode(encoded)
+        require(der.size == 91)
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(der)) as ECPublicKey
+        require(key.params.curve.field.fieldSize == 256)
+        return key
+    }
+    fun verify(serverId: String, challenge: String, auth: AuthMessage): Boolean = runCatching {
+        require(auth.v == 1 && validName(auth.name))
+        require((auth.mode == "pair" && decode(auth.token).size == 32) || (auth.mode == "resume" && auth.token.isEmpty()))
+        Signature.getInstance("SHA256withECDSA").run { initVerify(publicKey(auth.public_key)); update(transcript(serverId, challenge, auth)); verify(decode(auth.signature)) }
+    }.getOrDefault(false)
+}

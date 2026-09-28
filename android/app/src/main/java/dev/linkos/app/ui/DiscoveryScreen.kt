@@ -77,7 +77,7 @@ fun DiscoveryScreen(state: DiscoveryState, onScan: () -> Unit, onStop: () -> Uni
                     Spacer(Modifier.height(7.dp))
                     Text("设备名称来自公开广播，尚未验证身份。信号强弱仅供参考，不代表物理距离。", fontSize = 12.sp, color = Muted, lineHeight = 21.sp)
                     Spacer(Modifier.height(18.dp))
-                    Text("开发预览 · Sprint 1", fontSize = 11.sp, color = Muted)
+                    Text("开发预览 · Sprint 2", fontSize = 11.sp, color = Muted)
                 }
             }
         }

@@ -1,13 +1,22 @@
 # Handoff
 
+## Current · Sprint 2
+
+- 2026-09-28：Sprint 2 已实现并完成本机验收：相机扫码绑定、固定身份 TLS 1.3 / WSS、DPAPI / Keystore、可信记录、重启重连及撤销。用户实际扫码成功；两端最终构建在无 USB reverse 的 Wi-Fi 下重连通过。详见 `docs/verification/Sprint_2_2026-09-28.md`。
+- 最终检查：Windows 前端 2/2、Rust 7 passed / 1 ignored、TypeScript/Vite 和 release 构建通过；Android core 16/16、APK/lint 通过（0 errors / 17 warnings / 1 hint）；USB 真机 instrumentation 为 `OK (1 test)`。
+- Android 真机遇到 OkHttp 证书链为空的问题，已补齐带 `@Keep` 的三参数信任检查入口，继续严格固定公钥和校验 SAN；手机状态栏对比度已修复并目视确认。
+- 每个新增功能的源码入口、依赖、约束、更新步骤、验证与限制已登记在 `.agents/skills/linkos-feature-maintenance/references/pairing.md`；技能索引、RUNBOOK 与计划同步更新。后续功能仍标记未实现。
+- 当前 Windows 连接服务与广播均停止，53317 无 listener；真实绑定记录保留。再次使用先在电脑开启连接服务，再在手机已绑定卡片点击“连接”。最新 APK 已安装，桌面最终 EXE 位于 RUNBOOK 指定位置。测试 reverse 已清理，没有重启 ADB 或新增防火墙规则。
+- 本轮源码、协议、schema、指导及证据文档作为 Sprint 2 本地提交；不推送。缓存、APK/EXE、真实密钥、可信记录和截图不提交。
+
 ## Completed
 
-- 2026-09-28：新增项目内 `linkos-feature-maintenance` skill（`.agents/skills/linkos-feature-maintenance/SKILL.md`），覆盖发现、绑定/安全会话、UI、开发工具和后续 V1 规划功能；`AGENTS.md` 要求每次功能变更同步维护指导，`RUNBOOK.md` 登记入口。本轮未修改业务实现；Sprint 2 已有未提交开发文件，不能视为完整交付或真机验收。
-- 本轮验证：skill 元数据结构、参考入口及核心源码/文档路径静态检查通过；静态场景审查覆盖发现更新、绑定协议变更和未授权后续功能。`git diff --cached --check` 通过。通用 `quick_validate.py` 因缺少 PyYAML 运行失败；未执行技能行为实验或业务构建，本轮不改变运行代码。
+- 2026-09-28 先前技能配置任务：新增项目内 `linkos-feature-maintenance` skill（`.agents/skills/linkos-feature-maintenance/SKILL.md`），覆盖发现、绑定/安全会话、UI、开发工具和后续 V1 规划功能；`AGENTS.md` 要求每次功能变更同步维护指导，`RUNBOOK.md` 登记入口。该配置任务未修改业务实现，当时 Sprint 2 尚在开发；最新状态见上方 Current。
+- 该配置任务验证：skill 元数据结构、参考入口及核心源码/文档路径静态检查通过；静态场景审查覆盖发现更新、绑定协议变更和未授权后续功能。`git diff --cached --check` 通过。通用 `quick_validate.py` 因缺少 PyYAML 运行失败；未执行技能行为实验或业务构建。
 
 - 2026-09-28：全局安装 `ios-hig-design`（wondelai/skills）、`widgetkit` 和 `activitykit`（dpearson2699/swift-ios-skills）到 `C:/Users/jacky/.codex/skills/`；三个 SKILL.md 已验证存在。`AGENTS.md` 已设为相关 UI 任务默认技能，恢复方法见 `RUNBOOK.md`。本轮仅安装与配置，没有重设计界面或改动 BLE 功能。
 
-- 2026-09-28：Sprint 1 在本机 Windows 11 / Intel Bluetooth 与 PLA-AL10 / Android 12（API 31）组合完成 BLE 真机验收。手机实际显示 My PC、我的电脑（12 UTF-8 字节）、Windows 11 和 RSSI（观测约 -41～-47 dBm）。仅证明 BLE 发现；Sprint 2–6 未实施。
+- 2026-09-28：Sprint 1 在本机 Windows 11 / Intel Bluetooth 与 PLA-AL10 / Android 12（API 31）组合完成 BLE 真机验收。手机实际显示 My PC、我的电脑（12 UTF-8 字节）、Windows 11 和 RSSI（观测约 -41～-47 dBm）。该记录仅证明 BLE 发现；Sprint 2 另有验证记录。
 - ADB 已恢复；get-state 返回 device，APK 安装成功。只读诊断确认 WinUSB 接口已有标准 ADB GUID 和 RepairMarker=1。本轮没有重新写入注册表或重启 ADB 服务。
 - 真机通过：Windows 广播重复启停、扫描去重、10 秒过期（捕获到 13 秒前/暂未发现）、30 秒自动停止、手动停止、退后台清理、旋转及恢复、高频重扫限流、扫描中关闭蓝牙及恢复、权限撤回/拒绝及从设置恢复。两端界面已目视检查。
 - 修复真机发现的倒计时提示回跳：报文更新保留计时器当前提示，不再覆盖成固定 30 秒。回归先失败后通过；更新 APK 已重装并复验，系统记录扫描 30081ms 后结束。
@@ -17,27 +26,24 @@
 - Android 实际检查：`:core:test :app:assembleDebug :app:lintDebug` 再次成功；核心测试 9/9，lint 0 errors / 10 warnings。启动失败释放、停止失败回调隔离、旧错误隔离测试保留。最新 APK 已安装。
 - 验证记录：`docs/verification/Sprint_1_2026-09-28.md`；生成截图与脱敏诊断保存在忽略的 `artifacts/2026-09-28/`。
 
-## Uncommitted
-
-- 进入本轮前已存在 Sprint 2 的构建配置、Rust/Kotlin 绑定实现、配对协议、向量生成器和计划改动；保留在工作树，本轮文档提交不包含这些业务开发文件。AGENTS 中既有的 Sprint 2 授权及配对契约规则也保留为未提交改动。
-
 ## Next
 
-1. 当前授权 Sprint 1–2（2026-09-28 已授权 Sprint 2，见 AGENTS 和 `docs/plans/Sprint_2.md`）。继续以磁盘源码确认 Sprint 2 实施进度，完成两端接入及验证；Sprint 3–6 仍需用户扩展授权。
+1. 当前授权 Sprint 1–2，本机交付见 Current。下一功能阶段为 Sprint 3 文件传输；需用户扩展授权后，先按维护指导设计流式分块、独立权限及取消清理，不能将当前绑定等同文件权限。
 2. 扩展设备矩阵时重复 `RUNBOOK.md` 的真机验收；当前结果不代表全部 Android 厂商/版本或 Windows 蓝牙驱动。
 
 ## Needs investigation
 
 - 无适配器/不支持广播的硬件、Windows 广播中硬件异常中断尚未进行真机验证。
 - 快速旋转会停止扫描，并可能触发已有 10 秒重扫间隔提示；等待后可重扫。这是当前生命周期与限流策略，本轮未改动。
-- Android lint 保留 10 项警告：7 项依赖/工具版本建议，另有 ScanCallback IntDef 数值、Android 12 备份规则、KTX Uri 用法。当前没有持久业务数据；不为消除更新提示扩大依赖升级范围。
+- Android 当前 lint 为 17 warnings / 1 hint、0 errors，分类见 Sprint 2 验证记录。持久化公开信任身份，已排除数据库与设置备份，避免 Keystore 私钥与恢复记录不一致。不为消除版本提示扩大依赖升级范围。
+- Sprint 2 未测矩阵：更多 OS/厂商、窄窗口/横屏/最大字体/读屏、真机存储损坏/磁盘满、相机过期提示、离线撤销超时及异常网络。Android 消息大小限制发生在 OkHttp 完成组帧后；后续文件传输不能复用整帧文本方式。
 - `neverForLocation` 在本机组合能接收当前广播；其他设备未验证。
 
 ## Other
 
-- 解耦复查通过（限本轮及直接调用链）：协议格式未变；倒计时与扫描窗口仍由 Controller 拥有，UI 消费只读 StateFlow，ScanSource/时钟注入、generation 隔离和停止清理保持不变。Windows 系统适配器不依赖 Tauri/UI，UI 通过命令读快照。
+- 解耦复查通过（限改动及直接调用链）：发现协议保持不变；配对协议独立。Controller 拥有状态及取消代数，UI 消费只读 StateFlow；Windows 系统适配器不依赖 UI，Tauri 组合依赖并返回快照。会话、身份、存储各有独立入口，最终复查见 Sprint 2 验证记录。
 - 手机蓝牙、附近设备权限已开启；旋转设置恢复原值（自动旋转 1、user_rotation 0）。Windows 测试广播已停止。不要重跑已恢复的 ADB 修复；ADB 是共享服务。
 - 手机 svc bluetooth 命令触发厂商 AppOps 异常并返回非零，但蓝牙实际完成切换；已通过界面和重新发现确认结果。异常栈来自 com.android.commands.svc，未观察到 LinkOS 崩溃。
-- 没有 WSS/QR/信任/文件/剪贴板/输入/通知功能。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
+- WSS/QR/信任已实现；文件/剪贴板/输入/通知未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
 - 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
 - 仅本地提交相关工作，不推送、不发布。
