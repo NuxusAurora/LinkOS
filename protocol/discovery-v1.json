@@ -1,0 +1,28 @@
+{
+  "protocol": "LinkOS BLE discovery",
+  "version": 1,
+  "company_id": 65535,
+  "company_id_scope": "internal development only; replace before distribution",
+  "max_payload_bytes": 24,
+  "fields": [
+    { "offset": 0, "bytes": 2, "name": "magic", "value_hex": "4c4b" },
+    { "offset": 2, "bytes": 1, "name": "version", "value": 1 },
+    { "offset": 3, "bytes": 1, "name": "windows_version", "values": [0, 10, 11] },
+    { "offset": 4, "bytes": 8, "name": "discovery_id", "encoding": "opaque random bytes; displayed as lowercase hex" },
+    { "offset": 12, "min_bytes": 1, "max_bytes": 12, "name": "name", "encoding": "strict UTF-8, nonblank, no control characters" }
+  ],
+  "vectors": [
+    { "name": "ascii", "hex": "4c4b010b01020304050607084d79205043", "valid": true, "device_name": "My PC", "os": 11, "id": "0102030405060708" },
+    { "name": "utf8", "hex": "4c4b010a0102030405060708e68891e79a84e794b5e88491", "valid": true, "device_name": "我的电脑", "os": 10, "id": "0102030405060708" },
+    { "name": "unknown-os", "hex": "4c4b010001020304050607085043", "valid": true, "device_name": "PC", "os": 0, "id": "0102030405060708" },
+    { "name": "truncated-header", "hex": "4c4b010b01", "valid": false },
+    { "name": "no-name", "hex": "4c4b010b0102030405060708", "valid": false },
+    { "name": "future-version", "hex": "4c4b020b01020304050607085043", "valid": false },
+    { "name": "other-magic", "hex": "4c4f010b01020304050607085043", "valid": false },
+    { "name": "invalid-os", "hex": "4c4b011f01020304050607085043", "valid": false },
+    { "name": "broken-utf8", "hex": "4c4b010b0102030405060708e688", "valid": false },
+    { "name": "oversize", "hex": "4c4b010b010203040506070831323334353637383930313233", "valid": false },
+    { "name": "blank", "hex": "4c4b010b01020304050607082020", "valid": false },
+    { "name": "control", "hex": "4c4b010b010203040506070850430a", "valid": false }
+  ]
+}

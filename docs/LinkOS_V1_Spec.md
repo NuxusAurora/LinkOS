@@ -1,0 +1,94 @@
+# Project LinkOS · V1 开发规格
+
+审查日期：2026-09-28。目标：Android 手机与 Windows 电脑在本地网络协作，无账号、无云依赖。
+本轮按用户确认仅实施 Sprint 1；后续 Sprint 是基线规划，不是已交付功能。
+
+## 1. 审查结论
+
+方向可行，但原规格尚缺少发现报文、网络寻址、身份认证和平台权限边界。以下修订纳入基线：
+
+| 原假设 | 审查后约束 |
+| --- | --- |
+| 所有 Windows 蓝牙都能广播 | 必须探测适配器并读取 Publisher 的真实状态；支持 BLE 不等于驱动允许广播。失败时明确报错，不伪造在线状态。 |
+| 直接广播名称 / Service UUID | Windows Publisher 保留这些 AD 类型。Sprint 1 使用 Manufacturer Specific Data；名称以 UTF-8 最多 12 字节发送。 |
+| RSSI 等于距离 | 仅显示强/中/弱信号与 dBm，不计算物理位置或米数。原“距离：近”验收改为“信号：强”。 |
+| 扫描到设备即已连接 | 分开描述发现、已绑定、已认证会话。Sprint 1 只能显示“最近发现/暂未发现/扫描已停止”。 |
+| 禁止所有明文 | BLE 发现元数据是公开且可伪造的，用户选择广播名称；不含密钥、文件或业务内容。后续配对与业务数据必须加密。 |
+| 公钥交换即可信 | Sprint 2 必须校验二维码携带的证书/公钥指纹、一次性随机令牌、有效期及持钥证明；不能信任来自 BLE 的身份。 |
+| WebSocket 自动安全 | 仅允许 WSS；TLS 1.3（AES-256-GCM 密码套件）提供传输加密，不另行发明 AES 协议。禁止跳过证书校验。 |
+| BLE 自动导向 WiFi | 两设备先接入可互访的局域网；二维码提供初始地址，后续 mDNS/已知地址发现提供候选端点，仍需校验已绑定身份。AP 隔离、VPN、防火墙会影响连接。 |
+| 无条件后台自动连接 | 受 Android 后台执行、用户授权和厂商省电策略限制。Sprint 1 只在前台限时扫描；后续再实现合规的用户启动连接服务。 |
+| Android 双向无感剪贴板 | Android 10+ 限制后台读取；V1 电脑→手机为主，手机→电脑仅前台或显式分享；后台接收体验需真机验证，不依赖 root/ADB 特权。 |
+
+## 2. 支持与技术栈
+
+- Android 最低 API 31（Android 12），目标/编译 API 36（Android 16）；不使用 API 36.1 专属 API。
+- Windows 10 22H2 / 11；标准桌面权限、WebView2、支持 BLE 广播的适配器与驱动。
+- BLE 只发现；WiFi/LAN 承载后续业务。V1 不建立 WiFi Direct 热点。
+- Android：Kotlin、Compose、Coroutines；Room 随 Sprint 2 的信任持久化引入。
+- Windows：Tauri 2、Rust；界面使用 TypeScript + Vite。
+- `android/` 与 `windows/` 独立构建；`protocol/` 保存共享契约与测试向量。
+
+## 3. 分 Sprint 交付与验收
+
+### Sprint 1 · 发现
+
+Windows 用户设置公开名称并开启/停止广播。Android 首次打开请求附近设备权限，授权后自动扫描 30 秒；支持手动重新扫描和停止，离开前台停止扫描。列表显示名称、Windows 版本、原始 RSSI、强/中/弱信号、最近发现时间。
+
+广播键是本次 Windows 进程的随机 64 位 discovery_id，不是永久身份。按此键去重；10 秒无新报文标记“暂未发现”，60 秒清除。扫描停止后必须显式标记结果不是实时状态。扫描错误、无适配器、蓝牙关闭、权限拒绝均有可恢复界面；限制高频重扫。
+
+验收：同一房间、电脑广播成功、手机授权后，30 秒窗口内出现实际电脑名称、正确 Windows 类型和 RSSI；停止电脑广播后在持续扫描中状态过期；停止/退后台不再继续扫描。只证明 BLE 可见，不证明局域网连接。
+
+### Sprint 2 · 绑定与安全会话（待实施）
+
+二维码包含协议版本、Windows 公钥/证书指纹、候选 WSS 地址、随机一次性令牌、过期时间。必须证明双方持有私钥，令牌短时有效且只消费一次，提供撤销绑定。重启后恢复可信记录，变更密钥不能静默重新信任。
+
+Android Room 保存 device_id、device_name、public_key、last_seen；私钥放 Android Keystore。Windows `trusted_devices.json` 只保存公开身份和授权策略，私钥使用 DPAPI/系统保护。信任文件损坏时失败关闭。候选 IP、mDNS 和 BLE 名称不是身份依据。
+
+验收涵盖重启识别、过期/复用二维码、错误指纹、重放、未知设备拒绝、撤销后现存连接失效。
+
+### Sprint 3 · 文件（待实施）
+
+Android Storage Access Framework 选择任意用户有权读取的文件；图片、视频、PDF、ZIP、普通文件统一走流式分块传输。Windows 收到请求弹窗确认；明确开启某可信设备的自动接收后才自动保存。目录为用户 Documents/LinkOS/Received，可配置，不自动执行文件。
+
+协议需包含 transfer_id、名称、长度、SHA-256、分块偏移、确认、进度、取消和错误。限制文件大小、并发和内存；拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后原子完成，断连清理。
+
+验收：100 MiB 视频哈希一致；显示耗时、平均吞吐和内存峰值，不预先承诺网速；取消、重名、断网、磁盘满、恶意路径测试。
+
+### Sprint 4 · 文本剪贴板（待实施）
+
+Windows 监听文本变化，用户显式开启后向可信设备发送；限制长度，事件去重与环路抑制。Android 前台可读取，接收/写入的后台效果单独验证。敏感文本可暂停，不持久化历史。
+
+验收：电脑复制→手机粘贴；重复事件不循环；开关关闭立即停止。Android 不依赖默认输入法或 root 来绕开平台限制。
+
+### Sprint 5 · 远控（待实施）
+
+Android 触控板相对移动、左键点击、文本输入；Windows SendInput。电脑端显式开启且显示活跃状态，提供紧急停止；身份和权限校验先于输入注入，限速并限制键码。断连释放按键，不承诺 UAC 安全桌面或更高完整性进程控制。
+
+### Sprint 6 · 通知（待实施）
+
+用户在 Android 系统设置手动开启 NotificationListenerService，选择允许同步的应用；默认不转发全部通知或 OTP。通知大小、频率、重复、撤销可控，Windows Toast 展示经过转义的文本。仅同步显示，不提供通知回复。Android 的敏感通知过滤行为需按目标版本验证。
+
+## 4. 非目标
+
+iOS、云盘、账号、平板副屏、电话、耳机切换、密码管理、QUIC、WebRTC 不属于 V1。
+Sprint 1 不建立 TCP/WebSocket 监听，不生成密钥或信任文件，不申请相机/文件/通知权限。
+
+## 5. Sprint 1 发现与隐私
+
+具体字节格式见 `protocol/discovery-v1.json`。测试使用 Bluetooth SIG 的 0xFFFF 内部测试 Manufacturer ID，仅用于开发和设备互通验证；发布前必须取得合法 Company Identifier 或改用经验证的平台发现方案，不能将该 ID 当作生产分配。
+
+名称不自动取计算机用户或主机信息，默认 `My PC`；最长 12 UTF-8 字节，拒绝空名称和控制字符。固定名称仍可能被追踪，UI 提示名称对附近设备可见。随机 discovery_id 每次启动更新；不广播永久硬件地址、密钥或网络凭据。
+
+Android 使用 BLUETOOTH_SCAN + BLUETOOTH_CONNECT，声明 neverForLocation；不推断物理位置。不授予后台定位；部分设备可能过滤某些广播，需设备矩阵验证。
+
+## 6. 参考依据
+
+- [Windows BLE Publisher 的保留类型和广播限制](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.advertisement.bluetoothleadvertisementpublisher?view=winrt-26100)
+- [Windows 适配器 Peripheral Role 能力](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.bluetoothadapter.isperipheralrolesupported?view=winrt-19041)
+- [Android 附近设备权限与 neverForLocation](https://developer.android.com/develop/connectivity/bluetooth/bt-permissions)
+- [Android 限时 BLE 扫描](https://developer.android.com/develop/connectivity/bluetooth/ble/find-ble-devices)
+- [Android 后台剪贴板限制](https://developer.android.com/about/versions/10/privacy/changes#clipboard-data)
+- [Android connectedDevice 前台服务要求](https://developer.android.com/develop/background-work/services/fgs/service-types#connected-device)
+- [Android 16 SDK / API 36](https://developer.android.com/about/versions/16/setup-sdk)
+- [SendInput 的 UIPI 限制](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-sendinput)
