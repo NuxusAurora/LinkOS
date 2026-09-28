@@ -2,7 +2,7 @@
 
 ## 当前范围
 
-Sprint 1–2：BLE 发现、扫码绑定、WSS 安全会话、可信记录和解绑。Sprint 1 真机结果见 `docs/verification/Sprint_1_2026-09-28.md`；Sprint 2 自动测试、USB 实机互通、相机扫码及 Wi-Fi 连接证据见 `docs/verification/Sprint_2_2026-09-28.md`。文件、剪贴板、输入和通知尚未实现。
+Sprint 1–3：BLE 发现、扫码绑定、WSS 安全会话、可信记录、解绑及双向文件互传。Sprint 1 真机结果见 `docs/verification/Sprint_1_2026-09-28.md`；Sprint 2 自动测试、USB 实机互通、相机扫码及 Wi-Fi 连接证据见 `docs/verification/Sprint_2_2026-09-28.md`；Sprint 3 两端自动检查/构建与桌面预览见 `docs/verification/Sprint_3_2026-09-28.md`，真机按用户要求稍后验收。剪贴板、输入和通知未实现、未授权。
 
 ## 目录与入口
 
@@ -11,12 +11,12 @@ Sprint 1–2：BLE 发现、扫码绑定、WSS 安全会话、可信记录和解
 | 路径 | 用途 |
 | --- | --- |
 | `docs/LinkOS_V1_Spec.md` | 审查后的完整 V1 规格 |
-| `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` | 发现及绑定计划、模块职责和验收 |
+| `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md` | 发现、绑定及文件计划、模块职责和验收 |
 | `protocol/discovery-v1.json` | Manufacturer Data 格式和两端共享测试向量 |
 | `windows/src-tauri/src/main.rs` | Tauri 命令组合和退出清理 |
 | `windows/src-tauri/src/bluetooth.rs` | WinRT Publisher 和真实状态回调 |
 | `windows/src-tauri/src/protocol.rs` | 广播编码和协议测试 |
-| `windows/src/main.ts` | 桌面发现页面 |
+| `windows/src/main.ts` | 桌面文件/连接/发现导航及页面挂载 |
 | `android/app/src/main/java/dev/linkos/app/MainActivity.kt` | 权限和前台生命周期入口 |
 | `android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt` | Android BLE API 适配 |
 | `android/core/src/main/kotlin/dev/linkos/core/DiscoveryController.kt` | 扫描窗口、去重、过期、节流和回调隔离 |
@@ -45,7 +45,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 
 图标按 Android 现有图形制作。重新生成：`rtk npm --prefix windows run tauri -- icon app-icon.svg --output ../artifacts/generated-icons`，再将其中的 `icon.ico` 与 `icon.png` 复制至 `windows/src-tauri/icons/`。Tauri 的 `gen/` 与编译缓存忽略，不提交。
 
-只预览网页：`rtk npm --prefix windows run dev`，地址 `http://127.0.0.1:1420`。普通浏览器没有原生蓝牙桥，按钮会禁用并明确显示预览状态；不能用于证明广播有效。关闭桌面客户端会释放 Publisher，不隐藏到托盘。
+只预览网页：`rtk npm --prefix windows run dev`，地址 `http://127.0.0.1:1420`。普通浏览器没有原生桥，文件发送/目录选择及蓝牙按钮禁用并明确显示预览状态；不能用于证明广播或传输有效。关闭桌面客户端会释放 Publisher/连接及文件任务，不隐藏到托盘。
 
 ## Android 开发环境
 
@@ -108,7 +108,7 @@ PLA-AL10 的附近设备权限在应用信息 → 其他权限 → 附近设备�
 
 ## Sprint 2 使用与入口
 
-1. 两设备连接可互访的局域网。Windows 启动 `windows/src-tauri/target/release/linkos.exe`，滚动到“绑定与安全连接”，选择手机可访问的本机 IPv4，开启连接服务。只监听所选地址的 TCP 53317；不自动新增防火墙规则。
+1. 两设备连接可互访的局域网。Windows 启动 `windows/src-tauri/target/release/linkos.exe`，点击左侧“安全连接”，选择手机可访问的本机 IPv4，开启连接服务。只监听所选地址的 TCP 53317；不自动新增防火墙规则。
 2. 点击“生成绑定二维码”；手机打开“安全连接”→“扫码绑定”，按系统提示允许相机后扫描。二维码 120 秒有效、只能消费一次；重新生成立即使旧码失效。
 3. 两端都显示安全会话已连接才算成功。蓝牙发现与 Wi-Fi 连接独立；手机退后台会断开，返回后在已绑定电脑卡片点击“连接”。
 4. 地址变化时，电脑停止并在新 IPv4 开启服务；手机“更新地址”输入 `wss://新IPv4:53317/linkos` 后连接。仍核对原电脑公钥，不因地址变化自动接受新身份。
@@ -127,7 +127,7 @@ PLA-AL10 的附近设备权限在应用信息 → 其他权限 → 附近设备�
 | 持久化 schema / 备份排除 | `android/app/schemas/`、`android/app/src/main/res/xml/data_extraction_rules.xml` |
 | 维护和升级方法 | `.agents/skills/linkos-feature-maintenance/references/pairing.md` |
 
-Windows 正式状态位于 `%LOCALAPPDATA%/dev.linkos.desktop/`：`identity.dpapi` 是当前 Windows 用户保护的私钥，`trusted_devices.json` 仅存公开身份与空业务权限。Android 正式 Room 库为应用私有 `linkos-trust.db`，Keystore alias 为 `linkos.identity.v1`。损坏/丢失时保留文件，服务失败关闭；不要以删除数据、自动重建密钥或放宽校验作为默认修复。
+Windows 正式状态位于 `%LOCALAPPDATA%/dev.linkos.desktop/`：`identity.dpapi` 是当前 Windows 用户保护的私钥，`trusted_devices.json` 仅存公开身份与显式授权策略（旧记录空权限；Sprint 3 可仅含 files_auto_receive）；`transfer-settings.json` 存收件目录。Android 正式 Room 库为应用私有 `linkos-trust.db`，Keystore alias 为 `linkos.identity.v1`。损坏/丢失时保留文件，服务失败关闭；不要以删除数据、自动重建密钥或放宽校验作为默认修复。
 
 ## Sprint 2 验证
 
@@ -165,3 +165,47 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 确认三个 `SKILL.md` 存在，并在新对话中确认技能可见。只采用适用设计原则，实现仍使用 Compose / Tauri。此前技能安装步骤没有修改界面；Sprint 2 已将这些原则用于绑定页，并按 `avoid-ai-design` 复查本轮新增 UI。
 
 本机设计参考：`D:/Code/codex/codex-study/awesome-design-md/design-md/apple/DESIGN.md`，只借鉴中性色、蓝色操作和间距。Toast 使用 `D:/Code/codex/codex-study/awesome-design-md/.agents/skills/transitions-dev/22-toast.md`，保留减少动态效果支持。
+
+## Sprint 3 使用与入口
+
+1. 用 Sprint 2 步骤建立安全连接。默认进入“文件互传”；手机底部可切换“文件 / 连接 / 发现”。在线状态来自认证会话，BLE 信号不授予文件权限。
+2. 手机→电脑：点已连接电脑的“选择文件发送”，在系统文件选择器选取图片、视频、PDF、ZIP 或其他文件；电脑弹窗明确“接收”后开始。可在电脑对某已绑定手机显式开启“自动接收此手机”，默认关闭，可撤回且重连保留。
+3. 电脑→手机：在文件页选择已连接手机，再点“选择文件发送”，用原生文件选择器选文件；手机底部请求点“接收”后开始。手机每次接收均确认。
+4. 顶部黑色进度胶囊显示真实字节、百分比与耗时，可展开/收起及取消；对端完成长度/SHA-256 校验与保存后才显示完成。传输期间保持手机 LinkOS 在前台；进入系统文件选择器短暂保留连接，普通后台断开。
+5. Windows 默认 Documents/LinkOS/Received，可点“更改”选择目录；Android 存 Download/LinkOS/Received。重名另存，不覆盖、不自动打开/执行。2 GiB 上限、64 KiB 分块、每连接一个任务、Windows 同时最多两个。取消/断连需重新选文件发送。
+
+| 功能 | 源码与所有者 |
+| --- | --- |
+| 文件契约 / 共享向量 | `protocol/transfer-v1.json`、Rust `transfer_protocol.rs`、Kotlin core `TransferProtocol.kt` |
+| Windows 流式任务 / 校验 / 原子保存 / 目录设置 | `windows/src-tauri/src/transfer.rs`，由 `session.rs` 注册认证后的连接生命周期 |
+| Windows 原生文件/目录选择 / 命令 | `windows/src-tauri/src/main.rs`（rfd）、`trust.rs`（独立自动接收权限） |
+| Android 文件状态机与可替换流 | `android/core/src/main/kotlin/dev/linkos/core/TransferController.kt`，`PairingController.kt` 的可选 SessionExtension |
+| Android SAF / MediaStore | `android/app/src/main/java/dev/linkos/app/transfer/AndroidFileAccess.kt`、`MainActivity.kt`、`pairing/PairingViewModel.kt` |
+| 桌面页面 / 动画 / 接收弹窗 | `windows/src/transfer.ts`、`transfer.css`、`main.ts` |
+| 手机页面 / 胶囊 / 收件底部面板 | `android/app/src/main/java/dev/linkos/app/ui/TransferScreen.kt`，MainActivity 挂载 |
+| 隔离 UI 状态夹具 | `windows/tests/transfer-preview.html` / `.ts`，仅开发环境，明确显示测试标签 |
+| 自动测试 / 真机测试 | `session_tests.rs`、两端 TransferProtocol/TransferController 测试；Android app `androidTest/.../transfer/TransferDeviceTest.kt` |
+| 维护与迁移指导 | `.agents/skills/linkos-feature-maintenance/references/files.md` |
+
+UI 动效使用 transitions-dev 的 01-card-resize、06-modal 和 Apple 活动/组件原则；网页遵守 prefers-reduced-motion，Compose 遵守系统动画缩放。字体、状态语义和按钮尺寸继续用系统主题。两端视觉证据分别记录，手机本轮尚未目视验收。
+
+## Sprint 3 验证（真机待进行）
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
+# 手机连上并已授权 USB 调试，桌面连接服务停止、53317 空闲后：
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1
+```
+
+本轮自动测试：Windows 前端 2/2、Rust 11 passed / 2 ignored；Android core 20/20，APK/lint 通过（0 errors / 17 warnings / 1 hint）；测试 APK 构建通过。两个 ignored 为需设备参与的测试主机。Windows 实际发布版已查看空态与页签；浏览器状态夹具核对等待、进度展开/收起、完成、错误与接收焦点。更多结果见 Sprint 3 验证文件。
+
+设备脚本使用 `scripts/make-transfer-fixture.mjs` 生成 4 秒、恰好 104857600 字节的合法 MP4（需要 ffmpeg/ffprobe；本机 PATH 已有）；测试 `transfer-host` 仅监听 loopback，通过 USB reverse 双向传送并核对实际保存内容。Android 使用独立测试数据库/Keystore alias 与专用 TestReceived 目录，不读取正式绑定；最终必须匹配 OK (1 test) 和 Windows SHA-256。脚本安装 APK，finally 清理专用 QR/reverse/私有测试文件；不重启 ADB、不修改防火墙。生成内容在忽略的 `artifacts/sprint3-device/`：benchmark.mp4、benchmark.json（两向耗时、端到端平均 MiB/s、基线/峰值 PSS KiB）、windows-memory.csv（200ms WorkingSet/Private 采样）及日志。采样峰值不等于瞬时峰值；端到端吞吐包含准备/确认/保存，不作为网络带宽承诺。
+
+本轮用户说“一会测”，所以没有运行手机 instrumentation、安装/启动新 APK 或宣称 100 MiB 成功。稍后先跑 USB 测试，再在无 reverse 的真实 Wi-Fi 用两端系统选择器互传；分别验收长名称/空文件/重名/取消/断网/后台/撤权/磁盘满、手机横屏/大字体/主题与减少动态效果。设备脚本不验证手动选择器和手机外观。
+
+界面夹具：启动 Vite 后打开 `http://127.0.0.1:1420/tests/transfer-preview.html`，用“测试状态”切换与操作。仅提供固定数据，正式 index 不导入，生产 dist 不包含夹具。任何夹具状态不能作为在线/互通证据。
+
+限制：Android OkHttp 在回调前组帧，应用帧限制不能保证恶意已信任电脑的巨帧内存上限；Windows 强杀/掉电可能留下 .partial，当前不自动扫描删除用户目录。普通取消/断连的清理已自动测试，真实删除失败/满盘与掉电仍待验证。

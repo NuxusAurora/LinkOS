@@ -9,7 +9,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     <label for="local-ip">电脑的局域网地址</label><div class="input-row"><select id="local-ip" aria-label="电脑的局域网地址"></select><button id="session-start">开启连接服务</button><button id="session-stop" class="secondary" disabled>停止服务</button></div>
     <p id="session-detail" role="status" aria-live="polite">正在读取安全连接状态…</p>
     <div class="pairing-layout"><div><button id="qr-create" class="secondary" disabled>生成绑定二维码</button><p id="qr-hint">二维码仅用于绑定，120 秒内有效。请勿分享给他人。</p><img id="pairing-qr" alt="使用手机 LinkOS 扫描此二维码绑定电脑" width="320" height="320" hidden></div>
-    <div class="trusted-panel"><h3>已绑定的手机</h3><div id="trusted-devices">尚未读取可信设备</div><p class="pairing-note">绑定后建立加密会话。文件、剪贴板与远控将在后续版本提供。</p></div></div>`;
+    <div class="trusted-panel"><h3>已绑定的手机</h3><div id="trusted-devices">尚未读取可信设备</div><p class="pairing-note">连接后，在“文件互传”中双向发送文件。接收请求需要单独确认。</p></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");

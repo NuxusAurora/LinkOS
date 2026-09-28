@@ -28,10 +28,20 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.discovery.DiscoveryViewModel
 import dev.linkos.app.ui.DiscoveryScreen
+import dev.linkos.app.ui.TransferScreen
+import dev.linkos.app.ui.TransferIsland
+import dev.linkos.app.ui.ReceiveFileSheet
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private val model: DiscoveryViewModel by viewModels()
     private val pairing: PairingViewModel by viewModels()
+    private var pickingFile=false
+    private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()) {uri ->
+        pickingFile=false
+        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(_:Exception) {pairing.files.message("无法读取所选文件，请重新选择")}
+    }
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let { pairing.controller.pair(it) }
     }
@@ -47,26 +57,29 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge()
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val pairingState by pairing.state.collectAsStateWithLifecycle()
-            var tab by rememberSaveable { mutableStateOf(0) }
-            MaterialTheme(colorScheme = lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White)) {
+            val transferState by pairing.files.state.collectAsStateWithLifecycle()
+            var tab by rememberSaveable { mutableStateOf(2) }
+            val dark=isSystemInDarkTheme()
+            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    PrimaryTabRow(selectedTabIndex = tab) {
-                        Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("附近发现") })
-                        Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("安全连接") })
-                    }
+                    TransferIsland(transferState,onCancel=pairing.files::cancel)
                     Box(Modifier.weight(1f)) {
                         if (tab == 0) DiscoveryScreen(state, onScan = ::requestScan, onStop = model::stop,
                             onSettings = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, hasPermissions = hasPermissions())
-                        else PairingScreen(pairingState, onScan = {
+                        else if(tab==1) PairingScreen(pairingState, onScan = {
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove)
+                        else TransferScreen(pairingState,transferState,onPick={pickingFile=true;filePicker.launch(arrayOf("*/*"))},onConnect={pairing.controller.resume(it)},onPair={tab=1})
+                    }
+                    NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
+                        listOf("附近","连接","互传").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("◎","L","⇄")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
                     }
                 }
+                ReceiveFileSheet(transferState,onAccept=pairing.files::accept,onReject=pairing.files::reject)
             }
         }
     }
@@ -76,7 +89,7 @@ class MainActivity : ComponentActivity() {
         if (hasPermissions()) model.start()
         else if (!requested) requestScan()
     }
-    override fun onStop() { foreground = false; model.stop(); pairing.controller.disconnect(); super.onStop() }
+    override fun onStop() { foreground = false; model.stop(); if(!pickingFile) pairing.controller.disconnect(); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("permissionRequested", requested); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }

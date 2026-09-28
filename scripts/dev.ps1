@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('windows-check','windows-dev','windows-build','android-check','android-test-build','device-host')]
+    [ValidateSet('windows-check','windows-dev','windows-build','android-check','android-test-build','device-host','transfer-host')]
     [string]$Task = 'windows-check'
 )
 $ErrorActionPreference = 'Stop'
@@ -25,6 +25,7 @@ try {
         'windows-dev' { Push-Location windows; try { & npm.cmd run tauri -- dev; Check-Exit } finally { Pop-Location } }
         'windows-build' { Push-Location windows; try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location } }
         'device-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_bridge_host -- --ignored --nocapture; Check-Exit }
+        'transfer-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_transfer_host -- --ignored --nocapture; Check-Exit }
         { $_ -in @('android-check','android-test-build') } {
             if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
             $jdk = Get-ChildItem (Join-Path $repo '.tools\java') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1

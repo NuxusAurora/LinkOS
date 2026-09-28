@@ -1,0 +1,55 @@
+package dev.linkos.core
+
+import com.google.gson.Gson
+import com.google.gson.Strictness
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
+import java.io.StringReader
+import java.nio.ByteBuffer
+
+data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "")
+object TransferProtocol {
+    const val CHUNK = 65536
+    const val HEADER = 40
+    const val MAX_FILE = 2147483648L
+    fun validId(id: String) = id.matches(Regex("[0-9a-f]{32}"))
+    fun validName(name: String): Boolean {
+        if (name.isEmpty() || name.toByteArray().size > 180 || name.trim() != name || name in listOf(".","..") || name.endsWith('.') || name.any { Character.isISOControl(it) || it in "\\/:<>\"|?*" }) return false
+        val stem = name.substringBefore('.').uppercase(java.util.Locale.ROOT)
+        return stem !in listOf("CON","PRN","AUX","NUL") && !stem.matches(Regex("(COM|LPT)[1-9]"))
+    }
+    fun encode(c: FileControl): String {
+        val map = linkedMapOf<String,Any>("v" to 1,"type" to c.type,"id" to c.id)
+        when(c.type) { "offer" -> { map["name"]=c.name; map["size"]=c.size; map["sha256"]=c.sha256 }; "ack" -> map["offset"]=c.offset; "error" -> map["code"]=c.code }
+        return Gson().toJson(map).also { parse(it) }
+    }
+    fun parse(text: String): FileControl {
+        require(text.toByteArray().size <= 4096)
+        val fields = mutableMapOf<String,String>()
+        JsonReader(StringReader(text)).use { r ->
+            r.strictness=Strictness.STRICT; r.beginObject()
+            while(r.hasNext()) { val key=r.nextName(); require(key !in fields); val token=r.peek(); require(token == if(key in setOf("v","size","offset")) JsonToken.NUMBER else JsonToken.STRING); fields[key]=r.nextString() }
+            r.endObject(); require(r.peek()==JsonToken.END_DOCUMENT)
+        }
+        require(fields["v"]=="1" && validId(fields.getValue("id")))
+        val type=fields.getValue("type")
+        val extra=when(type) { "offer" -> setOf("name","size","sha256"); "ack" -> setOf("offset"); "error" -> setOf("code"); "accept","reject","finish","complete","cancel" -> emptySet(); else -> error("不支持的文件消息") }
+        require(fields.keys==setOf("v","type","id")+extra)
+        fun number(key: String): Long = fields.getValue(key).also { require(it.matches(Regex("0|[1-9][0-9]*"))) }.toLong().also { require(it in 0..MAX_FILE) }
+        return FileControl(type,fields.getValue("id"),fields["name"]?:"",if(type=="offer") number("size") else 0,fields["sha256"]?:"",if(type=="ack") number("offset") else 0,fields["code"]?:"").also {
+            if(type=="offer") require(validName(it.name) && PairingProtocol.validId(it.sha256))
+            if(type=="error") require(it.code in setOf("busy","invalid","storage","checksum","timeout","source","disconnected"))
+        }
+    }
+    fun chunk(id: String, offset: Long, payload: ByteArray): ByteArray {
+        require(validId(id) && payload.size in 1..CHUNK && offset in 0..MAX_FILE-payload.size)
+        return ByteBuffer.allocate(HEADER+payload.size).put(id.toByteArray(Charsets.US_ASCII)).putLong(offset).put(payload).array()
+    }
+    data class Chunk(val id: String,val offset: Long,val payload: ByteArray)
+    fun decode(bytes: ByteArray): Chunk {
+        require(bytes.size in HEADER+1..HEADER+CHUNK)
+        val id=String(bytes,0,32,Charsets.US_ASCII); val offset=ByteBuffer.wrap(bytes,32,8).long
+        require(validId(id) && offset in 0..MAX_FILE-(bytes.size-HEADER))
+        return Chunk(id,offset,bytes.copyOfRange(HEADER,bytes.size))
+    }
+}

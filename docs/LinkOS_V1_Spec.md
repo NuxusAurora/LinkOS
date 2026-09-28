@@ -1,7 +1,7 @@
 # Project LinkOS · V1 开发规格
 
 审查日期：2026-09-28。目标：Android 手机与 Windows 电脑在本地网络协作，无账号、无云依赖。
-2026-09-28 用户授权实施 Sprint 1–2；Sprint 3–6 是基线规划。各项实际验收以 docs/verification 和 HANDOFF 为准。
+2026-09-28 用户授权实施 Sprint 1–3，并明确 Sprint 3 扩展为 Android ↔ Windows 双向文件互传、参考 iPhone / Mac 的动态界面。Sprint 4–6 是未授权规划。各项实际验收以 docs/verification 和 HANDOFF 为准；本轮真机测试按用户要求稍后进行。
 
 ## 1. 审查结论
 
@@ -47,11 +47,11 @@ Android Room 保存 device_id、device_name、public_key、last_seen；私钥放
 
 验收涵盖重启识别、过期/复用二维码、错误指纹、重放、未知设备拒绝、撤销后现存连接失效。
 
-### Sprint 3 · 文件（待实施）
+### Sprint 3 · 双向文件互传（已实现，真机验收待进行）
 
-Android Storage Access Framework 选择任意用户有权读取的文件；图片、视频、PDF、ZIP、普通文件统一走流式分块传输。Windows 收到请求弹窗确认；明确开启某可信设备的自动接收后才自动保存。目录为用户 Documents/LinkOS/Received，可配置，不自动执行文件。
+Android Storage Access Framework / Windows 原生文件选择器选择用户文件；图片、视频、PDF、ZIP、普通文件统一走双向流式分块传输。接收方确认后才开始写入；Windows 可明确开启某可信设备的自动接收，默认关闭。Windows 目录为用户 Documents/LinkOS/Received，可配置；Android 使用 MediaStore 的 Download/LinkOS/Received，逐次确认，不自动执行文件。顶部进度胶囊可展开/收起，显示真实字节、进度与耗时，完成后收起；保留 Compose / Tauri 技术栈。
 
-协议需包含 transfer_id、名称、长度、SHA-256、分块偏移、确认、进度、取消和错误。限制文件大小、并发和内存；拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后原子完成，断连清理。
+契约为 `protocol/transfer-v1.json`：包含 id、名称、长度、SHA-256、分块偏移、确认、取消和错误。2 GiB 上限、64 KiB 二进制分块、逐块 ACK；每连接一个任务，Windows 最多两个任务；决定超时 120 秒、块超时 30 秒。不做断点续传。拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后发布，取消/断连清理。Android OkHttp 在应用回调前组帧，不能把合法分块的缓冲限制当成恶意服务端的严格内存上限。
 
 验收：100 MiB 视频哈希一致；显示耗时、平均吞吐和内存峰值，不预先承诺网速；取消、重名、断网、磁盘满、恶意路径测试。
 

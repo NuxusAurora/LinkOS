@@ -7,11 +7,21 @@ import kotlinx.coroutines.flow.asStateFlow
 data class TrustedComputer(val deviceId: String, val deviceName: String, val publicKey: String, val endpoint: String, val lastSeen: Long)
 interface ComputerStore { suspend fun list(): List<TrustedComputer>; suspend fun save(device: TrustedComputer); suspend fun remove(id: String) }
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
-interface SecureConnection { val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close() }
+sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
+interface SecureConnection {
+    val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()
+    suspend fun receiveFrame():SessionFrame = SessionFrame.Text(receive())
+    fun sendBinary(bytes:ByteArray) {error("此连接不支持文件传输")}
+}
+interface SessionExtension {
+    fun connected(target:PairingTarget,connection:SecureConnection)
+    suspend fun frame(frame:SessionFrame)
+    fun disconnected(connection:SecureConnection)
+}
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取可信设备…")
 
-class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
+class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState())
     val state = mutable.asStateFlow()
     private var generation = 0
@@ -64,11 +74,12 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 store.save(TrustedComputer(target.serverId, target.name, PairingProtocol.b64(socket.serverPublicKey), target.endpoint, now()))
                 val saved = checkedDevices()
                 ensureActive()
+                extension?.connected(target,socket)
                 mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, busy = false, message = "已建立安全会话 · TLS 1.3")
                 while (true) {
-                    val message = socket.receive()
-                    if (message == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); break }
-                    error("不支持的会话消息")
+                    val message = socket.receiveFrame()
+                    if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); break }
+                    if(extension!=null) extension.frame(message) else error("不支持的会话消息")
                 }
             } catch (_: TimeoutCancellationException) {
                 if (generation == current) message("连接或身份验证超时，请检查电脑服务与网络")
@@ -76,12 +87,14 @@ class PairingController(private val store: ComputerStore, private val identity: 
             catch (_: Exception) {
                 if (generation == current) message("连接已结束或验证失败。请检查电脑服务、网络、二维码有效期及是否已解绑")
             } finally {
+                opened?.let { extension?.disconnected(it) }
                 opened?.close()
                 if (generation == current) { connection = null; mutable.value = state.value.copy(connectedId = null, busy = false) }
             }
         }
     }
     fun disconnect() {
+        connection?.let { extension?.disconnected(it) }
         generation++; job?.cancel(); job = null; connection?.close(); connection = null
         mutable.value = state.value.copy(connectedId = null, busy = false, message = "安全会话已断开；可信记录已保留")
     }

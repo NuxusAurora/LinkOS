@@ -1,0 +1,133 @@
+package dev.linkos.core
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.InputStream
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicBoolean
+
+interface SelectedFile {val name:String;fun open():InputStream}
+interface PendingFile {val stream:OutputStream;fun commit():String;fun abort()}
+fun interface ReceiveDestination {fun create(name:String):PendingFile}
+data class TransferState(
+    val connectedId:String?=null,val deviceName:String="",val id:String="",val name:String="",val direction:String="",val phase:String="idle",
+    val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String=""
+) {val active get()=phase in setOf("preparing","waiting","offered","transferring","verifying")}
+
+class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime):SessionExtension {
+    private val mutable=MutableStateFlow(TransferState());val state=mutable.asStateFlow()
+    private val lifecycle=Any()
+    @Volatile private var socket:SecureConnection?=null
+    @Volatile private var engine:Engine?=null
+    private var worker:Job?=null
+    private sealed interface Input {data class Frame(val frame:SessionFrame):Input;data class Send(val file:SelectedFile):Input;data object Accept:Input;data object Reject:Input;data object Cancel:Input}
+    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lifecycle) {
+        socket?.let { disconnected(it) };socket=connection
+        mutable.value=state.value.copy(connectedId=target.serverId,deviceName=target.name,detail="安全连接已就绪，选择文件发送")
+        val next=Engine(connection);engine=next;worker=scope.launch(io) {next.run()}
+    }
+    override suspend fun frame(frame:SessionFrame) {check(engine?.queue?.trySend(Input.Frame(frame))?.isSuccess==true) {"文件消息超过限制"}}
+    override fun disconnected(connection:SecureConnection)=synchronized(lifecycle) {
+        if(socket!==connection)return
+        socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
+        mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，未完成文件已清理" else state.value.detail)
+    }
+    fun send(file:SelectedFile) {if(!state.value.active) enqueue(Input.Send(file))}
+    fun accept()=enqueue(Input.Accept)
+    fun reject()=enqueue(Input.Reject)
+    fun cancel() {engine?.cancelled?.set(true);enqueue(Input.Cancel)}
+    fun message(detail:String) {mutable.value=state.value.copy(detail=detail)}
+    private fun enqueue(input:Input) {if(engine?.queue?.trySend(input)?.isSuccess!=true) message("请先建立安全连接，再传输文件")}
+    private inner class Engine(val connection:SecureConnection) {
+        val queue=Channel<Input>(8);val cancelled=AtomicBoolean(false)
+        var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
+        var offset=0L;var awaiting=0L;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
+        fun live()=engine===this && socket===connection
+        fun publish(phase:String,bytes:Long=offset,detail:String,location:String=state.value.location)=synchronized(lifecycle) {
+            if(!live())return
+            val o=offer;mutable.value=state.value.copy(id=o?.id?:state.value.id,name=o?.name?:state.value.name,size=o?.size?:state.value.size,phase=phase,bytes=bytes,elapsedMs=(nanos()-started)/1000000,detail=detail,location=location)
+        }
+        fun emit(c:FileControl)=synchronized(lifecycle) {check(live());connection.send(TransferProtocol.encode(c))}
+        fun cleanup() {
+            val oldSource=source;val oldPending=pending
+            source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;finished=false
+            try {oldSource?.close()} finally {oldPending?.abort()}
+        }
+        fun end(phase:String,detail:String) {publish(phase,detail=detail);cleanup()}
+        fun fail(code:String,detail:String) {offer?.let {runCatching {emit(FileControl("error",it.id,code=code))}};end("failed",detail)}
+        suspend fun run() {
+            try {while(currentCoroutineContext().isActive) {
+                val next=if(offer==null) queue.receive() else withTimeoutOrNull(((deadline-nanos())/1000000).coerceAtLeast(1)) {queue.receive()}
+                if(next==null) {fail("timeout","等待超时，请重新发送");continue}
+                try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {fail("storage",e.message?:"传输失败，请检查文件或存储空间")}
+            }} finally {runCatching {cleanup()};queue.close()}
+        }
+        fun begin(o:FileControl,direction:String) {
+            check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;finished=false;started=nanos();deadline=nanos()+120_000_000_000
+            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="")}
+        }
+        suspend fun handle(input:Input) {
+            when(input) {
+                is Input.Send -> {
+                    if(offer!=null)return
+                    require(TransferProtocol.validName(input.file.name)) {"文件名称不支持，请重命名后重试"}
+                    val random=ByteArray(16).also {SecureRandom().nextBytes(it)};val id=random.joinToString("") {"%02x".format(it)}
+                    begin(FileControl("offer",id,name=input.file.name),"send");publish("preparing",0,"正在校验所选文件…")
+                    val digest=MessageDigest.getInstance("SHA-256");var size=0L;val buffer=ByteArray(TransferProtocol.CHUNK)
+                    input.file.open().use { stream -> while(true) {currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};val n=stream.read(buffer);if(n<0)break;if(n==0)continue;size+=n;require(size<=TransferProtocol.MAX_FILE) {"文件超过 2 GiB 上限"};digest.update(buffer,0,n)} }
+                    source=input.file.open();offer=offer!!.copy(size=size,sha256=digest.digest().joinToString("") {"%02x".format(it)})
+                    currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};emit(offer!!);deadline=nanos()+120_000_000_000;publish("waiting",0,"等待对方接收")
+                }
+                Input.Accept -> if(offer!=null && source==null && pending==null && state.value.phase=="offered") accept()
+                Input.Reject -> if(offer!=null && source==null && pending==null) {emit(FileControl("reject",offer!!.id));end("rejected","已拒绝接收")}
+                Input.Cancel -> if(offer!=null) {emit(FileControl("cancel",offer!!.id));end("cancelled","传输已取消，未完成文件已清理")}
+                is Input.Frame -> when(val frame=input.frame) {
+                    is SessionFrame.Text -> control(TransferProtocol.parse(frame.value))
+                    is SessionFrame.Binary -> receive(TransferProtocol.decode(frame.value))
+                }
+            }
+        }
+        fun accept() {
+            val o=offer!!;synchronized(lifecycle) {check(live() && !cancelled.get());pending=destination.create(o.name)};hash=MessageDigest.getInstance("SHA-256");deadline=nanos()+30_000_000_000
+            emit(FileControl("accept",o.id));publish("transferring",0,"正在接收")
+        }
+        fun control(c:FileControl) {
+            if(c.type=="offer") {if(offer!=null) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");return}
+            val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}
+            when(c.type) {
+                "accept" -> {require(source!=null && offset==0L && awaiting==0L && !finished);pump()}
+                "ack" -> {require(source!=null && c.offset==awaiting && c.offset>offset && !finished) {"文件确认偏移无效"};offset=c.offset;publish("transferring",detail="正在发送");pump()}
+                "finish" -> finish()
+                "complete" -> {require(source!=null && finished);publish("completed",o.size,"发送完成 · 校验一致");cleanup()}
+                "reject" -> end("rejected","对方未接收此文件")
+                "cancel" -> end("cancelled","对方取消了传输，未完成文件已清理")
+                "error" -> end("failed","传输失败：${c.code}，请重试")
+                else -> error("文件消息与状态不匹配")
+            }
+        }
+        fun pump() {
+            val o=offer!!;val stream=source?:error("非发送任务");check(live());if(cancelled.get())return
+            deadline=nanos()+30_000_000_000
+            if(offset==o.size) {require(stream.read()==-1) {"文件已变化，请重新选择"};finished=true;emit(FileControl("finish",o.id));publish("verifying",o.size,"对方正在校验文件");return}
+            val buffer=ByteArray((o.size-offset).coerceAtMost(TransferProtocol.CHUNK.toLong()).toInt());var n=0
+            while(n<buffer.size) {val read=stream.read(buffer,n,buffer.size-n);require(read>=0) {"文件已变化或读取失败"};n+=read}
+            awaiting=offset+buffer.size;synchronized(lifecycle) {check(live());if(!cancelled.get())connection.sendBinary(TransferProtocol.chunk(o.id,offset,buffer))}
+        }
+        fun receive(chunk:TransferProtocol.Chunk) {
+            val o=offer?:error("未确认接收");val file=pending?:error("未确认接收")
+            require(chunk.id==o.id && chunk.offset==offset && offset+chunk.payload.size<=o.size) {"文件分块偏移无效"}
+            synchronized(lifecycle) {check(live() && !cancelled.get());file.stream.write(chunk.payload)};hash!!.update(chunk.payload);offset+=chunk.payload.size;deadline=nanos()+30_000_000_000
+            publish("transferring",detail="正在接收");emit(FileControl("ack",o.id,offset=offset))
+        }
+        fun finish() {
+            val o=offer!!;val file=pending?:error("未确认接收")
+            if(offset!=o.size || hash!!.digest().joinToString("") {"%02x".format(it)}!=o.sha256) {fail("checksum","校验不一致，文件已丢弃");return}
+            publish("verifying",detail="正在保存文件…");val location=synchronized(lifecycle) {check(live() && !cancelled.get());file.commit().also {pending=null}}
+            publish("completed",o.size,"接收完成 · 校验一致",location);emit(FileControl("complete",o.id));cleanup()
+        }
+    }
+}

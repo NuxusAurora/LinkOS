@@ -1,0 +1,221 @@
+use crate::transfer_protocol::{self as protocol, Control, CHUNK, MAX_FILE};
+use serde::{Serialize,Deserialize};
+use sha2::{Digest,Sha256};
+use std::{collections::BTreeMap, path::{Path,PathBuf}, sync::{Arc,Mutex,atomic::{AtomicBool,Ordering}}, time::{Duration,Instant}};
+use tokio::{fs::File,io::{AsyncReadExt,AsyncSeekExt},sync::{mpsc,Semaphore,OwnedSemaphorePermit},task::JoinHandle};
+use std::io::Write;
+use tokio_tungstenite::tungstenite::Message;
+
+#[derive(Clone,Serialize,Default)]
+pub struct Progress {
+    pub id:String, pub device_id:String, pub device_name:String, pub name:String, pub direction:String,
+    pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
+}
+#[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress> }
+#[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
+pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
+struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>> }
+struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64 }
+pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf }
+impl Hub {
+    pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json") }) }
+    pub fn load(&self)->Result<(),String> {
+        if self.settings.exists() {
+            if std::fs::metadata(&self.settings).map_err(|_|"收件设置无法读取")?.len()>4096 { return Err("收件设置过大".into()); }
+            let cfg:Settings=serde_json::from_slice(&std::fs::read(&self.settings).map_err(|_|"收件设置无法读取")?).map_err(|_|"收件设置损坏，请保留数据后处理")?;
+            if cfg.version!=1 || !cfg.received_dir.is_absolute() {return Err("收件目录设置无效".into());}
+            self.state.lock().map_err(|_|"传输状态不可用")?.received_dir=cfg.received_dir;
+        } Ok(())
+    }
+    pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:s.received_dir.to_string_lossy().into(),tasks:s.tasks.values().cloned().collect()} }
+    pub fn directory(&self,path:PathBuf)->Result<(),String> {
+        if !path.is_absolute() || !path.is_dir() {return Err("请选择有效收件文件夹".into());}
+        if let Some(parent)=self.settings.parent() {std::fs::create_dir_all(parent).map_err(|_|"无法创建收件设置目录")?;}
+        let cfg=Settings {version:1,received_dir:path.clone()};crate::trust::atomic_write(&self.settings,&serde_json::to_vec(&cfg).map_err(|_|"设置编码失败")?)?;
+        self.state.lock().map_err(|_|"传输状态不可用")?.received_dir=path;Ok(())
+    }
+    pub fn request(&self,device:&str,input:Input)->Result<(),String> {
+        let s=self.state.lock().map_err(|_|"传输状态不可用")?;
+        let peers:Vec<_>=s.peers.values().filter(|p|p.device==device).collect();
+        if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
+        let peer=peers[0];
+        if let Input::Cancel(id)=&input {if s.tasks.values().any(|p|p.device_id==device && p.id==*id) {peer.cancel.store(true,Ordering::Relaxed);}}
+        peer.input.try_send(input).map_err(|_|"文件任务繁忙，请稍后重试".into())
+    }
+    pub fn route(&self,session:&str,message:Message)->Result<(),String> {
+        let s=self.state.lock().map_err(|_|"传输状态不可用")?;let peer=s.peers.get(session).ok_or("连接已关闭")?;
+        if let Message::Text(t)=&message {if let Ok(Control::Cancel{id,..})=Control::parse(t) {if s.tasks.get(session).is_some_and(|p|p.id==id) {peer.cancel.store(true,Ordering::Relaxed);}}}
+        peer.input.try_send(Input::Wire(message)).map_err(|_|"传输消息超过限制".into())
+    }
+    pub fn close_device(&self,id:&str) {
+        let peers:Vec<_>={let s=self.state.lock().unwrap();s.peers.values().filter(|p|p.device==id).map(|p|(p.cancel.clone(),p.live.clone())).collect()};
+        for(cancel,live) in peers {cancel.store(true,Ordering::Relaxed);*live.lock().unwrap()=false;}
+    }
+    pub fn auto_receive(&self,id:&str,enabled:bool) {let s=self.state.lock().unwrap();for p in s.peers.values().filter(|p|p.device==id) {p.auto_receive.store(enabled,Ordering::Relaxed);}}
+    pub fn attach(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool)->(Guard,mpsc::Receiver<Message>) {
+        let (tx,rx)=mpsc::channel(8);let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));
+        {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone()});
+         if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
+        let engine=Engine {hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now()};
+        let task=tokio::spawn(engine.run(rx));
+        (Guard {hub:self.clone(),session,cancel,live,task},out)
+    }
+}
+pub struct Guard {hub:Arc<Hub>,session:String,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,task:JoinHandle<()>}
+impl Drop for Guard {fn drop(&mut self) {self.cancel.store(true,Ordering::Relaxed);*self.live.lock().unwrap()=false;self.task.abort();self.hub.state.lock().unwrap().peers.remove(&self.session);} }
+struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64 }
+impl Drop for Receiving {fn drop(&mut self) {self.file.take(); let _=std::fs::remove_file(&self.temp);} }
+struct Sending {file:File,offset:u64,awaiting:u64,finished:bool}
+struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant}
+struct Engine {hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant}
+impl Engine {
+    fn progress(&self,phase:&str,bytes:u64,detail:&str) {
+        let mut s=self.hub.state.lock().unwrap();let previous=s.tasks.get(&self.session).cloned().unwrap_or_default();
+        let (id,name,size)=match self.active.as_ref().map(|a|&a.offer) {Some(Control::Offer{id,name,size,..})=>(id.clone(),name.clone(),*size),_ => (previous.id,previous.name,previous.size)};
+        let direction=if self.active.as_ref().is_some_and(|a|a.send.is_some()) {"send"} else if phase=="preparing" {"send"} else {previous.direction.as_str()};
+        s.sequence+=1;let updated_at=s.sequence;
+        s.tasks.insert(self.session.clone(),Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into()});
+    }
+    async fn emit(&self,c:Control)->Result<(),String> {if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}self.output.send(Message::Text(c.text().into())).await.map_err(|_|"连接已断开".into())}
+    fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);self.active=None;self.permit=None;}
+    async fn fail(&mut self,code:&str,detail:&str) {if let Some(a)=&self.active {let _=self.emit(Control::Error {v:1,id:a.offer.id().into(),code:code.into()}).await;}self.terminal("failed",detail);}
+    async fn run(mut self,mut input:mpsc::Receiver<Input>) {
+        loop {
+            let next=tokio::select! {value=input.recv()=>value, _=tokio::time::sleep(Duration::from_secs(1)) => {
+                if self.active.as_ref().is_some_and(|a|Instant::now()>a.deadline) {self.fail("timeout","等待超时，请重新发送").await;}
+                continue;
+            }};
+            let Some(next)=next else {break};
+            if let Err(detail)=self.handle(next).await {self.fail("invalid",&detail).await;}
+        }
+    }
+    async fn reserve(&mut self,offer:Control,direction:&str)->Result<(),String> {
+        self.permit=Some(self.hub.slots.clone().try_acquire_owned().map_err(|_|"最多同时传输两个文件")?);
+        self.cancel.store(false,Ordering::Relaxed);self.started=Instant::now();
+        self.active=Some(Active {offer,receive:None,send:None,deadline:Instant::now()+Duration::from_secs(120)});
+        let mut s=self.hub.state.lock().unwrap();s.tasks.insert(self.session.clone(),Progress {direction:direction.into(),..Default::default()});Ok(())
+    }
+    async fn handle(&mut self,input:Input)->Result<(),String> {
+        if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}
+        match input {
+            Input::Send(path)=> {
+                if self.active.is_some() {return Ok(());}
+                let name=path.file_name().and_then(|s|s.to_str()).filter(|s|protocol::valid_name(s)).ok_or("文件名称不支持")?.to_string();
+                let mut file=File::open(path).await.map_err(|_|"无法读取所选文件")?;
+                let meta=file.metadata().await.map_err(|_|"无法读取文件大小")?;
+                if !meta.is_file() || meta.len()>MAX_FILE {return Err("请选择不超过 2 GiB 的普通文件".into());}
+                let mut random=[0u8;16];getrandom::fill(&mut random).map_err(|_|"随机数不可用")?;let id:String=random.iter().map(|b|format!("{b:02x}")).collect();
+                self.reserve(Control::Offer {v:1,id:id.clone(),name,size:meta.len(),sha256:String::new()},"send").await?;
+                self.progress("preparing",0,"正在校验所选文件…");
+                let mut hash=Sha256::new();let mut buffer=vec![0u8;CHUNK];let mut total=0;
+                loop {if self.cancel.load(Ordering::Relaxed) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err("文件过大".into());}hash.update(&buffer[..n]);}
+                if total!=meta.len() {return Err("文件已变化，请重新选择".into());}
+                file.rewind().await.map_err(|_|"文件不支持重新读取")?;
+                if let Some(a)=&mut self.active {if let Control::Offer{sha256,..}=&mut a.offer {*sha256=format!("{:x}",hash.finalize());}a.send=Some(Sending {file,offset:0,awaiting:0,finished:false});a.deadline=Instant::now()+Duration::from_secs(120);}
+                self.emit(self.active.as_ref().unwrap().offer.clone()).await?;self.progress("waiting",0,"等待对方接收");
+            },
+            Input::Accept(id)=> {if self.active.as_ref().is_some_and(|a|a.offer.id()==id && a.receive.is_none() && a.send.is_none()) {self.accept().await?;}},
+            Input::Reject(id)=> {if self.active.as_ref().is_some_and(|a|a.offer.id()==id && a.receive.is_none() && a.send.is_none()) {self.emit(Control::Reject{v:1,id}).await?;self.terminal("rejected","已拒绝接收");}},
+            Input::Cancel(id)=> {if self.active.as_ref().is_some_and(|a|a.offer.id()==id) {self.emit(Control::Cancel{v:1,id}).await?;self.terminal("cancelled","传输已取消，未完成文件已清理");}},
+            Input::Wire(Message::Text(text))=>self.control(Control::parse(&text)?).await?,
+            Input::Wire(Message::Binary(bytes))=>self.receive(&bytes).await?,
+            Input::Wire(_)=>return Err("不支持的文件消息".into())
+        } Ok(())
+    }
+    async fn control(&mut self,c:Control)->Result<(),String> {
+        if let Control::Offer{..}=&c {
+            if self.active.is_some() {self.emit(Control::Error {v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
+            if let Err(_)=self.reserve(c.clone(),"receive").await {self.emit(Control::Error{v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
+            self.progress("offered",0,"请求向你发送文件");if self.auto_receive.load(Ordering::Relaxed) {self.accept().await?;}return Ok(());
+        }
+        let Some(a)=&self.active else {return Ok(())};
+        if a.offer.id()!=c.id() {return Err("文件任务标识不匹配".into());}
+        match c {
+            Control::Accept{..} if a.send.as_ref().is_some_and(|s|s.offset==0 && s.awaiting==0 && !s.finished)=>self.pump().await?,
+            Control::Ack{offset,..} if a.send.is_some()=> {
+                let s=self.active.as_mut().unwrap().send.as_mut().unwrap();
+                if offset!=s.awaiting || offset<=s.offset || s.finished {return Err("文件确认偏移无效".into());}s.offset=offset;
+                self.progress("transferring",offset,"正在发送");self.pump().await?;
+            },
+            Control::Finish{..} if a.receive.is_some()=>self.finish().await?,
+            Control::Complete{..} if a.send.as_ref().is_some_and(|s|s.finished)=> {let size=match a.offer {Control::Offer{size,..}=>size,_=>0};self.progress("completed",size,"发送完成 · 校验一致");self.active=None;self.permit=None;},
+            Control::Cancel{..}=>self.terminal("cancelled","对方取消传输，未完成文件已清理"),
+            Control::Reject{..}=>self.terminal("rejected","对方未接收此文件"),
+            Control::Error{code,..}=>self.terminal("failed",&format!("传输失败：{code}，请重试")),
+            _=>return Err("文件消息与当前状态不匹配".into())
+        } Ok(())
+    }
+    async fn accept(&mut self)->Result<(),String> {
+        let a=self.active.as_ref().ok_or("请求已失效")?;let id=a.offer.id().to_string();
+        let dir=self.hub.state.lock().unwrap().received_dir.clone();tokio::fs::create_dir_all(&dir).await.map_err(|_|"无法创建收件目录")?;
+        let temp=dir.join(format!(".linkos-{id}.partial"));
+        let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
+        self.active.as_mut().unwrap().receive=Some(Receiving {file:Some(file),temp,dir,hash:Sha256::new(),offset:0});
+        self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
+        self.emit(Control::Accept {v:1,id}).await?;self.progress("transferring",0,"正在接收");Ok(())
+    }
+    async fn pump(&mut self)->Result<(),String> {
+        if self.cancel.load(Ordering::Relaxed) {return Err("传输已取消".into());}
+        let a=self.active.as_mut().ok_or("任务已结束")?;let size=match a.offer {Control::Offer{size,..}=>size,_=>0};let id=a.offer.id().to_string();
+        let s=a.send.as_mut().ok_or("非发送任务")?;
+        a.deadline=Instant::now()+Duration::from_secs(30);
+        if s.offset==size {
+            let mut extra=[0u8;1];if s.file.read(&mut extra).await.map_err(|_|"读取文件失败")?!=0 {return Err("文件已变化".into());}
+            s.finished=true;self.emit(Control::Finish {v:1,id}).await?;self.progress("verifying",size,"对方正在校验文件");
+        } else {
+            let mut data=vec![0u8;(size-s.offset).min(CHUNK as u64) as usize];s.file.read_exact(&mut data).await.map_err(|_|"文件已变化或读取失败")?;s.awaiting=s.offset+data.len() as u64;
+            let frame=protocol::chunk(&id,s.offset,&data)?;self.output.send(Message::Binary(frame.into())).await.map_err(|_|"连接已关闭")?;
+        } Ok(())
+    }
+    async fn receive(&mut self,data:&[u8])->Result<(),String> {
+        let (id,offset,payload)=protocol::decode(data)?;let a=self.active.as_mut().ok_or("未确认接收")?;
+        let size=match a.offer {Control::Offer{size,..}=>size,_=>0};
+        if a.offer.id()!=id {return Err("文件任务标识不匹配".into());}
+        let r=a.receive.as_mut().ok_or("未确认接收")?;
+        if offset!=r.offset || offset+payload.len() as u64>size {return Err("文件分块偏移无效".into());}
+        {let live=self.live.lock().map_err(|_|"会话不可用")?;if !*live || self.cancel.load(Ordering::Relaxed) {return Err("传输已取消或连接关闭".into());}r.file.as_mut().ok_or("收件文件已关闭")?.write_all(payload).map_err(|_|"写入失败，请检查磁盘空间与权限")?;}
+        r.hash.update(payload);r.offset+=payload.len() as u64;let next=r.offset;a.deadline=Instant::now()+Duration::from_secs(30);
+        self.progress("transferring",next,"正在接收");self.emit(Control::Ack{v:1,id:id.into(),offset:next}).await
+    }
+    async fn finish(&mut self)->Result<(),String> {
+        let a=self.active.as_mut().ok_or("任务已失效")?;let (name,size,sha256)=match &a.offer {Control::Offer{name,size,sha256,..}=>(name.clone(),*size,sha256.clone()),_=>unreachable!()};let id=a.offer.id().to_string();
+        let r=a.receive.as_mut().ok_or("未确认接收")?;
+        if r.offset!=size || format!("{:x}",r.hash.clone().finalize())!=sha256 {self.fail("checksum","校验不一致，文件已丢弃").await;return Ok(());}
+        let final_path={let live=self.live.lock().map_err(|_|"会话不可用")?;if !*live || self.cancel.load(Ordering::Relaxed) {return Err("传输已取消或连接关闭".into());}r.file.as_mut().unwrap().sync_all().map_err(|_|"无法保存文件，请检查空间")?;r.file.take();commit(&r.temp,&r.dir,&name)?};
+        self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
+        self.emit(Control::Complete{v:1,id}).await?;self.active=None;self.permit=None;Ok(())
+    }
+}
+impl Drop for Engine {fn drop(&mut self) {if self.active.is_some() {self.terminal("failed","连接已断开，未完成文件已清理");}}}
+pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
+    if !protocol::valid_name(name) {return Err("文件名称无效".into());}
+    let path=Path::new(name);let stem=path.file_stem().and_then(|s|s.to_str()).unwrap_or(name);let extension=path.extension().and_then(|s|s.to_str());
+    for n in 0..10000 {
+        let candidate=dir.join(if n==0 {name.to_string()} else {format!("{stem} ({n}){}",extension.map(|e|format!(".{e}")).unwrap_or_default())});
+        #[cfg(windows)] {
+            use std::os::windows::ffi::OsStrExt;use windows::{core::PCWSTR,Win32::Storage::FileSystem::{MoveFileExW,MOVEFILE_WRITE_THROUGH}};
+            let a:Vec<u16>=temp.as_os_str().encode_wide().chain(Some(0)).collect();let b:Vec<u16>=candidate.as_os_str().encode_wide().chain(Some(0)).collect();
+            match unsafe {MoveFileExW(PCWSTR(a.as_ptr()),PCWSTR(b.as_ptr()),MOVEFILE_WRITE_THROUGH)} {Ok(())=>return Ok(candidate),Err(_) if candidate.exists()=>continue,Err(_)=>return Err("无法完成文件保存".into())}
+        }
+        #[cfg(not(windows))] {match std::fs::hard_link(temp,&candidate) {Ok(())=>{std::fs::remove_file(temp).map_err(|_|"临时文件清理失败")?;return Ok(candidate)},Err(_) if candidate.exists()=>continue,Err(_)=>return Err("无法完成文件保存".into())}}
+    } Err("同名文件过多，请更换目录".into())
+}
+
+#[cfg(test)] mod tests {
+    use super::*;
+    #[test] fn directory_setting_persists_before_first_session() {
+        let dir=std::env::temp_dir().join(format!("linkos-settings-{}",std::process::id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();
+        let data=dir.join("first-launch");let hub=Hub::new(data.clone(),dir.join("default"));
+        assert!(hub.directory(PathBuf::from("relative")).is_err());hub.directory(received.clone()).unwrap();
+        let restart=Hub::new(data.clone(),dir.join("default"));restart.load().unwrap();assert_eq!(restart.snapshot().received_dir,received.to_string_lossy());
+        std::fs::remove_file(data.join("transfer-settings.json")).unwrap();std::fs::remove_dir(data).unwrap();std::fs::remove_dir(received).unwrap();std::fs::remove_dir(dir).unwrap();
+    }
+    #[test] fn atomic_commit_never_overwrites_and_drop_cleans() {
+        let dir=std::env::temp_dir().join(format!("linkos-file-{}-{}",std::process::id(),crate::session_protocol::random().unwrap().replace('/',"")));std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("same.txt"),b"old").unwrap();let temp=dir.join(".partial");std::fs::write(&temp,b"new").unwrap();
+        assert_eq!(commit(&temp,&dir,"same.txt").unwrap(),dir.join("same (1).txt"));assert_eq!(std::fs::read(dir.join("same.txt")).unwrap(),b"old");
+        assert!(commit(&temp,&dir,"../escape").is_err());
+        std::fs::write(&temp,b"pending").unwrap();drop(Receiving {file:None,temp:temp.clone(),dir:dir.clone(),hash:Sha256::new(),offset:0});assert!(!temp.exists());
+        std::fs::remove_file(dir.join("same.txt")).unwrap();std::fs::remove_file(dir.join("same (1).txt")).unwrap();std::fs::remove_dir(dir).unwrap();
+    }
+}

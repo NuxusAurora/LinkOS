@@ -1,6 +1,15 @@
 # Handoff
 
-## Current · Sprint 2
+## Current · Sprint 3
+
+- 2026-09-28 用户授权 Sprint 3，并明确双向文件 Android ↔ Windows、参考 iPhone / Mac 的灵动界面；Sprint 4–6 仍未授权。双向传输、逐次接收确认、电脑显式自动接收策略、系统选取、SHA-256 校验与不覆盖保存已实现。
+- 两端文件页面、页签导航、真实进度胶囊展开/收起与取消、接收弹窗/底部面板已接入；桌面实际发布版空态和导航已目视检查，隔离浏览器夹具用于状态/动画/窄布局核对，正式客户端没有模拟在线设备。
+- 自动检查：Windows 前端 2/2、Rust 11 passed / 2 ignored、TypeScript/Vite/release 构建通过；Android core 20/20、APK/lint 通过（0 errors / 17 warnings / 1 hint），测试 APK 构建通过。真实 TLS 集成验证双向 100000 字节、授权、重名、哈希失败、取消与撤销清理；Kotlin 引擎验证双向 200000 字节、存储错误恢复与旧断连隔离。新增收件设置在首次开启服务前保存/重载的回归。
+- 用户明确说“一会测”：手机未连接，本轮没有执行真机测试或安装新 APK；双向 100 MiB、Wi-Fi、手动系统选择器与手机视觉/横屏/大字体仍待验收。100 MiB 合法 MP4 和独立设备测试脚本已准备。详见 `docs/verification/Sprint_3_2026-09-28.md` 与 RUNBOOK Sprint 3。
+- 新源码/协议/权限/持久化/生命周期/UI/开发工具的后续指导在 `.agents/skills/linkos-feature-maintenance/references/files.md`；配对指导、索引、规格与授权范围同步更新。真实密钥和绑定数据保留；未运行 ADB 修复、未改防火墙、未推送。
+- Windows 服务和广播未开启，桌面预览已退出；53317 无 listener。构建 EXE/APK 位置见 RUNBOOK，产物/夹具视频/截图不提交。完成相关源码与文档后本地提交。
+
+## Sprint 2 基线（本轮前）
 
 - 2026-09-28：Sprint 2 已实现并完成本机验收：相机扫码绑定、固定身份 TLS 1.3 / WSS、DPAPI / Keystore、可信记录、重启重连及撤销。用户实际扫码成功；两端最终构建在无 USB reverse 的 Wi-Fi 下重连通过。详见 `docs/verification/Sprint_2_2026-09-28.md`。
 - 最终检查：Windows 前端 2/2、Rust 7 passed / 1 ignored、TypeScript/Vite 和 release 构建通过；Android core 16/16、APK/lint 通过（0 errors / 17 warnings / 1 hint）；USB 真机 instrumentation 为 `OK (1 test)`。
@@ -28,7 +37,7 @@
 
 ## Next
 
-1. 当前授权 Sprint 1–2，本机交付见 Current。下一功能阶段为 Sprint 3 文件传输；需用户扩展授权后，先按维护指导设计流式分块、独立权限及取消清理，不能将当前绑定等同文件权限。
+1. 当前授权 Sprint 1–3，本轮实现与自动证据见 Current。按用户安排稍后执行 `scripts/sprint3-device-test.ps1`（先确认手机已授权、53317 空闲），再完成无 USB reverse 的 Wi-Fi 双向互传、系统选择器和手机视觉验收；结果更新 Sprint 3 验证文档，不提前宣称真机完成。
 2. 扩展设备矩阵时重复 `RUNBOOK.md` 的真机验收；当前结果不代表全部 Android 厂商/版本或 Windows 蓝牙驱动。
 
 ## Needs investigation
@@ -36,7 +45,7 @@
 - 无适配器/不支持广播的硬件、Windows 广播中硬件异常中断尚未进行真机验证。
 - 快速旋转会停止扫描，并可能触发已有 10 秒重扫间隔提示；等待后可重扫。这是当前生命周期与限流策略，本轮未改动。
 - Android 当前 lint 为 17 warnings / 1 hint、0 errors，分类见 Sprint 2 验证记录。持久化公开信任身份，已排除数据库与设置备份，避免 Keystore 私钥与恢复记录不一致。不为消除版本提示扩大依赖升级范围。
-- Sprint 2 未测矩阵：更多 OS/厂商、窄窗口/横屏/最大字体/读屏、真机存储损坏/磁盘满、相机过期提示、离线撤销超时及异常网络。Android 消息大小限制发生在 OkHttp 完成组帧后；后续文件传输不能复用整帧文本方式。
+- Sprint 2 未测矩阵：更多 OS/厂商、横屏/最大字体/读屏、真机存储损坏/磁盘满、相机过期提示、离线撤销超时及异常网络。Sprint 3 已核对桌面窄布局并采用小块二进制文件消息；Android 限制仍发生在 OkHttp 完成组帧后，恶意巨帧网络层限制尚待加固。
 - `neverForLocation` 在本机组合能接收当前广播；其他设备未验证。
 
 ## Other
@@ -44,6 +53,6 @@
 - 解耦复查通过（限改动及直接调用链）：发现协议保持不变；配对协议独立。Controller 拥有状态及取消代数，UI 消费只读 StateFlow；Windows 系统适配器不依赖 UI，Tauri 组合依赖并返回快照。会话、身份、存储各有独立入口，最终复查见 Sprint 2 验证记录。
 - 手机蓝牙、附近设备权限已开启；旋转设置恢复原值（自动旋转 1、user_rotation 0）。Windows 测试广播已停止。不要重跑已恢复的 ADB 修复；ADB 是共享服务。
 - 手机 svc bluetooth 命令触发厂商 AppOps 异常并返回非零，但蓝牙实际完成切换；已通过界面和重新发现确认结果。异常栈来自 com.android.commands.svc，未观察到 LinkOS 崩溃。
-- WSS/QR/信任已实现；文件/剪贴板/输入/通知未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
+- WSS/QR/信任及双向文件已实现；文件真机待验收，剪贴板/输入/通知未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
 - 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
 - 仅本地提交相关工作，不推送、不发布。

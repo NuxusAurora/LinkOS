@@ -23,6 +23,7 @@ struct Shared {
     ticket: Option<Ticket>,
     sessions: BTreeMap<String, String>,
     fault: Option<String>,
+    files: Arc<crate::transfer::Hub>,
 }
 impl Shared {
     fn authorize(&mut self, auth: &Auth, id: String, at: Instant) -> Result<(), String> {
@@ -33,11 +34,13 @@ impl Shared {
             // Invalidate before I/O: failed persistence must never permit token reuse.
             self.ticket = None;
         } else if !self.trust.contains(&id) { return Err("设备未绑定或已撤销".into()); }
-        let result = self.trust.save(TrustedDevice { device_id: id, device_name: auth.name.clone(), public_key: auth.public_key.clone(), last_seen: now(), permissions: vec![] });
+        let permissions=self.trust.permissions(&id);
+        let result = self.trust.save(TrustedDevice { device_id: id, device_name: auth.name.clone(), public_key: auth.public_key.clone(), last_seen: now(), permissions });
         if let Err(e) = &result { self.fault = Some(e.clone()); }
         result
     }
     fn revoke(&mut self, id: &str) -> Result<(), String> {
+        self.files.close_device(id);
         self.ticket = None;
         self.sessions.retain(|_, device| device != id);
         let result = self.trust.remove(id);
@@ -55,6 +58,7 @@ pub struct Snapshot {
 #[derive(Serialize)]
 pub struct QrDisplay { svg: String, expires: u64 }
 pub struct SessionService {
+    pub files: Arc<crate::transfer::Hub>,
     dir: PathBuf,
     shared: Option<Arc<Mutex<Shared>>>,
     identity: String,
@@ -65,8 +69,12 @@ pub struct SessionService {
     error: Option<String>,
 }
 impl SessionService {
+    #[cfg(test)]
     pub fn new(dir: PathBuf) -> Self {
-        Self { dir, shared: None, identity: String::new(), endpoint: String::new(), cancel: None, changes: watch::channel(0).0, task: None, error: None }
+        let received=dir.join("Received");Self::with_received_dir(dir,received)
+    }
+    pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
+        Self { files:crate::transfer::Hub::new(dir.clone(),received),dir, shared: None, identity: String::new(), endpoint: String::new(), cancel: None, changes: watch::channel(0).0, task: None, error: None }
     }
     pub fn snapshot(&self) -> Snapshot {
         let mut devices = vec![]; let mut qr_expires = None;
@@ -80,13 +88,14 @@ impl SessionService {
         Snapshot { running, server_id: self.identity.clone(), endpoint: self.endpoint.clone(), addresses: addresses(), devices, detail, qr_expires }
     }
     pub async fn start(&mut self, ip: String) -> Result<Snapshot, String> {
+        self.files.load()?;
         if self.task.is_some() { return Err("请先停止已有服务".into()); }
         if !addresses().contains(&ip) && ip != "127.0.0.1" { return Err("请选择本机局域网 IPv4 地址".into()); }
         let parsed: Ipv4Addr = ip.parse().map_err(|_| "地址无效")?;
         let identity = Identity::load(&self.dir, vec![ip.clone()])?;
         let trust = TrustStore::open(self.dir.join("trusted_devices.json"))?;
         let listener = TcpListener::bind((parsed, 53317)).await.map_err(|_| "无法监听端口 53317，请检查占用")?;
-        let shared = Arc::new(Mutex::new(Shared { trust, ticket: None, sessions: BTreeMap::new(), fault: None }));
+        let shared = Arc::new(Mutex::new(Shared { trust, ticket: None, sessions: BTreeMap::new(), fault: None,files:self.files.clone() }));
         let (cancel, receiver) = watch::channel(false);
         self.identity = identity.id.clone(); self.endpoint = format!("wss://{ip}:53317/linkos"); self.error = None;
         self.task = Some(tokio::spawn(serve(listener, TlsAcceptor::from(identity.config), identity.id, shared.clone(), receiver, self.changes.clone())));
@@ -110,6 +119,11 @@ impl SessionService {
         let result = self.shared.as_ref().ok_or("请先开启服务以读取可信记录")?.lock().map_err(|_| "状态不可用")?.revoke(&id);
         self.changes.send_modify(|v| *v = v.wrapping_add(1));
         result?; Ok(self.snapshot())
+    }
+    pub fn file_permission(&mut self,id:String,enabled:bool)->Result<Snapshot,String> {
+        let mut s=self.shared.as_ref().ok_or("请先开启服务")?.lock().map_err(|_|"状态不可用")?;
+        if s.fault.is_some() {return Err("信任存储不可用".into());}
+        s.trust.auto_receive(&id,enabled)?;s.files.auto_receive(&id,enabled);drop(s);Ok(self.snapshot())
     }
     pub async fn stop(&mut self) -> Snapshot {
         if let Some(cancel) = self.cancel.take() { let _ = cancel.send(true); }
@@ -148,7 +162,7 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
     let mut changed = changes.subscribe();
     let (mut ws, id, session_id) = timeout(Duration::from_secs(15), async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
-        let config = WebSocketConfig::default().max_message_size(Some(protocol::MAX_MESSAGE)).max_frame_size(Some(protocol::MAX_MESSAGE));
+        let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
         let mut ws = accept_hdr_async_with_config(stream, |req: &Request, response: Response| -> Result<Response, ErrorResponse> {
             if req.uri().path_and_query().map(|p| p.as_str()) != Some("/linkos") || req.headers().contains_key("origin") {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(Some("Forbidden".into())).unwrap());
@@ -158,6 +172,7 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
         let challenge = protocol::random()?;
         ws.send(Message::Text(serde_json::json!({"v":1,"type":"challenge","server_id":server_id,"challenge":challenge}).to_string().into())).await.map_err(|_| "连接中断")?;
         let text = match ws.next().await { Some(Ok(Message::Text(t))) => t, _ => return Err("缺少认证消息".into()) };
+        if text.len()>protocol::MAX_MESSAGE {return Err("认证消息过大".into());}
         let auth: Auth = serde_json::from_str(&text).map_err(|_| "认证格式错误")?;
         let id = protocol::verify(&server_id, &challenge, &auth)?;
         let session_id = protocol::random()?;
@@ -173,13 +188,21 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
     }).await.map_err(|_| "认证超时")??;
     let _active = Active { shared: shared.clone(), session_id: session_id.clone() };
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
+    let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
+    let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.permissions(&id).contains(&"files_auto_receive".into()))};
+    let (_files_guard,mut output)=files.attach(session_id.clone(),id.clone(),name,auto_receive);
     loop {
         {
             let s = shared.lock().map_err(|_| "状态不可用")?;
             if s.fault.is_some() || !s.trust.contains(&id) || !s.sessions.contains_key(&session_id) { break; }
         }
         tokio::select! {
+            biased;
             _ = changed.changed() => {},
+            Some(message)=output.recv()=> {
+                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
+                ws.send(message).await.map_err(|_|"文件连接已断开")?;
+            },
             message = timeout(Duration::from_secs(45), ws.next()) => match message {
                 Ok(Some(Ok(Message::Ping(data)))) => { ws.send(Message::Pong(data)).await.map_err(|_| "连接中断")?; },
                 Ok(Some(Ok(Message::Text(text)))) if text.as_str() == "{\"type\":\"revoke\"}" => {
@@ -191,6 +214,10 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
                     changes.send_modify(|v| *v = v.wrapping_add(1)); result?;
                     ws.send(Message::Text("{\"type\":\"revoked\"}".into())).await.map_err(|_| "连接中断")?;
                     break;
+                },
+                Ok(Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))))=> {
+                    {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
+                    files.route(&session_id,message)?;
                 },
                 _ => break,
             }

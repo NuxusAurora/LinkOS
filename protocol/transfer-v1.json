@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "transport": "Authenticated pairing-v1 WSS; control text <=4096 UTF-8 bytes; binary message <=65576 bytes",
+  "limits": {"file_bytes": 2147483648, "chunk_bytes": 65536, "active_per_session": 1, "active_on_windows": 2, "decision_timeout_seconds": 120, "chunk_timeout_seconds": 30},
+  "control": {
+    "offer": {"v": 1, "type": "offer", "id": "32 lowercase hexadecimal characters", "name": "1..180 UTF-8 bytes, safe leaf name", "size": "integer 0..2147483648", "sha256": "64 lowercase hexadecimal characters"},
+    "accept": ["v", "type", "id"], "reject": ["v", "type", "id"],
+    "ack": ["v", "type", "id", "offset"], "finish": ["v", "type", "id"],
+    "complete": ["v", "type", "id"], "cancel": ["v", "type", "id"],
+    "error": ["v", "type", "id", "code"]
+  },
+  "binary": "32 ASCII bytes transfer id + unsigned 64-bit big-endian offset + 1..65536 payload bytes; WebSocket binary message, no Base64",
+  "flow": "offer -> explicit accept -> one binary chunk -> ack(next offset) -> next chunk; finish after final ack -> receiver verifies length+SHA256 and commits without overwrite -> complete. Empty files finish immediately after accept. Only complete means sender success. Every message rechecks live session. Cancel, reject, error or disconnect cleans staging; no resume. Duplicate offsets, wrong id and unexpected states fail closed.",
+  "name_rules": "Reject blank, dot/dot-dot, leading/trailing whitespace, trailing dot, controls, slash/backslash, colon, angle brackets, quote, pipe, question mark, asterisk; reject case-insensitive CON/PRN/AUX/NUL/COM1..9/LPT1..9 before first dot; reject >180 UTF-8 bytes. Use receiver-owned directory and generated staging name; duplicate final names get suffix and never replace existing content.",
+  "vectors": {
+    "id": "00112233445566778899aabbccddeeff",
+    "empty_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "chunk_hex": "303031313232333334343535363637373838393961616262636364646565666600000000000000054c4f53",
+    "chunk_offset": 5,
+    "chunk_payload_hex": "4c4f53",
+    "valid_names": ["假期视频.mp4", "notes.pdf", "archive.zip"],
+    "invalid_names": ["../x", "..", "a/b", "a\\b", "C:\\x", "CON.txt", "lpt9.mp4", "bad.", " bad", "a:b", "x\n.txt"]
+  }
+}

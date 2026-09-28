@@ -1,0 +1,78 @@
+package dev.linkos.core
+
+import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+
+class TransferControllerTest {
+    private class Sink:ReceiveDestination {
+        var committed:ByteArray?=null;var aborted=0
+        override fun create(name:String)=object:PendingFile {
+            override val stream=ByteArrayOutputStream()
+            override fun commit():String {committed=stream.toByteArray();return name}
+            override fun abort() {aborted++}
+        }
+    }
+    private class Connection:SecureConnection {
+        val outgoing=Channel<SessionFrame>(8);override val serverPublicKey=byteArrayOf()
+        var largestFrame=0
+        override suspend fun receive():String=error("unused")
+        override fun send(text:String) {check(outgoing.trySend(SessionFrame.Text(text)).isSuccess)}
+        override fun sendBinary(bytes:ByteArray) {largestFrame=maxOf(largestFrame,bytes.size);check(outgoing.trySend(SessionFrame.Binary(bytes)).isSuccess)}
+        override fun close() {outgoing.close()}
+    }
+    @Test fun chunksRequireAcceptanceAndBothDirectionsCompleteWithMatchingContent()= runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val leftSink=Sink();val rightSink=Sink();val left=TransferController(leftSink,scope);val right=TransferController(rightSink,scope);val a=Connection();val b=Connection()
+        try {
+            left.connected(PairingTarget("PC","a".repeat(64),""),a);right.connected(PairingTarget("Phone","b".repeat(64),""),b)
+            scope.launch {for(frame in a.outgoing)right.frame(frame)};scope.launch {for(frame in b.outgoing)left.frame(frame)}
+            for(reverse in listOf(false,true)) {
+                val sender=if(reverse) right else left;val receiver=if(reverse) left else right;val sink=if(reverse) leftSink else rightSink
+                val bytes=ByteArray(200000) {(it%251).toByte()}
+                sender.send(object:SelectedFile {override val name="视频.mp4";override fun open()=ByteArrayInputStream(bytes)})
+                withTimeout(5000) {receiver.state.first {it.phase=="offered"}};assertNull(sink.committed)
+                receiver.accept();withTimeout(5000) {sender.state.first {it.phase=="completed"}}
+                assertArrayEquals(bytes,sink.committed);assertEquals(bytes.size.toLong(),receiver.state.value.bytes)
+            }
+            assertTrue(a.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER);assertTrue(b.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER)
+        } finally {left.disconnected(a);right.disconnected(b);scope.cancel()}
+    }
+    @Test fun checksumFailureAndDisconnectDiscardPendingContent()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val sink=Sink();val controller=TransferController(sink,scope);val c=Connection();val id="a".repeat(32)
+        try {
+            controller.connected(PairingTarget("PC","b".repeat(64),""),c)
+            suspend fun offer() {controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("offer",id,name="test.txt",size=3,sha256="0".repeat(64)))));withTimeout(5000) {controller.state.first {it.phase=="offered"}};controller.accept();withTimeout(5000) {controller.state.first {it.phase=="transferring"}}}
+            offer();controller.frame(SessionFrame.Binary(TransferProtocol.chunk(id,0,byteArrayOf(1,2,3))));controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("finish",id))))
+            withTimeout(5000) {controller.state.first {it.phase=="failed"}};assertNull(sink.committed);assertTrue(sink.aborted>=1)
+            offer();controller.disconnected(c);withTimeout(5000) {while(sink.aborted<2) delay(10)};assertNull(sink.committed);assertEquals("failed",controller.state.value.phase)
+        } finally {controller.disconnected(c);scope.cancel()}
+    }
+
+    @Test fun storageFailureRecoversAndOldDisconnectCannotCloseNewSession()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val sink=Sink();var unavailable=true
+        val controller=TransferController(ReceiveDestination {name->if(unavailable)error("disk full") else sink.create(name)},scope)
+        val old=Connection();val current=Connection();val id="c".repeat(32)
+        try {
+            controller.connected(PairingTarget("Old","a".repeat(64),""),old)
+            controller.disconnected(old)
+            controller.connected(PairingTarget("Current","b".repeat(64),""),current)
+            controller.disconnected(old)
+            assertEquals("b".repeat(64),controller.state.value.connectedId)
+            suspend fun offer() {
+                controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("offer",id,name="empty.txt",sha256="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"))))
+                withTimeout(5000) {controller.state.first {it.phase=="offered"}}
+                controller.accept()
+            }
+            offer();withTimeout(5000) {controller.state.first {it.phase=="failed"}};assertNull(sink.committed)
+            unavailable=false;offer();withTimeout(5000) {controller.state.first {it.phase=="transferring"}}
+            controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("finish",id))))
+            withTimeout(5000) {controller.state.first {it.phase=="completed"}}
+            assertArrayEquals(byteArrayOf(),sink.committed)
+            controller.disconnected(current);assertNull(controller.state.value.connectedId)
+        } finally {controller.disconnected(current);scope.cancel()}
+    }
+}

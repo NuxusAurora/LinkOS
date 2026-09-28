@@ -19,7 +19,7 @@
 
 ## 可信记录与迁移
 
-- Windows：`trust.rs`；`trusted_devices.json` version=1，最多 64 条，公开公钥与 ID 必须一致，不允许重复身份或非空业务权限。写 `.pending`、fsync，再通过 MoveFileExW 原子替换。修改时保持先写盘成功再发布内存快照。
+- Windows：`trust.rs`；`trusted_devices.json` version=1，最多 64 条，公开公钥与 ID 必须一致，不允许重复身份。Sprint 3 兼容空 permissions 或仅 ["files_auto_receive"]；其他/重复权限拒绝。启用必须用户显式操作，resume 保留策略，解绑删除策略。写 `.pending`、fsync，再通过 MoveFileExW 原子替换。修改时保持先写盘成功再发布内存快照。
 - Android：`pairing/TrustDatabase.kt`；`linkos-trust.db` 的 Room schema 位于 `android/app/schemas/`。`PreserveTrustOnCorruption` 禁止 SQLite 默认删除损坏库；不要移除该 factory，也不要启用 destructive migration。
 - Android `pairing/PhoneKey.kt`：正式 Keystore alias `linkos.identity.v1`。私钥不导出；已有可信记录时缺失 alias 必须报错。改变 alias 视为身份迁移，必须设计显式重新绑定流程。
 - Android `res/xml/data_extraction_rules.xml` 排除数据库与设置的备份/设备迁移，避免恢复公开信任记录却没有对应 Keystore 私钥。增加其他存储域时同步检查备份策略。
@@ -29,7 +29,7 @@
 ## Windows 会话、二维码与撤销
 
 - 入口：`session.rs` 的 `SessionService` / `Shared`；Tauri `main.rs` 只暴露 session_status、start_session、stop_session、pairing_qr、revoke_device 命令。
-- `SessionService` 拥有 listener 与取消句柄；`Shared` 同一锁内消费令牌、保存信任和登记会话。认证前 15 秒、最多 16 个连接、全局 10 次/秒接入、4 KiB 消息/帧、45 秒空闲。停止时取消并等待全部连接任务。
+- `SessionService` 拥有 listener 与取消句柄；`Shared` 同一锁内消费令牌、保存信任和登记会话。认证前 15 秒、最多 16 个连接、全局 10 次/秒接入、认证/控制文本 4 KiB、45 秒空闲。Sprint 3 二进制文件消息/帧上限 65576 字节；ready 后才注册文件引擎，逐条校验会话，撤销先关闭文件保存许可。停止时取消并等待全部连接任务。
 - 每个连接独立随机 challenge，签名验证先于信任写入；TLS CertificateVerify 提供电脑持钥证明。生成新 QR 使旧 token 失效，成功消费/解绑/停止同样清除。令牌只在 QR 图片显示，不进入日志。
 - 撤销清除该设备所有 session_id，再落盘并广播状态变化；旧 session_id 即使遇到同一公钥重新绑定也不能恢复。处理撤销消息时再次检查 session_id，避免等待期间发生撤销/重绑的竞态。
 - 存储写失败后 fault 拒绝所有认证，并唤醒已有连接关闭。扩展业务时，每条消息仍需检查会话、设备授权与撤销代数，不能把握手成功永久缓存为业务权限。
@@ -40,7 +40,7 @@
 - 入口：core `PairingController.kt`。接口 `ComputerStore`、`PhoneIdentity`、`PairingTransport`/`SecureConnection` 可替换；加密调度器和时钟可注入。测试使用同一个 TestCoroutineScheduler，不能让虚拟超时与真实 IO 调度混跑。
 - 接收到匹配 server_id 的 ready 后才保存可信记录；保存成功才公开 connectedId。UI 消费只读 StateFlow，发现控制器不管理会话。
 - `disconnect()` 先提升 generation，再取消任务、关闭连接；旧任务 finally 不得清空新连接。超时单独映射为明确提示，不能当作用户取消后留下“验证中”。
-- `MainActivity.onStop` 停止前台会话，`PairingViewModel.onCleared` 关闭资源；相机结果走注册的 ScanContract，不添加 exported QR 注入入口。重连使用已保存公钥，用户更新 IP 不能改变该公钥。
+- `MainActivity.onStop` 停止前台会话，`PairingViewModel.onCleared` 关闭资源；仅用户正在选择文件期间暂保留连接，相机结果走注册的 ScanContract，不添加 exported QR 注入入口。重连使用已保存公钥，用户更新 IP 不能改变该公钥。Sprint 3 `SessionExtension` 是可选通用帧/连接生命周期接口；配对不导入具体文件引擎，状态持久化成功后调用 connected，匹配 socket 断开通知，旧 finally 不可影响新文件会话。
 - 本机移除立即停止该会话。在线先尝试已认证 revoke/ack；超时或离线仍可本机删除，但提示电脑端仍需移除。将来支持后台连接时，需把 owner 迁到合规服务，再补前后台交接测试。
 - 测试入口：`PairingControllerTest.kt`；覆盖 ready 前不落盘、错误身份不发凭据、写盘失败不在线、超时结束 busy、断开释放与损坏记录关闭。
 
@@ -49,7 +49,7 @@
 - 入口：`pairing/PairingClient.kt`。保留 OkHttp 默认 hostname verifier；PinnedTrust 验证精确 SPKI、自签名和有效期。禁止 TrustAll、空 checkServerTrusted 或 always-true hostname verifier。
 - Android/OkHttp 通过反射使用三参数 `checkServerTrusted(chain, authType, host)` 清理证书链。本机实际发现：缺少此方法时，TLS 建连后 `peerCertificates` 为空，导致配对失败。保留 `@Keep` 与该验证入口，执行真实 Android 测试；仅 JVM 测试不覆盖此行为。
 - 禁止重定向和隐式重试，握手后再次核对 TLS 1.3/AES-256 与 serverPublicKey。取消必须关闭 websocket、Channel、连接池和专属 executor。
-- 当前应用层拒绝超过 4 KiB 的完整消息，缓冲 Channel 上限 8；OkHttp 在回调前会重组帧，因此这不是恶意已固定身份服务端的严格流式内存上限。后续传输文件不能沿用整帧文本模式。
+- 当前应用层拒绝超过 4 KiB 的文本和超过 65576 字节的二进制完整消息，缓冲 Channel 上限 8；文件使用二进制小块与逐块 ACK。OkHttp 在回调前会重组帧，因此这不是恶意已固定身份服务端的严格流式内存上限；后续加固需要网络层消息上限，不得误报当前恶意输入峰值内存已受限。
 - TLS 平台或 OkHttp 升级需重跑 `scripts/sprint2-device-test.ps1`；检查错误 pin、证书 SAN、Keystore 签名与 Room 恢复，不以构建代替互通。
 
 ## 两端界面

@@ -1,0 +1,46 @@
+# 双向文件与动态界面更新指导
+
+当前授权 Sprint 3：Android ↔ Windows，参考 iPhone / Mac 互传。代码与两端构建已完成，自动测试通过；真机文件互通与手机视觉按用户要求稍后验收。先读 `docs/plans/Sprint_3.md`、`protocol/transfer-v1.json`、`docs/verification/Sprint_3_2026-09-28.md`。路径均相对项目根目录。
+
+## 协议与状态机
+
+- Rust `windows/src-tauri/src/transfer_protocol.rs` / Kotlin `android/core/src/main/kotlin/dev/linkos/core/TransferProtocol.kt` 纯校验，不能依赖 UI、BLE 或存储；两端读取同一契约向量。改字段先改契约、两端实现与测试，不单边升级。
+- id 为 32 位小写十六进制；offer 含名称、大小、SHA-256；控制文本最多 4096 字节，拒绝重复/未知字段与错误类型。二进制头为 32 ASCII id + 8 字节大端偏移，负载 1–65536 字节。文件最多 2 GiB，offset 必须连续；接受前不发数据、不创建收件。
+- 发送：preparing（流式哈希）→ waiting → transferring（逐块 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
+- 120 秒决定超时、30 秒块超时；每连接一个任务，Windows 全局两个许可；输入/输出 Channel 8。不做恢复/断点续传。对端 busy/错误不能被解释成接受。
+- 拒绝穿越/绝对路径、控制字符、Windows 保留设备名、尾随空格/点；叶名称上限 180 UTF-8 字节。目录只由本地用户/系统适配器提供。重名另存；不覆盖、不自动打开、不执行。
+
+## Windows 引擎、授权与保存
+
+- `transfer.rs` 的 Hub 拥有 peers、只读 Snapshot、任务与许可；Engine 拥有流、偏移、哈希和超时。`session.rs` ready 后 attach，逐条路由前/发出前检查已认证 session；Guard 断连 abort 引擎并清理。BLE 不参与此链。
+- `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。rfd 原生选择器返回用户路径，不能让远端提供发送路径。
+- `trust.rs` version=1 兼容 Sprint 2 空权限，新增仅 files_auto_receive 的显式持久策略；resume 保留，撤销删除。每次接收默认确认，发送授权来自本地选择动作。Android 每次接收确认。
+- 收件设置 `transfer-settings.json` version=1，绝对目录、严格解析，原子写入；默认用户 Documents/LinkOS/Received。修改目录仅影响后续接收，已有任务保留创建时目录。
+- `.linkos-{id}.partial` 使用 create_new；64 KiB 同步写确保 abort 后关闭句柄；哈希与长度一致才 fsync、关闭、MoveFileExW（不允许替换）发布。同名后缀 `(n)`，Drop 尝试删除未完成文件。
+- live 锁与取消位保护写入/最终提交；撤销先关闭 live，断连 Guard 同样关闭。不要在 live 锁内取得 Hub/会话锁，以免与撤销形成锁逆序。进度 updated_at 是 Hub 序号，UI 选择最近状态而非最长耗时。
+- 已知限制：强杀进程/掉电可能留下 .partial；当前不会自动删除用户目录里已有文件，后续恢复需明确本应用所有权。删除失败与磁盘满/权限拒绝的真实系统表现待测；不得把 Drop 的尝试清理描述成任何环境都保证成功。
+
+## Android 引擎、SAF 与 MediaStore
+
+- core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app `pairing/PairingViewModel.kt` 组合。
+- `AndroidFileAccess.kt` SAF 输入仅用户选择的 Uri，流式哈希后二次打开发送，变化由最终校验拒绝。接收 MediaStore Download/LinkOS/Received，IS_PENDING=1；SHA 校验后 flush/fd.sync、关闭再发布。系统分配重名；取消/断连删除 pending。
+- 初始化清理仅本包、本目录、IS_PENDING=1；cleanAbandoned 与 create 同锁，首次创建前确保清理结束，不删除公开文件或其他应用数据。存储操作失败显示失败；保留正式信任数据。
+- 引擎工作在 IO；生命周期锁保护写入/最终发布与 disconnected 的先后，旧引擎通过 socket/engine 身份检查不能更新新会话。取消预先置位，哈希每块检查。清理先脱离引用再关闭流/abort，失败也不留下可复用的旧任务。
+- `PairingClient.kt` 有限帧 Channel；文本/二进制限长后交付。保留 Sprint 2 TLS pin、SAN、@Keep 与 Keystore 约束。OkHttp 回调前组帧，合法流式传输缓冲有界，不代表恶意服务端巨帧内存上限已加固。
+- `MainActivity.kt` OpenDocument 结果调用 fileAccess/控制器；选择器期间暂保留会话，普通 onStop 与 ViewModel 清理断开。旋转、长时间选择器、后台限制需真机验证。
+
+## UI 与动画
+
+- Windows `src/transfer.ts` / `transfer.css` 读取真实绑定/连接与传输快照；`main.ts` 挂载三页导航。名称始终 textContent。没有网络演示设备。500ms 刷新，系统选择器等待时仍刷新状态。
+- 全局黑色胶囊显示实际字节/耗时，可展开/收起，终态 2.5 秒后收起，取消直达引擎。ResizeObserver 为胶囊高度预留布局空间，不能遮住标题或操作。CSS t-resize/t-modal；prefers-reduced-motion 禁用过渡和按钮位移。
+- 接收 dialog 必须 showModal 保持焦点范围，默认拒绝、Escape 拒绝，接收需明确点击；状态变化后关闭，不能因为背景点击默许接收。
+- Android `ui/TransferScreen.kt` 包含 TransferScreen、TransferIsland、ReceiveFileSheet；入口 MainActivity。系统主题字体/颜色与原绘设备轮廓，底部页签；弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。
+- 隔离测试入口 `windows/tests/transfer-preview.html/.ts` 注入固定快照并明确标记测试，只供 Vite 开发，不被正式 index 导入或打包。不能用夹具证明原生传输；改 UI 后核对真实空态、长名称、窄窗口、各状态和键盘焦点。
+
+## 验证与测试工具
+
+- `scripts/dev.ps1 windows-check`：共享恶意输入向量、真实 TLS 双向 100000 字节、接收确认、重名不覆盖、哈希失败、取消/撤销清理；授权持久化及 resume 保留。`android-check`：协议共享向量、双向 200000 字节、接收确认、帧上限、哈希/断连清理、存储失败恢复与旧断连隔离。
+- `windows-build` 输出 EXE；`android-test-build` 构建正式/测试 APK。`scripts/sprint3-device-test.ps1` 待真机连上后运行；要求 OK (1 test)、Windows 实收哈希一致；测试主机通过 transfer-host 启动，身份/QR 在 artifacts 内独立目录，不读取正式信任。
+- `make-transfer-fixture.mjs` 用 ffmpeg 生成 4 秒 MP4 并合法 free atom 填充到 100 MiB。测试 Android `TransferDeviceTest.kt` 使用独立 alias/数据库、私有发送文件与专门 Download/LinkOS/TestReceived；双向保存后核对 SHA，记录耗时、端到端平均吞吐（包括准备/确认/保存）、基线/峰值 PSS（采样100ms）。Windows `sample-transfer-memory.ps1` 每200ms记录测试进程 WorkingSet/Private。
+- 输出 artifacts/sprint3-device：视频、测试主机日志、benchmark.json、windows-memory.csv，均忽略；finally 移除专用 reverse/QR/私有测试文件与测试媒体，不重启 ADB。USB 成功不证明 Wi-Fi、SAF 手动操作或 Compose 外观，三者另行验收。
+- 交付同步 HANDOFF/RUNBOOK/验证文件，按实际证据列未测矩阵：100 MiB USB/Wi-Fi、手机预览/大字体/横屏、系统选择器、磁盘满、掉电残留、网络故障、更多设备。不得提前承诺网速或把构建描述成真机成功。
