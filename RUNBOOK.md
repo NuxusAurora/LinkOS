@@ -260,6 +260,20 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 ## 聊天、后台胶囊、小球与仅蓝牙
 
+### 展开窗口拖动与手机相册选择
+
+2026-09-28 后续修复入口：电脑 `windows/src/floating.ts/.css` 的 `.chat-header > div`→`floating.rs::drag_chat_ball`；手机 `MainActivity.kt`→`transfer/ImagePickerContract.kt`→既有 AndroidFileAccess/TransferController。电脑展开后按住顶部“设备聊天”/连接状态区移动；手机聊天＋→图片调用系统照片选择器，旧系统调用图库，文件入口仍调用 OpenDocument。图库应用不止一个时由系统选择应用，不硬编码品牌。选择/取消和启动失败均恢复选择状态；选择期间 Activity 重建保存 pickingFile。
+
+构建使用 `scripts/dev.ps1 windows-build` / `android-build`。输出仍为 `windows/src-tauri/target/release/linkos.exe` 和 `android/app/build/outputs/apk/debug/app-debug.apk`。用户要求“用wifi adb”，最终无线安装命令为 `rtk proxy <SDK>/platform-tools/adb.exe -e install -r android/app/build/outputs/apk/debug/app-debug.apk`，本轮 PLA-AL10 返回 Success；`-e` 仅适用于当前唯一可用的 TCP/IP 目标，多无线目标时使用已核实的 `-s`。不要自动断开其他连接或重启 ADB。覆盖共享产物、安装和设备操作先按项目测试队列申请，取得资格后执行。
+
+| 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
+| --- | --- | --- | --- | --- | --- |
+| 电脑展开窗拖动 | 新 EXE，其他显示环境按可用性 | 按住顶部标题/连接状态区左右/上下移动；操作收起/隐藏、消息选择、输入；补测小球拖动、跨屏/DPI、边缘展开/收起 | 窗口实际移动，标题不被选中，控件继续可用，窗口保持可访问 | 手动确认拖动并切换可用屏幕 | 待用户后续联测；旧 EXE 已复现，新版自动拖拽未形成有效位移证据 |
+| 手机图库选图与取消 | 新 APK、Wi-Fi ADB、可信连接、专用图标测试图、非空草稿、测试资格 | 聊天＋→图片→图库/照片选择器，停留至少 60 秒→选图确认；再次打开后取消；文件入口回归 | 图库期间连接保持，实际发送完成且源/收件哈希一致；取消不新建任务，草稿/连接保持 | 暂时保持手机方向/前台应用不变，选择专用测试图和取消 | 图库/相册列表、一次短时空草稿取消、文件入口通过；后续选图中断连，原因尚未确定；实际收件哈希/非空草稿待用户后续联测 |
+| 原生照片选择器与失败恢复 | Android 13+ 或支持系统照片选择器的设备；可控重建/断连条件 | 图片选择中重建 Activity；取消、断连、不可读 Uri、无图库应用 | 使用图片选择界面，异常明确提示，可重试，未绕过认证或新增媒体扫描权限 | 提供适用手机并操作异常条件 | 待用户后续联测 |
+
+证据：`docs/verification/Floating_Gallery_2026-09-28.md`。手机专用测试图 `Pictures/LinkOS_Picker_Test/linkos-photo-picker.png` 来自仓库图标；不将图库截图或私人照片作为发送夹具。UI XML/截图和临时观察脚本留在忽略的 artifacts。
+
 用户已于 2026-09-28 要求“开始测试”。本轮已安装 APK 并完成部分联测，逐项状态见下表和 verification 的本轮联测小节；手机暂不可用时仍仅执行构建/静态检查：
 
 ```powershell

@@ -10,6 +10,17 @@
 - 未提交的既有 Android `MainActivity.kt` / 新 `ImagePickerContract.kt`、Windows `floating.css` / `floating.ts` 属于其他开发，继续保留，不并入本轮提交。运行数据库与临时仓库不提交；本轮仅本地提交技能、工具和相关文档，不推送。
 - 待用户后续联测：多聊天实际排队/代码冻结。准备、步骤、通过标准和用户配合见 RUNBOOK “测试申请与排队”；工具自身回归不能证明真实聊天在等待期间遵守代码冻结，也不能证明手机功能通过。
 
+## 当前 · 展开悬浮窗拖动与手机相册入口（2026-09-28）
+
+- 用户明确为电脑展开后的悬浮聊天窗无法拖动。已在 `windows/src/floating.ts/.css` 给顶部标题/连接状态区接入既有原生拖动命令，禁用该区文字选择；收起/隐藏与聊天控件独立。旧 EXE 已实际复现无位移和文字选中；新版自动拖拽未形成有效位移证据，用户手动确认仍待回复，不能宣称原生拖动验收通过。
+- 手机图片入口改为 `transfer/ImagePickerContract.kt`：优先系统照片选择器，旧设备调用图库 ACTION_PICK；普通文件继续 OpenDocument。MainActivity 共用 Uri 发送回调，处理取消/启动失败，并保存选择器状态。没有新增存储权限、协议或信任格式改动。
+- windows-build、android-build 通过；Android lint 0 errors / 19 warnings / 2 hints。按用户“用wifi adb”使用 `adb -e`，清理诊断日志后的最终 APK 已在 PLA-AL10 无线安装 Success。实际聊天＋→图片→华为图库所有照片/相册列表通过，一次短时取消后 TLS 1.3 / Wi-Fi 会话仍在；文件入口仍进入文件管理器。未运行自动测试；长时选图中会话离线、没有实收文件，期间多次旋转/切换外部应用，临时日志表明图库启动时 pickingFile=true、进程未退出，后来 SocketException，原因未确定。Wi-Fi ADB 并未断开；不将未完成发送/哈希描述为通过，未重启 ADB。
+- 新测试排队规则出现后已读取并使用：#3 登记既有观察，停止只读 logcat 后以 interrupted 释放；#4 最终 APK 构建/无线安装完成并释放。临时日志已移除，PairingClient 无本轮改动；本轮未创建测试端口/reverse。
+- 结构复查通过本轮调用链：浮窗 UI→原生窗口适配，app 图片选择契约→既有 Uri 适配/文件控制器；没有 core→Android/UI 反向依赖。详细证据与产物哈希见 `docs/verification/Floating_Gallery_2026-09-28.md`。
+- 先前会话分派/蓝牙修复已由原工作提交 `61196a7`；本轮只提交上述 UI/选择器修复及对应指导，不混入其历史工作。APK/EXE、截图和临时脚本不提交。
+
+待用户后续联测：新 EXE 手动拖动展开窗标题、核对收起/隐藏/消息选择/输入，补测小球拖动与跨屏/DPI；取得测试队列资格，用户保持手机方向/前台应用不变，通过 Wi-Fi ADB 联测图库停留至少 60 秒后用 `Pictures/LinkOS_Picker_Test/linkos-photo-picker.png` 选图发送并核对电脑保存 SHA-256、非空草稿取消、Android 13+ 照片选择器及重建/异常路径。若复现断连先留原因证据。步骤/标准/用户配合见 RUNBOOK 的“展开窗口拖动与手机相册选择”。
+
 ## 当前 · 开始真机联测与会话分派修复（2026-09-28）
 
 - 用户已要求“开始测试”，本轮 PLA-AL10 / Android 12 手机通过 USB 可用，并确认电脑/手机已系统蓝牙配对；此前“先实现稍后测试”安排结束。完整结果与产物摘要见 `docs/verification/Chat_Bluetooth_2026-09-28.md` 的本轮联测小节；历史小节保留为当时记录，以本节为当前状态。

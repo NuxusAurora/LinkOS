@@ -18,6 +18,7 @@
 
 ## Windows 托盘、小球、拖入与系统文件选择
 
+- 2026-09-28 展开窗拖动修复：`floating.ts` 给 `.chat-header > div` 的左键 pointerdown 调用 `drag_chat_ball`，`floating.css` 为该区域设置移动光标、禁用选择和 44px 最小高度；只在浮窗挂载，不能把整个聊天面板设为拖动区而抢走按钮、消息选择或输入。原生 label 校验继续保留；收起小球的阈值拖动不变。旧 EXE 已实际复现标题选中但窗口不移动，windows-build 通过；新版手动原生拖动仍待用户确认，自动拖拽未形成有效位移证据。更新后核对标题/连接状态拖动、收起/隐藏、原有小球拖动、DPI/跨屏和屏幕边缘。证据见 `docs/verification/Floating_Gallery_2026-09-28.md`。
 - 原生 `floating.rs` 创建 chat-ball Webview 与托盘：默认显示小球，关闭主窗隐藏并保留进程；托盘恢复主窗、显示/隐藏小球或真正退出。真正 Exit 由 main.rs 清理广播、连接/引擎及 RFCOMM。隐藏持续至进程退出，不新增自启动。
 - `floating.html` / `src/floating.ts/.css` 小球逻辑窗口 96×96，`floating.rs::BALL_WINDOW_SIZE` 同时用于创建和收起；蓝色 `#0066cc`（拖入时 `#0057b3` 并显示外圈）。按钮在实际视口内居中，直径取 64 CSS px、视口宽减 24、视口高减 24 的最小值，为四边与阴影留出空间；不要恢复固定 9px 外边距加 64px 尺寸，已有本机右侧/底部裁切证据。聊天窗 320×560，发送框随视口自适应；工作区边缘定位复用当前尺寸的 width/height，改尺寸时不能另留旧宽度。支持原生拖动，拖动不误触展开。窗口操作命令核对 chat-ball label。多页 Vite 打包只包括正式 index/floating，不加入开发夹具。
 - `src/chat.ts/.css` 主窗/浮窗复用同一组件和后端消息快照，支持设备选择、Enter 发送/ShiftEnter 换行、IME、防超长、复制、附件、真实文件状态。每 500ms 刷新，textContent 渲染远端文本；短展开动画服从 reduced-motion。最终布局和键盘/大字体待测。

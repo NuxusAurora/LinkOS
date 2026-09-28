@@ -22,6 +22,7 @@
 
 ## Android 引擎、SAF 与 MediaStore
 
+- 手机聊天图片选择契约在 app `transfer/ImagePickerContract.kt`：优先 AndroidX PickVisualMedia，仅在照片选择器不可用时改走 ACTION_PICK + MediaStore.Images.Media.EXTERNAL_CONTENT_URI / image/*，避免 AndroidX 默认回退 OpenDocument。MainActivity 分别注册图片/文件回调，共用 sendSelected→AndroidFileAccess.selected→TransferController；普通文件继续 OpenDocument。不新增媒体扫描或存储读取权限、不硬编码图库包名，不把结果 Uri 转为磁盘路径。pickingFile 在结果/启动失败后复位，并通过 savedInstanceState 保存，保留选择器期间 onStop 不断连的规则。android-build/lint 通过，最终 APK 经 Wi-Fi ADB 安装；实际＋→图片→华为图库所有照片/相册及一次短时取消后会话保持通过。后续持续选图时断连且有手机旋转/外部应用切换，原因未确定，不宣称发送/哈希通过。后续在测试队列资格下连续操作，核对图库至少 60 秒后选图实收哈希、非空草稿、Android 13+ 与重建/无图库/不可读 Uri；复现断连先留原因证据。证据 `docs/verification/Floating_Gallery_2026-09-28.md`，具体步骤见 RUNBOOK。
 - core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟与 autoReceive 策略。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app LinkRuntime 组合，PairingViewModel 借用。
 - 与聊天共享会话时，ChatProtocol.handles 必须经 SessionRouter.controlType 仅读严格信封/type，不得用 PairingProtocol.fields 提前验证文件 size/offset。2026-09-28 真机复现此错误导致 offer/ack 分派前断连；混合 offer/聊天/chunk/ack 回归和修复后双向附件已通过，入口/约束见 chat-bluetooth.md。只组合文件扩展的 USB 引擎测试不覆盖该组合边界。
 - `AndroidFileAccess.kt` SAF 输入仅用户选择的 Uri，流式哈希后二次打开发送，变化由最终校验拒绝。接收 MediaStore Download/LinkOS/Received，IS_PENDING=1；SHA 校验后 flush/fd.sync、关闭再发布。系统分配重名；取消/断连删除 pending。

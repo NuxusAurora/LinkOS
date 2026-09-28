@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import dev.linkos.app.ui.ReceiveFileSheet
 import androidx.compose.foundation.isSystemInDarkTheme
 import dev.linkos.app.ui.ChatScreen
 import dev.linkos.app.transfer.ReceivedFile
+import dev.linkos.app.transfer.ImagePickerContract
 import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
 
@@ -45,10 +47,8 @@ class MainActivity : ComponentActivity() {
     private val nearbySettings=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && hasPermissions();pendingBackground=false;if(resume)setBackground(true)}
     private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {if(pendingBackground && Settings.canDrawOverlays(this))setBackground(true);pendingBackground=false}
     private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {startChatService()}
-    private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument()) {uri ->
-        pickingFile=false
-        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}
-    }
+    private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument(),::sendSelected)
+    private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelected)
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
         result.contents?.let { pairing.controller.pair(it) }
     }
@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
+        pickingFile = savedInstanceState?.getBoolean("pickingFile") ?: false
         enableEdgeToEdge()
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
@@ -109,10 +110,29 @@ class MainActivity : ComponentActivity() {
         else if (!requested) requestScan()
     }
     override fun onStop() { foreground = false; model.stop(); if(!pickingFile && !pendingBackground && !pairing.runtime.background.value) pairing.controller.disconnect(); super.onStop() }
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("permissionRequested", requested); super.onSaveInstanceState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
-    private fun pickFile(image:Boolean){pickingFile=true;filePicker.launch(arrayOf(if(image)"image/*" else "*/*"))}
+    private fun sendSelected(uri:Uri?){
+        pickingFile=false
+        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}
+    }
+    private fun pickFile(image:Boolean){
+        if(pickingFile)return
+        pickingFile=true
+        try {
+            if(image)imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            else filePicker.launch(arrayOf("*/*"))
+        }catch(_:android.content.ActivityNotFoundException){
+            pickingFile=false
+            val message=if(image)"手机没有可选择图片的相册应用" else "手机没有可选择文件的应用"
+            pairing.files.message(message);pairing.controller.message(message)
+        }catch(_:Exception){
+            pickingFile=false
+            val message="暂时无法打开选择器，请重试"
+            pairing.files.message(message);pairing.controller.message(message)
+        }
+    }
     private fun setBackground(enabled:Boolean){
         if(!enabled){pendingBackground=false;pairing.runtime.stopBackground();return}
         if(!hasPermissions()){pendingBackground=true;requestScan();return}
