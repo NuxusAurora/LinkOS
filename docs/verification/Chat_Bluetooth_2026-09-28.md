@@ -30,6 +30,14 @@
 - 解耦复查覆盖 chat.ts→main.rs::send_file→transfer::Hub，以及 transfer.ts 的原调用：原生层提供选择并以当前 WebviewWindow 为父窗口，UI 固定接收目标并处理 bool（false 取消，true 已入队），Hub 保留唯一认证连接、任务和并发约束。旧 browse 引用已从源码移除，没有新增依赖或反向引用。
 - 未运行自动测试、手机联测或主窗实际发送；非空草稿取消、切换设备/断连、已有任务、长路径与实际收件哈希仍按 HANDOFF/RUNBOOK 清单待用户后续联测。新版已打开，构建产物不提交。
 
+## 悬浮小球裁切修复（同日后续）
+
+- 用户指出右侧和底部被截断，本机旧发布版实际截图复现；固定 64px 圆形与 9px 外边距超出实际可用视口。此前外观检查只记录蓝色和展开/收起，不能证明完整圆形；具体 DPI 未测量。
+- `floating.css` 使用 fixed/inset/margin:auto 居中，圆形直径为 `min(64px, 100vw - 24px, 100dvh - 24px)`，移除默认 padding、调整阴影留白。`floating.rs::BALL_WINDOW_SIZE` 同时用于创建与收起，逻辑窗口从 82×82 调为 96×96；展开仍为 320×560。
+- `scripts/dev.ps1 windows-build` 通过：TypeScript/Vite、Rust release；没有运行自动测试或手机联测。新 Windows EXE SHA-256：`4363be66c945f8471364c526bc667ce0d235263cb44b0d92a61adb2732963387`。
+- computer-use 实际发布版：启动小球蓝色圆形完整；点击后展开截图 320×560，输入/＋/发送按钮可见；点击收起后截图 96×96，圆形四边完整，右侧和底部缺边已消失。新版保持收起供用户查看，产物/截图不提交。
+- 复查限 CSS 与原生创建/收起的窗口尺寸：两个原生入口共用常量，CSS 按视口约束，仍沿用原有展开/拖动命令；没有新增依赖或业务状态。其他 DPI/显示器、跨屏/屏幕边缘拖动、未读点及拖入反馈待用户后续联测，清单见 HANDOFF/RUNBOOK。
+
 ## 边界复查
 
 - Kotlin PairingController 只依赖通用 SessionExtension；SessionRouter 路由聊天/文件。ChatController、TransferController 和 BluetoothStreams 位于 core，不导入 Android/Compose；Application 组合所有权，Activity/Service 消费只读状态。
