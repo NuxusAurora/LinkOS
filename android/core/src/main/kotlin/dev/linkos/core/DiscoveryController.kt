@@ -73,7 +73,8 @@ class DiscoveryController(
                         prune(timestamp)
                         if (devices.containsKey(packet.id) || devices.size < MAX_DEVICES) {
                             devices[packet.id] = DiscoveredDevice(packet.id, packet.name, packet.windowsVersion, rssi.takeIf { it in -127..20 }, timestamp)
-                            publish(ScanPhase.Scanning, "正在扫描附近电脑 · 30 秒后自动停止")
+                            // Packet updates keep the countdown owned by the scan ticker.
+                            publish(ScanPhase.Scanning, mutableState.value.message)
                         }
                     }
                 }

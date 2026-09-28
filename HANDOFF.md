@@ -2,32 +2,33 @@
 
 ## Completed
 
-- 2026-09-28：用户将本轮范围明确收敛为规格审查 + Sprint 1，随后要求“做完一小步停下来”，准备断开手机。当前停止在可续做的源码检查点；不是 Sprint 1 完成验收。
-- 已创建审查后的 `docs/LinkOS_V1_Spec.md`、共享发现报文/测试向量和 `docs/plans/Sprint_1.md`。
-- 已写入 Tauri/Rust 广播后端、桌面 UI、Kotlin/Compose 扫描列表和纯 Kotlin 扫描状态机；原生源码尚未编译验证。
-- 实际检查：`rtk npm test`（windows 目录）2/2 通过；`rtk npm run build` 的 TypeScript 检查和 Vite 构建通过。npm 安装审计当时报告 0 vulnerabilities。这些检查不证明原生蓝牙功能或视觉质量。
-- 安装了仓库内便携 Rust stable 1.98.1 与经发布元数据 SHA-256 校验的 JDK 21，均在忽略的 `.tools/` 下；未改变系统 PATH。
-- 本轮此前只读取过已连接手机的 Android API（31）和型号（PLA-AL10），未安装 APK、未进行 BLE 测试。用户提出断开后，不再访问手机。
+- 2026-09-28：Sprint 1 在本机 Windows 11 / Intel Bluetooth 与 PLA-AL10 / Android 12（API 31）组合完成 BLE 真机验收。手机实际显示 My PC、我的电脑（12 UTF-8 字节）、Windows 11 和 RSSI（观测约 -41～-47 dBm）。仅证明 BLE 发现；Sprint 2–6 未实施。
+- ADB 已恢复；get-state 返回 device，APK 安装成功。只读诊断确认 WinUSB 接口已有标准 ADB GUID 和 RepairMarker=1。本轮没有重新写入注册表或重启 ADB 服务。
+- 真机通过：Windows 广播重复启停、扫描去重、10 秒过期（捕获到 13 秒前/暂未发现）、30 秒自动停止、手动停止、退后台清理、旋转及恢复、高频重扫限流、扫描中关闭蓝牙及恢复、权限撤回/拒绝及从设置恢复。两端界面已目视检查。
+- 修复真机发现的倒计时提示回跳：报文更新保留计时器当前提示，不再覆盖成固定 30 秒。回归先失败后通过；更新 APK 已重装并复验，系统记录扫描 30081ms 后结束。
+- Windows：修正 windows-rs 0.62 的异步等待和事件回调签名；补齐桌面图标；排除 Vite 对 Rust 构建目录的监听，解决 EBUSY。生成 Cargo.lock，忽略 Tauri 自动生成的 schemas。
+- Windows 实际检查：前端测试 2/2、TypeScript/Vite、Rust 协议测试 2/2、`windows-build` 均通过。调试版和独立发布版可运行。蓝牙关闭错误、用户开启蓝牙后的真实 Started 状态、调试版停止广播与按钮恢复已经验证；桌面视觉已查看。
+- Android：SDK Platform 36 revision 2 / Build Tools 35.0.0 已按既有许可安装；Gradle 包超时后经官方地址续传并校验 SHA-256。构建脚本新增读取已有 HTTP(S)_PROXY 供 Gradle 使用，解决 Kotlin 编译器下载直连 GitHub 超时。
+- Android 实际检查：`:core:test :app:assembleDebug :app:lintDebug` 再次成功；核心测试 9/9，lint 0 errors / 10 warnings。启动失败释放、停止失败回调隔离、旧错误隔离测试保留。最新 APK 已安装。
+- 验证记录：`docs/verification/Sprint_1_2026-09-28.md`；生成截图与脱敏诊断保存在忽略的 `artifacts/2026-09-28/`。
 
 ## Next
 
-1. 等待用户要求继续。首先读取本交接、RUNBOOK 和 Sprint 1 计划；无需重新实施已经存在的源码。
-2. 执行 `scripts/dev.ps1 windows-check`，修复 Rust/WinRT 与 Tauri 编译问题（尚未开始此构建），再运行 Windows 真实广播验证。
-3. 执行 `scripts/dev.ps1 android-check`，验证 AGP/Kotlin/JDK/SDK 组合、协议向量与扫描状态测试、APK 和 lint。检查 Platform 36 下载条件。
-4. 阅读真实编译与测试结果后，补充 Windows 状态/资源清理和 Android 权限/生命周期测试；当前前端测试只有名称字节限制及状态文案覆盖。
-5. 完成桌面与 Android 视觉检查；用户重新连接手机并允许继续后再做 RUNBOOK 真机验收。
-6. 更新证据与状态。后续 Sprint 2–6 仅存在规格，不在本轮授权实现范围。
+1. 当前授权仅 Sprint 1。后续可按 `docs/LinkOS_V1_Spec.md` 讨论 Sprint 2 的绑定与安全会话，需用户明确扩展范围后实施。
+2. 扩展设备矩阵时重复 `RUNBOOK.md` 的真机验收；当前结果不代表全部 Android 厂商/版本或 Windows 蓝牙驱动。
 
 ## Needs investigation
 
-- WinRT crate 0.62 的事件处理器签名、异步操作 `.get()`、Tauri 配置及 Android 依赖版本都还没有经原生编译验证；不要把源码存在视作通过。
-- Windows 实际硬件是否支持非连接广播尚未验证；Peripheral Role 只是诊断，最终以 Publisher 状态和手机实际接收为准。
-- `neverForLocation` 在目标手机上是否过滤开发 Manufacturer Data 尚未验证。
-- 扫描控制器写了自动停止、过期、去重、回调隔离和限流测试，但未运行。Android 权限永久拒绝/恢复、旋转与退后台路径需真机复查。
+- 无适配器/不支持广播的硬件、Windows 广播中硬件异常中断尚未进行真机验证。
+- 快速旋转会停止扫描，并可能触发已有 10 秒重扫间隔提示；等待后可重扫。这是当前生命周期与限流策略，本轮未改动。
+- Android lint 保留 10 项警告：7 项依赖/工具版本建议，另有 ScanCallback IntDef 数值、Android 12 备份规则、KTX Uri 用法。当前没有持久业务数据；不为消除更新提示扩大依赖升级范围。
+- `neverForLocation` 在本机组合能接收当前广播；其他设备未验证。
 
 ## Other
 
-- 解耦复查当前仅为源码阅读：协议层不依赖 UI/蓝牙；Android Controller 使用 ScanSource 与时钟注入、StateFlow 只读输出；Windows UI 通过 Tauri 命令读快照。旧回调隔离和释放路径已写入，但尚无原生运行证据，结论保留。
-- 无网络数据层、密钥或信任文件，不申请相机/文件/通知权限。BLE 元数据不可信；开发 Manufacturer ID 0xFFFF 不能用于生产发布。
-- 前端 lockfile 已生成；Rust Cargo.lock 要在下次真实依赖解析后生成。构建产物、工具链、缓存均忽略。
-- 本检查点仅本地提交，不推送、不发布。
+- 解耦复查通过（限本轮及直接调用链）：协议格式未变；倒计时与扫描窗口仍由 Controller 拥有，UI 消费只读 StateFlow，ScanSource/时钟注入、generation 隔离和停止清理保持不变。Windows 系统适配器不依赖 Tauri/UI，UI 通过命令读快照。
+- 手机蓝牙、附近设备权限已开启；旋转设置恢复原值（自动旋转 1、user_rotation 0）。Windows 测试广播已停止。不要重跑已恢复的 ADB 修复；ADB 是共享服务。
+- 手机 svc bluetooth 命令触发厂商 AppOps 异常并返回非零，但蓝牙实际完成切换；已通过界面和重新发现确认结果。异常栈来自 com.android.commands.svc，未观察到 LinkOS 崩溃。
+- 没有 WSS/QR/信任/文件/剪贴板/输入/通知功能。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
+- 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
+- 仅本地提交相关工作，不推送、不发布。

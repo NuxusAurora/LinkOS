@@ -2,6 +2,7 @@
 pub const COMPANY_ID: u16 = 0xffff;
 pub const MAX_NAME_BYTES: usize = 12;
 
+#[cfg(test)]
 #[derive(Debug, PartialEq)]
 pub struct Advertisement {
     pub os: u8,

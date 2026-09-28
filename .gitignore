@@ -3,6 +3,7 @@ artifacts/
 node_modules/
 dist/
 target/
+windows/src-tauri/gen/
 .gradle/
 .kotlin/
 **/build/

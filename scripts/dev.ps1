@@ -29,8 +29,19 @@ try {
             $jdk = Get-ChildItem (Join-Path $repo '.tools\java') -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
             if ($jdk) { $env:JAVA_HOME = $jdk.FullName }
             $env:GRADLE_USER_HOME = Join-Path $repo '.tools\gradle-home'
+            $gradleArgs = @(':core:test', ':app:assembleDebug', ':app:lintDebug', '--console=plain')
+            # Gradle/Java do not automatically use the shell's HTTP proxy variables.
+            $proxyAddress = if ($env:HTTPS_PROXY) { $env:HTTPS_PROXY } else { $env:HTTP_PROXY }
+            if ($proxyAddress) {
+                $proxyUri = [Uri]$proxyAddress
+                if ($proxyUri.Scheme -ne 'http' -or $proxyUri.UserInfo) {
+                    throw 'Use a local HTTP proxy without credentials, or configure the proxy in private Gradle properties.'
+                }
+                $gradleArgs += @("-Dhttps.proxyHost=$($proxyUri.Host)", "-Dhttps.proxyPort=$($proxyUri.Port)",
+                    "-Dhttp.proxyHost=$($proxyUri.Host)", "-Dhttp.proxyPort=$($proxyUri.Port)")
+            }
             Push-Location android
-            try { & .\gradlew.bat :core:test :app:assembleDebug :app:lintDebug --console=plain; Check-Exit } finally { Pop-Location }
+            try { & .\gradlew.bat @gradleArgs; Check-Exit } finally { Pop-Location }
         }
     }
 } finally { Pop-Location }

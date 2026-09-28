@@ -71,11 +71,11 @@ impl Advertiser {
     }
     fn create_publisher(&self, payload: &[u8]) -> Result<ActivePublisher, String> {
         let run = || -> windows::core::Result<ActivePublisher> {
-            let adapter = BluetoothAdapter::GetDefaultAsync()?.get()?;
+            let adapter = BluetoothAdapter::GetDefaultAsync()?.join()?;
             if !adapter.IsLowEnergySupported()? {
                 return Err(windows::core::Error::new(windows::core::HRESULT(0x80004005u32 as i32), "此蓝牙适配器不支持 BLE"));
             }
-            if adapter.GetRadioAsync()?.get()?.State()? != RadioState::On {
+            if adapter.GetRadioAsync()?.join()?.State()? != RadioState::On {
                 return Err(windows::core::Error::new(windows::core::HRESULT(0x80004005u32 as i32), "蓝牙未开启。请在 Windows 设置中打开蓝牙后重试"));
             }
             let peripheral = adapter.IsPeripheralRoleSupported()?;
@@ -88,8 +88,8 @@ impl Advertiser {
             advertisement.ManufacturerData()?.Append(&data)?;
             let publisher = BluetoothLEAdvertisementPublisher::Create(&advertisement)?;
             let status = self.status.clone();
-            let token = publisher.StatusChanged(&TypedEventHandler::new(move |_: &Option<BluetoothLEAdvertisementPublisher>, args: &Option<windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementPublisherStatusChangedEventArgs>| {
-                if let Some(args) = args {
+            let token = publisher.StatusChanged(&TypedEventHandler::new(move |_: windows::core::Ref<BluetoothLEAdvertisementPublisher>, args: windows::core::Ref<windows::Devices::Bluetooth::Advertisement::BluetoothLEAdvertisementPublisherStatusChangedEventArgs>| {
+                if let Some(args) = args.as_ref() {
                     let next = match args.Status()? {
                         BluetoothLEAdvertisementPublisherStatus::Started => ("advertising", "正在广播 · 手机可扫描发现".to_owned()),
                         BluetoothLEAdvertisementPublisherStatus::Waiting => ("waiting", "系统正在等待可用的广播资源".to_owned()),
