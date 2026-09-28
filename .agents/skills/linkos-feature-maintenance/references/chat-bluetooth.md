@@ -16,16 +16,18 @@
 - 胶囊收起约 190dp、展开最多 320dp并限制屏宽。展开可读/输入/发送/复制/+文件；展开窗口允许键盘焦点且不拦截外部应用触摸。隐藏胶囊不停止连接，通知恢复；通知“停止连接”移除浮窗、取消服务协程、断开所有业务。
 - START_NOT_STICKY，不自动开机、不绕过用户强行停止。系统/OEM 强杀、权限撤回、断连时不能承诺后台持续在线。修改服务前核对 FGS 类型/权限、开始必须来自前台、onDestroy 清理和输入法布局；这些需实际 Android 版本/OEM 验收。
 
-## Windows 托盘、小球、拖入与文件浏览
+## Windows 托盘、小球、拖入与系统文件选择
 
 - 原生 `floating.rs` 创建 chat-ball Webview 与托盘：默认显示小球，关闭主窗隐藏并保留进程；托盘恢复主窗、显示/隐藏小球或真正退出。真正 Exit 由 main.rs 清理广播、连接/引擎及 RFCOMM。隐藏持续至进程退出，不新增自启动。
 - `floating.html` / `src/floating.ts/.css` 小球窗口 82×82，按钮直径 64、蓝色 `#0066cc`（拖入时 `#0057b3` 并显示外圈）；聊天窗 320×560。2026-09-28 按用户要求收窄，发送框随视口自适应；尺寸由 `floating.rs::ball_layout` 和视口 CSS 共同约束，工作区边缘定位复用当前尺寸的 width/height，改尺寸时不能另留旧宽度。支持原生拖动，拖动不误触展开。窗口操作命令核对 chat-ball label。多页 Vite 打包只包括正式 index/floating，不加入开发夹具。
 - `src/chat.ts/.css` 主窗/浮窗复用同一组件和后端消息快照，支持设备选择、Enter 发送/ShiftEnter 换行、IME、防超长、复制、附件、真实文件状态。每 500ms 刷新，textContent 渲染远端文本；短展开动画服从 reduced-motion。最终布局和键盘/大字体待测。
 - 原生 Drop paths 才触发发送，目标固定为拖入时已选在线且唯一安全连接的手机；一次最多 20 文件、逐个等待校验完成。失败/断连停止剩余，不保留离线队列；失败展开聊天显示提示。Hub send_pending 原子位阻止主窗/浮窗并发重复队列，断连旧任务必须终结，不能阻塞后续重连。
-- `local_files.rs` 只读元数据：Desktop/Documents/Downloads，最多扫描 20000 项、深度 6；跳过隐藏/系统/重解析点及构建目录，选修改时间最新 5 个；达到边界标 truncated。`browse_files` 常规绝对路径浏览，目录优先、最多 2000 项，当前目录按名称筛选；系统选择器为补充入口。点选/拖入后才读取文件内容，远端消息不能指定本地发送路径。
-- `main.rs` 命令 recent_files/browse_files/send_file_path；copy_chat_text 只处理有效聊天文本，Win32 Clipboard 正确交接全局内存，错误释放，只有用户点击才调用。路径读取使用 spawn_blocking，不阻塞主线程。
+- `local_files.rs` 只读元数据：Desktop/Documents/Downloads，最多扫描 20000 项、深度 6；跳过隐藏/系统/重解析点及构建目录，选修改时间最新 5 个；达到边界标 truncated。＋面板保留最近文件，下方“从文件管理器选择”调用 Windows 原生文件选择器。2026-09-28 按用户最新要求移除手写路径/目录/筛选 UI 及 `browse_files` 命令和旧 browse 实现；目录导航、地址栏与搜索由系统选择器负责。
+- `main.rs` 命令 recent_files/send_file_path/send_file；`send_file` 将当前 WebviewWindow 设为 rfd 父窗口，异步选择后经 Hub request 入队，返回 true；取消返回 false、不创建任务。`chat.ts::pickFile` 防止重复打开，固定打开时的接收设备，只有 true 才收起面板/提示发送；取消保留面板和草稿，离线选取后明确报错、没有离线队列。Hub 仍检查唯一已认证连接、活跃任务与 send_pending；点选/拖入后才读取发送内容，远端不能指定本地路径。`local_files::tests::latest_files` 保留近期排序覆盖，自动运行遵守默认测试策略。
+- copy_chat_text 只处理有效聊天文本，Win32 Clipboard 正确交接全局内存，错误释放，只有用户点击才调用。近期元数据读取使用 spawn_blocking，不阻塞主线程。
 - 修改后先编译；悬浮外观改动用实际 EXE 核对蓝色小球、320×560 展开窗口、输入框与两侧按钮不裁切，以及展开/收起。后续联测核对托盘 true Exit、隐藏/恢复、多显示器/DPI、长路径、最近排序、拖入 1/多文件与传输取消/错误。不要用浏览器夹具证明原生 Drop/TLS 传输。
 - 同日后续外观调整的 `windows-build` 和本机实际 EXE 蓝色小球、320×560 布局、展开/收起已核对；证据范围见 HANDOFF 与 `docs/verification/Chat_Bluetooth_2026-09-28.md` 的悬浮外观小节。多 DPI、IME/长消息和附件真实发送仍待用户后续联测，不能用这次离线外观结果替代。
+- 系统选择入口变更先用 windows-compile/windows-build 编译，再用实际 EXE 核对＋近期面板、“从文件管理器选择”与原生对话框显示/取消。手机联测须覆盖主窗/浮窗正常选择发送、取消、选择期间切换设备/断连、已有任务与长路径；取消不误报发送，发送到打开时的目标且哈希一致，失败能重试。
 
 ## 可信自动接收与手机直接打开
 

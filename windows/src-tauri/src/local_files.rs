@@ -7,11 +7,6 @@ fn entry(path:&Path)->Option<FileEntry> {
     let name=path.file_name()?.to_str()?.to_string();if name.starts_with('.') || meta.file_type().is_symlink(){return None}
     Some(FileEntry{name,path:path.to_string_lossy().into(),directory:meta.is_dir(),size:meta.len(),modified:meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs()})
 }
-pub fn browse(path:PathBuf)->Result<Vec<FileEntry>,String> {
-    if !path.is_absolute() || !path.is_dir(){return Err("请输入有效文件夹路径".into())}
-    let mut rows=std::fs::read_dir(path).map_err(|_|"无法读取该文件夹")?.filter_map(|r|entry(&r.ok()?.path())).take(2000).collect::<Vec<_>>();
-    rows.sort_by(|a,b|b.directory.cmp(&a.directory).then(a.name.to_lowercase().cmp(&b.name.to_lowercase())));Ok(rows)
-}
 #[derive(Serialize)]pub struct Recent {pub files:Vec<FileEntry>,pub roots:Vec<String>,pub truncated:bool}
 pub fn recent(roots:Vec<PathBuf>)->Recent {
     let mut stack=roots.iter().cloned().map(|p|(p,0)).collect::<Vec<_>>();let mut files=vec![];let mut scanned=0;let mut truncated=false;
@@ -28,12 +23,11 @@ pub fn recent(roots:Vec<PathBuf>)->Recent {
     Recent{files,roots:roots.into_iter().map(|p|p.to_string_lossy().into()).collect(),truncated}
 }
 #[cfg(test)]mod tests {
-    #[test]fn latest_files_and_directory_browsing(){
+    #[test]fn latest_files(){
         let dir=std::env::temp_dir().join(format!("linkos-recent-{}",std::process::id()));std::fs::create_dir_all(dir.join("folder")).unwrap();
         for n in 0..7 {let file=std::fs::File::create(dir.join(format!("{n}.txt"))).unwrap();file.set_times(std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH+std::time::Duration::from_secs(100+n))).unwrap();}
         let found=super::recent(vec![dir.clone()]);assert_eq!(found.files.len(),5);assert!(!found.truncated);
         assert_eq!(found.files.iter().map(|f|f.name.as_str()).collect::<Vec<_>>(),["6.txt","5.txt","4.txt","3.txt","2.txt"]);
-        assert!(super::browse(dir.clone()).unwrap()[0].directory);assert!(super::browse("relative".into()).is_err());
         for n in 0..7 {std::fs::remove_file(dir.join(format!("{n}.txt"))).unwrap()};std::fs::remove_dir(dir.join("folder")).unwrap();std::fs::remove_dir(dir).unwrap();
     }
 }

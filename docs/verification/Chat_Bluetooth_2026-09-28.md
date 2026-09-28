@@ -18,8 +18,17 @@
 - 用户要求小球为蓝色、悬浮发送框收窄。`floating.css` 小球颜色改为 `#0066cc`，拖入时较深蓝色；`floating.rs::ball_layout` 展开窗口由 380×560 改为 320×560，工作区定位使用当前尺寸。
 - `scripts/dev.ps1 windows-build` 最终通过：TypeScript/Vite 和 Rust release 编译；初次失败原因是旧进程占用 EXE，关闭没有可见窗口及活动连接的旧实例后重建通过。没有运行自动测试或操作手机。
 - `computer-use` 查看实际发布版：小球为蓝色，展开截图尺寸 320×560，发送框及＋/发送按钮完整可见；点击收起后的截图为 82×82，恢复蓝色小球。本机离线外观结果不证明双端收发、多 DPI/显示器或 IME/长内容输入。
-- 最新 Windows EXE SHA-256：`3ce7d4e9e6fae161274695df6fb9f24eddd8cffaaf0bbe7c99b82a84c7a53522`，路径 `windows/src-tauri/target/release/linkos.exe`。新实例已打开，连接服务未开启；生成产物不提交。
+- 悬浮外观调整版本 Windows EXE SHA-256：`3ce7d4e9e6fae161274695df6fb9f24eddd8cffaaf0bbe7c99b82a84c7a53522`，路径 `windows/src-tauri/target/release/linkos.exe`。该次新实例已打开，连接服务未开启；生成产物不提交。后续附件入口版本见下一节。
 - 本轮结构复查限 CSS 及 `floating.ts → ball_layout`：窗口外观、尺寸/位置仍由各自现有入口负责，定位不再重复硬编码展开尺寸；没有新依赖或业务状态。多 DPI、IME、长消息/附件实际发送按 HANDOFF/RUNBOOK 的累计清单待用户后续联测。
+
+## 聊天＋系统文件选择（同日后续）
+
+- 用户要求路径选择采用系统文件管理器方式。主窗/浮窗共享＋保留最近 5 文件，替换下方应用内路径浏览为“从文件管理器选择”；旧 browse_files、local_files::browse 及相关 UI/样式移除，近期排序测试保留。
+- windows-compile 通过：TypeScript/Vite、cargo check --tests；windows-build 通过并生成 EXE。均不执行自动测试。新 EXE SHA-256：`868960afd41c19cb9708441103190d07d32053ce55088aad80b1f1b0541c2600`。
+- 本机实际 EXE / computer-use：悬浮＋显示真实近期文件和新按钮；点击后出现 Windows 原生“选择发送到手机的文件”对话框，系统地址栏、目录导航、搜索、文件名/类型和打开/取消可见。点击取消后返回近期面板，新按钮恢复可用，没有发送提示或可见任务；未确认选取或发送文件。
+- 对话框是悬浮窗口的 owned modal，首次观察可能只看到父窗口；刷新父窗口状态后可见子对话框及独立截图。computer-use 的 list_windows 未单列该模态窗口，取消使用父状态中返回的模态截图坐标成功；不据此修改运行代码或绕过原生选择器。
+- 解耦复查覆盖 chat.ts→main.rs::send_file→transfer::Hub，以及 transfer.ts 的原调用：原生层提供选择并以当前 WebviewWindow 为父窗口，UI 固定接收目标并处理 bool（false 取消，true 已入队），Hub 保留唯一认证连接、任务和并发约束。旧 browse 引用已从源码移除，没有新增依赖或反向引用。
+- 未运行自动测试、手机联测或主窗实际发送；非空草稿取消、切换设备/断连、已有任务、长路径与实际收件哈希仍按 HANDOFF/RUNBOOK 清单待用户后续联测。新版已打开，构建产物不提交。
 
 ## 边界复查
 

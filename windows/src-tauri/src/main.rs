@@ -24,8 +24,6 @@ async fn chat_send(device:String,text:String,state:tauri::State<'_,Sessions>)->R
 #[tauri::command]
 async fn recent_files(app:tauri::AppHandle)->Result<local_files::Recent,String>{let roots=vec![app.path().desktop_dir(),app.path().document_dir(),app.path().download_dir()].into_iter().flatten().collect();tauri::async_runtime::spawn_blocking(move||local_files::recent(roots)).await.map_err(|_|"近期文件检索失败".into())}
 #[tauri::command]
-async fn browse_files(path:String)->Result<Vec<local_files::FileEntry>,String>{tauri::async_runtime::spawn_blocking(move||local_files::browse(path.into())).await.map_err(|_|"目录读取失败")?}
-#[tauri::command]
 async fn send_file_path(device:String,path:String,state:tauri::State<'_,Sessions>)->Result<(),String>{
     let path=std::path::PathBuf::from(path);if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
     let files=state.lock().await.files.clone();if files.snapshot().tasks.iter().any(|t|t.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&t.phase.as_str())){return Err("该手机正在传输，请完成后再发送".into())}
@@ -49,10 +47,11 @@ async fn transfer_status(state:tauri::State<'_,Sessions>)->Result<transfer::Snap
 #[tauri::command]
 async fn file_auto_receive(id:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String> {state.lock().await.file_permission(id,enabled)}
 #[tauri::command]
-async fn send_file(device:String,state:tauri::State<'_,Sessions>)->Result<(),String> {
+async fn send_file(window:tauri::WebviewWindow,device:String,state:tauri::State<'_,Sessions>)->Result<bool,String> {
     let files=state.lock().await.files.clone();
-    let Some(file)=rfd::AsyncFileDialog::new().set_title("选择发送到手机的文件").pick_file().await else {return Ok(())};
-    files.request(&device,transfer::Input::Send(file.path().to_path_buf()))
+    let Some(file)=rfd::AsyncFileDialog::new().set_parent(&window).set_title("选择发送到手机的文件").pick_file().await else {return Ok(false)};
+    if device.is_empty(){return Err("先连接并选择接收手机".into())}
+    files.request(&device,transfer::Input::Send(file.path().to_path_buf()))?;Ok(true)
 }
 #[tauri::command]
 async fn choose_received_dir(state:tauri::State<'_,Sessions>)->Result<(),String> {
@@ -84,7 +83,7 @@ fn main() {
             floating::create(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, start_bluetooth_session,stop_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,browse_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, start_bluetooth_session,stop_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(tauri::generate_context!())
         .expect("无法启动 LinkOS")
         .run(|app, event| {

@@ -244,7 +244,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 2. 两端聊天页发送文本，点“复制”手动复制消息/验证码；＋可选图片/文件。聊天仅内存保存每设备最近 200 条，进程退出丢弃，没有离线队列；“已送达”仅表示对端收到，30 秒无确认/断连显示未送达。
 3. 手机聊天页启用“后台灵动胶囊”，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；离开/关闭主界面后，前台服务维持会话。上方胶囊点击展开可输入、发送、复制或打开文件选择器。隐藏只收起入口，通知可恢复；通知“停止连接”真正停服务并清理。强行停止/OEM 杀进程不保证继续收发。
 4. 电脑默认显示直径 64 的蓝色可拖动小球（窗口 82×82），点击展开 320×560 的聊天窗口，发送框随窗口宽度收窄，选择接收手机；拖入最多 20 个文件会依次发送到拖入时选定的在线设备，失败/断连停止剩余。×隐藏，小球隐藏至本进程退出；托盘可恢复小球/主窗。关闭主窗保留连接，托盘“退出 LinkOS”真正结束。颜色入口 `windows/src/floating.css`，窗口尺寸/屏幕边缘定位入口 `windows/src-tauri/src/floating.rs::ball_layout`；改动后运行 `windows-build`，启动新 EXE 核对蓝色小球、展开/收起和输入/＋/发送按钮无裁切。
-5. 电脑＋上方显示 Desktop/Documents/Downloads 已检索范围内最新修改的 5 文件；最多 20000 项、深度 6，并标明检索边界。下方根目录、路径输入、上一级、文件夹列表及当前目录名称筛选可选文件，另有系统选择器。只浏览元数据，点击文件或拖入才读取/发送。
+5. 电脑主窗/浮窗的＋上方显示 Desktop/Documents/Downloads 已检索范围内最新修改的 5 文件；最多 20000 项、深度 6，并标明检索边界。下方点“从文件管理器选择”打开 Windows 原生文件选择窗口，使用系统的地址栏、目录导航与搜索选择文件。确定后发往打开选择器时选中的手机；取消保留附件面板和消息草稿，不创建任务。无接收手机或选择期间断连会明确提示，不保留离线发送队列。近期列表只读元数据；用户选定/拖入且通过认证会话检查后才读取发送内容。入口 `windows/src/chat.ts/.css`、`src-tauri/src/main.rs::send_file`（rfd 父窗口及选择/取消）、`local_files.rs::recent`；旧应用内路径/筛选及 browse_files 已移除。构建用 windows-compile/windows-build，真实附件收发按后续联测表执行。
 6. 可信设备默认自动接收，电脑可逐设备关闭、手机聊天页可全局关闭，关闭后恢复原接收确认。免逐文件确认不免身份、撤销和 SHA-256 检查；已存空 Windows 权限按用户最新要求解释为自动，旧客户端不认识 files_require_confirmation，新数据请用本轮版本。
 7. 手机“互传”与“聊天”中的“收到的文件”列出本应用最近 50 个已保存收件，点击即用合适查看应用打开，临时只读权限，无需文件管理器定位；缺少查看应用会提示。不会自动打开/执行。
 
@@ -254,7 +254,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | 通用分派与应用生命周期 | SessionRouter/SessionExtension；LinkApplication.kt/LinkRuntime、PairingViewModel.kt、MainActivity.kt |
 | 手机后台/悬浮/复制 | app/chat/ChatService.kt；Manifest connectedDevice 服务及权限 |
 | 电脑小球、托盘与手动复制 | src-tauri/src/floating.rs；floating.html、src/floating.ts/.css、src/chat.ts/.css |
-| 最近文件/可视路径/拖入发送 | src-tauri/src/local_files.rs/main.rs；transfer.rs send_pending 与任务终态 |
+| 最近文件/系统文件选择/拖入发送 | src/chat.ts/.css；src-tauri/src/local_files.rs::recent、main.rs::send_file/send_file_path；transfer.rs send_pending 与任务终态 |
 | 可信接收及收件打开 | trust.rs；LinkRuntime 偏好、AndroidFileAccess.received、TransferScreen/ChatScreen、MainActivity ACTION_VIEW |
 | 真正仅蓝牙数据通道 | protocol/bluetooth-session-v1.json；rfcomm.rs/session.rs；PairingClient/BluetoothClient.kt；core BluetoothStreams.kt |
 | 更新与验收记录 | .agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md；docs/verification/Chat_Bluetooth_2026-09-28.md |
@@ -266,7 +266,8 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | 最终自动回归 | 当前源码、工具链、可用手机 | windows-check、android-check；设备脚本仅按需要运行 | 自动检查通过，失败修复后复查 | 连接手机并安排联测 | 待用户后续联测 |
 | 聊天/验证码/附件 | 两端新构建、安全连接、测试文本/图片/文件 | 双向消息/复制、＋选附件、超长/断连/ACK 失败 | 内容一致、真实送达状态，失败不丢草稿，附件哈希一致 | 手机输入与选择器 | 待用户后续联测 |
 | 后台胶囊 | 手机悬浮/附近设备/通知权限 | 启用→退主界面→展开输入复制/选文件→隐藏/恢复→停止；拒绝/撤回权限、旋转/IME/主题 | 后台实际双向收发，隐藏不占界面；停止断连清理、可恢复错误 | 允许必要权限、前后台切换 | 待用户后续联测 |
-| 小球/托盘/近期文件 | Windows 新 EXE、在线手机、可发送夹具 | 拖动/点击/隐藏恢复/关主窗；拖 1/多文件；＋近期排序与路径浏览；真正退出 | 发送至明确目标、逐件完成、失败停止、最新 5 项正确，DPI 不裁切，Exit 释放资源 | 手机接收与核对 | 待用户后续联测 |
+| 小球/托盘/近期文件 | Windows 新 EXE、在线手机、可发送夹具 | 拖动/点击/隐藏恢复/关主窗；拖 1/多文件；＋近期排序与系统文件选择；真正退出 | 发送至明确目标、逐件完成、失败停止、最新 5 项正确，DPI 不裁切，Exit 释放资源 | 手机接收与核对 | 待用户后续联测 |
+| 聊天＋系统文件选择 | 新 EXE、在线手机、图片/文件、消息草稿 | 主窗和浮窗＋→从文件管理器选择→确定/取消；选择期间切换接收设备/断连，已有任务、长路径及再次选取 | 原生对话框可见，取消不创建任务/不丢草稿，确定后发往打开时的目标且哈希一致，断连/忙碌明确提示且可重试 | 手机接收核对、选文件/切换设备/断连 | 待用户后续联测 |
 | 收窄后的悬浮发送框 | 新 EXE、在线手机；不同 DPI/显示器 | 展开小球，输入长中文/英文及多行消息、IME 输入，＋选择附件；在屏幕边缘展开/收起 | 输入框、＋和发送按钮均可见，长内容在框内换行，实际发送成功，窗口不超工作区 | 手机接收核对、选择可用显示缩放环境 | 待用户后续联测；本机离线外观检查另记 HANDOFF |
 | 可信自动接收/文件打开 | 已绑定设备、测试图片/PDF/无查看器类型 | 默认双向免确认、关闭后确认、重启保留；收到列表点开；重名/取消/撤销 | 未知设备拒绝、校验不绕过、直接打开或明确提示、无未完成发布 | 手机点开/权限/解绑 | 待用户后续联测 |
 | 仅蓝牙 | 系统已配对、支持 Classic RFCOMM、两端新构建 | 关闭两端 Wi-Fi；电脑仅蓝牙→手机选择电脑/首次 QR；双向文本/图片/文件，错误身份、关蓝牙、撤销、停止 | endpoint bt://，无 IP 依赖，真实双向一致，异常清理/无明文降级 | 系统配对、Wi-Fi/蓝牙切换 | 待用户后续联测 |

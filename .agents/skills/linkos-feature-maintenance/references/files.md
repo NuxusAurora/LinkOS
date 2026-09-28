@@ -13,7 +13,7 @@
 ## Windows 引擎、授权与保存
 
 - `transfer.rs` 的 Hub 拥有 peers、只读 Snapshot、任务与许可；Engine 拥有流、偏移、哈希和超时。`session.rs` 认证后先 attach 再发 ready，逐条路由前/发出前检查已认证 session；Guard 断连终结活跃任务并 abort 清理。send_pending 防止多窗口重复排队；BLE 不参与此链。
-- `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。rfd 原生选择器返回用户路径，不能让远端提供发送路径。
+- `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。`send_file` 为当前 WebviewWindow 设置 rfd 父窗口；返回 false 表示取消，true 仅表示通过 Hub request 入队（不等同传输完成），异常返回错误。文件页忽略 bool 后刷新快照，聊天页用 bool 避免取消误报发送；接收设备在调用前固定，选取后 Hub 仍核对已认证唯一会话和并发任务。原生选择器返回本地用户路径，不能让远端提供发送路径。
 - 用户追加授权可信设备默认自动接收。`trust.rs` version=1 接受空权限/仅 files_auto_receive（自动）或仅 files_require_confirmation（关闭）；resume 保留，撤销删除。Android auto-receive 默认 true，可关闭后逐次确认。发送仍须本地点选或拖入；身份、长度/哈希、发布和不覆盖检查不变，详见 chat-bluetooth.md。
 - 收件设置 `transfer-settings.json` version=1，绝对目录、严格解析，原子写入；默认用户 Documents/LinkOS/Received。修改目录仅影响后续接收，已有任务保留创建时目录。
 - `.linkos-{id}.partial` 使用 create_new；64 KiB 同步写确保 abort 后关闭句柄；哈希与长度一致才 fsync、关闭、MoveFileExW（不允许替换）发布。同名后缀 `(n)`，Drop 尝试删除未完成文件。
