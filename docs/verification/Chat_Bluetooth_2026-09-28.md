@@ -9,9 +9,17 @@
 - 电脑阶段实际打开过主界面聊天与小球展开、收起、隐藏；最终自适应尺寸、附件面板和拖入发送尚未验收。手机新 APK 尚未安装，后台胶囊没有真机证据。
 - 最终 windows-compile 通过：TypeScript/Vite、cargo check --tests；windows-build 通过并生成 release/linkos.exe。android-build 通过：core 测试源码编译、Debug APK、lint（0 errors / 19 warnings / 2 hints）。没有执行最终测试。
 - lint 保留项：依赖/AGP 更新提示、SwitchIntDef、固定身份 CustomX509TrustManager、Kapt、UseKtx、状态装箱提示。没有 MissingPermission/ForegroundServicePermission/NewApi/NotificationPermission 报错；静态结果不代替权限与后台实机行为。
-- Windows EXE SHA-256：08ff1cb043f71f3d50f815776a25e81334bcf8bb8c9a8b3ba40dfb092f9a3903；Android APK SHA-256：11ea65b95d2d1b7c71bed9d74b818f03460e6b391be0f17e49f63ebb3e0905a0。产物忽略，不提交；仅用于后续核对本轮构建。
+- 初版扩展构建 Windows EXE SHA-256：08ff1cb043f71f3d50f815776a25e81334bcf8bb8c9a8b3ba40dfb092f9a3903；Android APK SHA-256：11ea65b95d2d1b7c71bed9d74b818f03460e6b391be0f17e49f63ebb3e0905a0。产物忽略，不提交；电脑同日后续 UI 构建见下方悬浮外观小节。
 - 已编译但待运行的新增覆盖包括共享蓝牙地址/帧上限/UTF-8/客户端掩码、聊天重复/ACK/超时、Kotlin 免 UI 接收、Rust 原始 TLS 无 HTTP 的认证/聊天/自动收件，以及最近修改排序。后者使用独立双工流/身份目录，不能证明物理 RFCOMM 或 Android Conscrypt。
 - Sprint 3 历史 USB/Wi-Fi 双向 100 MiB 与主题证据保留在 `Sprint_3_2026-09-28.md`，不能替代本轮聊天、默认自动接收、后台或仅蓝牙验收。
+
+## 电脑悬浮外观调整（同日后续）
+
+- 用户要求小球为蓝色、悬浮发送框收窄。`floating.css` 小球颜色改为 `#0066cc`，拖入时较深蓝色；`floating.rs::ball_layout` 展开窗口由 380×560 改为 320×560，工作区定位使用当前尺寸。
+- `scripts/dev.ps1 windows-build` 最终通过：TypeScript/Vite 和 Rust release 编译；初次失败原因是旧进程占用 EXE，关闭没有可见窗口及活动连接的旧实例后重建通过。没有运行自动测试或操作手机。
+- `computer-use` 查看实际发布版：小球为蓝色，展开截图尺寸 320×560，发送框及＋/发送按钮完整可见；点击收起后的截图为 82×82，恢复蓝色小球。本机离线外观结果不证明双端收发、多 DPI/显示器或 IME/长内容输入。
+- 最新 Windows EXE SHA-256：`3ce7d4e9e6fae161274695df6fb9f24eddd8cffaaf0bbe7c99b82a84c7a53522`，路径 `windows/src-tauri/target/release/linkos.exe`。新实例已打开，连接服务未开启；生成产物不提交。
+- 本轮结构复查限 CSS 及 `floating.ts → ball_layout`：窗口外观、尺寸/位置仍由各自现有入口负责，定位不再重复硬编码展开尺寸；没有新依赖或业务状态。多 DPI、IME、长消息/附件实际发送按 HANDOFF/RUNBOOK 的累计清单待用户后续联测。
 
 ## 边界复查
 

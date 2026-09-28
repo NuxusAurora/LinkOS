@@ -34,8 +34,8 @@ pub fn create(app:&tauri::App)->tauri::Result<()> {
 #[tauri::command]pub fn show_chat_ball(app:tauri::AppHandle)->Result<(),String>{app.get_webview_window("chat-ball").ok_or("悬浮窗未就绪")?.show().map_err(|_|"无法显示悬浮窗".into())}
 #[tauri::command]pub fn ball_layout(window:tauri::WebviewWindow,expanded:bool)->Result<(),String>{
     if window.label()!="chat-ball"{return Err("窗口无效".into())}
-    let size=if expanded {LogicalSize::new(380.,560.)}else{LogicalSize::new(82.,82.)};window.set_size(size).map_err(|_|"无法调整悬浮窗")?;
-    if expanded {if let Ok(Some(m))=window.current_monitor(){let p=window.outer_position().map_err(|_|"无法读取位置")?;let area=m.work_area();let scale=m.scale_factor();let x=(p.x as f64/scale).min((area.position.x+area.size.width as i32)as f64/scale-380.).max(area.position.x as f64/scale);let y=(p.y as f64/scale).min((area.position.y+area.size.height as i32)as f64/scale-560.).max(area.position.y as f64/scale);let _=window.set_position(LogicalPosition::new(x,y));}}
+    let size=if expanded {LogicalSize::new(320.,560.)}else{LogicalSize::new(82.,82.)};window.set_size(size).map_err(|_|"无法调整悬浮窗")?;
+    if expanded {if let Ok(Some(m))=window.current_monitor(){let p=window.outer_position().map_err(|_|"无法读取位置")?;let area=m.work_area();let scale=m.scale_factor();let x=(p.x as f64/scale).min((area.position.x+area.size.width as i32)as f64/scale-size.width).max(area.position.x as f64/scale);let y=(p.y as f64/scale).min((area.position.y+area.size.height as i32)as f64/scale-size.height).max(area.position.y as f64/scale);let _=window.set_position(LogicalPosition::new(x,y));}}
     Ok(())
 }
 #[tauri::command]pub fn hide_chat_ball(window:tauri::WebviewWindow)->Result<(),String>{if window.label()!="chat-ball"{return Err("窗口无效".into())}window.hide().map_err(|_|"无法隐藏悬浮窗".into())}
