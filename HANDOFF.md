@@ -1,5 +1,15 @@
 # Handoff
 
+## 当前 · 手机灵动岛默认开启与连接外圈（2026-09-28）
+
+- 已实现用户要求：手机胶囊默认开启；LinkRuntime 独占 `linkos-chat/background-enabled` 持久偏好（缺省 true）并保留手动关闭，实际服务运行另行暴露。MainActivity 前台恢复和原生权限流程，ChatScreen 未运行时可“授权并开启”；连接页同步修正后台行为提示。
+- ChatService 根据真实 PairingState 驱动新 `chat/ConnectionIslandDrawable.kt`：连接中蓝色虚线沿轮廓移动，认证成功转蓝色实线停留 900ms、400ms 淡出外圈，胶囊入口保留；失败/断开取消，移除窗口停止 animator/回调，消息更新不重播。系统关闭动画使用静态虚线/实线后定时撤掉。无协议/信任/Windows 源码变更。
+- 已使用 UI 指导与解耦/完成验证/交接指导；结构复查通过本轮调用链：Runtime 偏好/运行状态→Activity 系统授权→Service 窗口和订阅→Drawable 显示；动画不修改认证状态，core 无 UI 反向依赖。
+- 测试队列 #5 已取得资格、结束后释放。android-build 成功，lint 0 errors / 20 warnings / 2 hints；本轮未运行 core 自动测试。Wi-Fi ADB 新 APK 安装 Success，PLA-AL10 实际默认开启/服务前台、TLS 1.3 / Wi-Fi 连接与退后台在线、成功蓝色实线淡出、关闭开关冷启动仍关闭通过；最终重新开启并恢复 Wi-Fi。握手很短，连续截图未捕获虚线运动帧，不宣称该视觉项通过；手机 screenrecord 不可用，使用屏幕截图。一次旧坐标点击未切换开关已排除，正式关闭证据使用更新界面后的操作。详见 `docs/verification/Island_2026-09-28.md`。
+- #6 最终文案/过时 API 注解修正后 android-build 再次通过、Kotlin override 提示消除；Wi-Fi ADB 安装 Success，启动后实际前台服务确认。最终重装终结旧会话，手机现为默认开启/等待连接，电脑 Wi-Fi 服务保留，点已绑定电脑即可重连观察外圈。设备临时截图/XML 清理、构建/捕获进程结束后已释放 #6；不把 #5 的在线状态宣称为重装后的在线结果。
+- 相关维护技能/计划/RUNBOOK/本交接已同步；源码与文档本地提交、不推送，APK/截图/XML/临时捕获脚本不提交。原电脑 Wi-Fi 服务恢复，真实信任保留，未重启 ADB/新增 reverse 或测试主机。
+- 待用户后续联测：真实连接中的虚线流动、快速重连/失败清理、消息刷新/隐藏通知恢复、系统关闭动画、悬浮/附近设备拒绝或撤回、Android 13+ 通知、大字体/读屏/更多屏幕。准备为新 APK/安全连接服务/测试队列资格；步骤/标准/用户配合见 RUNBOOK “手机灵动岛默认开启与连接外圈”，用户保持方向稳定、观察连接过程并配合系统权限/动画设置。
+
 ## 当前 · 测试申请与排队（2026-09-28）
 
 - 用户要求项目默认启用测试申请技能：空闲立即测试，已有测试按 FIFO 排队，等待期间不改代码。已新增 `.agents/skills/linkos-test-queue/SKILL.md` 与 `scripts/reserve.py` / `scripts/check_queue.py`，根目录 `AGENTS.md` 默认入口、功能维护技能索引/开发工具指导、RUNBOOK 操作同步更新。

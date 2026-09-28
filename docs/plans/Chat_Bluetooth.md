@@ -30,6 +30,8 @@
 
 ## 当前实现与后续安排
 
+- 2026-09-28 用户追加手机灵动岛默认开启、连接时蓝色虚线绕轮廓移动、成功实线后淡出。实现/生命周期及维护入口见聊天与蓝牙指导；本轮验证范围见 `docs/verification/Island_2026-09-28.md`，未测矩阵继续按 RUNBOOK 排队联测。
+
 - 已实现入口：共享聊天与自动接收策略；两端聊天/附件；电脑小球、托盘和拖入；近期文件/系统文件选择；手机收件打开；Application 生命周期、前台服务/悬浮；Classic RFCOMM + SSLEngine 固定身份 TLS、蓝牙地址选择与原认证复用。
 - 新增 windows-compile/android-build 只编译和静态检查，不执行测试。用户后续开始联测时再运行 check 与实际设备验收，累计场景见 HANDOFF/RUNBOOK，证据范围见 docs/verification/Chat_Bluetooth_2026-09-28.md。
 - 本轮没有手机新 APK 安装/后台胶囊或仅蓝牙真机结果，不将历史 Sprint 3 设备结果当作新功能通过。

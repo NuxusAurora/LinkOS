@@ -24,6 +24,7 @@ class LinkRuntime(val app:Application) {
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
         extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
+    private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
     private val automaticMutable=MutableStateFlow(preferences.getBoolean("auto-receive",true));val automatic=automaticMutable.asStateFlow()
     init {
@@ -32,7 +33,8 @@ class LinkRuntime(val app:Application) {
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
     fun backgroundStarted(value:Boolean){running.value=value}
+    fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
     fun refreshReceived(){receivedMutable.value=fileAccess.received()}
-    fun stopBackground(){app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));running.value=false;controller.disconnect()}
+    fun stopBackground(){setBackgroundEnabled(false);app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));running.value=false;controller.disconnect()}
 }

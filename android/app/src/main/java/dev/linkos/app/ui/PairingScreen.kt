@@ -51,7 +51,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
         item {
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
-            Text("连接后可在“互传”中双向发送文件。离开 LinkOS 会断开当前会话，已绑定记录会保留。", fontSize = 12.sp, lineHeight = 21.sp)
+            Text("连接后可在“互传”中双向发送文件。灵动岛后台服务运行时，离开 LinkOS 可保持连接；关闭服务后离开会断开，已绑定记录会保留。", fontSize = 12.sp, lineHeight = 21.sp)
         }
     }
 }

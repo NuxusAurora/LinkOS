@@ -11,10 +11,13 @@
 
 ## Android 后台与悬浮胶囊
 
-- `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。Activity 普通离开仍断开，选择器期间或用户已启用后台服务则保留。
-- `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。主界面“后台灵动胶囊”请求附近设备、悬浮与 Android 13+ 通知权限；拒绝/撤回保留恢复提示。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。
+- `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。`linkos-chat/background-enabled` 默认 true，`backgroundEnabled` 表示用户偏好，`background` 单独表示前台服务实际运行；主界面开关和通知“停止连接”保存用户关闭选择，服务被系统销毁不篡改偏好。Activity 离开仅在没有实际后台服务且不处于选择器/授权期间时断开。
+- `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。MainActivity 前台 `restoreBackground` 在默认开启且权限齐备时启动；首次缺悬浮权限调用系统授权，拒绝后该 Activity 不反复弹出，聊天页保留“授权并开启灵动岛”。附近设备、悬浮与 Android 13+ 通知权限走原生流程，通知拒绝仍可运行服务；待授权和已尝试状态保存到 savedInstanceState。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。
+- `chat/ConnectionIslandDrawable.kt` 仅负责背景与蓝色边框：Service 将 PairingState.busy/connectedId 映射为 CONNECTING/CONNECTED/IDLE。连接中使用闭合圆角 Path + DashPathEffect 的 phase 沿轮廓移动；认证成功后实线停留 900ms、400ms 淡出外圈，胶囊入口保留。失败/断开立即清除外圈；消息刷新不重启动效，隐藏后从通知恢复不重播成功。系统动画关闭时显示静止虚线/短暂实线，900ms 后直接清除；removePanel/onDestroy 取消 ValueAnimator 和定时回调。尺寸/蓝色/时序在该 Drawable，不能把视效写进 core 或修改认证状态。文本状态和 stateDescription 同步，收起标题至少 44dp 可点。
 - 胶囊收起约 190dp、展开最多 320dp并限制屏宽。展开可读/输入/发送/复制/+文件；展开窗口允许键盘焦点且不拦截外部应用触摸。隐藏胶囊不停止连接，通知恢复；通知“停止连接”移除浮窗、取消服务协程、断开所有业务。
 - START_NOT_STICKY，不自动开机、不绕过用户强行停止。系统/OEM 强杀、权限撤回、断连时不能承诺后台持续在线。修改服务前核对 FGS 类型/权限、开始必须来自前台、onDestroy 清理和输入法布局；这些需实际 Android 版本/OEM 验收。
+
+更新默认偏好或外圈时先运行 `scripts/dev.ps1 android-build`，共享 APK 覆盖/安装/视觉检查先取得测试队列资格。实际连接核对默认开关→虚线移动→认证后实线→淡出、快速重连取消旧淡出、失败不报成功、关闭后冷启动仍关闭、隐藏/通知恢复、权限拒绝和关闭动画。2026-09-28 默认开启/关闭持久化/实际 Wi-Fi 成功实线淡出通过；快速握手连续截图未捕获虚线运动，权限/减少动态效果矩阵待用户后续联测，证据 `docs/verification/Island_2026-09-28.md`。
 
 ## Windows 托盘、小球、拖入与系统文件选择
 
