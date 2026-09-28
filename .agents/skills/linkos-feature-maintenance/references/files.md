@@ -1,6 +1,6 @@
 # 双向文件与动态界面更新指导
 
-当前授权 Sprint 3：Android ↔ Windows，参考 iPhone / Mac 互传。代码与两端构建已完成，自动测试通过；真机文件互通与手机视觉按用户要求稍后验收。先读 `docs/plans/Sprint_3.md`、`protocol/transfer-v1.json`、`docs/verification/Sprint_3_2026-09-28.md`。路径均相对项目根目录。
+当前授权 Sprint 3：Android ↔ Windows，参考 iPhone / Mac 互传。两端自动检查通过；PLA-AL10 / Android 12 已通过 USB 与无 reverse Wi-Fi 双向各 100 MiB、实际哈希一致，两端系统选择器与手机深/浅主题已检查。先读 `docs/plans/Sprint_3.md`、`protocol/transfer-v1.json`、`docs/verification/Sprint_3_2026-09-28.md`。路径均相对项目根目录。
 
 ## 协议与状态机
 
@@ -34,7 +34,7 @@
 - Windows `src/transfer.ts` / `transfer.css` 读取真实绑定/连接与传输快照；`main.ts` 挂载三页导航。名称始终 textContent。没有网络演示设备。500ms 刷新，系统选择器等待时仍刷新状态。
 - 全局黑色胶囊显示实际字节/耗时，可展开/收起，终态 2.5 秒后收起，取消直达引擎。ResizeObserver 为胶囊高度预留布局空间，不能遮住标题或操作。CSS t-resize/t-modal；prefers-reduced-motion 禁用过渡和按钮位移。
 - 接收 dialog 必须 showModal 保持焦点范围，默认拒绝、Escape 拒绝，接收需明确点击；状态变化后关闭，不能因为背景点击默许接收。
-- Android `ui/TransferScreen.kt` 包含 TransferScreen、TransferIsland、ReceiveFileSheet；入口 MainActivity。系统主题字体/颜色与原绘设备轮廓，底部页签；弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。
+- Android `ui/TransferScreen.kt` 包含 TransferScreen、TransferIsland、ReceiveFileSheet；入口 MainActivity 的根 Surface 必须使用主题 background / onBackground，避免系统窗口白底与深色卡片混用。系统主题字体/颜色与原绘设备轮廓，底部页签；弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。
 - 隔离测试入口 `windows/tests/transfer-preview.html/.ts` 注入固定快照并明确标记测试，只供 Vite 开发，不被正式 index 导入或打包。不能用夹具证明原生传输；改 UI 后核对真实空态、长名称、窄窗口、各状态和键盘焦点。
 
 ## 验证与测试工具

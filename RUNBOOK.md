@@ -2,7 +2,7 @@
 
 ## 当前范围
 
-Sprint 1–3：BLE 发现、扫码绑定、WSS 安全会话、可信记录、解绑及双向文件互传。Sprint 1 真机结果见 `docs/verification/Sprint_1_2026-09-28.md`；Sprint 2 自动测试、USB 实机互通、相机扫码及 Wi-Fi 连接证据见 `docs/verification/Sprint_2_2026-09-28.md`；Sprint 3 两端自动检查/构建与桌面预览见 `docs/verification/Sprint_3_2026-09-28.md`，真机按用户要求稍后验收。剪贴板、输入和通知未实现、未授权。
+Sprint 1–3：BLE 发现、扫码绑定、WSS 安全会话、可信记录、解绑及双向文件互传。Sprint 1/2 结果见各自验证文件；Sprint 3 自动检查与本机 USB/Wi-Fi 双向 100 MiB、两端系统选择器、手机深/浅主题证据见 `docs/verification/Sprint_3_2026-09-28.md`。新增聊天/后台悬浮/仅蓝牙授权范围见 `docs/plans/Chat_Bluetooth.md`；输入与通知镜像未授权。
 
 ## 目录与入口
 
@@ -187,9 +187,9 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 | 自动测试 / 真机测试 | `session_tests.rs`、两端 TransferProtocol/TransferController 测试；Android app `androidTest/.../transfer/TransferDeviceTest.kt` |
 | 维护与迁移指导 | `.agents/skills/linkos-feature-maintenance/references/files.md` |
 
-UI 动效使用 transitions-dev 的 01-card-resize、06-modal 和 Apple 活动/组件原则；网页遵守 prefers-reduced-motion，Compose 遵守系统动画缩放。字体、状态语义和按钮尺寸继续用系统主题。两端视觉证据分别记录，手机本轮尚未目视验收。
+UI 动效使用 transitions-dev 的 01-card-resize、06-modal 和 Apple 活动/组件原则；网页遵守 prefers-reduced-motion，Compose 遵守系统动画缩放。字体、状态语义和按钮尺寸继续用系统主题。两端视觉证据分别记录，手机深/浅主题与实际收件/传输已目视检查。
 
-## Sprint 3 验证（真机待进行）
+## Sprint 3 验证
 
 ```powershell
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check
@@ -204,7 +204,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 设备脚本使用 `scripts/make-transfer-fixture.mjs` 生成 4 秒、恰好 104857600 字节的合法 MP4（需要 ffmpeg/ffprobe；本机 PATH 已有）；测试 `transfer-host` 仅监听 loopback，通过 USB reverse 双向传送并核对实际保存内容。Android 使用独立测试数据库/Keystore alias 与专用 TestReceived 目录，不读取正式绑定；最终必须匹配 OK (1 test) 和 Windows SHA-256。脚本安装 APK，finally 清理专用 QR/reverse/私有测试文件；不重启 ADB、不修改防火墙。生成内容在忽略的 `artifacts/sprint3-device/`：benchmark.mp4、benchmark.json（两向耗时、端到端平均 MiB/s、基线/峰值 PSS KiB）、windows-memory.csv（200ms WorkingSet/Private 采样）及日志。采样峰值不等于瞬时峰值；端到端吞吐包含准备/确认/保存，不作为网络带宽承诺。
 
-本轮用户说“一会测”，所以没有运行手机 instrumentation、安装/启动新 APK 或宣称 100 MiB 成功。稍后先跑 USB 测试，再在无 reverse 的真实 Wi-Fi 用两端系统选择器互传；分别验收长名称/空文件/重名/取消/断网/后台/撤权/磁盘满、手机横屏/大字体/主题与减少动态效果。设备脚本不验证手动选择器和手机外观。
+用户随后连接 ADB：USB instrumentation OK (1 test)，双向各 100 MiB、实际保存哈希一致；无 reverse 的真实 Wi-Fi 正式客户端通过 SAF / Windows 原生选择器双向各 100 MiB、哈希一致。手机深/浅主题、收件面板和真实进度已目视检查；MainActivity 的根 Surface 修复深色背景，更新 APK 已安装。夜间模式恢复 yes。详细耗时/内存与证据见验证文件；长名称/空文件/拒绝/取消/断网/撤权/磁盘满、手机横屏/大字体/读屏与减少动态效果仍需扩展真机矩阵，不能以自动脚本替代。
 
 界面夹具：启动 Vite 后打开 `http://127.0.0.1:1420/tests/transfer-preview.html`，用“测试状态”切换与操作。仅提供固定数据，正式 index 不导入，生产 dist 不包含夹具。任何夹具状态不能作为在线/互通证据。
 

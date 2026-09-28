@@ -5,7 +5,7 @@
 - 2026-09-28 用户授权 Sprint 3，并明确双向文件 Android ↔ Windows、参考 iPhone / Mac 的灵动界面；Sprint 4–6 仍未授权。双向传输、逐次接收确认、电脑显式自动接收策略、系统选取、SHA-256 校验与不覆盖保存已实现。
 - 两端文件页面、页签导航、真实进度胶囊展开/收起与取消、接收弹窗/底部面板已接入；桌面实际发布版空态和导航已目视检查，隔离浏览器夹具用于状态/动画/窄布局核对，正式客户端没有模拟在线设备。
 - 自动检查：Windows 前端 2/2、Rust 11 passed / 2 ignored、TypeScript/Vite/release 构建通过；Android core 20/20、APK/lint 通过（0 errors / 17 warnings / 1 hint），测试 APK 构建通过。真实 TLS 集成验证双向 100000 字节、授权、重名、哈希失败、取消与撤销清理；Kotlin 引擎验证双向 200000 字节、存储错误恢复与旧断连隔离。新增收件设置在首次开启服务前保存/重载的回归。
-- 用户明确说“一会测”：手机未连接，本轮没有执行真机测试或安装新 APK；双向 100 MiB、Wi-Fi、手动系统选择器与手机视觉/横屏/大字体仍待验收。100 MiB 合法 MP4 和独立设备测试脚本已准备。详见 `docs/verification/Sprint_3_2026-09-28.md` 与 RUNBOOK Sprint 3。
+- 用户随后连接 ADB 并授权操作手机：PLA-AL10 / Android 12 的 USB instrumentation OK (1 test)，双向各 100 MiB、实际保存哈希一致；无 reverse 的 Wi-Fi 正式客户端通过两端系统选择器双向各 100 MiB，实际保存哈希一致。深/浅主题、收件面板与真实进度胶囊已目视检查；修复根布局深色背景并重装 APK。指标与未测矩阵见 `docs/verification/Sprint_3_2026-09-28.md`。
 - 新源码/协议/权限/持久化/生命周期/UI/开发工具的后续指导在 `.agents/skills/linkos-feature-maintenance/references/files.md`；配对指导、索引、规格与授权范围同步更新。真实密钥和绑定数据保留；未运行 ADB 修复、未改防火墙、未推送。
 - Windows 服务和广播未开启，桌面预览已退出；53317 无 listener。构建 EXE/APK 位置见 RUNBOOK，产物/夹具视频/截图不提交。完成相关源码与文档后本地提交。
 
@@ -37,7 +37,7 @@
 
 ## Next
 
-1. 当前授权 Sprint 1–3，本轮实现与自动证据见 Current。按用户安排稍后执行 `scripts/sprint3-device-test.ps1`（先确认手机已授权、53317 空闲），再完成无 USB reverse 的 Wi-Fi 双向互传、系统选择器和手机视觉验收；结果更新 Sprint 3 验证文档，不提前宣称真机完成。
+1. Sprint 3 USB/Wi-Fi 双向 100 MiB 与系统选择器补测已通过；用户新授权两端聊天小窗、手机退主界面后台悬浮胶囊、仅蓝牙模式及可信设备自动接收，进入后续实现。其余 Sprint 4–6 功能没有自动授权。
 2. 扩展设备矩阵时重复 `RUNBOOK.md` 的真机验收；当前结果不代表全部 Android 厂商/版本或 Windows 蓝牙驱动。
 
 ## Needs investigation
@@ -53,6 +53,6 @@
 - 解耦复查通过（限改动及直接调用链）：发现协议保持不变；配对协议独立。Controller 拥有状态及取消代数，UI 消费只读 StateFlow；Windows 系统适配器不依赖 UI，Tauri 组合依赖并返回快照。会话、身份、存储各有独立入口，最终复查见 Sprint 2 验证记录。
 - 手机蓝牙、附近设备权限已开启；旋转设置恢复原值（自动旋转 1、user_rotation 0）。Windows 测试广播已停止。不要重跑已恢复的 ADB 修复；ADB 是共享服务。
 - 手机 svc bluetooth 命令触发厂商 AppOps 异常并返回非零，但蓝牙实际完成切换；已通过界面和重新发现确认结果。异常栈来自 com.android.commands.svc，未观察到 LinkOS 崩溃。
-- WSS/QR/信任及双向文件已实现；文件真机待验收，剪贴板/输入/通知未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
+- WSS/QR/信任及双向文件已实现且完成本机 USB/Wi-Fi 双向 100 MiB；聊天/后台悬浮/仅蓝牙为新授权待实现范围，输入/通知镜像未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
 - 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
 - 仅本地提交相关工作，不推送、不发布。

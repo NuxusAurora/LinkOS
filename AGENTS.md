@@ -10,7 +10,7 @@
 
 ## 项目基线
 
-- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权范围：Sprint 1–3（2026-09-28 用户授权 Sprint 3，并选择 Android ↔ Windows 双向文件互传、Apple 风格动态界面；真机测试稍后进行）。Sprint 4–6 未授权。
+- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权 Sprint 1–3；用户另授权聊天、手机后台悬浮胶囊、电脑悬浮小球/拖入发送、最近 5 文件与目录浏览、仅蓝牙及可信设备免接收确认。具体范围见 `docs/plans/Chat_Bluetooth.md`；其他 Sprint 4–6 规划不构成授权。Sprint 3 本机 USB/Wi-Fi 双向 100 MiB 已通过。
 - 先读 `HANDOFF.md`、`RUNBOOK.md` 和相关计划 `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md`。
 - Android 原生 Kotlin / Compose；Windows Tauri 2 / Rust / TypeScript。
 - BLE 发现是不可信输入，不能授予文件、剪贴板、通知或远控权限。

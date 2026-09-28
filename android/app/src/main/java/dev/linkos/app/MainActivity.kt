@@ -9,7 +9,6 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.SystemBarStyle
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
@@ -32,7 +31,6 @@ import dev.linkos.app.ui.TransferScreen
 import dev.linkos.app.ui.TransferIsland
 import dev.linkos.app.ui.ReceiveFileSheet
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
     private val model: DiscoveryViewModel by viewModels()
@@ -65,6 +63,7 @@ class MainActivity : ComponentActivity() {
             var tab by rememberSaveable { mutableStateOf(2) }
             val dark=isSystemInDarkTheme()
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
+                Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     TransferIsland(transferState,onCancel=pairing.files::cancel)
                     Box(Modifier.weight(1f)) {
@@ -78,6 +77,7 @@ class MainActivity : ComponentActivity() {
                     NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
                         listOf("附近","连接","互传").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("◎","L","⇄")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
                     }
+                }
                 }
                 ReceiveFileSheet(transferState,onAccept=pairing.files::accept,onReject=pairing.files::reject)
             }
