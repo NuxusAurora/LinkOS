@@ -6,6 +6,7 @@
 
 - 工作区 `C:/Users/jacky/.codex/worktrees/phone-peripherals/LinkOS`，分支 `codex/phone-peripherals`。
 - 基线 main：`5d04a0faa0fcfe9387a56b443f0dd15d9fbb727d`。
+- 实现提交：`738083cf38593cdae1bd41674dfe1b975771ede6`；第一阶段通过并释放后提交实现，再以独立文档提交登记 [RD-036–038](Real_Device_Pending.md)。main 合入票另外绑定完整候选，不以测试票代替。
 - #97 冻结摘要：247 文件，SHA-256 `b7f81672a99cf70fd122c3dd8b5de6cc1f9c24cf810e4435d629ae91db19b587`，记录 `artifacts/phone-peripherals/candidate-7.json`。
 - 被测运行与构建输入摘要：185 文件，SHA-256 `84bc234239a779fee03d161a5c0ea4ca5b29abc1b15c166b8d6814c3f121f45a`，逐文件记录 `artifacts/phone-peripherals/runtime-hashes-97.json`。释放后的交接与指导补充属于文档变更。
 - 提交前静态检查发现上游示例有行尾空格及末尾空行；仅清理 6 个原生源码文件，逐文件比较去行尾空白/统一换行后的全部内容相等，其余 179 文件的原始字节摘要一致。原件及前后摘要见 `pre-whitespace-source/`、`whitespace-normalization.json`。最终 185 文件摘要 `e19f73494eb63fd6c4fc85334a413e4283626e19f450a2404d91e0ec51273c56`，算法为排序紧凑 UTF-8 JSON 路径→文件摘要映射的 SHA-256，见 `runtime-hashes-final.json`；不将格式整理描述为新一轮测试。

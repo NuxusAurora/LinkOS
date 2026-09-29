@@ -26,6 +26,8 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-ca
 
 本轮第一阶段 #97 已通过（复用同源 #95 自动回归）：Rust36/core61/前端2/lint、原生 COM 源、隔离 EXE 组件检测和界面；B API36 仪器10、实际 Camera2→固定TLS→JPEG哈希接收桥接1与宿主1。实际产物/摘要和限制见专项证据。退出旧客户端后运行 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`；APK 在 `C:/Users/jacky/.codex/worktrees/phone-peripherals/LinkOS/android/app/build/outputs/apk/debug/app-debug.apk`。系统摄像头组件及音频驱动尚未安装，本轮未执行真机验收。
 
+实现提交 `738083c`；第二阶段按 [唯一清单 RD-036–038](docs/verification/Real_Device_Pending.md) 集中执行。源码合入不会替换正在运行的旧客户端，验收应使用本轮上述产物；每次安装/启动/系统交互仍须测试取号。提交前原生上游示例仅清理行尾空白，逐文件归一与被测源码一致，专项证据保留了两份摘要。
+
 照片桥接宿主设置 `LINKOS_BRIDGE_OUTPUT=<独立临时目录>`、`LINKOS_BRIDGE_PORT=0`；从 QR 的实际 endpoint 读取端口（不打印 QR 内容），用 `adb -s <目标> reverse --no-rebind tcp:<端口> tcp:<端口>` 转发，不替换 QR 主机名以免破坏证书校验。将 QR 经 `/data/local/tmp` 复制到测试 app 私有 `files/peripheral-qr.json`，删除临时副本，再执行 `dev.linkos.app.peripherals.PeripheralBridgeDeviceTest`。宿主输出 PHOTO_VERIFIED 后创建该输出目录的 `done` 并等待退出0；清理本票 reverse、测试采集/进程和临时 QR/identity，保留验证照片。此桥接使用准备图片回调，不修改系统剪贴板。
 
 ## 当前项目目录：D 盘（2026-09-29）
