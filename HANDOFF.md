@@ -1,5 +1,15 @@
 # Handoff
 
+## 当前 · 官方 Android 虚拟机已就绪（2026-09-28）
+
+- 已安装官方 Emulator 37.1.11、命令行工具 23.0、Android 16/API36 AOSP x86_64 r2；三个 ZIP 与官方长度/SHA-1 一致。WHPX 可用，专用 AVD `LinkOS_API36` / `emulator-5580` 已启动，桌面“LinkOS 安卓虚拟机”快捷方式可复用。配置与日常入口见 RUNBOOK“Android 官方模拟器”，无需改 BIOS/驱动或重启。
+- 本轮在 `codex/android-emulator` 独立 worktree 完成，测试前已同步 main `a27a5a4`（包含长边胶囊 `b616501`）；没有修改应用源码、协议、真实手机或正式信任。被测候选 `7253768` / 源码集合与两 APK 的 SHA-256、环境、操作及原始产物路径见 [环境验收](docs/verification/Emulator_2026-09-28.md)，验收文档提交 `33eb747`。
+- FIFO #16：Gradle 构建/core/lint 完成，36 项 core 通过；AVD 安装两 APK Success，证书适配/错误分类/Room 迁移/长边与双窗仪器共 OK(14 tests)。lint 0 errors/22 warnings/2 hints。实际页面、竖屏胶囊/展开四动作/收起/沿边拖动、横屏顶部已逐图核对；没有完整 TLS 会话、文件送达或真实 Keystore 生命周期测试，Windows 回归此次未执行。
+- 原旋转设置已恢复，仪器/Gradle 完成、crash buffer 与 reverse 均为空，无测试主机/临时设备文件遗留；#16 清理后 passed 并释放。专用虚拟机与 LinkOS 正常保留打开供用户继续使用。下载和安装辅助文件、APK、日志和截图留于忽略目录，不提交。
+- 后续第一阶段默认使用该 AVD，代理启动/安装/测试先取 FIFO，显式 `adb -s emulator-5580` 并使用所属 worktree 产物；现有 Sprint 设备脚本没有 serial 参数，多设备环境按 RUNBOOK 操作。两阶段新规则保留，虚拟机就绪信息已替代“安装中”当前状态。
+- 待用户集中真机测试：唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 追加本轮环境批次，关联 RD-001、RD-006～009、RD-014、RD-024 的已覆盖子项，不清除任何真机待测状态、不重复新增业务条目。真实 BLE/RFCOMM/USB/厂商后台等按清单条件由用户后续统一验收。
+- 尚未解决的局部观察：横屏截图底层文件页下部未完整显示，本轮胶囊顶部定位已确认，不能称文件页完整横屏通过；后续页面适配任务先用此 AVD 复现。native sdkmanager 的列表查询停留于 bootstrap，该次进程已结束；AVD 创建/启动与应用验证不受影响，若后续需要查询/升级再检查工具日志。
+
 ## 当前 · 手机灵动岛长边定位（2026-09-28）
 
 - 用户最终选择竖屏左侧、横屏顶部，已替代附件的摄像头包裹/手动摄像头校准方向。胶囊 48×190 / 190×48dp，标签分别 -90°/横排；正文向屏幕内部展开、正常阅读并可滚动。沿边比例保留于 Service 实例，旋转/分辨率变化重算；草稿/通知/后台服务和既有蓝圈继续保留。
