@@ -9,6 +9,8 @@ mod session;
 mod transfer_protocol;
 mod transfer;
 mod chat;
+mod clipboard;
+mod native_clipboard;
 mod local_files;
 mod floating;
 mod rfcomm;
@@ -19,6 +21,11 @@ mod single_instance;
 
 use tauri::Manager;
 type Sessions = tokio::sync::Mutex<session::SessionService>;
+
+#[tauri::command]
+async fn clipboard_status(state:tauri::State<'_,Sessions>)->Result<clipboard::Snapshot,String>{Ok(state.lock().await.clipboard.snapshot())}
+#[tauri::command]
+async fn clipboard_enable(device:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.clipboard_permission(device,enabled)}
 
 #[tauri::command]
 async fn chat_status(state:tauri::State<'_,Sessions>)->Result<Vec<chat::Entry>,String> {Ok(state.lock().await.chat.snapshot())}
@@ -99,6 +106,10 @@ fn main() {
         .setup(|app| {
             let config=app.state::<runtime_config::RuntimeConfig>();
             let mut service=if let Some(root)=&config.root {session::SessionService::isolated(root.join("state"),root.join("received"))}else{session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))};
+            let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
+            let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            service.clipboard=clipboard::Hub::open(clipboard_dir,native.clone()).map_err(std::io::Error::other)?;
+            let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
             app.manage(Sessions::new(service));
@@ -107,6 +118,10 @@ fn main() {
                     tauri::WebviewWindowBuilder::from_config(app,window)?.data_directory(root.join("webview")).build()?;
                 }
             }
+            if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
+            tauri::async_runtime::spawn(async move {
+                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();}
+            });
             if !config.testing() {
                 let handle=app.handle().clone();
                 tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.restore_channels().await;});
@@ -127,7 +142,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

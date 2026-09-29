@@ -21,15 +21,19 @@ class LinkRuntime(val app:Application) {
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
+    val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
+    val clipboard=ClipboardController(clipboardAccess).apply {setEnabled(preferences.getBoolean("clipboard-enabled",false))}
+    private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
-        extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
     private val automaticMutable=MutableStateFlow(preferences.getBoolean("auto-receive",true));val automatic=automaticMutable.asStateFlow()
     init {
-        scope.launch {while(isActive){delay(1000);chat.expire()}}
+        clipboardAccess.connect(clipboard)
+        scope.launch {while(isActive){delay(1000);chat.expire();clipboard.expire()}}
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
@@ -42,6 +46,8 @@ class LinkRuntime(val app:Application) {
     }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
+    fun setClipboard(value:Boolean){preferences.edit().putBoolean("clipboard-enabled",value).apply();clipboard.setEnabled(value)}
+    fun setOtp(value:Boolean){preferences.edit().putBoolean("otp-enabled",value).apply();otpMutable.value=value}
     fun refreshReceived(){receivedMutable.value=fileAccess.received()}
     fun stopBackground(){setBackgroundEnabled(false);app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));backgroundStarted(false)}
 }

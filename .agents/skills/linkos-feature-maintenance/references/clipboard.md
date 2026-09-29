@@ -1,0 +1,34 @@
+# 共享文本剪贴板与短信验证码维护
+
+用户于 2026-09-29 授权；计划 docs/plans/Shared_Clipboard.md。当前证据与未测边界以 docs/verification/Shared_Clipboard_2026-09-29.md 与唯一 Real_Device_Pending 清单为准。
+
+## 入口与依赖边界
+
+- 契约 protocol/clipboard-v1.json，Rust clipboard.rs/clipboard_tests.rs，Kotlin core ClipboardController.kt/ClipboardControllerTest.kt。会话只作认证后分派；session.rs、LinkApplication 的 SessionRouter 接入。UI 无法获得正文/验证码快照。
+- Windows Hub 拥有单一共享手机选择、每会话 mode/ACK、事件摘要去重/限速、pending 10 秒上限和本地序号。Access 可替换；native_clipboard.rs 只处理 Win32 文本/原生内存。main.rs 传入窗口 HWND 并每 350ms 调用 tick；未开启或没有就绪手机时不读取正文。
+- Android core Controller 拥有协商、ACK 和摘要去重；ClipboardPort 可替换。app clipboard/AndroidClipboard.kt 处理系统 API 与焦点，OtpSmsReceiver.kt 处理受保护新短信广播；LinkRuntime 组合并保存显式开关，MainActivity 处理短信权限/窗口焦点/text/plain 分享。所有 Controller 调用在 Main dispatcher 串行；UI 只调用命令。
+- 设置在手机聊天设置和电脑聊天主窗口共享剪贴板设置中；浮球面板不新增设置。Compose 滚动对话框、语义标签与系统 Switch；桌面复用系统字体和颜色，44px 触控行、可访问展开按钮，200ms 网格展开与减少动画选项。
+
+## 关键约束
+
+1. 默认关闭，电脑只为一个可信身份开启；绑定不自动开启。双方 mode on 才接收/发送正文。关闭后丢弃待发数据；解绑使旧会话失效。认证锁保持到 Windows 原生写入结束，防止撤销竞态。
+2. 文本 2048 UTF-8 字节，完整控制包 4096；未知/重复字段、JSON 类型、ID、控制字符、UTF-8/尺寸都在业务解析层校验，不放宽配对解析器。20 控制包/秒，pending 20，ACK 10 秒；只确认实际原生写入成功。
+3. 模式回复只在状态改变时发送，防止 on 回环。远端文本写入更新全局原生序号/手机 expected text；禁止转发到其他手机。事件去重保存最多64个 ID/摘要，不建立内容历史；失败写入不登记成功摘要。
+4. 只持久化 Windows clipboard-settings.json v1 的可选手机身份与 Android linkos-chat 开关；损坏设置报错，不把未知内容视作空列表。Windows 写 pending/fsync/MoveFileEx，失败不发布授权。
+5. Android 10+ 无焦点不读取系统剪贴板，返回 LinkOS 或系统分享实现手机→电脑。悬浮服务不赋予读取权限；不抢焦点、不接入默认输入法/特权绕过。系统剪贴板自身留存由操作系统管理。
+6. RECEIVE_SMS 仅请求新短信接收，无 READ_SMS、无默认短信应用替换、无 NotificationListener。Receiver 需要 BROADCAST_SMS 发送方权限，拒绝非系统 action/多来源异常；受保护的 SMS_RECEIVED 送达事件定义新短信，不用运营商/SMSC 的发送时间判断本地接收时间。#64 模拟器发送时间未来约1小时曾导致错误拦截；不得恢复该过滤。OtpExtractor 只接受验证码语义附近唯一4–8位数字（保留前导0）；歧义/普通短信不覆盖。只有共享就绪且短信开关开启才读取并写入码值；是否已失效由验证码签发方判断。
+7. Android OTP ClipData 标记敏感；远端写入 Windows 时声明不进入 OS history/cloud（平台支持情况需真机验证）。不打印短信正文/码值/QR，不离线队列、不重连补发。
+8. Android 36.1 的 RECEIVE_SENSITIVE_NOTIFICATIONS 属于 signature/preinstalled/knownSigner/role 权限，普通 LinkOS 无法靠普通权限弹窗获得；若系统拦截 OTP，自动接收不可保证，手动分享仍可用。RECEIVE_SMS 是 hard-restricted，安装器与 OEM 影响实际授予；不要求特权修复。
+9. 两端支持 clipboard-v1 后才开启。关闭的客户端不主动发送新契约，支持旧客户端原聊天/文件；开启与旧版通信会提示会话协议错误。
+
+## 更新顺序
+
+先修改契约与两端共享向量，再改协议/Controller/Hub；原生接口单独更新；最后接组合/生命周期和只读 UI。撤权/断连先关闭业务、清理pending/摘要，过期或旧回调不能写入新会话。对应维护 RUNBOOK、HANDOFF、计划与真机清单；相关源改变重开待测版本。
+
+## 验证入口
+
+- 按同仓库 FIFO 执行 scripts/dev.ps1 windows-check、android-check、android-test-build、windows-build；输出只在当前设计 worktree。
+- 专用 headless LinkOS_API36_B / emulator-5582 上 ClipboardDeviceTest 覆盖原生 ClipData、敏感标记、防回传与设置可访问；这属于适配/组件测试，不声称独立注入的 socket 是真实配对设备。无窗口启动，避免模拟器 Qt 宿主剪贴板桥影响证据。
+- scripts/clipboard-device-test.mjs --ticket N --owner OWNER --lane b --python-libs PATH：Node22+ 和 Pillow/zxing-cpp；只启动该 worktree 的显式 test-instance lane-b，通过实际 EXE QR/真实应用身份配对。先在协议共享关闭时写宿主预检文本，确认模拟器剪贴板独立，再验证 Win32/Android 双向剪贴板、新系统短信广播、关闭 OTP/共享，并保存原生宽窄 UI。脚本需全局票且 AVD 已就绪，CDP端口9237为空；测试后关闭其 EXE/reverse、删临时QR/设备报告；调用方关闭自己启动的 B，不关闭借用的 A。真实 Bluetooth/OEM/36.1 敏感短信、后台/锁屏/物理粘贴仍属第二阶段。
+- 实际应用 avoid-ai-design、ios-hig-design 与 transitions-dev 到现有设置层级/触控尺寸/可访问折叠和 reduced motion；activitykit 适用状态原则落实为只读轻量状态、不含验证码、10秒 ACK 过期提示、关闭/断连终态更新。保留 Compose/Tauri，不使用 Apple 原生 API。
+- 分析最终 diff：core/协议不导入 app/UI；NativeClipboard 不依赖业务；UI不含正文状态；Pairing只通过可选 SessionExtension，保留聊天/文件注册顺序与鉴权。
