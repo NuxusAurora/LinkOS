@@ -2,6 +2,8 @@
 
 ## 版本与范围
 
+实现提交 `f882e56c04881256959d3764672b8e05dac4646c`；后续清单文档提交不改变被测运行内容。第二阶段独立登记RD-033（共享）与RD-034（新短信码）。
+
 - 用户授权连接后双向共享文本、新收到短信验证码自动复制；计划 [Shared_Clipboard](../plans/Shared_Clipboard.md)。基线 main `ad5f8fb7746c7009f16692dd8ebb5daadf5c4df5`，分支 `codex/shared-clipboard`。
 - 工作区 `C:/Users/jacky/.codex/worktrees/shared-clipboard/New project 7`。所有本轮源码、APK、EXE、证据在此设计工作区；Rust target 独立迁到 `D:/LinkOS-Builds/shared-clipboard/target`，原 target 为 junction，解决 C 盘空间不足。没有操作真手机，没有推送。
 - 最终被测源码摘要 `ab4bc41adb0340372aebed484e32ca49f0e2ca3956447bc884d9156fec3114da`：`artifacts/shared-clipboard/source-ticket70.json` 保存运行/测试文件逐个 SHA-256，汇总为其 files 对象的紧凑 JSON SHA-256。提交前核对逐个文件未变；后续纯文档补记不改变运行内容。实现提交在唯一真机清单登记。
