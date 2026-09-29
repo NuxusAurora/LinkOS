@@ -6,6 +6,7 @@
 - 未连接带渐淡尾短线3600ms一圈、连接中950ms；成功保留轨迹跑完一圈闭合，150ms后1800ms淡出。Windows在业务/UI初始化前获取同登录会话命名内核锁，重复启动退出，进程退出自动释放；Android沿用singleTask。重复Windows启动不主动唤起隐藏主窗，托盘可打开。
 - 第一阶段 #20：串行Android检查/测试APK构建通过，API36模拟器13项仪器通过；四边/文字/紧凑四动作/旋转/真实IME/草稿/双击/singleTask/文件取消/隐藏通知恢复已实际核对。未变更Windows源码复用#17的前端2/Rust19回归及#18的正式EXE重复启动/关闭主窗存活/结束后再启证据。源码/产物摘要、失败调查、清理及实际技能落实见 [验收记录](docs/verification/Island_Perimeter_2026-09-28.md)。
 - #20清理并passed释放，设置恢复，专用草稿/临时文件/测试app/Gradle/Kotlin/EXE已结束，reverse/crash为空。维护指南覆盖四边、边线、手势、动作、单实例，RUNBOOK/计划同步。真实连接、权限/OEM/显示输入矩阵等继续在唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 登记：实现1550ade已提交，RD-006/007/008/009/014/024按新版本重开，新增RD-025动作与RD-026单实例；旧长边真机证据不算本版通过。
+- 已核对main仍为基线9df91cf2、干净且无本checkout应用/测试占用，设计分支包含最新main；本地 `git merge --ff-only codex/island-perimeter-lock` 将main快进到候选7f8bfaf（实现1550ade+真机登记7f8bfaf），两端指针一致、工作区干净。随后仅补本条合入记录，业务源码/产物未变，不推送。其他任务在独立worktree测试，未操作其模拟器/进程/源码。
 
 ## 当前 · 官方 Android 虚拟机已就绪（2026-09-28）
 

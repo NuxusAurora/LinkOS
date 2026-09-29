@@ -24,6 +24,7 @@
 
 ## 清理、解耦与限制
 
+- 实现 `1550ade`、真机清单登记 `7f8bfaf`；清理后核对最新main为基线且干净、包含祖先关系，以 `git merge --ff-only codex/island-perimeter-lock` 合入至 `7f8bfaf`，main/设计分支指针一致。随后仅补合入记录，无业务源码变化，不推送。
 - #17 为视觉精简而 interrupted；#18 因实际四字状态截断 failed，清理释放后修正像素向上取整与实际字形回归。#20 排队时曾误启动本地构建，立即终止本轮进程树、无 ADB 操作；该输出弃用，资格取得后重新串行构建验收。资格错误不算测试通过证据。
 - #20：恢复原 rotation（auto=1/user=0）与硬键盘 IME（0）；专用草稿/设备临时 XML/边框图清理、应用 force-stop，本轮 Gradle/Kotlin/EXE 测试进程结束；reverse/crash buffer 空，原 AVD 保留运行。清理后 #20 passed 并释放。
 - 实际应用 widgetkit 的紧凑摘要/正文分工、自适应尺寸与44dp动作；activitykit 的单一状态轨迹、连续切换、闭合后淡出及取消；ios-hig-design/avoid-ai-design 的小字号、收紧空白、既有纯黑/白/蓝层级。全部落实到 Android View/既有 Compose，不添加 Apple API。
