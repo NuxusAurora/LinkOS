@@ -12,11 +12,11 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 本轮新增双通道操作与待联测矩阵见下文“Wi-Fi 与蓝牙独立开关及自动选路”；旧单通道真机记录保留为历史证据。
 
-2026-09-28 用户指定：没有已连接、可用于本轮验收的手机时，默认暂缓测试，提出测试需求，待用户后续集中联测。此策略适用于本文各 Sprint 与功能维护指导的验证步骤；用户明确要求单独执行的测试按该次要求处理。
+2026-09-28 用户追加指定：配置官方 Android 模拟器，之后默认用模拟器测试。此授权更新此前“无手机暂缓全部测试”的规则；默认执行本轮相关主机自动测试及 AVD 可覆盖的仪器/UI/网络测试，真实硬件项目保留集中真机联测。
 
-1. 无手机时继续开发和必要的文档/静态检查或编译构建；`windows-check`、`android-check` 包含自动测试，默认暂缓，不能当作单纯构建命令使用。设备脚本、安装、双端联调和手机视觉检查也暂缓。不反复等待/轮询设备，不自动重启 ADB 或修复驱动。文档静态检查不属于运行应用测试。
+1. 优先使用下文专用 AVD；主机自动测试不依赖手机。`windows-check`、`android-check` 包含测试，执行前仍须取号。没有可用 AVD/手机时只暂缓设备项目；真实 BLE/RFCOMM、物理 USB、厂商后台、真实相机扫码和射频性能始终保留真机验收。不要重启共享 ADB 或为无手机反复轮询/修复驱动；文档静态检查不属于应用测试。
 2. 每轮交付在回复和 `HANDOFF.md` 中提出本轮测试需求，标记“待用户后续联测”。已有未完成项保留，重复项合并；本轮未测试的实现与历史通过的设备结果分开记录。
-3. 用户后续连接手机并开始联测后，先确认当前源码/构建和手机可用状态，再按下节“测试申请与排队”取得资格，运行累计清单中的相关自动测试、设备脚本与手动验收。排队期间不改代码；结束/失败后清理并释放。仅运行本轮相关检查，逐项记录通过、失败或仍未测试，并写入对应 `docs/verification/` 证据文件及 `HANDOFF.md`。本文后续所有测试命令均在取得资格后运行。
+3. 模拟器和后续真机联测都先确认当前源码/产物、设备类型和可用状态，再按下节“测试申请与排队”取得资格。排队期间不改代码；结束/失败后清理并释放。只运行本轮相关检查，逐项记录通过、失败或未测，明确模拟器/真机环境，写入 `docs/verification/` 和 HANDOFF。所有 ADB 命令明确指定本轮目标，不把模拟器结果归为真机通过；必要的真实硬件验收未完成时不放宽 main 合入门槛。本文后续所有测试命令均在取得资格后运行。
 
 测试需求使用以下格式，内容按实际改动填写，不把未实现功能写成可测：
 
@@ -61,7 +61,7 @@ main 在最后一步前再次前进导致无法快进时，保留其内容，回
 
 ## 测试申请与排队
 
-项目默认技能：`.agents/skills/linkos-test-queue/SKILL.md`；执行入口：该目录的 `scripts/reserve.py`，需要 Python 3 与 Git（本机 `python` 可用）。自动测试、设备脚本、手动功能/视觉验收、双端联调及队列自身回归均先申请；纯静态检查/编译遵循技能的共享资源边界。此流程不覆盖无手机时默认暂缓测试的条件，也不额外要求用户批准已有授权。
+项目默认技能：`.agents/skills/linkos-test-queue/SKILL.md`；执行入口：该目录的 `scripts/reserve.py`，需要 Python 3 与 Git（本机 `python` 可用）。自动测试、模拟器/真机设备操作、手动功能/视觉验收、双端联调及队列自身回归均先申请；纯静态检查/编译遵循技能的共享资源边界。测试范围按上文模拟器优先与真实硬件待测策略决定，无需额外要求用户批准已有授权。
 
 从被测设计 worktree 的仓库根目录执行；`chat-id` 换成聊天 ID 或一次生成后沿用的 UUID，票号换成申请实际返回值。从其他目录调用时，在 action 前加 `--project "被测 worktree 绝对路径"`，确保票据记录真实工作区及候选 HEAD：
 
@@ -155,6 +155,44 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 an
 - Android lint：`android/app/build/reports/lint-results-debug.html`
 
 Gradle Wrapper 源码来自 Gradle v8.13.0 官方仓库；发行包 SHA-256 已固定在 properties，Wrapper JAR SHA-256 应为 `81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f`。
+
+## Android 官方模拟器
+
+本机配置目标：Android Emulator 稳定版 37.1.11；官方 Android 16 / API 36 AOSP x86_64 镜像 revision 2（无需 Google 商店），AVD `LinkOS_API36`，专用端口 5580 / 序列号 `emulator-5580`。使用 4 GiB RAM、4 核、1080×2400、420 dpi、4 GiB 数据分区及自动 GPU；加速以本机 `-accel-check` 实际结果为准。SDK 默认在 `%LOCALAPPDATA%/Android/Sdk`，AVD 在 `%USERPROFILE%/.android/avd`。桌面快捷方式“LinkOS 安卓虚拟机”用于日常手动启动；代理自动启动与测试必须先取号。环境与首次检查结果见 `docs/verification/Emulator_2026-09-28.md`。
+
+```powershell
+# 只读环境诊断。
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -accel-check
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -list-avds
+# 取得 FIFO 资格后启动；也可用桌面快捷方式。禁止同一个 AVD 重复启动。
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd LinkOS_API36 -port 5580 -gpu auto -no-boot-anim -no-snapshot-load
+```
+
+启动命令占用当前终端；另一终端在同一活动票中操作。以 `get-state` 返回 `device` 且 `sys.boot_completed` 为 `1` 判定启动完成；按启动日志限时检查，不无限轮询。设备无响应时查看本次日志，不能直接重启共享 ADB。以下 APK 路径相对被测 worktree，先构建并保存 SHA-256，不能复用来源不明的共享 APK：
+
+```powershell
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 get-state
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 shell getprop sys.boot_completed
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 shell am start -W -n dev.linkos.app/.MainActivity
+# 无外部主机依赖的证书适配、选路错误分类、Room 迁移回归，共 6 项。
+rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.pairing.PinnedTrustDeviceTest,dev.linkos.app.pairing.TransportFailureDeviceTest,dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+新 AVD 首次进入 App 需按实际场景授予附近设备、通知和“显示在其他应用上层”权限。UI 冒烟核对启动无崩溃、权限失败可恢复、后台胶囊显示/展开/收起/拖动，并保存实际截图；仪器结果需出现 `OK (6 tests)`，同时检查 `INSTRUMENTATION_FAILED`、失败数与崩溃日志，不能只看 ADB 进程退出码。
+
+模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。现有 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 没有目标参数，在模拟器和手机并存时不要直接运行；改用显式 `adb -s` 的同等步骤，或后续在独立任务中增加目标支持。
+
+| 场景 | 默认测试环境 / 通过标准 | 剩余要求 |
+| --- | --- | --- |
+| 安装、启动、权限、UI/悬浮窗、不同尺寸与系统版本 | 官方 AVD；无崩溃、可恢复权限状态、实际可见交互正确 | 厂商皮肤、后台保活与真实触控仍需补测 |
+| Keystore/Room/系统 TLS 适配与主机自动测试 | 本轮产物对应的 AVD 仪器结果或主机报告通过 | 不扩展为真实射频互通 |
+| 聊天/文件/TLS 认证 | AVD 与真实电脑可达网络，消息内容与文件哈希一致、错误身份被拒绝 | 实际 Wi-Fi 切换/断网矩阵单独登记 |
+| BLE 发现、RFCOMM、USB、厂商后台、真实相机扫码 | 可用真机与相关电脑硬件，按已有累计清单 | 待用户后续联测；模拟器不代替 |
+
+来源：[官方命令行工具](https://developer.android.com/tools/sdkmanager)、[AVD 管理](https://developer.android.com/tools/avdmanager)、[硬件加速](https://developer.android.com/studio/run/emulator-acceleration)、[模拟器网络](https://developer.android.com/studio/run/emulator-networking)。官方仓库 XML 与下载 ZIP 的公布校验核对后安装；已有 SDK/手机驱动不覆盖，下载、AVD、APK 与截图保持本地，不入 Git。
 
 ## ADB 连接诊断
 

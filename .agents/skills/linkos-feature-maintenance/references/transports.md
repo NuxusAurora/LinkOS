@@ -32,7 +32,7 @@
 本轮已读 ios-hig-design、avoid-ai-design、widgetkit/SKILL.md 与 widgetkit-advanced.md、activitykit/SKILL.md 与 activitykit-patterns.md、transitions-dev/SKILL.md 与 27-toggle.md。落实到现有 Compose/Tauri：紧凑设备卡片/聊天提示突出实际通道，详细地址放次级；48dp/44px 操作区、开关语义标签、换行和焦点；展示准备/连接/终止状态，状态读取失败清除 QR 并标记未知，视图不发网络探测。采用原生开关，不添加自定义动效。尚未实际预览，布局、读屏与视觉待联测，不声称视觉评分或 Apple API 验收。
 
 1. 修改 QR 同步两端解析/向量；修改保存格式同步 schema/迁移/设备回归。对照计划复查所有权、取消/拒绝路径和 UI 单向依赖。
-2. 无可用手机只静态/编译：windows-compile、android-build、android-test-build。共享产物被验收时排队，或使用不覆盖其产物的隔离纯编译。
+2. 按 AGENTS 最新授权，主机自动测试与官方 AVD 可覆盖的 Room/系统 TLS/Wi-Fi 网络项目默认继续执行并取号；无可用设备时暂缓设备测试，真实蓝牙双 listener/选路回退/断网与手机硬件矩阵保留真机联测。纯编译可用 windows-compile、android-build、android-test-build；共享产物被验收时排队，或使用不覆盖其产物的隔离纯编译。
 3. 有可用手机后申请 FIFO，运行 windows-check/android-check。新增回归覆盖 QR、四种开关、优先/回退、认证失败、auth 后不复用 token、断开换路、取消和 listener 单停。Rust dual_routes_share_trust_replace_stale_session_and_stop_independently 用 TLS/TCP/有界字节流验证组合，不证明实际 RFCOMM/系统配对。
 4. 安装 androidTest，执行 adb shell am instrument -w -e class dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner，要求 OK (1 test)。临时 v1 DB→Room 2/双地址保存重启，不访问正式信任。现有系统栈回归仍保留。
    TransportFailureDeviceTest 同一 runner/class 参数入口，要求 OK (3 tests)，检查网络、嵌套证书和协议/UTF-8 分类，不执行真实连接。

@@ -2,7 +2,7 @@
 
 以下源码路径相对项目根目录。本文件记录更新约束；具体参数以协议及当前源码为准，构建命令及输出以 `RUNBOOK.md` 为准。
 
-以下各节的测试与真机验收步骤均服从 `AGENTS.md` 的“默认测试策略”和 `RUNBOOK.md` 的“默认测试策略与后续联测”：无可用手机连接时默认暂缓，先提出具体测试需求并写入 HANDOFF，待用户后续联测；静态检查/构建与测试结果分别记录。用户明确要求的单项测试按该次要求处理。实际执行任何测试前，按 [测试队列技能](../../linkos-test-queue/SKILL.md) 申请并取得资格，排队期间不改代码；测试结束/失败后清理并释放。
+以下各节的测试与真机验收步骤均服从 `AGENTS.md` 的“默认测试策略”和 `RUNBOOK.md` 的“默认测试策略与后续联测”：2026-09-28 用户授权后默认先执行主机自动测试及官方模拟器可覆盖的设备/UI/网络测试；真实蓝牙、USB、厂商后台等项目保留具体需求写入 HANDOFF，待用户后续联测。静态检查、构建、模拟器与真机结果分别记录。实际执行任何测试前，按 [测试队列技能](../../linkos-test-queue/SKILL.md) 申请并取得资格，排队期间不改代码；测试结束/失败后清理并释放。
 
 ## 发现
 
@@ -38,6 +38,8 @@
 执行呈现测试、TypeScript/Vite 或 Android 构建/lint；外观改变在实际 Tauri / Compose 中目视检查并记录。静态和编译检查不证明视觉质量。
 
 ## 开发工具
+
+Android 官方模拟器配置与启动/安装/仪器测试入口见 `RUNBOOK.md` 的“Android 官方模拟器”。本机专用 AVD 使用 `LinkOS_API36` / `emulator-5580`，与真实手机并存时必须显式 `adb -s`；现有 Sprint 设备桥脚本没有序列号参数，不能在多设备环境直接运行。维护时核对稳定版模拟器、镜像来源/校验、加速可用性、AVD 配置及实际产物 SHA-256；本地 SDK、AVD、下载与截图不提交。模拟器是运行真实应用的测试环境，不向业务状态注入在线设备或信任；系统仿真蓝牙结果不得扩展为电脑真实射频互通。后续增加镜像/设备测试时同步本节、技能索引、RUNBOOK 和 HANDOFF，保留 FIFO 与真机待测边界。
 
 入口：`scripts/dev.ps1`、`scripts/repair-adb-interface.ps1`、`scripts/generate-pairing-vectors.mjs`、`scripts/sprint2-device-test.ps1`、`scripts/sprint3-device-test.ps1`、`scripts/make-transfer-fixture.mjs`、`scripts/sample-transfer-memory.ps1`、`windows/vite.config.ts`、两端构建配置/锁文件、`windows/app-icon.svg` 和 `windows/src-tauri/icons/`。设备桥的独立身份、临时 QR、清理和结果判定见 [绑定专项指导](pairing.md) 与 [文件指导](files.md)。
 
