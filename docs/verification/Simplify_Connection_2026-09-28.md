@@ -1,5 +1,11 @@
 # 自动连接与界面精简验证
 
+## 最终合入（2026-09-29）
+
+第一阶段#44后main新增纯规则提交956ab10。保留双方文档合并为d77cdf6，核对android/windows/protocol/scripts相对已测4b02767无差异，静态检查通过，复用#44与Windows#33。此前一次ff因其他任务正在编辑main文档被Git拒绝，未覆盖其工作。
+
+单独取得FIFO #46（active/ready=true），固定候选`d77cdf63e4bb92e49d12792fc8cf20d243934c47`，重查main干净、无EXE、包含最新main后执行`git merge --ff-only d77cdf63e4bb92e49d12792fc8cf20d243934c47`。main从`956ab1027c7a259a52d7d91c57422803946af713`快进到该候选；HEAD一致且工作区干净，Git操作结束并passed释放。#49只维护本记录与HANDOFF，业务源码不变，无新增运行/真机通过声明，未推送。设计worktree及忽略的产物证据保留。
+
 ## 候选与范围
 
 - 工作树 `C:/Users/jacky/.codex/worktrees/simplify-connection/New project 7`，分支codex/simplify-connection；基线main dd98a9503cfc42ffe5c4e016d6629793347ca6a3。

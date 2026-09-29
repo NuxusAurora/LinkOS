@@ -11,3 +11,5 @@
 更新：先核对配置→锁→全部窗口→会话/收件调用链，检查实际 APK/EXE 路径；保持业务模块不读取测试队列。变更启动/清理需验证错误参数、同 ID、不同 ID、退出重启、失效清单、启动失败和映射清理。更改端口同时检查 Kotlin、QR 和两个 bridge 脚本；它们现在要求 Serial，使用独立输出和实际监听端口。
 
 回归：Windows RuntimeConfig/目录锁/两实例真实 TLS 状态隔离；queue check_queue.py 临时仓库并发/迁移/FIFO；实际两台 AVD + EXE 用 ParallelInstanceDeviceTest，每端 1 MiB 双向/文本/错误 pin，QR 来源于真实界面。任何 UI/剪贴板操作占 desktop-ui；真实蓝牙仍普通实例独占。验证结果以本轮 verification 为准，不以编译成功替代并发验收。
+
+集成自动连接main后：main.rs仅普通实例restore_channels，测试实例继续固定loopback策略；连接设置也留在实例state并检查重解析点。BLE广播运行入口已由main删除，不恢复旧Advertiser；RFCOMM测试拒绝仍由SessionService后端执行。最终复验#50及RD-031，见验证文档。

@@ -563,3 +563,5 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 源码：`android/app/src/main/java/dev/linkos/app/ui/TransferComponents.kt`、`ui/IslandSurface.kt`、`chat/ConnectionIslandDrawable.kt`；MainActivity组合真实快照。路径/边界/更新步骤见 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，计划 `docs/plans/InApp_Island_Ring.md`。
 
 按FIFO运行android-check与android-test-build后，显式 `adb -s emulator-5580` 安装所属worktree两APK；先 `shell am start -W -n dev.linkos.app/.MainActivity --ez chat true` 确认页面就绪，再运行 `shell am instrument -w -r -e class dev.linkos.app.ui.InAppIslandDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest,dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。实际前台/点击与渲染仪器范围见测试源码；另核对关闭后台/撤回悬浮权限仍可见、浅深色/横竖屏/键盘、传输详情/取消和终态清理。#34的core36/17项仪器及已预览范围、冷启读树/IME与横屏低高度限制见 `docs/verification/InApp_Island_Ring_2026-09-28.md`；真实在线/文件/OEM在唯一Real_Device_Pending的RD-029集中验收。
+
+多实例与自动连接集成（19dc923）：普通启动恢复已保存通道，测试启动忽略通道自动恢复并仅启用loopback；测试RFCOMM后端拒绝。BLE扫描/广播运行入口已随主线移除。最新产物/验收见多实例验证文档#50，真机待测编号RD-031。

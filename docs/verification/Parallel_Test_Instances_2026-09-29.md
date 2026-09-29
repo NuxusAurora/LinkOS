@@ -64,3 +64,17 @@ Windows、scripts、protocol、android/core与b226576运行源码无差异，复
 
 
 合入期间main新增956ab10纯文档排队规则，已保留双方文档并同步。运行源码与9fdb6bf完全一致，复用#42及#40/#41，不重复业务测试；最终main操作另领固定候选合入票。首次快进因主线文档未提交被Git拒绝，无文件覆盖。
+
+    
+## 自动连接主线集成 · 最终#50
+
+#48等待期间main先合入自动连接d77cdf6，已撤回该票再同步。解决main.rs/session.rs实际语义冲突：保留main连接设置恢复，但仅普通模式调用restore_channels；测试模式仍主动启动loopback动态端口，不恢复蓝牙；保留已删除的广播入口为删除状态。connection-settings.json加入测试路径重解析检查。集成实现19dc923。main926217d仅追加文档，随后同步不改变运行源码。
+
+#50：Windows前端2/Rust23通过（手动host2 ignored）、release成功；Android核心44通过，APK/测试APK成功，lint0错误21警告2提示。API36 emulator-5580仪器17项通过；两个新EXE lane-a/b PID29400/3552并存、不同身份/端口、两者物理蓝牙请求均被拒绝、A退出后B可连接。A与模拟器真实二维码配对、错误pin、双向聊天/1MiB逐字节通过；另Sprint2真实Keystore/Room/TLS/恢复/撤销1项通过。主窗连接页和聊天发送实际截图已预览。此前双AVD和100MiB作为历史证据保留，本次未重跑两AVD完整矩阵。
+
+原始证据artifacts/parallel-verification/merge50-*；临时二维码/设备报告、两EXE/reverse/桥接host/本轮app/Gradle/Kotlin清理，借用A保留，#50 passed释放。
+- EXE SHA256：35f673217ff7bea818c0c358609c7ecc527ee411df6b8ea306af5100ae578eda
+- APK：42d59a92bb3bfcaeec6b83b858f97ce697a64212ec8844df70b6775ebb2a29e3
+- 测试APK：6c5f19a2ed9feb33d7811c12696af82544ba7a78cdd669f78fdbdd12fb79cbc4
+
+多实例原RD-030再调整为RD-031，保留main RD-030自动连接与RD-029蓝圈。上述历史编号按本段最终映射理解。最终真机项按19dc923更新，全部待用户集中验收；共享队列仍v1。
