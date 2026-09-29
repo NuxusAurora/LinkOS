@@ -500,3 +500,11 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
 
 入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。
+
+## 电脑端内容精简
+
+入口：`windows/src/main.ts/pairing.ts/chat.ts/transfer.ts`；样式`style.css/modules.css`。聊天保留输入/附件与“文件与接收设置”；连接页保留通道、绑定手机、已绑定手机和“附近可见”。口号、开发标签与英文编号已删除，必要状态/错误/限制仍显示。
+
+在设计worktree先按FIFO取号，再在windows目录运行 `rtk proxy npm.cmd test`、`rtk proxy npm.cmd run build`；预览用 `rtk proxy node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 1486 --strictPort`。检查两导航/草稿保留/折叠及520px窄宽，结束关闭预览进程/标签并释放。静态产物在windows/dist；正式EXE仍需scripts/dev.ps1 windows-build，独立构建输出，先确认旧实例/队列占用。本轮没有构建新EXE或替换主线运行程序。
+
+证据 `docs/verification/Desktop_Simplify_2026-09-28.md`；原生界面、共享浮窗、在线功能按RD-029验收。前端/浏览器成功不代表原生或真机通过。

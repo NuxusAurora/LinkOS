@@ -1,0 +1,28 @@
+# 电脑端内容精简 · 2026-09-28
+
+## 版本与范围
+
+- 基线 main `3e07561583fc3b6a409404dab177ff78946ea743`，实现 `0d2f8630c726a60dc684247c3e7d7f38de6f9ca4`；分支 `codex/desktop-simplify`，工作区 `C:/Users/jacky/.codex/worktrees/desktop-simplify/New project 7`。
+- 删除侧栏口号、顶部英文标签、Sprint标记、页脚宣传句及发现/连接编号。压缩聊天空态、附件按钮、连接和收件提示，保留权限/错误、二维码时效、断线重发、名称字节上限和最近文件检索范围。
+- 删除空壳样式，导航改为有间距的纵向列表；聊天区使用移除顶部/页脚后释放的高度。
+- 六个被改源码按路径和逐文件SHA256合成摘要 `05c264cb948a804d561131a0a1a8173ac9875c20b74dac91e4fbf3e068a3ff17`。测试期间没有修改运行源码，提交内容与预览一致。
+
+## 检查与证据
+
+- FIFO #35，owner `desktop-simplify-20260928`；完成后 passed 释放，仅代表登记的前端回归和浏览器预览范围。
+- `rtk proxy npm.cmd test`：2 passed / 0 failed。`rtk proxy npm.cmd run build`：TypeScript与Vite成功，输出本工作区 `windows/dist`。`git diff --check`通过。
+- 内置 Chromium 浏览器，Vite `127.0.0.1:1486`，默认1280×720；实际查看聊天、连接截图，导航/按钮可见，口号及装饰标签已删除。
+- 通过真实页面操作检查聊天→连接设备→聊天，草稿“简洁版草稿 123”保留；文件与接收设置、附近可见展开/收起，aria-expanded同步。没有注入模拟设备。
+- 520×800响应式视口：聊天及展开连接页 document scrollWidth/clientWidth 均505/505，无横向溢出。窄宽截图被浏览器捕获缩放，不能作为精细字体/DPI视觉验收；原生显示另测。
+- 浏览器error日志为空；截图在忽略目录 `artifacts/desktop-simplify/chat.png`、`connection.png`、`narrow-chat.png`。预览标签关闭，viewport恢复，Vite退出，1486无监听。
+- 本轮未修改Android或Rust，没有运行Android模拟器、Rust回归或构建/启动新EXE；本机主线已有客户端PID25172运行，保留原进程。浏览器不是Windows虚拟机或原生WebView2，不以此宣称原生/真机通过。
+
+## 设计与边界复查
+
+- 读取avoid-ai-design及catalog/aesthetic references，使用克制的中性色、单一蓝色操作强调、系统字体、左对齐层级；本轮按用户明确简洁方向做局部删除，未换字体或引入依赖。
+- ios-hig-design应用于标题层级、可访问名称及操作触区；widgetkit及advanced参考应用于设备区/共享聊天浮窗的精简信息；activitykit及patterns参考用于保留真实连接状态、读取失败状态和二维码倒计时。未引入Apple API。
+- 结构复查通过：main只组合页面，chat/pairing/transfer仍消费既有快照与命令；DOM ID、事件、轮询/清理、认证和存储不变。配对detail只去掉重复endpoint拼接，各通道地址仍原位可见。无新增共享状态或反向依赖。
+
+## 交付边界
+
+前端回归与浏览器预览完成；原生Windows界面/悬浮展开、真实二维码和在线状态、附件选择/收发、DPI/读屏仍未测，见唯一清单RD-029。主线checkout有原客户端运行依赖，保留独立分支，不合入main、不推送，不替换正在运行的EXE。
