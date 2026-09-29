@@ -1,5 +1,12 @@
 # Handoff
 
+## 当前 · 应用内灵动岛蓝圈（2026-09-28）
+
+- 实现 `7d9359c`，独立 `codex/island-in-app-ring`，基线main `dd98a95`。LinkOS内顶部连接/传输胶囊复用蓝色渐淡拖尾，不依赖悬浮权限或后台开关；等待/连接中/成功闭合淡出与终态清除，原传输详情/取消保留。UI只读状态，协议/信任/连接核心未改。
+- 第一阶段FIFO #34通过：官方API36 AVD/core36/lint0/两APK构建安装，显式Activity就绪后17项仪器全部通过，前后台蓝圈恢复及同源浅深色/横竖屏/关闭后台无悬浮权限实际预览完成。首次冷启读树时序、IME按键未完整呈现及横屏低高度正文裁切限制见 [验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)，不声明真实连接/文件成功。
+- #34清理并passed释放，立即提交实现；保留双方历史同步最新main纯设计文档 `3e07561`，合并提交 `50f1480`，运行源码集合与已测一致。widgetkit紧凑/展开与activitykit连续转态原则实际落实，功能指导/RUNBOOK同步。
+- 第二阶段使用唯一清单 [RD-029](docs/verification/Real_Device_Pending.md)：待用户集中真机测试。main当前3e07561虽干净，但该checkout客户端PID25172正在运行（非本轮启动）；依AGENTS暂留已验证设计分支，待运行占用释放后重查最新main再快进。设计worktree保留忽略产物/截图，不推送；条件与证据见验证记录。
+
 ## 当前 · 测试多实例设计（2026-09-28，未实施）
 
 - 已完成 [测试多实例与资源并发设计](docs/plans/Parallel_Test_Instances.md)：测试 ID 隔离 EXE 锁、身份/信任/收件/WebView 数据，动态监听端口，两台 AVD 与按资源 FIFO；正常启动保留单实例。
