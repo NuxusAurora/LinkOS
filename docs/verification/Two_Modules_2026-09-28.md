@@ -38,9 +38,21 @@
 
 真实 BLE/RFCOMM、相机扫码、消息/文件送达与哈希、文件选择器/收件打开、权限与厂商后台组合、大字体/读屏/更多 IME 未在本轮真机验证。空态预览和构建不证明这些功能通过。第一阶段完成并提交后，在唯一 [真机待测清单](Real_Device_Pending.md) 登记新版本与正常/异常步骤；不重复维护另一份待测矩阵。
 
-## 同步 main 的集成候选（尚未通过最终第一阶段）
+## 历史：#24 同步 main 的中断候选
 
 - 实现 `affa4cc`、真机登记 `f796b72` 已提交。随后 merge --no-commit --no-ff main `b0ea690aa2c90eaccd5d28d1b1b8ab5e8639de23`，保留两端历史及新的胶囊/单实例源码。HANDOFF内容冲突保留双方完整小节；自动合并的维护索引/聊天指导/RUNBOOK/唯一真机清单已逐项核对。输入时额外隐藏空态提示，避免横屏狭小消息区出现半行说明。
 - #24 被测合并工作树集合 SHA-256 `bc1a8ec5aa842ca1766920e42e775d723ff742d0c81e834b10c17752a2e2b2e7`，HEAD仍为 `f796b72`，尚未提交合并。WindowsCheck：前端2/Rust19 passed、2手工host ignored；tsc/Vite及release构建成功。AndroidCheck/core36及debug APK/lint成功。
 - Computer Use读取窗口时收到“Computer Use was stopped by the user with the physical Escape key.”，本轮立即停止后续界面控制；只收尾已有构建。最终测试APK、模拟器15项仪器与原生客户端冒烟未执行，不借用#23证明新合并树通过。
-- 已启动构建/测试全部exit0，未启动本轮原生EXE/预览或设备操作，AVD设置未改；#24以interrupted清理释放。后续保持此合并候选，重新取号构建测试APK、明确emulator-5580执行ModuleNavigation/IslandGeometry/IslandBorder与必要实际预览，通过才提交合并、更新RD-028版本并快进main。
+- 已启动构建/测试全部exit0，未启动本轮原生EXE/预览或设备操作，AVD设置未改；#24以interrupted清理释放。该轮不作为最终通过证据；后续 #27 的最新主线同步与复验见下节。
+
+## 最新 main 集成复验：#27 通过
+
+- main 已新增附件菜单到 `e7a8133b5424d0c8fa46cf516c409d98bf5d7e44`。保存完整旧合并树的补丁及自己的四个文件后，撤销尚未提交的 #24 合并，再 `merge --no-commit --no-ff main`。HANDOFF 保留双方记录；MainActivity 保留两模块默认聊天/SaveableStateHolder，并融合 pickImage/pickFile 的一次性 intent 消费，聊天 intent 使用新索引0。保留键盘输入时隐藏空态的细化。
+- 合并实现提交 `fe35c6ae2dec0793714a3257d3c3ac798f1a06ef`；被测源码集合 SHA-256 `2f0268169b145a9c06d9e38299145e8850a1e7179c03e203740221c7a68f085e`，测试前后完全一致。票据 HEAD `f796b72` 仅为取号时基线，实际待提交合并树的源码/补丁保存在本 worktree 的 `artifacts/two-modules/source.json`、`merge-e7-staged.patch`；源码与提交相同。
+- FIFO #27 第一阶段，目标仍为官方 API36/Android16 AOSP x86_64 `LinkOS_API36` / `emulator-5580`。AndroidCheck `:core:test :app:assembleDebug :app:lintDebug` 与 AndroidTestBuild 成功；core XML 36 tests、0 failures/errors，core源码未变、Gradle有效缓存复用；lint 0 errors / 22 warnings / 2 hints。两APK显式安装 Success；ModuleNavigationDeviceTest 2、IslandGeometryDeviceTest 11、IslandBorderDeviceTest 2，实际 `OK (15 tests)`，日志 `android-integration27.log`。
+- 实际浅色竖屏/横屏可见 AOSP LatinIME：聊天标题/设置与输入动作均可访问，输入时没有半行空态；旋转保留 `module27_draft`。证据 `android-ime-visible27.png`、`android-landscape-keyboard27.png`；初次键盘尚未绘制的 `android-ime27.png` 不作为可见IME证据。横屏消息区依然很小，其他字体/输入法留第二阶段。
+- 实际胶囊展开＋显示图片/文件，点击图片打开系统照片选择器，取消后回到统一聊天并保留草稿；从连接页发出真实文件 intent 打开 DocumentsUI，取消也回聊天并保留草稿。截图/XML `android-island-menu27`、`android-photo-picker27`、`android-photo-cancel27`、`android-file-picker27`、`android-file-cancel27`；这只验证入口和取消，没有选中文件或执行真实发送。
+- Windows全部源码/协议/core/scripts与 #24 被测摘要逐文件一致，因此复用前端2/Rust19 passed（2手工host ignored）及 release 构建，不重复运行未受影响回归。#27 在本 worktree 的 release EXE 实际查看两个导航、聊天统一输入/＋/收件折叠入口，点击连接设备显示绑定/双通道及附近广播入口；已查看原生截图，不开启真实通道。
+- #27 正常清理后 passed 释放：自己的EXE、Gradle、仪器及ADB客户端停止；测试草稿通过仅重启专用模拟器应用清空，临时 XML与12个边线测试夹具已提取到本worktree并从设备清理。按本轮实际基线恢复旋转0/0、硬键盘显示0、夜间no，后台true未改；自动接收未改，reverse为空；专用 AVD 正常保留、真实手机与其用户连接未操作。前序 #26 实际任务已中断且idle、安装/仪器/EXE未启动；核对无相关进程后仅按中断恢复规则关闭遗留活动票，保留其真机连接，不记真机通过。
+- 最终 APK SHA-256 `729f8cd27c9a5185325a6c26e1668c3931267944c4ac49e5b2b5b4568c4be388`；测试APK `a3a598cb26fe164e979fc91fcf68f74e2109547f3a4f26dfb3c38227216e4343`；Windows EXE `bd03e07ec6a18cb9b7ad11b859130f4a794f983cdbe8c3d05ead9629b6993edd`。产物路径为本 worktree 的 `android/app/build/outputs/apk/debug/app-debug.apk`、`apk/androidTest/debug/app-debug-androidTest.apk` 与 `windows/src-tauri/target/release/linkos.exe`；摘要原件 `products27.json`。
+- main 已独立为附件菜单登记 RD-027；本任务原未合入分支的同号条目调整为唯一 RD-028，保留两项内容。真实在线/硬件/权限/OEM/显示输入场景继续待用户集中真机测试；最终版本已登记唯一清单，不把 #27 扩展为真机通过。

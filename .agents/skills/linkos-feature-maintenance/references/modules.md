@@ -4,7 +4,7 @@
 
 ## 入口与边界
 
-- Android `MainActivity.kt`：默认 tab=0 聊天、tab=1 连接，SaveableStateHolder 按页面保存草稿/列表/地址编辑；通知和胶囊的 chat intent 仍进入 tab=0，pickFile 复用系统选择器。`ui/ChatScreen.kt` 统一消息和收到文件，＋选择图片/文件；设置对话框保留后台胶囊和全局可信自动接收。传输活跃时禁止再开附件。`ui/TransferComponents.kt` 仅保留 fileSize/DeviceGlyph/TransferIsland/ReceiveFileSheet。
+- Android `MainActivity.kt`：默认 tab=0 聊天、tab=1 连接，SaveableStateHolder 按页面保存草稿/列表/地址编辑；通知和胶囊的 chat intent 进入 tab=0。pickImage/pickFile 一次性消费后复用对应系统选择器，不能恢复旧聊天索引3或丢掉图片类型。`ui/ChatScreen.kt` 统一消息和收到文件，＋选择图片/文件；设置对话框保留后台胶囊和全局可信自动接收。传输活跃时禁止再开附件。`ui/TransferComponents.kt` 仅保留 fileSize/DeviceGlyph/TransferIsland/ReceiveFileSheet。
 - `ui/PairingScreen.kt` 的同一 LazyColumn 调用 `DiscoveryScreen.kt::discoveryItems`，绑定设备与附近设备分别使用稳定 key。后者不嵌套无限高度列表、不覆盖系统深色主题、不授予信任。
 - Windows `src/main.ts` 仅切换 conversation/connection，两个页面持续挂载，草稿和选择设备不会因导航销毁。`src/chat.ts` 是唯一主窗发送设备/＋附件入口，与浮窗共享既有 Hub；浮窗 compact 行为不变。主窗连接按钮跳转连接页。
 - `src/transfer.ts` 接收设置/目录/终态文件记录、全局 island/dialog 持续挂载，切换模块不隐藏接收确认。没有独立设备选择或选择发送按钮；未完成任务的取消仍来自全局进度。不能将全局 modal 放入隐藏模块。
@@ -18,4 +18,4 @@
 3. 按 FIFO 运行适用 windows-check/android-check，在所属 worktree 构建 APK/EXE；AVD `emulator-5580` 的 `ui.ModuleNavigationDeviceTest` 验证两入口/草稿/设置/chat intent，无模拟在线设备。人工预览文件/广播面板、窄宽、竖横屏、主题和 IME；无需在正式 UI 塞入假设备。
 4. 文件收件确认、目录更改、逐设备自动接收、消息/文件实际送达和真实 BLE/扫码/后台组合按唯一真机清单补测；空态和构建不证明数据链路通过。
 
-当前证据与未测范围见 `docs/verification/Two_Modules_2026-09-28.md`，交付时同步 HANDOFF/RUNBOOK 及唯一真机待测版本。
+最新集成实现 fe35c6a 已保留 main e7a8133 的胶囊附件菜单；第一阶段 #27 的15项仪器、竖横屏可见IME/草稿、照片与文件选择取消及Windows原生模块预览通过，Windows同源回归复用#24。输入时也隐藏空态提示，避免横屏消息区显示半行说明。完整证据与未测范围见 `docs/verification/Two_Modules_2026-09-28.md`，第二阶段唯一条目为 RD-028；交付时同步 HANDOFF/RUNBOOK 及真机待测版本。

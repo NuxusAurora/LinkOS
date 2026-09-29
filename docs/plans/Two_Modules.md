@@ -14,3 +14,5 @@
 适用 ios-hig-design/avoid-ai-design 的层级、语义颜色、系统字体、触区与焦点；widgetkit 的尺寸分工和卡片层级用于连接列表；activitykit 的全局实时状态与紧凑/展开分工用于保留的传输胶囊。Windows 面板按 transitions-dev accordion 使用语义时长、aria-expanded、inert 和减少动画，参考本机 Apple DESIGN.md 的既有蓝色体系。
 
 第一阶段：FIFO 下运行 windows-check/android-check、构建测试 APK，在官方 API36 AVD 核对两导航、设置/文件记录/附近入口、切页草稿及后台聊天 intent；实际预览竖横屏与手机深浅主题。两端协议与后台交互回归复用既有测试。真实 BLE/RFCOMM、扫码、文件送达、原生选择器与后台组合进入唯一真机待测清单；编译与导航检查不证明这些硬件场景通过。
+
+最终集成实现 fe35c6a 已包含 main e7a8133 的四边胶囊、单实例和附件菜单；统一聊天保持 pickImage/pickFile 的类型和取消行为。第一阶段 #27 通过，过程与摘要见模块验证，第二阶段登记为唯一 RD-028。
