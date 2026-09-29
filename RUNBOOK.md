@@ -181,7 +181,7 @@ rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-558
 rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.pairing.PinnedTrustDeviceTest,dev.linkos.app.pairing.TransportFailureDeviceTest,dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-新 AVD 首次进入 App 需按实际场景授予附近设备、通知和“显示在其他应用上层”权限。UI 冒烟核对启动无崩溃、权限失败可恢复、后台胶囊显示/展开/收起/拖动，并保存实际截图；仪器结果需出现 `OK (6 tests)`，同时检查 `INSTRUMENTATION_FAILED`、失败数与崩溃日志，不能只看 ADB 进程退出码。
+新 AVD 首次进入 App 需按实际场景授予附近设备、通知和“显示在其他应用上层”权限。UI 冒烟核对启动无崩溃、权限失败可恢复、后台胶囊显示/展开/收起/拖动，并保存实际截图；上述 6 项仪器结果需出现 `OK (6 tests)`，同时检查 `INSTRUMENTATION_FAILED`、失败数与崩溃日志，不能只看 ADB 进程退出码。最新主线的 `dev.linkos.app.dynamicisland.IslandGeometryDeviceTest` 另含 8 项长边/IME/窗口回归，在已授权悬浮权限的 AVD 可追加到 class 列表，组合运行要求 `OK (14 tests)`；几何与注册回归不代替实际界面预览。
 
 模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。现有 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 没有目标参数，在模拟器和手机并存时不要直接运行；改用显式 `adb -s` 的同等步骤，或后续在独立任务中增加目标支持。
 
