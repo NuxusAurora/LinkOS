@@ -56,3 +56,7 @@
 - #27 正常清理后 passed 释放：自己的EXE、Gradle、仪器及ADB客户端停止；测试草稿通过仅重启专用模拟器应用清空，临时 XML与12个边线测试夹具已提取到本worktree并从设备清理。按本轮实际基线恢复旋转0/0、硬键盘显示0、夜间no，后台true未改；自动接收未改，reverse为空；专用 AVD 正常保留、真实手机与其用户连接未操作。前序 #26 实际任务已中断且idle、安装/仪器/EXE未启动；核对无相关进程后仅按中断恢复规则关闭遗留活动票，保留其真机连接，不记真机通过。
 - 最终 APK SHA-256 `729f8cd27c9a5185325a6c26e1668c3931267944c4ac49e5b2b5b4568c4be388`；测试APK `a3a598cb26fe164e979fc91fcf68f74e2109547f3a4f26dfb3c38227216e4343`；Windows EXE `bd03e07ec6a18cb9b7ad11b859130f4a794f983cdbe8c3d05ead9629b6993edd`。产物路径为本 worktree 的 `android/app/build/outputs/apk/debug/app-debug.apk`、`apk/androidTest/debug/app-debug-androidTest.apk` 与 `windows/src-tauri/target/release/linkos.exe`；摘要原件 `products27.json`。
 - main 已独立为附件菜单登记 RD-027；本任务原未合入分支的同号条目调整为唯一 RD-028，保留两项内容。真实在线/硬件/权限/OEM/显示输入场景继续待用户集中真机测试；最终版本已登记唯一清单，不把 #27 扩展为真机通过。
+
+## 本地 main 合入记录
+
+#27释放后立即提交集成实现fe35c6a，再提交最终真机版本/证据6c68db243751955dada86d0963ad0e6d32d482be。核对main仍为e7a8133、checkout干净、队列为空、没有本checkout应用或测试进程，候选包含main；在原main checkout执行 `git merge --ff-only codex/two-modules` 成功，main与设计分支同指6c68db2，两工作区干净。此后只补本文及HANDOFF合入记录并同步main，运行源码/产物保持#27的摘要，不需要重复业务测试，不推送。实现与原始证据仍保留在设计worktree。
