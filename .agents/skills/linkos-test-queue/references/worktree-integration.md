@@ -26,17 +26,45 @@
 
 ## main 可能变化时如何合并
 
+以下最终 main 操作必须先按“main 合入取号”取得资格；只读预检或已结束的测试票均不替代合入票。
+
 1. 清理释放后重新读取 main SHA。main 不再是候选祖先时，在设计 worktree 用 `merge --no-commit --no-ff main` 同步/解决冲突、更新指导和必要测试，再重新取号做第一阶段复验，通过并清理释放后提交合并结果。重新构建/检查受影响两端，执行改动交集的自动回归及虚拟机功能/视觉检查；协议/状态机扩展对应契约测试。更新真机清单的版本/场景，重开已通过但被此次合并影响的项；旧票不能证明新工作树通过。
 2. 已共享或已有验收证据的设计提交默认不 rebase，以免改写来源与测试 SHA；main 永不 rebase、reset 到设计分支或强制更新。若用户明确要求其他合并策略，仍须保留原工作、核对最终树并验证最终候选，不能绕过验收门槛。
 3. 候选包含最新 main、第一阶段必需测试通过且已提交、无未解决冲突、被测内容与候选一致、真机待测清单已登记并提交后即可准备合入；第二阶段待测不阻塞。用 `git worktree list --porcelain` 找到 main checkout；若未签出，准备可用工作区签出。main checkout 必须无未提交/暂存工作且无运行进程依赖；不自动 stash、不覆盖或终止他人的工作。条件不满足则保留设计 worktree。
-4. 最终在 main checkout 执行 `git merge --ff-only <设计分支>`。因为冲突已在设计分支解决，main 只快进到已验证候选。若 main 再次前进导致不能快进，该命令应失败；回到设计 worktree 同步并复验，不能改用普通 merge、squash、cherry-pick 或强制 ref 更新把未验证的新树放进 main。
+4. 持活动合入票，最终在 main checkout 执行 `git merge --ff-only <申请绑定的候选完整 SHA>`，避免排队期间分支移动导致合入另一版本。因为冲突已在设计分支解决，main 只快进到已验证候选。若 main 再次前进导致不能快进，该命令应失败；先释放合入票，再回到设计 worktree 同步并复验，不能改用普通 merge、squash、cherry-pick 或强制 ref 更新把未验证的新树放进 main。
 5. 合入后核对 main SHA 等于最终候选（含已静态核对的文档提交），被测文件/产物与证据对应，记录原 main SHA、被测源码摘要、实现/最终 SHA、阶段/票号/命令/结果及真机条目 ID。后来 main 再有提交时只报告原候选及时间点，不把旧证据扩展到新内容。最终快进未改变被测内容可复用原第一阶段证据，新增运行/设备冒烟仍须取号。
 6. 仅本地合入，不因该流程自动 push、发布或重新部署。没有进程/其他工作依赖且工作已保存后，可用 Codex `archive_worktree` 归档；先核对附属信息。合入 main 本身不要求立即归档，后续迭代仍可复用空闲 worktree。
+
+## main 合入取号
+
+同仓库所有项目任务、分支、worktree 和聊天共用现有 FIFO；合入与测试串行，不新建手工票库。单个申请也须领号，不能用 `status` 显示空闲代替取得资格。此机制是协作约定，不拦截绕过队列的 Git 命令；不同仓库独立排队。
+
+1. 完成必要验证和文档提交，关闭自己的测试票，记录候选完整 SHA、分支、设计 worktree、main checkout、申请时 main SHA 与验证证据。纯文档候选只需静态核对。候选或范围改变时撤票重领，不保留旧排位。
+2. 从候选 worktree 申请，替换以下占位内容为实际值；command 记录固定 SHA 与目标绝对路径，脚本不会自动执行命令。报告票号和排位，等待期间不得修改候选、切分支或更新 main。
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "main 合入：任务名；候选完整SHA；申请时main完整SHA" --command "git -C <main绝对路径> merge --ff-only <候选完整SHA>；来源分支与worktree；验证证据路径"
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket <票号> --owner "chat-id"
+```
+
+3. 仅 request/poll 返回 `state=active`、`ready=true`、退出码 0 后，重查 main 与候选 SHA，确认候选未变、包含最新 main、证据有效、目标仍为 main 分支、checkout 干净且无运行占用，再执行固定 SHA 的 `--ff-only`。main 已等于候选则记录“已合入”。发现分叉、脏工作区、占用或证据不足时不更新 main：未执行用 `not-run` 释放，命令失败用 `failed`；随后同步、解决冲突、按测试 FIFO 复验并重新申请合入票。不能持合入票申请/等待测试票，也不能在测试票内合入 main。
+4. Git 操作结束后核对 main 恰为候选 SHA、工作区干净，记录票号、owner、前后 SHA、候选/测试证据、命令结果和时间；可先写独立记录，释放后再更新交接。成功用 `passed` 释放；本票只证明合入，不增加虚拟机/真机验收范围。
+
+```powershell
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket <票号> --owner "chat-id" --result passed --note "main前后SHA、候选SHA、证据；Git操作已结束" --confirm-stopped
+```
+
+5. 取消等待票用 `cancel`；活动票中断先核对实际 main、Git 进程与工作区，确认操作停止后用 `finish --result interrupted --confirm-stopped`，保留已发生的快进并如实记录。无法确认时保留占用，不因超时删库、抢占或回退 main。
+6. 既有规则允许在 main 直接维护的纯文档（包括合入后交接记录）也须串行：编辑前申请 `main 合入：纯文档维护`，绑定起始 main SHA、目标 checkout 和允许文件范围；持票仅修改这些文档、静态核对并提交，记录最终 SHA 后释放。申请期间 main 改变须重查适用性；范围改变先撤票。此例外不授权在 main 开发功能，不搬迁历史未提交开发。本规则首次引入时，先冻结已有规则差异，再取号核对和提交；之后遵循编辑前取号。
 
 ## 静态场景核对与后续实际验证
 
 | 场景 | 应有处理 |
 | --- | --- |
+| A/B 同时准备合入同一 main | 共用 FIFO 各领一票；A 完成释放后 B 才取得资格，并重查最新 main |
+| B 取得合入票后发现候选与 main 分叉 | not-run 释放；同步与第一阶段复验后重新排到队尾，不持票等待测试 |
+| 合入中断或 main 被队列外操作改动 | 核对实际指针/进程，不强制覆盖；结束后如实关闭票，无法确认则保留占用 |
+| 不同仓库都有 main | 各自在自身 Git common-dir 的队列取号，互不混票 |
 | 单一设计，main 不变 | 独立 worktree 开发，FIFO 虚拟机/自动回归通过并清理后提交，登记真机清单，再快进 main |
 | 等待时想改设计或同步 main | cancel 等待票后修改/合并，保存稳定工作树，重新排到队尾，第一阶段通过后提交 |
 | main 在测试中前进且与候选分叉 | 继续当前测试并释放，通过后提交；合入最新 main，合并工作树重新取号做第一阶段复验，再提交与更新清单 |

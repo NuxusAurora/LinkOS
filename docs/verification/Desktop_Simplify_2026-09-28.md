@@ -32,3 +32,5 @@
 - 合并main `8a052b4dcda9799a39c8962df71d14b5fa69cca9`，实现合并提交 `4d78dac`。HANDOFF/RUNBOOK两处内容冲突逐段保留双方记录；main的应用内蓝圈占用RD-029，本功能调整为RD-030并同步引用。
 - 第一阶段FIFO #43：前端2/2通过，tsc/Vite成功；没有源码冲突。`git diff HEAD -- windows`在合并提交前为空，桌面与#35同源，复用其浏览器/草稿/折叠证据；`git diff main -- android protocol scripts`为空，Android复用main的#34 API36/17项仪器证据。两端没有协议或调用链交叉改动。
 - 测试进程均退出，未启动新服务/设备操作，#43 passed释放后立即提交合并。原生EXE未重建、未安装；RD-030仍待用户集中真机测试。
+
+- 后续同步main纯规则提交956ab10，HANDOFF逐段保留两项记录；运行源码/协议/构建配置与#43完全一致，只做文档静态核对，复用已有测试证据。后续合入按新规则另取绑定完整SHA的合入票。
