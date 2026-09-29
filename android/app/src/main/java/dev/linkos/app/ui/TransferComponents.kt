@@ -3,7 +3,6 @@ package dev.linkos.app.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -22,9 +21,25 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
+import dev.linkos.app.chat.IslandConnectionPhase
 import java.util.Locale
 
 fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.ROOT,"%.1f MB",bytes/1048576.0);bytes>=1024 -> String.format(Locale.ROOT,"%.1f KB",bytes/1024.0);else -> "$bytes B"}
+
+@Composable fun ConnectionIsland(state: PairingState, onConnection: () -> Unit) {
+    val phase = when { state.busy -> IslandConnectionPhase.CONNECTING; state.connectedId != null -> IslandConnectionPhase.CONNECTED; else -> IslandConnectionPhase.IDLE }
+    val title = when(phase) { IslandConnectionPhase.CONNECTING -> "正在连接…"; IslandConnectionPhase.CONNECTED -> "设备已连接"; else -> "等待连接" }
+    IslandSurface(phase, Modifier.padding(horizontal=20.dp, vertical=10.dp).widthIn(max=520.dp)
+        .fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
+        Row(Modifier.fillMaxWidth().heightIn(min=48.dp)
+            .clickable(role=Role.Button, onClickLabel="打开连接设备", onClick=onConnection)
+            .padding(horizontal=20.dp, vertical=14.dp).semantics(mergeDescendants=true) { contentDescription="LinkOS 灵动岛"; stateDescription=title },
+            verticalAlignment=Alignment.CenterVertically) {
+            Text("L", color=Color.White, fontWeight=FontWeight.Bold, modifier=Modifier.padding(end=12.dp))
+            Text(title, color=Color.White, style=MaterialTheme.typography.titleSmall)
+        }
+    }
+}
 
 @Composable fun DeviceGlyph(modifier:Modifier=Modifier,phone:Boolean=false) {
     val ink=MaterialTheme.colorScheme.onSurface;val fill=MaterialTheme.colorScheme.surfaceVariant
@@ -42,7 +57,9 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
     val ratio=if(state.size>0) (state.bytes.toFloat()/state.size).coerceIn(0f,1f) else if(state.phase=="completed") 1f else 0f
     val progress by animateFloatAsState(ratio,label="文件进度")
     val title=when(state.phase) {"preparing"->"准备发送";"waiting"->"等待接收";"offered"->"收到文件请求";"transferring"->if(state.direction=="send") "正在发送" else "正在接收";"verifying"->"正在校验";"completed"->"传输完成";"failed"->"传输未完成";"rejected"->"未接收";else->"已取消"}
-    Column(Modifier.padding(horizontal=20.dp,vertical=10.dp).widthIn(max=520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xff171719))
+    val phase = when { state.phase=="completed" -> IslandConnectionPhase.CONNECTED; state.active -> IslandConnectionPhase.CONNECTING; else -> null }
+    IslandSurface(phase, Modifier.padding(horizontal=20.dp,vertical=10.dp).widthIn(max=520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
+    Column(Modifier.fillMaxWidth()
         .animateContentSize(spring(dampingRatio=.82f,stiffness=400f)).clickable(role=Role.Button,onClickLabel=if(expanded) "收起传输详情" else "展开传输详情") {expanded=!expanded}.padding(horizontal=20.dp,vertical=14.dp).semantics {contentDescription="$title ${state.name}";stateDescription=if(expanded) "已展开" else "已收起"}) {
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(if(state.phase=="completed") "✓" else "L",color=if(state.phase=="completed") Color(0xff6fe49b) else Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=12.dp))
@@ -56,6 +73,7 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
             Text(state.detail,color=Color(0xffc9c9cf),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=8.dp))
             if(state.active && state.phase!="offered") TextButton(onClick=onCancel,modifier=Modifier.align(Alignment.End)) {Text("取消传输",color=Color(0xffb9d9ff))}
         }
+    }
     }
 }
 

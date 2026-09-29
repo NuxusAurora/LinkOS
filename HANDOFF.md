@@ -3,8 +3,27 @@
 ## 当前 · 自动连接与界面精简（2026-09-28）
 
 - 独立codex/simplify-connection，基线main dd98a95。已移除附近扫描/广播运行入口与宣传说明，连接设置/设备详情按需展开；Android已保存身份串行自动重连、临时不可达重试/失败阻止/手动暂停，Windows启动恢复通道设置。
-- 实现已本地提交 `849096a`。第一阶段#33通过：core44、前端2、Rust20（2 ignored）、模拟器仪器15项；APK/lint/release构建成功，手机横竖深浅与浏览器宽屏已预览。详细证据及限制见 [专项验证](docs/verification/Simplify_Connection_2026-09-28.md)。真实靠近、后台及原生Windows重启恢复登记 [RD-029](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。main已前进到纯文档 `3e07561`；主checkout客户端PID25172仍运行，按规则暂不合入，不终止或覆盖，独立分支保留。后续合入先同步当时最新main并复验。
+- 实现已本地提交 `849096a`。第一阶段#33通过：core44、前端2、Rust20（2 ignored）、模拟器仪器15项；APK/lint/release构建成功，手机横竖深浅与浏览器宽屏已预览。详细证据及限制见 [专项验证](docs/verification/Simplify_Connection_2026-09-28.md)。真实靠近、后台及原生Windows重启恢复登记 [RD-030](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。2026-09-29用户要求合入；已解除客户端占用，正在同步main `8a052b4`及复验。自动连接清单原RD-029与主线蓝圈重号，现改为RD-030，蓝圈RD-029保留。
 
+
+## 当前 · 应用内蓝圈已合入 main（2026-09-29）
+
+- 用户确认 EXE 已停止后，只读核对无 linkos.exe、main 与设计工作区干净，队列无 active/waiting，#34 为 finished/passed。
+- `git merge --ff-only codex/island-in-app-ring` 已将 main 从 `3e07561` 快进到 `8cfb9ec`，包含 `7d9359c`、`50f1480`、`8cfb9ec` 三个提交；无冲突。运行源码与已测实现一致，复用 #34 证据，本轮未重跑构建或设备测试。
+- 本次仅追加合入记录；第二阶段 RD-029 仍待用户集中真机测试。设计工作区和忽略产物保留，未推送。下方原 EXE 阻塞描述为历史交付状态，现已解除。
+
+## 当前 · 应用内灵动岛蓝圈（2026-09-28）
+
+- 实现 `7d9359c`，独立 `codex/island-in-app-ring`，基线main `dd98a95`。LinkOS内顶部连接/传输胶囊复用蓝色渐淡拖尾，不依赖悬浮权限或后台开关；等待/连接中/成功闭合淡出与终态清除，原传输详情/取消保留。UI只读状态，协议/信任/连接核心未改。
+- 第一阶段FIFO #34通过：官方API36 AVD/core36/lint0/两APK构建安装，显式Activity就绪后17项仪器全部通过，前后台蓝圈恢复及同源浅深色/横竖屏/关闭后台无悬浮权限实际预览完成。首次冷启读树时序、IME按键未完整呈现及横屏低高度正文裁切限制见 [验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)，不声明真实连接/文件成功。
+- #34清理并passed释放，立即提交实现；保留双方历史同步最新main纯设计文档 `3e07561`，合并提交 `50f1480`，运行源码集合与已测一致。widgetkit紧凑/展开与activitykit连续转态原则实际落实，功能指导/RUNBOOK同步。
+- 第二阶段使用唯一清单 [RD-029](docs/verification/Real_Device_Pending.md)：待用户集中真机测试。main当前3e07561虽干净，但该checkout客户端PID25172正在运行（非本轮启动）；依AGENTS暂留已验证设计分支，待运行占用释放后重查最新main再快进。设计worktree保留忽略产物/截图，不推送；条件与证据见验证记录。
+
+## 当前 · 测试多实例设计（2026-09-28，未实施）
+
+- 已完成 [测试多实例与资源并发设计](docs/plans/Parallel_Test_Instances.md)：测试 ID 隔离 EXE 锁、身份/信任/收件/WebView 数据，动态监听端口，两台 AVD 与按资源 FIFO；正常启动保留单实例。
+- 本轮只交付设计与静态核对，未修改运行代码、队列数据库或模拟器，未运行构建及两阶段测试。现行全局 FIFO 继续有效。
+- 下一步实施从最新 main 建立独立设计 worktree，按计划先完成实例隔离再实现队列迁移；重点验证全部 WebView 创建时机、Kotlin/测试桥端口链路与两路互不干扰。真实蓝牙/桌面输入共享资源仍独占。
 
 ## 当前 · 聊天与连接两个模块（2026-09-28）
 

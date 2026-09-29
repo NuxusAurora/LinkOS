@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+规划中的测试多实例与资源并发见 [设计计划](../../../docs/plans/Parallel_Test_Instances.md)：尚未实施，涉及单实例锁、运行目录/WebView、监听端口、测试桥与队列 v2。实施时同步单实例指导、开发工具指导及测试队列技能；现行单实例和全局 FIFO 规则继续有效。
+
 此技能随项目提交，由根目录 `AGENTS.md` 指定读取。以下路径均相对仓库根目录；参考文件链接相对本技能目录。
 
 ## 开始工作
@@ -23,7 +25,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 双向文件、接收授权、存储、动态进度、设备测试 | [文件专项指导](references/files.md) | 自动检查通过；本机 USB/Wi-Fi 双向 100 MiB、系统选择器和手机深/浅主题已验证 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 剪贴板、远控、通知、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |
-| Android 四边灵动岛、竖排文字、双窗展开、键盘、拖尾与四边拖动 | [灵动岛窗口指导](references/island-overlay.md) | 最新四边/紧凑交互替代固定长边；证据见 Island_Perimeter verification |
+| Android 四边灵动岛、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；应用内共享边线、生命周期与验证入口见该指导和 InApp_Island_Ring verification |
 | LinkOS 单实例锁与重复启动 | [单实例指导](references/single-instance.md) | Windows入口持有内核锁；Android已有singleTask；实测见 Island_Perimeter verification |
 | Wi-Fi/蓝牙独立开关、同时监听、双地址迁移与自动选路 | [双通道指导](references/transports.md) | 源码已接入；静态/构建与待用户后续联测见 Dual_Transport verification，旧互斥流程已替换 |
 

@@ -11,13 +11,15 @@
 验证在设计worktree按FIFO运行windows-check、android-check、android-test-build/WindowsBuild及API36 ModuleNavigationDeviceTest；原源码/产物与实际命令、结果见docs/verification/Simplify_Connection_2026-09-28.md。实体靠近/离开重连、双端重启/系统蓝牙、换网和后台留第二阶段集中验收，不能用模拟器替代射频结果。
 
 
+2026-09-29：应用内灵动岛蓝圈三提交已通过 `merge --ff-only` 合入本地 main（候选 `8cfb9ec`）；源码及运行入口沿用下文，第一阶段复用 FIFO #34，第二阶段 RD-029 待用户集中真机测试。合入证据见 [蓝圈验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)。
+
 ## 小组件技能应用与核对
 
 相关 UI 工作按 `AGENTS.md`“小组件与实时活动技能必须实际应用”执行：设备卡片、悬浮卡片和电脑小球展开面板使用全局 `widgetkit`；手机胶囊、实时状态、进度、倒计时和展开/收起动效使用全局 `activitykit`。涉及两类时都读取并落实，安装本身不算应用。交付记录技能路径、对应界面、采用的设计点；视觉和动效按项目测试队列实际预览，未预览时记录待验证。此规则在 Compose / Tauri 中采用适用原则，不引入 Apple 原生 API。
 
 ## 当前范围
 
-主导航为“聊天 / 连接”两个模块。聊天默认打开，消息、图片/文件均从输入框发送；Windows 通过“文件记录与接收设置”展开收件目录、自动接收策略和记录，Android 收件列表在聊天正文、后台/自动接收在右上角“设置”。连接管理通道/绑定/重连与附近发现；Windows 展开“附近可见与广播”，Android 在连接页向下滚动查看扫描。源码及维护入口见 `.agents/skills/linkos-feature-maintenance/references/modules.md` 和 `docs/plans/Two_Modules.md`。
+主导航为“聊天 / 连接”两个模块。聊天默认打开，消息、图片/文件均从输入框发送；Windows 通过“文件记录与接收设置”展开收件目录、自动接收策略和记录，Android 收件列表在聊天正文、后台/自动接收在右上角“设置”。连接管理通道/绑定/自动重连；两端连接设置与设备详情按需展开，附近扫描/广播已移除。源码及维护入口见 `.agents/skills/linkos-feature-maintenance/references/modules.md` 和 `docs/plans/Two_Modules.md`。
 
 Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已加入源码入口，本轮自动回归及部分 Wi-Fi 聊天/后台/附件/收件图片打开通过；仅蓝牙与剩余子项按下方累计清单登记。历史证据见各 Sprint 的 verification，新增范围/证据见 `docs/plans/Chat_Bluetooth.md` 和 `docs/verification/Chat_Bluetooth_2026-09-28.md`；输入与通知镜像未授权。
 
@@ -167,6 +169,8 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 an
 Gradle Wrapper 源码来自 Gradle v8.13.0 官方仓库；发行包 SHA-256 已固定在 properties，Wrapper JAR SHA-256 应为 `81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f`。
 
 ## Android 官方模拟器
+
+测试多实例并发的拟议入口、资源隔离、队列迁移和验收见 [设计计划](docs/plans/Parallel_Test_Instances.md)。当前尚未实施，文中测试参数与新脚本不可直接使用；仍按本节单 AVD 和现行全局 FIFO 操作。
 
 本机已安装并启动：Android Emulator 稳定版 37.1.11；官方 Android 16 / API 36 AOSP x86_64 镜像 revision 2（无需 Google 商店），AVD `LinkOS_API36`，专用端口 5580 / 序列号 `emulator-5580`。使用 4 GiB RAM、4 核、1080×2400、420 dpi、4 GiB 数据分区及自动 GPU；本次 `-accel-check` 返回 0，WHPX 10.0.26200 可用，无需修改 BIOS 或重启。SDK 在 `%LOCALAPPDATA%/Android/Sdk`，AVD 在 `%USERPROFILE%/.android/avd`。桌面快捷方式“LinkOS 安卓虚拟机”用于日常手动启动；代理自动启动与测试必须先取号，同一 AVD 已开时直接使用。#16 首次验证 core 36 项、仪器 14 项通过，lint 0 errors；胶囊竖屏显示/展开/收起/拖动、横屏顶部已实际预览，范围与限制见 [环境验收记录](docs/verification/Emulator_2026-09-28.md)。
 
@@ -506,3 +510,11 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
 
 入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。
+
+## 应用内灵动岛蓝圈
+
+打开LinkOS：顶部黑色胶囊显示等待/正在连接/已连接和蓝色拖尾，点击进入连接页；存在文件任务时显示原传输详情、百分比/取消以及蓝圈。此呈现不依赖后台灵动胶囊或悬浮权限；活跃传输快拖尾、成功闭合淡出、失败/拒绝/取消清除。关闭系统动画时沿用静态短线/短暂实圈。后台四边胶囊仍按原入口操作。
+
+源码：`android/app/src/main/java/dev/linkos/app/ui/TransferComponents.kt`、`ui/IslandSurface.kt`、`chat/ConnectionIslandDrawable.kt`；MainActivity组合真实快照。路径/边界/更新步骤见 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，计划 `docs/plans/InApp_Island_Ring.md`。
+
+按FIFO运行android-check与android-test-build后，显式 `adb -s emulator-5580` 安装所属worktree两APK；先 `shell am start -W -n dev.linkos.app/.MainActivity --ez chat true` 确认页面就绪，再运行 `shell am instrument -w -r -e class dev.linkos.app.ui.InAppIslandDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest,dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。实际前台/点击与渲染仪器范围见测试源码；另核对关闭后台/撤回悬浮权限仍可见、浅深色/横竖屏/键盘、传输详情/取消和终态清理。#34的core36/17项仪器及已预览范围、冷启读树/IME与横屏低高度限制见 `docs/verification/InApp_Island_Ring_2026-09-28.md`；真实在线/文件/OEM在唯一Real_Device_Pending的RD-029集中验收。
