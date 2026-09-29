@@ -69,3 +69,11 @@
 | D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe | d923da5c655bd307e5cea8a2550ffcc4b8c1dc7ae6d2bdf4d9c2e8ffc25f70e1 |
 
 RD-033/034/035及原绑定关联场景采用此集成版本待用户集中真机测试；保留历史证据。当前候选包含最新main，第一阶段完成，文档静态核对后申请独立main合入票；具体合入记录随后追加。
+
+## 本地main合入 · #78 / 文档记录#79
+
+- #78在active/ready=true/退出0后复核候选与main，main分支、干净checkout、无LinkOS占用、候选包含最新main与冻结源码均满足；执行固定SHA的 `git merge --ff-only bb420aa0f8524c0371ad7869264e64eaaad4b0ac` 成功，将main从 `c14bc4924767ca1f00a54a4c2636d89aa17d3d91` 精确快进到该候选。Git操作结束，HEAD一致、工作区干净。
+- 合入后的逐文件原始字节比较断言失败；执行编排未在该工具退出1时停止，#78结束备注过早写了“逐文件字节一致/回执已存”。这里纠正并保留失败历史，不重写队列数据库。Git快进及精确HEAD核对本身成功。
+- 随后只读补查：差异仅 `android/gradlew.bat`、`protocol/bluetooth-session-v1.json`、`windows/src-tauri/src/session_protocol.rs` 的CRLF/LF表示；测试worktree、main工作树和固定候选Git blob逐个换行归一后一致。main原始源码摘要 `6639a41dd0c8046c910c94492a14395cf074b9b28619774f50e052ffd21f5f1b`；共同LF归一摘要 `64ee0aa404a7fa6449c7b20e2937201ac4940ac22e7bce2f5334a5964fdc65fd`（按前述路径/单文件SHA方法，先仅替换CRLF为LF）。#77的8e1c274是被测设计worktree原始字节摘要，不能声称它等于main原始字节摘要。没有其他源码/语义差异，固定候选Git内容未改变，#77证据保持原范围。
+- 补充回执之后保存到设计worktree `artifacts/key-checks/main-merge-78.json`，标明raw_sha256_check_failed、三份仅换行差异与git_blob_content_equal。#79以独立“main合入：纯文档维护”票，绑定起始main候选与允许的本文/HANDOFF范围，静态核对后本地记录；只更新文档，源码/产物和真机范围保持。
+- 仅本地合入，未推送/发布/部署。已测APK/EXE保留在设计worktree与D盘独立输出，集中真机仍用本记录#77版本；RD-033/034/035继续待用户集中真机测试。
