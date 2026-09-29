@@ -233,6 +233,10 @@ rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-558
 
 ## ADB 连接诊断
 
+2026-09-29 集中真机预检：用户提供的无线地址 `10.234.96.191:5555` 在 #80 / #81 两次连接超时10060，尚无可操作的物理 ADB 目标；用户提示手机可能已换 IP。当前 Windows 只读检查识别 PLA-AL10 / WinUSB ADB Interface、PnP问题码0，但该接口的两个 DeviceInterfaceGUID 字段和修复标记均为空。没有执行修复或重启 ADB；下方2026-09-28的成功修复为历史证据，不代表本次接口注册状态。完整预检见 [Real_Device_ADB_2026-09-29](docs/verification/Real_Device_ADB_2026-09-29.md)。
+
+无线重试时先向用户核实手机当前 IP 与 **ADB连接端口**，使用新测试票执行 `adb connect <实际IP:端口>`；检查连接输出及显式 `adb -s <实际IP:端口> get-state`，成功后核对型号、OS/API和非模拟器标记，才安装并测试。ADB connect 本次超时仍返回进程退出码0，因此必须检查输出，不能只看退出码。网络邻居条目可能是缓存，不证明端口连通；不能仅凭同一 Wi-Fi 或旧IP开始仪器测试。失败后确认连接进程结束且没有自有测试资源，再按实际未执行结果释放票。
+
 此前 ADB 列表为空时，Windows 识别 PLA-AL10 和标准 FF/42/01 WinUSB ADB Interface，问题码 0，但缺少 DeviceInterfaceGUID(s)。2026-09-28 用户完成修复后，get-state 已返回 device；只读脚本确认标准 GUID `{F72FE0D4-CBCB-407D-8814-9ED673D0DD6B}` 与 RepairMarker=1，APK 安装及调试正常。保持 USB 调试开启和数据连接稳定；无需再执行修复。
 
 `scripts/repair-adb-interface.ps1` 无开关时只读检查；`-Apply` 需要管理员，仅允许一个已连接、VID 12D1 的标准 ADB WinUSB 接口，且拒绝覆盖已有注册值。它补充标准 ADB GUID 并重启该接口；`-Undo` 仅撤回该脚本标记的改动。不安装驱动，不读取手机数据，不输出序列号。已验证非管理员拒绝写入、接口不存在拒绝执行和修复后只读检查；本轮未执行回退。
