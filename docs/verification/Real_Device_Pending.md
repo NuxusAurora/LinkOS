@@ -2,6 +2,18 @@
 
 本文件是第二阶段待测状态的唯一维护入口。第一阶段先在设计 worktree 用虚拟机/模拟器及相关自动回归测试，通过清理后提交实现，再为这一次追加/更新本文件；真机项目由用户后续集中验收。两阶段共用同一 FIFO。操作方法见 [RUNBOOK](../../RUNBOOK.md)，主线/worktree 规则见 [合入指导](../../.agents/skills/linkos-test-queue/references/worktree-integration.md)。
 
+## 2026-09-29 · 灵动胶囊单击剪贴板
+
+- 实现 `2cc9162aed2b8c8ac8e6df5ca28cc3abfc2e3a43`，设计 `codex/island-clipboard`，main基线 `5d04a0faa0fcfe9387a56b443f0dd15d9fbb727d`；第一阶段最终 #90 headless AOSP Android16/API36_B / emulator-5582 与实际隔离EXE认证联调通过。独立UID来源复制、后台拒读、单击原生Windows同步和焦点返回、重复聊天/草稿、拖动与共享关闭门控通过，连同既有双向/SMS回归39.551s / OK1；#87同源core54/lint0错误/组件15复用。自有资源清理后passed释放，已提交实现。原始证据、失败历史与产物摘要见 [专项验证](Island_Clipboard_Tap_2026-09-29.md)。
+- 新生产 APK：`C:/Users/jacky/.codex/worktrees/island-clipboard/LinkOS/android/app/build/outputs/apk/debug/app-debug.apk`，SHA256 `f802689719b08852c15054b2f663d7d0c9b404d5ca77d94bd17d72757eb61ae1`；test APK为同目录androidTest/debug，SHA256 `12dbd226a1f7f2f18bd0f00aa1e084464260e03c86bc25f15bd11653d91775a2`。EXE复用#77，路径 `D:/tool/LinkOS/.builds/pairing-key/cargo-target/release/linkos.exe`，摘要见专项验证；不把main忽略目录的旧手机APK当作本版本。
+- RD-033的手机后台入口、RD-025的单击展开/草稿按新APK重开受影响范围；#83旧手机结果保留历史，不用于新胶囊路径。RD-034运营商短信及其它原待测矩阵继续保留，不扩大本次AVD通过范围。尚未在Huawei手机安装/执行此APK，第二阶段均待用户集中真机测试。
+
+- D盘同摘要副本为 `D:/tool/LinkOS/.builds/island-clipboard/app-debug.apk` 与 `app-debug-androidTest.apk`；真机试用可用前者。
+
+| ID | 受影响功能/异常 | 准备条件 | 步骤/命令 | 通过标准 | 用户操作 | 状态 |
+| --- | --- | --- | --- | --- | --- | --- |
+| RD-036 | 外部复制→单击胶囊同步、焦点释放及原聊天回退 | 本批生产APK/兼容#77 EXE、明确物理serial与FIFO；Huawei PLA-AL10 Android12及可用其他OEM；可信会话、双方共享开启、后台服务与悬浮权限；保存原剪贴板/设置，使用专用文本 | 取得新票后核对设备与摘要，显式`adb -s <物理serial> install -r <本批生产APK>`；微信/浏览器复制→轻点收起胶囊→电脑粘贴，手机立即继续输入/滚动；重复/空/非文本/超限→原聊天，草稿收起重开；新复制后拖动/关闭任一端共享/断连均不发送；验证原已显示IME、四边/横竖/大字/读屏/禁动画、锁屏、焦点竞争/1200ms未获焦点、隐藏/服务停止/悬浮权限撤回/OEM后台恢复；配合隔离身份可运行`clipboard-device-test.mjs --island true`的物理目标专用改造，现脚本固定AVD不得冒充真机 | 新文本到达Windows原生剪贴板且ACK后显示成功；同步后胶囊保持收起、输入焦点回原应用、无需进入主界面；原IME/输入位置不被破坏，无持久抢焦点、无正文/验证码状态泄露；拖动/关闭/锁屏/断连/权限拒绝不越权；重复回原聊天，草稿完整，隐藏/停止无遗留窗口/回调 | 提供空闲物理设备/可信测试电脑，授权overlay，操作微信/浏览器/IME/显示/锁屏/权限/后台，实际粘贴核对并恢复原设置；普通客户端运行不由代理擅自结束 | 待用户集中真机测试；#90 AVD真实认证同步/焦点/门控通过，真实IME/OEM/触摸/锁屏/权限竞争矩阵未测 |
+
 ## 2026-09-29 · 集中真机实际执行 #83
 
 本记录覆盖下方条目的最新批次状态；原行中的版本、待测范围和历史结果保留。main `cc12209929e6a4d8059394737491cb013cabc5a4`，实际候选 `bb420aa0f8524c0371ad7869264e64eaaad4b0ac` / 实现 `4e4c11e8af248f9937aa1971f533a0e9977ab527`，#77 两 APK/EXE 的 SHA256 本次再次一致（见[实机证据](Real_Device_ADB_2026-09-29.md)及其产物表）。第一阶段仍复用原范围，本轮未重跑全部自动回归。

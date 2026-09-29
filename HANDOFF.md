@@ -1,5 +1,13 @@
 # Handoff
 
+## 当前 · 灵动胶囊单击共享剪贴板（2026-09-29）
+
+- 实现 `2cc9162aed2b8c8ac8e6df5ca28cc3abfc2e3a43`，独立 `codex/island-clipboard`，基线 main `5d04a0f`；工作区 `C:/Users/jacky/.codex/worktrees/island-clipboard/LinkOS`。其他应用复制后轻点收起胶囊，一次真实窗口焦点读取后立即释放，ACK 才显示“已同步到电脑”；没有新文本或共享关闭仍展开原聊天，保留草稿。无需回到主界面，仍需用户轻点，未接入 Shizuku。
+- 第一阶段最终 FIFO #90 passed：headless API36_B 与实际隔离 EXE 认证、独立 UID 复制/后台拒读/单击原生同步/焦点返回/重复与草稿/拖动及关闭门控，以及双向剪贴板/SMS/关闭回归通过；39.551s / 1 项完整联调。#87 同源 core54、lint0错误/23警告与组件15通过；两 APK 构建通过，手机/Windows截图已实际核对。自有测试实例/B/reverse/构建进程清理，宿主文本恢复；保留原用户 EXE 与借用 A。夹具失败历史与摘要见 [专项证据](docs/verification/Island_Clipboard_Tap_2026-09-29.md)。
+- [RD-036](docs/verification/Real_Device_Pending.md) 待用户集中真机测试，受影响 RD-033 的手机后台入口及 RD-025 的胶囊单击按本 APK 重开；真实 Huawei/IME/锁屏/权限/OEM 行为未测。main 干净且未前进，但用户普通 EXE PID39256 仍运行于 `.builds/pairing-key`，按根规则保留设计分支，尚未申请合入票或更新 main；不停止用户客户端、不推送。
+
+- 可试用生产APK已保存在 `D:/tool/LinkOS/.builds/island-clipboard/app-debug.apk`，SHA256与被测worktree产物一致；test APK同目录另名，仅用于仪器。
+
 ## 当前 · 完整项目迁入 D 盘（2026-09-29）
 
 - 实体主工作区为 `D:/tool/LinkOS`，迁移基线 main 为 `edeb9433bb4c4b1e9f934cc39a72d56025ae9c55`；源码、Git 历史、隐藏文件、便携工具、缓存、产物及验收记录一起保留。旧 C 盘根目录仅留 15 个映射，Git main 工作区指向 D 盘，现有聊天仍可通过旧路径访问。

@@ -655,6 +655,8 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 
 灵动岛单击入口：ChatService.expandOrSyncClipboard、AndroidClipboard.captureFromFocusedWindow、IslandWindowManager.setCompactFocusable、LongEdgeIslandView.onWindowFocus；方案 docs/plans/Island_Clipboard_Tap.md。第一阶段在本设计独立worktree按FIFO运行 android-check/android-test-build，再在 headless emulator-5582 安装两APK并授权 overlay，使用 `node scripts/clipboard-device-test.mjs --ticket N --owner OWNER --lane b --island true --exe D:/tool/LinkOS/.builds/pairing-key/cargo-target/release/linkos.exe --python-libs <Pillow/zxing-cpp目录>`。Windows运行源码未改，可在核对同源与#77摘要后复用EXE；Android必须本设计新构建。实际Windows剪贴板测试会写专用夹具，结束恢复文本；设备截图在external files，原始证据 artifacts/island-clipboard，专项记录 docs/verification/Island_Clipboard_Tap_2026-09-29.md。真实手机按唯一待测清单验收。
 
+本轮#90被测产物的同摘要副本：`.builds/island-clipboard/app-debug.apk`、`app-debug-androidTest.apk`；普通试用安装生产APK前者。新版本真实Huawei/IME/OEM/权限矩阵为Real_Device_Pending的RD-036，尚未安装到物理手机。双方共享就绪后，在其他应用复制并轻点收起胶囊；没有新文本则展开聊天。不要用旧`.builds/pairing-key`中的手机APK测试新入口。
+
 入口：protocol/clipboard-v1.json，Windows src-tauri/src/clipboard.rs/native_clipboard.rs/session.rs/main.rs 与 src/chat.ts/modules.css；Android core ClipboardController.kt、app clipboard/AndroidClipboard.kt/OtpSmsReceiver.kt、LinkApplication/MainActivity、ui/ChatScreen。维护指导 .agents/skills/linkos-feature-maintenance/references/clipboard.md；设计 docs/plans/Shared_Clipboard.md。
 
 先取 FIFO 票，执行 windows-check/android-check/android-test-build/windows-build；资源较紧时 Windows 构建设置 CARGO_BUILD_JOBS=1。本设计 Rust target 独立保存在 D:/tool/LinkOS/.builds/shared-clipboard/target（旧工作区已清理，缓存保留），不覆盖其他任务输出。专用 LinkOS_API36_B 在取得资格后以 -port 5582 -no-window -no-snapshot-load -no-snapshot-save 启动；显式 emulator-5582 安装本 worktree 的 app-debug.apk/app-debug-androidTest.apk。无窗口避免 Qt 宿主剪贴板共享干扰；脚本另做独立性预检。原生组件仪器：
