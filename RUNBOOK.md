@@ -373,9 +373,34 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 | 默认开关与生命周期 | 新 APK、悬浮/附近设备权限、测试队列资格、已绑定电脑 | 前台启动→连接→退桌面→返回；关闭开关→冷启动→重新开启 | 默认开启并实际显示；后台真实在线；关闭持久保留且服务退出，重新开启可恢复 | 保持方向稳定，授权及前后台切换 | 本机默认开启/后台在线/关闭冷启动保持关闭通过；Android 13+ 通知拒绝、悬浮拒绝/撤回及 Activity 重建待用户后续联测 |
 | 连接外圈、重连与减少动态效果 | 两端安全连接服务、新 APK、可观察握手过程、测试资格 | 连接观察虚线流动→成功实线→外圈消失；失败/快速重连/消息刷新/拖动收起再展开；系统关闭动画后复测 | 成功仅跟随认证；轮廓不裁切；旧淡出不清除新连接；静止模式无旋转且成功提示清理 | 观察连接过程，协助切换连接/系统动画设置 | 成功实线与淡出在实际 Wi-Fi 已目视确认；握手很短未捕获虚线运动，剩余场景待用户后续联测 |
 
-### 手机灵动岛拖动与收起
+### 手机灵动岛长边布局
 
-入口：`android/app/src/main/java/dev/linkos/app/chat/ChatService.kt::headerGestures/usableSize/positionPanel/collapsePanel`。按住胶囊或展开面板标题拖动，轻点标题切换展开/收起；移动超过系统手势阈值后只拖动，不触发点击。展开面板的“收起”关闭键盘、保留草稿并回到约 190dp 胶囊，入口仍可见；展开、收起不移除窗口或停止后台服务。位置只保留于当前服务实例，重启回到默认位置。窗口在可用屏幕边界内限制位置，展开尺寸或键盘变化时必要地向内移动。
+当前方向由用户指定：竖屏左侧（标签旋转 -90°），横屏顶部（标签横排）；胶囊默认沿边中点，可按住沿边拖，比例仅在 Service 内保留。展开竖屏向右/横屏向下，正文正常阅读，空间不足可滚动。轻点胶囊切换，正文“收起”关闭键盘并保存草稿；胶囊/后台服务保留。Overlay 避开系统栏与切口，不替换系统状态栏。
+
+源码：`chat/ChatService.kt::headerGestures/renderPanel/collapsePanel` → `dynamicisland/{geometry,overlay,ui,animation}`，前缀 `android/app/src/main/java/dev/linkos/app/`。维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`；计划 `docs/plans/Island_Cutout.md`；结果 `docs/verification/Island_Long_Edge_2026-09-28.md`。旧 positionPanel/usableSize 已移至独立几何/窗口层。
+
+本轮用户指定有线 ADB，先按同仓库队列取号，然后**串行**执行（勿同时启动两个构建覆盖 app/build）：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -d install -r android/app/build/outputs/apk/debug/app-debug.apk
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -d install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -d shell am instrument -w -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+需可用手机、已授悬浮权限、实际 foreground service；instrumentation 以 `OK (8 tests)` 判断，不能只看 adb 退出码。Debug 几何日志 tag 为 DynamicIslandGeometry，不含聊天/认证数据；OEM 过滤时暂设对应 log.tag=VERBOSE 并在结束恢复原值。APK/测试 APK/lint 输出在 android/app/build/outputs 与 reports；截图/XML/日志留在忽略 artifacts/island-cutout。
+
+| 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
+| --- | --- | --- | --- | --- | --- |
+| 方向/挖孔/触摸/双窗/外围 | USB 手机、新 APK、悬浮权限、FIFO | 竖屏/两侧横屏，轻点开关、竖屏上下/横屏左右拖，外围导航；读 geometry/dumpsys | LEFT/TOP 正确、标签方向正确，入口避开状态栏/挖孔；无误展开、外围可点；收起仅胶囊窗/服务保留 | 保持前台与方向稳定，允许受控旋转 | 本台 Android 12 已通过；其他机型待用户后续联测 |
+| 输入/IME/草稿/窄分辨率 | 新 APK/系统键盘、保存原 wm size/旋转设置 | 输入专用草稿→收起→再展开；方向/分辨率变化并滚动正文；结束清草稿/恢复设置 | 按全屏 IME 避让，输入/动作可达，草稿完整；实际窗限于可用屏幕，无残窗 | 不发送私人内容，协助切换其他输入法 | 本台 IME/草稿/1080×2324 已通过；其他 IME/字体待用户后续联测 |
+| 动画/注册与销毁 | 8 项设备回归、新 APK，保存原动画 scale | 常规开关/关闭系统动画；首帧前刷新/开关/销毁回归 | 240ms 向内展开，胶囊不随内容尺寸漂移；禁动画立即终态；无重复 add/遗留窗口 | 后续手动快速连续点击、多指与权限撤回 | 本台终态及注册回归已通过；快速实际触摸/撤回权限待用户后续联测 |
+| 设备/可访问性/在线组合 | Android 13–15/其他挖孔/无挖孔/折叠或多窗口、大字体/读屏、可信电脑/测试附件、FIFO | 上述矩阵，加读屏开关、多指取消、连接中蓝圈/消息/文件/复制与权限撤回 | 标题/动作可访问，认证与连接不受窗口影响；失败完整清理、蓝圈不重播 | 提供适用设备，开启读屏/字体、联电脑并操作原生权限 | 待用户后续联测；不以本台或历史在线结果替代 |
+
+### 历史 · 手机灵动岛自由拖动与收起
+
+以下为旧自由拖动版本的历史记录；当前源码/操作/待测矩阵以上节长边布局为准。原 ChatService 的 usableSize/positionPanel 已被 geometry/IslandWindowManager 取代，当前收起会移除独立正文窗、保留胶囊和服务。
 
 构建/安装沿用上节命令；实际手势验收共用测试队列。2026-09-28 队列 #7 下 android-build 成功、lint 0 errors / 22 warnings / 2 hints，Wi-Fi ADB 安装 Success；竖屏胶囊/展开标题拖动、收起入口保留、草稿再展开保留、右下边缘限制及键盘关闭通过。未执行 core 自动测试、未重测实际连接。证据和产物摘要见 `docs/verification/Island_2026-09-28.md` 的同日追加小节。
 
@@ -422,7 +447,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | --- | --- |
 | 聊天协议与共享向量 | protocol/chat-v1.json；Rust chat.rs、Kotlin core ChatController.kt |
 | 通用分派与应用生命周期 | SessionRouter/SessionExtension；LinkApplication.kt/LinkRuntime、PairingViewModel.kt、MainActivity.kt |
-| 手机后台/悬浮/拖动/收起/复制 | app/chat/ChatService.kt::headerGestures/positionPanel/collapsePanel；ConnectionIslandDrawable.kt；Manifest connectedDevice 服务及权限 |
+| 手机后台/悬浮/沿边拖动/收起/复制 | app/chat/ChatService.kt；app/dynamicisland 的 geometry/overlay/ui/animation；ConnectionIslandDrawable.kt；Manifest connectedDevice 服务及权限 |
 | 电脑小球、托盘与手动复制 | src-tauri/src/floating.rs；floating.html、src/floating.ts/.css、src/chat.ts/.css |
 | 最近文件/系统文件选择/拖入发送 | src/chat.ts/.css；src-tauri/src/local_files.rs::recent、main.rs::send_file/send_file_path；transfer.rs send_pending 与任务终态 |
 | 可信接收及收件打开 | trust.rs；LinkRuntime 偏好、AndroidFileAccess.received、TransferScreen/ChatScreen、MainActivity ACTION_VIEW |
