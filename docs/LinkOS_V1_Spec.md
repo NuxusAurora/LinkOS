@@ -22,6 +22,8 @@
 
 ## 2. 支持与技术栈
 
+当前界面只有“聊天 / 连接”两个主模块：消息、图片和文件互传统一在聊天；附近发现、绑定、安全会话与通道设置统一在连接。进度/接收确认保持全局展示，已有可信记录和协议边界不随导航合并。具体入口见 `docs/plans/Two_Modules.md`。
+
 - Android 最低 API 31（Android 12），目标/编译 API 36（Android 16）；不使用 API 36.1 专属 API。
 - Windows 10 22H2 / 11；标准桌面权限、WebView2、支持 BLE 广播的适配器与驱动。
 - BLE 只发现；WiFi/LAN 或 Classic RFCOMM 固定身份 TLS 承载业务。仅蓝牙模式不需要 IP/Wi-Fi，V1 不建立 WiFi Direct 热点。

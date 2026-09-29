@@ -6,6 +6,8 @@
 
 ## 当前范围
 
+主导航为“聊天 / 连接”两个模块。聊天默认打开，消息、图片/文件均从输入框发送；Windows 通过“文件记录与接收设置”展开收件目录、自动接收策略和记录，Android 收件列表在聊天正文、后台/自动接收在右上角“设置”。连接管理通道/绑定/重连与附近发现；Windows 展开“附近可见与广播”，Android 在连接页向下滚动查看扫描。源码及维护入口见 `.agents/skills/linkos-feature-maintenance/references/modules.md` 和 `docs/plans/Two_Modules.md`。
+
 Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已加入源码入口，本轮自动回归及部分 Wi-Fi 聊天/后台/附件/收件图片打开通过；仅蓝牙与剩余子项按下方累计清单登记。历史证据见各 Sprint 的 verification，新增范围/证据见 `docs/plans/Chat_Bluetooth.md` 和 `docs/verification/Chat_Bluetooth_2026-09-28.md`；输入与通知镜像未授权。
 
 ## 默认测试策略与后续联测
@@ -294,9 +296,9 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 
 ## Sprint 3 使用与入口
 
-1. 用 Sprint 2 步骤建立安全连接。默认进入“文件互传”；手机底部可切换“文件 / 连接 / 发现”。在线状态来自认证会话，BLE 信号不授予文件权限。
+1. 用 Sprint 2 步骤建立安全连接。默认进入“聊天”；两端只保留“聊天 / 连接”。文件从聊天输入框＋选择，附近发现合入连接页。在线状态来自认证会话，BLE 信号不授予文件权限。
 2. 手机→电脑：点已连接电脑的“选择文件发送”，在系统选择器选图片、视频、PDF、ZIP 或其他文件；可信设备默认自动接收，电脑关闭对应手机“自动接收此手机”后显示确认弹窗，偏好重连保留。
-3. 电脑→手机：文件页选择已连接手机，再用原生选择器选文件；手机默认自动接收，聊天页关闭“可信设备自动接收”后显示底部确认请求。
+3. 电脑→手机：聊天页选择已连接手机，＋→从文件管理器选择；手机默认自动接收，聊天→设置关闭“可信设备自动接收”后显示底部确认请求。
 4. 顶部进度胶囊显示真实字节、百分比与耗时，可展开/收起及取消；对端完成长度/SHA-256 校验与保存后才显示完成。后台传输须启用前台服务，平台/OEM 限制与实际效果待本轮联测。
 5. Windows 默认 Documents/LinkOS/Received，可点“更改”选择目录；Android 存 Download/LinkOS/Received。重名另存，不覆盖、不自动打开/执行。2 GiB 上限、64 KiB 分块、每连接一个任务、Windows 同时最多两个。取消/断连需重新选文件发送。
 
@@ -308,7 +310,7 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 | Android 文件状态机与可替换流 | `android/core/src/main/kotlin/dev/linkos/core/TransferController.kt`，`PairingController.kt` 的可选 SessionExtension |
 | Android SAF / MediaStore | `android/app/src/main/java/dev/linkos/app/transfer/AndroidFileAccess.kt`、`MainActivity.kt`、`pairing/PairingViewModel.kt` |
 | 桌面页面 / 动画 / 接收弹窗 | `windows/src/transfer.ts`、`transfer.css`、`main.ts` |
-| 手机页面 / 胶囊 / 收件底部面板 | `android/app/src/main/java/dev/linkos/app/ui/TransferScreen.kt`，MainActivity 挂载 |
+| 手机聊天收件 / 胶囊 / 收件底部面板 | `android/app/src/main/java/dev/linkos/app/ui/ChatScreen.kt` / `TransferComponents.kt`，MainActivity 挂载 |
 | 隔离 UI 状态夹具 | `windows/tests/transfer-preview.html` / `.ts`，仅开发环境，明确显示测试标签 |
 | 自动测试 / 真机测试 | `session_tests.rs`、两端 TransferProtocol/TransferController 测试；Android app `androidTest/.../transfer/TransferDeviceTest.kt` |
 | 维护与迁移指导 | `.agents/skills/linkos-feature-maintenance/references/files.md` |
@@ -452,7 +454,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | 手机后台/悬浮/沿边拖动/收起/复制 | app/chat/ChatService.kt；app/dynamicisland 的 geometry/overlay/ui/animation；ConnectionIslandDrawable.kt；Manifest connectedDevice 服务及权限 |
 | 电脑小球、托盘与手动复制 | src-tauri/src/floating.rs；floating.html、src/floating.ts/.css、src/chat.ts/.css |
 | 最近文件/系统文件选择/拖入发送 | src/chat.ts/.css；src-tauri/src/local_files.rs::recent、main.rs::send_file/send_file_path；transfer.rs send_pending 与任务终态 |
-| 可信接收及收件打开 | trust.rs；LinkRuntime 偏好、AndroidFileAccess.received、TransferScreen/ChatScreen、MainActivity ACTION_VIEW |
+| 可信接收及收件打开 | trust.rs；LinkRuntime 偏好、AndroidFileAccess.received、ChatScreen、MainActivity ACTION_VIEW |
 | 真正仅蓝牙数据通道 | protocol/bluetooth-session-v1.json；rfcomm.rs/session.rs；PairingClient/BluetoothClient.kt；core BluetoothStreams.kt |
 | 更新与验收记录 | .agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md；docs/verification/Chat_Bluetooth_2026-09-28.md |
 

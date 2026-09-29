@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
@@ -27,8 +28,6 @@ import com.journeyapps.barcodescanner.ScanOptions
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.discovery.DiscoveryViewModel
-import dev.linkos.app.ui.DiscoveryScreen
-import dev.linkos.app.ui.TransferScreen
 import dev.linkos.app.ui.TransferIsland
 import dev.linkos.app.ui.ReceiveFileSheet
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -61,7 +60,7 @@ class MainActivity : ComponentActivity() {
         else {pendingBackground=false;model.fail("未获得附近设备权限。点击“授权并扫描”重新授权；永久拒绝时可在应用设置中开启")}
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
+    @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
@@ -78,28 +77,30 @@ class MainActivity : ComponentActivity() {
             val backgroundEnabled by pairing.runtime.backgroundEnabled.collectAsStateWithLifecycle()
             val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
             val received by pairing.runtime.received.collectAsStateWithLifecycle()
-            var tab by rememberSaveable { mutableStateOf(2) }
-            androidx.compose.runtime.LaunchedEffect(chatRequest) {if(intent.getBooleanExtra("chat",false)){tab=3;intent.removeExtra("chat")};if(intent.getBooleanExtra("pickFile",false)){intent.removeExtra("pickFile");pickFile(false)}}
+            var tab by rememberSaveable { mutableStateOf(0) }
+            val pages = rememberSaveableStateHolder()
+            androidx.compose.runtime.LaunchedEffect(chatRequest) {if(intent.getBooleanExtra("chat",false)){tab=0;intent.removeExtra("chat")};if(intent.getBooleanExtra("pickFile",false)){intent.removeExtra("pickFile");pickFile(false)}}
             val dark=isSystemInDarkTheme()
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                     TransferIsland(transferState,onCancel=pairing.files::cancel)
                     Box(Modifier.weight(1f)) {
-                        if (tab == 0) DiscoveryScreen(state, onScan = ::requestScan, onStop = model::stop,
-                            onSettings = { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }, hasPermissions = hasPermissions())
-                        else if(tab==1) PairingScreen(pairingState, onScan = {
+                        pages.SaveableStateProvider(tab) {
+                        if(tab==1) PairingScreen(pairingState, onScan = {
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove,
-                            onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth)
-                        else if(tab==2) TransferScreen(pairingState,transferState,onPick={pickFile(false)},onConnect={pairing.controller.resume(it)},onPair={tab=1},received=received,onOpen=::openReceived)
+                            onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
+                            discovery=state,onDiscover=::requestScan,onStopDiscovery=model::stop,
+                            onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions())
                         else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
-                            onConnect={pairing.controller.resume(it)},onBluetooth=::chooseBluetooth)
+                            onConnect={pairing.controller.resume(it)},onConnection={tab=1},transfer=transferState)
+                        }
                     }
-                    NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
-                        listOf("附近","连接","互传","聊天").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("◎","L","⇄","··")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
+                    if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
+                        listOf("聊天","连接").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("··","L")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
                     }
                 }
                 }

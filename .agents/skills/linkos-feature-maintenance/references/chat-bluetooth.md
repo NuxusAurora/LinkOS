@@ -7,6 +7,8 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 ## 聊天协议与状态
 
+两端 UI 现统一为“聊天 / 连接”两个模块，入口与切页/草稿约束见 [两个模块指导](modules.md)。附件从聊天＋发送，Windows 收件设置/文件记录为同页展开面板，Android 后台/自动接收为聊天设置对话框；附近发现与绑定共用连接页。协议/Hub/Controller 不随导航合并。
+
 - 契约 `protocol/chat-v1.json`；Rust `chat.rs`，Kotlin core `ChatController.kt`。文本最多 2048 UTF-8 字节，完整控制帧 4096；id 128 位随机数/32 小写十六进制；拒绝未知/重复字段、错误类型、空白、非法 Unicode 和控制字符（允许换行/Tab）。两端读取共享向量。
 - 每设备 200 条内存记录，重启丢弃；20 条/秒入站；同 id 同文本重复入站只 ACK，不重复记录，冲突拒绝。ACK 仅代表对方内存收到，30 秒无 ACK/断连转未送达，不自动重发、不保存验证码、不读取短信或系统剪贴板。复制必须来自本地点击。
 - Kotlin ChatController 拥有 StateFlow，只通过 send/connected/frame/disconnected/expire 修改；Application 每秒驱动 expire。SessionRouter 通用分派，不让 PairingController 导入聊天/文件。`controlType` 只读取严格 JSON 信封的 type，保留 4096 字节、重复顶层字段、字符串类型和单文档限制；不得在 handles 中调用绑定字段解析器，否则文件 size/offset 数值会提前失败。完整字段校验由 ChatProtocol/TransferProtocol 负责，不能以分派通过代替业务验证。混合 offer/聊天/chunk/ack 及严格信封回归在 ChatControllerTest；本轮先复现失败，再修复并真机验证双向附件。Windows Hub 独立拥有队列/状态，认证后 attach；设备同时有多条会话时发送拒绝，解绑清除聊天历史并关闭旧会话。
@@ -44,7 +46,7 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 - 认证仍强制进行，用户免的是逐文件确认。Windows TrustStore version=1 接受空 permissions（旧数据按本次用户授权解释为自动）、仅 files_auto_receive 或仅 files_require_confirmation；关闭保存后一项，重连保留。更旧客户端不认识关闭标记，不能将新信任存储交给旧版本启动。
 - Android linkos-chat SharedPreferences 中 auto-receive 默认 true；偏好在 LinkRuntime 和接收 offer 时读取，关闭后显示原底部确认面板。此版本手机是全局可信接收策略，Windows 是逐设备；均只对认证会话生效，未知设备拒绝。
 - 文件状态机、限长/路径/offset/SHA-256、不覆盖、发布和撤销清理仍遵循 files.md。自动接收产生 accept 后才创建/传输，不免密码学检查。
-- AndroidFileAccess.received 查询仅本包、Received 目录、已发布的 MediaStore 条目，最近 50 个；完成接收刷新，只读列表用于 TransferScreen/ChatScreen。MIME 从扩展名推断，旧 octet-stream 文件同样推断。
+- AndroidFileAccess.received 查询仅本包、Received 目录、已发布的 MediaStore 条目，最近 50 个；完成接收刷新，只读列表统一用于 ChatScreen。MIME 从扩展名推断，旧 octet-stream 文件同样推断。
 - 用户点击后 MainActivity ACTION_VIEW + 临时只读 Uri 权限，图片也由合适查看器直接显示；无可处理应用给出易懂提示。Manifest 的 queries 只用于判断查看应用存在。不会自动执行/打开，也不读取其他应用文件。
 
 ## 仅蓝牙：真正加密数据通道

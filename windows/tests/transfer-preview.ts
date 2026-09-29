@@ -16,4 +16,4 @@ Object.assign(globalThis,{isTauri:true,__TAURI_INTERNALS__:{invoke:async(command
   if(command==="send_file")update("waiting");
   if(command==="file_auto_receive")device.permissions=args?.enabled?["files_auto_receive"]:[];
 }}});
-mountTransfers(document.querySelector("#files")!,message=>{document.querySelector("#action")!.textContent=message;},()=>{});
+mountTransfers(document.querySelector("#files")!,message=>{document.querySelector("#action")!.textContent=message;});

@@ -13,7 +13,7 @@
 ## Windows 引擎、授权与保存
 
 - `transfer.rs` 的 Hub 拥有 peers、只读 Snapshot、任务与许可；Engine 拥有流、偏移、哈希和超时。`session.rs` 认证后先 attach 再发 ready，逐条路由前/发出前检查已认证 session；Guard 断连终结活跃任务并 abort 清理。send_pending 防止多窗口重复排队；BLE 不参与此链。
-- `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。`send_file` 为当前 WebviewWindow 设置 rfd 父窗口；返回 false 表示取消，true 仅表示通过 Hub request 入队（不等同传输完成），异常返回错误。文件页忽略 bool 后刷新快照，聊天页用 bool 避免取消误报发送；接收设备在调用前固定，选取后 Hub 仍核对已认证唯一会话和并发任务。原生选择器返回本地用户路径，不能让远端提供发送路径。
+- `main.rs` 组合 Tauri 命令 `transfer_status`、`send_file`、`choose_received_dir`、`transfer_action`、`file_auto_receive`。`send_file` 为当前 WebviewWindow 设置 rfd 父窗口；返回 false 表示取消，true 仅表示通过 Hub request 入队（不等同传输完成），异常返回错误。主窗/浮窗共用聊天页＋入口，用 bool 避免取消误报发送；接收设备在调用前固定，选取后 Hub 仍核对已认证唯一会话和并发任务。原生选择器返回本地用户路径，不能让远端提供发送路径。原独立互传页面已并入聊天，入口/约束见 modules.md。
 - 用户追加授权可信设备默认自动接收。`trust.rs` version=1 接受空权限/仅 files_auto_receive（自动）或仅 files_require_confirmation（关闭）；resume 保留，撤销删除。Android auto-receive 默认 true，可关闭后逐次确认。发送仍须本地点选或拖入；身份、长度/哈希、发布和不覆盖检查不变，详见 chat-bluetooth.md。
 - 收件设置 `transfer-settings.json` version=1，绝对目录、严格解析，原子写入；默认用户 Documents/LinkOS/Received。修改目录仅影响后续接收，已有任务保留创建时目录。
 - `.linkos-{id}.partial` 使用 create_new；64 KiB 同步写确保 abort 后关闭句柄；哈希与长度一致才 fsync、关闭、MoveFileExW（不允许替换）发布。同名后缀 `(n)`，Drop 尝试删除未完成文件。
@@ -36,7 +36,7 @@
 - Windows `src/transfer.ts` / `transfer.css` 读取真实绑定/连接与传输快照；`main.ts` 挂载四页导航。名称始终 textContent。没有网络演示设备。500ms 刷新，系统选择器等待时仍刷新状态；聊天附件与浮窗复用文件引擎。
 - 全局黑色胶囊显示实际字节/耗时，可展开/收起，终态 2.5 秒后收起，取消直达引擎。ResizeObserver 为胶囊高度预留布局空间，不能遮住标题或操作。CSS t-resize/t-modal；prefers-reduced-motion 禁用过渡和按钮位移。
 - 接收 dialog 必须 showModal 保持焦点范围，默认拒绝、Escape 拒绝，接收需明确点击；状态变化后关闭，不能因为背景点击默许接收。
-- Android `ui/TransferScreen.kt` 包含 TransferScreen、TransferIsland、ReceiveFileSheet；入口 MainActivity 的根 Surface 必须使用主题 background / onBackground，避免系统窗口白底与深色卡片混用。系统主题字体/颜色与原绘设备轮廓，底部页签；弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。
+- Android `ui/TransferComponents.kt` 保留 TransferIsland、ReceiveFileSheet、DeviceGlyph 和 fileSize；独立 TransferScreen 已移除，ChatScreen 统一附件和收件列表。MainActivity 在两个模块之外挂载进度/确认，根 Surface 使用主题 background / onBackground。弹性尺寸/真实进度，按钮语义说明展开状态，底部收件请求明确确认/拒绝。系统动画缩放由 Compose 处理。
 - 隔离测试入口 `windows/tests/transfer-preview.html/.ts` 注入固定快照并明确标记测试，只供 Vite 开发，不被正式 index 导入或打包。不能用夹具证明原生传输；改 UI 后核对真实空态、长名称、窄窗口、各状态和键盘焦点。
 
 ## 验证与测试工具

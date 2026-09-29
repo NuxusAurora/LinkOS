@@ -16,10 +16,11 @@ import dev.linkos.core.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit, onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit, onBluetooth: (TrustedComputer) -> Unit) {
+fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit, onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit, onBluetooth: (TrustedComputer) -> Unit,
+    discovery: DiscoveryState, onDiscover: () -> Unit, onStopDiscovery: () -> Unit, onSettings: () -> Unit, hasPermissions: Boolean) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
-            Text("绑定你的电脑", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+            Text("连接", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Text("在两端开启 Wi-Fi 或蓝牙，然后扫描电脑的绑定二维码。使用蓝牙前，先在系统蓝牙设置中配对。", lineHeight = 23.sp)
         }
@@ -68,7 +69,8 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
         item {
             HorizontalDivider()
             Spacer(Modifier.height(12.dp))
-            Text("连接后可在“互传”中双向发送文件。灵动岛后台服务运行时，离开 LinkOS 可保持连接；关闭服务后离开会断开，已绑定记录会保留。", fontSize = 12.sp, lineHeight = 21.sp)
+            Text("连接后在“聊天”中发送消息、图片和文件。灵动岛后台服务运行时，离开 LinkOS 可保持连接；关闭服务后离开会断开，已绑定记录会保留。", fontSize = 12.sp, lineHeight = 21.sp)
         }
+        discoveryItems(discovery, onDiscover, onStopDiscovery, onSettings, hasPermissions)
     }
 }

@@ -31,7 +31,9 @@
 
 ## 界面
 
-入口：`windows/src/{main.ts,pairing.ts,transfer.ts,presentation.mjs,style.css,transfer.css}`、`android/app/src/main/java/dev/linkos/app/ui/{DiscoveryScreen,PairingScreen,TransferScreen}.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。文件页面、全局进度及接收确认详见 [文件指导](files.md)。
+2026-09-28 两端主导航合并为“聊天 / 连接”：统一消息/附件、收件记录和连接/发现入口。组合入口及更新/验证约束见 [两个模块指导](modules.md)；独立互传页面已移除，Android 公用进度/接收组件迁至 `ui/TransferComponents.kt`。不要恢复第二个发送设备状态或旧四导航。
+
+入口：`windows/src/{main.ts,pairing.ts,chat.ts,transfer.ts,presentation.mjs,style.css,transfer.css,modules.css}`、`android/app/src/main/java/dev/linkos/app/ui/{DiscoveryScreen,PairingScreen,ChatScreen,TransferComponents}.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。聊天附件、全局进度及接收确认详见 [文件指导](files.md)。
 
 修改卡片、层级、间距和交互时同时检查窄窗口、长中英文名称、字体缩放、加载/禁用/错误/空列表/历史结果。实时计时由业务 Controller/服务拥有；显示不能把发现包装成认证连接。新增绑定 UI 须显式调用前台生命周期清理，过期二维码清除，不把令牌作为文本显示。网页预览无原生 BLE 桥，不能冒充在线设备。
 

@@ -4,13 +4,19 @@ type Message={id:string;peer_id:string;text:string;outgoing:boolean;status:strin
 type FileEntry={name:string;path:string;directory:boolean;size:number;modified:number};
 type Task={id:string;device_id:string;name:string;phase:string;bytes:number;size:number;direction:string;updated_at:number};
 const active=(t:Task)=>["preparing","waiting","offered","transferring","verifying"].includes(t.phase);
-export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false,onMessages?:(messages:Message[])=>void){
+export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false,onMessages?:(messages:Message[])=>void,onConnection?:()=>void){
   host.classList.add("chat-window");
   host.innerHTML=`<header class="chat-header"><div><h2>设备聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
     <div class="chat-messages" role="log" aria-label="聊天记录"></div><div class="chat-file-status" aria-live="polite"></div>
     <div class="attachment-panel" hidden><div class="attachment-title"><strong>最近改动</strong><button class="attachment-close secondary" aria-label="关闭文件面板">×</button></div><small class="recent-scope"></small><div class="recent-files"></div><button type="button" class="system-picker secondary">从文件管理器选择</button></div>
     <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片或文件">＋</button><textarea class="chat-draft" rows="2" aria-label="消息或验证码" placeholder="消息或验证码"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
   const el=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
+  if(!compact){
+    el(".chat-header h2").textContent="聊天";
+    const connect=document.createElement("button");connect.className="secondary chat-connect";connect.textContent="连接设备";
+    connect.onclick=()=>onConnection?.();el(".chat-header").append(connect);
+    el(".chat-file-status").hidden=true;
+  }
   let devices:Device[]=[];let selected="";let messages:Message[]=[];let messageKey="";let deviceKey="";let tasks:Task[]=[];let uploading=false;let picking=false;
   const native=isTauri();
   function notice(text:string){el(".chat-notice").textContent=text;notify(text)}
@@ -60,6 +66,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
       if(!done)throw new Error("等待文件超时");
     }notice("拖入的文件已全部发送完成");return true}catch(e){notice(String(e));return false}finally{uploading=false;await refresh()}
   }
+  if(!native)el(".chat-connection").textContent="界面预览 · 连接手机后可聊天和发送文件";
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);window.addEventListener("beforeunload",()=>clearInterval(timer),{once:true});
   return {dropped,refresh};
 }

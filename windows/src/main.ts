@@ -6,6 +6,7 @@ import { mountPairing } from "./pairing";
 import { mountTransfers } from "./transfer";
 import { mountChat } from "./chat";
 import "./chat.css";
+import "./modules.css";
 
 type Snapshot = { phase: string; detail: string; name: string; windowsVersion: number; discoveryId: string };
 const root = document.querySelector<HTMLDivElement>("#app")!;
@@ -13,15 +14,24 @@ root.innerHTML = `
   <aside class="sidebar">
     <a class="wordmark" href="#main" aria-label="LinkOS 我的设备空间"><span class="logo" aria-hidden="true">L</span>LinkOS</a>
     <p class="sidebar-label">我的设备空间</p>
-    <nav class="app-nav" aria-label="功能"><button data-view="files" class="nav-current">文件互传</button><button data-view="chat">设备聊天</button><button data-view="pairing">安全连接</button><button data-view="discovery-page">附近发现</button></nav>
+    <nav class="app-nav" aria-label="功能"><button data-view="conversation" class="nav-current" aria-current="page">聊天</button><button data-view="connection">连接</button></nav>
     <div class="sidebar-bottom"><span class="local-dot"></span>本地优先<br><small>你的设备，你的连接。</small><p>开发预览 · Sprint 3</p></div>
   </aside>
   <main id="main">
     <header><span class="eyebrow">LINKOS / 你的设备空间</span><span class="platform">WINDOWS CLIENT</span></header>
-    <section id="files" aria-label="文件互传"></section>
-    <div id="discovery-page" hidden>
-    <h1>让手机找到这台电脑。</h1>
-    <p class="intro">开启蓝牙广播，在 Android 手机上的 LinkOS 中查看这台设备。</p>
+    <section id="conversation" aria-label="聊天">
+      <div id="chat"></div>
+      <div id="file-tools" class="t-acc" data-open="false">
+        <button class="t-acc-head secondary" aria-expanded="false" aria-controls="file-tools-body">文件记录与接收设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+        <div id="file-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner"><div id="files"></div></div></div>
+      </div>
+    </section>
+    <section id="connection" aria-label="连接" hidden>
+    <h1>连接</h1>
+    <section id="pairing" class="pairing" aria-label="绑定与安全连接"></section>
+    <div id="nearby-tools" class="t-acc" data-open="false">
+    <button class="t-acc-head secondary" aria-expanded="false" aria-controls="nearby-tools-body">附近可见与广播<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+    <div id="nearby-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner">
     <section class="device-panel" aria-labelledby="device-heading">
       <div class="computer" aria-hidden="true"><div class="monitor"><span>L</span></div><div class="stand"></div></div>
       <div class="device-info"><span class="eyebrow">当前电脑</span><h2 id="device-heading">My PC</h2><p id="os-label">Windows</p></div>
@@ -37,8 +47,8 @@ root.innerHTML = `
       </form>
       <div id="status-detail" class="status-detail" role="status" aria-live="polite">正在读取客户端状态…</div>
     </section>
-    <section class="instructions" aria-labelledby="next-heading"><h2 id="next-heading">在手机上继续</h2><ol><li><span>1</span><div>打开 LinkOS<small>Android 12 或更新版本</small></div></li><li><span>2</span><div>允许附近设备权限<small>并保持蓝牙开启</small></div></li><li><span>3</span><div>查看设备列表<small>名称、系统与信号强度</small></div></li></ol></section>
-    </div><section id="pairing" class="pairing" aria-label="绑定与安全连接" hidden></section><section id="chat" aria-label="设备聊天" hidden></section>
+    <p class="pairing-note">手机在连接页扫描附近设备。广播名称尚未验证身份，绑定仍需扫描二维码。</p>
+    </div></div></div></section>
     <footer><span>文件在你的设备间直接传输。</span><span>本地连接 · Sprint 3</span></footer>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
@@ -104,9 +114,18 @@ if (desktop) {
 validate();
 mountPairing(el("#pairing"), toast, () => input.value);
 function navigate(view:string) {
-  for(const id of ["files","chat","pairing","discovery-page"]) el(`#${id}`).hidden=id!==view;
+  for(const id of ["conversation","connection"]) el(`#${id}`).hidden=id!==view;
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{b.classList.toggle("nav-current",b.dataset.view===view);b.setAttribute("aria-current",b.dataset.view===view?"page":"false");});
 }
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view!)));
-mountTransfers(el("#files"),toast,()=>navigate("pairing"));
-mountChat(el("#chat"),toast);
+mountTransfers(el("#files"),toast);
+mountChat(el("#chat"),toast,false,undefined,()=>navigate("connection"));
+document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
+  const trigger=disclosure.querySelector<HTMLButtonElement>(".t-acc-head")!;
+  const panel=disclosure.querySelector<HTMLElement>(".t-acc-panel")!;
+  trigger.onclick=()=>{
+    const open=disclosure.dataset.open!=="true";
+    disclosure.dataset.open=String(open);trigger.setAttribute("aria-expanded",String(open));
+    panel.inert=!open;panel.setAttribute("aria-hidden",String(!open));
+  };
+});

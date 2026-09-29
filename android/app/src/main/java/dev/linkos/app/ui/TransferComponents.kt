@@ -3,12 +3,10 @@ package dev.linkos.app.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -58,34 +56,6 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
             Text(state.detail,color=Color(0xffc9c9cf),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=8.dp))
             if(state.active && state.phase!="offered") TextButton(onClick=onCancel,modifier=Modifier.align(Alignment.End)) {Text("取消传输",color=Color(0xffb9d9ff))}
         }
-    }
-}
-
-@Composable fun TransferScreen(pairing:PairingState,transfer:TransferState,onPick:()->Unit,onConnect:(TrustedComputer)->Unit,onPair:()->Unit,received:List<dev.linkos.app.transfer.ReceivedFile> = emptyList(),onOpen:(dev.linkos.app.transfer.ReceivedFile)->Unit={}) {
-    LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(horizontal=24.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        item {Text("文件互传",style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold);Text("从你的设备，到你的设备。",style=MaterialTheme.typography.bodyLarge,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=8.dp))}
-        item {
-            Box(Modifier.fillMaxWidth().height(158.dp),contentAlignment=Alignment.Center) {
-                val ring=MaterialTheme.colorScheme.outlineVariant
-                Canvas(Modifier.size(148.dp)) {for(scale in listOf(.48f,.72f,.96f)) drawCircle(ring,radius=size.minDimension*.5f*scale,style=Stroke(1.dp.toPx()))}
-                Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.size(84.dp)) {Box(contentAlignment=Alignment.Center) {DeviceGlyph(phone=true)}}
-            }
-        }
-        item {Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Text("我的电脑",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium);TextButton(onClick=onPair) {Text("连接设备")}}}
-        if(pairing.devices.isEmpty()) item {Text("还没有绑定电脑",style=MaterialTheme.typography.titleMedium);Text("在电脑开启连接服务，用手机扫描绑定二维码。两台设备需接入同一局域网。",color=MaterialTheme.colorScheme.onSurfaceVariant,style=MaterialTheme.typography.bodyMedium,modifier=Modifier.padding(top=8.dp));OutlinedButton(onClick=onPair,modifier=Modifier.padding(top=16.dp)) {Text("扫码绑定")}}
-        items(pairing.devices,key={it.deviceId}) {device ->
-            val connected=pairing.connectedId==device.deviceId
-            Surface(shape=RoundedCornerShape(22.dp),color=MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {DeviceGlyph();Column(Modifier.padding(start=16.dp).weight(1f)) {Text(device.deviceName,style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.SemiBold);Text(if(connected) "已连接 · 可以互传" else "已绑定 · 等待连接",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(top=6.dp))}}
-                    Spacer(Modifier.height(16.dp));Button(onClick={if(connected) onPick() else onConnect(device)},enabled=!pairing.busy && !transfer.active,shape=RoundedCornerShape(14.dp),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)) {Text(if(connected) "选择文件发送" else "连接电脑")}
-                }
-            }
-        }
-        item {Text("可信设备默认自动接收，可在聊天页关闭。收到的文件点此列表直接打开。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=12.dp))}
-        if(received.isNotEmpty())item {Text("收到的文件",style=MaterialTheme.typography.titleMedium)}
-        items(received,key={it.uri.toString()}) {file->OutlinedButton(onClick={onOpen(file)},modifier=Modifier.fillMaxWidth()) {Column(Modifier.fillMaxWidth()){Text(file.name);Text("${fileSize(file.size)} · 打开",style=MaterialTheme.typography.bodySmall)}}}
-        if(transfer.phase=="completed" && transfer.location.isNotEmpty()) item {Text(transfer.location,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     }
 }
 

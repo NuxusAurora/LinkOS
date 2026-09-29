@@ -1,0 +1,39 @@
+# 聊天 / 连接两个模块验证
+
+## 候选与范围
+
+- 用户要求合并互传/聊天及附近/连接；两端只保留聊天与连接。功能设计、资源归属及维护入口见 [计划](../plans/Two_Modules.md) 和 [维护指导](../../.agents/skills/linkos-feature-maintenance/references/modules.md)。没有修改协议、信任、系统传输适配或业务状态机。
+- 基线 main/HEAD `9df91cf2c353eae50afa899302bd413f61ca1a70`，分支 `codex/two-modules`，工作区 `C:/Users/jacky/.codex/worktrees/two-modules/New project 7`。取号时实现尚未提交，票据 HEAD 不是被测源码的完整版本；忽略目录 `artifacts/two-modules/source*.json` 保存实际文件摘要，`source.diff` 保存工作树差异。
+- #19 源码集合 SHA-256 `4997aafc74e138e5b1e235241fef8924b37914b1dc5cd9ac8674ccb8bde1c340`。#21 仅导航测试辅助查询改为递归遍历无障碍节点，集合 `a6eaeae5ce2c2d83605262d0a571b38d79bb2a212d0faee504e982251f7c8e14`；Android 主程序、core、Windows、协议内容与 #19 一致。
+
+## 静态与构建
+
+- 所有输出在所属 worktree；依赖工具链复用主 checkout 的便携 Java21/Gradle/Cargo 缓存，Android SDK 使用官方安装。忽略目录 `artifacts/two-modules/build.ps1` 设置 JAVA_HOME/GRADLE_USER_HOME/CARGO_HOME/RUSTUP_HOME 与本工作区 CARGO_TARGET_DIR。
+- WindowsCompile：`npm run build`（tsc/Vite）与 `cargo check --tests` 成功；最终 WindowsCheck 重建成功。`npm run tauri -- build --no-bundle` release EXE 构建成功。
+- AndroidCompile：初次移除旧 TransferScreen 时误删共享 DeviceGlyph 所需 Canvas/Stroke 导入，编译明确失败；恢复导入后重新构建成功。不是功能验收证据。
+- #19 AndroidCheck：`:core:test :app:assembleDebug :app:lintDebug` 成功；lint 0 errors / 22 warnings / 2 hints。`:app:assembleDebug :app:assembleDebugAndroidTest` 成功。
+
+## 第一阶段结果
+
+环境为官方 AVD `LinkOS_API36` / `emulator-5580`，Android16/API36 AOSP x86_64；Windows 为本机 WebView2/Tauri release 与 Codex 内置浏览器预览，不是手机真机。
+
+- #19 WindowsCheck：`npm test` 2 passed；Rust 16 passed、2 ignored（手工 Android bridge/transfer host）。Android core XML 汇总 36 tests、0 failures、0 errors。实际命令/输出见 `windows-check.log`、`android-check.log`、`windows-build.log`。
+- #19 浏览器预览端口1482：两个导航入口、聊天→连接设备跳转、附近广播/文件记录折叠面板实际展开、切页保留 `module draft 123`、折叠语义属性核对通过。1280 默认及520窄宽截图已查看；窄宽 DOM document/client 宽度505/505，无横向溢出，两导航可见。错误日志为空。证据 `windows-preview.png`、`windows-narrow.png`。
+- #19 本工作区 release EXE：主窗实际显示两个导航、统一聊天输入/＋入口、文件记录展开入口，点击连接设备后显示绑定、双通道及附近广播入口；原生截图实际核对。未开启真实通道或连接正式设备。
+- #19 模拟器两 APK 安装 Success；ModuleNavigationDeviceTest 两用例均在启动后未找到“消息输入”，手工显式 am start 后实际聊天 UI 正常。logcat 显示 Activity 启动成功，旧文字搜索未返回 Compose 描述节点；修正测试遍历后重新取号，失败不会记成通过。
+- #19 全部构建/测试结束，自己的 release EXE、Vite1482和测试浏览器标签已关闭，端口无监听；未修改模拟器主题/旋转，清理后以 failed 释放。
+- #21 测试 APK 构建成功；递归查询找到输入描述，聊天 intent 用例通过，草稿用例因为描述包装节点没有 ACTION_SET_TEXT 失败。实际 XML 包含同坐标的独立 EditText；测试改为操作唯一 editable 节点，未修改业务。清理后 failed 释放。
+- #22 两用例 OK(2 tests)，浅色聊天/连接/设置、深色聊天实际截图核对；后台偏好临时关闭以检查底层页面，原偏好随后恢复。可见 AOSP LatinIME 下发现窗口平移导致标题出屏，截图 `android-ime-final22.png`，该轮 failed 释放。键盘未显示的早期截图不算 IME 通过；测试草稿、主题、硬键盘显示设置及临时 XML 清理/恢复。
+- 修复为 MainActivity 显式 adjustResize、根统一 IME 留白，输入时收起两导航/说明，保留标题、设置和输入动作。#23 集合 SHA-256 `9a6b94c5914d2e121349fcb8aec1295e82f26c354eb26b5715b416972fb324f2`，结束摘要一致；AndroidCheck/core36/lint0与两 APK 构建成功，安装 Success、导航 OK(2 tests)。实际浅色竖屏及横屏可见 LatinIME下标题/设置/输入可访问；旋转保留 `module_visual_123`，收键盘恢复导航；深色连接页可滚动到完整附近区域，重扫/蓝牙设置可见。截图 `android-ime-visible23.png`、`android-landscape-keyboard23.png`、`android-dark-nearby-full23.png` 已查看。横屏输入时消息区高度很小，列表通过自身滚动呈现，不将此扩展为其他 IME/字体通过。
+- #23 清理后 passed 并释放：Gradle/仪器完成，无主机/预览；测试草稿清空，夜间模式no、旋转1/0、show_ime_with_hard_keyboard=0、后台偏好true恢复，自动接收偏好未改；自己的临时 XML已删除、reverse为空，专用 AVD正常保留。
+- #23 APK SHA-256 `2432a1fddc8f1c61838bdd9015b726e836699e4de68ce2531909d42ca8bf5235`；测试 APK `c0c46f6d7b0d8422314933a2ddced2c30d8c59ae4873cab06c91a49149b7c668`；Windows EXE `5fcc77b2e6692dbec2b1624ce1448e48f81eae906d5398c91c8b4c959436b712`。路径为本工作区 android/app/build/outputs/apk/debug、apk/androidTest/debug 与 windows/src-tauri/target/release；忽略原始证据不提交。
+- 测试期间 main 已前进到 `b0ea690`（包含手机胶囊及 Windows 单实例）；现有未提交 UI 改动与主线指导重叠，先完成稳定候选第一阶段并提交，再在设计分支同步 main、重新取号做最终集成复验。旧票不证明合并树已通过。
+
+## 解耦复查与设计应用
+
+- 导航只组合已有 Controller 快照/命令；发现仍不可信，core/系统适配无 UI 依赖。Android discoveryItems 使用连接页单一 LazyColumn，无嵌套滚动宿主；各页 SaveableStateHolder 保存草稿和地址。Windows 页面保持挂载，聊天为唯一主窗发送目标；transfer.ts 保留收件策略/记录与全局确认/进度，不再维护另一套选择目标。
+- 实际读取 ios-hig-design/avoid-ai-design 的层级、语义颜色、系统字体、触区和焦点规则；widgetkit 的尺寸分工应用于设备信息，activitykit 的紧凑/展开与单一实时状态用于保留的全局传输状态。Windows 按 transitions-dev accordion 使用250ms语义时长、aria-expanded、inert、aria-hidden及减少动画；没有引入 Apple API 或改变技术栈。
+
+## 第二阶段与限制
+
+真实 BLE/RFCOMM、相机扫码、消息/文件送达与哈希、文件选择器/收件打开、权限与厂商后台组合、大字体/读屏/更多 IME 未在本轮真机验证。空态预览和构建不证明这些功能通过。第一阶段完成并提交后，在唯一 [真机待测清单](Real_Device_Pending.md) 登记新版本与正常/异常步骤；不重复维护另一份待测矩阵。
