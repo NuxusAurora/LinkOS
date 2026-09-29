@@ -9,7 +9,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 ## 开始工作
 
-读取根目录 `AGENTS.md`、`HANDOFF.md`、`RUNBOOK.md` 和相关 Sprint 计划；检查 Git 工作树，保留其他工作。磁盘文件优先于历史摘要。当前授权 Sprint 1–3，文件为双向互传；Sprint 4–6 规划不构成实施授权。
+读取根目录 `AGENTS.md`、`HANDOFF.md`、`RUNBOOK.md` 和相关 Sprint 计划；检查 Git 工作树，保留其他工作。新设计进入已授权实施时，先按 [worktree 与 main 合入指导](../linkos-test-queue/references/worktree-integration.md) 准备独立设计工作区，全部增改与测试在其中完成，验证最终候选后才快进 main；主线缺失/变化与未验收工作按该指导处理。磁盘文件优先于历史摘要。当前授权 Sprint 1–3，文件为双向互传；Sprint 4–6 规划不构成实施授权。
 
 按本轮功能读取 [功能指导](references/features.md) 对应小节：
 
@@ -19,7 +19,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 配对协议、二维码、密钥、信任存储、WSS、重连、撤销 | [绑定专项指导](references/pairing.md) | 自动测试、USB 真机互通、实际扫码及 Wi-Fi 重启重连通过；设备矩阵限制见验收记录 |
 | Compose / Tauri 页面、卡片、倒计时和错误恢复 | 界面、绑定专项指导的两端界面 | 已接入绑定页面；视觉与功能验收分别记录 |
 | 构建、图标、ADB、协议向量与证据 | 开发工具 | 现有工具，按 RUNBOOK 使用 |
-| 测试申请、FIFO 排队与等待期间代码冻结 | [测试队列技能](../linkos-test-queue/SKILL.md) | 项目默认启用；工具验证及协作限制见 HANDOFF |
+| 新设计 worktree、测试申请/FIFO、代码冻结与 main 安全合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 项目默认启用；脚本不自动合并，工具验证与流程待验证项见 HANDOFF |
 | 双向文件、接收授权、存储、动态进度、设备测试 | [文件专项指导](references/files.md) | 自动检查通过；本机 USB/Wi-Fi 双向 100 MiB、系统选择器和手机深/浅主题已验证 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 剪贴板、远控、通知、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |

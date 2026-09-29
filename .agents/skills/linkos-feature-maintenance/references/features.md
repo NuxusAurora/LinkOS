@@ -44,7 +44,7 @@
 - 构建脚本保留非零退出失败、便携工具链与代理无凭据约束；依赖更新检查双方工具版本兼容，锁文件随必要依赖变化更新。修改 Vite 监听规则保留 Rust 输出目录排除。
 - 图标源及必需 PNG/ICO 可提交；APK/EXE、缓存、诊断、截图放忽略的输出目录。向量不得包含生产私钥或真实令牌。
 - ADB 修复是独立工具：默认只读，Apply/Undo 的设备筛选、管理员及回退标记不可放宽。当前设备已修复；不能为了应用更新重跑修复或并发重启共享 ADB。
-- 测试协调入口 `.agents/skills/linkos-test-queue/{SKILL.md,scripts/reserve.py,scripts/check_queue.py}`：队列脚本独占管理 SQLite 申请状态，依赖 Python 标准库/Git，不依赖 Android/Windows 应用实现，也不启动测试或更改代码；等待者遵守技能的代码冻结规则。修改时保留事务 FIFO、单活动/owner 约束、跨 worktree 的 Git common-dir 路径、异常保留及确认停止后释放；自身回归先申请资格，在临时仓库执行，协作/真机未测项见 HANDOFF。
+- 测试协调入口 `.agents/skills/linkos-test-queue/{SKILL.md,scripts/reserve.py,scripts/check_queue.py}`：队列脚本独占管理 SQLite 申请状态，依赖 Python 标准库/Git，不依赖 Android/Windows 应用实现，也不启动测试或更改代码；等待者遵守技能的代码冻结规则。新设计的独立 worktree、候选/产物证据、main 更新后的 merge/复验和最终 `--ff-only` 见 [worktree 合入指导](../../linkos-test-queue/references/worktree-integration.md)，脚本不自动创建分支或合并。修改时保留事务 FIFO、单活动/owner 约束、跨 worktree 的 Git common-dir 路径、异常保留及确认停止后释放；自身回归先申请资格，在临时仓库执行，协作/真机未测项见 HANDOFF。
 
 按 RUNBOOK 执行受影响的脚本/构建，并记录退出结果；检查脚本失败路径和产物路径是否仍正确。环境改动与应用功能验收分别记录。
 

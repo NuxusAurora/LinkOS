@@ -1,11 +1,15 @@
 ---
 name: linkos-test-queue
-description: LinkOS 项目默认测试申请与 FIFO 排队。执行自动测试、真机测试、双端联调或测试队列自身回归前使用；申请后等待期间不改动代码，取得测试资格后执行并释放。
+description: LinkOS 新设计的 worktree 隔离开发、测试取号与 main 合入指导。执行自动测试、真机测试、双端联调或队列自身回归前申请 FIFO 资格；排队冻结代码，验证最新主线候选后安全快进合入。
 ---
 
 # LinkOS 测试申请与排队
 
 由项目根目录 `AGENTS.md` 默认启用。路径相对仓库根目录，所有聊天及关联 Git worktree 使用同一队列；不派生子代理。
+
+## 设计隔离与主线合入
+
+新设计进入已授权实施时，先按 [worktree 与 main 合入指导](references/worktree-integration.md) 建立独立设计分支和 worktree，所有增改及测试均从该工作区进行。它与其他 worktree 共用本技能队列，不能为隔离工作区另建票库或跳过取号。测试通过只是合入的一个条件；还须同步最新 main、验证最终候选，再在 main checkout 用 `--ff-only` 合入。main 改变、冲突、无手机、历史开发及纯文档例外均按该指导处理。
 
 ## 触发与边界
 
@@ -16,7 +20,7 @@ description: LinkOS 项目默认测试申请与 FIFO 排队。执行自动测试
 
 ## 提交申请
 
-1. 完成实现并保存测试命令、范围、当前 HEAD/相关源码状态及产物位置；一次申请只覆盖本轮必要测试。选择稳定且唯一的 `owner`（聊天 ID，或生成一次 UUID）；后续调用沿用它。
+1. 在设计 worktree 完成实现及与当前 main 的必要同步，提交可测试候选；保存分支/worktree 路径、main 基线 SHA、候选 HEAD/相关源码状态、测试命令/范围及产物位置。脚本只记录 HEAD，不自动验证代码干净或产物来源；验收者另记录摘要。一次申请只覆盖本轮必要测试。选择稳定且唯一的 `owner`（聊天 ID，或生成一次 UUID）；后续调用沿用它。既有未提交开发的验收须额外保存源码摘要，不据此直接合入 main。
 2. 读取队列 `status`，并核对现有测试日志/进程和其他聊天的占用信息。若有未登记的已运行测试，先为该次测试登记 `owner=existing-<唯一标识>` 的占用申请，记录实际进程/测试入口；不要启动第二个测试或停止原测试。原测试结束且资源清理后，关闭该占用。无法确认原测试是否结束时继续等待。
 3. 使用项目内工具提交申请，填写真实命令描述（不写凭据、二维码或个人数据）：
 
@@ -24,6 +28,8 @@ description: LinkOS 项目默认测试申请与 FIFO 排队。执行自动测试
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "本轮测试范围" --command "scripts/dev.ps1 windows-check"
 ```
+
+命令从被测 worktree 根目录执行；从其他目录调用时，使用脚本的实际路径，并在 action 前加 `--project "被测 worktree 的绝对路径"`，不能误登记为 main 工作区。
 
 申请原子分配递增 `ticket`。无活动申请且自己是队首时返回 `state=active`、`ready=true`、退出码 **0**，立即进入测试；否则返回 `state=waiting`、`ready=false`、退出码 **2**，开始排队。报告申请号、排位、测试范围和代码冻结状态。重复同 owner、同范围/命令申请返回原票号；不同申请须先关闭旧申请。
 
@@ -46,7 +52,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 
 ## 执行、释放与中断恢复
 
-1. 取得资格后核对实际源码/产物及手机状态。其他聊天改变了源码时，记录当前版本及差异，验证本轮相关部分；不得用旧产物结果声称当前改动通过。如需修复，先清理并关闭申请，再开发、重新排队。
+1. 取得资格后核对设计 worktree 的实际源码/产物及手机状态。其他 worktree 的 main 前进不改变当前被测候选，不因此中断已有测试；清理释放后再按合入指导同步与复验。若本 worktree 源码被其他任务改变，记录实际版本/摘要及证据范围，不得用旧产物结果声称当前改动通过或允许合入。如需修复/合并，先清理并关闭申请，再开发、重新排队。
 2. 执行原测试，保留原命令、参数、环境与退出判定。测试期间保持被测代码稳定；排队工具只分配资格，不执行测试，也不管理设备。
 3. 全部测试及后台主机结束、测试端口/reverse/临时资源清理后，登记真实结果并释放；失败也要释放，不能占着资格修代码：
 
@@ -54,7 +60,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 2 --owner "chat-id" --result passed --note "实际结果及证据路径；测试进程和资源已清理" --confirm-stopped
 ```
 
-`result` 可用 `passed`、`failed`、`interrupted`、`not-run`。`--confirm-stopped` 是执行者基于进程/清理证据的声明，不是要求用户再次批准；不能提前声明。测试尚未执行但已取得资格，使用 `not-run`。
+`result` 可用 `passed`、`failed`、`interrupted`、`not-run`。`passed` 只表示该票实际执行的测试通过，不证明合入条件全部满足，也不自动合并；必需验收仍未执行时保留待测状态。`--confirm-stopped` 是执行者基于进程/清理证据的声明，不是要求用户再次批准；不能提前声明。测试尚未执行但已取得资格，使用 `not-run`。
 
 脚本调用进程退出不会自动释放，因为测试可能跨多次工具调用。中断/聊天关闭留下的等待票或活动票不按时间失效；不要删除数据库或覆盖别人申请。恢复时核对票号、owner、原测试进程及子进程、端口/设备状态：确认已停止后，等待票用 `cancel`，活动票用 `finish --result interrupted --note "原占用、确认已停止的证据" --confirm-stopped`。确实仍在运行时保留占用。
 

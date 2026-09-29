@@ -26,11 +26,42 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 没有执行的测试明确写“未测试”；编译成功只证明构建，不证明双端互通、手机行为或视觉质量。单纯文档规则更新只需文档静态核对，无需安排手机联测。
 
+## 新设计 worktree 与 main 合入
+
+默认从最新本地 main 的已提交版本创建独立 `codex/<设计名>` 分支和 worktree；源码、指导、构建与测试都在该工作区。创建前检查 Git 工作区及 Codex `list_artifacts`，优先沿用同一设计的可用 worktree；需要新隔离区时使用 `create_worktree`，明确已核对的 main SHA 为 ref，等待返回路径后建立分支。详细入口：`.agents/skills/linkos-test-queue/references/worktree-integration.md`。这不改变新设计的实施授权，也不自动搬迁既有未提交工作；纯文档规则更新按静态核对交付。
+
+| 阶段 | 操作与通过条件 |
+| --- | --- |
+| 开发 | 核对 main 基线，准备设计 worktree；源码、依赖及 APK/EXE 输出独立，手机/端口等仍是共享资源 |
+| 测试候选 | 在设计分支合入最新 main，逐项解决源码/契约/依赖/文档的内容及语义冲突，提交候选并保存 SHA、源码/产物摘要、命令与环境 |
+| 取号 | 从被测 worktree 按下节申请同一 FIFO；等待及测试期间不修改候选，变更前撤回/清理并释放，之后重新申请 |
+| main 改变 | 当前稳定候选继续测试；释放后同步 main，合并后的候选重新取号，执行受影响构建、回归及必要设备/视觉验收 |
+| 最终合入 | 所有必需验收通过、候选包含最新 main，main checkout 干净且无人占用；在 main checkout 仅 `merge --ff-only`，失败则回到设计分支同步/复验 |
+| 结果 | 核对 main 指向最终候选，记录原 main / 被测 / 最终 SHA、票号、证据；不推送，空闲 worktree 可按 Codex 管理工具归档 |
+
+以下 Git 命令仅在阶段条件满足、没有自己的未关闭测试票时执行；替换工作区绝对路径和真实设计分支。取号/测试之间不能执行 merge。main 未签出时先准备可用工作区签出；已签出时使用它原来的 checkout，不能强制移动 checked-out ref。
+
+```powershell
+# 在设计 worktree 核对版本；新候选提交前同步主线并解决冲突：
+rtk proxy git -C "<设计 worktree 绝对路径>" status --short
+rtk proxy git -C "<设计 worktree 绝对路径>" rev-parse main
+rtk proxy git -C "<设计 worktree 绝对路径>" merge --no-edit main
+# 解决/提交候选后记录 HEAD，从该工作区按下节取号验收并清理释放。
+rtk proxy git -C "<设计 worktree 绝对路径>" rev-parse HEAD
+# 验收后重新核对主线是否仍为候选祖先；非零退出则同步后重新取号复验：
+rtk proxy git -C "<设计 worktree 绝对路径>" merge-base --is-ancestor main HEAD
+# 仅在全部合入条件满足时，于干净可用的 main checkout 执行：
+rtk proxy git -C "<main checkout 绝对路径>" merge --ff-only codex/design-name
+rtk proxy git -C "<main checkout 绝对路径>" rev-parse HEAD
+```
+
+main 在最后一步前再次前进导致无法快进时，保留其内容，回到设计 worktree merge/解决/提交，再重新取号复验；禁止强制覆盖、整批 ours/theirs 或在 main 制造未验证的新合并树。默认不 rebase 已共享/已验收的提交，不改写 main 历史。测试后仅补文档证据且被测内容/环境未变时，静态核对并关联原被测 SHA，可复用原测试；任何运行内容变化重新取号。main 不存在、checkout 脏或仍有进程依赖时，保留设计分支并记录条件，不自动新建/重命名 main、stash 或终止他人工作。无手机导致必需验收未执行的功能不得合入 main。
+
 ## 测试申请与排队
 
 项目默认技能：`.agents/skills/linkos-test-queue/SKILL.md`；执行入口：该目录的 `scripts/reserve.py`，需要 Python 3 与 Git（本机 `python` 可用）。自动测试、设备脚本、手动功能/视觉验收、双端联调及队列自身回归均先申请；纯静态检查/编译遵循技能的共享资源边界。此流程不覆盖无手机时默认暂缓测试的条件，也不额外要求用户批准已有授权。
 
-从仓库根目录执行；`chat-id` 换成聊天 ID 或一次生成后沿用的 UUID，票号换成申请实际返回值：
+从被测设计 worktree 的仓库根目录执行；`chat-id` 换成聊天 ID 或一次生成后沿用的 UUID，票号换成申请实际返回值。从其他目录调用时，在 action 前加 `--project "被测 worktree 绝对路径"`，确保票据记录真实工作区及候选 HEAD：
 
 ```powershell
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
@@ -56,6 +87,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 | 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
 | --- | --- | --- | --- | --- | --- |
 | 多聊天真实测试排队与代码冻结 | 可用于本轮验收的手机；两个已授权测试聊天共用该仓库 | A 申请并测试，B 申请并等待；A 清理释放后 B poll 并执行；对比 B 等待期间相关源码状态 | 同时最多一个测试；票号顺序一致；B 等待时无代码修改/冲突操作；失败/取消不残留错误占用 | 后续开始联测时安排两个聊天，连接手机并按实际功能授权操作 | 待用户后续联测；不为验证队列默认创建新聊天或子代理 |
+| 新设计 worktree / main 并发更新后的合入 | 已确定 main 基线、可用于本轮验收的手机、两个已授权工作区、独立产物目录 | A 在设计 worktree 提交候选并取号；B 使 main 增加已验证提交；A 测试释放后 merge 最新 main、解决冲突、重新取号复验，再到 main checkout 用 --ff-only；最后一步前若 main 再前进且不能快进，重复同步/复验 | 同仓库仅一个活动票；等待无写入；不覆盖双方改动/产物；冲突在设计分支解决，新候选有证据；main 最终为已验证候选，脏 checkout/未测功能不合入 | 明确 main 基线，安排现有授权工作区，连接手机并配合受影响功能操作 | 待用户后续联测；本轮仅规则静态核对，未执行协作/设备/合入实测 |
 
 ## 目录与入口
 
