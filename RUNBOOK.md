@@ -28,6 +28,8 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-ca
 
 实现提交 `738083c`；第二阶段按 [唯一清单 RD-036–038](docs/verification/Real_Device_Pending.md) 集中执行。源码合入不会替换正在运行的旧客户端，验收应使用本轮上述产物；每次安装/启动/系统交互仍须测试取号。提交前原生上游示例仅清理行尾空白，逐文件归一与被测源码一致，专项证据保留了两份摘要。
 
+本地 main 已通过合入票 #98 快进至候选 `2686e99`（实现 `738083c` + 真机清单），工作区核对干净；#99 仅补写合入文档。产物仍使用上面的 phone-peripherals 独立路径，既有普通旧客户端没有被替换。详细前后 SHA 与合入记录见专项证据。
+
 照片桥接宿主设置 `LINKOS_BRIDGE_OUTPUT=<独立临时目录>`、`LINKOS_BRIDGE_PORT=0`；从 QR 的实际 endpoint 读取端口（不打印 QR 内容），用 `adb -s <目标> reverse --no-rebind tcp:<端口> tcp:<端口>` 转发，不替换 QR 主机名以免破坏证书校验。将 QR 经 `/data/local/tmp` 复制到测试 app 私有 `files/peripheral-qr.json`，删除临时副本，再执行 `dev.linkos.app.peripherals.PeripheralBridgeDeviceTest`。宿主输出 PHOTO_VERIFIED 后创建该输出目录的 `done` 并等待退出0；清理本票 reverse、测试采集/进程和临时 QR/identity，保留验证照片。此桥接使用准备图片回调，不修改系统剪贴板。
 
 ## 当前项目目录：D 盘（2026-09-29）

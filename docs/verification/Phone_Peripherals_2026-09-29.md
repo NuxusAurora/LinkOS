@@ -13,6 +13,14 @@
 - #95→#97 仅修改两份 Android 仪器测试（FolderFailure 断言、稳定截图、显式 Unit）和验证文档；Android 正式源码/core、Windows/Rust/native/frontend、协议均未改变。
 - 原始日志、截图、摘要保存在本 worktree `artifacts/phone-peripherals/`（忽略目录）；发布输出隔离在 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/`，APK 在本 worktree `android/app/build/outputs/apk/`。
 
+## 本地 main 合入记录
+
+- 合入票 **#98**，owner `phone-peripherals-20260929`，`2026-09-29T14:50:18Z` 取得 active/ready，`2026-09-29T14:52:12Z` passed 释放。票绑定候选完整 SHA、来源分支/worktree、目标 main checkout、申请时 main SHA、第一阶段证据和 RD 条目。
+- 持票重查 main 为 `5d04a0faa0fcfe9387a56b443f0dd15d9fbb727d`、候选为 `2686e99e22e82f19213fdc6830b6ea044b463853`、双方 checkout 干净、main 为祖先；最终 185 运行文件与提交前摘要一致。没有活动 cargo/rustc/原生桥接/预览进程。普通 EXE PID 31132 使用独立 `.builds/pairing-key/` 产物，Codex 工具内核与既有 A 模拟器均保留，不依赖待合入源码。
+- 在 `D:/tool/LinkOS` 执行 `git merge --ff-only 2686e99e22e82f19213fdc6830b6ea044b463853`，退出 0；main 恰为候选，工作区干净。Git 操作已结束后记录并释放；没有 push、部署或新增测试。
+- 原始记录在设计 worktree `artifacts/phone-peripherals/main-integration-98.json`。第一阶段范围仍为 #97 / 同源 #95 与本文件列明的空白整理核对；第二阶段 RD-036–038 仍待用户集中验收。
+- 后续 **#99** 仅静态维护 `HANDOFF.md`、`RUNBOOK.md` 和本文件，记录已完成的合入；其文档提交不改变运行源码/产物，不增加测试通过范围。合入 SHA 为本次时间点，后来 main 的其他提交不能自动继承本轮证据。
+
 ## 静态、构建与自动回归
 
 | 范围 | 实际结果 | 票号与证据 |

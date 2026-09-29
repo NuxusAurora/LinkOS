@@ -6,6 +6,7 @@
 - Windows 原生组件使用独立 CLSID 和会话虚拟摄像头，音频接收写入用户接受的已签名虚拟音频设备。未安装组件时显示明确状态，不显示模拟设备；不自动改变系统默认设备。组件构建与管理员安装入口见 RUNBOOK。
 - 本轮适用 UI 技能：ios-hig-design、widgetkit、activitykit、avoid-ai-design、transitions-dev。落实真实状态、确认/停止动作、间距层级、照片预览、只读提示和原有可折叠面板/减少动效。第一阶段 #97 已通过，复用同源 #95 的 Rust 36 / core 61 / 前端 2 / lint / 原生源和隔离 EXE 界面；B API36 仪器 10 + 实际 Camera2/TLS/照片接收 1、Rust 宿主 1 通过，资源已清理。实际两端截图、产物及限制见 [外设证据](docs/verification/Phone_Peripherals_2026-09-29.md)。Windows 系统外设安装、真实图片粘贴及手机硬件仍待集中真机验收。
 - 实现已本地提交 `738083cf38593cdae1bd41674dfe1b975771ede6`；提交前只整理6份上游原生源行尾空白，归一后与被测源码一致，差异与摘要已记录。第二阶段唯一条目为 [RD-036–038](docs/verification/Real_Device_Pending.md)：系统音视频、拍照/系统粘贴、只读目录/电脑另存。清单另做文档提交，最终 main 合入按固定 SHA/FIFO 单独记录，不推送；历史其他失败/待测条目保留。
+- 本地 main 已由 FIFO **#98** 从 `5d04a0faa0fcfe9387a56b443f0dd15d9fbb727d` 精确快进至清单候选 `2686e99e22e82f19213fdc6830b6ea044b463853`，HEAD 一致、工作区干净，Git 操作结束后 passed 释放。没有源码构建/预览占用；既有 `.builds/pairing-key/` 普通旧 EXE 与 A 模拟器保留。原始合入记录在设计 worktree `artifacts/phone-peripherals/main-integration-98.json`；#99 仅补写本文件、RUNBOOK 和专项证据。设计 worktree 保留新 APK 与原始验证证据；不推送，真实系统组件和 RD-036–038 继续按唯一清单验收。
 
 ## 当前 · 完整项目迁入 D 盘（2026-09-29）
 
