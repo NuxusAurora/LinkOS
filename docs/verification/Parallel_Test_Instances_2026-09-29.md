@@ -48,3 +48,16 @@
 共享队列库仍schema v1，本轮只在临时仓库验证v2迁移/调度。需所有使用中的checkout同步入口/规则且无开放票/外部测试后显式迁移；保留备份。当前main EXE PID25172仍运行，按项目规则未快进合入，未强停或覆盖其产物；main仍3e07561。独立分支包含最新main，可在主线空闲后重查并快进。
 
 真实蓝牙、真实USB/Wi-Fi、OEM后台、更多硬件、跨Windows登录会话、多EXE原生文件选择器/剪贴板/输入组合尚未验收；该实例模式不是OS沙箱。未跑串行对照基准，不宣称具体加速比例。启动器status是最后快照，不单独证明存活；所有实际操作仍核对票、PID及资源。真机项在实现提交后登记唯一Real_Device_Pending清单，状态待用户集中真机测试。
+
+
+## 2026-09-29 合入前集成复验
+
+用户要求合入时main已前进到8a052b4，且旧EXE已退出。设计分支用merge --no-commit --no-ff main保留双方历史，逐项合并HANDOFF/RUNBOOK两段文档；主线RD-029保留给应用内灵动岛，多实例改用RD-030。合并实现提交9fdb6bf。
+
+FIFO #42通过：android-check成功，core36复用未变源码缓存（0失败）；lint0错误/22警告/2提示；android-test-build成功；API36 emulator-5580安装两APK成功，应用内灵动岛/导航/几何/边线instrumentation OK (17 tests)，sprint2-device-test.ps1 -SkipBuild -Serial emulator-5580真实固定TLS/Keystore/Room/恢复/撤销OK (1 test)。实际截图merge42-screen.png已查看，顶部蓝色拖尾与聊天入口正常；不扩展为更多显示条件或真机成功。
+
+Windows、scripts、protocol、android/core与b226576运行源码无差异，复用#40/#41两实例和100MiB证据；本次没有重新运行双实例矩阵。Android新产物摘要：
+- APK：94bf544811f37c7b020d1a7da59f9986ee2cf3e2c373e1ff8f76f30dfbaa09a0
+- 测试APK：98a533d36c74b2b2fbfc2b27ee0e8ab8e74e8aff301b807f2a942f5ef36c3849
+
+源码、产物清单与日志保存在本worktree artifacts/parallel-verification/merge42-*。桥接host/reverse/本轮启动的app/Gradle/Kotlin已清理，借用模拟器A保留；#42 passed释放。真机RD-026/029/030按集成提交9fdb6bf继续待用户集中测试，历史证据保留。共享队列仍v1，本次合入不执行数据库迁移。
