@@ -43,8 +43,15 @@
     transition: none !important;
   }
 }
-#conversation .chat-window {max-width:none;height:clamp(360px,calc(100dvh - 244px),700px);min-height:360px}
-#conversation {padding-top:18px}
+#conversation .chat-window {max-width:none;height:clamp(360px,calc(100dvh - 160px),850px);min-height:360px}
+#conversation {padding-top:0}
+.app-nav {margin-top:32px}
+.pairing-actions {margin:20px 0}
+#connection-options .t-acc-panel-inner {display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.trusted-row details {flex-shrink:0;max-width:50%}
+.trusted-row summary {min-height:44px;display:list-item;cursor:pointer;padding:12px;color:var(--blue)}
+.trusted-row details[open] button {margin-top:12px}
+#qr-panel {max-width:320px}
 #connection .pairing {border-top:0;margin:0 0 24px;padding-top:8px}
 .t-acc {border-top:1px solid var(--line);margin:12px 0 24px}
 .t-acc-head.secondary {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:12px 0;border:0;border-radius:0;text-align:left;background:transparent}
@@ -62,5 +69,5 @@
   .sidebar-label,.sidebar-bottom {display:none}
   .app-nav {display:flex;margin-top:12px}
   .app-nav button {flex:1;text-align:center}
-  #conversation .chat-window {height:clamp(320px,calc(100dvh - 290px),640px);min-height:320px}
+  #conversation .chat-window {height:clamp(320px,calc(100dvh - 240px),740px);min-height:320px}
 }

@@ -60,7 +60,7 @@ class ChatService:Service() {
         }}
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
-        if(intent?.action=="stop"){runtime.setBackgroundEnabled(false);stopSelf();return START_NOT_STICKY}
+        if(intent?.action=="stop"){runtime.controller.disconnect();runtime.setBackgroundEnabled(false);stopSelf();return START_NOT_STICKY}
         if(panel==null && Settings.canDrawOverlays(this))showPanel()
         return START_NOT_STICKY
     }
@@ -203,7 +203,7 @@ class ChatService:Service() {
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
     private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
-    override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);runtime.controller.disconnect();super.onDestroy()}
+    override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){
     val clip=ClipData.newPlainText("LinkOS 消息",text)

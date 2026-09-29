@@ -79,13 +79,40 @@ pub struct SessionService {
     wifi_task: Option<ServiceTask>,
     bluetooth_task: Option<ServiceTask>,
     bluetooth: Option<crate::rfcomm::Listener>,
+    startup_notice: String,
 }
 impl SessionService {
     #[cfg(test)]
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
         Self { port:53317, loopback_only:false, files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), dir,
-            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, bluetooth_task:None, bluetooth:None }
+            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
+    }
+    pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
+        let mut settings = crate::connection_settings::ConnectionSettings::load(&self.dir)?;
+        if let Some(value) = wifi { settings.wifi = value; }
+        if let Some(value) = bluetooth { settings.bluetooth = value; }
+        if let Some(value) = ip { settings.ip = value; }
+        settings.save(&self.dir)?;
+        self.startup_notice.clear();
+        Ok(())
+    }
+    pub async fn restore_channels(&mut self) {
+        let settings = match crate::connection_settings::ConnectionSettings::load(&self.dir) {
+            Ok(value) => value,
+            Err(error) => { self.startup_notice = error; return; }
+        };
+        if let Err(error) = self.shared_state() { self.startup_notice = error; return; }
+        let mut errors = Vec::new();
+        if settings.wifi {
+            if let Some(ip) = settings.address(&addresses()) {
+                if let Err(error) = self.start(ip).await { errors.push(error); }
+            } else { errors.push("Wi-Fi 无可用地址".into()); }
+        }
+        if settings.bluetooth {
+            if let Err(error) = self.start_bluetooth().await { errors.push(error); }
+        }
+        self.startup_notice = errors.join("；");
     }
     pub fn isolated(dir:PathBuf,received:PathBuf)->Self {
         let mut service=Self::with_received_dir(dir.clone(),received.clone());
@@ -102,10 +129,10 @@ impl SessionService {
         let bluetooth_endpoint=self.bluetooth_task.as_ref().filter(|s|s.running()).map(|s|s.endpoint.clone()).unwrap_or_default();
         let endpoint=if wifi_running {wifi_endpoint.clone()} else {bluetooth_endpoint.clone()};
         let mut detail=match (wifi_running,bluetooth_running) {
-            (true,true)=>"Wi-Fi 与蓝牙已开启；手机自动优先使用可连接的 Wi-Fi".to_string(),
-            (true,false)=>"Wi-Fi 服务已开启；等待手机连接".into(),
-            (false,true)=>"蓝牙服务已开启；等待手机连接".into(),
-            _=>"Wi-Fi 与蓝牙服务均已关闭".into(),
+            (true,true)=>"Wi-Fi、蓝牙已开启".to_string(),
+            (true,false)=>"Wi-Fi 已开启".into(),
+            (false,true)=>"蓝牙已开启".into(),
+            _=>"连接已关闭".into(),
         };
         if let Some(shared)=&self.shared { if let Ok(s)=shared.lock() {
             devices=s.trust.list().into_iter().map(|device| {
@@ -115,6 +142,7 @@ impl SessionService {
             qr_expires=s.ticket.as_ref().filter(|t|Instant::now()<t.deadline && now()<t.qr.expires).map(|t|t.qr.expires);
             if let Some(e)=&s.fault {detail=e.clone();}
         }}
+        if !self.startup_notice.is_empty() { detail = self.startup_notice.clone(); }
         Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:addresses(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint}
     }
     fn shared_state(&mut self)->Result<Arc<Mutex<Shared>>,String> {

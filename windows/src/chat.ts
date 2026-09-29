@@ -29,13 +29,13 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   if(!compact)el(".show-ball").onclick=()=>void action("show_chat_ball");
   function renderMessages(){const shown=messages.filter(m=>m.peer_id===selected);const key=JSON.stringify(shown);if(key===messageKey)return;messageKey=key;
     const log=el(".chat-messages");const nearBottom=log.scrollTop+log.clientHeight>=log.scrollHeight-80;log.replaceChildren();
-    if(!shown.length){const empty=document.createElement("p");empty.className="chat-empty";empty.textContent="把消息、验证码或文件发到另一台设备。";log.append(empty)}
     for(const message of shown){const row=document.createElement("article");row.className=`chat-message ${message.outgoing?"outgoing":"incoming"}`;const content=document.createElement("p");content.textContent=message.text;const meta=document.createElement("div");const status=document.createElement("small");status.textContent=message.outgoing?({sending:"发送中",delivered:"已送达",failed:"未送达"}[message.status]??message.status):"收到";const copy=document.createElement("button");copy.className="secondary chat-copy";copy.textContent="复制";copy.onclick=()=>void action("copy_chat_text",{text:message.text});meta.append(status,copy);row.append(content,meta);log.append(row)}
     if(nearBottom)log.scrollTop=log.scrollHeight;
   }
   async function refresh(){if(!native)return;try{
     const [session,rows,files]=await Promise.all([invoke<{devices:Device[];endpoint:string}>("session_status"),invoke<Message[]>("chat_status"),invoke<{tasks:Task[]}>("transfer_status")]);
     devices=session.devices;messages=rows;tasks=files.tasks;
+    el(".chat-peer-label").hidden=devices.length===0;
     if(!devices.some(d=>d.device_id===selected))selected=devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"";
     const key=JSON.stringify(devices)+selected;if(key!==deviceKey){deviceKey=key;const select=el<HTMLSelectElement>(".chat-peer");select.replaceChildren();for(const d of devices){const o=document.createElement("option");o.value=d.device_id;o.textContent=d.device_name+(d.connected?" · 已连接":" · 离线");select.append(o)}select.value=selected;}
     const peer=devices.find(d=>d.device_id===selected && d.connected);
@@ -66,7 +66,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
       if(!done)throw new Error("等待文件超时");
     }notice("拖入的文件已全部发送完成");return true}catch(e){notice(String(e));return false}finally{uploading=false;await refresh()}
   }
-  if(!native)el(".chat-connection").textContent="界面预览 · 连接手机后可聊天和发送文件";
+  if(!native){el(".chat-connection").textContent="未连接 · 界面预览";el(".chat-peer-label").hidden=true;}
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);window.addEventListener("beforeunload",()=>clearInterval(timer),{once:true});
   return {dropped,refresh};
 }

@@ -33,7 +33,9 @@ class LinkRuntime(val app:Application) {
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
-    fun backgroundStarted(value:Boolean){running.value=value}
+    private var foreground = false
+    fun foregroundStarted(value:Boolean){foreground=value;controller.setAutomaticActive(foreground || running.value)}
+    fun backgroundStarted(value:Boolean){running.value=value;controller.setAutomaticActive(foreground || value)}
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
         controller.setPolicy(TransportPolicy(wifi,bluetooth))
@@ -41,5 +43,5 @@ class LinkRuntime(val app:Application) {
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
     fun refreshReceived(){receivedMutable.value=fileAccess.received()}
-    fun stopBackground(){setBackgroundEnabled(false);app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));running.value=false;controller.disconnect()}
+    fun stopBackground(){setBackgroundEnabled(false);app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));backgroundStarted(false)}
 }

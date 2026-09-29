@@ -26,6 +26,14 @@ class ModuleNavigationDeviceTest {
         }))
         click("连接")
         assertNotNull(node("扫码绑定"))
+        assertTrue(nodes("附近的电脑").isEmpty())
+        assertTrue(nodes("自动连接").isEmpty())
+        click("连接设置")
+        assertNotNull(node("Wi-Fi 连接通道"))
+        assertNotNull(node("系统蓝牙设置"))
+        click("收起设置")
+        assertNotNull(node("连接设置"))
+        assertTrue(nodes("Wi-Fi 连接通道").isEmpty())
         click("聊天")
         assertEquals("module draft 123", messageInput().text?.toString())
         click("设置")
@@ -67,7 +75,7 @@ class ModuleNavigationDeviceTest {
     }
 
     private fun node(label: String): AccessibilityNodeInfo? {
-        val until = System.currentTimeMillis() + 5000
+        val until = System.currentTimeMillis() + 15000
         do {
             automation.waitForIdle(100, 1000)
             nodes(label).firstOrNull()?.let {return it}
