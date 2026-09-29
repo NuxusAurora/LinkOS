@@ -11,11 +11,11 @@
 ## 项目基线
 
 - 本地开发主线为 `main`：2026-09-28 用户指定当前开发分支作为 main，原 `codex/linkos-sprint1` 已直接更名，更名时已提交基线为 `9df3a7e`。现有未提交开发保留在当前主线工作区，验收状态按 HANDOFF 记录；后续新设计从最新 main 的已提交版本建立独立 worktree，不能把主线未提交文件视为新 worktree 已包含。
-- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权 Sprint 1–3；用户另授权聊天、手机后台悬浮胶囊、电脑悬浮小球/拖入发送、最近 5 文件与目录浏览、仅蓝牙及可信设备免接收确认。具体范围见 `docs/plans/Chat_Bluetooth.md`；其他 Sprint 4–6 规划不构成授权。Sprint 3 本机 USB/Wi-Fi 双向 100 MiB 已通过。
+- 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权 Sprint 1–3；用户另授权聊天、手机后台悬浮胶囊、电脑悬浮小球/拖入发送、最近 5 文件与目录浏览、仅蓝牙及可信设备免接收确认。2026-09-29 另授权共享文本剪贴板与新短信验证码自动复制（`docs/plans/Shared_Clipboard.md`），以及保留扫码的五位数字密码绑定（`docs/plans/Pairing_Key.md`）；其他 Sprint 4–6 规划不构成授权。Sprint 3 本机 USB/Wi-Fi 双向 100 MiB 已通过。
 - 先读 `HANDOFF.md`、`RUNBOOK.md` 和相关计划 `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md`。
 - Android 原生 Kotlin / Compose；Windows Tauri 2 / Rust / TypeScript。
 - BLE 发现是不可信输入，不能授予文件、剪贴板、通知或远控权限。
-- 协议变更同时更新对应 `protocol/*-v1.json`、Rust/Kotlin 实现和交叉测试；BLE、绑定、文件、聊天、仅蓝牙契约分别为 discovery-v1、pairing-v1、transfer-v1、chat-v1、bluetooth-session-v1.json。
+- 协议变更同时更新对应 `protocol/*-v1.json`、Rust/Kotlin 实现和交叉测试；BLE、绑定、文件、聊天、仅蓝牙与剪贴板契约分别为 discovery-v1、pairing-v1、transfer-v1、chat-v1、bluetooth-session-v1、clipboard-v1.json。
 - 状态通过只读快照向 UI 暴露；系统适配器不依赖 UI。
 - 不加入模拟在线设备，不把编译成功描述为真机成功。
 - 不使用子代理，除非用户明确要求。

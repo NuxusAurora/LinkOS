@@ -44,6 +44,10 @@ class MainActivity : ComponentActivity() {
     private var pendingBackground=false
     private var backgroundPrompted=false
     private var chatRequest by mutableStateOf(0)
+    private val smsPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {granted->
+        pairing.runtime.setOtp(granted)
+        pairing.controller.message(if(granted)"验证码自动复制已开启" else "短信权限未开启，验证码自动复制已关闭")
+    }
     private val nearbySettings=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && hasPermissions();pendingBackground=false;if(resume)setBackground(true)}
     private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && Settings.canDrawOverlays(this);pendingBackground=false;if(resume)setBackground(true)else pairing.controller.message("灵动岛需要悬浮权限，可在聊天页授权并开启")}
     private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value;pendingBackground=false;if(resume)startChatService()}
@@ -77,9 +81,16 @@ class MainActivity : ComponentActivity() {
             val backgroundEnabled by pairing.runtime.backgroundEnabled.collectAsStateWithLifecycle()
             val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
             val received by pairing.runtime.received.collectAsStateWithLifecycle()
+            val clipboard by pairing.runtime.clipboard.state.collectAsStateWithLifecycle()
+            val otp by pairing.runtime.otpEnabled.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(0) }
             val pages = rememberSaveableStateHolder()
             androidx.compose.runtime.LaunchedEffect(chatRequest) {
+                if(intent.action==Intent.ACTION_SEND){
+                    val shared=intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                    intent.removeExtra(Intent.EXTRA_TEXT);intent.action=Intent.ACTION_MAIN;tab=0
+                    if(shared!=null && !pairing.runtime.clipboard.capture(shared))pairing.controller.message("未同步：请先连接设备并在两端开启共享剪贴板，文本最多 2048 字节")
+                }
                 if(intent.getBooleanExtra("chat",false)){tab=0;intent.removeExtra("chat")}
                 val image=intent.getBooleanExtra("pickImage",false)
                 val file=intent.getBooleanExtra("pickFile",false)
@@ -106,7 +117,9 @@ class MainActivity : ComponentActivity() {
                         else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
-                            onConnection={tab=1},transfer=transferState)
+                            onConnection={tab=1},transfer=transferState,
+                            clipboard=clipboard,otp=otp,hasSmsPermission=hasSmsPermission(),
+                            onClipboard=pairing.runtime::setClipboard,onOtp=::setOtp,onClipboardSync=pairing.runtime.clipboardAccess::capture)
                         }
                     }
                     if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
@@ -119,6 +132,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);chatRequest++}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);pairing.runtime.clipboardAccess.focus(hasFocus)}
     override fun onStart() {
         super.onStart()
         foreground = true
@@ -129,6 +143,12 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
+    private fun hasSmsPermission()=ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
+    private fun setOtp(enabled:Boolean){
+        if(!enabled){pairing.runtime.setOtp(false);return}
+        if(hasSmsPermission()){pairing.runtime.setOtp(true);return}
+        smsPermission.launch(Manifest.permission.RECEIVE_SMS)
+    }
     private fun sendSelected(uri:Uri?){
         pickingFile=false
         if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}

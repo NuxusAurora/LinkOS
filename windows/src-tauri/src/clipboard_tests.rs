@@ -1,0 +1,53 @@
+use super::*;
+use std::sync::atomic::{AtomicBool,AtomicU32,Ordering};
+#[derive(Default)] struct Memory {text:Mutex<Option<String>>,sequence:AtomicU32,fail:AtomicBool,writes:Mutex<Vec<String>>}
+impl Memory {fn copied(&self,text:&str){*self.text.lock().unwrap()=Some(text.into());self.sequence.fetch_add(1,Ordering::Relaxed);}}
+impl Access for Memory {
+    fn sequence(&self)->u32{self.sequence.load(Ordering::Relaxed)}
+    fn read(&self)->Result<Option<String>,String>{Ok(self.text.lock().unwrap().clone())}
+    fn write(&self,text:&str,_:bool)->Result<(),String>{if self.fail.load(Ordering::Relaxed){return Err("busy".into())}self.copied(text);self.writes.lock().unwrap().push(text.into());Ok(())}
+}
+fn mode()->String{r#"{"v":1,"type":"clipboard_mode","enabled":"on"}"#.into()}
+fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,id:id.into(),text:text.into(),kind:"text".into()}).unwrap()}
+#[test] fn shared_contract(){
+    let vectors:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/clipboard-v1.json")).unwrap();
+    for v in vectors["vectors"]["valid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_ok(),"{v}")}
+    for v in vectors["vectors"]["invalid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_err(),"{v}")}
+}
+#[test] fn permission_dedup_echo_and_disconnect(){
+    let access=Arc::new(Memory::default());let hub=Hub::new(access.clone());
+    let (guard,mut out)=hub.attach("session".into(),"phone".into());
+    hub.route("session",&mode()).unwrap();out.try_recv().unwrap();
+    hub.route("session",&incoming(&"a".repeat(32),"disabled")).unwrap();assert!(access.writes.lock().unwrap().is_empty());out.try_recv().unwrap();
+    hub.select(Some("phone".into())).unwrap();out.try_recv().unwrap();
+    let text=incoming(&"b".repeat(32),"new phone text");
+    hub.route("session",&text).unwrap();hub.route("session",&text).unwrap();
+    assert_eq!(access.writes.lock().unwrap().len(),1);
+    assert!(hub.route("session",&incoming(&"b".repeat(32),"conflict")).is_err());
+    while out.try_recv().is_ok(){}
+    hub.tick();assert!(out.try_recv().is_err());
+    access.copied("new PC text");hub.tick();
+    assert!(matches!(out.try_recv().unwrap(),Message::Text(t) if matches!(Control::parse(&t).unwrap(),Control::Text{..})));
+    hub.select(None).unwrap();out.try_recv().unwrap();access.copied("private");hub.tick();assert!(out.try_recv().is_err());
+    drop(guard);assert!(hub.route("session",&text).is_err());assert!(!hub.snapshot().ready);
+}
+#[test] fn no_reconnect_replay_failure_ack_and_no_cross_phone_forward(){
+    let access=Arc::new(Memory::default());let hub=Hub::new(access.clone());hub.select(Some("phone".into())).unwrap();
+    access.copied("old before connect");let (_g,mut out)=hub.attach("s".into(),"phone".into());out.try_recv().unwrap();
+    hub.route("s",&mode()).unwrap();out.try_recv().unwrap();hub.tick();assert!(out.try_recv().is_err());
+    let (_g2,mut other)=hub.attach("other".into(),"other-phone".into());hub.route("other",&mode()).unwrap();other.try_recv().unwrap();
+    access.fail.store(true,Ordering::Relaxed);hub.route("s",&incoming(&"c".repeat(32),"new")).unwrap();
+    assert!(matches!(out.try_recv().unwrap(),Message::Text(t) if matches!(Control::parse(&t).unwrap(),Control::Ack{status,..} if status=="failed")));
+    access.fail.store(false,Ordering::Relaxed);hub.route("s",&incoming(&"c".repeat(32),"new")).unwrap();out.try_recv().unwrap();hub.tick();assert!(other.try_recv().is_err());
+    hub.revoke("phone").unwrap();assert!(hub.snapshot().device.is_none());assert!(hub.route("s",&mode()).is_err());
+}
+#[test] fn revoke_storage_failure_disables_memory_and_reports_error(){
+    let dir=std::env::temp_dir().join(format!("linkos-clipboard-revoke-{}",sha2_id(&crate::session_protocol::random().unwrap())));
+    std::fs::create_dir(&dir).unwrap();
+    let hub=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();
+    let id="a".repeat(64);hub.select(Some(id.clone())).unwrap();
+    let pending=dir.join("clipboard-settings.pending");
+    std::fs::create_dir(&pending).unwrap();
+    assert!(hub.revoke(&id).is_err());assert!(hub.snapshot().device.is_none());
+    std::fs::remove_dir(pending).unwrap();std::fs::remove_file(dir.join("clipboard-settings.json")).unwrap();std::fs::remove_dir(dir).unwrap();
+}

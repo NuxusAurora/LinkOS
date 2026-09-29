@@ -594,3 +594,22 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 多实例与自动连接集成（19dc923）：普通启动恢复已保存通道，测试启动忽略通道自动恢复并仅启用loopback；测试RFCOMM后端拒绝。BLE扫描/广播运行入口已随主线移除。最新产物/验收见多实例验证文档#50，真机待测编号RD-031。
 
 合入状态：2026-09-29 FIFO #52已将上述实现快进合入main候选ce22b57，#53记录文档；不代表main忽略目录下旧EXE已重新构建或替换。当前已测EXE/APK仍在parallel-test-instances工作区，最终哈希见#50验证记录。共享库仍v1，迁移步骤及其他checkout同步要求不变。
+## 共享剪贴板与验证码（2026-09-29）
+
+实现f882e56及清单0e611d1已通过FIFO #72合入本地main；#74只记录文档。已测APK/EXE仍在 `C:/Users/jacky/.codex/worktrees/shared-clipboard/New project 7`，摘要见 [专项证据](docs/verification/Shared_Clipboard_2026-09-29.md)；合入源码不会自动替换main忽略目录中的旧产物。两端须更新到本版后启用，真实设备按RD-033/034集中验收。
+
+两端更新后，电脑聊天页展开“共享剪贴板设置”，为选中的手机开启；手机“聊天 → 设置”开启“共享剪贴板”。显示就绪后新复制文本自动同步。电脑每次仅选择一台可信手机，换手机会停止旧手机共享。
+
+手机同一设置里开启“短信验证码自动复制”，首次授予短信接收。只在共享就绪时提取新短信中的唯一4–8位数字码，写手机剪贴板并同步到电脑；不开启短信历史或全部通知同步。Android 10+ 手机复制后返回 LinkOS，或系统分享 text/plain 到 LinkOS；后台不能持续读取。系统/安装器可能拒绝 RECEIVE_SMS；36.1 敏感权限限制可能屏蔽 OTP。权限拒绝时在系统应用权限中检查，仍不可用可手动分享。
+
+入口：protocol/clipboard-v1.json，Windows src-tauri/src/clipboard.rs/native_clipboard.rs/session.rs/main.rs 与 src/chat.ts/modules.css；Android core ClipboardController.kt、app clipboard/AndroidClipboard.kt/OtpSmsReceiver.kt、LinkApplication/MainActivity、ui/ChatScreen。维护指导 .agents/skills/linkos-feature-maintenance/references/clipboard.md；设计 docs/plans/Shared_Clipboard.md。
+
+先取 FIFO 票，执行 windows-check/android-check/android-test-build/windows-build；资源较紧时 Windows 构建设置 CARGO_BUILD_JOBS=1。本设计 Rust target 独立保存在 D:/LinkOS-Builds/shared-clipboard/target（worktree target 为 junction），不覆盖其他任务输出。专用 LinkOS_API36_B 在取得资格后以 -port 5582 -no-window -no-snapshot-load -no-snapshot-save 启动；显式 emulator-5582 安装本 worktree 的 app-debug.apk/app-debug-androidTest.apk。无窗口避免 Qt 宿主剪贴板共享干扰；脚本另做独立性预检。原生组件仪器：
+
+    rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emulator-5582 shell am instrument -w -r -e class dev.linkos.app.clipboard.ClipboardDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
+
+实际 EXE/AVD 双向与短信：在全局活动票下，AVD已就绪、9237空闲，提供含 Pillow/zxing-cpp 的现有 Python library directory：
+
+    rtk proxy node scripts/clipboard-device-test.mjs --ticket <实际票号> --owner <owner> --lane b --python-libs <Pillow与zxing-cpp目录>
+
+默认原生 EXE 为本 worktree windows/src-tauri/target/release/linkos.exe；启动器显式 --test-instance lane-b，隔离身份/状态/WebView/端口；结果/截图在 artifacts/shared-clipboard，不能提交二维码或产物。脚本清理自身EXE/reverse/临时QR；调用方关闭自己启动的 B，不关闭借用的 A。真机集中测试见唯一 Real_Device_Pending 清单，静态/构建/第一阶段/第二阶段分别报告。

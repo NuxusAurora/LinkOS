@@ -30,6 +30,7 @@ struct Shared {
     fault: Option<String>,
     files: Arc<crate::transfer::Hub>,
     chat: Arc<crate::chat::Hub>,
+    clipboard: Arc<crate::clipboard::Hub>,
     slots: Arc<Semaphore>,
 }
 impl Shared {
@@ -75,9 +76,10 @@ impl Shared {
     fn revoke(&mut self, id: &str) -> Result<(), String> {
         self.files.close_device(id);
         self.chat.revoke(id);
+        let clipboard_result=self.clipboard.revoke(id);
         self.ticket = None;
         self.sessions.retain(|_, device| device.id != id);
-        let result = self.trust.remove(id);
+        let result = self.trust.remove(id).and(clipboard_result);
         if let Err(e) = &result { self.fault = Some(e.clone()); }
         result
     }
@@ -104,6 +106,7 @@ pub struct SessionService {
     loopback_only: bool,
     pub files: Arc<crate::transfer::Hub>,
     pub chat: Arc<crate::chat::Hub>,
+    pub clipboard: Arc<crate::clipboard::Hub>,
     dir: PathBuf,
     shared: Option<Arc<Mutex<Shared>>>,
     identity: String,
@@ -118,7 +121,7 @@ impl SessionService {
     #[cfg(test)]
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
-        Self { port:53317, loopback_only:false, files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), dir,
+        Self { port:53317, loopback_only:false, files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -187,7 +190,10 @@ impl SessionService {
         }
         self.files.load()?;
         let trust=TrustStore::open(self.dir.join("trusted_devices.json"))?;
-        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),slots:Arc::new(Semaphore::new(16))}));
+        if self.clipboard.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){
+            self.clipboard.select(None)?;
+        }
+        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
@@ -251,6 +257,11 @@ impl SessionService {
         let mut s=self.shared.as_ref().ok_or("请先开启服务")?.lock().map_err(|_|"状态不可用")?;
         if s.fault.is_some() {return Err("信任存储不可用".into());}
         s.trust.auto_receive(&id,enabled)?; s.files.auto_receive(&id,enabled); drop(s); Ok(self.snapshot())
+    }
+    pub fn clipboard_permission(&self,id:String,enabled:bool)->Result<(),String>{
+        let s=self.shared.as_ref().ok_or("请先开启连接")?.lock().map_err(|_|"状态不可用")?;
+        if s.fault.is_some() || !s.trust.contains(&id){return Err("设备未绑定或信任存储不可用".into())}
+        self.clipboard.select(if enabled{Some(id)}else{None})
     }
     pub async fn stop_wifi(&mut self)->Snapshot {
         if let Some(service)=self.key_task.take() {service.stop().await;}
@@ -401,6 +412,8 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let (_files_guard,mut output)=files.attach(session_id.clone(),id.clone(),name,auto_receive);
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
+    let clipboard=shared.lock().map_err(|_|"状态不可用")?.clipboard.clone();
+    let (_clipboard_guard,mut clipboard_output)=clipboard.attach(session_id.clone(),id.clone());
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
     loop {
         {
@@ -410,6 +423,11 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
         tokio::select! {
             biased;
             _ = changed.changed() => {},
+            Some(message)=clipboard_output.recv()=> {
+                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
+                if !clipboard.allows_output(&session_id,&message){continue}
+                ws.send(message).await.map_err(|_|"剪贴板连接已断开")?;
+            },
             Some(message)=chat_output.recv()=> {
                 {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
                 ws.send(message).await.map_err(|_|"聊天连接已断开")?;
@@ -432,7 +450,15 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                 },
                 Ok(Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))))=> {
                     {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
-                    if let Message::Text(text)=&message {if crate::chat::handles(text) {chat.route(&session_id,text)?;continue;}}
+                    if let Message::Text(text)=&message {
+                        if crate::clipboard::handles(text) {
+                            // Hold the authorization lock through the native write: revoke cannot race it.
+                            let s=shared.lock().map_err(|_|"状态不可用")?;
+                            if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}
+                            clipboard.route(&session_id,text)?;continue;
+                        }
+                        if crate::chat::handles(text) {chat.route(&session_id,text)?;continue;}
+                    }
                     files.route(&session_id,message)?;
                 },
                 _ => break,

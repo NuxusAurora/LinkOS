@@ -5,6 +5,13 @@
 - 实现 `e7238cf3105f3b530b99ca98830ed87e784419b3`，独立 `codex/pairing-key`；电脑添加手机显示5位数字/QR，手机密钥绑定，同Wi-Fi或系统已配对蓝牙；120秒、单次票据、每票最多5次查询，保留原安全认证。
 - 第一阶段#76通过：core48/lint0/两APK、导航/输入/取消清空/迁移4、密码与原扫码桥各1、实际数字IME01234和取消重开；Windows同源#62前端2/Rust27/release/原生倒计时预览复用。失败记录、摘要及技能落实见[专项证据](docs/verification/Pairing_Key_2026-09-29.md)。RD-035待用户集中真机测试；当前准备同步最新main共享剪贴板并复验，不推送。
 
+## 当前 · 共享剪贴板与新短信验证码已合入 main（2026-09-29）
+
+- 独立 codex/shared-clipboard，基线 main ad5f8fb。两端独立开关、单可信手机选择、认证会话双向文本、前台/分享入口、受保护新短信数字码自动复制已实现；维护入口 clipboard.md、契约 clipboard-v1 与 RUNBOOK 已更新。
+- 第一阶段最终 #70 passed 并清理释放：前端2/Rust27及EXE通过；Android同源复用#67 core50/APK/lint/组件4；实际EXE+headless API36_B完成独立性、双向原生剪贴板、新SMS/两个关闭开关和宽窄UI。详见 [专项证据](docs/verification/Shared_Clipboard_2026-09-29.md)。
+- 实现 `f882e56`、清单 `0e611d1` 已通过FIFO合入票#72，将main从ad5f8fb精确快进至0e611d1；HEAD一致、工作区干净，无LinkOS进程占用，已passed释放。本票#74仅补记交接/运行/验证文档，不改变已测运行源码；未推送。
+- 手机浅深/横竖与桌面宽窄已预览；唯一清单 [RD-033/034](docs/verification/Real_Device_Pending.md) 待用户集中真机测试。真实运营商/OEM/36.1敏感短信、硬件蓝牙与物理粘贴仍待验收。已测APK/EXE保留在shared-clipboard设计工作区，不能使用main忽略目录内的旧产物代替。
+
 ## 当前 · 电脑端精简已合入 main（2026-09-29）
 
 - FIFO 合入票 #56 已将 main 从 c23dc43b389344706c6c198c0be3e271e600f209 快进至 17d9cdfb5c5ae3467f33dfdca65fcfc8b1dd924c；核对 HEAD 精确一致、工作区干净且无 LinkOS 进程，已 passed 释放。#57 仅补记本文与专项验证文档，不改变运行源码。前端 #55、浏览器 #51、同源后端/Android #50 证据有效；原生界面与真实收发 RD-032 仍待用户集中真机测试。未推送、未部署。下方旧候选/未合入描述为历史状态。
