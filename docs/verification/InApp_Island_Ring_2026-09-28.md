@@ -65,4 +65,6 @@ rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emu
 
 ## main 合入条件
 
+2026-09-29 后续合入：用户确认 EXE 已停止，重新查询无 linkos.exe；main/设计工作区干净，队列无 active/waiting，#34 finished/passed。main 仍为 `3e07561` 且是候选祖先，执行 `git merge --ff-only codex/island-in-app-ring` 成功，main 精确指向 `8cfb9ec1802f3ba2d38962cf78cad5ca1bde2f54`。`git diff 7d9359c codex/island-in-app-ring -- android windows protocol scripts` 为空，复用上述源码摘要及第一阶段证据；候选 diff whitespace 检查通过。随后只追加合入文档，不修改运行源码，不重跑构建/设备测试。RD-029 仍待用户集中真机测试，未推送。以下保留原交付时的阻塞历史。
+
 交付前 main 仍为 `3e07561`，设计分支已包含该提交；main checkout无未提交工作。只读进程查询发现 PID25172 正在运行 `C:/Users/jacky/Documents/ChatGPT/New project 7/windows/src-tauri/target/release/linkos.exe`，非本轮启动，归属未确定。依根目录AGENTS“main checkout…仍被测试/运行占用时，保留设计分支并报告条件”，暂未快进main，没有结束该进程。实现/验证/真机登记均保留在设计分支；客户端自然退出后应重新核对main及占用，若main前进则按合入指导同步和必要复验，再只快进已验证候选。没有推送。
