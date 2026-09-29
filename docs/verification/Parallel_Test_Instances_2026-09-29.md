@@ -65,7 +65,7 @@ Windows、scripts、protocol、android/core与b226576运行源码无差异，复
 
 合入期间main新增956ab10纯文档排队规则，已保留双方文档并同步。运行源码与9fdb6bf完全一致，复用#42及#40/#41，不重复业务测试；最终main操作另领固定候选合入票。首次快进因主线文档未提交被Git拒绝，无文件覆盖。
 
-    
+
 ## 自动连接主线集成 · 最终#50
 
 #48等待期间main先合入自动连接d77cdf6，已撤回该票再同步。解决main.rs/session.rs实际语义冲突：保留main连接设置恢复，但仅普通模式调用restore_channels；测试模式仍主动启动loopback动态端口，不恢复蓝牙；保留已删除的广播入口为删除状态。connection-settings.json加入测试路径重解析检查。集成实现19dc923。main926217d仅追加文档，随后同步不改变运行源码。
