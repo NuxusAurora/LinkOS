@@ -23,7 +23,7 @@ Android 只用 Bouncy Castle 轻量 P-256 API，不注册全局安全 Provider�
 - 120 秒单调+墙钟有效期。QR/密码同票据；重新生成、认证消费、停止、撤销、监听拓扑变化同时清除。最多 5 个合法新 start，正确查询也计数；重复同源同文 start 幂等；pending 10 秒，与 UDP peer / 单条 RFCOMM 连接绑定。失败 finish 删除 pending。额度耗尽只关闭密码查询，二维码仍可用。
 - UDP 53318 仅所选网卡子网，1024 字节、全局有界速率；loopback 测试动态端口；与 Wi-Fi listener 同启停。蓝牙首字节区分两行 JSON 与原 TLS，BufReader 必须保留 ClientHello，不能损坏旧绑定/重连。
 - 手机仅用户提交时查找；UDP 公共广播后单播、最多 8 候选；蓝牙最多 8 系统已配对设备/并行 2 个、每个 5 秒，总 20 秒。取消关闭实际 socket 中断阻塞 IO；策略变化/owner 停止提升 generation，旧结果不发布。后台服务仍拥有运行资源时遵循原生命周期。
-- 草稿只用 remember，取消/成功清空，不进 saved state、偏好或信任库。原生数字键盘/可滚动对话框，扫码/密码同级；PC 时间由 expires 驱动，终态清空 DOM。UI 无网络/密码运算业务。
+- 草稿只用 remember(keyGeneration)，每次打开替换状态，取消/成功清空，不进 saved state、偏好或信任库；保留无障碍非法输入后取消重开的回归，不能只由普通手动取消推断该路径。原生数字键盘/可滚动对话框，扫码/密码同级；PC 时间由 expires 驱动，终态清空 DOM。UI 无网络/密码运算业务。
 
 ## 更新与验证
 
