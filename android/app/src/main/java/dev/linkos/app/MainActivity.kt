@@ -79,7 +79,13 @@ class MainActivity : ComponentActivity() {
             val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
             val received by pairing.runtime.received.collectAsStateWithLifecycle()
             var tab by rememberSaveable { mutableStateOf(2) }
-            androidx.compose.runtime.LaunchedEffect(chatRequest) {if(intent.getBooleanExtra("chat",false)){tab=3;intent.removeExtra("chat")};if(intent.getBooleanExtra("pickFile",false)){intent.removeExtra("pickFile");pickFile(false)}}
+            androidx.compose.runtime.LaunchedEffect(chatRequest) {
+                if(intent.getBooleanExtra("chat",false)){tab=3;intent.removeExtra("chat")}
+                val image=intent.getBooleanExtra("pickImage",false)
+                val file=intent.getBooleanExtra("pickFile",false)
+                intent.removeExtra("pickImage");intent.removeExtra("pickFile")
+                if(image || file)pickFile(image)
+            }
             val dark=isSystemInDarkTheme()
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {

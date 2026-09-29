@@ -29,6 +29,7 @@ class ChatService:Service() {
     private lateinit var windows:WindowManager
     private var panel:LinearLayout?=null
     private var expanded=false
+    private var attachmentsExpanded=false
     private var header:TextView?=null
     private var history:TextView?=null
     private var historyScroll:ScrollView?=null
@@ -114,9 +115,9 @@ class ChatService:Service() {
             true
         }
     }
-    private fun openChat(pickFile:Boolean=false){
+    private fun openChat(pickFile:Boolean=false,pickImage:Boolean=false){
         collapsePanel()
-        startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",pickFile)
+        startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",pickFile).putExtra("pickImage",pickImage)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
     private fun hidePanel(){
@@ -140,7 +141,7 @@ class ChatService:Service() {
     private fun collapsePanel(){
         if(!expanded)return
         panel?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0)}
-        expanded=false;renderPanel()
+        attachmentsExpanded=false;expanded=false;renderPanel()
     }
     private fun showPanel(){
         val decoration=ConnectionIslandDrawable(resources.displayMetrics.density)
@@ -175,16 +176,33 @@ class ChatService:Service() {
             root.addView(input,LinearLayout.LayoutParams(-1,dp(56)))
             val actions=LinearLayout(this)
             fun action(label:String,description:String=label,click:()->Unit){actions.addView(text(label,13f).apply {gravity=Gravity.CENTER;setPadding(dp(4),dp(4),dp(4),dp(4));setSingleLine(true);ellipsize=android.text.TextUtils.TruncateAt.END;isClickable=true;isFocusable=true;contentDescription=description;setOnClickListener{if(expanded)click()}},LinearLayout.LayoutParams(0,dp(44),1f))}
-            action("＋","选择文件"){openChat(pickFile=true)}
+            val attachmentOptions=LinearLayout(this).apply {visibility=if(attachmentsExpanded)View.VISIBLE else View.GONE}
+            action("＋","展开图片和文件选项"){
+                attachmentsExpanded=!attachmentsExpanded
+                attachmentOptions.visibility=if(attachmentsExpanded)View.VISIBLE else View.GONE
+                actions.getChildAt(0).apply {
+                    stateDescription=if(attachmentsExpanded)"已展开" else "已收起"
+                    contentDescription=if(attachmentsExpanded)"收起图片和文件选项" else "展开图片和文件选项"
+                }
+                islandWindows?.refresh()
+            }
+            actions.getChildAt(0).stateDescription=if(attachmentsExpanded)"已展开" else "已收起"
+            actions.getChildAt(0).contentDescription=if(attachmentsExpanded)"收起图片和文件选项" else "展开图片和文件选项"
             action("发送"){try{runtime.chat.send(input.text.toString());input.setText("")}catch(e:Exception){Toast.makeText(this,e.message,Toast.LENGTH_SHORT).show()}}
             action("收起"){collapsePanel()}
             action("隐藏"){hidePanel()};root.addView(actions)
+            fun attachment(label:String,image:Boolean){attachmentOptions.addView(text(label,14f).apply {
+                gravity=Gravity.CENTER;minHeight=dp(44);isClickable=true;isFocusable=true
+                contentDescription="选择$label"
+                setOnClickListener{if(expanded)openChat(pickFile=!image,pickImage=image)}
+            },LinearLayout.LayoutParams(0,dp(44),1f))}
+            attachment("图片",true);attachment("文件",false);root.addView(attachmentOptions)
             updateHistory()
         }
         islandWindows?.setExpanded(expanded)
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
-    private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;expanded=false}
+    private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
     override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);runtime.controller.disconnect();super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){
