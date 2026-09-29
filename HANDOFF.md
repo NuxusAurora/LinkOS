@@ -10,7 +10,7 @@
 - 最终 #15 android-build 47s/android-test-build 9s、USB install Success、OK (8 tests)；窄宽四标签单行/点击收起与正常动画多帧/胶囊锚点固定复验通过。最终产物与12个相关源码摘要见 verification。虚拟机第一阶段未执行，此次按用户已授权的有线真机专项执行，不写成模拟器通过。
 - 实际应用 widgetkit/activitykit/ios-hig-design/avoid-ai-design 的尺寸分工、单一实时状态、纯黑底/既有蓝圈、稳定触区、取消/减少动画与可访问描述。维护覆盖新 references/island-overlay.md、聊天指导、索引、计划、RUNBOOK 和 docs/verification/Island_Long_Edge_2026-09-28.md。
 - 本轮在原 checkout 完成已有未提交开发；用户已把该分支更名 main，新 worktree 规则明确不搬迁旧工作。其他任务的双通道和规则提交保留；仅提交本轮文件，不推送，生成产物/截图不提交。
-- 待用户后续联测/集中真机测试：统一状态与准备/步骤/标准/用户操作维护于 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 的 RD-008/RD-009、长边几何条目及既有 RD-006/RD-007；此处只保留摘要，不重复维护清单。更多设备/IME/可访问性、快速触摸/异常和在线组合未测不声称通过。
+- 实现已本地提交 b616501，随后仅补文档。待用户后续联测/集中真机测试：唯一清单 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 已关联实现/产物及 #14/#15，更新 RD-008/RD-009，新增 RD-024；原在线生命周期/蓝圈另见 RD-006/RD-007。此处只保留摘要，更多设备/可访问性/异常与在线组合未测不声称通过。
 
 ## 当前 · 虚拟机先测、提交后登记真机清单（2026-09-28）
 
