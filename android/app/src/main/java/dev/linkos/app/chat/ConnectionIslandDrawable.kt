@@ -1,80 +1,66 @@
 package dev.linkos.app.chat
 
 import android.animation.ValueAnimator
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.ColorFilter
-import android.graphics.DashPathEffect
-import android.graphics.Outline
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PixelFormat
-import android.graphics.Rect
-import android.graphics.RectF
+import android.graphics.*
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
 import android.view.animation.LinearInterpolator
 
-internal enum class IslandConnectionPhase { IDLE, CONNECTING, CONNECTED }
-
-/** Presentation only: the service supplies the authenticated connection phase. */
-internal class ConnectionIslandDrawable(private val density: Float) : Drawable() {
+/** One short head with a fading tail; success retains the trace until it joins. */
+internal class ConnectionIslandDrawable(private val density: Float,
+                                        private val motion: IslandBorderMotion = IslandBorderMotion()) : Drawable() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(10, 132, 255)
         style = Paint.Style.STROKE
-        strokeWidth = 2 * density
+        strokeWidth = 1.6f * density
         strokeCap = Paint.Cap.ROUND
     }
     private val rect = RectF()
     private val path = Path()
-    private val intervals = floatArrayOf(8 * density, 6 * density)
-    private var phase = IslandConnectionPhase.IDLE
-    private var borderOpacity = 0f
-    private var dashOffset = 0f
+    private val segment = Path()
+    private val measure = PathMeasure()
+    private var initialized = false
     private var drawableAlpha = 255
     private var animator: ValueAnimator? = null
-    private val hideBorder = Runnable { borderOpacity = 0f; invalidateSelf() }
+    private var lastFrame = 0L
+    private var reducedSuccess = false
+    private var reducedFinished = false
+    private val hideBorder = Runnable { reducedFinished = true; invalidateSelf() }
 
     override fun onBoundsChange(bounds: Rect) {
         rect.set(bounds)
         rect.inset(border.strokeWidth, border.strokeWidth)
         path.reset()
         path.addRoundRect(rect, radius(), radius(), Path.Direction.CW)
+        measure.setPath(path, true)
     }
-
-    private fun radius() = minOf(26 * density, rect.height() / 2)
+    private fun radius() = minOf(rect.width(), rect.height()) / 2f
 
     fun setPhase(value: IslandConnectionPhase) {
-        // Message/history updates must not restart the connection or success animation.
-        if (phase == value) return
+        if (initialized && motion.phase == value) return
+        if (animator != null) motion.advance((SystemClock.uptimeMillis() - lastFrame).toFloat())
         dispose()
-        phase = value
-        borderOpacity = if (value == IslandConnectionPhase.IDLE) 0f else 1f
-        dashOffset = 0f
-        when (value) {
-            IslandConnectionPhase.CONNECTING -> if (ValueAnimator.areAnimatorsEnabled()) {
-                animator = ValueAnimator.ofFloat(0f, intervals.sum()).apply {
-                    duration = 1000
-                    repeatCount = ValueAnimator.INFINITE
-                    interpolator = LinearInterpolator()
-                    addUpdateListener { dashOffset = -(it.animatedValue as Float); invalidateSelf() }
-                    start()
+        initialized = true
+        motion.setPhase(value)
+        reducedSuccess = !ValueAnimator.areAnimatorsEnabled() && value == IslandConnectionPhase.CONNECTED
+        reducedFinished = false
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            lastFrame = SystemClock.uptimeMillis()
+            animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1000
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val now = SystemClock.uptimeMillis()
+                    motion.advance((now - lastFrame).toFloat())
+                    lastFrame = now
+                    invalidateSelf()
+                    if (motion.finished) dispose()
                 }
+                start()
             }
-            IslandConnectionPhase.CONNECTED -> if (ValueAnimator.areAnimatorsEnabled()) {
-                animator = ValueAnimator.ofFloat(1f, 0f).apply {
-                    startDelay = 900
-                    duration = 400
-                    addUpdateListener { borderOpacity = it.animatedValue as Float; invalidateSelf() }
-                    start()
-                }
-            } else {
-                // Keep a brief solid acknowledgement even with system animations disabled.
-                scheduleSelf(hideBorder, SystemClock.uptimeMillis() + 900)
-            }
-            IslandConnectionPhase.IDLE -> Unit
-        }
+        } else if (reducedSuccess) scheduleSelf(hideBorder, SystemClock.uptimeMillis() + 900)
         invalidateSelf()
     }
 
@@ -87,14 +73,37 @@ internal class ConnectionIslandDrawable(private val density: Float) : Drawable()
 
     override fun draw(canvas: Canvas) {
         fill.alpha = drawableAlpha
-        canvas.drawRoundRect(RectF(bounds), 26 * density, 26 * density, fill)
-        if (borderOpacity == 0f) return
-        border.alpha = (drawableAlpha * borderOpacity).toInt()
-        border.pathEffect = if (phase == IslandConnectionPhase.CONNECTING) DashPathEffect(intervals, dashOffset) else null
-        canvas.drawPath(path, border)
+        val radius = minOf(bounds.width(), bounds.height()) / 2f
+        canvas.drawRoundRect(RectF(bounds), radius, radius, fill)
+        if (motion.finished || reducedFinished || measure.length <= 0f) return
+        if (reducedSuccess || motion.length >= 1f) {
+            border.alpha = (drawableAlpha * motion.opacity).toInt()
+            canvas.drawPath(path, border)
+            return
+        }
+        if (motion.phase == IslandConnectionPhase.CONNECTED) {
+            border.alpha = drawableAlpha
+            drawSegment(canvas, motion.head - motion.length, motion.length)
+        } else {
+            val count = 48
+            for (i in 0 until count) {
+                val fraction = (i + 1f) / count
+                border.alpha = (drawableAlpha * fraction * fraction).toInt()
+                drawSegment(canvas, motion.head - motion.length + motion.length * i / count,
+                    motion.length / count + .001f)
+            }
+        }
     }
 
-    override fun getOutline(outline: Outline) { outline.setRoundRect(bounds, 26 * density) }
+    private fun drawSegment(canvas: Canvas, start: Float, length: Float) {
+        val normalized = ((start % 1f) + 1f) % 1f
+        val end = normalized + length
+        segment.reset()
+        measure.getSegment(normalized * measure.length, minOf(end, 1f) * measure.length, segment, true)
+        if (end > 1f) measure.getSegment(0f, (end - 1f) * measure.length, segment, true)
+        canvas.drawPath(segment, border)
+    }
+    override fun getOutline(outline: Outline) { outline.setRoundRect(bounds, minOf(bounds.width(), bounds.height()) / 2f) }
     override fun setAlpha(alpha: Int) { drawableAlpha = alpha; invalidateSelf() }
     override fun setColorFilter(colorFilter: ColorFilter?) { fill.colorFilter = colorFilter; border.colorFilter = colorFilter; invalidateSelf() }
     @Deprecated("Deprecated in Android Drawable; required by the base class")

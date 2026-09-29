@@ -1,5 +1,7 @@
 # 聊天、悬浮入口、收件打开与仅蓝牙维护
 
+2026-09-28 当前手机灵动岛＋不再直接选文件，而是正文内展开图片/文件；状态归ChatService，选择后收起/复用MainActivity，照片/文件契约和业务发送不变。菜单/草稿/取消/旋转更新步骤及证据见island-overlay.md和 `docs/verification/Attachment_Options_2026-09-28.md`，真机RD-027待集中测试。
+
 Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双通道专项指导](transports.md) 为准；本节保留各业务与平台适配约束。新增双通道的本轮编译证据见 `docs/verification/Dual_Transport_2026-09-28.md`，旧版单通道真机结果不证明新选路矩阵已通过。
 
 2026-09-28 用户追加授权，已实现源码与运行入口；历史自动回归与部分 Wi-Fi 真机/视觉验证通过，仅蓝牙及剩余矩阵按 verification 登记。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。当前按 AGENTS 两阶段策略：第一阶段取号做虚拟机/模拟器与 windows-check/android-check 等相关自动回归，通过后提交并登记 `docs/verification/Real_Device_Pending.md`；真蓝牙/厂商后台等留第二阶段，用户后续统一真机验收。无真手机不阻塞第一阶段；虚拟机未就绪只做静态/隔离编译并记录待测。
@@ -16,7 +18,7 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 ## Android 后台与悬浮胶囊
 
-当前定位/窗口以 [长边灵动岛指导](island-overlay.md) 为准：竖屏左侧、横屏顶部，标签按方向旋转，dynamicisland 接替旧 Service 的 positionPanel/usableSize。服务/业务/偏好约束继续保留；旧自由拖动验收不作为新布局证据。
+当前定位/窗口以 [四边灵动岛指导](island-overlay.md) 为准：默认左边，左右逐字竖排、上下横排，紧凑尺寸/四动作/展开双击/隐藏恢复/连续成功拖尾见Island_Perimeter计划与证据。服务/业务/偏好约束继续保留。下列旧尺寸、虚线和固定长边手势为历史实现描述，已由专项指导替代，不作为当前版本行为或验收。
 
 - `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。`linkos-chat/background-enabled` 默认 true，`backgroundEnabled` 表示用户偏好，`background` 单独表示前台服务实际运行；主界面开关和通知“停止连接”保存用户关闭选择，服务被系统销毁不篡改偏好。Activity 离开仅在没有实际后台服务且不处于选择器/授权期间时断开。
 - `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。MainActivity 前台 `restoreBackground` 在默认开启且权限齐备时启动；首次缺悬浮权限调用系统授权，拒绝后该 Activity 不反复弹出，聊天页保留“授权并开启灵动岛”。附近设备、悬浮与 Android 13+ 通知权限走原生流程，通知拒绝仍可运行服务；待授权和已尝试状态保存到 savedInstanceState。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。

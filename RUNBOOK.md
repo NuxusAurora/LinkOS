@@ -362,7 +362,9 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 | 错误身份/撤销/不确定绑定 | 可控测试身份、双方新版本、临时数据、资格 | 错误 pin/证书/ready/撤销；auth 后断开再切换；首次绑定中改开关 | 认证失败停止，不以换路免验证；单次 token 不重复消费/发送，不确定时重新生成二维码；原信任保留 | 重新扫码，协助断连及权限操作 | 待用户后续联测 |
 | 开关持久化/视觉/无障碍 | 新版本/已有 v1 DB 备份、长名称、大字体、读屏；资格 | 升级→重启；开关切换/等待/失败/双地址/窄窗；读屏操作；蓝牙权限拒绝/撤回 | 开关语义/标签清楚，无假在线/裁切；旧绑定及双地址保留，权限错误可恢复 | 提供可用显示/字体/读屏环境并操作系统权限 | 待用户后续联测；未预览，不声称视觉通过 |
 
-### 手机灵动岛默认开启与连接外圈
+### 手机灵动岛默认开启与连接外圈（历史动画证据）
+
+以下为旧虚线/900ms/400ms动画的历史说明及验收，当前短线拖尾和成功闭合动画以“手机灵动岛四边布局”为准。
 
 入口：`LinkApplication.kt::backgroundEnabled`（SharedPreferences `linkos-chat/background-enabled`，缺省 true）→`MainActivity.kt::restoreBackground/setBackground`（前台启动、系统权限）→`chat/ChatService.kt`（实际服务、窗口与状态订阅）→`chat/ConnectionIslandDrawable.kt`（绘制/动画）。聊天页开关展示偏好，实际未运行时显示“授权并开启灵动岛”；手动关闭和通知“停止连接”持久保存关闭，系统销毁只改变实际运行状态。没有新增协议、信任或媒体权限。
 
@@ -375,7 +377,23 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 | 默认开关与生命周期 | 新 APK、悬浮/附近设备权限、测试队列资格、已绑定电脑 | 前台启动→连接→退桌面→返回；关闭开关→冷启动→重新开启 | 默认开启并实际显示；后台真实在线；关闭持久保留且服务退出，重新开启可恢复 | 保持方向稳定，授权及前后台切换 | 本机默认开启/后台在线/关闭冷启动保持关闭通过；Android 13+ 通知拒绝、悬浮拒绝/撤回及 Activity 重建待用户后续联测 |
 | 连接外圈、重连与减少动态效果 | 两端安全连接服务、新 APK、可观察握手过程、测试资格 | 连接观察虚线流动→成功实线→外圈消失；失败/快速重连/消息刷新/拖动收起再展开；系统关闭动画后复测 | 成功仅跟随认证；轮廓不裁切；旧淡出不清除新连接；静止模式无旋转且成功提示清理 | 观察连接过程，协助切换连接/系统动画设置 | 成功实线与淡出在实际 Wi-Fi 已目视确认；握手很短未捕获虚线运动，剩余场景待用户后续联测 |
 
-### 手机灵动岛长边布局
+### 手机灵动岛四边布局
+
+最新方向见 `docs/plans/Island_Perimeter.md`；维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，结果 `docs/verification/Island_Perimeter_2026-09-28.md`。默认左边中点，左右文字逐字竖排、上下横排；厚44dp、长度随文本在64–128dp内适配，字体11sp。按住拖遍四边，向上到边顶切换顶部。旋转/IME重新计算，隐藏恢复保留本Service位置，重启回默认位置。
+
+轻点展开后按钮为「＋ / 发送 / 收起 / 隐藏」；此时再双击胶囊打开软件聊天。正文按内容测量（最多296×260dp），空历史区隐藏；收起保存草稿/关闭IME，隐藏保留后台连接/草稿，通过通知「显示胶囊」恢复。短线带渐淡拖尾：等待3600ms一圈，连接中950ms；成功保留当前轨迹继续一圈闭合，停留150ms再1800ms淡出。
+
+FIFO内从所属worktree依次android-check → android-test-build → 显式 `adb -s emulator-5580 install -r` 两APK → `am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求OK(13 tests)。APK路径同下节，生成图在应用外部files/island-border-review，检查后清理。实际预览四边/IME/草稿/四动作/双击/隐藏恢复与旋转，不能用几何或构建代替。真机OEM/射频连接状态等按Real_Device_Pending本轮项等待集中验收。
+
+### LinkOS 单实例
+
+Windows `windows/src-tauri/src/single_instance.rs` 在main入口持有会话级命名内核锁；跨checkout及debug/release共用，重复启动直接退出，托盘/隐藏窗口仍持有，真正退出/进程死亡由OS释放。异常获取失败不继续创建窗口/监听。此版重复启动不主动唤起已隐藏主窗，从已有托盘打开。Android沿用MainActivity singleTask/同进程Service。
+
+FIFO内运行 `scripts/dev.ps1 windows-check` 的 `single_instance::tests`，验证同进程/跨进程争用与退出释放；实际EXE双启动、托盘存活和退出后重启另验。维护入口 `.agents/skills/linkos-feature-maintenance/references/single-instance.md`，证据同Island_Perimeter。
+
+### 手机灵动岛长边布局（历史48×190dp版本）
+
+以下为旧长边版本的操作/证据，不适用于当前四边布局；最新入口见上节。
 
 本台历史结果见 Island_Long_Edge verification；最新待测/通过状态唯一维护于 `docs/verification/Real_Device_Pending.md` 的 RD-008/RD-009/RD-024（在线组合另关联 RD-006/RD-007）。本节提供运行入口和标准，不据此自动把其他设备标记通过。
 
@@ -441,7 +459,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 1. 连接操作使用上节“双通道”：两端可独立开关 Wi-Fi/蓝牙，电脑可同时监听。蓝牙先系统配对；首次扫码或已有绑定设置蓝牙地址，继续验证原公钥。单开独立使用，双开自动优先 Wi-Fi；不再停止另一服务才可开启。
 2. 两端聊天页发送文本，点“复制”手动复制消息/验证码；＋可选图片/文件。聊天仅内存保存每设备最近 200 条，进程退出丢弃，没有离线队列；“已送达”仅表示对端收到，30 秒无确认/断连显示未送达。
-3. 手机“后台灵动胶囊”默认开启，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；前台服务实际启动后，离开/关闭主界面仍维持会话。按住胶囊/展开面板标题拖动，轻点展开可输入、发送、复制或打开文件选择器。连接蓝色外圈动画及具体状态见上节。“收起”回到胶囊，入口、草稿及服务保留；通知“停止连接”保存关闭偏好并停服务清理。强行停止/OEM 杀进程不保证继续收发。
+3. 手机“后台灵动胶囊”默认开启，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；前台服务实际启动后，离开/关闭主界面仍维持会话。按住胶囊/展开面板标题拖动，轻点展开可输入、发送或打开文件选择器；展开后的四动作是＋、发送、收起、隐藏，复制在软件聊天页使用。连接蓝色外圈动画及具体状态见上节。“收起”回到胶囊，入口、草稿及服务保留；通知“停止连接”保存关闭偏好并停服务清理。强行停止/OEM 杀进程不保证继续收发。
 4. 电脑默认显示蓝色可拖动小球（逻辑窗口 96×96），按钮最大直径 64 CSS px，按实际视口宽/高减 24px 适配并居中，给四边和阴影留出空间。点击展开 320×560 的聊天窗口，发送框随窗口宽度收窄，选择接收手机；拖入最多 20 个文件会依次发送到拖入时选定的在线设备，失败/断连停止剩余。×隐藏，小球隐藏至本进程退出；托盘可恢复小球/主窗。关闭主窗保留连接，托盘“退出 LinkOS”真正结束。颜色/视口布局入口 `windows/src/floating.css`，窗口尺寸/屏幕边缘定位入口 `windows/src-tauri/src/floating.rs`，`BALL_WINDOW_SIZE` 同时用于创建和 `ball_layout` 收起；改动后运行 `windows-build`，启动新 EXE 核对启动及展开后收起的小球四边、输入/＋/发送按钮无裁切。
 5. 电脑主窗/浮窗的＋上方显示 Desktop/Documents/Downloads 已检索范围内最新修改的 5 文件；最多 20000 项、深度 6，并标明检索边界。下方点“从文件管理器选择”打开 Windows 原生文件选择窗口，使用系统的地址栏、目录导航与搜索选择文件。确定后发往打开选择器时选中的手机；取消保留附件面板和消息草稿，不创建任务。无接收手机或选择期间断连会明确提示，不保留离线发送队列。近期列表只读元数据；用户选定/拖入且通过认证会话检查后才读取发送内容。入口 `windows/src/chat.ts/.css`、`src-tauri/src/main.rs::send_file`（rfd 父窗口及选择/取消）、`local_files.rs::recent`；旧应用内路径/筛选及 browse_files 已移除。构建用 windows-compile/windows-build，真实附件收发按后续联测表执行。
 6. 可信设备默认自动接收，电脑可逐设备关闭、手机聊天页可全局关闭，关闭后恢复原接收确认。免逐文件确认不免身份、撤销和 SHA-256 检查；已存空 Windows 权限按用户最新要求解释为自动，旧客户端不认识 files_require_confirmation，新数据请用本轮版本。
@@ -473,3 +491,10 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | 仅蓝牙 | 系统已配对、支持 Classic RFCOMM、两端新构建 | 关闭两端 Wi-Fi；电脑仅蓝牙→手机选择电脑/首次 QR；双向文本/图片/文件，错误身份、关蓝牙、撤销、停止 | endpoint bt://，无 IP 依赖，真实双向一致，异常清理/无明文降级 | 系统配对、Wi-Fi/蓝牙切换 | 手机 Wi-Fi关闭、无 reverse/TCP监听时双向文本/131073 字节文件、电脑→手机图片及停止清理通过；初次 RFCOMM失败原因未确定；两端 Wi-Fi同时关闭和其余矩阵待用户后续联测 |
 
 证书反射入口的聚焦真机回归：`scripts/dev.ps1 android-test-build` 后安装 `android/app/build/outputs/apk/debug/app-debug.apk` 与 `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`，执行 SDK adb 的 `shell am instrument -w -e class dev.linkos.app.pairing.PinnedTrustDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求 `OK (2 tests)`。完整固定身份 WSS、错误 pin、Keystore/Room 与撤销回归仍用 `scripts/sprint2-device-test.ps1`，要求 `OK (1 test)`；它使用独立信任和临时 USB reverse，不替代真正无 IP 的蓝牙通道测试。
+
+
+## 手机灵动岛图片/文件菜单
+
+展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
+
+入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。

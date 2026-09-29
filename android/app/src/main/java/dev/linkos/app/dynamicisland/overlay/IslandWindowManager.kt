@@ -8,6 +8,7 @@ import android.view.View
 import android.view.WindowManager
 import android.graphics.Rect
 import dev.linkos.app.dynamicisland.geometry.IslandEdge
+import dev.linkos.app.dynamicisland.geometry.IslandPosition
 import dev.linkos.app.dynamicisland.geometry.LongEdgeLayoutResolver
 import dev.linkos.app.dynamicisland.geometry.ScreenGeometryProvider
 import dev.linkos.app.dynamicisland.animation.IslandAnimator
@@ -18,6 +19,7 @@ class IslandWindowManager(
     context: Context,
     private val windows: WindowManager,
     private val provider: ScreenGeometryProvider,
+    initialPosition: IslandPosition = IslandPosition(),
     private val onFailure: () -> Unit,
 ) : DisplayManager.DisplayListener {
     private val displays = context.getSystemService(DisplayManager::class.java)
@@ -30,7 +32,11 @@ class IslandWindowManager(
     // on the first traversal. Track ownership rather than using attachment as a proxy.
     private val registered = mutableSetOf<View>()
     // Preserve the relative position along the edge across rotation/resizing.
-    private var alongEdge = .5f
+    private var alongEdge = initialPosition.fraction
+    private var edge = initialPosition.edge
+    val position get() = IslandPosition(edge, alongEdge)
+    private var dragX = 0f
+    private var dragY = 0f
     private val islandParams = IslandLayoutParamsFactory.create()
     private val contentParams = IslandLayoutParamsFactory.create().apply {
         flags = IslandLayoutParamsFactory.flags(expanded = true)
@@ -40,6 +46,7 @@ class IslandWindowManager(
     fun attach(islandView: LongEdgeIslandView, contentView: View) {
         island = islandView
         content = contentView
+        islandView.onLabelSizeChanged = { refresh() }
         refresh()
         if (island == null) return
         displays.registerDisplayListener(this, Handler(Looper.getMainLooper()))
@@ -57,14 +64,22 @@ class IslandWindowManager(
         animator.animateTo(value) { refresh() }
     }
 
+    fun beginDrag() {
+        val g = provider.getGeometry()
+        val placement = resolver.resolve(g, alongEdge, g.imeBottom, edge, island?.preferredLength(edge) ?: g.dp(128))
+        dragX = placement.bounds.exactCenterX()
+        dragY = placement.bounds.exactCenterY()
+    }
+
     fun moveBy(dx: Int, dy: Int) {
         val g = provider.getGeometry()
-        val placement = resolver.resolve(g, alongEdge, g.imeBottom)
-        val span = if (placement.edge == IslandEdge.LEFT)
-            placement.safeBounds.height() - placement.bounds.height()
-        else placement.safeBounds.width() - placement.bounds.width()
-        val delta = if (placement.edge == IslandEdge.LEFT) dy else dx
-        if (span > 0) alongEdge = (alongEdge + delta.toFloat() / span).coerceIn(0f, 1f)
+        val safe = resolver.resolve(g, imeBottom = g.imeBottom).safeBounds
+        dragX = (dragX + dx).coerceIn(safe.left.toFloat(), safe.right.toFloat())
+        dragY = (dragY + dy).coerceIn(safe.top.toFloat(), safe.bottom.toFloat())
+        val position = resolver.positionAt(g, dragX, dragY, edge,
+            island?.preferredLength(IslandEdge.LEFT) ?: g.dp(128), island?.preferredLength(IslandEdge.TOP) ?: g.dp(128))
+        edge = position.edge
+        alongEdge = position.fraction
         refresh()
     }
 
@@ -75,12 +90,16 @@ class IslandWindowManager(
             val g = provider.getGeometry()
             // Root insets belong to the small overlay frame. Only full-window
             // metrics provide a keyboard height in the same coordinate space as g.
-            val placement = resolver.resolve(g, alongEdge, g.imeBottom)
+            val placement = resolver.resolve(g, alongEdge, g.imeBottom, edge, islandView.preferredLength(edge))
             islandView.edge = placement.edge
             applyWindow(islandView, islandParams, placement.bounds, g.screenWidth, false)
 
             if (expanded || animator.progress > 0f) {
-                applyWindow(contentView, contentParams, resolver.contentBounds(g, placement, animator.progress), g.screenWidth, expanded)
+                val full = resolver.contentBounds(g, placement, 1f)
+                contentView.measure(View.MeasureSpec.makeMeasureSpec(full.width(), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(g.dp(260), View.MeasureSpec.AT_MOST))
+                applyWindow(contentView, contentParams,
+                    resolver.contentBounds(g, placement, animator.progress, contentView.measuredHeight), g.screenWidth, expanded)
             } else if (contentView in registered) {
                 windows.removeView(contentView)
                 registered.remove(contentView)
@@ -118,6 +137,7 @@ class IslandWindowManager(
 
     fun dispose() {
         animator.cancel()
+        island?.onLabelSizeChanged = null
         displays.unregisterDisplayListener(this)
         for (view in listOfNotNull(content, island)) {
             view.setOnApplyWindowInsetsListener(null)

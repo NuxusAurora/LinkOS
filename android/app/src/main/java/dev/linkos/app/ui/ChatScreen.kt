@@ -39,7 +39,7 @@ import dev.linkos.app.transfer.ReceivedFile
             TextButton(onClick=onConnection) {Text("连接设备")}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(messages.isEmpty() && files.isEmpty()) item {
+            if(!typing && messages.isEmpty() && files.isEmpty()) item {
                 Text("消息和收到的文件会显示在这里。",style=MaterialTheme.typography.bodyMedium,
                     color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=24.dp))
             }

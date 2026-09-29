@@ -6,7 +6,20 @@
 - 实现已提交 `affa4cc`。第一阶段 #19 Windows 前端2/Rust16通过（手工设备host2 ignored），core36通过，Windows release实际预览及窄宽/折叠/草稿核对；#23 安卓构建/lint0/导航OK(2 tests)、竖横屏 LatinIME/草稿、深色连接/附近实际截图核对通过。#19/#21测试辅助查询失败、#22实际 IME平移均已修复并保留历史，不当作通过。证据与产物摘要见 [模块验证](docs/verification/Two_Modules_2026-09-28.md)。
 - 资源与模拟器原设置已恢复，#23 passed释放，测试草稿与临时XML清理，正常 AVD保留。工作在 `codex/two-modules` 独立 worktree完成；忽略构建产物/原始截图日志不提交。
 - 最新 main已前进到 `b0ea690`，下一步在设计分支保留双方历史同步、逐项解决指导冲突并重新取号验证集成候选，之后只快进干净可用main；当前实现尚未合入主线。维护覆盖新 modules指导、原聊天/文件指导、计划、RUNBOOK与规范。
-- 待用户集中真机测试：唯一 [清单](docs/verification/Real_Device_Pending.md) 新增 RD-027，关联图片选择/后台/收件/蓝牙扫码等现有待测ID；真实收发、BLE/RFCOMM、相机、厂商后台和更多字体/读屏/IME未在本轮真机验证。
+- 待用户集中真机测试：唯一 [清单](docs/verification/Real_Device_Pending.md) 新增 RD-028，关联图片选择/后台/收件/蓝牙扫码等现有待测ID；真实收发、BLE/RFCOMM、相机、厂商后台和更多字体/读屏/IME未在本轮真机验证。
+## 当前 · 灵动岛附件类型菜单（2026-09-28）
+
+- 独立codex/chat-attachment-options，main基线b0ea690，实现f6df752。手机灵动岛＋展开图片/文件，再点收回；两项调用原系统选择器，保留悬浮草稿，收起/隐藏清空菜单。
+- 第一阶段FIFO #25：core36、APK/lint（0错误/12警告）通过；API36实际菜单/两选择器/取消/非空草稿/收起重开/横竖屏通过；已清理并释放。证据 `docs/verification/Attachment_Options_2026-09-28.md`。
+- 第二阶段RD-027及RD-025附件入口更新见 `docs/verification/Real_Device_Pending.md`，待用户集中真机测试；本轮未测真实连接/实收和厂商图库。
+
+## 当前 · 灵动岛四边、拖尾与单实例（2026-09-28）
+
+- 在独立 codex/island-perimeter-lock worktree，从 main 9df91cf2 开发。手机默认左边、拖遍四边、左右逐字竖排/上下横排；11sp/44dp厚度/64–128dp文本自适应，正文按内容测量。展开“＋ / 发送 / 收起 / 隐藏”；展开时双击胶囊进入软件，隐藏保留服务/位置/草稿，从通知恢复。
+- 未连接带渐淡尾短线3600ms一圈、连接中950ms；成功保留轨迹跑完一圈闭合，150ms后1800ms淡出。Windows在业务/UI初始化前获取同登录会话命名内核锁，重复启动退出，进程退出自动释放；Android沿用singleTask。重复Windows启动不主动唤起隐藏主窗，托盘可打开。
+- 第一阶段 #20：串行Android检查/测试APK构建通过，API36模拟器13项仪器通过；四边/文字/紧凑四动作/旋转/真实IME/草稿/双击/singleTask/文件取消/隐藏通知恢复已实际核对。未变更Windows源码复用#17的前端2/Rust19回归及#18的正式EXE重复启动/关闭主窗存活/结束后再启证据。源码/产物摘要、失败调查、清理及实际技能落实见 [验收记录](docs/verification/Island_Perimeter_2026-09-28.md)。
+- #20清理并passed释放，设置恢复，专用草稿/临时文件/测试app/Gradle/Kotlin/EXE已结束，reverse/crash为空。维护指南覆盖四边、边线、手势、动作、单实例，RUNBOOK/计划同步。真实连接、权限/OEM/显示输入矩阵等继续在唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 登记：实现1550ade已提交，RD-006/007/008/009/014/024按新版本重开，新增RD-025动作与RD-026单实例；旧长边真机证据不算本版通过。
+- 已核对main仍为基线9df91cf2、干净且无本checkout应用/测试占用，设计分支包含最新main；本地 `git merge --ff-only codex/island-perimeter-lock` 将main快进到候选7f8bfaf（实现1550ade+真机登记7f8bfaf），两端指针一致、工作区干净。随后仅补本条合入记录，业务源码/产物未变，不推送。其他任务在独立worktree测试，未操作其模拟器/进程/源码。
 
 ## 当前 · 官方 Android 虚拟机已就绪（2026-09-28）
 

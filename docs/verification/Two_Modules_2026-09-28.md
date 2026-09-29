@@ -37,3 +37,10 @@
 ## 第二阶段与限制
 
 真实 BLE/RFCOMM、相机扫码、消息/文件送达与哈希、文件选择器/收件打开、权限与厂商后台组合、大字体/读屏/更多 IME 未在本轮真机验证。空态预览和构建不证明这些功能通过。第一阶段完成并提交后，在唯一 [真机待测清单](Real_Device_Pending.md) 登记新版本与正常/异常步骤；不重复维护另一份待测矩阵。
+
+## 同步 main 的集成候选（尚未通过最终第一阶段）
+
+- 实现 `affa4cc`、真机登记 `f796b72` 已提交。随后 merge --no-commit --no-ff main `b0ea690aa2c90eaccd5d28d1b1b8ab5e8639de23`，保留两端历史及新的胶囊/单实例源码。HANDOFF内容冲突保留双方完整小节；自动合并的维护索引/聊天指导/RUNBOOK/唯一真机清单已逐项核对。输入时额外隐藏空态提示，避免横屏狭小消息区出现半行说明。
+- #24 被测合并工作树集合 SHA-256 `bc1a8ec5aa842ca1766920e42e775d723ff742d0c81e834b10c17752a2e2b2e7`，HEAD仍为 `f796b72`，尚未提交合并。WindowsCheck：前端2/Rust19 passed、2手工host ignored；tsc/Vite及release构建成功。AndroidCheck/core36及debug APK/lint成功。
+- Computer Use读取窗口时收到“Computer Use was stopped by the user with the physical Escape key.”，本轮立即停止后续界面控制；只收尾已有构建。最终测试APK、模拟器15项仪器与原生客户端冒烟未执行，不借用#23证明新合并树通过。
+- 已启动构建/测试全部exit0，未启动本轮原生EXE/预览或设备操作，AVD设置未改；#24以interrupted清理释放。后续保持此合并候选，重新取号构建测试APK、明确emulator-5580执行ModuleNavigation/IslandGeometry/IslandBorder与必要实际预览，通过才提交合并、更新RD-028版本并快进main。

@@ -25,20 +25,20 @@ class IslandGeometryDeviceTest {
         val p = resolver.resolve(g)
         assertEquals(IslandEdge.LEFT, p.edge)
         assertEquals(32, p.bounds.left)
-        assertEquals(48, p.bounds.width())
-        assertEquals(190, p.bounds.height())
+        assertEquals(44, p.bounds.width())
+        assertEquals(128, p.bounds.height())
         assertTrue(p.safeBounds.contains(p.bounds))
         assertTrue(p.bounds.top >= 88)
     }
 
-    @Test fun bothLandscapeRotationsAvoidASideCutoutAndKeepTopEdge() {
+    @Test fun explicitTopEdgeInBothLandscapeRotationsAvoidsSideCutouts() {
         for (insets in listOf(Insets.of(80, 24, 64, 24), Insets.of(64, 24, 80, 24))) {
             val g = geometry(2400, 1080, insets)
-            val p = resolver.resolve(g)
+            val p = resolver.resolve(g, edge = IslandEdge.TOP)
             assertEquals(IslandEdge.TOP, p.edge)
             assertEquals(32, p.bounds.top)
-            assertEquals(190, p.bounds.width())
-            assertEquals(48, p.bounds.height())
+            assertEquals(128, p.bounds.width())
+            assertEquals(44, p.bounds.height())
             assertTrue(p.safeBounds.contains(p.bounds))
             assertTrue(p.safeBounds.contains(resolver.contentBounds(g, p, 1f)))
         }
@@ -96,6 +96,60 @@ class IslandGeometryDeviceTest {
         val body = resolver.contentBounds(g, p, 1f)
         assertTrue(p.safeBounds.contains(body))
         assertFalse(Rect.intersects(p.bounds, body))
+    }
+
+    @Test fun dragCanCrossEveryCornerWithoutLiftingThePointer() {
+        val g = geometry(1080, 2400)
+        var edge = IslandEdge.LEFT
+        val safe = resolver.resolve(g).safeBounds
+        val route = listOf(
+            Triple(safe.left + 22f, safe.top.toFloat(), IslandEdge.TOP),
+            Triple(safe.right.toFloat(), safe.top + 22f, IslandEdge.RIGHT),
+            Triple(safe.right - 22f, safe.bottom.toFloat(), IslandEdge.BOTTOM),
+            Triple(safe.left.toFloat(), safe.bottom - 22f, IslandEdge.LEFT))
+        for ((x, y, expected) in route) {
+            val position = resolver.positionAt(g, x, y, edge)
+            assertEquals(expected, position.edge)
+            edge = position.edge
+            assertTrue(safe.contains(resolver.resolve(g, position.fraction, edge = edge).bounds))
+        }
+    }
+
+    @Test fun allFourEdgesOpenInwardAndKeepPositionAcrossRotationAndIme() {
+        for (g in listOf(geometry(1080, 2400), geometry(2400, 1080), geometry(720, 1600).copy(imeBottom = 500))) {
+            for (edge in IslandEdge.entries) {
+                val p = resolver.resolve(g, .25f, g.imeBottom, edge)
+                assertEquals(edge, p.edge)
+                assertTrue(p.safeBounds.contains(p.bounds))
+                for (progress in listOf(.1f, .5f, 1f)) {
+                    val body = resolver.contentBounds(g, p, progress, g.dp(144))
+                    assertTrue(p.safeBounds.contains(body))
+                    assertFalse(Rect.intersects(p.bounds, body))
+                }
+                assertTrue(resolver.contentBounds(g, p, 1f, g.dp(144)).height() <= g.dp(144))
+            }
+        }
+    }
+
+    @Test fun compactLabelUsesContentLengthAndLongLabelsStayBounded() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            val view = LongEdgeIslandView(instrumentation.targetContext)
+            view.label = "L  等待连接"
+            val density = view.resources.displayMetrics.density
+            val side = view.preferredLength(IslandEdge.LEFT)
+            assertEquals(listOf("等", "待", "连", "接"), view.verticalGlyphs(side))
+            val top = view.preferredLength(IslandEdge.TOP)
+            assertTrue(side < 100 * density)
+            assertTrue(top < 100 * density)
+            view.label = "L  " + "这是长消息".repeat(20)
+            assertEquals("…", view.verticalGlyphs(view.preferredLength(IslandEdge.LEFT)).last())
+            assertTrue(view.preferredLength(IslandEdge.LEFT) <= 128 * density)
+            assertTrue(view.preferredLength(IslandEdge.TOP) <= 128 * density)
+            val g = geometry(1080, 2400)
+            assertEquals(72, resolver.resolve(g, islandLength = 72).bounds.height())
+            assertEquals(64, resolver.resolve(g, edge = IslandEdge.TOP, islandLength = 64).bounds.width())
+        }
     }
 
     @Test fun refreshAndDisposeBeforeFirstTraversalDoNotDuplicateOrOrphanWindows() {
