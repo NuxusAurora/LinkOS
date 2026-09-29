@@ -1,0 +1,4 @@
+Microsoft Windows-Camera
+Commit: 626f8b19c5f367602f2e89c6b314573d3776c9df
+Source: Samples/VirtualCamera/VirtualCameraMediaSource/
+LinkOS adaptations: phone frames, local-only IPC, session lifetime, new CLSID.

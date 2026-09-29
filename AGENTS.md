@@ -10,6 +10,8 @@
 
 ## 项目基线
 
+- 2026-09-29 用户另授权手机系统摄像头/麦克风、电脑请求手机拍照并保存到文件夹及图片剪贴板、浏览和使用手机授权目录。文件只读，修改另存电脑；用户接受已签名虚拟音频驱动。设计与边界见 `docs/plans/Phone_Peripherals.md`，维护见 `references/phone-peripherals.md`，不扩大为全手机远控或任意文件系统写回。
+
 - 本地开发主线为 `main`：2026-09-28 用户指定当前开发分支作为 main，原 `codex/linkos-sprint1` 已直接更名，更名时已提交基线为 `9df3a7e`。现有未提交开发保留在当前主线工作区，验收状态按 HANDOFF 记录；后续新设计从最新 main 的已提交版本建立独立 worktree，不能把主线未提交文件视为新 worktree 已包含。
 - 开发基线：`docs/LinkOS_V1_Spec.md`；当前授权 Sprint 1–3；用户另授权聊天、手机后台悬浮胶囊、电脑悬浮小球/拖入发送、最近 5 文件与目录浏览、仅蓝牙及可信设备免接收确认。2026-09-29 另授权共享文本剪贴板与新短信验证码自动复制（`docs/plans/Shared_Clipboard.md`），以及保留扫码的五位数字密码绑定（`docs/plans/Pairing_Key.md`）；其他 Sprint 4–6 规划不构成授权。Sprint 3 本机 USB/Wi-Fi 双向 100 MiB 已通过。
 - 先读 `HANDOFF.md`、`RUNBOOK.md` 和相关计划 `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md`。

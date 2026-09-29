@@ -1,0 +1,34 @@
+"""Development-only contract vector generation; normal verification reads saved vectors."""
+import json
+import struct
+from pathlib import Path
+
+root = Path(__file__).resolve().parent.parent
+identifier = "00112233445566778899aabbccddeeff"
+request = {"v": 1, "type": "peripheral_request", "id": identifier, "op": "roots"}
+valid = [json.dumps(request, separators=(",", ":"))]
+for op in ("camera", "microphone", "photo", "list", "fetch", "stop"):
+    row = dict(request, op=op)
+    if op in ("list", "fetch", "stop"):
+        row["entry"] = "1" * 32
+    valid.append(json.dumps(row, separators=(",", ":")))
+invalid = []
+for change in ({"v": 2}, {"id": "../outside"}, {"op": "delete"}, {"op": "fetch"}, {"entry": "content://arbitrary/path"}, {"offset": -1}, {"offset": 20001}, {"offset": 1.5}, {"offset": "1"}, {"v": "1"}, {"path": "/storage/emulated/0"}):
+    invalid.append(json.dumps(dict(request, **change), separators=(",", ":")))
+invalid.append(valid[0][:-1] + ',"op":"camera"}')
+packets = []
+for kind, payload in ((1, bytes.fromhex("ffd8ffd9")), (2, bytes.fromhex("0000ff7f0080"))):
+    data = b"LPAV" + bytes((1, kind, 0, 0)) + bytes.fromhex(identifier) + struct.pack(">IQ", 3, 123456) + payload
+    packets.append(dict(kind=kind, id=identifier, sequence=3, timeUs=123456, payload=payload.hex(), hex=data.hex()))
+contract = {
+    "name": "LinkOS phone peripherals", "version": 1,
+    "authorization": "Authenticated pinned TLS only. Phone explicitly confirms capture and grants read-only SAF folders per trusted computer.",
+    "negotiation": {"type": "peripheral_hello", "features": ["camera", "microphone", "photo", "folders"]},
+    "request": {"type": "peripheral_request", "ops": ["camera", "microphone", "photo", "roots", "list", "fetch", "stop"], "id": "16 random bytes as lower hex", "entry": "opaque session-scoped entry or stopped request ID; never a path", "offset": "integer 0..20000", "maxBytes": 4096},
+    "responses": {"peripheral_state": ["waiting", "starting", "ready", "streaming", "transferring", "completed", "failed", "stopped"], "peripheral_listing": "up to 50 opaque entries and optional next offset", "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"},
+    "media": {"headerBytes": 36, "magic": "LPAV", "version": 1, "kind": {"1": "JPEG, max 1280 per dimension", "2": "PCM signed LE16 mono 48000 Hz"}, "reserved": "two zero bytes", "requestId": "16 bytes", "sequence": "BE uint32, max 2^31-1, strictly increases", "timeUs": "BE uint64, monotonic sender time, max 2^63-1", "payloadMaxBytes": 64000, "audioMaxBytes": 8192, "audioLength": "nonempty and even", "transports": "Wi-Fi only; USB ADB forwarding is verification, not a physical USB transport"},
+    "lifecycle": "stop/disconnect/revoke/timeout closes capture and native bridges; no permission inherited from discovery or reconnection; stale camera input becomes black after 2s",
+    "files": "reuse transfer-v1 hashes and atomic no-overwrite commit; exact ID correlates receipt; modification stays on PC",
+    "vectors": dict(validRequests=valid, invalidRequests=invalid, packets=packets),
+}
+(root / "protocol/peripheral-v1.json").write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

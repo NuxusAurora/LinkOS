@@ -20,6 +20,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
+| 手机系统摄像头/麦克风、电脑请求拍照、图片剪贴板、只读手机文件夹 | [外设与目录指导](references/phone-peripherals.md) | 2026-09-29 用户授权；实现与当前证据见 Phone_Peripherals，真实驱动/硬件待用户集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |
 | 配对协议、二维码、密钥、信任存储、WSS、重连、撤销 | [绑定专项指导](references/pairing.md) | 自动测试、USB 真机互通、实际扫码及 Wi-Fi 重启重连通过；设备矩阵限制见验收记录 |

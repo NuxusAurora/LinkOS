@@ -1,0 +1,670 @@
+use crate::{
+    media_bridge::{self, Bridge},
+    peripheral_protocol as protocol,
+    transfer::{self, Hub as Files},
+};
+use base64::Engine;
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tokio::sync::mpsc;
+use tokio_tungstenite::tungstenite::Message;
+#[cfg(test)]
+#[path = "peripheral_tests.rs"]
+mod tests;
+
+pub trait PreparedPhoto: Send {
+    fn commit(&self) -> Result<(), String>;
+}
+pub trait PhotoAccess: Send + Sync {
+    fn prepare(&self, path: &Path) -> Result<Box<dyn PreparedPhoto>, String>;
+}
+struct NoPhoto;
+impl PhotoAccess for NoPhoto {
+    fn prepare(&self, _: &Path) -> Result<Box<dyn PreparedPhoto>, String> {
+        Err("图片剪贴板未就绪".into())
+    }
+}
+struct Peer {
+    device: String,
+    transport: String,
+    output: mpsc::Sender<Message>,
+    ready: bool,
+}
+#[derive(Clone, Serialize, Default)]
+pub struct ResultRow {
+    pub created_ms: u64,
+    pub id: String,
+    pub device: String,
+    pub op: String,
+    pub phase: String,
+    pub detail: String,
+    pub entries: Vec<protocol::Entry>,
+    pub next: Option<u32>,
+    pub transfer: String,
+    pub location: String,
+    pub clipboard: bool,
+    pub packets: u64,
+    pub preview: String,
+}
+struct Task {
+    row: ResultRow,
+    session: String,
+    deadline: Instant,
+    last_seq: Option<u32>,
+    last_time: u64,
+    last_frame: Instant,
+    bridge: Option<Bridge>,
+}
+struct State {
+    peers: BTreeMap<String, Peer>,
+    tasks: BTreeMap<String, Task>,
+    photo: Arc<dyn PhotoAccess>,
+}
+pub struct Hub {
+    state: Mutex<State>,
+    files: Arc<Files>,
+    dir: PathBuf,
+}
+pub struct Guard {
+    hub: Arc<Hub>,
+    session: String,
+}
+impl Drop for Guard {
+    fn drop(&mut self) {
+        self.hub.detach(&self.session)
+    }
+}
+#[derive(Serialize)]
+pub struct Snapshot {
+    pub devices: Vec<String>,
+    pub requests: Vec<ResultRow>,
+}
+#[derive(Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+enum Control {
+    #[serde(rename = "peripheral_hello")]
+    Hello { v: u8, features: Vec<String> },
+    #[serde(rename = "peripheral_state")]
+    Status {
+        v: u8,
+        id: String,
+        op: String,
+        phase: String,
+        detail: String,
+    },
+    #[serde(rename = "peripheral_listing")]
+    Listing {
+        v: u8,
+        id: String,
+        entries: Vec<protocol::Entry>,
+        next: Option<u32>,
+    },
+    #[serde(rename = "peripheral_delivery")]
+    Delivery { v: u8, id: String, transfer: String },
+}
+impl Hub {
+    pub fn new(dir: PathBuf, files: Arc<Files>) -> Arc<Self> {
+        Arc::new(Self {
+            state: Mutex::new(State {
+                peers: BTreeMap::new(),
+                tasks: BTreeMap::new(),
+                photo: Arc::new(NoPhoto),
+            }),
+            files,
+            dir,
+        })
+    }
+    pub fn photo_access(&self, access: Arc<dyn PhotoAccess>) {
+        self.state.lock().unwrap().photo = access;
+    }
+    pub fn attach(
+        self: &Arc<Self>,
+        session: String,
+        device: String,
+        transport: &str,
+    ) -> (Guard, mpsc::Receiver<Message>) {
+        let (tx, rx) = mpsc::channel(16);
+        self.state.lock().unwrap().peers.insert(
+            session.clone(),
+            Peer {
+                device,
+                transport: transport.into(),
+                output: tx,
+                ready: false,
+            },
+        );
+        (
+            Guard {
+                hub: self.clone(),
+                session,
+            },
+            rx,
+        )
+    }
+    fn detach(&self, session: &str) {
+        let mut s = self.state.lock().unwrap();
+        s.peers.remove(session);
+        for t in s.tasks.values_mut().filter(|t| t.session == session) {
+            if live(&t.row.phase) {
+                t.row.phase = "failed".into();
+                t.row.detail = "连接已断开，采集已停止".into();
+                if !t.row.transfer.is_empty() {
+                    let _ = self.files.request(
+                        &t.row.device,
+                        transfer::Input::Cancel(t.row.transfer.clone()),
+                    );
+                }
+            }
+            t.bridge.take();
+            t.row.preview.clear();
+        }
+    }
+    pub fn revoke(&self, device: &str) {
+        let ids: Vec<_> = self
+            .state
+            .lock()
+            .unwrap()
+            .peers
+            .iter()
+            .filter(|(_, p)| p.device == device)
+            .map(|(s, _)| s.clone())
+            .collect();
+        for id in ids {
+            self.detach(&id)
+        }
+    }
+    pub fn snapshot(&self) -> Snapshot {
+        let s = self.state.lock().unwrap();
+        let mut requests: Vec<_> = s.tasks.values().map(|t| t.row.clone()).collect();
+        requests.sort_by_key(|r| (r.created_ms, r.id.clone()));
+        Snapshot {
+            devices: s
+                .peers
+                .values()
+                .filter(|p| p.ready)
+                .map(|p| p.device.clone())
+                .collect(),
+            requests,
+        }
+    }
+    pub fn request(
+        self: &Arc<Self>,
+        device: &str,
+        op: &str,
+        entry: &str,
+        offset: u32,
+        audio: Option<u32>,
+    ) -> Result<String, String> {
+        if ![
+            "camera",
+            "microphone",
+            "photo",
+            "roots",
+            "list",
+            "fetch",
+            "stop",
+        ]
+        .contains(&op)
+            || offset > 20000
+            || (!entry.is_empty() && !protocol::valid_id(entry))
+        {
+            return Err("手机操作参数无效".into());
+        }
+        let mut s = self.state.lock().map_err(|_| "手机工具状态不可用")?;
+        let session = s
+            .peers
+            .iter()
+            .find(|(_, p)| p.device == device && p.ready)
+            .map(|(id, _)| id.clone())
+            .ok_or("请连接支持手机工具的新版本 LinkOS 手机")?;
+        let p = &s.peers[&session];
+        let output = p.output.clone();
+        if op == "stop" {
+            let t = s
+                .tasks
+                .get_mut(entry)
+                .filter(|t| t.row.device == device && t.session == session)
+                .ok_or("任务已失效")?;
+            t.bridge.take();
+            t.row.preview.clear();
+            t.row.phase = "stopped".into();
+            t.row.detail = "电脑已停止".into();
+            send(
+                &output,
+                serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":entry}),
+            )?;
+            if !t.row.transfer.is_empty() {
+                let _ = self
+                    .files
+                    .request(device, transfer::Input::Cancel(t.row.transfer.clone()));
+            }
+            return Ok(entry.into());
+        }
+        if ["list", "fetch"].contains(&op) && !protocol::valid_id(entry) {
+            return Err("请先选择手机文件夹或文件".into());
+        }
+        if ["camera", "microphone"].contains(&op) && p.transport != "Wi-Fi" {
+            return Err("实时摄像头和麦克风需要 Wi-Fi 连接".into());
+        }
+        if s.tasks.values().any(|t| {
+            t.row.device == device
+                && live(&t.row.phase)
+                && (t.row.op == op
+                    || (["photo", "fetch"].contains(&op)
+                        && ["photo", "fetch"].contains(&t.row.op.as_str())))
+        }) {
+            return Err("已有同类请求，请完成或停止后重试".into());
+        }
+        if s.tasks.values().filter(|t| live(&t.row.phase)).count() >= 16 {
+            return Err("手机请求达到上限".into());
+        }
+        while s.tasks.len() >= 64 {
+            let old = s
+                .tasks
+                .iter()
+                .filter(|(_, t)| !live(&t.row.phase))
+                .min_by_key(|(_, t)| t.row.created_ms)
+                .map(|(id, _)| id.clone());
+            if let Some(old) = old {
+                s.tasks.remove(&old);
+            } else {
+                break;
+            }
+        }
+        let id = protocol::random_id();
+        let bridge = match op {
+            "camera" => Some(Bridge::camera(
+                self.dir.join("camera").join(format!("{id}.jpg")),
+            )?),
+            "microphone" => Some(Bridge::microphone(audio.ok_or("请选择虚拟音频输出设备")?)?),
+            _ => None,
+        };
+        let row = ResultRow {
+            created_ms: std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_millis() as u64,
+            id: id.clone(),
+            device: device.into(),
+            op: op.into(),
+            phase: "waiting".into(),
+            detail: if ["camera", "microphone", "photo"].contains(&op) {
+                "请在手机确认或拍照"
+            } else {
+                "正在读取手机目录"
+            }
+            .into(),
+            ..Default::default()
+        };
+        s.tasks.insert(
+            id.clone(),
+            Task {
+                row,
+                session,
+                deadline: Instant::now()
+                    + Duration::from_secs(if op == "photo" { 300 } else { 60 }),
+                last_seq: None,
+                last_time: 0,
+                last_frame: Instant::now(),
+                bridge,
+            },
+        );
+        if let Err(e) = send(
+            &output,
+            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":op,"entry":entry,"offset":offset}),
+        ) {
+            s.tasks.remove(&id);
+            return Err(e);
+        }
+        Ok(id)
+    }
+    pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
+        if text.len() > 65536 {
+            return Err("手机工具消息过长".into());
+        }
+        let control: Control = serde_json::from_str(text).map_err(|_| "手机工具消息格式错误")?;
+        let mut s = self.state.lock().map_err(|_| "手机工具状态不可用")?;
+        match control {
+            Control::Hello { v, features } => {
+                if v != 1
+                    || features.len() > 8
+                    || features.iter().any(|f| {
+                        !["camera", "microphone", "photo", "folders"].contains(&f.as_str())
+                    })
+                {
+                    return Err("手机工具版本不兼容".into());
+                }
+                s.peers.get_mut(session).ok_or("连接已关闭")?.ready = true;
+            }
+            Control::Status {
+                v,
+                id,
+                op,
+                phase,
+                detail,
+            } => {
+                let t = s
+                    .tasks
+                    .get_mut(&id)
+                    .filter(|t| t.session == session)
+                    .ok_or("手机请求不存在")?;
+                if v != 1
+                    || t.row.op != op
+                    || detail.len() > 1024
+                    || ![
+                        "waiting",
+                        "starting",
+                        "ready",
+                        "streaming",
+                        "transferring",
+                        "completed",
+                        "failed",
+                        "stopped",
+                    ]
+                    .contains(&phase.as_str())
+                {
+                    return Err("手机状态格式错误".into());
+                }
+                if !live(&t.row.phase) {
+                    return Ok(());
+                }
+                if phase == "streaming" && !["camera", "microphone"].contains(&op.as_str()) {
+                    return Err("手机状态不匹配".into());
+                }
+                if ["photo", "fetch"].contains(&op.as_str()) && phase == "completed" {
+                    return Ok(());
+                }
+                t.row.phase = phase.clone();
+                t.row.detail = detail;
+                if phase == "streaming" {
+                    t.deadline = Instant::now() + Duration::from_secs(86400);
+                    t.last_frame = Instant::now();
+                }
+                if !live(&phase) {
+                    t.bridge.take();
+                    t.row.preview.clear();
+                }
+            }
+            Control::Listing {
+                v,
+                id,
+                entries,
+                next,
+            } => {
+                let t = s
+                    .tasks
+                    .get_mut(&id)
+                    .filter(|t| t.session == session)
+                    .ok_or("目录请求不存在")?;
+                if v != 1
+                    || !["roots", "list"].contains(&t.row.op.as_str())
+                    || entries.len() > 50
+                    || next.is_some_and(|n| n > 20000)
+                    || entries.iter().any(|e| {
+                        !protocol::valid_id(&e.id)
+                            || e.name.len() > 1024
+                            || e.name.chars().any(char::is_control)
+                            || e.mime.len() > 200
+                    })
+                {
+                    return Err("目录条目无效".into());
+                }
+                if live(&t.row.phase) {
+                    t.row.entries = entries;
+                    t.row.next = next;
+                }
+            }
+            Control::Delivery { v, id, transfer } => {
+                let t = s
+                    .tasks
+                    .get_mut(&id)
+                    .filter(|t| t.session == session)
+                    .ok_or("下载请求不存在")?;
+                if v != 1
+                    || !protocol::valid_id(&transfer)
+                    || !["photo", "fetch"].contains(&t.row.op.as_str())
+                    || !t.row.transfer.is_empty()
+                {
+                    return Err("文件请求关联无效".into());
+                }
+                if !live(&t.row.phase) {
+                    return Ok(());
+                }
+                t.row.transfer = transfer.clone();
+                t.row.phase = "transferring".into();
+                t.deadline = Instant::now() + Duration::from_secs(600);
+                let device = t.row.device.clone();
+                let mut events = self.files.subscribe();
+                let hub = self.clone();
+                let request = id.clone();
+                let route = session.to_string();
+                tokio::spawn(async move {
+                    let result = async {
+                        loop {
+                            if !hub.is_live(&route, &request) {
+                                return Err("请求已取消");
+                            }
+                            let row =
+                                match tokio::time::timeout(Duration::from_secs(2), events.recv())
+                                    .await
+                                {
+                                    Err(_) => continue,
+                                    Ok(Err(_)) => return Err("下载进度记录丢失，请重试"),
+                                    Ok(Ok(row)) => row,
+                                };
+                            if row.id != transfer
+                                || row.device_id != device
+                                || row.direction != "receive"
+                            {
+                                continue;
+                            }
+                            {
+                                let mut s = hub.state.lock().unwrap();
+                                if let Some(t) = s.tasks.get_mut(&request) {
+                                    t.deadline = Instant::now() + Duration::from_secs(600);
+                                }
+                            }
+                            if !hub.is_live(&route, &request) {
+                                return Err("请求已取消");
+                            }
+                            if row.phase == "offered" {
+                                hub.files
+                                    .request(&device, transfer::Input::Accept(transfer.clone()))
+                                    .map_err(|_| "文件接收失败")?;
+                            }
+                            if row.phase == "completed" {
+                                return Ok(row);
+                            }
+                            if ["failed", "cancelled", "rejected"].contains(&row.phase.as_str()) {
+                                return Err("手机文件传输失败");
+                            }
+                        }
+                    }
+                    .await;
+                    let prepared = if let Ok(row) = &result {
+                        let (photo, is_photo) = {
+                            let s = hub.state.lock().unwrap();
+                            (
+                                s.photo.clone(),
+                                s.tasks.get(&request).is_some_and(|t| t.row.op == "photo"),
+                            )
+                        };
+                        if is_photo {
+                            let path = PathBuf::from(&row.location);
+                            Some(
+                                tokio::task::spawn_blocking(move || photo.prepare(&path))
+                                    .await
+                                    .unwrap_or_else(|_| Err("图片处理失败".into())),
+                            )
+                        } else {
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    let mut s = hub.state.lock().unwrap();
+                    if !s.peers.contains_key(&route) {
+                        return;
+                    }
+                    let Some(t) = s.tasks.get_mut(&request).filter(|t| live(&t.row.phase)) else {
+                        return;
+                    };
+                    match result {
+                        Ok(row) => {
+                            t.row.phase = "completed".into();
+                            t.row.location = row.location;
+                            t.row.detail = "文件已保存到电脑，可打开或另存".into();
+                            if let Some(prepared) = prepared {
+                                match prepared.and_then(|p| p.commit()) {
+                                    Ok(()) => {
+                                        t.row.clipboard = true;
+                                        t.row.detail = "照片已保存并复制到电脑图片剪贴板".into()
+                                    }
+                                    Err(e) => {
+                                        t.row.detail = format!("照片已保存；剪贴板未复制：{e}")
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            t.row.phase = "failed".into();
+                            t.row.detail = e.into();
+                            let _ = hub
+                                .files
+                                .request(&device, transfer::Input::Cancel(transfer.clone()));
+                        }
+                    }
+                });
+            }
+        }
+        Ok(())
+    }
+    fn is_live(&self, session: &str, id: &str) -> bool {
+        let s = self.state.lock().unwrap();
+        s.peers.contains_key(session)
+            && s.tasks
+                .get(id)
+                .is_some_and(|t| t.session == session && live(&t.row.phase))
+    }
+    pub fn media(&self, session: &str, bytes: &[u8]) -> Result<(), String> {
+        let p = protocol::packet(bytes)?;
+        let mut s = self.state.lock().unwrap();
+        let output = s.peers.get(session).ok_or("连接已断开")?.output.clone();
+        let t = s
+            .tasks
+            .get_mut(&p.id)
+            .filter(|t| t.session == session)
+            .ok_or("媒体请求不存在")?;
+        if !live(&t.row.phase) {
+            return Ok(());
+        }
+        if (p.kind == 1 && t.row.op != "camera")
+            || (p.kind == 2 && t.row.op != "microphone")
+            || t.last_seq.is_some_and(|n| p.sequence <= n)
+            || p.time_us < t.last_time
+        {
+            return Err("媒体帧类型或序号无效".into());
+        }
+        t.last_seq = Some(p.sequence);
+        t.last_time = p.time_us;
+        t.last_frame = Instant::now();
+        if let Err(e) = t
+            .bridge
+            .as_mut()
+            .ok_or("系统外设未启动")?
+            .push(p.kind, p.payload)
+        {
+            t.row.phase = "failed".into();
+            t.row.detail = e;
+            t.bridge.take();
+            t.row.preview.clear();
+            let _ = send(
+                &output,
+                serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":p.id}),
+            );
+            return Ok(());
+        }
+        t.row.packets += 1;
+        if p.kind == 1 {
+            t.row.preview = base64::engine::general_purpose::STANDARD.encode(p.payload);
+        }
+        Ok(())
+    }
+    pub fn tick(&self) {
+        let mut s = self.state.lock().unwrap();
+        let peers = s
+            .peers
+            .iter()
+            .map(|(id, p)| (id.clone(), p.output.clone()))
+            .collect::<BTreeMap<_, _>>();
+        for t in s.tasks.values_mut() {
+            if live(&t.row.phase)
+                && (Instant::now() > t.deadline
+                    || (t.row.phase == "streaming"
+                        && t.last_frame.elapsed() > Duration::from_secs(4)))
+            {
+                t.row.phase = "failed".into();
+                t.row.detail = "手机请求或媒体输入超时，已停止".into();
+                t.bridge.take();
+                t.row.preview.clear();
+                if !t.row.transfer.is_empty() {
+                    let _ = self.files.request(
+                        &t.row.device,
+                        transfer::Input::Cancel(t.row.transfer.clone()),
+                    );
+                }
+                if let Some(output) = peers.get(&t.session) {
+                    let _ = send(
+                        output,
+                        serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":t.row.id}),
+                    );
+                }
+            }
+        }
+    }
+    pub fn copy_photo(&self, id: &str) -> Result<(), String> {
+        let (photo, path) = {
+            let s = self.state.lock().unwrap();
+            let t = s
+                .tasks
+                .get(id)
+                .filter(|t| {
+                    t.row.op == "photo" && t.row.phase == "completed" && !t.row.location.is_empty()
+                })
+                .ok_or("照片尚未接收完成")?;
+            (s.photo.clone(), PathBuf::from(&t.row.location))
+        };
+        let prepared = photo.prepare(&path)?;
+        let mut s = self.state.lock().unwrap();
+        let t = s
+            .tasks
+            .get_mut(id)
+            .filter(|t| t.row.phase == "completed")
+            .ok_or("照片记录已失效")?;
+        prepared.commit()?;
+        t.row.clipboard = true;
+        Ok(())
+    }
+    pub fn open(&self, id: &str, folder: bool) -> Result<(), String> {
+        let s = self.state.lock().unwrap();
+        let t = s
+            .tasks
+            .get(id)
+            .filter(|t| t.row.phase == "completed" && !t.row.location.is_empty())
+            .ok_or("文件尚未接收完成")?;
+        media_bridge::open(Path::new(&t.row.location), folder)
+    }
+}
+fn live(phase: &str) -> bool {
+    !["completed", "failed", "stopped"].contains(&phase)
+}
+fn send(output: &mpsc::Sender<Message>, json: serde_json::Value) -> Result<(), String> {
+    output
+        .try_send(Message::Text(json.to_string().into()))
+        .map_err(|_| "手机工具通道忙，请重试".into())
+}

@@ -24,7 +24,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
     @Volatile private var socket:SecureConnection?=null
     @Volatile private var engine:Engine?=null
     private var worker:Job?=null
-    private sealed interface Input {data class Frame(val frame:SessionFrame):Input;data class Send(val file:SelectedFile):Input;data object Accept:Input;data object Reject:Input;data object Cancel:Input}
+    private sealed interface Input {data class Frame(val frame:SessionFrame):Input;data class Send(val file:SelectedFile,val started:(String)->Unit):Input;data object Accept:Input;data object Reject:Input;data object Cancel:Input}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lifecycle) {
         socket?.let { disconnected(it) };socket=connection
         mutable.value=state.value.copy(connectedId=target.serverId,deviceName=target.name,detail="安全连接已就绪，选择文件发送")
@@ -36,10 +36,10 @@ class TransferController(private val destination:ReceiveDestination,private val 
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
         mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，未完成文件已清理" else state.value.detail)
     }
-    fun send(file:SelectedFile)=synchronized(lifecycle) {
+    fun send(file:SelectedFile,started:(String)->Unit={})=synchronized(lifecycle) {
         val current=engine?:error("请先建立安全连接，再传输文件")
         check(!state.value.active && current.sendPending.compareAndSet(false,true)) {"已有文件任务，请完成后再发送"}
-        if(current.queue.trySend(Input.Send(file)).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
+        if(current.queue.trySend(Input.Send(file,started)).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
     }
     fun accept()=enqueue(Input.Accept)
     fun reject()=enqueue(Input.Reject)
@@ -80,7 +80,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     if(offer!=null)return
                     require(TransferProtocol.validName(input.file.name)) {"文件名称不支持，请重命名后重试"}
                     val random=ByteArray(16).also {SecureRandom().nextBytes(it)};val id=random.joinToString("") {"%02x".format(it)}
-                    begin(FileControl("offer",id,name=input.file.name),"send");publish("preparing",0,"正在校验所选文件…")
+                    begin(FileControl("offer",id,name=input.file.name),"send");publish("preparing",0,"正在校验所选文件…");input.started(id)
                     val digest=MessageDigest.getInstance("SHA-256");var size=0L;val buffer=ByteArray(TransferProtocol.CHUNK)
                     input.file.open().use { stream -> while(true) {currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};val n=stream.read(buffer);if(n<0)break;if(n==0)continue;size+=n;require(size<=TransferProtocol.MAX_FILE) {"文件超过 2 GiB 上限"};digest.update(buffer,0,n)} }
                     source=input.file.open();offer=offer!!.copy(size=size,sha256=digest.digest().joinToString("") {"%02x".format(it)})

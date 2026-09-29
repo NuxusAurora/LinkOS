@@ -12,6 +12,9 @@ mod transfer;
 mod chat;
 mod clipboard;
 mod native_clipboard;
+mod peripheral_protocol;
+mod peripherals;
+mod media_bridge;
 mod local_files;
 mod floating;
 mod rfcomm;
@@ -22,6 +25,17 @@ mod single_instance;
 
 use tauri::Manager;
 type Sessions = tokio::sync::Mutex<session::SessionService>;
+
+#[tauri::command]
+async fn peripheral_status(state:tauri::State<'_,Sessions>)->Result<peripherals::Snapshot,String>{Ok(state.lock().await.peripherals.snapshot())}
+#[tauri::command]
+async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Sessions>)->Result<String,String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
+#[tauri::command]
+async fn peripheral_devices()->Result<media_bridge::Availability,String>{tauri::async_runtime::spawn_blocking(media_bridge::availability).await.map_err(|_|"系统外设检测失败".into())}
+#[tauri::command]
+async fn peripheral_open(id:String,folder:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.peripherals.open(&id,folder)}
+#[tauri::command]
+async fn peripheral_copy_photo(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.copy_photo(&id)).await.map_err(|_|"照片处理失败")?}
 
 #[tauri::command]
 async fn clipboard_status(state:tauri::State<'_,Sessions>)->Result<clipboard::Snapshot,String>{Ok(state.lock().await.clipboard.snapshot())}
@@ -110,6 +124,8 @@ fn main() {
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
             service.clipboard=clipboard::Hub::open(clipboard_dir,native.clone()).map_err(std::io::Error::other)?;
+            service.peripherals.photo_access(native.clone());
+            let peripherals=service.peripherals.clone();
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
@@ -121,7 +137,7 @@ fn main() {
             }
             if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
             tauri::async_runtime::spawn(async move {
-                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();}
+                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();peripherals.tick();}
             });
             if !config.testing() {
                 let handle=app.handle().clone();
@@ -143,7 +159,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

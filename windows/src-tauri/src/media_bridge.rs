@@ -1,0 +1,272 @@
+use serde::{Deserialize, Serialize};
+use std::{
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::{mpsc, Arc, Mutex},
+    time::{Duration, Instant},
+};
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct AudioDevice {
+    pub id: u32,
+    pub name: String,
+}
+#[derive(Serialize)]
+pub struct Availability {
+    pub helper: bool,
+    pub camera: bool,
+    pub audio: Vec<AudioDevice>,
+    pub detail: String,
+}
+fn helper() -> PathBuf {
+    std::env::current_exe()
+        .unwrap_or_default()
+        .with_file_name("linkos-media-bridge.exe")
+}
+fn command() -> Command {
+    let mut c = Command::new(helper());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x08000000);
+    }
+    c
+}
+fn read_ready(mut stdout: impl Read) -> Vec<u8> {
+    let mut result = vec![];
+    let mut b = [0];
+    while result.len() < 200 && stdout.read_exact(&mut b).is_ok() {
+        if b[0] == b'\n' {
+            break;
+        }
+        result.push(b[0]);
+    }
+    if result.last() == Some(&b'\r') {
+        result.pop();
+    }
+    result
+}
+pub fn availability() -> Availability {
+    if !helper().is_file() {
+        return Availability {
+            helper: false,
+            camera: false,
+            audio: vec![],
+            detail: "请先构建并安装 LinkOS 摄像头组件；麦克风需已签名虚拟音频设备".into(),
+        };
+    }
+    let camera = command()
+        .arg("--probe")
+        .output()
+        .ok()
+        .is_some_and(|o| o.status.success());
+    let audio = command()
+        .arg("--devices")
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| serde_json::from_slice::<Vec<AudioDevice>>(&o.stdout).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|d| {
+            let n = d.name.to_lowercase();
+            n.contains("cable input") || n.contains("voicemeeter") || n.contains("vb-audio")
+        })
+        .collect();
+    Availability {
+        helper: true,
+        camera,
+        audio,
+        detail: if camera {
+            "摄像头组件可用；麦克风请选择虚拟音频输出端"
+        } else {
+            "摄像头组件尚未注册，请运行安装脚本"
+        }
+        .into(),
+    }
+}
+pub struct Bridge {
+    child: Child,
+    frame: Option<PathBuf>,
+    audio: Option<mpsc::SyncSender<Vec<u8>>>,
+    writer: Option<std::thread::JoinHandle<()>>,
+    fault: Arc<Mutex<Option<String>>>,
+}
+impl Bridge {
+    pub fn camera(path: PathBuf) -> Result<Self, String> {
+        if !path.is_absolute() {
+            return Err("摄像头帧目录无效".into());
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|_| "摄像头目录不可用")?;
+        }
+        #[cfg(windows)]
+        if let Some(parent) = path.parent() {
+            use std::os::windows::process::CommandExt;
+            let ok = Command::new("icacls.exe")
+                .creation_flags(0x08000000)
+                .arg(parent)
+                .args(["/grant", "*S-1-5-19:(OI)(CI)RX"])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status()
+                .map_err(|_| "摄像头帧目录授权失败")?;
+            if !ok.success() {
+                return Err("摄像头帧目录无法向 Windows Camera Frame Server 提供只读访问".into());
+            }
+        }
+        let _ = std::fs::remove_file(&path);
+        Self::start(command().arg("--camera").arg(&path), Some(path), false)
+    }
+    pub fn microphone(device: u32) -> Result<Self, String> {
+        if !availability().audio.iter().any(|d| d.id == device) {
+            return Err("请选择已安装的虚拟音频输出端，例如 CABLE Input".into());
+        }
+        Self::start(command().arg("--audio").arg(device.to_string()), None, true)
+    }
+    fn start(c: &mut Command, frame: Option<PathBuf>, audio: bool) -> Result<Self, String> {
+        let mut child = c
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|_| "LinkOS 系统外设组件无法启动，请先安装组件")?;
+        let stdout = child.stdout.take().ok_or("系统外设组件输出不可用")?;
+        let (send, recv) = mpsc::sync_channel(1);
+        let ready = std::thread::spawn(move || {
+            let _ = send.send(read_ready(stdout));
+        });
+        if recv.recv_timeout(Duration::from_secs(8)).ok().as_deref() != Some(b"ready") {
+            let _ = child.kill();
+            let _ = child.wait();
+            let _ = ready.join();
+            return Err("系统外设组件未就绪，请检查摄像头注册或虚拟音频驱动".into());
+        }
+        let _ = ready.join();
+        let fault = Arc::new(Mutex::new(None));
+        let mut bridge = Self {
+            child,
+            frame,
+            audio: None,
+            writer: None,
+            fault: fault.clone(),
+        };
+        if audio {
+            let mut stdin = bridge.child.stdin.take().ok_or("虚拟音频管道不可用")?;
+            let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(4);
+            bridge.audio = Some(tx);
+            bridge.writer = Some(std::thread::spawn(move || {
+                while let Ok(bytes) = rx.recv() {
+                    if stdin
+                        .write_all(&(bytes.len() as u32).to_le_bytes())
+                        .and_then(|_| stdin.write_all(&bytes))
+                        .is_err()
+                    {
+                        *fault.lock().unwrap() = Some("虚拟音频设备已断开".into());
+                        break;
+                    }
+                }
+            }));
+        }
+        Ok(bridge)
+    }
+    pub fn push(&mut self, kind: u8, payload: &[u8]) -> Result<(), String> {
+        if let Some(error) = self.fault.lock().unwrap().clone() {
+            return Err(error);
+        }
+        if self
+            .child
+            .try_wait()
+            .map_err(|_| "系统外设状态不可用")?
+            .is_some()
+        {
+            return Err("系统外设组件已退出".into());
+        }
+        if kind == 1 {
+            let path = self.frame.as_ref().ok_or("媒体类型不匹配")?;
+            let (w, h) = image::ImageReader::new(std::io::Cursor::new(payload))
+                .with_guessed_format()
+                .map_err(|_| "图片格式无效")?
+                .into_dimensions()
+                .map_err(|_| "图片格式无效")?;
+            if w == 0 || h == 0 || w > 1280 || h > 1280 {
+                return Err("摄像头画面尺寸超出限制".into());
+            }
+            crate::trust::atomic_write(path, payload)
+        } else {
+            match self
+                .audio
+                .as_ref()
+                .ok_or("媒体类型不匹配")?
+                .try_send(payload.to_vec())
+            {
+                Ok(()) => Ok(()),
+                Err(mpsc::TrySendError::Full(_)) => Err("音频输出阻塞，请停止后重试".into()),
+                Err(_) => Err("虚拟音频设备已断开".into()),
+            }
+        }
+    }
+}
+impl Drop for Bridge {
+    fn drop(&mut self) {
+        self.audio.take();
+        self.child.stdin.take();
+        let limit = Instant::now() + Duration::from_millis(800);
+        while Instant::now() < limit {
+            if self.child.try_wait().ok().flatten().is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        if self.child.try_wait().ok().flatten().is_none() {
+            let _ = self.child.kill();
+        }
+        let _ = self.child.wait();
+        if let Some(writer) = self.writer.take() {
+            let _ = writer.join();
+        }
+        if let Some(path) = &self.frame {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+pub fn open(path: &Path, folder: bool) -> Result<(), String> {
+    if !path.is_absolute() || !path.exists() {
+        return Err("下载文件已被移动或删除".into());
+    }
+    let mut c = Command::new("explorer.exe");
+    if folder {
+        c.arg(path.parent().ok_or("文件夹不可用")?);
+    } else {
+        let extension = path
+            .extension()
+            .and_then(|e| e.to_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if [
+            "exe", "com", "bat", "cmd", "ps1", "vbs", "js", "msi", "lnk", "url", "scr", "hta",
+        ]
+        .contains(&extension.as_str())
+        {
+            c.arg("/select,").arg(path);
+        } else {
+            c.arg(path);
+        }
+    }
+    c.spawn()
+        .map(|_| ())
+        .map_err(|_| "文件无法打开，请从收件目录手动打开".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_ready;
+    #[test]
+    fn helper_ready_accepts_windows_line_endings_and_bounds_output() {
+        assert_eq!(read_ready(&b"ready\r\n"[..]), b"ready");
+        assert_eq!(read_ready(&b"ready\n"[..]), b"ready");
+        assert_ne!(read_ready(&b"error\r\n"[..]), b"ready");
+        assert_eq!(read_ready(&vec![b'x'; 201][..]).len(), 200);
+    }
+}

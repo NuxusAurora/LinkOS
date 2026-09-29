@@ -1,0 +1,36 @@
+# 手机外设、拍照与只读文件夹
+
+2026-09-29 用户授权：手机作为系统摄像头/麦克风、电脑请求手机拍照并接收图片剪贴板和文件、浏览并使用手机授权目录。用户接受已签名虚拟音频驱动；修改另存电脑。当前证据/限制见 `docs/verification/Phone_Peripherals_2026-09-29.md`，真实驱动/手机硬件由唯一真机清单跟踪。
+
+## 入口及边界
+
+- 契约 `protocol/peripheral-v1.json`，独立生成器 `scripts/generate-peripheral-vectors.py`；控制为认证会话中的 `peripheral_*` JSON，实时媒体为 `LPAV` 二进制（36 字节头，最大 64000 字节载荷）。JPEG 预览 / PCM 48k 单声道 LE16；两端共同向量。原文件协议保持不变。
+- Android core `PeripheralController.kt` 拥有请求、序号、去重、连接与只读 StateFlow；注入 `PeripheralAccess`，不依赖 Activity、Camera2、SAF。`SessionRouter` 在文件处理之前分派外设文本；绑定不会启动传感器。
+- Android app `peripherals/PhonePeripherals.kt` 为控制器系统适配；`PhoneFolders.kt` 负责 SAF 权限；`CaptureService.kt` 负责 Camera2/AudioRecord、实际预览/拍照与前台服务；`PeripheralActivity.kt` 明确确认、快门、停止和目录选择。`LinkApplication` 注入展示回调，后台受 Android 限制时使用通知打开界面。
+- Windows `peripheral_protocol.rs` / `peripherals.rs` 为协议和请求 Hub；`session.rs` 将已认证连接附着 Hub，媒体先于文件分派。Tauri 的 status/request/devices/open/copy_photo 命令在 `main.rs`。`windows/src/peripherals.ts` 只消费快照，不持有手机 URI、原始文件路径、设备权限。
+- `media_bridge.rs` 封装子进程、队列、系统设备检测与清理。`windows/native-camera` 的原生 COM 源基于固定 Microsoft MIT 样例，只使用手机帧；无输入/输入超过 2 秒为黑屏。会话生命周期、当前用户虚拟摄像头由桥接器创建并在结束时移除。
+- DLL 需管理员执行 `scripts/install-camera.ps1` 注册；用户明确接受的外部已签名虚拟音频设备独立安装。Rust 适配器仅向界面提供 CABLE Input / Voicemeeter 等虚拟播放端，会议软件选对应录音端，不自动修改系统默认设备。
+- `transfer.rs` 的 verified commit 路径和广播进度、Android `TransferController.send` 的 transfer ID 回调供请求关联；不按“最近收到的文件”猜测。Windows `native_clipboard.rs` 在工作线程准备解码、方向、CF_DIB/PNG/CF_HDROP，在仍有效请求锁内提交剪贴板，禁用历史/云复制。
+
+## 必须保留的行为
+
+1. 仅认证会话产生功能权限。拒绝未知操作、重复字段、跨会话请求、原始路径、非法 ID/序号、过大媒体。摄像头/麦克风只在 Wi-Fi；蓝牙可请求目录/照片/文件，不能承载实时媒体。
+2. 采集必须在手机可见界面确认并满足 CAMERA/RECORD_AUDIO 权限；相机/麦克风 FGS 通知可停止。电脑拍照仅打开请求，快门由手机点击；后台无法直接起 Activity 时必须明确使用通知。断连/撤销/任一端停止关闭对应系统资源；旧 Camera2 回调不得关闭新一代会话。
+3. 共享目录是每个可信电脑独立的 SAF **读取** grant；最多 32 个目录。不得请求写权限或把 URI 暴露电脑。随机目录能力 ID 仅本连接有效，每次使用检查电脑和持久权限；分页 50、最多枚举 20000、最多缓存 4096。取消/断连清理缓存，撤回共享立即停止该电脑的目录/下载任务，再释放 grant；别的电脑仍共享同一 URI 时保留平台 grant。提供器查询不持有 UI 读取偏好使用的锁。
+4. 文件点击按需下载到现有收件目录，校验 SHA-256 并 atomic commit 后打开电脑副本。手机无重命名/删除/写回命令。文件保留旧版 validName / 2 GiB 限制。可执行类文件只在 Explorer 选中，不直接执行。
+5. `peripheral_delivery` 必须早于 transfer offer，携带具体 request ID + transfer ID；只有相应手机/方向的 transfer 才显式接受。哈希失败不复制图片。剪贴板失败仍保留文件并允许重新复制；取消/断连不进行后续自动剪贴板写入。传输超时按对应进度续期，不能把 2 GiB 下载限制为固定总耗时。
+6. 媒体队列有界；帧文件私有，仅给 Windows LocalService 读取该目录。桥接器失败/停滞及时终止并通知手机；音频输出不能回退为真实扬声器。
+
+## 更新与验证
+
+修改顺序：契约/共享向量 → 两端 core/Hub → 独立适配器 → 快照/UI → 对应回归。新增状态要同时检查 UI、连接替换、退出和超时。保留 upstream SHA/许可证与本地 CLSID；不要注册/覆盖 Microsoft 示例 CLSID。
+
+纯构建：`scripts/dev.ps1 android-build`、`android-test-build`；设置独立 CARGO_TARGET_DIR 后 `windows-compile` / `windows-build`；`scripts/build-media-bridge.ps1 -OutputDirectory <独立目录>`。桥接 EXE 必须和 LinkOS EXE 同目录。
+
+先按测试队列领第一阶段票再运行：`windows-check`、`android-check`、`PeripheralDeviceTest`、实际 pinned TLS 的 `android_peripheral_host` + `PeripheralBridgeDeviceTest`。后者使用 LINKOS_BRIDGE_OUTPUT 和 LINKOS_BRIDGE_PORT=0 隔离宿主，按实际 QR endpoint 创建同端口 adb reverse，QR 经私有 app files 输入（不要打印票据）；测试实际模拟器 Camera2 拍照、校验接收文件与非法能力拒绝，剪贴板 writer 为测试回调，不证明 OS 剪贴板成功。`linkos-media-verify.exe <DLL> <临时jpg>` 不注册 COM，验证明确加载、源属性传递、真实 JPEG 字节、letterbox 与超时黑屏。手动 UI 必须实际预览，不能用编译说明视觉通过。
+
+当前第一阶段 #97 通过并清理；同源 #95 自动回归与原生 EXE/源验证可复用，详见专项证据。Android JUnit 协程测试显式返回 Unit；等待渲染稳定后再取截图，空白截图不作视觉通过证据。Windows helper 就绪行须接受 CRLF（media_bridge 回归覆盖），测试外设通道保留接收端直到断言结束。
+
+真机清单涵盖 Windows 11 虚拟摄像头安装/会议软件选择、signed 音频输出/回声/延迟、真实手机相机方向/占用/后台限制、照片图片/文件粘贴、多个授权目录/撤销/断连/大文件/电脑另存。源码变化重开受影响项。
+
+目录页同时限制 50 项与实际 JSON entries 的 UTF-8 60000 字节（包含转义）；超出时返回原提供器下一 offset，不丢条目。最多 32 个共享根目录的显示标签限 256 UTF-16 单元并避免拆分代理对，实际授权 URI 不变。核心 listing 再检查大小。远端仅显示 FolderFailure 的受控原因，平台异常和文件准备失败用通用说明，避免把 URI/系统路径带入状态。PeripheralControllerTest 覆盖转义预算。

@@ -9,6 +9,18 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class TransferControllerTest {
+    @Test fun deliveryIdIsReservedBeforeReadingAndPreparationFailureIsObservable()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val controller=TransferController(Sink(),scope);val connection=Connection()
+        val id=java.util.concurrent.atomic.AtomicReference<String>()
+        try {
+            controller.connected(PairingTarget("PC","a".repeat(64),""),connection)
+            controller.send(object:SelectedFile {override val name="unavailable.jpg";override fun open():java.io.InputStream {assertNotNull(id.get());error("source unavailable")}}) {id.set(it)}
+            val failed=withTimeout(5000){controller.state.first {it.phase=="failed"}}
+            assertTrue(PeripheralProtocol.validId(id.get()));assertEquals(id.get(),failed.id)
+            assertFalse(failed.active)
+        }finally {controller.disconnected(connection);scope.cancel()}
+    }
     private class Sink:ReceiveDestination {
         var committed:ByteArray?=null;var aborted=0
         override fun create(name:String)=object:PendingFile {

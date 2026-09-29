@@ -1,4 +1,4 @@
-param(
+﻿param(
     [ValidateSet('windows-check','windows-compile','windows-dev','windows-build','android-check','android-build','android-test-build','device-host','transfer-host','key-host')]
     [string]$Task = 'windows-check'
 )
@@ -24,7 +24,16 @@ try {
         }
         'windows-dev' { Push-Location windows; try { & npm.cmd run tauri -- dev; Check-Exit } finally { Pop-Location } }
         'windows-compile' { Push-Location windows; try { & npm.cmd run build; Check-Exit; & cargo check --tests --manifest-path src-tauri/Cargo.toml; Check-Exit } finally { Pop-Location } }
-        'windows-build' { Push-Location windows; try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location } }
+        'windows-build' {
+            $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $repo 'windows\src-tauri\target' }
+            $native = Join-Path $target 'linkos-native'
+            & (Join-Path $PSScriptRoot 'build-media-bridge.ps1') -OutputDirectory $native
+            Push-Location windows
+            try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location }
+            foreach ($name in @('linkos-media-bridge.exe','LinkOSCameraSource.dll')) {
+                Copy-Item -LiteralPath (Join-Path $native $name) -Destination (Join-Path $target "release\$name") -Force
+            }
+        }
         'device-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_bridge_host -- --ignored --nocapture; Check-Exit }
         'key-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_key_bridge_host -- --ignored --nocapture; Check-Exit }
         'transfer-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_transfer_host -- --ignored --nocapture; Check-Exit }

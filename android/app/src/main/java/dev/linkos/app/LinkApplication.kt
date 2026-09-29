@@ -23,9 +23,21 @@ class LinkRuntime(val app:Application) {
     val chat=ChatController()
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
     val clipboard=ClipboardController(clipboardAccess).apply {setEnabled(preferences.getBoolean("clipboard-enabled",false))}
+    val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
+        val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+    }) {r->
+        val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        if(foreground || android.provider.Settings.canDrawOverlays(app))runCatching {app.startActivity(intent)}
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        manager.createNotificationChannel(android.app.NotificationChannel("linkos-peripheral-request","电脑外设请求",android.app.NotificationManager.IMPORTANCE_HIGH))
+        val pending=android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        manager.notify(7301,androidx.core.app.NotificationCompat.Builder(app,"linkos-peripheral-request").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle(if(r.op=="photo")"电脑请求手机拍照" else "电脑请求使用手机${if(r.op=="camera")"摄像头" else "麦克风"}").setContentText("点此打开 LinkOS 并确认").setContentIntent(pending).setAutoCancel(true).build())
+    }
+    val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
-        extension=SessionRouter(listOf(ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()

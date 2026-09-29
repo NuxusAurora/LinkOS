@@ -1,0 +1,88 @@
+package dev.linkos.app.peripherals
+
+import android.Manifest
+import android.content.Intent
+import android.os.Bundle
+import android.content.pm.PackageManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.linkos.app.LinkApplication
+
+class PeripheralActivity:ComponentActivity() {
+    private val runtime get()=(application as LinkApplication).runtime
+    private var permissionId:String?=null
+    private var sharingPeer:String?=null
+    private var message by mutableStateOf("")
+    private var revision by mutableStateOf(0)
+    private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {granted->
+        val id=permissionId;permissionId=null
+        if(id!=null){if(granted)startCapture(id)else runtime.peripherals.finish(id,"failed","手机未授予采集权限")}
+    }
+    private val tree=registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->
+        val peer=sharingPeer;sharingPeer=null
+        if(uri!=null && peer!=null && runtime.peripherals.state.value.connectedId==peer)try {runtime.peripheralAccess.folders.share(peer,uri);message="已共享，可在电脑刷新文件夹";revision++}catch(e:Exception){message=e.message?:"文件夹授权失败"}
+    }
+    @OptIn(ExperimentalLayoutApi::class)
+    override fun onCreate(savedInstanceState:Bundle?) {
+        super.onCreate(savedInstanceState)
+        permissionId=savedInstanceState?.getString("permissionId");sharingPeer=savedInstanceState?.getString("sharingPeer")
+        getSystemService(android.app.NotificationManager::class.java).cancel(7301)
+        setContent {
+            val state by runtime.peripherals.state.collectAsStateWithLifecycle()
+            val preview by CaptureService.preview.collectAsStateWithLifecycle()
+            MaterialTheme(colorScheme=if(androidx.compose.foundation.isSystemInDarkTheme())darkColorScheme()else lightColorScheme()) {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                        TextButton(onClick={finish()}){Text("返回 LinkOS")}
+                        Text("手机外设",style=MaterialTheme.typography.headlineMedium)
+                        Text(state.deviceName.ifEmpty {"尚未连接电脑"},style=MaterialTheme.typography.titleMedium)
+                        Text(state.detail,style=MaterialTheme.typography.bodyMedium)
+                        preview.bitmap?.let {Image(it.asImageBitmap(),"实时摄像头预览",Modifier.fillMaxWidth().heightIn(max=360.dp),contentScale=ContentScale.Fit)}
+                        if(preview.camera || preview.microphone) {
+                            Text(listOfNotNull(if(preview.camera)"摄像头使用中" else null,if(preview.microphone)"麦克风使用中" else null).joinToString(" · "))
+                            OutlinedButton(onClick={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))}){Text("停止全部采集")}
+                        }
+                        state.requests.filter {it.op in setOf("camera","microphone","photo")}.forEach {r->
+                            Text(when(r.op){"camera"->"供电脑使用摄像头";"microphone"->"供电脑使用麦克风";else->"电脑请求拍照"},style=MaterialTheme.typography.titleMedium)
+                            Text(if(r.op=="photo")"拍照后发送到电脑文件夹和图片剪贴板" else "确认后开始采集，通知栏随时可以停止",style=MaterialTheme.typography.bodySmall)
+                            FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                if((r.op=="microphone" && !preview.microphone) || (r.op!="microphone" && !preview.camera))Button(onClick={begin(r.id)}){Text(if(r.op=="photo")"打开拍照界面" else "开始使用")}
+                                if(r.op=="photo" && preview.camera)Button(enabled=!preview.photoBusy,onClick={startService(Intent(this@PeripheralActivity,CaptureService::class.java).putExtra("id",r.id).putExtra("shutter",true))}){Text(if(preview.photoBusy)"正在拍照…" else "拍照并发送电脑")}
+                                OutlinedButton(onClick={runtime.peripherals.finish(r.id,"stopped","手机已取消");startService(Intent(this@PeripheralActivity,CaptureService::class.java).putExtra("stopId",r.id))}){Text("取消")}
+                            }
+                            HorizontalDivider()
+                        }
+                        Text("共享手机文件夹",style=MaterialTheme.typography.titleLarge)
+                        Text("仅允许这台电脑浏览和下载。电脑上的修改另存电脑，手机原件保留。")
+                        val names=remember(state.connectedId,revision){state.connectedId?.let {runtime.peripheralAccess.folders.names(it)}?:emptyList()}
+                        names.forEach {Text(it)}
+                        if(message.isNotEmpty())Text(message,style=MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Button(enabled=state.connectedId!=null,onClick={sharingPeer=state.connectedId;tree.launch(null)}){Text("选择共享文件夹")}
+                            if(names.isNotEmpty())OutlinedButton(onClick={state.connectedId?.let {runtime.peripheralAccess.unshare(it)};revision++;message="共享已撤回"}){Text("撤回共享")}
+                        }
+                    }
+                }
+            }
+        }
+    }
+    override fun onSaveInstanceState(outState:Bundle){outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
+    private fun begin(id:String) {
+        val r=runtime.peripherals.current(id)?:return
+        val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
+        if(checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED)startCapture(id)else{permissionId=id;permission.launch(name)}
+    }
+    private fun startCapture(id:String) {if(runtime.peripherals.active(id))try {startForegroundService(Intent(this,CaptureService::class.java).putExtra("id",id))}catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"无法启动采集")}}
+}

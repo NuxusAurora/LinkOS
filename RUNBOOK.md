@@ -1,5 +1,33 @@
 # LinkOS 运行与验证
 
+## 手机摄像头、麦克风、拍照与只读目录
+
+维护入口：[外设指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md)，设计：[Phone_Peripherals](docs/plans/Phone_Peripherals.md)，证据：[第一阶段/限制](docs/verification/Phone_Peripherals_2026-09-29.md)。手机在聊天界面打开“手机外设与共享文件夹”；电脑在聊天模块展开“手机工具”。两端连接新版本后可请求拍照/目录，实时音视频需要 Wi-Fi。拍照由手机确认并点击快门；共享目录通过系统目录选择器读取授权，电脑下载后使用并另存，手机原件不写回。
+
+构建均从设计 worktree 执行，设置独立 CARGO_TARGET_DIR；`windows-build` 同时构建原生源/桥接器，将桥接 EXE 与 DLL 放到 release 目录，不注册组件。DLL 的 COM 注册单独需要管理员；Windows 11 中用户选择 `LinkOS Phone Camera`，音频选择所安装虚拟线缆的录音端，例如 `CABLE Output`。不要把收到 PCM 或 JPEG 扩展为会议软件成功使用的证据。
+
+```powershell
+$env:CARGO_TARGET_DIR = 'D:/tool/LinkOS/.builds/phone-peripherals/cargo-target'
+$env:CARGO_BUILD_JOBS = '1'
+$env:CARGO_BUILD_PIPELINING = 'false'
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-media-bridge.ps1 -OutputDirectory 'D:/tool/LinkOS/.builds/phone-peripherals/native'
+# 用户在管理员 PowerShell 中执行。仅安装本项目 CLSID，不安装音频驱动。
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-camera.ps1 -Components 'D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release'
+# 卸载同一组件：上述命令追加 -Uninstall。
+```
+
+音频驱动使用用户接受的供应商已签名版本，例如 [VB-CABLE 官方入口](https://vb-audio.com/Cable/)，独立安装后点电脑“刷新组件”，选择虚拟播放端（例如 `CABLE Input`）。驱动安装/重启属于用户环境步骤；应用不下载、不静默安装或切换默认麦克风。项目默认不打包 MSI/安装器，发布 EXE 时同时保留桥接 EXE/DLL。
+
+第一阶段测试先取号：`windows-check`、`android-check`；Android `PeripheralDeviceTest` 检查断开界面、未授权树/能力拒绝；`android_peripheral_host` + `PeripheralBridgeDeviceTest` 实际模拟器 Camera2、系统权限、TLS pin、JPEG 文件哈希/原子接收、撤销与资源清理。原生 `linkos-media-verify.exe <DLL> <临时jpg>` 验证未注册组件的属性和帧输入；不替代 Windows 系统虚拟摄像头的实际安装。对应包在本 worktree 的 android/app/build/outputs/apk 下，Rust/原生输出隔离于 `.builds/phone-peripherals/`。
+
+相关契约/入口：`protocol/peripheral-v1.json`；core `PeripheralController.kt`；app `peripherals/`；Rust `peripheral_protocol.rs` / `peripherals.rs` / `media_bridge.rs`；Tauri `peripherals.ts/css`；原生 `windows/native-camera/`；图片/文件提交 `native_clipboard.rs` / `transfer.rs`。改变这些路径或状态后同时维护指导、运行命令及真机清单。
+
+本轮第一阶段 #97 已通过（复用同源 #95 自动回归）：Rust36/core61/前端2/lint、原生 COM 源、隔离 EXE 组件检测和界面；B API36 仪器10、实际 Camera2→固定TLS→JPEG哈希接收桥接1与宿主1。实际产物/摘要和限制见专项证据。退出旧客户端后运行 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`；APK 在 `C:/Users/jacky/.codex/worktrees/phone-peripherals/LinkOS/android/app/build/outputs/apk/debug/app-debug.apk`。系统摄像头组件及音频驱动尚未安装，本轮未执行真机验收。
+
+照片桥接宿主设置 `LINKOS_BRIDGE_OUTPUT=<独立临时目录>`、`LINKOS_BRIDGE_PORT=0`；从 QR 的实际 endpoint 读取端口（不打印 QR 内容），用 `adb -s <目标> reverse --no-rebind tcp:<端口> tcp:<端口>` 转发，不替换 QR 主机名以免破坏证书校验。将 QR 经 `/data/local/tmp` 复制到测试 app 私有 `files/peripheral-qr.json`，删除临时副本，再执行 `dev.linkos.app.peripherals.PeripheralBridgeDeviceTest`。宿主输出 PHOTO_VERIFIED 后创建该输出目录的 `done` 并等待退出0；清理本票 reverse、测试采集/进程和临时 QR/identity，保留验证照片。此桥接使用准备图片回调，不修改系统剪贴板。
+
 ## 当前项目目录：D 盘（2026-09-29）
 
 实体主工作区为 `D:/tool/LinkOS`。新操作从这里进入；旧 C 盘根目录仅保留映射供现有聊天和脚本访问，没有实体项目文件。main 的本地 `core.worktree` 指向新目录，所有 worktree 共用迁入后的 `.git/linkos-test-queue/queue.sqlite3`，原票号保留。

@@ -10,17 +10,19 @@ use tokio_tungstenite::tungstenite::Message;
 pub struct Progress {
     pub id:String, pub device_id:String, pub device_name:String, pub name:String, pub direction:String,
     pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
+    pub location:String,
 }
 #[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress> }
 #[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
 pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
 struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool> }
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64 }
-pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf> }
+pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress> }
 impl Hub {
     pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir,None)}
     pub fn confined(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir.clone(),Some(received_dir))}
-    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined }) }
+    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0 }) }
+    pub fn subscribe(&self)->tokio::sync::broadcast::Receiver<Progress>{self.progress_tx.subscribe()}
     fn validate_directory(&self,path:&Path)->Result<(),String> {
         if let Some(root)=&self.confined {
             crate::runtime_config::reject_links(path)?;
@@ -93,7 +95,8 @@ impl Engine {
         let (id,name,size)=match self.active.as_ref().map(|a|&a.offer) {Some(Control::Offer{id,name,size,..})=>(id.clone(),name.clone(),*size),_ => (previous.id,previous.name,previous.size)};
         let direction=if self.active.as_ref().is_some_and(|a|a.send.is_some()) {"send"} else if phase=="preparing" {"send"} else {previous.direction.as_str()};
         s.sequence+=1;let updated_at=s.sequence;
-        s.tasks.insert(self.session.clone(),Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into()});
+        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location};
+        s.tasks.insert(self.session.clone(),row.clone());let _=self.hub.progress_tx.send(row);
     }
     async fn emit(&self,c:Control)->Result<(),String> {if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}self.output.send(Message::Text(c.text().into())).await.map_err(|_|"连接已断开".into())}
     fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);self.active=None;self.permit=None;}
@@ -204,6 +207,7 @@ impl Engine {
         let r=a.receive.as_mut().ok_or("未确认接收")?;
         if r.offset!=size || format!("{:x}",r.hash.clone().finalize())!=sha256 {self.fail("checksum","校验不一致，文件已丢弃").await;return Ok(());}
         let final_path={let live=self.live.lock().map_err(|_|"会话不可用")?;if !*live || self.cancel.load(Ordering::Relaxed) {return Err("传输已取消或连接关闭".into());}r.file.as_mut().unwrap().sync_all().map_err(|_|"无法保存文件，请检查空间")?;r.file.take();commit(&r.temp,&r.dir,&name)?};
+        if let Some(row)=self.hub.state.lock().unwrap().tasks.get_mut(&self.session){row.location=final_path.to_string_lossy().into();}
         self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
         self.emit(Control::Complete{v:1,id}).await?;self.active=None;self.permit=None;Ok(())
     }

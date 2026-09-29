@@ -1,0 +1,106 @@
+{
+  "name": "LinkOS phone peripherals",
+  "version": 1,
+  "authorization": "Authenticated pinned TLS only. Phone explicitly confirms capture and grants read-only SAF folders per trusted computer.",
+  "negotiation": {
+    "type": "peripheral_hello",
+    "features": [
+      "camera",
+      "microphone",
+      "photo",
+      "folders"
+    ]
+  },
+  "request": {
+    "type": "peripheral_request",
+    "ops": [
+      "camera",
+      "microphone",
+      "photo",
+      "roots",
+      "list",
+      "fetch",
+      "stop"
+    ],
+    "id": "16 random bytes as lower hex",
+    "entry": "opaque session-scoped entry or stopped request ID; never a path",
+    "offset": "integer 0..20000",
+    "maxBytes": 4096
+  },
+  "responses": {
+    "peripheral_state": [
+      "waiting",
+      "starting",
+      "ready",
+      "streaming",
+      "transferring",
+      "completed",
+      "failed",
+      "stopped"
+    ],
+    "peripheral_listing": "up to 50 opaque entries and optional provider next offset; encoded entries UTF-8 JSON <=60000 bytes including escaping; root display labels <=256 UTF-16 units",
+    "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"
+  },
+  "media": {
+    "headerBytes": 36,
+    "magic": "LPAV",
+    "version": 1,
+    "kind": {
+      "1": "JPEG, max 1280 per dimension",
+      "2": "PCM signed LE16 mono 48000 Hz"
+    },
+    "reserved": "two zero bytes",
+    "requestId": "16 bytes",
+    "sequence": "BE uint32, max 2^31-1, strictly increases",
+    "timeUs": "BE uint64, monotonic sender time, max 2^63-1",
+    "payloadMaxBytes": 64000,
+    "audioMaxBytes": 8192,
+    "audioLength": "nonempty and even",
+    "transports": "Wi-Fi only; USB ADB forwarding is verification, not a physical USB transport"
+  },
+  "lifecycle": "stop/disconnect/revoke/timeout closes capture and native bridges; no permission inherited from discovery or reconnection; stale camera input becomes black after 2s",
+  "files": "reuse transfer-v1 hashes and atomic no-overwrite commit; exact ID correlates receipt; modification stays on PC",
+  "vectors": {
+    "validRequests": [
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"list\",\"entry\":\"11111111111111111111111111111111\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"fetch\",\"entry\":\"11111111111111111111111111111111\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"stop\",\"entry\":\"11111111111111111111111111111111\"}"
+    ],
+    "invalidRequests": [
+      "{\"v\":2,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"../outside\",\"op\":\"roots\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"delete\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"fetch\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"entry\":\"content://arbitrary/path\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"offset\":-1}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"offset\":20001}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"offset\":1.5}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"offset\":\"1\"}",
+      "{\"v\":\"1\",\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"path\":\"/storage/emulated/0\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"op\":\"camera\"}"
+    ],
+    "packets": [
+      {
+        "kind": 1,
+        "id": "00112233445566778899aabbccddeeff",
+        "sequence": 3,
+        "timeUs": 123456,
+        "payload": "ffd8ffd9",
+        "hex": "4c5041560101000000112233445566778899aabbccddeeff00000003000000000001e240ffd8ffd9"
+      },
+      {
+        "kind": 2,
+        "id": "00112233445566778899aabbccddeeff",
+        "sequence": 3,
+        "timeUs": 123456,
+        "payload": "0000ff7f0080",
+        "hex": "4c5041560102000000112233445566778899aabbccddeeff00000003000000000001e2400000ff7f0080"
+      }
+    ]
+  }
+}

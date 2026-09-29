@@ -5,6 +5,7 @@ import { mountTransfers } from "./transfer";
 import { mountChat } from "./chat";
 import "./chat.css";
 import "./modules.css";
+import { mountPeripherals } from "./peripherals";
 
 const root = document.querySelector<HTMLDivElement>("#app")!;
 root.innerHTML = `
@@ -15,6 +16,10 @@ root.innerHTML = `
   <main id="main">
     <section id="conversation" aria-label="聊天">
       <div id="chat"></div>
+      <div id="phone-tools" class="t-acc" data-open="false">
+        <button class="t-acc-head secondary" aria-expanded="false" aria-controls="phone-tools-body">手机工具<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+        <div id="phone-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner"><div id="peripherals"></div></div></div>
+      </div>
       <div id="file-tools" class="t-acc" data-open="false">
         <button class="t-acc-head secondary" aria-expanded="false" aria-controls="file-tools-body">文件与接收设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
         <div id="file-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner"><div id="files"></div></div></div>
@@ -42,6 +47,7 @@ function navigate(view:string) {
 }
 document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEventListener("click",()=>navigate(b.dataset.view!)));
 mountTransfers(el("#files"),toast);
+mountPeripherals(el("#peripherals"),toast);
 mountChat(el("#chat"),toast,false,undefined,()=>navigate("connection"));
 document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   const trigger=disclosure.querySelector<HTMLButtonElement>(".t-acc-head")!;

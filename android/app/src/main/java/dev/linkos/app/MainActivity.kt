@@ -103,6 +103,7 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                     if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
                     else TransferIsland(transferState,onCancel=pairing.files::cancel)
+                    if(tab==0)TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {
                         if(tab==1) PairingScreen(pairingState, onScan = {

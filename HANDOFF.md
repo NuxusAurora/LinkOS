@@ -1,5 +1,11 @@
 # Handoff
 
+## 当前 · 手机外设与只读目录（2026-09-29）
+
+- 独立 `codex/phone-peripherals` / `C:/Users/jacky/.codex/worktrees/phone-peripherals/LinkOS` 从 main `5d04a0f` 开发。实现认证会话中的外设控制、手机确认与前台 Camera2/AudioRecord、电脑请求拍照、精确传输关联、校验后图片剪贴板、按电脑授权的只读 SAF 目录及按需打开电脑副本。
+- Windows 原生组件使用独立 CLSID 和会话虚拟摄像头，音频接收写入用户接受的已签名虚拟音频设备。未安装组件时显示明确状态，不显示模拟设备；不自动改变系统默认设备。组件构建与管理员安装入口见 RUNBOOK。
+- 本轮适用 UI 技能：ios-hig-design、widgetkit、activitykit、avoid-ai-design、transitions-dev。落实真实状态、确认/停止动作、间距层级、照片预览、只读提示和原有可折叠面板/减少动效。第一阶段 #97 已通过，复用同源 #95 的 Rust 36 / core 61 / 前端 2 / lint / 原生源和隔离 EXE 界面；B API36 仪器 10 + 实际 Camera2/TLS/照片接收 1、Rust 宿主 1 通过，资源已清理。实际两端截图、产物及限制见 [外设证据](docs/verification/Phone_Peripherals_2026-09-29.md)。Windows 系统外设安装、真实图片粘贴及手机硬件仍待集中真机验收。
+
 ## 当前 · 完整项目迁入 D 盘（2026-09-29）
 
 - 实体主工作区为 `D:/tool/LinkOS`，迁移基线 main 为 `edeb9433bb4c4b1e9f934cc39a72d56025ae9c55`；源码、Git 历史、隐藏文件、便携工具、缓存、产物及验收记录一起保留。旧 C 盘根目录仅留 15 个映射，Git main 工作区指向 D 盘，现有聊天仍可通过旧路径访问。
