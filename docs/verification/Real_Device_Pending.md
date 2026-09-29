@@ -135,6 +135,8 @@
 
 ## 新批次 · 电脑端内容精简（2026-09-28）
 
+- 2026-09-29集成main 8a052b4，合并实现4d78dac；#43前端2/2及tsc/Vite通过，Windows与#35同源、Android与main #34同源。为避免与应用内蓝圈重号，本项由RD-029调整为RD-030；待测内容不变。
+
 - 实现 `0d2f8630c726a60dc684247c3e7d7f38de6f9ca4`，main基线3e07561，分支codex/desktop-simplify；第一阶段#35前端2/2与tsc/Vite、浏览器两模块/草稿/折叠及520px宽度检查通过。未运行Windows虚拟机、原生EXE或Android模拟器；证据 [Desktop_Simplify](Desktop_Simplify_2026-09-28.md)。正式EXE尚未构建，不能用原主线运行版本验收此项。
 
 | ID | 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 真机状态 |
