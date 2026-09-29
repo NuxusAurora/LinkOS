@@ -375,6 +375,8 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 ### 手机灵动岛长边布局
 
+本台历史结果见 Island_Long_Edge verification；最新待测/通过状态唯一维护于 `docs/verification/Real_Device_Pending.md` 的 RD-008/RD-009/RD-024（在线组合另关联 RD-006/RD-007）。本节提供运行入口和标准，不据此自动把其他设备标记通过。
+
 当前方向由用户指定：竖屏左侧（标签旋转 -90°），横屏顶部（标签横排）；胶囊默认沿边中点，可按住沿边拖，比例仅在 Service 内保留。展开竖屏向右/横屏向下，正文正常阅读，空间不足可滚动。轻点胶囊切换，正文“收起”关闭键盘并保存草稿；胶囊/后台服务保留。Overlay 避开系统栏与切口，不替换系统状态栏。
 
 源码：`chat/ChatService.kt::headerGestures/renderPanel/collapsePanel` → `dynamicisland/{geometry,overlay,ui,animation}`，前缀 `android/app/src/main/java/dev/linkos/app/`。维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`；计划 `docs/plans/Island_Cutout.md`；结果 `docs/verification/Island_Long_Edge_2026-09-28.md`。旧 positionPanel/usableSize 已移至独立几何/窗口层。

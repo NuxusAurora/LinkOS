@@ -38,4 +38,4 @@
 
 实际应用 widgetkit 的紧凑/展开分工与尺寸适配，activitykit 的单一实时状态、黑底/稳定入口/取消与减少动画，ios-hig-design 的触区/层级，avoid-ai-design 保留原视觉与既有蓝圈。已读 widgetkit-advanced/activitykit-patterns 的 Dynamic Island 小节，不引入 Apple API。视觉截图和功能结果分开记录。
 
-Debug OEM 过滤日志时可暂设 log.tag.DynamicIslandGeometry=VERBOSE，结束恢复原值。官方边界：[LayoutParams](https://developer.android.com/reference/android/view/WindowManager.LayoutParams)、[WindowMetrics](https://developer.android.com/reference/android/view/WindowMetrics)、[挖孔](https://developer.android.com/develop/ui/views/layout/display-cutout)。Android 13–15、折叠/多窗口、大字体、其他 IME/读屏、多指、撤回权限、在线蓝圈与快速连续触摸仍待用户后续联测。
+Debug OEM 过滤日志时可暂设 log.tag.DynamicIslandGeometry=VERBOSE，结束恢复原值。官方边界：[LayoutParams](https://developer.android.com/reference/android/view/WindowManager.LayoutParams)、[WindowMetrics](https://developer.android.com/reference/android/view/WindowMetrics)、[挖孔](https://developer.android.com/develop/ui/views/layout/display-cutout)。真机状态/待测步骤统一维护 `docs/verification/Real_Device_Pending.md` 的 RD-008/RD-009/RD-024，在线生命周期/蓝圈另见 RD-006/RD-007。
