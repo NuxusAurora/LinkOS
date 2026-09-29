@@ -18,6 +18,18 @@
 
 集中真机执行后在批次/条目追加：实际版本/产物摘要、设备型号/OS、票号、命令/操作、通过/失败/阻塞、证据链接及原因。涉及个人目录的异常使用专用测试数据；未执行场景保持待测。第一阶段通过且清单已登记即可按规则合入 main，第二阶段待测继续保留。
 
+## 新批次 · 自动连接与界面精简（2026-09-28）
+
+- 2026-09-29集成 `4b02767` 包含main `8a052b4`应用内蓝圈；FIFO #44 core44、构建/lint和API36仪器17项通过，清理释放。集成APK SHA256 `62dbdc6795e4811299d6aec016eb553a2f6992b0896c88ade28fe5969a00a2c6`，源码摘要与日志见专项验证，Windows同源复用#33。本功能改为唯一RD-030，原RD-029保留给main蓝圈；RD-029/030及关联后台场景均以集成版本待用户集中真机测试，历史版本结果保留。
+
+- 实现 `849096a`，分支 `codex/simplify-connection`，基线main `dd98a95`。独立产物根目录 `C:/Users/jacky/.codex/worktrees/simplify-connection/New project 7`：android/app/build/outputs/apk/debug/app-debug.apk、windows/src-tauri/target/release/linkos.exe；SHA256及源码摘要见 [专项验证](Simplify_Connection_2026-09-28.md)。
+- 第一阶段FIFO #33：官方LinkOS_API36 / emulator-5580，Android16/API36 AOSP；core44、前端2、Rust20通过（2手工host ignored），APK/lint/release构建成功，ModuleNavigation/IslandGeometry/IslandBorder仪器15项通过；手机横竖深浅及浏览器宽屏实际预览，清理后passed释放。原生Windows启动恢复、窄屏截图及物理在线不扩展为通过。
+- RD-028及历史发现条目中的“附近扫描/广播”对本批已移除，应验证入口不存在与下述自动连接；保留历史证据。RD-014、019、020及绑定/存储异常相关条目按本批新实现复验，不沿用旧在线结果。
+
+| ID | 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 真机状态/历史证据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| RD-030 | 已绑定设备自动重连与精简界面 | 本批APK/EXE；真实Android及Windows、FIFO；已扫码可信绑定，蓝牙路径需系统配对与保存地址；专用文本/文件 | 显式物理serial用adb -s SERIAL install -r安装；启动电脑/手机，近离再靠近、断网恢复、Wi-Fi与蓝牙切换；暂停后前后台切换/恢复；启用后台后锁屏；分别重启两端；撤销/损坏凭据/权限拒绝/双通道关闭；设置与设备详情展开，扫码取消，横竖深浅/大字体/读屏；双向发送专用消息及文件 | 可达后无需点连接，临时失败可恢复且无重复会话/旧消息重放；暂停保持，身份失败停止并可明确恢复；撤销不重连；Windows保留通道选择；没有附近列表/宣传段落，重要错误可见；文件哈希一致 | 提供真实设备，允许所需权限/系统配对，切换网络/距离/后台并核对收件；更换IP且无蓝牙备用时需更新地址 | 待用户集中真机测试；#33第一阶段通过，真实射频/厂商后台/Windows原生启动恢复未测；既有横屏胶囊覆盖局部标签仍需联动核查 |
+
 ## 新批次 · 应用内灵动岛蓝圈（2026-09-28）
 
 - 实现 `7d9359c`，设计 `codex/island-in-app-ring`，main基线 `dd98a95`；纯文档集成 `50f1480` 包含main `3e07561`，运行源码集合与已测相同：`7cb1ddeb2f5914036a346270ad111271f31e06dae4e7ac005148a2609f3d83ca`。产物根 `C:/Users/jacky/.codex/worktrees/island-in-app-ring/New project 7`，debug APK `android/app/build/outputs/apk/debug/app-debug.apk` SHA-256 `3b81f7ef53fe677e2604e42e71b596c7b6f104e9aaa7705439ebb29c56ef1149`，test APK `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` SHA-256 `9b08891aeb79881ea5b0a25ea9a9ff90babab8774d2906cbc8cc1a4db285cec4`。
@@ -135,10 +147,10 @@
 
 ## 新批次 · 电脑端内容精简（2026-09-28）
 
-- 2026-09-29集成main 8a052b4，合并实现4d78dac；#43前端2/2及tsc/Vite通过，Windows与#35同源、Android与main #34同源。为避免与应用内蓝圈重号，本项由RD-029调整为RD-030；待测内容不变。
+- 2026-09-29集成main 8a052b4，合并实现4d78dac；#43前端2/2及tsc/Vite通过，Windows与#35同源、Android与main #34同源。为避免与应用内蓝圈重号，本项由RD-029调整为RD-031；待测内容不变。
 
 - 实现 `0d2f8630c726a60dc684247c3e7d7f38de6f9ca4`，main基线3e07561，分支codex/desktop-simplify；第一阶段#35前端2/2与tsc/Vite、浏览器两模块/草稿/折叠及520px宽度检查通过。未运行Windows虚拟机、原生EXE或Android模拟器；证据 [Desktop_Simplify](Desktop_Simplify_2026-09-28.md)。正式EXE尚未构建，不能用原主线运行版本验收此项。
 
 | ID | 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 真机状态 |
 | --- | --- | --- | --- | --- | --- | --- |
-| RD-030 | 电脑简洁界面、共享聊天浮窗及在线状态 | 此实现新EXE、真实手机、专用消息/文件、FIFO；原主线客户端空闲后退出；在设计worktree隔离windows-build并记录产物SHA | 检查聊天/连接无口号与开发标签；草稿切页/折叠；主窗与浮窗＋→最近文件/选择文件、取消/发送；双通道开关、绑定二维码到期、已绑定手机连接/断开、收件确认；不同DPI/窄窗/读屏 | 操作可达且文案清晰，状态真实，二维码到期隐藏，草稿/取消保持，收发及哈希正确，无裁切 | 提供空闲客户端与手机、扫码/选择文件、显示缩放及核对收件 | 待用户集中真机测试；前端浏览器通过，原生及在线未测 |
+| RD-031 | 电脑简洁界面、共享聊天浮窗及在线状态 | 此实现新EXE、真实手机、专用消息/文件、FIFO；原主线客户端空闲后退出；在设计worktree隔离windows-build并记录产物SHA | 检查聊天/连接无口号与开发标签；草稿切页/折叠；主窗与浮窗＋→最近文件/选择文件、取消/发送；双通道开关、绑定二维码到期、已绑定手机连接/断开、收件确认；不同DPI/窄窗/读屏 | 操作可达且文案清晰，状态真实，二维码到期隐藏，草稿/取消保持，收发及哈希正确，无裁切 | 提供空闲客户端与手机、扫码/选择文件、显示缩放及核对收件 | 待用户集中真机测试；前端浏览器通过，原生及在线未测 |

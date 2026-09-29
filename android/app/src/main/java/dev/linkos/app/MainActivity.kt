@@ -27,7 +27,6 @@ import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.linkos.app.discovery.DiscoveryViewModel
 import dev.linkos.app.ui.TransferIsland
 import dev.linkos.app.ui.ConnectionIsland
 import dev.linkos.app.ui.ReceiveFileSheet
@@ -39,8 +38,8 @@ import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
 
 class MainActivity : ComponentActivity() {
-    private val model: DiscoveryViewModel by viewModels()
     private val pairing: PairingViewModel by viewModels()
+    private var scanWasPaused=false
     private var pickingFile=false
     private var pendingBackground=false
     private var backgroundPrompted=false
@@ -51,26 +50,26 @@ class MainActivity : ComponentActivity() {
     private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument(),::sendSelected)
     private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelected)
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
-        result.contents?.let { pairing.controller.pair(it) }
+        result.contents?.let { pairing.controller.pair(it) } ?: run { if(!scanWasPaused) pairing.controller.allowAutomatic() }
     }
-    private val permissions = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+    private val permissions = arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
     private var requested = false
     private var foreground = false
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (hasPermissions()) { if (foreground) model.start();if(pendingBackground){pendingBackground=false;if(pairing.runtime.backgroundEnabled.value)setBackground(true)}else restoreBackground() }
-        else {pendingBackground=false;model.fail("未获得附近设备权限。点击“授权并扫描”重新授权；永久拒绝时可在应用设置中开启")}
+        if (hasPermissions()) { if(!pairing.state.value.automaticPaused)pairing.controller.allowAutomatic(); if(pendingBackground){pendingBackground=false;if(pairing.runtime.backgroundEnabled.value)setBackground(true)}else restoreBackground() }
+        else {pendingBackground=false;pairing.controller.message("蓝牙权限未开启，可在连接设置中授权")}
     }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
+        scanWasPaused = savedInstanceState?.getBoolean("scanWasPaused") ?: false
         pickingFile = savedInstanceState?.getBoolean("pickingFile") ?: false
         pendingBackground = savedInstanceState?.getBoolean("pendingBackground") ?: false
         backgroundPrompted = savedInstanceState?.getBoolean("backgroundPrompted") ?: false
         enableEdgeToEdge()
         setContent {
-            val state by model.state.collectAsStateWithLifecycle()
             val pairingState by pairing.state.collectAsStateWithLifecycle()
             val transferState by pairing.files.state.collectAsStateWithLifecycle()
             val chatState by pairing.chat.state.collectAsStateWithLifecycle()
@@ -96,15 +95,17 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {
                         if(tab==1) PairingScreen(pairingState, onScan = {
+                            scanWasPaused=pairing.state.value.automaticPaused
+                            pairing.controller.disconnect()
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove,
                             onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
-                            discovery=state,onDiscover=::requestScan,onStopDiscovery=model::stop,
+                            onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions())
                         else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
-                            onConnect={pairing.controller.resume(it)},onConnection={tab=1},transfer=transferState)
+                            onConnection={tab=1},transfer=transferState)
                         }
                     }
                     if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
@@ -120,12 +121,11 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
-        if (hasPermissions()) model.start()
-        else if (!requested) requestScan()
+        pairing.runtime.foregroundStarted(true)
         restoreBackground()
     }
-    override fun onStop() { foreground = false; model.stop(); if(!pickingFile && !pendingBackground && !pairing.runtime.background.value) pairing.controller.disconnect(); super.onStop() }
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
+    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground) pairing.runtime.foregroundStarted(false); super.onStop() }
+    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     private fun sendSelected(uri:Uri?){
@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
         catch(_:Exception){pairing.controller.message("蓝牙不可用，请开启蓝牙并授予附近设备权限")}
     }
     private fun requestScan() {
-        if (hasPermissions()) { model.start(); return }
+        if (hasPermissions()) return
         if (requested && permissions.any { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(it) }) {
             val settings=Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
             if(pendingBackground)nearbySettings.launch(settings)else startActivity(settings)

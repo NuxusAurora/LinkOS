@@ -34,6 +34,100 @@ class PairingControllerTest {
         fun challenge() { incoming.trySend("""{"v":1,"type":"challenge","server_id":"$serverId","challenge":"${PairingProtocol.b64(ByteArray(32, { 7 }))}"}""") }
         fun ready() { incoming.trySend("""{"v":1,"type":"ready","server_id":"$serverId","session_id":"${PairingProtocol.b64(ByteArray(32))}"}""") }
     }
+    private fun trustedStore() = Store().apply {
+        data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
+    }
+    @Test fun automaticConnectRetriesReachabilityAndStopsWhenLifecycleEnds() = runTest {
+        val socket=Socket(); var attempts=0
+        val controller=PairingController(trustedStore(),identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {
+                assertTrue(target.token.isEmpty()); attempts++
+                if(attempts==1) throw TransportUnavailableException("away")
+                return socket
+            }
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        controller.setAutomaticActive(true); runCurrent(); assertEquals(1,attempts)
+        socket.challenge(); socket.ready(); advanceTimeBy(5001); runCurrent()
+        assertEquals(2,attempts); assertEquals(serverId,controller.state.value.connectedId)
+        controller.setAutomaticActive(false); runCurrent(); advanceTimeBy(20000); runCurrent()
+        assertTrue(socket.closed); assertEquals(2,attempts)
+    }
+    @Test fun explicitPauseSurvivesForegroundAndResumeRestartsAttempts() = runTest {
+        var attempts=0
+        val controller=PairingController(trustedStore(),identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw TransportUnavailableException("away")}
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        controller.setAutomaticActive(true); runCurrent(); controller.disconnect()
+        controller.setAutomaticActive(false); controller.setAutomaticActive(true)
+        advanceTimeBy(20000); runCurrent(); assertEquals(1,attempts)
+        assertTrue(controller.state.value.automaticPaused)
+        controller.allowAutomatic(); advanceTimeBy(5001); runCurrent(); assertEquals(2,attempts)
+    }
+    @Test fun automaticAuthenticationFailureRequiresExplicitRetry() = runTest {
+        var attempts=0
+        val store=trustedStore()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw SessionAuthenticationException("wrong pin")}
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(20000); runCurrent()
+        assertEquals(1,attempts); assertTrue(controller.state.value.message.contains("校验失败"))
+        controller.resume(store.data.single()); runCurrent(); assertEquals(2,attempts)
+    }
+    @Test fun automaticDoesNotConnectUnknownRemovedOrDisabledDevices() = runTest {
+        var attempts=0; val store=trustedStore()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw TransportUnavailableException("away")}
+        },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(false,false)) {100}
+        controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(10001); runCurrent(); assertEquals(0,attempts)
+        controller.setPolicy(TransportPolicy()); advanceTimeBy(5001); runCurrent(); assertEquals(1,attempts)
+        controller.remove(serverId); runCurrent(); advanceTimeBy(15001); runCurrent(); assertEquals(1,attempts)
+        assertTrue(controller.state.value.devices.isEmpty())
+    }
+    @Test fun automaticReconnectAfterConnectedNetworkLossDoesNotReplayBusiness() = runTest {
+        val first=Socket(); val second=Socket(); var attempts=0
+        val controller=PairingController(trustedStore(),identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return if(attempts==1)first else second}
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        first.challenge(); first.ready(); controller.setAutomaticActive(true); runCurrent()
+        assertEquals(serverId,controller.state.value.connectedId)
+        first.incoming.close(java.io.IOException("away")); runCurrent()
+        second.challenge(); second.ready(); advanceTimeBy(5001); runCurrent()
+        assertTrue(first.closed); assertEquals(2,attempts); assertEquals(1,second.sent.size)
+        assertEquals(serverId,controller.state.value.connectedId)
+    }
+    @Test fun automaticRevocationDoesNotReconnect() = runTest {
+        val socket=Socket(); var attempts=0
+        val controller=PairingController(trustedStore(),identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        socket.challenge(); socket.ready(); controller.setAutomaticActive(true); runCurrent()
+        socket.incoming.trySend("{\"type\":\"revoked\"}"); runCurrent(); advanceTimeBy(20001); runCurrent()
+        assertEquals(1,attempts); assertNull(controller.state.value.connectedId)
+    }
+    @Test fun automaticTriesOtherTrustedDevicesWithoutOverlappingConnections() = runTest {
+        val store=trustedStore()
+        val other=KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
+        val otherId=PairingProtocol.fingerprint(other.public.encoded)
+        store.data.add(TrustedComputer(otherId,"Other",PairingProtocol.b64(other.public.encoded),"wss://127.0.0.2:53317/linkos",0))
+        val attempts=mutableListOf<String>()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.serverId); delay(1000); throw TransportUnavailableException("away")}
+        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(12001); runCurrent()
+        assertEquals(listOf(serverId,otherId,serverId),attempts)
+    }
+    @Test fun automaticDoesNotRepeatUncertainAuthenticationOrFailedPersistence() = runTest {
+        for(failSave in listOf(false,true)) {
+            val store=trustedStore().apply {fail=failSave}; val socket=Socket(); var attempts=0
+            val controller=PairingController(store,identity,object:PairingTransport {
+                override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
+            },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+            socket.challenge(); if(failSave)socket.ready()
+            controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(30001); runCurrent()
+            assertEquals(1,attempts); assertNull(controller.state.value.connectedId)
+            controller.setAutomaticActive(false)
+        }
+    }
     @Test fun readyIsRequiredBeforePersistingAndDisconnectClosesSocket() = runTest {
         val store = Store(); val socket = Socket()
         val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler)) { 100 }

@@ -3,8 +3,15 @@
 ## 当前 · 电脑端内容精简（2026-09-28）
 
 - 已实现并本地提交 `0d2f8630c726a60dc684247c3e7d7f38de6f9ca4`（codex/desktop-simplify）：删除口号/英文编号/Sprint标记，压缩聊天、连接及收件说明，回收聊天可用高度。
-- #35前端2/2、tsc/Vite及浏览器导航/折叠/草稿检查通过；520px无横向溢出。原生Windows/真实在线/DPI未测，详见 [证据](docs/verification/Desktop_Simplify_2026-09-28.md) 与唯一RD-030。
+- #35前端2/2、tsc/Vite及浏览器导航/折叠/草稿检查通过；520px无横向溢出。原生Windows/真实在线/DPI未测，详见 [证据](docs/verification/Desktop_Simplify_2026-09-28.md) 与唯一RD-031。
 - 2026-09-29运行占用已解除，已同步main 8a052b4并在#43完成前端2/2与tsc/Vite复验，合并提交4d78dac。Windows与#35同源、Android与main #34同源，复用相应预览/AVD证据；待最新main干净并取得合入票后快进。原生与真实收发由用户集中验收，不推送。
+
+## 当前 · 自动连接与界面精简（2026-09-28）
+
+- 2026-09-29合入复验完成：集成 `4b02767` 包含main `8a052b4`；FIFO #44 core44、APK/lint、模拟器17项及集成聊天画面通过，已清理释放。Windows未变复用#33；RD-030自动连接与RD-029蓝圈按新APK待真机验收。以下原“正在同步”记录已由本条完成状态替代。
+
+- 独立codex/simplify-connection，基线main dd98a95。已移除附近扫描/广播运行入口与宣传说明，连接设置/设备详情按需展开；Android已保存身份串行自动重连、临时不可达重试/失败阻止/手动暂停，Windows启动恢复通道设置。
+- 实现已本地提交 `849096a`。第一阶段#33通过：core44、前端2、Rust20（2 ignored）、模拟器仪器15项；APK/lint/release构建成功，手机横竖深浅与浏览器宽屏已预览。详细证据及限制见 [专项验证](docs/verification/Simplify_Connection_2026-09-28.md)。真实靠近、后台及原生Windows重启恢复登记 [RD-030](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。2026-09-29用户要求合入；已解除客户端占用，正在同步main `8a052b4`及复验。自动连接清单原RD-029与主线蓝圈重号，现改为RD-030，蓝圈RD-029保留。
 
 
 ## 当前 · main 合入排队规则（2026-09-29）

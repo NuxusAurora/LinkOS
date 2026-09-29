@@ -1,5 +1,16 @@
 # LinkOS 运行与验证
 
+## 当前 · 自动连接与精简界面
+
+两端启动后自动使用已开启通道连接已绑定设备；Android临时离线后每轮结束等待5秒重试，手机留后台需灵动岛前台服务实际运行。首次绑定：电脑连接页“添加手机”→手机“扫码绑定”。蓝牙仍需系统配对和已保存地址。附近列表/重扫/广播已删除，以下旧Sprint 1发现操作仅为历史证据，不适用于当前版本。
+
+连接页只展示设备和状态；手机“暂停连接”本进程保留，“恢复自动连接”继续。设备详情包含重试/地址/解绑，连接设置包含通道与蓝牙权限；电脑设置保存到应用数据目录connection-settings.json，重启恢复，损坏报错。无法监听/蓝牙不可用需在设置重开，Wi-Fi地址变更仍可能需要手机详情更新地址；没有实现mDNS或精确距离检测。聊天删除装饰性说明，草稿、附件、接收设置和消息状态保留。
+
+入口：Android core PairingController、app LinkApplication/MainActivity/ChatService/ui PairingScreen/ChatScreen；Windows src main/pairing/chat/modules、src-tauri main/session/connection_settings。维护 [自动连接指导](.agents/skills/linkos-feature-maintenance/references/automatic-connection.md)，计划docs/plans/Simplify_Connection.md。
+
+验证在设计worktree按FIFO运行windows-check、android-check、android-test-build/WindowsBuild及API36 ModuleNavigationDeviceTest；原源码/产物与实际命令、结果见docs/verification/Simplify_Connection_2026-09-28.md。实体靠近/离开重连、双端重启/系统蓝牙、换网和后台留第二阶段集中验收，不能用模拟器替代射频结果。
+
+
 2026-09-29：应用内灵动岛蓝圈三提交已通过 `merge --ff-only` 合入本地 main（候选 `8cfb9ec`）；源码及运行入口沿用下文，第一阶段复用 FIFO #34，第二阶段 RD-029 待用户集中真机测试。合入证据见 [蓝圈验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)。
 
 ## 小组件技能应用与核对
@@ -8,7 +19,7 @@
 
 ## 当前范围
 
-主导航为“聊天 / 连接”两个模块。聊天默认打开，消息、图片/文件均从输入框发送；Windows 通过“文件记录与接收设置”展开收件目录、自动接收策略和记录，Android 收件列表在聊天正文、后台/自动接收在右上角“设置”。连接管理通道/绑定/重连与附近发现；Windows 展开“附近可见与广播”，Android 在连接页向下滚动查看扫描。源码及维护入口见 `.agents/skills/linkos-feature-maintenance/references/modules.md` 和 `docs/plans/Two_Modules.md`。
+主导航为“聊天 / 连接”两个模块。聊天默认打开，消息、图片/文件均从输入框发送；Windows 通过“文件记录与接收设置”展开收件目录、自动接收策略和记录，Android 收件列表在聊天正文、后台/自动接收在右上角“设置”。连接管理通道/绑定/自动重连；两端连接设置与设备详情按需展开，附近扫描/广播已移除。源码及维护入口见 `.agents/skills/linkos-feature-maintenance/references/modules.md` 和 `docs/plans/Two_Modules.md`。
 
 Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已加入源码入口，本轮自动回归及部分 Wi-Fi 聊天/后台/附件/收件图片打开通过；仅蓝牙与剩余子项按下方累计清单登记。历史证据见各 Sprint 的 verification，新增范围/证据见 `docs/plans/Chat_Bluetooth.md` 和 `docs/verification/Chat_Bluetooth_2026-09-28.md`；输入与通知镜像未授权。
 
@@ -106,13 +117,10 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 | `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md` | 发现、绑定及文件计划、模块职责和验收 |
 | `protocol/discovery-v1.json` | Manufacturer Data 格式和两端共享测试向量 |
 | `windows/src-tauri/src/main.rs` | Tauri 命令组合和退出清理 |
-| `windows/src-tauri/src/bluetooth.rs` | WinRT Publisher 和真实状态回调 |
 | `windows/src-tauri/src/protocol.rs` | 广播编码和协议测试 |
 | `windows/src/main.ts` | 桌面文件/连接/发现导航及页面挂载 |
 | `android/app/src/main/java/dev/linkos/app/MainActivity.kt` | 权限和前台生命周期入口 |
-| `android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt` | Android BLE API 适配 |
 | `android/core/src/main/kotlin/dev/linkos/core/DiscoveryController.kt` | 扫描窗口、去重、过期、节流和回调隔离 |
-| `android/app/src/main/java/dev/linkos/app/ui/DiscoveryScreen.kt` | Compose 设备列表 |
 | `scripts/dev.ps1` | 本地构建便捷入口 |
 | `.agents/skills/linkos-test-queue/SKILL.md` / `scripts/reserve.py` / `scripts/check_queue.py`（后两项位于该技能目录） | 默认测试申请、FIFO 队列、代码冻结指导及工具自身回归 |
 | `docs/verification/Real_Device_Pending.md` | 每轮实现提交后的统一真机待测登记，以及用户后续集中验收的全部未通过项目与结果 |
@@ -352,7 +360,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 1. 电脑“安全连接”分别开关 Wi-Fi/蓝牙。Wi-Fi 先选本机 IPv4；蓝牙先在两端系统设置配对。两端开关控制本应用，不替用户切换系统无线电。可以两个同时开启；“全部关闭”停止两者。
 2. 手机“连接”分别开关 Wi-Fi/蓝牙，偏好重启保留。首次扫码绑定；双开二维码携带两个地址，需要本轮两端版本。已有绑定可“设置蓝牙地址”选择系统已配对电脑，或“更新地址”填写 wss://IPv4:53317/linkos。地址只是候选，不免身份验证；原绑定、公钥和信任保留。
-3. 手机“自动连接”在已允许且有地址的通道中优先 Wi-Fi；建连失败/超时尝试蓝牙。已认证通道断开可有界重连另一尚未尝试的通道；证书/身份/协议/持久化失败停止。当前通道在手机卡片、电脑可信列表与主窗/浮窗聊天提示中显示。
+3. 手机自动重连在已允许且有地址的通道中优先 Wi-Fi；建连失败/超时尝试蓝牙。已认证通道断开可有界重连另一尚未尝试的通道；证书/身份/协议/持久化失败停止。当前通道在手机卡片、电脑可信列表与主窗/浮窗聊天提示中显示。
 4. 关闭备用通道保留当前连接；关闭当前通道/开启 Wi-Fi（原为蓝牙-only）会重新选择并清理旧会话。首次绑定进行中改开关取消并提示重新扫码；双关不连接。切换中断的文件重新选择发送，聊天消息不自动重发。
 5. 最优选择目前采用 Wi-Fi 吞吐优先的固定策略，没有实时测速/多通道聚合。回退至蓝牙后保持该会话，下次自动连接再优先 Wi-Fi。收到“状态未知”时等待状态恢复，不把旧快照当实时在线。
 
@@ -507,11 +515,11 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 ## 电脑端内容精简
 
-入口：`windows/src/main.ts/pairing.ts/chat.ts/transfer.ts`；样式`style.css/modules.css`。聊天保留输入/附件与“文件与接收设置”；连接页保留通道、绑定手机、已绑定手机和“附近可见”。口号、开发标签与英文编号已删除，必要状态/错误/限制仍显示。
+入口：`windows/src/main.ts/pairing.ts/chat.ts/transfer.ts`；样式`style.css/modules.css`。聊天保留输入/附件与“文件与接收设置”；连接页保留已绑定设备、添加手机、折叠连接设置及设备详情；主线已移除附近广播。口号、开发标签与英文编号已删除，必要状态/错误/限制仍显示。
 
-在设计worktree先按FIFO取号，再在windows目录运行 `rtk proxy npm.cmd test`、`rtk proxy npm.cmd run build`；预览用 `rtk proxy node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 1486 --strictPort`。检查两导航/草稿保留/折叠及520px窄宽，结束关闭预览进程/标签并释放。静态产物在windows/dist；正式EXE仍需scripts/dev.ps1 windows-build，独立构建输出，先确认旧实例/队列占用。本轮没有构建新EXE或替换主线运行程序。
+在设计worktree先按FIFO取号，再在windows目录运行 `rtk proxy npm.cmd test`、`rtk proxy npm.cmd run build`；预览用 `rtk proxy node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 1486 --strictPort`。检查两导航/草稿保留/文件与连接设置折叠及520px窄宽，结束关闭预览进程/标签并释放。静态产物在windows/dist；正式EXE仍需scripts/dev.ps1 windows-build，独立构建输出，先确认旧实例/队列占用。本轮没有构建新EXE或替换主线运行程序。
 
-证据 `docs/verification/Desktop_Simplify_2026-09-28.md`；原生界面、共享浮窗、在线功能按RD-030验收。前端/浏览器成功不代表原生或真机通过。
+证据 `docs/verification/Desktop_Simplify_2026-09-28.md`；原生界面、共享浮窗、在线功能按RD-031验收。前端/浏览器成功不代表原生或真机通过。
 
 ## 应用内灵动岛蓝圈
 

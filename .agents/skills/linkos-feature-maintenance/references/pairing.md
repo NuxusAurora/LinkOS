@@ -1,5 +1,8 @@
 # 绑定与安全会话更新指导
 
+2026-09-28 自动连接与精简更新优先于下文旧手动连接入口：见 [自动连接指导](automatic-connection.md)。Windows启动恢复通道偏好；Android运行期间对临时不可达串行重试，内部单轮换路规则保持。
+
+
 2026-09-28 共存 listener、双地址 QR/Room 2、开关及选路见 [双通道指导](transports.md)，优先于本文历史单 endpoint/单 listener 描述。固定身份、签名及单次令牌约束继续保留。
 
 适用于 Sprint 2；先读 `docs/plans/Sprint_2.md`、`protocol/pairing-v1.json` 和最近的 `docs/verification/Sprint_2_2026-09-28.md`。本文件路径相对仓库根目录。下面分别登记可独立修改的功能，不能仅凭源码存在声称已验收。

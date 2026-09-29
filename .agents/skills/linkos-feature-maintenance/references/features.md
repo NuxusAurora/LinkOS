@@ -4,16 +4,9 @@
 
 以下验证均遵守 AGENTS / RUNBOOK 两阶段策略：先在设计 worktree 取号执行虚拟机/模拟器及相关自动回归，通过清理后立即提交实现，再登记 `docs/verification/Real_Device_Pending.md` 并提交文档；第二阶段由用户后续集中验收清单全部未通过真机项。无真手机不阻塞第一阶段；虚拟机安装中/不可用时记录第一阶段待测，不占票。任何阶段测试前按 [测试队列技能](../../linkos-test-queue/SKILL.md) 取得资格，等待冻结代码，结束/失败清理释放；静态/构建、自动、虚拟机与真机结果分别记录。
 
-## 发现
+## 发现（历史）
 
-入口：`protocol/discovery-v1.json`；Windows `windows/src-tauri/src/{protocol,bluetooth,main}.rs`；Android `android/core/src/main/kotlin/dev/linkos/core/{DiscoveryPacket,DiscoveryController}.kt`、`android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt`、`MainActivity.kt` 和 `discovery/DiscoveryViewModel.kt`。
-
-- 报文编解码保持纯函数；名称最多 12 UTF-8 字节，拒绝控制字符、截断和未知版本。随机 discovery_id 是进程内发现标识，不能转成永久身份。0xFFFF 仅开发测试，发布前需合法方案。
-- Windows 广播状态由 WinRT 回调决定；Start 返回不能替代 Started。修改启停时检查事件解绑、异常和退出释放。
-- Android Controller 拥有 30 秒窗口、10 秒过期、60 秒清除、重扫节流和旧回调隔离。报文不得延长截止时间或重置倒计时。Activity 管权限/前台生命周期，Scanner 只适配系统 API。
-- 列表按发现 ID 去重；停止后标记历史结果，RSSI 只表达信号，不推算距离。蓝牙关闭、权限拒绝/撤回和无适配器均保留明确恢复路径。
-
-更新后执行 RUNBOOK 的 `windows-check`、`android-check` 中相关检查；关键回归在 `android/core/src/test/kotlin/dev/linkos/core/DiscoveryTest.kt`，桌面呈现在 `windows/tests/presentation.test.mjs`。协议变化两端测试都执行。按 RUNBOOK 的 BLE 真机步骤复验名称、过期、停止、后台、旋转和异常恢复。已有证据 `docs/verification/Sprint_1_2026-09-28.md` 仅覆盖记录中的设备组合；新增硬件结果另记。
+独立附近扫描/广播已按用户要求移除，当前自动连接和界面维护见 [自动连接指导](automatic-connection.md)。保留 `protocol/discovery-v1.json`、Windows `protocol.rs`、Android core 纯编解码/DiscoveryController 及其历史测试，没有 app 运行时入口，不重新接入发现列表或授予信任。
 
 ## 绑定与安全会话
 
@@ -33,7 +26,7 @@
 
 2026-09-28 两端主导航合并为“聊天 / 连接”：统一消息/附件、收件记录和连接/发现入口。组合入口及更新/验证约束见 [两个模块指导](modules.md)；独立互传页面已移除，Android 公用进度/接收组件迁至 `ui/TransferComponents.kt`。不要恢复第二个发送设备状态或旧四导航。
 
-入口：`windows/src/{main.ts,pairing.ts,chat.ts,transfer.ts,presentation.mjs,style.css,transfer.css,modules.css}`、`android/app/src/main/java/dev/linkos/app/ui/{DiscoveryScreen,PairingScreen,ChatScreen,TransferComponents}.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。聊天附件、全局进度及接收确认详见 [文件指导](files.md)。
+入口：`windows/src/{main.ts,pairing.ts,chat.ts,transfer.ts,presentation.mjs,style.css,transfer.css,modules.css}`、`android/app/src/main/java/dev/linkos/app/ui/{PairingScreen,ChatScreen,TransferComponents}.kt`、`MainActivity.kt` 及对应 ViewModel。设计技能入口由 AGENTS 指定，修改 UI 时读取适用技能；实现保持 Compose / Tauri。聊天附件、全局进度及接收确认详见 [文件指导](files.md)。
 
 修改卡片、层级、间距和交互时同时检查窄窗口、长中英文名称、字体缩放、加载/禁用/错误/空列表/历史结果。实时计时由业务 Controller/服务拥有；显示不能把发现包装成认证连接。新增绑定 UI 须显式调用前台生命周期清理，过期二维码清除，不把令牌作为文本显示。网页预览无原生 BLE 桥，不能冒充在线设备。
 

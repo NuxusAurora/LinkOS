@@ -4,14 +4,18 @@ type Device = { device_id: string; device_name: string; connected: boolean; tran
 type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; addresses: string[]; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; wifi_endpoint: string; bluetooth_endpoint: string };
 type Qr = { svg: string; expires: number };
 
-export function mountPairing(host: HTMLElement, notify: (message: string) => void, computerName: () => string) {
-  host.innerHTML = `<div class="section-heading"><div><h2>连接方式</h2><p>可同时开启；蓝牙需先在系统中配对。</p></div></div>
-    <label for="local-ip">局域网地址</label><div class="input-row"><select id="local-ip" aria-label="电脑的局域网地址"></select><button id="session-stop" class="secondary" disabled>全部关闭</button></div>
-    <div class="transport-options"><label><span>Wi-Fi</span><input id="wifi-enabled" type="checkbox" role="switch" aria-label="开启 Wi-Fi 连接服务"><small id="wifi-status">已关闭</small></label><label><span>蓝牙</span><input id="bluetooth-enabled" type="checkbox" role="switch" aria-label="开启蓝牙连接服务"><small id="bluetooth-status">已关闭</small></label></div>
-    <p class="pairing-note">优先使用 Wi-Fi。关闭正在使用的连接会中断传输，文件需重发。</p>
-    <p id="session-detail" role="status" aria-live="polite">正在读取安全连接状态…</p>
-    <div class="pairing-layout"><div><button id="qr-create" class="secondary" disabled>绑定手机</button><p id="qr-hint">手机扫码绑定，120 秒有效，请勿分享。</p><img id="pairing-qr" alt="使用手机 LinkOS 扫描此二维码绑定电脑" width="320" height="320" hidden></div>
-    <div class="trusted-panel"><h3>已绑定手机</h3><div id="trusted-devices">正在读取…</div></div></div>`;
+export function mountPairing(host: HTMLElement, notify: (message: string) => void) {
+  host.innerHTML = `<p id="session-detail" role="status" aria-live="polite">正在读取连接…</p>
+    <div class="trusted-panel"><h3>已绑定设备</h3><div id="trusted-devices">正在读取…</div></div>
+    <div class="pairing-actions"><button id="qr-create" disabled>添加手机</button></div>
+    <div id="qr-panel" hidden><p id="qr-hint"></p><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
+    <div class="t-acc" data-open="false"><button class="t-acc-head secondary" aria-expanded="false" aria-controls="connection-options">连接设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+    <div id="connection-options" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner">
+    <label for="computer-name">电脑名称</label><input id="computer-name" value="我的电脑" maxlength="64" autocomplete="off">
+    <label for="local-ip">Wi-Fi 地址</label><select id="local-ip" aria-label="电脑的局域网地址"></select>
+    <div class="transport-options"><label><span>Wi-Fi</span><input id="wifi-enabled" type="checkbox" role="switch" aria-label="开启 Wi-Fi 连接服务"><small id="wifi-status">读取中</small></label><label><span>蓝牙</span><input id="bluetooth-enabled" type="checkbox" role="switch" aria-label="开启蓝牙连接服务"><small id="bluetooth-status">读取中</small></label></div>
+    <p>蓝牙首次使用需在系统设置中配对。</p>
+    </div></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");
@@ -20,13 +24,12 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   let expiry = 0;
   let lastDevices = "";
   const native = isTauri();
-  function clearQr() { expiry = 0; qrImage.hidden = true; qrImage.removeAttribute("src"); }
+  function clearQr() { expiry = 0; qrImage.hidden = true; qrImage.removeAttribute("src"); el("qr-panel").hidden = true; }
   function controls() {
     const wifi = el<HTMLInputElement>("wifi-enabled"), bluetooth = el<HTMLInputElement>("bluetooth-enabled");
     if (snapshot) { wifi.checked = snapshot.wifi_running; bluetooth.checked = snapshot.bluetooth_running; }
     wifi.disabled = !native || busy || !snapshot || (!snapshot.wifi_running && !ip.value);
     bluetooth.disabled = !native || busy || !snapshot;
-    el<HTMLButtonElement>("session-stop").disabled = !native || busy || !snapshot?.running;
     el<HTMLButtonElement>("qr-create").disabled = !native || busy || !snapshot?.running;
     ip.disabled = busy || !snapshot || snapshot.wifi_running;
     host.querySelectorAll<HTMLButtonElement>("[data-revoke]").forEach(b => b.disabled = busy);
@@ -40,9 +43,10 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       if (value.addresses.includes(selected)) ip.value = selected;
       ip.dataset.addresses = addresses;
     }
+    if(value.wifi_running && value.wifi_endpoint) ip.value = new URL(value.wifi_endpoint).hostname;
     el("session-detail").textContent = value.detail;
-    el("wifi-status").textContent = value.wifi_running ? `已开启 · ${value.wifi_endpoint}` : "已关闭";
-    el("bluetooth-status").textContent = value.bluetooth_running ? `已开启 · ${value.bluetooth_endpoint}` : "已关闭";
+    el("wifi-status").textContent = value.wifi_running ? "已开启" : "已关闭";
+    el("bluetooth-status").textContent = value.bluetooth_running ? "已开启" : "已关闭";
     if (!value.running || value.qr_expires !== expiry) clearQr();
     const devices = JSON.stringify(value.devices);
     if (devices !== lastDevices) {
@@ -51,11 +55,13 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       for (const device of value.devices) {
         const row = document.createElement("div"); row.className = "trusted-row";
         const text = document.createElement("div"); const name = document.createElement("strong"); name.textContent = device.device_name;
-        const status = document.createElement("small"); status.textContent = `${device.connected ? `已连接 · ${device.transport ?? "读取通道中"}` : "未连接"} · ${device.device_id.slice(0,12)}`;
+        const status = document.createElement("small"); status.textContent = `${device.connected ? `已连接 · ${device.transport ?? "读取中"}` : "未连接"}`;
         text.append(name,status);
         const remove = document.createElement("button"); remove.className = "secondary"; remove.textContent = "解除绑定"; remove.dataset.revoke = device.device_id;
         remove.addEventListener("click", () => void command("revoke_device", { id: device.device_id }));
-        row.append(text,remove); list.append(row);
+        const details = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = "详情";
+        const identity = document.createElement("small"); identity.textContent = `身份 ${device.device_id.slice(0,12)}`;
+        details.append(summary, identity, remove); row.append(text,details); list.append(row);
       }
     }
     controls();
@@ -70,20 +76,19 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     try {
       if (name === "pairing_qr") {
         const qr = await invoke<Qr>(name,args); expiry = qr.expires;
-        qrImage.src = `data:image/svg+xml;base64,${btoa(qr.svg)}`; qrImage.hidden = false;
+        qrImage.src = `data:image/svg+xml;base64,${btoa(qr.svg)}`; qrImage.hidden = false; el("qr-panel").hidden = false;
       } else render(await invoke<SessionSnapshot>(name,args));
     } catch (error) { notify(String(error)); }
     finally { busy = false; controls(); await refresh(); }
   }
   el<HTMLInputElement>("wifi-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_session" : "stop_wifi_session", { ip: ip.value }));
   el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_bluetooth_session" : "stop_bluetooth_session"));
-  el("session-stop").addEventListener("click", () => void command("stop_session"));
-  el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: computerName() }));
+  el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
   ip.addEventListener("change", controls);
   const timer = setInterval(() => {
     const remaining = expiry - Math.floor(Date.now()/1000);
     if (expiry && remaining <= 0) clearQr();
-    el("qr-hint").textContent = expiry ? `手机扫码 · ${remaining} 秒后失效` : "手机扫码绑定，120 秒有效，请勿分享。";
+    el("qr-hint").textContent = expiry ? `手机扫码 · ${remaining} 秒后失效，请勿分享` : "";
     void refresh();
   },1000);
   window.addEventListener("beforeunload", () => clearInterval(timer), { once:true });
