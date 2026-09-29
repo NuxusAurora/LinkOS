@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-09-29：应用内灵动岛蓝圈三提交已通过 `merge --ff-only` 合入本地 main（候选 `8cfb9ec`）；源码及运行入口沿用下文，第一阶段复用 FIFO #34，第二阶段 RD-029 待用户集中真机测试。合入证据见 [蓝圈验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)。
+
 ## 小组件技能应用与核对
 
 相关 UI 工作按 `AGENTS.md`“小组件与实时活动技能必须实际应用”执行：设备卡片、悬浮卡片和电脑小球展开面板使用全局 `widgetkit`；手机胶囊、实时状态、进度、倒计时和展开/收起动效使用全局 `activitykit`。涉及两类时都读取并落实，安装本身不算应用。交付记录技能路径、对应界面、采用的设计点；视觉和动效按项目测试队列实际预览，未预览时记录待验证。此规则在 Compose / Tauri 中采用适用原则，不引入 Apple 原生 API。
@@ -507,4 +509,12 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 在设计worktree先按FIFO取号，再在windows目录运行 `rtk proxy npm.cmd test`、`rtk proxy npm.cmd run build`；预览用 `rtk proxy node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 1486 --strictPort`。检查两导航/草稿保留/折叠及520px窄宽，结束关闭预览进程/标签并释放。静态产物在windows/dist；正式EXE仍需scripts/dev.ps1 windows-build，独立构建输出，先确认旧实例/队列占用。本轮没有构建新EXE或替换主线运行程序。
 
-证据 `docs/verification/Desktop_Simplify_2026-09-28.md`；原生界面、共享浮窗、在线功能按RD-029验收。前端/浏览器成功不代表原生或真机通过。
+证据 `docs/verification/Desktop_Simplify_2026-09-28.md`；原生界面、共享浮窗、在线功能按RD-030验收。前端/浏览器成功不代表原生或真机通过。
+
+## 应用内灵动岛蓝圈
+
+打开LinkOS：顶部黑色胶囊显示等待/正在连接/已连接和蓝色拖尾，点击进入连接页；存在文件任务时显示原传输详情、百分比/取消以及蓝圈。此呈现不依赖后台灵动胶囊或悬浮权限；活跃传输快拖尾、成功闭合淡出、失败/拒绝/取消清除。关闭系统动画时沿用静态短线/短暂实圈。后台四边胶囊仍按原入口操作。
+
+源码：`android/app/src/main/java/dev/linkos/app/ui/TransferComponents.kt`、`ui/IslandSurface.kt`、`chat/ConnectionIslandDrawable.kt`；MainActivity组合真实快照。路径/边界/更新步骤见 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，计划 `docs/plans/InApp_Island_Ring.md`。
+
+按FIFO运行android-check与android-test-build后，显式 `adb -s emulator-5580` 安装所属worktree两APK；先 `shell am start -W -n dev.linkos.app/.MainActivity --ez chat true` 确认页面就绪，再运行 `shell am instrument -w -r -e class dev.linkos.app.ui.InAppIslandDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest,dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。实际前台/点击与渲染仪器范围见测试源码；另核对关闭后台/撤回悬浮权限仍可见、浅深色/横竖屏/键盘、传输详情/取消和终态清理。#34的core36/17项仪器及已预览范围、冷启读树/IME与横屏低高度限制见 `docs/verification/InApp_Island_Ring_2026-09-28.md`；真实在线/文件/OEM在唯一Real_Device_Pending的RD-029集中验收。

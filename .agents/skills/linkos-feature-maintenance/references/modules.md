@@ -25,4 +25,4 @@
 - `windows/src/main.ts`只保留LinkOS、聊天/连接导航、操作区及必要说明；不恢复侧栏/页脚口号、Sprint或英文编号标签。`style.css`删除对应失效样式，`modules.css`拥有导航间距及释放后的聊天高度。
 - `pairing.ts`保留双通道开关/地址/失败提示、二维码有效期与勿分享、断开重发提示及设备ID用于同名辨认；`chat.ts`共享主窗/浮窗的短标题、空态和“最近文件 / 选择文件”，不要改事件入口；`transfer.ts`仅压缩设置说明。
 - 维护只读快照→呈现的方向；保留DOM ID、草稿、全局进度/确认及轮询清理。修改后取号运行windows目录npm test/build，预览两个导航和折叠、切页草稿、520px窄宽；正式EXE与真实在线状态另外验收。
-- 本轮证据见 `docs/verification/Desktop_Simplify_2026-09-28.md`，前端与浏览器通过，原生/真机未测；唯一条目RD-029。不要把浏览器预览当作Windows虚拟机或原生验收。
+- 本轮证据见 `docs/verification/Desktop_Simplify_2026-09-28.md`，前端与浏览器通过，原生/真机未测；唯一条目RD-030。不要把浏览器预览当作Windows虚拟机或原生验收。

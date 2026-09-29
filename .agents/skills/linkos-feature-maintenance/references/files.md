@@ -1,5 +1,7 @@
 # 双向文件与动态界面更新指导
 
+应用内TransferIsland经 `ui/IslandSurface.kt` 共享蓝色边线，保留详情/百分比/取消；活跃传输快拖尾，完成闭合淡出，失败/拒绝/取消清除边线。无传输时MainActivity呈现真实连接胶囊。此变化仅呈现，维护入口/生命周期与实际验证见 [灵动岛指导](island-overlay.md) 和 `docs/plans/InApp_Island_Ring.md`；夹具渲染不能算真实传输通过。
+
 2026-09-28 手机灵动岛＋先展开图片/文件，再由ChatService的pickImage/pickFile意图转MainActivity选择器；图库契约、Uri处理及发送引擎保持原入口。维护菜单时同步核对一次消费意图、取消/草稿和方向变化；窗口指导见island-overlay.md，第一阶段#25证据见 `docs/verification/Attachment_Options_2026-09-28.md`，真机RD-027待集中验收。
 
 当前授权 Sprint 3：Android ↔ Windows，参考 iPhone / Mac 互传。两端自动检查通过；PLA-AL10 / Android 12 已通过 USB 与无 reverse Wi-Fi 双向各 100 MiB、实际哈希一致，两端系统选择器与手机深/浅主题已检查。先读 `docs/plans/Sprint_3.md`、`protocol/transfer-v1.json`、`docs/verification/Sprint_3_2026-09-28.md`。路径均相对项目根目录。
