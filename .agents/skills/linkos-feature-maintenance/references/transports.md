@@ -32,8 +32,8 @@
 本轮已读 ios-hig-design、avoid-ai-design、widgetkit/SKILL.md 与 widgetkit-advanced.md、activitykit/SKILL.md 与 activitykit-patterns.md、transitions-dev/SKILL.md 与 27-toggle.md。落实到现有 Compose/Tauri：紧凑设备卡片/聊天提示突出实际通道，详细地址放次级；48dp/44px 操作区、开关语义标签、换行和焦点；展示准备/连接/终止状态，状态读取失败清除 QR 并标记未知，视图不发网络探测。采用原生开关，不添加自定义动效。尚未实际预览，布局、读屏与视觉待联测，不声称视觉评分或 Apple API 验收。
 
 1. 修改 QR 同步两端解析/向量；修改保存格式同步 schema/迁移/设备回归。对照计划复查所有权、取消/拒绝路径和 UI 单向依赖。
-2. 按 AGENTS 最新授权，主机自动测试与官方 AVD 可覆盖的 Room/系统 TLS/Wi-Fi 网络项目默认继续执行并取号；无可用设备时暂缓设备测试，真实蓝牙双 listener/选路回退/断网与手机硬件矩阵保留真机联测。纯编译可用 windows-compile、android-build、android-test-build；共享产物被验收时排队，或使用不覆盖其产物的隔离纯编译。
-3. 有可用手机后申请 FIFO，运行 windows-check/android-check。新增回归覆盖 QR、四种开关、优先/回退、认证失败、auth 后不复用 token、断开换路、取消和 listener 单停。Rust dual_routes_share_trust_replace_stale_session_and_stop_independently 用 TLS/TCP/有界字节流验证组合，不证明实际 RFCOMM/系统配对。
-4. 安装 androidTest，执行 adb shell am instrument -w -e class dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner，要求 OK (1 test)。临时 v1 DB→Room 2/双地址保存重启，不访问正式信任。现有系统栈回归仍保留。
+2. 第一阶段先申请 FIFO，在可用虚拟机/模拟器做适用功能测试及 windows-check/android-check 等自动回归；无真手机不阻塞，虚拟机安装中/不可用则记录第一阶段待测，只做必要静态/隔离编译。共享产物被验收时仍须取号。
+3. 第一阶段新增回归覆盖 QR、四种开关、优先/回退、认证失败、auth 后不复用 token、断开换路、取消和 listener 单停。Rust dual_routes_share_trust_replace_stale_session_and_stop_independently 用 TLS/TCP/有界字节流验证组合，不证明实际 RFCOMM/系统配对；通过并清理后提交实现、登记真机待测文档，真实双开/回退/蓝牙和厂商行为由用户第二阶段集中验收。
+4. 可在适用模拟器执行的迁移/分类 instrumentation 纳入第一阶段；安装两 APK 后用显式目标 adb -s <模拟器标识> shell am instrument -w -e class dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner，要求 OK (1 test)。临时 v1 DB→Room 2/双地址保存重启，不访问正式信任；真实手机升级/系统栈兼容继续留第二阶段，模拟器结果不代替。
    TransportFailureDeviceTest 同一 runner/class 参数入口，要求 OK (3 tests)，检查网络、嵌套证书和协议/UTF-8 分类，不执行真实连接。
-5. 真机矩阵按 RUNBOOK“双通道”，分别记录编译、自动、设备、视觉证据；同步本指导/索引、RUNBOOK/HANDOFF，再提交相关源码文档，不推送。
+5. 真机矩阵步骤按 RUNBOOK“双通道”，待测状态统一维护 `docs/verification/Real_Device_Pending.md`；用户后续集中验收时取号逐项执行并登记。编译、自动、虚拟机、真机/视觉证据分别记录；同步本指导/索引及 HANDOFF 摘要，不推送。

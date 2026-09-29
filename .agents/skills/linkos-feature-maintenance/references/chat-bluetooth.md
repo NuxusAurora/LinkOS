@@ -2,7 +2,8 @@
 
 Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双通道专项指导](transports.md) 为准；本节保留各业务与平台适配约束。新增双通道的本轮编译证据见 `docs/verification/Dual_Transport_2026-09-28.md`，旧版单通道真机结果不证明新选路矩阵已通过。
 
-2026-09-28 用户追加授权，已实现源码与运行入口；本轮自动回归与部分 Wi-Fi 真机/视觉验证通过，仅蓝牙及剩余矩阵按最新 verification 登记。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。测试按 AGENTS 最新策略优先运行主机自动测试及官方 AVD 可覆盖的聊天/UI/网络项目，取得 FIFO 资格并明确 ADB 目标；真实 RFCOMM、系统配对、厂商后台及射频吞吐仍保留真机联测。
+2026-09-28 用户追加授权，已实现源码与运行入口；历史自动回归与部分 Wi-Fi 真机/视觉验证通过，仅蓝牙及剩余矩阵按 verification 登记。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。当前按 AGENTS 两阶段策略：第一阶段取号做虚拟机/模拟器与 windows-check/android-check 等相关自动回归，通过后提交并登记 `docs/verification/Real_Device_Pending.md`；真蓝牙/厂商后台等留第二阶段，用户后续统一真机验收。无真手机不阻塞第一阶段；虚拟机未就绪只做静态/隔离编译并记录待测。
+本机模拟器的配置与显式 ADB 目标见 RUNBOOK“Android 官方模拟器”；系统仿真蓝牙不替代电脑真实 RFCOMM/系统配对。
 
 ## 聊天协议与状态
 
