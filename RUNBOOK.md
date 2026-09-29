@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-09-29：应用内灵动岛蓝圈三提交已通过 `merge --ff-only` 合入本地 main（候选 `8cfb9ec`）；源码及运行入口沿用下文，第一阶段复用 FIFO #34，第二阶段 RD-029 待用户集中真机测试。合入证据见 [蓝圈验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)。
+
 ## 小组件技能应用与核对
 
 相关 UI 工作按 `AGENTS.md`“小组件与实时活动技能必须实际应用”执行：设备卡片、悬浮卡片和电脑小球展开面板使用全局 `widgetkit`；手机胶囊、实时状态、进度、倒计时和展开/收起动效使用全局 `activitykit`。涉及两类时都读取并落实，安装本身不算应用。交付记录技能路径、对应界面、采用的设计点；视觉和动效按项目测试队列实际预览，未预览时记录待验证。此规则在 Compose / Tauri 中采用适用原则，不引入 Apple 原生 API。
@@ -543,3 +545,11 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 工具创建备份、保留历史，升级到v2；当前共享库尚未执行。旧入口会拒绝v2，不能删库、绕过或猜测占用。迁移后request一次声明全部资源，例如 --resource slot:a --resource desktop-ui；互不相交的两张票可并发，相交资源FIFO。构建声明build-heavy，物理蓝牙声明bluetooth-adapter。不传resource仍全局独占。出现问题先停止新申请，保留现库与备份，全部占用清理后处理，不能在线回退丢失新票。
 
 自动回归（同样先取票）：scripts/check-test-instance.py，.agents/skills/linkos-test-queue/scripts/check_queue.py，scripts/dev.ps1 windows-check，scripts/dev.ps1 android-check。队列自测使用临时仓库，不能用其通过代替共享库已迁移。
+
+## 应用内灵动岛蓝圈
+
+打开LinkOS：顶部黑色胶囊显示等待/正在连接/已连接和蓝色拖尾，点击进入连接页；存在文件任务时显示原传输详情、百分比/取消以及蓝圈。此呈现不依赖后台灵动胶囊或悬浮权限；活跃传输快拖尾、成功闭合淡出、失败/拒绝/取消清除。关闭系统动画时沿用静态短线/短暂实圈。后台四边胶囊仍按原入口操作。
+
+源码：`android/app/src/main/java/dev/linkos/app/ui/TransferComponents.kt`、`ui/IslandSurface.kt`、`chat/ConnectionIslandDrawable.kt`；MainActivity组合真实快照。路径/边界/更新步骤见 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，计划 `docs/plans/InApp_Island_Ring.md`。
+
+按FIFO运行android-check与android-test-build后，显式 `adb -s emulator-5580` 安装所属worktree两APK；先 `shell am start -W -n dev.linkos.app/.MainActivity --ez chat true` 确认页面就绪，再运行 `shell am instrument -w -r -e class dev.linkos.app.ui.InAppIslandDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest,dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。实际前台/点击与渲染仪器范围见测试源码；另核对关闭后台/撤回悬浮权限仍可见、浅深色/横竖屏/键盘、传输详情/取消和终态清理。#34的core36/17项仪器及已预览范围、冷启读树/IME与横屏低高度限制见 `docs/verification/InApp_Island_Ring_2026-09-28.md`；真实在线/文件/OEM在唯一Real_Device_Pending的RD-029集中验收。

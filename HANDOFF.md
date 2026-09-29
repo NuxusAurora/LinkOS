@@ -1,13 +1,27 @@
 # Handoff
 
+## 当前 · 应用内蓝圈已合入 main（2026-09-29）
+
+- 用户确认 EXE 已停止后，只读核对无 linkos.exe、main 与设计工作区干净，队列无 active/waiting，#34 为 finished/passed。
+- `git merge --ff-only codex/island-in-app-ring` 已将 main 从 `3e07561` 快进到 `8cfb9ec`，包含 `7d9359c`、`50f1480`、`8cfb9ec` 三个提交；无冲突。运行源码与已测实现一致，复用 #34 证据，本轮未重跑构建或设备测试。
+- 本次仅追加合入记录；第二阶段 RD-029 仍待用户集中真机测试。设计工作区和忽略产物保留，未推送。下方原 EXE 阻塞描述为历史交付状态，现已解除。
+
+## 当前 · 应用内灵动岛蓝圈（2026-09-28）
+
+- 实现 `7d9359c`，独立 `codex/island-in-app-ring`，基线main `dd98a95`。LinkOS内顶部连接/传输胶囊复用蓝色渐淡拖尾，不依赖悬浮权限或后台开关；等待/连接中/成功闭合淡出与终态清除，原传输详情/取消保留。UI只读状态，协议/信任/连接核心未改。
+- 第一阶段FIFO #34通过：官方API36 AVD/core36/lint0/两APK构建安装，显式Activity就绪后17项仪器全部通过，前后台蓝圈恢复及同源浅深色/横竖屏/关闭后台无悬浮权限实际预览完成。首次冷启读树时序、IME按键未完整呈现及横屏低高度正文裁切限制见 [验证记录](docs/verification/InApp_Island_Ring_2026-09-28.md)，不声明真实连接/文件成功。
+- #34清理并passed释放，立即提交实现；保留双方历史同步最新main纯设计文档 `3e07561`，合并提交 `50f1480`，运行源码集合与已测一致。widgetkit紧凑/展开与activitykit连续转态原则实际落实，功能指导/RUNBOOK同步。
+- 第二阶段使用唯一清单 [RD-029](docs/verification/Real_Device_Pending.md)：待用户集中真机测试。main当前3e07561虽干净，但该checkout客户端PID25172正在运行（非本轮启动）；依AGENTS暂留已验证设计分支，待运行占用释放后重查最新main再快进。设计worktree保留忽略产物/截图，不推送；条件与证据见验证记录。
+
 ## 当前 · 测试多实例已实现（2026-09-29）
+
 
 - 独立 codex/parallel-test-instances，main 基线 3e07561。新增显式测试 ID、每实例锁/身份/信任/收件/WebView、动态 loopback 端口、测试 BLE/RFCOMM 拒绝；普通启动保持单实例。启动器按票和 PID 创建时间管理 EXE 与精确 reverse。
 - 第一阶段 #40 双 AVD + 两个真实 EXE：配对/错误 pin、双向聊天/1 MiB 哈希、WebView 存储隔离、A 退出 B 存活及 A 重启通过；指定 serial 的 Sprint2 配对和 Sprint3 双向100 MiB通过。#41清理回归3项、队列9项通过；Windows前端2/Rust22与Android core36、构建/lint证据见 [本轮验证](docs/verification/Parallel_Test_Instances_2026-09-29.md)。
 - #40/#41已清理释放：测试EXE/reverse/B模拟器/本轮构建守护进程退出；借用A与原正式EXE保留。正式身份/信任哈希未变。B AVD在D盘，命令见RUNBOOK。
 - 队列v2实现完成且临时仓库迁移/并发/FIFO回归通过，共享库仍v1；主线及其他测试入口同步后才可空闲迁移。不得删库让旧脚本继续运行。并发的桌面交互、蓝牙和重构建仍按资源独占。
 - 当前 main 3e07561 的 EXE PID25172仍运行；按项目规则保留设计分支，未改main、未结束该进程、未推送。待main无运行占用并再次核对最新提交后快进合入。
-- 实现已提交 e0b4819；第二阶段唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 新增RD-029并按本版重开RD-026相关Windows入口，待用户集中真机测试。真实蓝牙、真实USB/Wi-Fi、原生选择器/剪贴板和多登录会话尚未验收。
+- 实现已提交 e0b4819；第二阶段唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 新增RD-030并按本版重开RD-026相关Windows入口，待用户集中真机测试。真实蓝牙、真实USB/Wi-Fi、原生选择器/剪贴板和多登录会话尚未验收。
 
 ## 当前 · 聊天与连接两个模块（2026-09-28）
 
