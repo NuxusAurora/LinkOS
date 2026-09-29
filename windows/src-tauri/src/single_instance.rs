@@ -12,7 +12,7 @@ impl InstanceGuard {
         Self::named(INSTANCE_NAME)
     }
 
-    fn named(name: &str) -> windows::core::Result<Option<Self>> {
+    pub fn named(name: &str) -> windows::core::Result<Option<Self>> {
         let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
         unsafe {
             // We use object existence, not mutex ownership, for process exclusion.

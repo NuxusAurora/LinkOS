@@ -45,6 +45,10 @@ fn token_is_single_use_and_store_survives_restart() {
 }
 
 type Client = WebSocketStream<tokio_rustls::client::TlsStream<TcpStream>>;
+fn bridge_root(default:&str)->PathBuf {
+    std::env::var_os("LINKOS_BRIDGE_OUTPUT").map(PathBuf::from).unwrap_or_else(||PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts").join(default))
+}
+fn bridge_port()->u16 {std::env::var("LINKOS_BRIDGE_PORT").map(|p|p.parse().expect("invalid bridge port")).unwrap_or(53317)}
 async fn connect(port: u16, cert: rustls::pki_types::CertificateDer<'static>) -> Client {
     let mut roots = rustls::RootCertStore::empty(); roots.add(cert).unwrap();
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -117,9 +121,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
 #[tokio::test]
 #[ignore = "Manual Android bridge: run scripts/sprint2-device-test.ps1"]
 async fn android_bridge_host() {
-    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/sprint2-device");
+    let root = bridge_root("sprint2-device");
     std::fs::create_dir_all(&root).unwrap();
     let mut service = SessionService::new(root.join("identity"));
+    service.port=bridge_port();
     service.start("127.0.0.1".into()).await.unwrap();
     service.qr("Bridge Test PC".into()).unwrap();
     let text = {
@@ -138,8 +143,8 @@ async fn android_bridge_host() {
 #[ignore = "Manual Android files: run scripts/sprint3-device-test.ps1"]
 async fn android_transfer_host() {
     use crate::transfer::Input;
-    let root=PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts/sprint3-device");std::fs::create_dir_all(&root).unwrap();
-    let received=root.join("Received");let mut service=SessionService::with_received_dir(root.join("identity"),received.clone());service.start("127.0.0.1".into()).await.unwrap();service.qr("File Test PC".into()).unwrap();
+    let root=bridge_root("sprint3-device");std::fs::create_dir_all(&root).unwrap();
+    let received=root.join("Received");let mut service=SessionService::with_received_dir(root.join("identity"),received.clone());service.port=bridge_port();service.start("127.0.0.1".into()).await.unwrap();service.qr("File Test PC".into()).unwrap();
     let qr={let s=service.shared.as_ref().unwrap().lock().unwrap();serde_json::to_vec(&s.ticket.as_ref().unwrap().qr).unwrap()};crate::trust::atomic_write(&root.join("qr.json"),&qr).unwrap();println!("ANDROID_TRANSFER_READY");
     let mut echo_sent=false;let mut accepted=std::collections::BTreeSet::new();
     timeout(Duration::from_secs(600),async {loop {
@@ -247,6 +252,44 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
 }
 async fn wait_phase(files:&crate::transfer::Hub,phase:&str) {
     timeout(Duration::from_secs(5),async {loop {if files.snapshot().tasks.iter().any(|p|p.phase==phase) {break;}tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();
+}
+
+#[tokio::test]
+async fn isolated_instances_have_independent_ports_identity_trust_and_lifecycle() {
+    let root=temp_dir("isolated");
+    let mut services=vec![];
+    let mut clients=vec![];
+    for lane in ["a","b"] {
+        let dir=root.join(lane);let received=dir.join("received");std::fs::create_dir_all(&received).unwrap();
+        let mut service=SessionService::isolated(dir.join("state"),received);
+        assert!(service.start("0.0.0.0".into()).await.is_err());
+        assert!(service.start_bluetooth().await.is_err());
+        service.start("127.0.0.1".into()).await.unwrap();service.qr(format!("Test {lane}")).unwrap();
+        let identity=Identity::load(&service.dir,vec!["127.0.0.1".into()]).unwrap();
+        let qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+        let port=qr.endpoint.split(':').nth(2).unwrap().split('/').next().unwrap().parse().unwrap();
+        let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let mut ws=connect(port,identity.certificate).await;authenticate(&mut ws,&key,&qr.token).await;
+        assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+        clients.push(ws);services.push(service);
+    }
+    assert_ne!(services[0].snapshot().wifi_endpoint,services[1].snapshot().wifi_endpoint);
+    assert_ne!(services[0].identity,services[1].identity);
+    assert_ne!(services[0].snapshot().devices[0].device.device_id,services[1].snapshot().devices[0].device.device_id);
+    assert!(services[0].files.directory(root.join("b/received")).is_err());
+    let send=|mut ws:Client,text:&'static str| async move {
+        ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"00112233445566778899aabbccddeeff","text":text}).to_string().into())).await.unwrap();
+        assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));ws
+    };
+    let b=clients.pop().unwrap();let a=clients.pop().unwrap();
+    let(mut a,mut b)=tokio::join!(send(a,"lane A"),send(b,"lane B"));
+    a.close(None).await.unwrap();services[0].stop().await;
+    let device=services[1].snapshot().devices[0].device.device_id.clone();
+    services[1].chat.send(&device,"B survives A stop".into()).unwrap();
+    assert!(b.next().await.unwrap().unwrap().into_text().unwrap().contains("B survives A stop"));
+    b.close(None).await.unwrap();services[1].stop().await;
+    assert!(root.starts_with(std::env::temp_dir()) && root.file_name().unwrap().to_string_lossy().starts_with("linkos-isolated-"));
+    std::fs::remove_dir_all(root).unwrap();
 }
 #[tokio::test]
 async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() {

@@ -5,6 +5,14 @@ description: LinkOS 新设计的 worktree 隔离开发、两阶段测试取号�
 
 # LinkOS 测试申请与排队
 
+## v2 按资源并发（显式迁移后生效）
+
+`status` 返回 schema_version；v1 仍按下面的全局串行流程。新版入口兼容 v1，不自动升级。无活动/等待票且核对外部占用后，执行 `reserve.py migrate --confirm-idle`，保留带时间戳的 v1 数据库备份和历史票号。旧 worktree 脚本会拒绝 v2；先同步新版入口和规则，不能删除数据库恢复运行。
+
+v2 的 request 可重复指定 `--resource slot:a` / `slot:b`、`desktop-ui`、`bluetooth-adapter`、`build-heavy` 或 `device:<serial>`、`instance:<id>`。默认不传资源仍是 global-exclusive，与全部票冲突。槽位别名统一展开到对应 AVD 和实例。最多两张活动票；相交资源按 FIFO，互不相交可并发，全局独占等待票阻止后来票越过。一次申请原子取得全部资源，活动票不得追加资源；先清理释放再调整范围。status 的 blocked_by 比全局 position 更能表达阻塞原因。
+
+代码冻结、owner/工作区校验、失败释放、无超时自动回收及两阶段验收沿用下文。并发票不得操作未申请的桌面、蓝牙、设备或构建资源；声明 build-heavy 的构建串行。脚本只协作调度，不自动检测外部应用。启动器 `scripts/test-instance.py` 需要当前 worktree 的 active 票和槽位，负责本槽 EXE/reverse 的就绪及清理；AVD 先在同票下启动。参考 [多实例维护指导](../linkos-feature-maintenance/references/parallel-testing.md)。
+
 由项目根目录 `AGENTS.md` 默认启用。路径相对仓库根目录，所有聊天及关联 Git worktree 使用同一队列；不派生子代理。
 
 ## 设计隔离与主线合入
@@ -69,7 +77,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish -
 
 ## 维护与验证
 
-- 状态归属：`scripts/reserve.py` 独占管理队列，SQLite `BEGIN IMMEDIATE` 保护分配/转换，唯一索引保证一个活动申请及每 owner 一个未关闭申请。只依赖 Python 标准库和 Git；不导入应用模块，不修改业务源码，不运行应用/ADB/测试进程。
+- 状态归属：`scripts/reserve.py` 独占管理队列，SQLite `BEGIN IMMEDIATE` 保护分配/转换，v1 唯一索引保证一个活动申请；v2 在同一写事务内检查容量与资源冲突；两版均以唯一索引保证每 owner 一个未关闭申请。只依赖 Python 标准库和 Git；不导入应用模块，不修改业务源码，不运行应用/ADB/测试进程。
 - 持久化：`git rev-parse --git-common-dir` 下 `linkos-test-queue/queue.sqlite3`，同仓库 worktree 共享，同机不同仓库隔离；不提交数据库。记录 HEAD 不是未提交源码摘要，验收者另保存本轮实际源码/产物证据。锁冲突、数据库损坏、未知 schema 均报错退出，不重置队列。
 - 命令必须从当前项目运行，或在 action 前加 `--project "仓库或 worktree 路径"`。退出码 1 为运行错误，参数错误也可能返回 2，必须同时检查 JSON `ready`/`state`，不能只看退出码。
 - 更新工具时保留 FIFO、事务、owner 校验、重复申请幂等、停止确认与同仓库共享路径；同步根目录规则、功能维护索引、`RUNBOOK.md` / `HANDOFF.md`。

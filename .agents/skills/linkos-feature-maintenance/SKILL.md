@@ -5,9 +5,10 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+测试多实例与资源并发见 [维护指导](references/parallel-testing.md) 和 [设计计划](../../../docs/plans/Parallel_Test_Instances.md)：覆盖单实例锁、运行目录/WebView、监听端口、测试桥与队列 v2。共享队列迁移前继续 v1 全局 FIFO；验收状态见 HANDOFF。
+
 向同仓库 main 合入须另领共享 FIFO 合入票；等待冻结候选，取得资格后重查主线，以固定候选 SHA 快进并核对释放。需要同步/复验先释放再重新排队，操作与纯文档维护规则见 [main 合入取号](../linkos-test-queue/references/worktree-integration.md#main-合入取号)。
 
-规划中的测试多实例与资源并发见 [设计计划](../../../docs/plans/Parallel_Test_Instances.md)：尚未实施，涉及单实例锁、运行目录/WebView、监听端口、测试桥与队列 v2。实施时同步单实例指导、开发工具指导及测试队列技能；现行单实例和全局 FIFO 规则继续有效。
 
 此技能随项目提交，由根目录 `AGENTS.md` 指定读取。以下路径均相对仓库根目录；参考文件链接相对本技能目录。
 

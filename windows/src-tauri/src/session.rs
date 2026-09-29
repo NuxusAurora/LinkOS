@@ -58,7 +58,7 @@ pub struct DeviceSnapshot { #[serde(flatten)] device: TrustedDevice, connected: 
 pub struct Snapshot {
     running: bool, server_id: String, endpoint: String, addresses: Vec<String>,
     devices: Vec<DeviceSnapshot>, detail: String, qr_expires: Option<u64>,
-    wifi_running: bool, bluetooth_running: bool, wifi_endpoint: String, bluetooth_endpoint: String,
+    wifi_running: bool, bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
 }
 #[derive(Serialize)]
 pub struct QrDisplay { svg: String, expires: u64 }
@@ -68,6 +68,8 @@ impl ServiceTask {
     async fn stop(self) { let _ = self.cancel.send(true); let _ = self.task.await; }
 }
 pub struct SessionService {
+    port: u16,
+    loopback_only: bool,
     pub files: Arc<crate::transfer::Hub>,
     pub chat: Arc<crate::chat::Hub>,
     dir: PathBuf,
@@ -83,7 +85,7 @@ impl SessionService {
     #[cfg(test)]
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
-        Self { files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), dir,
+        Self { port:53317, loopback_only:false, files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -111,6 +113,12 @@ impl SessionService {
             if let Err(error) = self.start_bluetooth().await { errors.push(error); }
         }
         self.startup_notice = errors.join("；");
+    }
+    pub fn isolated(dir:PathBuf,received:PathBuf)->Self {
+        let mut service=Self::with_received_dir(dir.clone(),received.clone());
+        service.port=0;service.loopback_only=true;
+        service.files=crate::transfer::Hub::confined(dir,received);
+        service
     }
     pub fn snapshot(&self) -> Snapshot {
         let mut devices=vec![]; let mut qr_expires=None;
@@ -149,19 +157,24 @@ impl SessionService {
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
     pub async fn start(&mut self,ip:String)->Result<Snapshot,String> {
+        if self.loopback_only && ip!="127.0.0.1" {return Err("测试实例仅监听 127.0.0.1".into());}
         if self.wifi_task.as_ref().is_some_and(ServiceTask::running) {return Err("Wi-Fi 服务已经开启".into());}
         self.stop_wifi().await;
         if !addresses().contains(&ip) && ip!="127.0.0.1" {return Err("请选择本机局域网 IPv4 地址".into());}
         let parsed:Ipv4Addr=ip.parse().map_err(|_|"地址无效")?;
         let identity=Identity::load(&self.dir,vec![ip.clone()])?;
         let shared=self.shared_state()?;
-        let listener=TcpListener::bind((parsed,53317)).await.map_err(|_|"无法监听端口 53317，请检查占用")?;
+        let listener=TcpListener::bind((parsed,self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
+        let port=listener.local_addr().map_err(|_|"无法读取监听地址")?.port();
+        // Keep the assigned port on service restart so this process's ADB mapping stays valid.
+        if self.loopback_only {self.port=port;}
         let(cancel,receiver)=watch::channel(false); self.identity=identity.id.clone();
         let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared,receiver,self.changes.clone()));
-        self.wifi_task=Some(ServiceTask {endpoint:format!("wss://{ip}:53317/linkos"),cancel,task});
+        self.wifi_task=Some(ServiceTask {endpoint:format!("wss://{ip}:{port}/linkos"),cancel,task});
         self.invalidate_qr(); Ok(self.snapshot())
     }
     pub async fn start_bluetooth(&mut self)->Result<Snapshot,String> {
+        if self.loopback_only {return Err("测试实例不使用物理蓝牙".into());}
         if self.bluetooth_task.as_ref().is_some_and(ServiceTask::running) {return Err("蓝牙服务已经开启".into());}
         self.stop_bluetooth().await;
         let identity=Identity::load(&self.dir,vec![])?;

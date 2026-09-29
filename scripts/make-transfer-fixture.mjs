@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdirSync,statSync,openSync,writeSync,closeSync,createReadStream} from 'node:fs';
 import {resolve} from 'node:path';
 import {createHash} from 'node:crypto';
-const dir=resolve('artifacts/sprint3-device');mkdirSync(dir,{recursive:true});const path=resolve(dir,'benchmark.mp4');
+const dir=resolve(process.argv[2] || 'artifacts/sprint3-device');mkdirSync(dir,{recursive:true});const path=resolve(dir,'benchmark.mp4');
 execFileSync('ffmpeg',['-hide_banner','-loglevel','error','-f','lavfi','-i','testsrc2=size=640x360:rate=24','-t','4','-c:v','libx264','-pix_fmt','yuv420p','-an','-y',path],{stdio:'inherit'});
 // A legal MP4 free atom pads a playable synthetic video to exactly 100 MiB.
 const padding=100*1024*1024-statSync(path).size;if(padding<8)throw Error('fixture unexpectedly large');

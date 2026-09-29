@@ -15,8 +15,11 @@ const BALL_WINDOW_SIZE:f64=96.;
     }
 }
 pub fn create(app:&tauri::App)->tauri::Result<()> {
-    let window=WebviewWindowBuilder::new(app,"chat-ball",WebviewUrl::App("floating.html".into())).title("LinkOS 悬浮聊天")
-        .inner_size(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE).decorations(false).transparent(true).always_on_top(true).resizable(false).skip_taskbar(true).shadow(false).focused(false).visible(true).build()?;
+    let config=app.state::<crate::runtime_config::RuntimeConfig>();
+    let mut builder=WebviewWindowBuilder::new(app,"chat-ball",WebviewUrl::App("floating.html".into())).title(config.title("LinkOS 悬浮聊天"))
+        .inner_size(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE).decorations(false).transparent(true).always_on_top(true).resizable(false).skip_taskbar(true).shadow(false).focused(false).visible(true);
+    if let Some(root)=&config.root {builder=builder.data_directory(root.join("webview"));}
+    let window=builder.build()?;
     if let Some(monitor)=window.current_monitor()? {let area=monitor.work_area();let scale=monitor.scale_factor();window.set_position(LogicalPosition::new((area.position.x+area.size.width as i32)as f64/scale-110.,(area.position.y+area.size.height as i32)as f64/scale-130.))?;}
     use tauri::menu::{Menu,MenuItem};
     let open=MenuItem::with_id(app,"open","打开 LinkOS",true,None::<&str>)?;
@@ -24,7 +27,7 @@ pub fn create(app:&tauri::App)->tauri::Result<()> {
     let hide=MenuItem::with_id(app,"hide","隐藏悬浮小球",true,None::<&str>)?;
     let quit=MenuItem::with_id(app,"quit","退出 LinkOS",true,None::<&str>)?;
     let menu=Menu::with_items(app,&[&open,&show,&hide,&quit])?;
-    let mut tray=tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip("LinkOS · 设备聊天").on_menu_event(|app,event|match event.id.as_ref(){
+    let mut tray=tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip(config.title("LinkOS · 设备聊天")).on_menu_event(|app,event|match event.id.as_ref(){
         "open"=>if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();},
         "show"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.show();},
         "hide"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.hide();},

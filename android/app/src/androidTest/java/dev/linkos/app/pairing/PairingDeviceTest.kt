@@ -40,7 +40,7 @@ class PairingDeviceTest {
             val stored = RoomComputerStore(db.computers()).list().single()
             assertEquals(target.serverId,stored.deviceId)
             // The same actual transport must reject a changed SPKI pin before authentication.
-            try { withTimeout(15000) { PairingClient().open(target.copy(serverId="a".repeat(64))).close() }; fail("wrong pin accepted") } catch (_: java.io.IOException) { }
+            try { withTimeout(15000) { PairingClient().open(target.copy(serverId="a".repeat(64))).close() }; fail("wrong pin accepted") } catch (_: SessionAuthenticationException) { }
             val resumed = PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),PairingClient(),scope)
             withTimeout(5000) { resumed.state.first { it.loaded } }
             withContext(Dispatchers.Main) { resumed.resume(stored) }

@@ -6,10 +6,47 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import re
 from datetime import datetime, timezone
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
+
+
+def version(connection):
+    return connection.execute("PRAGMA user_version").fetchone()[0]
+
+
+def resources(values):
+    result = set()
+    for value in values or ["global-exclusive"]:
+        if value in ("slot:a", "avd:emulator-5580", "device:emulator-5580", "instance:lane-a"):
+            result.update(("slot:a", "avd:emulator-5580", "instance:lane-a"))
+        elif value in ("slot:b", "avd:emulator-5582", "device:emulator-5582", "instance:lane-b"):
+            result.update(("slot:b", "avd:emulator-5582", "instance:lane-b"))
+        elif value in ("global-exclusive", "desktop-ui", "bluetooth-adapter", "build-heavy"):
+            result.add(value)
+        elif re.fullmatch(r"(device|instance):[a-z0-9][a-z0-9.:-]{0,79}", value):
+            result.add(value)
+        else:
+            raise ValueError("Unknown resource; use slot:a/slot:b, desktop-ui, bluetooth-adapter, build-heavy or device/instance:<id>.")
+    return sorted(result)
+
+
+def conflicts(left, right):
+    return "global-exclusive" in left or "global-exclusive" in right or bool(set(left) & set(right))
+
+
+def blockers(connection, ticket):
+    row = connection.execute("SELECT resources FROM tickets WHERE ticket=?", (ticket,)).fetchone()
+    wanted = json.loads(row["resources"])
+    active = connection.execute("SELECT ticket, resources FROM tickets WHERE state='active' AND ticket!=?", (ticket,)).fetchall()
+    earlier = connection.execute("SELECT ticket, resources FROM tickets WHERE state='waiting' AND ticket<?", (ticket,)).fetchall()
+    blocked = [{"ticket": other["ticket"], "resources": json.loads(other["resources"])}
+               for other in [*active, *earlier] if conflicts(wanted, json.loads(other["resources"]))]
+    if len(active) >= 2:
+        blocked.append({"capacity": 2, "tickets": [other["ticket"] for other in active]})
+    return blocked
 
 
 def git(project, *arguments):
@@ -36,7 +73,7 @@ def connect(path):
     try:
         connection.execute("BEGIN IMMEDIATE")
         version = connection.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, SCHEMA_VERSION):
+        if version not in (0, 1, SCHEMA_VERSION):
             raise ValueError("Unsupported queue schema; do not delete the database.")
         connection.execute("""
             CREATE TABLE IF NOT EXISTS tickets (
@@ -55,15 +92,17 @@ def connect(path):
                 note TEXT
             )
         """)
-        connection.execute("""
+        if version != 2:
+            connection.execute("""
             CREATE UNIQUE INDEX IF NOT EXISTS one_active
             ON tickets(state) WHERE state = 'active'
-        """)
+            """)
         connection.execute("""
             CREATE UNIQUE INDEX IF NOT EXISTS one_open_per_owner
             ON tickets(owner) WHERE state IN ('waiting', 'active')
         """)
-        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        if version == 0:
+            connection.execute("PRAGMA user_version = 1")
         connection.execute("COMMIT")
         return connection
     except BaseException:
@@ -85,6 +124,10 @@ def owned_ticket(connection, ticket, owner):
 
 
 def grant_if_first(connection, ticket):
+    if version(connection) == 2:
+        if not blockers(connection, ticket):
+            connection.execute("UPDATE tickets SET state='active', started_at=? WHERE ticket=? AND state='waiting'", (now(), ticket))
+        return
     first = connection.execute("""
         SELECT ticket FROM tickets
         WHERE state IN ('waiting', 'active') ORDER BY ticket LIMIT 1
@@ -101,6 +144,8 @@ def ticket_snapshot(connection, ticket):
         "SELECT * FROM tickets WHERE ticket = ?", (ticket,),
     ).fetchone())
     row["ready"] = row["state"] == "active"
+    row["resources"] = json.loads(row.get("resources", '["global-exclusive"]'))
+    row["blocked_by"] = blockers(connection, ticket) if version(connection) == 2 and row["state"] == "waiting" else []
     row["position"] = None
     if row["state"] in ("active", "waiting"):
         ahead = connection.execute("""
@@ -115,22 +160,40 @@ def operate(connection, args, project):
     # One transaction owns allocation, ordering and all state transitions.
     connection.execute("BEGIN IMMEDIATE")
     try:
-        if args.action == "status":
+        if args.action == "migrate":
+            if not args.confirm_idle:
+                raise ValueError("Verify external resources idle, then pass --confirm-idle.")
+            if connection.execute("SELECT 1 FROM tickets WHERE state IN ('waiting','active')").fetchone():
+                raise ValueError("Open tickets must finish/cancel before migration.")
+            if version(connection) != 1:
+                raise ValueError("Queue is already v2; no migration required.")
+            backup = database_path(project).with_name("queue-v1-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f") + ".sqlite3")
+            with backup.open("xb") as output_file:
+                output_file.write(connection.serialize())
+            connection.execute("""ALTER TABLE tickets ADD COLUMN resources TEXT NOT NULL DEFAULT '["global-exclusive"]'""")
+            connection.execute("DROP INDEX one_active")
+            connection.execute("PRAGMA user_version = 2")
+            output, code = {"schema_version": 2, "backup": str(backup)}, 0
+        elif args.action == "status":
             rows = connection.execute("""
                 SELECT * FROM tickets WHERE state IN ('waiting', 'active')
                 ORDER BY ticket
             """).fetchall()
-            output = {"tickets": [ticket_snapshot(connection, row["ticket"])
+            output = {"schema_version": version(connection), "capacity": 2 if version(connection)==2 else 1, "tickets": [ticket_snapshot(connection, row["ticket"])
                                   for row in rows]}
             code = 0
         elif args.action == "request":
+            requested = resources(args.resource)
+            if version(connection) == 1 and requested != ["global-exclusive"]:
+                raise ValueError("Resource concurrency requires explicit idle migration; current queue remains v1.")
             row = connection.execute("""
                 SELECT * FROM tickets
                 WHERE owner = ? AND state IN ('waiting', 'active')
             """, (args.owner,)).fetchone()
             if row is not None:
                 if (row["scope"] != args.scope or row["command"] != args.command
-                        or row["worktree"] != str(project)):
+                        or row["worktree"] != str(project)
+                        or (version(connection)==2 and json.loads(row["resources"]) != requested)):
                     raise ValueError("Owner already has a different open request.")
                 ticket = row["ticket"]
             else:
@@ -141,6 +204,8 @@ def operate(connection, args, project):
                     VALUES (?, ?, ?, ?, ?, ?, 'waiting')
                 """, (args.owner, args.scope, args.command, str(project),
                       revision, now())).lastrowid
+                if version(connection)==2:
+                    connection.execute("UPDATE tickets SET resources=? WHERE ticket=?", (json.dumps(requested), ticket))
             grant_if_first(connection, ticket)
             output = ticket_snapshot(connection, ticket)
             code = 0 if output["ready"] else 2
@@ -186,10 +251,13 @@ def parser():
     cli.add_argument("--project", type=Path, default=Path.cwd())
     actions = cli.add_subparsers(dest="action", required=True)
     actions.add_parser("status")
+    migration = actions.add_parser("migrate")
+    migration.add_argument("--confirm-idle", action="store_true")
     request = actions.add_parser("request")
     request.add_argument("--owner", required=True, type=nonempty)
     request.add_argument("--scope", required=True, type=nonempty)
     request.add_argument("--command", required=True, type=nonempty)
+    request.add_argument("--resource", action="append", help="Repeat for all required resources; omission remains globally exclusive.")
     for action in ("poll", "cancel", "finish"):
         command = actions.add_parser(action)
         command.add_argument("--ticket", required=True, type=int)
