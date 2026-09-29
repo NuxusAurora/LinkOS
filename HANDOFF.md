@@ -1,10 +1,11 @@
 # Handoff
 
-## 当前 · 共享剪贴板与新短信验证码（2026-09-29）
+## 当前 · 共享剪贴板与新短信验证码已合入 main（2026-09-29）
 
 - 独立 codex/shared-clipboard，基线 main ad5f8fb。两端独立开关、单可信手机选择、认证会话双向文本、前台/分享入口、受保护新短信数字码自动复制已实现；维护入口 clipboard.md、契约 clipboard-v1 与 RUNBOOK 已更新。
 - 第一阶段最终 #70 passed 并清理释放：前端2/Rust27及EXE通过；Android同源复用#67 core50/APK/lint/组件4；实际EXE+headless API36_B完成独立性、双向原生剪贴板、新SMS/两个关闭开关和宽窄UI。详见 [专项证据](docs/verification/Shared_Clipboard_2026-09-29.md)。
-- 实现已本地提交 `f882e56`，手机浅深/横竖与桌面宽窄已预览；唯一清单已登记 [RD-033/034](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。Android后台读取、真实运营商/OEM/36.1敏感短信、硬件蓝牙与物理粘贴仍待验收；当前准备固定候选合入，不推送。
+- 实现 `f882e56`、清单 `0e611d1` 已通过FIFO合入票#72，将main从ad5f8fb精确快进至0e611d1；HEAD一致、工作区干净，无LinkOS进程占用，已passed释放。本票#74仅补记交接/运行/验证文档，不改变已测运行源码；未推送。
+- 手机浅深/横竖与桌面宽窄已预览；唯一清单 [RD-033/034](docs/verification/Real_Device_Pending.md) 待用户集中真机测试。真实运营商/OEM/36.1敏感短信、硬件蓝牙与物理粘贴仍待验收。已测APK/EXE保留在shared-clipboard设计工作区，不能使用main忽略目录内的旧产物代替。
 
 ## 当前 · 电脑端精简已合入 main（2026-09-29）
 

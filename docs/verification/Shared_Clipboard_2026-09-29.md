@@ -56,3 +56,7 @@ Android Emulator 37.1.11，官方 Android 16 / API36 AOSP x86_64，专用 `LinkO
 ## 第二阶段与限制
 
 状态：**待用户集中真机测试**，条目及实现版本以 [唯一清单](Real_Device_Pending.md) 为准。真实蓝牙/网络、手机后台/锁屏/OEM存活、真实短信权限/过滤、Windows history/cloud标记支持、物理复制粘贴/读屏/DPI待验证。Android 10+ 前台/默认输入法才可读系统剪贴板，普通 LinkOS 后台复制需返回应用或显式分享；见 [Android官方限制](https://developer.android.com/about/versions/10/privacy/changes#clipboard-data)。RECEIVE_SMS 的安装器限制及36.1敏感短信权限边界见 [官方权限参考](https://developer.android.com/reference/android/Manifest.permission)。验证码是否有效由签发方判断，LinkOS不读取历史，也不保证系统拦截的短信可被接收。
+
+## main 合入记录
+
+2026-09-29 09:38:22 UTC，owner shared-clipboard-20260929、FIFO #72 active/ready=true/退出0；重查两个工作区干净、无LinkOS进程占用，候选包含最新main。于主线checkout执行 `git merge --ff-only 0e611d1f8c8c77bf81422acd53869bcf36265096`，main从 `ad5f8fb7746c7009f16692dd8ebb5daadf5c4df5` 精确快进至该候选；核对HEAD一致、工作区干净，Git操作结束，passed释放。独立回执 `artifacts/shared-clipboard/merge-ticket72.json` 在设计工作区保留。#74仅允许在main补记HANDOFF/RUNBOOK/本文，静态核对并本地提交；运行源码/产物未变，复用#70/#67证据。RD-033/034仍待真机；未推送，未替换用户已安装客户端。
