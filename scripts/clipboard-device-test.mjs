@@ -11,11 +11,13 @@ const lane=args.lane??"b";
 if(!["a","b"].includes(lane))throw Error("lane must be a or b");
 const serial=lane==="a"?"emulator-5580":"emulator-5582",port=9237;
 const adb=resolve(process.env.LOCALAPPDATA,"Android/Sdk/platform-tools/adb.exe");
-const out=resolve(root,"artifacts/shared-clipboard");
+const island=args.island==="true";
+const out=resolve(root,island?"artifacts/island-clipboard":"artifacts/shared-clipboard");
 mkdirSync(out,{recursive:true});
 function run(file,a,options={}) {
-  const r=spawnSync(file,a,{cwd:root,encoding:"utf8",windowsHide:true,...options});
-  if(r.status!==0)throw Error(r.stderr||r.stdout||"Command failed");return r.stdout.trim();
+  const {trimOutput=true,...spawnOptions}=options;
+  const r=spawnSync(file,a,{cwd:root,encoding:"utf8",windowsHide:true,...spawnOptions});
+  if(r.status!==0)throw Error(r.stderr||r.stdout||"Command failed");return trimOutput?r.stdout.trim():r.stdout;
 }
 const queue=JSON.parse(run("python",["-B",".agents/skills/linkos-test-queue/scripts/reserve.py","status"]));
 const ticket=queue.tickets.find(t=>String(t.ticket)===args.ticket&&t.owner===args.owner);
@@ -45,7 +47,8 @@ async function screenshot(name) {
   writeFileSync(resolve(out,name),Buffer.from(r.data,"base64"));
 }
 function setClipboard(text){run("powershell",["-NoProfile","-Command","Set-Clipboard -Value '"+text.replaceAll("'","''")+"'"])}
-function getClipboard(){return run("powershell",["-NoProfile","-Command","[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new(); Get-Clipboard -Raw"])}
+function getClipboard(){return run("powershell",["-NoProfile","-Command","[Console]::OutputEncoding=[System.Text.UTF8Encoding]::new(); [Console]::Write((Get-Clipboard -Raw))"],{trimOutput:false})}
+const originalHostClipboard=getClipboard();
 async function phase(target,ms=45000){
   const end=Date.now()+ms;
   while(Date.now()<end){
@@ -85,7 +88,7 @@ try {
   device("shell","rm","/data/local/tmp/linkos-clipboard-qr.json");
   unlinkSync(resolve(out,"qr.png"));unlinkSync(resolve(out,"qr.json"));
   device("shell","pm","grant","dev.linkos.app","android.permission.RECEIVE_SMS");
-  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","class","dev.linkos.app.clipboard.SharedClipboardDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
+  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","island",String(island),"-e","class","dev.linkos.app.clipboard.SharedClipboardDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
   function log(s){logs+=s;writeFileSync(resolve(out,"instrumentation.txt"),logs)}
   instrumentation.stdout.on("data",log);instrumentation.stderr.on("data",log);
   await phase("paired");
@@ -97,6 +100,17 @@ try {
   await phase("await_pc");
   if(getClipboard()!=="phone clipboard 文本")throw Error("Phone copy was not applied to native Windows clipboard");
   setClipboard("desktop clipboard 文本");
+  if(island){
+    for(const [name,expected] of [
+      ["await_island_no_tap","desktop clipboard 文本"],
+      ["await_island_pc","island clipboard 文本"],
+      ["await_island_drag","island clipboard 文本"],
+      ["await_island_disabled","island clipboard 文本"]]){
+      await phase(name);
+      if(getClipboard()!==expected)throw Error("Unexpected Windows clipboard during "+name);
+      device("shell","run-as","dev.linkos.app","touch","files/island-host-checked");
+    }
+  }
   await phase("await_sms");
   device("emu","sms","send","15555215554","Your verification code is 012345");
   await phase("await_disabled_sms");
@@ -114,15 +128,16 @@ try {
   await command("Emulation.setDeviceMetricsOverride",{width:360,height:700,deviceScaleFactor:1,mobile:false});
   await screenshot("windows-narrow.png");
   await command("Emulation.clearDeviceMetricsOverride");
-  writeFileSync(resolve(out,"result.json"),JSON.stringify({passed:true,serial,scope:["real TLS pairing","native bidirectional text clipboard","system SMS OTP","OTP off","clipboard off","native Windows UI preview"],ticket:args.ticket},null,2));
+  writeFileSync(resolve(out,"result.json"),JSON.stringify({passed:true,serial,scope:["real TLS pairing","native bidirectional text clipboard",...(island?["external APK copy","tap to sync and release focus","duplicate chat and draft","drag and disabled gates"]:[]),"system SMS OTP","OTP off","clipboard off","native Windows UI preview"],ticket:args.ticket},null,2));
   console.log("PASS native bidirectional clipboard, SMS OTP, disable gates, UI capture");
 }finally {
   if(instrumentation?.exitCode===null){
     await new Promise(done=>{instrumentation.once("exit",done);setTimeout(done,45000).unref()});
     if(instrumentation.exitCode===null){device("shell","am","force-stop","dev.linkos.app");await new Promise(done=>instrumentation.once("exit",done));}
   }
-  try{device("shell","run-as","dev.linkos.app","rm","-f","files/clipboard-qr.json","files/clipboard-report.json")}catch{}
+  try{device("shell","run-as","dev.linkos.app","rm","-f","files/clipboard-qr.json","files/clipboard-report.json","files/island-host-checked")}catch{}
   for(const name of ["qr.png","qr.json"]){try{unlinkSync(resolve(out,name))}catch{}}
   ws?.close();
-  if(instance)run("python",["scripts/test-instance.py","stop",...testArgs]);
+  try{if(instance)run("python",["scripts/test-instance.py","stop",...testArgs]);}
+  finally{setClipboard(originalHostClipboard);}
 }

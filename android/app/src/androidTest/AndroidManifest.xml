@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- A separate APK/UID, so this source cannot grant LinkOS clipboard access. -->
+        <activity android:name="dev.linkos.app.clipboard.ClipboardSourceActivity"
+            android:exported="true" android:label="剪贴板来源测试" />
+    </application>
+</manifest>

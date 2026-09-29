@@ -15,7 +15,7 @@
 2. 文本 2048 UTF-8 字节，完整控制包 4096；未知/重复字段、JSON 类型、ID、控制字符、UTF-8/尺寸都在业务解析层校验，不放宽配对解析器。20 控制包/秒，pending 20，ACK 10 秒；只确认实际原生写入成功。
 3. 模式回复只在状态改变时发送，防止 on 回环。远端文本写入更新全局原生序号/手机 expected text；禁止转发到其他手机。事件去重保存最多64个 ID/摘要，不建立内容历史；失败写入不登记成功摘要。
 4. 只持久化 Windows clipboard-settings.json v1 的可选手机身份与 Android linkos-chat 开关；损坏设置报错，不把未知内容视作空列表。Windows 写 pending/fsync/MoveFileEx，失败不发布授权。
-5. Android 10+ 无焦点不读取系统剪贴板，返回 LinkOS 或系统分享实现手机→电脑。悬浮服务不赋予读取权限；不抢焦点、不接入默认输入法/特权绕过。系统剪贴板自身留存由操作系统管理。
+5. Android 10+ 无焦点不读取系统剪贴板；返回 LinkOS、系统分享或用户单击灵动胶囊实现手机→电脑。悬浮服务本身不赋予读取权限。ChatService 单击时令紧凑窗口短暂可获得焦点，LongEdgeIslandView.onWindowFocus 上报实际焦点，再调用 AndroidClipboard.captureFromFocusedWindow 一次；不修改 Activity focused 标记，不赋予持续读取权。无新文本回到原聊天，拖动不读；1200ms/失焦/隐藏/停止均取消并清理。不接入默认输入法/特权绕过。方案与证据入口为 docs/plans/Island_Clipboard_Tap.md、docs/verification/Island_Clipboard_Tap_2026-09-29.md。
 6. RECEIVE_SMS 仅请求新短信接收，无 READ_SMS、无默认短信应用替换、无 NotificationListener。Receiver 需要 BROADCAST_SMS 发送方权限，拒绝非系统 action/多来源异常；受保护的 SMS_RECEIVED 送达事件定义新短信，不用运营商/SMSC 的发送时间判断本地接收时间。#64 模拟器发送时间未来约1小时曾导致错误拦截；不得恢复该过滤。OtpExtractor 只接受验证码语义附近唯一4–8位数字（保留前导0）；歧义/普通短信不覆盖。只有共享就绪且短信开关开启才读取并写入码值；是否已失效由验证码签发方判断。
 7. Android OTP ClipData 标记敏感；远端写入 Windows 时声明不进入 OS history/cloud（平台支持情况需真机验证）。不打印短信正文/码值/QR，不离线队列、不重连补发。
 8. Android 36.1 的 RECEIVE_SENSITIVE_NOTIFICATIONS 属于 signature/preinstalled/knownSigner/role 权限，普通 LinkOS 无法靠普通权限弹窗获得；若系统拦截 OTP，自动接收不可保证，手动分享仍可用。RECEIVE_SMS 是 hard-restricted，安装器与 OEM 影响实际授予；不要求特权修复。
@@ -31,4 +31,5 @@
 - 专用 headless LinkOS_API36_B / emulator-5582 上 ClipboardDeviceTest 覆盖原生 ClipData、敏感标记、防回传与设置可访问；这属于适配/组件测试，不声称独立注入的 socket 是真实配对设备。无窗口启动，避免模拟器 Qt 宿主剪贴板桥影响证据。
 - scripts/clipboard-device-test.mjs --ticket N --owner OWNER --lane b --python-libs PATH：Node22+ 和 Pillow/zxing-cpp；只启动该 worktree 的显式 test-instance lane-b，通过实际 EXE QR/真实应用身份配对。先在协议共享关闭时写宿主预检文本，确认模拟器剪贴板独立，再验证 Win32/Android 双向剪贴板、新系统短信广播、关闭 OTP/共享，并保存原生宽窄 UI。脚本需全局票且 AVD 已就绪，CDP端口9237为空；测试后关闭其 EXE/reverse、删临时QR/设备报告；调用方关闭自己启动的 B，不关闭借用的 A。真实 Bluetooth/OEM/36.1 敏感短信、后台/锁屏/物理粘贴仍属第二阶段。
 - 实际应用 avoid-ai-design、ios-hig-design 与 transitions-dev 到现有设置层级/触控尺寸/可访问折叠和 reduced motion；activitykit 适用状态原则落实为只读轻量状态、不含验证码、10秒 ACK 过期提示、关闭/断连终态更新。保留 Compose/Tauri，不使用 Apple 原生 API。
+- 胶囊单击的第一阶段命令：headless B 已就绪并授权 overlay 后，`node scripts/clipboard-device-test.mjs --ticket N --owner OWNER --lane b --island true --exe <已核对Windows同源EXE> --python-libs <Pillow/zxing-cpp目录>`。测试APK的 ClipboardSourceActivity 是独立 UID，IslandClipboardScenario 在真实认证连接后检查后台拒读/单击原生同步/焦点释放/重复及草稿/拖动/关闭门控；截图在设备 external files 的 island-*.png，拉至 artifacts/island-clipboard。组件/仪器成功与真实 OEM/IME/触控分别记证据。
 - 分析最终 diff：core/协议不导入 app/UI；NativeClipboard 不依赖业务；UI不含正文状态；Pairing只通过可选 SessionExtension，保留聊天/文件注册顺序与鉴权。

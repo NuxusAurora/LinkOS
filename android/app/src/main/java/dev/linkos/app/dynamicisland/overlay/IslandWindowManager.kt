@@ -28,6 +28,7 @@ class IslandWindowManager(
     private var island: LongEdgeIslandView? = null
     private var content: View? = null
     private var expanded = false
+    private var compactFocusable = false
     // addView registers synchronously, but isAttachedToWindow becomes true only
     // on the first traversal. Track ownership rather than using attachment as a proxy.
     private val registered = mutableSetOf<View>()
@@ -59,9 +60,16 @@ class IslandWindowManager(
     }
 
     fun setExpanded(value: Boolean) {
+        if (value) compactFocusable = false
         if (expanded == value) { refresh(); return }
         expanded = value
         animator.animateTo(value) { refresh() }
+    }
+
+    /** Brief, user-initiated focus without opening the editor or a full-screen window. */
+    fun setCompactFocusable(value: Boolean) {
+        compactFocusable = value && !expanded
+        refresh()
     }
 
     fun beginDrag() {
@@ -92,7 +100,8 @@ class IslandWindowManager(
             // metrics provide a keyboard height in the same coordinate space as g.
             val placement = resolver.resolve(g, alongEdge, g.imeBottom, edge, islandView.preferredLength(edge))
             islandView.edge = placement.edge
-            applyWindow(islandView, islandParams, placement.bounds, g.screenWidth, false)
+            applyWindow(islandView, islandParams, placement.bounds, g.screenWidth, compactFocusable,
+                avoidInputMethod = compactFocusable)
 
             if (expanded || animator.progress > 0f) {
                 val full = resolver.contentBounds(g, placement, 1f)
@@ -116,9 +125,11 @@ class IslandWindowManager(
         }
     }
 
-    private fun applyWindow(view: View, params: WindowManager.LayoutParams, bounds: Rect, screenWidth: Int, focusable: Boolean) {
+    private fun applyWindow(view: View, params: WindowManager.LayoutParams, bounds: Rect, screenWidth: Int,
+        focusable: Boolean, avoidInputMethod: Boolean = false) {
         val x = startOffset(view, bounds.left, bounds.width(), screenWidth)
-        val flags = IslandLayoutParamsFactory.flags(focusable)
+        val flags = IslandLayoutParamsFactory.flags(focusable) or
+            (if (avoidInputMethod) WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM else 0)
         val changed = params.x != x || params.y != bounds.top || params.width != bounds.width() || params.height != bounds.height() || params.flags != flags
         params.x = x; params.y = bounds.top; params.width = bounds.width(); params.height = bounds.height(); params.flags = flags
         if (view !in registered) {
@@ -137,6 +148,8 @@ class IslandWindowManager(
 
     fun dispose() {
         animator.cancel()
+        compactFocusable = false
+        island?.onWindowFocus = null
         island?.onLabelSizeChanged = null
         displays.unregisterDisplayListener(this)
         for (view in listOfNotNull(content, island)) {

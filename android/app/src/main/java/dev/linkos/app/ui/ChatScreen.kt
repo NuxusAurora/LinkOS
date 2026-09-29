@@ -93,7 +93,7 @@ import dev.linkos.app.transfer.ReceivedFile
                 Switch(clipboard.enabled,onCheckedChange=onClipboard,modifier=Modifier.semantics {contentDescription="共享剪贴板"})
             }
             Text(clipboard.detail,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("同步文本；手机复制后返回 LinkOS，或从其他应用分享到 LinkOS。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("同步文本；手机复制后轻点后台灵动胶囊即可同步，也可返回或分享到 LinkOS。",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             TextButton(onClick=onClipboardSync,enabled=clipboard.enabled && clipboard.connected) {Text("同步当前剪贴板")}
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("短信验证码自动复制",Modifier.weight(1f))
