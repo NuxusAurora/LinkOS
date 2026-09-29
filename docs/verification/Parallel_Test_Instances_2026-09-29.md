@@ -61,3 +61,6 @@ Windows、scripts、protocol、android/core与b226576运行源码无差异，复
 - 测试APK：98a533d36c74b2b2fbfc2b27ee0e8ab8e74e8aff301b807f2a942f5ef36c3849
 
 源码、产物清单与日志保存在本worktree artifacts/parallel-verification/merge42-*。桥接host/reverse/本轮启动的app/Gradle/Kotlin已清理，借用模拟器A保留；#42 passed释放。真机RD-026/029/030按集成提交9fdb6bf继续待用户集中测试，历史证据保留。共享队列仍v1，本次合入不执行数据库迁移。
+
+
+合入期间main新增956ab10纯文档排队规则，已保留双方文档并同步。运行源码与9fdb6bf完全一致，复用#42及#40/#41，不重复业务测试；最终main操作另领固定候选合入票。首次快进因主线文档未提交被Git拒绝，无文件覆盖。

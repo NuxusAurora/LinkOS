@@ -23,6 +23,8 @@
 
 ## 新设计、worktree 与 main 合入
 
+- 多个项目任务、设计分支或聊天向同一仓库 main 合入时，必须排队领号；即使当前只有一个申请也不能跳过。复用 `.agents/skills/linkos-test-queue/scripts/reserve.py` 的同仓库共享 FIFO，使用独立的 `main 合入` scope 申请，不能沿用已结束的测试票。不同 Git 仓库各自排队，不因分支都叫 main 而共享票库。
+- 合入申请绑定候选完整 SHA、分支、worktree、目标 main checkout 与申请时 main SHA；等待期间冻结候选，不修改 main。只有本票 `state=active`、`ready=true` 且退出码 0 才可开始；持票重新检查最新 main、干净/无占用状态及验证证据，只将固定候选 SHA 快进到 main，核对结果并记录后释放。发现需要同步、修复或复验时先关闭合入票，再处理并重新排到队尾；不能持合入票等待测试票。失败/中断须确认 Git 操作结束后如实释放，不超时抢占、删票或强制改 ref。详细命令与恢复规则见 worktree 合入指导。
 - 用户提出的新设计进入已授权实施时，先检查现有 checkout / worktree，再创建该设计的独立 Git worktree 和 `codex/<设计名>` 分支；同一设计可继续使用自己的 worktree。默认从最新本地 `main` 的已提交版本开始，记录基线 SHA；在该 worktree 内增改、构建、测试和提交，不在 main 或其他任务的工作区直接开发。操作与例外见 `.agents/skills/linkos-test-queue/references/worktree-integration.md`。
 - worktree 不免除取号：同仓库所有 worktree 共用测试 FIFO；从被测 worktree 申请，等待和测试期间冻结本轮代码。隔离构建输出，不能覆盖其他任务的 APK/EXE；设备、端口、安装和视觉验收仍须取得资格。修复或同步 main 前先撤回等待票，或清理并关闭活动票，改完重新取号。
 - 测试分两步，按下节执行：第一步虚拟机测试及相关自动回归通过、清理释放后，立即本地提交本轮实现，再编辑 `docs/verification/Real_Device_Pending.md` 登记此次真机待测项并提交文档。第一阶段通过、最终候选包含最新 main 且清单已登记时，可按规则合入 main；第二阶段由用户后续统一真机验收，不阻塞这次提交/合入。第一阶段未执行、失败或仅构建成功时，不作为已通过功能提交/合入。纯文档规则修订只需静态核对。

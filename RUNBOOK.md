@@ -30,6 +30,8 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 ## 新设计 worktree 与 main 合入
 
+向同仓库 main 合入必须单独领取现有 FIFO 的 `main 合入` 票，同仓库多任务共用，不同仓库隔离。等待冻结候选，取得 active/ready=true/退出码0 后重查 main，以绑定的完整 SHA 快进，核对并记录后释放。需同步/复验时先释放再处理并重新排队，不能持合入票等待测试票。纯文档直接维护 main 也须先取号；命令及恢复见 [main 合入取号](.agents/skills/linkos-test-queue/references/worktree-integration.md#main-合入取号)。下文 Git 示例的最终快进须在活动合入票内执行，并将分支名替换为申请绑定的完整 SHA；禁止 merge 的限制适用于测试票和等待票。
+
 本地 main 已于 2026-09-28 按用户指示，由当前开发分支 `codex/linkos-sprint1` 直接更名；更名时提交为 `9df3a7e`。原 checkout 仍是 main 工作区，现有未提交胶囊切口开发保留在原位置，各功能验收状态沿用 HANDOFF。创建新设计时读取最新 main SHA；未提交文件不会随 worktree 自动复制，不能为了取主线基线顺手提交、stash 或丢弃他人的工作。
 
 默认从最新本地 main 的已提交版本创建独立 `codex/<设计名>` 分支和 worktree；源码、指导、构建与测试都在该工作区。创建前检查 Git 工作区及 Codex `list_artifacts`，优先沿用同一设计的可用 worktree；需要新隔离区时使用 `create_worktree`，明确已核对的 main SHA 为 ref，等待返回路径后建立分支。详细入口：`.agents/skills/linkos-test-queue/references/worktree-integration.md`。这不改变新设计的实施授权，也不自动搬迁既有未提交工作；纯文档规则更新按静态核对交付。
@@ -43,7 +45,7 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 | 最终合入 | 第一阶段通过且已提交、候选包含最新 main、真机清单已登记，main checkout 干净无人占用；仅 `merge --ff-only`，失败则回到设计分支同步/复验；第二阶段待测不阻塞 |
 | 结果 | 核对 main 指向最终候选，记录原 main / 被测源码摘要 / 实现与最终 SHA、阶段/票号/证据与真机条目 ID；不推送，空闲 worktree 可按工具归档 |
 
-以下 Git 命令仅在阶段条件满足、没有自己的未关闭测试票时执行；替换工作区绝对路径和真实设计分支。取号/测试之间不能执行 merge。main 未签出时先准备可用工作区签出；已签出时使用它原来的 checkout，不能强制移动 checked-out ref。
+以下 Git 命令仅在阶段条件满足、没有自己的未关闭测试票时执行；替换工作区绝对路径和候选完整 SHA。测试票及等待票内不能执行 merge，最终快进必须持活动合入票。main 未签出时先准备可用工作区签出；已签出时使用它原来的 checkout，不能强制移动 checked-out ref。
 
 ```powershell
 # 在设计 worktree 核对版本；新候选提交前同步主线并解决冲突：
@@ -55,8 +57,8 @@ rtk proxy git -C "<设计 worktree 绝对路径>" rev-parse HEAD
 # 第一阶段通过并清理释放后提交被测实现/合并结果，再登记真机清单并提交文档。
 # 验收后重新核对主线是否仍为候选祖先；非零退出则同步后重新取号复验：
 rtk proxy git -C "<设计 worktree 绝对路径>" merge-base --is-ancestor main HEAD
-# 仅在全部合入条件满足时，于干净可用的 main checkout 执行：
-rtk proxy git -C "<main checkout 绝对路径>" merge --ff-only codex/design-name
+# 取得活动合入票并重查全部条件后，于干净可用的 main checkout 执行：
+rtk proxy git -C "<main checkout 绝对路径>" merge --ff-only <申请绑定的候选完整SHA>
 rtk proxy git -C "<main checkout 绝对路径>" rev-parse HEAD
 ```
 
