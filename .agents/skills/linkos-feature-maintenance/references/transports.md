@@ -1,5 +1,8 @@
 # Wi-Fi / 蓝牙双通道维护
 
+2026-09-28 自动连接与精简更新优先于下文旧手动连接入口：见 [自动连接指导](automatic-connection.md)。Windows启动恢复通道偏好；Android运行期间对临时不可达串行重试，内部单轮换路规则保持。
+
+
 2026-09-28 用户授权独立开关、同时开启及自动选路。计划 `docs/plans/Dual_Transport.md`；本轮证据 `docs/verification/Dual_Transport_2026-09-28.md`。设备/视觉验收待用户后续联测；历史仅蓝牙结果不证明双通道行为。
 
 ## 入口与状态

@@ -18,7 +18,7 @@ import dev.linkos.app.transfer.ReceivedFile
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ChatScreen(pairing:PairingState,chat:ChatState,files:List<ReceivedFile>,background:Boolean,automatic:Boolean,backgroundRunning:Boolean,
     onSend:(String)->Boolean,onCopy:(String)->Unit,onPick:(Boolean)->Unit,onOpen:(ReceivedFile)->Unit,onBackground:(Boolean)->Unit,onAutomatic:(Boolean)->Unit,
-    onConnect:(TrustedComputer)->Unit,onConnection:()->Unit,transfer:TransferState) {
+    onConnection:()->Unit,transfer:TransferState) {
     var draft by rememberSaveable {mutableStateOf("")}
     var attachments by remember {mutableStateOf(false)}
     var settings by remember {mutableStateOf(false)}
@@ -30,19 +30,12 @@ import dev.linkos.app.transfer.ReceivedFile
             Text("聊天",style=MaterialTheme.typography.headlineMedium,modifier=Modifier.weight(1f))
             TextButton(onClick={settings=true}) {Text("设置")}
         }
-        if(!typing) Text(if(pairing.connectedId!=null) pairing.message else "连接电脑，发送消息、图片和文件",
+        if(!typing) Text(if(pairing.devices.isEmpty()) "未连接" else pairing.message,
             style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
         if(!typing && pairing.connectedId==null) Row(verticalAlignment=Alignment.CenterVertically) {
-            pairing.devices.firstOrNull()?.let {device ->
-                TextButton(onClick={onConnect(device)},enabled=!pairing.busy && (pairing.policy.wifi || pairing.policy.bluetooth)) {Text("自动连接")}
-            }
             TextButton(onClick=onConnection) {Text("连接设备")}
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            if(!typing && messages.isEmpty() && files.isEmpty()) item {
-                Text("消息和收到的文件会显示在这里。",style=MaterialTheme.typography.bodyMedium,
-                    color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(vertical=24.dp))
-            }
             items(messages,key={"message-${it.id}"}) {message->
                 Surface(shape=RoundedCornerShape(16.dp),color=if(message.outgoing)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,modifier=Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {

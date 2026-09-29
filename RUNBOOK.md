@@ -1,5 +1,16 @@
 # LinkOS 运行与验证
 
+## 当前 · 自动连接与精简界面
+
+两端启动后自动使用已开启通道连接已绑定设备；Android临时离线后每轮结束等待5秒重试，手机留后台需灵动岛前台服务实际运行。首次绑定：电脑连接页“添加手机”→手机“扫码绑定”。蓝牙仍需系统配对和已保存地址。附近列表/重扫/广播已删除，以下旧Sprint 1发现操作仅为历史证据，不适用于当前版本。
+
+连接页只展示设备和状态；手机“暂停连接”本进程保留，“恢复自动连接”继续。设备详情包含重试/地址/解绑，连接设置包含通道与蓝牙权限；电脑设置保存到应用数据目录connection-settings.json，重启恢复，损坏报错。无法监听/蓝牙不可用需在设置重开，Wi-Fi地址变更仍可能需要手机详情更新地址；没有实现mDNS或精确距离检测。聊天删除装饰性说明，草稿、附件、接收设置和消息状态保留。
+
+入口：Android core PairingController、app LinkApplication/MainActivity/ChatService/ui PairingScreen/ChatScreen；Windows src main/pairing/chat/modules、src-tauri main/session/connection_settings。维护 [自动连接指导](.agents/skills/linkos-feature-maintenance/references/automatic-connection.md)，计划docs/plans/Simplify_Connection.md。
+
+验证在设计worktree按FIFO运行windows-check、android-check、android-test-build/WindowsBuild及API36 ModuleNavigationDeviceTest；原源码/产物与实际命令、结果见docs/verification/Simplify_Connection_2026-09-28.md。实体靠近/离开重连、双端重启/系统蓝牙、换网和后台留第二阶段集中验收，不能用模拟器替代射频结果。
+
+
 ## 小组件技能应用与核对
 
 相关 UI 工作按 `AGENTS.md`“小组件与实时活动技能必须实际应用”执行：设备卡片、悬浮卡片和电脑小球展开面板使用全局 `widgetkit`；手机胶囊、实时状态、进度、倒计时和展开/收起动效使用全局 `activitykit`。涉及两类时都读取并落实，安装本身不算应用。交付记录技能路径、对应界面、采用的设计点；视觉和动效按项目测试队列实际预览，未预览时记录待验证。此规则在 Compose / Tauri 中采用适用原则，不引入 Apple 原生 API。
@@ -102,13 +113,10 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 | `docs/plans/Sprint_1.md` / `docs/plans/Sprint_2.md` / `docs/plans/Sprint_3.md` | 发现、绑定及文件计划、模块职责和验收 |
 | `protocol/discovery-v1.json` | Manufacturer Data 格式和两端共享测试向量 |
 | `windows/src-tauri/src/main.rs` | Tauri 命令组合和退出清理 |
-| `windows/src-tauri/src/bluetooth.rs` | WinRT Publisher 和真实状态回调 |
 | `windows/src-tauri/src/protocol.rs` | 广播编码和协议测试 |
 | `windows/src/main.ts` | 桌面文件/连接/发现导航及页面挂载 |
 | `android/app/src/main/java/dev/linkos/app/MainActivity.kt` | 权限和前台生命周期入口 |
-| `android/app/src/main/java/dev/linkos/app/bluetooth/AndroidBleScanner.kt` | Android BLE API 适配 |
 | `android/core/src/main/kotlin/dev/linkos/core/DiscoveryController.kt` | 扫描窗口、去重、过期、节流和回调隔离 |
-| `android/app/src/main/java/dev/linkos/app/ui/DiscoveryScreen.kt` | Compose 设备列表 |
 | `scripts/dev.ps1` | 本地构建便捷入口 |
 | `.agents/skills/linkos-test-queue/SKILL.md` / `scripts/reserve.py` / `scripts/check_queue.py`（后两项位于该技能目录） | 默认测试申请、FIFO 队列、代码冻结指导及工具自身回归 |
 | `docs/verification/Real_Device_Pending.md` | 每轮实现提交后的统一真机待测登记，以及用户后续集中验收的全部未通过项目与结果 |
@@ -346,7 +354,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 1. 电脑“安全连接”分别开关 Wi-Fi/蓝牙。Wi-Fi 先选本机 IPv4；蓝牙先在两端系统设置配对。两端开关控制本应用，不替用户切换系统无线电。可以两个同时开启；“全部关闭”停止两者。
 2. 手机“连接”分别开关 Wi-Fi/蓝牙，偏好重启保留。首次扫码绑定；双开二维码携带两个地址，需要本轮两端版本。已有绑定可“设置蓝牙地址”选择系统已配对电脑，或“更新地址”填写 wss://IPv4:53317/linkos。地址只是候选，不免身份验证；原绑定、公钥和信任保留。
-3. 手机“自动连接”在已允许且有地址的通道中优先 Wi-Fi；建连失败/超时尝试蓝牙。已认证通道断开可有界重连另一尚未尝试的通道；证书/身份/协议/持久化失败停止。当前通道在手机卡片、电脑可信列表与主窗/浮窗聊天提示中显示。
+3. 手机自动重连在已允许且有地址的通道中优先 Wi-Fi；建连失败/超时尝试蓝牙。已认证通道断开可有界重连另一尚未尝试的通道；证书/身份/协议/持久化失败停止。当前通道在手机卡片、电脑可信列表与主窗/浮窗聊天提示中显示。
 4. 关闭备用通道保留当前连接；关闭当前通道/开启 Wi-Fi（原为蓝牙-only）会重新选择并清理旧会话。首次绑定进行中改开关取消并提示重新扫码；双关不连接。切换中断的文件重新选择发送，聊天消息不自动重发。
 5. 最优选择目前采用 Wi-Fi 吞吐优先的固定策略，没有实时测速/多通道聚合。回退至蓝牙后保持该会话，下次自动连接再优先 Wi-Fi。收到“状态未知”时等待状态恢复，不把旧快照当实时在线。
 

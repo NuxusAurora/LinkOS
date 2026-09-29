@@ -1,0 +1,26 @@
+# 自动连接与界面精简
+
+用户授权及解耦约定：`docs/plans/Simplify_Connection.md`。本轮删除独立附近发现功能；首次绑定仍扫码，系统蓝牙配对不是 LinkOS 信任。附近意指已保存通道可达，不宣称精确距离感知或实现了 mDNS。
+
+## 状态与入口
+
+- Android core `PairingController.kt`：默认自动策略，`setAutomaticActive` 由 app 生命周期启停；每轮完成后等待5秒再试，串行尝试已保存且通道允许的设备，按 lastSeen 排序并轮转。连接后不另起轮询连接，不抢占已连接设备。
+- 只有 TransportUnavailableException、发凭据前超时可自动重试；身份/协议/存储/未知错误、auth 后超时和 revoked 阻止该设备自动重试。本轮没有修改签名/TLS/Room/线协议。明确重试设备或恢复自动连接才清除相应阻止；UI message 不是策略输入。
+- `disconnect` 表示用户暂停，跨前后台切换保留到本进程结束；内部 `closeConnection` 仅做代数/任务/扩展/Socket清理，不改变暂停意图。双通道关闭没有候选；解绑先阻止重试，不能在删除期间抢连。文件和消息不自动重发。
+- app `LinkApplication.kt::LinkRuntime` 组合前台/后台服务状态；`MainActivity` 维护前台及选择器保留，`ChatService` 启动/销毁报告资源所有权。通知停止连接明确暂停；服务意外销毁时若前台仍可见，前台接管。扫码前暂停，取消恢复原自动状态；成功扫码使用原安全流程。
+- Windows `connection_settings.rs` 保存 `connection-settings.json` 的 wifi/bluetooth/ip；缺省开启两通道，关闭偏好跨重启保留。使用现有 atomic_write，损坏失败关闭，不把损坏当默认。`main.rs` setup 启动恢复，`SessionService::restore_channels/remember_channels` 处理状态；关闭应用只清理 listener 不覆盖偏好。启动无地址/不支持蓝牙报错，可在连接设置重开；不后台无限尝试恢复电脑无线电。地址优先用保存且仍在本机的地址，否则当前候选首项；换网后手机可能需要更新地址，蓝牙已保存时仍可用。
+
+## 界面与移除项
+
+- 两端聊天删除重复“自动连接”按钮及教程式空态；保留消息/文件、草稿、发送状态、错误、连接入口及后台设置。
+- Android PairingScreen：设备名/状态、扫码、暂停/恢复；地址/身份/重试/解绑在设备详情，Wi-Fi/蓝牙/权限/系统设置在连接设置。使用可换行 FlowRow、语义字体、48dp触摸目标；状态与操作分层，系统深浅色适配。
+- Windows main/pairing/modules：删除宣传副标题、Sprint/英文编号、附近广播面板及定时查询；设备优先，添加手机按需显示二维码，设置采用现有t-acc（aria/inert/减少动态效果），身份/解绑在详情。连接状态来自后端，二维码过期/消费/错误及时隐藏。
+- 已删除 app `ui/DiscoveryScreen.kt`、`discovery/DiscoveryViewModel.kt`、`bluetooth/AndroidBleScanner.kt`、Windows `bluetooth.rs` 和相关 Tauri 广播命令；Android 不再申请 BLUETOOTH_SCAN。`protocol/discovery-v1.json`、两端纯编解码及core DiscoveryController/测试只保留历史兼容资料，没有运行时入口；不要重新挂回UI。
+
+## 更新与验证
+
+修改策略扩展 PairingControllerTest：临时离线后重试、已连接断网、暂停/恢复/前后台、无设备/解绑/双关、身份失败、auth后不确定、写盘失败、撤销、多设备串行。禁止从名称/RSSI建立信任；不能把测试替身注入正式UI。
+
+Windows设置修改运行 connection_settings 测试和原TLS/session回归，验证关闭设置重启不重开、启动错误真实可见，界面设置仍能恢复通道。两端构建/自动及API36导航草稿按FIFO；实体BLE/RFCOMM靠近/远离、厂商后台、换网、扫码和文件实际发送在唯一真机清单集中验收。
+
+技能实际应用：avoid-ai-design去掉模板化说明/标签；ios-hig-design采用系统字、语义色/操作区；widgetkit设备名与状态优先，详情按需展开；activitykit使用真实连接/暂停/失败状态，不用显示层定时器控制连接；transitions-dev沿用21-accordion的折叠与可访问性。证据见 `docs/verification/Simplify_Connection_2026-09-28.md`；未测项目不得凭构建扩展为通过。

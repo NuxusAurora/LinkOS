@@ -20,7 +20,7 @@ interface SessionExtension {
     fun removed(peerId:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
-data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取可信设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "")
+data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false)
 
 class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
@@ -31,7 +31,35 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private var revoked: CompletableDeferred<Unit>? = null
     private var removing = false
     private var activeTarget: PairingTarget? = null
-    init { scope.launch { try { mutable.value = state.value.copy(devices = checkedDevices(), loaded = true, message = "扫码绑定电脑，或选择已绑定设备连接") } catch (_: Exception) { mutable.value = state.value.copy(message = "信任数据库无法读取；已停止连接，请保留数据后处理") } } }
+    private var automaticActive = false
+    private val automaticBlocked = mutableSetOf<String>()
+    private var automaticIndex = 0
+    init { scope.launch { try { mutable.value = state.value.copy(devices = checkedDevices(), loaded = true, message = "等待设备连接") } catch (_: Exception) { mutable.value = state.value.copy(message = "信任数据库无法读取；已停止连接，请保留数据后处理") } } }
+    init { scope.launch {
+        while (isActive) {
+            val snapshot = state.value
+            if (automaticActive && !snapshot.automaticPaused && snapshot.loaded && !snapshot.busy && snapshot.connectedId == null && !removing) {
+                val eligible = snapshot.devices.sortedByDescending { it.lastSeen }.filter {
+                    it.deviceId !in automaticBlocked && snapshot.policy.candidates(PairingTarget(it.deviceName, it.deviceId, it.endpoint, alternateEndpoint = it.alternateEndpoint)).isNotEmpty()
+                }
+                if (eligible.isNotEmpty()) {
+                    val device = eligible[automaticIndex % eligible.size]
+                    automaticIndex = (automaticIndex + 1) % 64
+                    connect(PairingTarget(device.deviceName, device.deviceId, device.endpoint, alternateEndpoint = device.alternateEndpoint))
+                    job?.join()
+                }
+            }
+            delay(5_000)
+        }
+    } }
+    fun setAutomaticActive(active: Boolean) {
+        automaticActive = active
+        if (!active && (connection != null || job?.isActive == true)) closeConnection()
+    }
+    fun allowAutomatic() {
+        automaticBlocked.clear()
+        mutable.value = state.value.copy(automaticPaused = false, message = "等待设备连接")
+    }
     private suspend fun checkedDevices(): List<TrustedComputer> = store.list().also { devices ->
         require(devices.size <= 64 && devices.map { it.deviceId }.distinct().size == devices.size)
         devices.forEach { d ->
@@ -46,13 +74,15 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }.toList()
     fun pair(qr: String) {
         if (!state.value.loaded || removing) return
-        try { connect(PairingProtocol.parseQr(qr, now())) } catch (_: Exception) { message("二维码无效或已过期，请在电脑重新生成") }
+        try { val target = PairingProtocol.parseQr(qr, now()); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在电脑重新生成") }
     }
     fun resume(device: TrustedComputer, address: String = device.endpoint) {
         if (!state.value.loaded || removing) return
         try {
             val saved = state.value.devices.first { it.deviceId == device.deviceId }
             val endpoints = TransportPolicy.endpoints(saved.endpoint, saved.alternateEndpoint, address)
+            automaticBlocked.remove(saved.deviceId)
+            mutable.value = state.value.copy(automaticPaused = false)
             connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }))
         }
         catch (_: Exception) { message("地址无效，请输入 wss://局域网IPv4:53317/linkos 或选择已配对电脑的蓝牙地址") }
@@ -63,14 +93,14 @@ class PairingController(private val store: ComputerStore, private val identity: 
         val target = activeTarget
         mutable.value = state.value.copy(policy = policy)
         if (state.value.busy && target?.token?.isNotEmpty() == true) {
-            disconnect(); message("绑定已取消；设置通道后请重新生成二维码并扫码"); return
+            closeConnection(); message("绑定已取消；请重新扫码"); return
         }
         // Explicit settings changes cancel pending work before selecting a new route.
         if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)
-        if (!policy.wifi && !policy.bluetooth) { disconnect(); message("Wi-Fi 和蓝牙均已关闭") }
+        if (!policy.wifi && !policy.bluetooth) { closeConnection(); message("Wi-Fi 和蓝牙均已关闭") }
     }
     private fun connect(target: PairingTarget) {
-        disconnect()
+        closeConnection()
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty()) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
         activeTarget = target
@@ -116,7 +146,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 resumeTarget = target.copy(token = "", expires = 0)
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route,socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, message = "已建立安全会话 · TLS 1.3 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
                 while (true) {
                     val message = try { socket.receiveFrame() }
                         catch (e: java.io.IOException) {
@@ -124,16 +154,19 @@ class PairingController(private val store: ComputerStore, private val identity: 
                             if(e is java.net.ProtocolException || e is java.nio.charset.CharacterCodingException) throw SessionProtocolException("会话消息无效", e)
                             throw TransportUnavailableException("通道已断开", e)
                         }
-                    if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); if(generation==current)activeTarget=null; return@launch }
+                    if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); if(generation==current){activeTarget=null; automaticBlocked.add(target.serverId); message("对端已解除绑定，请重新扫码")}; return@launch }
                     if(extension!=null) extension.frame(message) else error("不支持的会话消息")
                 }
             } catch (_: TimeoutCancellationException) {
                 retry = !credentialsSent
+                if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message("连接或身份验证超时，请检查电脑服务与网络")
             } catch (e: CancellationException) { throw e }
             catch (error: Exception) {
                 retry = !removing && error is TransportUnavailableException && (!credentialsSent || authenticated)
+                if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message(when(error) {
+                    is TransportUnavailableException -> if(retry) "设备暂不可达，等待重连" else "验证未完成，请重试连接"
                     is SessionAuthenticationException -> "电脑身份或 TLS 校验失败；已停止连接，请检查绑定"
                     is SessionProtocolException -> "会话协议或消息无效；已停止连接，请检查两端版本"
                     else -> "连接已结束或验证失败。请检查电脑服务、网络、二维码有效期及是否已解绑"
@@ -150,13 +183,19 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     fun disconnect() {
+        mutable.value = state.value.copy(automaticPaused = true)
+        closeConnection()
+        message("自动连接已暂停")
+    }
+    private fun closeConnection() {
         connection?.let { extension?.disconnected(it) }
         generation++; job?.cancel(); job = null; connection?.close(); connection = null; activeTarget = null
         mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, message = "安全会话已断开；可信记录已保留")
     }
     fun remove(id: String) {
         if (!state.value.loaded || removing) return
-        if(state.value.busy && activeTarget?.serverId==id) disconnect()
+        automaticBlocked.add(id)
+        if(state.value.busy && activeTarget?.serverId==id) closeConnection()
         removing = true
         scope.launch {
             var remote = false
@@ -168,12 +207,12 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     catch (e: CancellationException) { if (e !is TimeoutCancellationException) throw e }
                     catch (_: Exception) { /* Local removal still proceeds. */ }
                 }
-                if (state.value.connectedId == id || socket != null) disconnect()
+                if (state.value.connectedId == id || socket != null) closeConnection()
                 store.remove(id)
                 extension?.removed(id)
                 mutable.value = state.value.copy(devices = checkedDevices(), message = if (remote) "双方已解除绑定" else "本机已移除；请同时在电脑端移除此手机")
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { disconnect(); message("无法删除可信记录；会话已关闭，请检查存储") }
+            catch (_: Exception) { closeConnection(); message("无法删除可信记录；会话已关闭，请检查存储") }
             finally { revoked = null; removing = false }
         }
     }
