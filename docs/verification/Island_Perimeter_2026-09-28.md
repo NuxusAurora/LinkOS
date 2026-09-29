@@ -2,7 +2,7 @@
 
 ## 候选与环境
 
-- 独立 worktree：`C:/Users/jacky/.codex/worktrees/island-perimeter-lock/New project 7`；分支 `codex/island-perimeter-lock`，main 基线 `9df91cf2c353eae50afa899302bd413f61ca1a70`。第一阶段通过后提交实现，随后在唯一 [真机清单](Real_Device_Pending.md) 登记实现 SHA 与受影响条目。
+- 独立 worktree：`C:/Users/jacky/.codex/worktrees/island-perimeter-lock/New project 7`；分支 `codex/island-perimeter-lock`，main 基线 `9df91cf2c353eae50afa899302bd413f61ca1a70`。第一阶段通过后实现提交 `1550adeb43edbf495d646a44faeb1728fc1a07b9`，随后在唯一 [真机清单](Real_Device_Pending.md) 登记 RD-006/007/008/009/014/024 的新版本及新增 RD-025/026。
 - Android Emulator 37.1.11，官方 `LinkOS_API36` / `emulator-5580`，Android 16/API36 AOSP x86_64、1080×2400、420dpi；全部 ADB 显式指定该模拟器。Windows 11 本机、JDK21、Gradle8.13、仓库配置 Rust/Node 工具链。构建/cache/产物在本 worktree 隔离，不覆盖 main 产物。
 - 当前 Android/protocol/Rust 源码逐文件 SHA-256 清单 `artifacts/island-perimeter/tested-source-sha256.txt`，清单自身 SHA-256：`ad56217ec4e205f97fe72e6392d75a382717a47989fd05ff860d13cccb5c9059`；#20 结束前再次比对无差异。协议/core 与单实例源码未在后续 UI 修正中变化。
 - APK：`android/app/build/outputs/apk/debug/app-debug.apk`，SHA-256 `f0fb715a01f2104ebe69ae5e2edf028d610c5ed58363ba460c8d8ab8816aa3aa`；测试 APK：`android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`，SHA-256 `a0a8d2b9d87974b9d0085839039fc4d2b62b4670cec99496afe3a46f7f3b529c`。
