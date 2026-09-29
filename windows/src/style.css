@@ -19,6 +19,10 @@
 .trusted-row small { display: block; margin-top: 8px; font-size: 11px; color: var(--muted); }
 .trusted-row button { padding: 8px; font-size: 12px; min-height: 44px; }
 #qr-hint { font-variant-numeric: tabular-nums; }
+.key-pairing { margin: 20px 0; }
+.key-pairing h3 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+#pairing-key { display: flex; flex-wrap: wrap; gap: 8px 14px; font: 600 24px/1.4 Consolas, "Cascadia Mono", monospace; letter-spacing: 2px; user-select: text; }
+#pairing-key span { white-space: nowrap; }
 .pairing-note { margin-top: 24px; }
 @media (max-width: 850px) { .pairing-layout { grid-template-columns: 1fr; } }
 body { margin: 0; font-size: 14px; }

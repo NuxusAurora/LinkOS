@@ -4,6 +4,103 @@ use rustls::pki_types::ServerName;
 use tokio_rustls::TlsConnector;
 use tokio_tungstenite::{client_async, WebSocketStream};
 
+#[tokio::test]
+async fn key_udp_pake_original_tls_single_use_and_regeneration() {
+    use crate::pairing_key as kp;
+    let dir=temp_dir("key-udp");
+    let mut service=SessionService::isolated(dir.clone(),dir.join("Received"));
+    service.start("127.0.0.1".into()).await.unwrap();
+    let display=service.qr("Key PC".into()).unwrap();
+    assert_eq!(display.key.len(),5);
+    let status=service.snapshot();
+    let peer=std::net::SocketAddr::from((Ipv4Addr::LOCALHOST,status.key_discovery_port.unwrap()));
+    let socket=UdpSocket::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();
+    let nonce=protocol::random().unwrap();
+    let probe=serde_json::json!({"v":1,"type":"key_probe","nonce":nonce}).to_string();
+    socket.send_to(probe.as_bytes(),peer).await.unwrap();
+    let mut bytes=[0u8;kp::LIMIT+1];
+    let(len,_)=timeout(Duration::from_secs(2),socket.recv_from(&mut bytes)).await.unwrap().unwrap();
+    assert!(std::str::from_utf8(&bytes[..len]).unwrap().contains("key_available"));
+    let client=kp::Client::new(&display.key,&nonce);
+    let request=client.request();
+    socket.send_to(request.as_bytes(),peer).await.unwrap();
+    let(len,_)=timeout(Duration::from_secs(2),socket.recv_from(&mut bytes)).await.unwrap().unwrap();
+    let challenge=std::str::from_utf8(&bytes[..len]).unwrap().to_string();
+    assert_eq!(service.snapshot().key_attempts_remaining,Some(4));
+    socket.send_to(request.as_bytes(),peer).await.unwrap();
+    let(len,_)=timeout(Duration::from_secs(2),socket.recv_from(&mut bytes)).await.unwrap().unwrap();
+    assert_eq!(std::str::from_utf8(&bytes[..len]).unwrap(),challenge);
+    assert_eq!(service.snapshot().key_attempts_remaining,Some(4));
+    socket.send_to(client.finish(&challenge).as_bytes(),peer).await.unwrap();
+    let(len,_)=timeout(Duration::from_secs(2),socket.recv_from(&mut bytes)).await.unwrap().unwrap();
+    let qr=client.open(&challenge,std::str::from_utf8(&bytes[..len]).unwrap());
+    assert!(service.snapshot().devices.is_empty()); // Lookup never writes trust.
+    let certificate=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap().certificate;
+    let port=qr.endpoint.split(':').nth(2).unwrap().split('/').next().unwrap().parse().unwrap();
+    let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+    let mut ws=connect(port,certificate).await;authenticate(&mut ws,&key,&qr.token).await;
+    assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    assert_eq!(service.snapshot().devices.len(),1);assert!(service.snapshot().qr_expires.is_none());
+    socket.send_to(client.finish(&challenge).as_bytes(),peer).await.unwrap();
+    assert!(timeout(Duration::from_millis(300),socket.recv_from(&mut bytes)).await.is_err());
+    let fresh=service.qr("Key PC".into()).unwrap();
+    let stale=kp::Client::new(&fresh.key,&protocol::random().unwrap());let text=stale.request();
+    let shared=service.shared.as_ref().unwrap().clone();
+    let old=shared.lock().unwrap().key_message(&text,"test").unwrap();
+    service.qr("Key PC".into()).unwrap();
+    assert!(shared.lock().unwrap().key_message(&stale.finish(&old),"test").is_err());
+    service.stop_wifi().await;assert!(service.key_task.is_none());assert!(service.snapshot().qr_expires.is_none());
+    ws.close(None).await.ok();drop(ws);drop(service);drop(shared);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn bluetooth_key_bootstrap_and_quota_share_the_ticket() {
+    use crate::pairing_key as kp;
+    let dir=temp_dir("key-raw");let mut service=SessionService::isolated(dir.clone(),dir.join("Received"));
+    let shared=service.shared_state().unwrap();
+    let mut t=ticket(&"a".repeat(64),"bt://02:12:34:56:78:9A/linkos");t.key=Zeroizing::new("01234".into());
+    shared.lock().unwrap().ticket=Some(t);
+    let(client,server)=tokio::io::duplex(4096);let state=shared.clone();
+    let task=tokio::spawn(async move {assert!(bluetooth_bootstrap(server,&state).await.unwrap().is_none());});
+    let mut client=BufReader::new(client);
+    let c=kp::Client::new("01234",&protocol::random().unwrap());
+    client.write_all(format!("{}\n",c.request()).as_bytes()).await.unwrap();client.flush().await.unwrap();
+    let mut challenge=String::new();client.read_line(&mut challenge).await.unwrap();
+    client.write_all(format!("{}\n",c.finish(&challenge)).as_bytes()).await.unwrap();client.flush().await.unwrap();
+    let mut offer=String::new();client.read_line(&mut offer).await.unwrap();
+    assert_eq!(c.open(&challenge,&offer).endpoint,"bt://02:12:34:56:78:9A/linkos");task.await.unwrap();
+    // Wrong password and source cannot release the pin/token; all transports share five starts.
+    for i in 0..4 {
+        let wrong=kp::Client::new("01235",&protocol::random().unwrap());let request=wrong.request();
+        let response=shared.lock().unwrap().key_message(&request,"udp-peer").unwrap();
+        assert!(shared.lock().unwrap().key_message(&wrong.finish(&response),"other-peer").is_err());
+        assert!(shared.lock().unwrap().key_message(&wrong.finish(&response),"udp-peer").is_err());
+        assert_eq!(shared.lock().unwrap().ticket.as_ref().unwrap().attempts,i+2);
+    }
+    let c=kp::Client::new("01234",&protocol::random().unwrap());
+    assert!(shared.lock().unwrap().key_message(&c.request(),"udp-peer").is_err());
+    assert!(shared.lock().unwrap().trust.list().is_empty());
+    // Expiry and storage fault also reject probes before exposing anything.
+    shared.lock().unwrap().ticket.as_mut().unwrap().deadline=Instant::now()-Duration::from_secs(1);
+    assert!(shared.lock().unwrap().key_message(&c.request(),"udp-peer").is_err());
+    shared.lock().unwrap().fault=Some("disk fault".into());
+    assert!(shared.lock().unwrap().key_message(&c.request(),"udp-peer").is_err());
+    drop(client);drop(service);drop(shared);std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+#[ignore = "Manual five-digit PAKE bridge: run scripts/pairing-key-device-test.ps1"]
+async fn android_key_bridge_host() {
+    let root=bridge_root("pairing-key-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("identity"),root.join("Received"));
+    service.start("127.0.0.1".into()).await.unwrap();let display=service.qr("Key Bridge PC".into()).unwrap();let status=service.snapshot();
+    crate::trust::atomic_write(&root.join("key.json"),&serde_json::to_vec(&serde_json::json!({"key":display.key,"endpoint":status.wifi_endpoint,"discovery_port":status.key_discovery_port,"server_id":status.server_id})).unwrap()).unwrap();
+    println!("ANDROID_KEY_BRIDGE_READY");
+    timeout(Duration::from_secs(180),async {while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await}}).await.ok();
+    service.stop().await;
+}
+
 fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("linkos-{label}-{}-{}", std::process::id(), now()));
     std::fs::create_dir_all(&dir).unwrap(); dir
@@ -14,7 +111,7 @@ fn auth(key: &SigningKey, server_id: &str, challenge: &str, token: &str) -> Auth
     a.signature = protocol::b64(sig.to_der().as_bytes()); a
 }
 fn ticket(id: &str, endpoint: &str) -> Ticket {
-    Ticket { qr: PairingQr { v:1, name:"Test PC".into(), server_id:id.into(), endpoint:endpoint.into(), alternate_endpoint:String::new(), token:protocol::random().unwrap(), expires:now()+120 }, deadline:Instant::now()+Duration::from_secs(120) }
+    Ticket { qr: PairingQr { v:1, name:"Test PC".into(), server_id:id.into(), endpoint:endpoint.into(), alternate_endpoint:String::new(), token:protocol::random().unwrap(), expires:now()+120 }, deadline:Instant::now()+Duration::from_secs(120), key:Zeroizing::new(crate::pairing_key::generate().unwrap()), attempts:0, pending:BTreeMap::new() }
 }
 
 #[test]
@@ -228,7 +325,8 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     let shared=Arc::new(Mutex::new(Shared{slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),received.clone()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
     let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
     let task=tokio::spawn(async move {
-        let tls=acceptor.accept(server).await.unwrap();
+        let stream=bluetooth_bootstrap(server,&shared_server).await.unwrap().unwrap();
+        let tls=acceptor.accept(stream).await.unwrap();
         let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;
         authenticated(ws,server_id,shared_server,watch::channel(0).0,"蓝牙").await
     });

@@ -1877,6 +1877,7 @@ dependencies = [
  "qrcode",
  "rcgen",
  "rfd",
+ "ring",
  "rustls",
  "serde",
  "serde_json",

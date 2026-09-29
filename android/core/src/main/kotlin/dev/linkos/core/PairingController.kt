@@ -20,13 +20,14 @@ interface SessionExtension {
     fun removed(peerId:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
-data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false)
+data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false)
 
-class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
+class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
     val state = mutable.asStateFlow()
     private var generation = 0
     private var job: Job? = null
+    private var lookupJob: Job? = null
     private var connection: SecureConnection? = null
     private var revoked: CompletableDeferred<Unit>? = null
     private var removing = false
@@ -54,7 +55,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     } }
     fun setAutomaticActive(active: Boolean) {
         automaticActive = active
-        if (!active && (connection != null || job?.isActive == true)) closeConnection()
+        if (!active && (connection != null || job?.isActive == true || lookupJob?.isActive == true)) closeConnection()
     }
     fun allowAutomatic() {
         automaticBlocked.clear()
@@ -76,6 +77,34 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (!state.value.loaded || removing) return
         try { val target = PairingProtocol.parseQr(qr, now()); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在电脑重新生成") }
     }
+    fun pairKey(input: String) {
+        if (!state.value.loaded || removing || state.value.busy) return
+        val key = try { PairingKeyProtocol.normalize(input) } catch (_: Exception) { message("请输入电脑显示的 5 位数字密码"); return }
+        val resolver = keyResolver ?: run { message("此版本不支持密钥绑定"); return }
+        val policy = state.value.policy
+        if(!policy.wifi && !policy.bluetooth) { message("请先开启 Wi-Fi 或蓝牙通道"); return }
+        disconnect()
+        val current = generation
+        mutable.value = state.value.copy(busy = true, keySearching = true, message = "正在查找并验证电脑…")
+        lookupJob = scope.launch {
+            try {
+                val target = withTimeout(20_000) { resolver.resolve(key, policy) }
+                ensureActive()
+                PairingProtocol.validateTarget(target, now())
+                if (current != generation) return@launch
+                lookupJob = null
+                allowAutomatic()
+                connect(target)
+            } catch (_: TimeoutCancellationException) {
+                if(current == generation) message("未找到电脑，请检查密钥有效期、同一 Wi-Fi 或系统蓝牙配对")
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) {
+                if(current == generation) message("密钥错误、已过期或电脑不可达；请重新生成并检查 Wi-Fi / 蓝牙")
+            } finally {
+                if(current == generation) { lookupJob = null; mutable.value = state.value.copy(busy = false, keySearching = false) }
+            }
+        }
+    }
     fun resume(device: TrustedComputer, address: String = device.endpoint) {
         if (!state.value.loaded || removing) return
         try {
@@ -92,8 +121,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (previous == policy) return
         val target = activeTarget
         mutable.value = state.value.copy(policy = policy)
+        if(state.value.keySearching) {closeConnection(); message("密钥查找已取消；请重新输入密钥"); return}
         if (state.value.busy && target?.token?.isNotEmpty() == true) {
-            closeConnection(); message("绑定已取消；请重新扫码"); return
+            closeConnection(); message("绑定已取消；请重新扫码或输入密钥"); return
         }
         // Explicit settings changes cancel pending work before selecting a new route.
         if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)
@@ -128,7 +158,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     val challenge = PairingProtocol.fields(socket.receive())
                     require(challenge.keys == setOf("v","type","server_id","challenge") && challenge["v"] == "1" && challenge["type"] == "challenge" && challenge["server_id"] == target.serverId)
                     val nonce = challenge.getValue("challenge"); require(PairingProtocol.decode(nonce).size == 32)
-                    if (route.token.isNotEmpty()) require(route.expires > now()) { "二维码已过期" }
+                    if (route.token.isNotEmpty()) require(route.expires > now()) { "绑定凭据已过期" }
                     val auth = AuthMessage(mode = if (route.token.isEmpty()) "resume" else "pair", public_key = PairingProtocol.b64(key), name = "我的手机", token = route.token)
                     val signature = withContext(cryptoDispatcher) { identity.sign(PairingProtocol.transcript(target.serverId, nonce, auth)) }
                     credentialsSent = true
@@ -189,8 +219,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
     private fun closeConnection() {
         connection?.let { extension?.disconnected(it) }
-        generation++; job?.cancel(); job = null; connection?.close(); connection = null; activeTarget = null
-        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, message = "安全会话已断开；可信记录已保留")
+        generation++; lookupJob?.cancel(); lookupJob = null; job?.cancel(); job = null; connection?.close(); connection = null; activeTarget = null
+        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, keySearching = false, message = "安全会话已断开；可信记录已保留")
     }
     fun remove(id: String) {
         if (!state.value.loaded || removing) return

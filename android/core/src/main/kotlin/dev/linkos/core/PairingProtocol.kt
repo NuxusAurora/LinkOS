@@ -69,6 +69,15 @@ object PairingProtocol {
         require(t.expires > now && t.expires <= now + 120) { "二维码已过期或时间不一致，请在电脑重新生成" }
         return t
     }
+    fun validateTarget(t: PairingTarget, now: Long) {
+        require(validName(t.name) && validId(t.serverId) && decode(t.token).size == 32)
+        validateEndpoint(t.endpoint)
+        if(t.alternateEndpoint.isNotEmpty()) {
+            validateEndpoint(t.alternateEndpoint)
+            require(t.endpoint.startsWith("bt://") != t.alternateEndpoint.startsWith("bt://"))
+        }
+        require(t.expires > now && t.expires <= now + 120) { "绑定凭据已过期" }
+    }
     fun transcript(serverId: String, challenge: String, auth: AuthMessage) =
         "LinkOS/auth/v1\n$serverId\n$challenge\n${auth.mode}\n${auth.public_key}\n${b64(auth.name.toByteArray(Charsets.UTF_8))}\n${auth.token}\n".toByteArray(Charsets.UTF_8)
     fun encode(auth: AuthMessage): String = gson.toJson(auth)

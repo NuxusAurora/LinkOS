@@ -4,6 +4,9 @@ use serde::Serialize;
 use std::{collections::BTreeMap, net::Ipv4Addr, path::PathBuf, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use tokio::{net::{TcpListener, TcpStream}, sync::{watch, Semaphore}, task::{JoinHandle, JoinSet}, time::timeout};
 use tokio_rustls::TlsAcceptor;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::net::UdpSocket;
+use zeroize::Zeroizing;
 use tokio_tungstenite::{accept_hdr_async_with_config, tungstenite::{handshake::server::{Request, Response, ErrorResponse}, protocol::{Message, WebSocketConfig}}};
 
 #[cfg(test)]
@@ -18,7 +21,8 @@ pub fn addresses() -> Vec<String> {
     ips.sort(); ips.dedup(); ips
 }
 struct SessionPeer { id: String, transport: &'static str, ended: watch::Receiver<bool> }
-struct Ticket { qr: PairingQr, deadline: Instant }
+struct PendingKey {peer:String,deadline:Instant,exchange:crate::pairing_key::Exchange}
+struct Ticket { qr: PairingQr, deadline: Instant, key: Zeroizing<String>, attempts:u8, pending:BTreeMap<String,PendingKey> }
 struct Shared {
     trust: TrustStore,
     ticket: Option<Ticket>,
@@ -29,6 +33,32 @@ struct Shared {
     slots: Arc<Semaphore>,
 }
 impl Shared {
+    fn key_message(&mut self, request: &str, peer:&str) -> Result<String, String> {
+        if self.fault.is_some() { return Err("信任存储不可用".into()); }
+        let ticket = self.ticket.as_mut().ok_or("绑定已失效")?;
+        if Instant::now() >= ticket.deadline || now() >= ticket.qr.expires { return Err("绑定已过期".into()); }
+        if let Some(reply)=crate::pairing_key::probe_reply(request) {return Ok(reply);}
+        let(start,nonce)=crate::pairing_key::message_nonce(request)?;
+        ticket.pending.retain(|_,p|Instant::now()<p.deadline);
+        if start {
+            if let Some(p)=ticket.pending.get(&nonce) {
+                if p.peer!=peer || p.exchange.request!=request {return Err("查找随机数重复".into());}
+                return Ok(p.exchange.challenge.clone());
+            }
+            if ticket.attempts>=crate::pairing_key::ATTEMPTS {return Err("密码尝试次数已用完，请重新生成".into());}
+            let exchange=crate::pairing_key::begin(&ticket.key,request)?;
+            ticket.attempts+=1;
+            let response=exchange.challenge.clone();
+            ticket.pending.insert(nonce,PendingKey{peer:peer.into(),deadline:Instant::now()+Duration::from_secs(10),exchange});
+            Ok(response)
+        } else {
+            let p=ticket.pending.get(&nonce).ok_or("查找已结束")?;
+            if p.peer!=peer {return Err("查找来源不匹配".into());}
+            let response=p.exchange.finish(request,&ticket.qr);
+            if response.is_err() {ticket.pending.remove(&nonce);}
+            response
+        }
+    }
     fn authorize(&mut self, auth: &Auth, id: String, at: Instant) -> Result<(), String> {
         if self.fault.is_some() { return Err("信任存储不可用".into()); }
         if auth.mode == "pair" {
@@ -59,9 +89,11 @@ pub struct Snapshot {
     running: bool, server_id: String, endpoint: String, addresses: Vec<String>,
     devices: Vec<DeviceSnapshot>, detail: String, qr_expires: Option<u64>,
     wifi_running: bool, bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
+    key_discovery_port: Option<u16>,
+    key_attempts_remaining: Option<u8>,
 }
 #[derive(Serialize)]
-pub struct QrDisplay { svg: String, expires: u64 }
+pub struct QrDisplay { svg: String, expires: u64, key: String }
 struct ServiceTask { endpoint: String, cancel: watch::Sender<bool>, task: JoinHandle<()> }
 impl ServiceTask {
     fn running(&self) -> bool { !self.task.is_finished() }
@@ -77,6 +109,7 @@ pub struct SessionService {
     identity: String,
     changes: watch::Sender<u64>,
     wifi_task: Option<ServiceTask>,
+    key_task: Option<ServiceTask>,
     bluetooth_task: Option<ServiceTask>,
     bluetooth: Option<crate::rfcomm::Listener>,
     startup_notice: String,
@@ -86,7 +119,7 @@ impl SessionService {
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
         Self { port:53317, loopback_only:false, files:crate::transfer::Hub::new(dir.clone(),received), chat:Arc::new(crate::chat::Hub::default()), dir,
-            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
+            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
         let mut settings = crate::connection_settings::ConnectionSettings::load(&self.dir)?;
@@ -121,7 +154,7 @@ impl SessionService {
         service
     }
     pub fn snapshot(&self) -> Snapshot {
-        let mut devices=vec![]; let mut qr_expires=None;
+        let mut devices=vec![]; let mut qr_expires=None; let mut key_attempts_remaining=None;
         let wifi_running=self.wifi_task.as_ref().is_some_and(ServiceTask::running);
         let bluetooth_running=self.bluetooth_task.as_ref().is_some_and(ServiceTask::running);
         let running=wifi_running || bluetooth_running;
@@ -140,10 +173,12 @@ impl SessionService {
                 DeviceSnapshot {connected:running && transport.is_some(),transport,device}
             }).collect();
             qr_expires=s.ticket.as_ref().filter(|t|Instant::now()<t.deadline && now()<t.qr.expires).map(|t|t.qr.expires);
+            key_attempts_remaining=s.ticket.as_ref().filter(|t|Instant::now()<t.deadline && now()<t.qr.expires).map(|t|crate::pairing_key::ATTEMPTS.saturating_sub(t.attempts));
             if let Some(e)=&s.fault {detail=e.clone();}
         }}
         if !self.startup_notice.is_empty() { detail = self.startup_notice.clone(); }
-        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:addresses(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint}
+        let key_discovery_port=self.key_task.as_ref().filter(|s|s.running()).and_then(|s|s.endpoint.parse().ok());
+        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:addresses(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}
     }
     fn shared_state(&mut self)->Result<Arc<Mutex<Shared>>,String> {
         if let Some(shared)=&self.shared {
@@ -166,11 +201,18 @@ impl SessionService {
         let shared=self.shared_state()?;
         let listener=TcpListener::bind((parsed,self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
         let port=listener.local_addr().map_err(|_|"无法读取监听地址")?.port();
+        // Production queries use a fixed LAN UDP port; test/bridge listeners stay on loopback with dynamic ports.
+        let key_socket=UdpSocket::bind((if parsed.is_loopback() {Ipv4Addr::LOCALHOST} else {Ipv4Addr::UNSPECIFIED},if parsed.is_loopback() {0} else {crate::pairing_key::PORT}))
+            .await.map_err(|_|"无法监听密钥查找端口 53318，请检查占用")?;
+        let key_port=key_socket.local_addr().map_err(|_|"无法读取密钥查找端口")?.port();
+        let(key_cancel,key_receiver)=watch::channel(false);
+        let key_task=tokio::spawn(serve_keys(key_socket,parsed,shared.clone(),key_receiver));
         // Keep the assigned port on service restart so this process's ADB mapping stays valid.
         if self.loopback_only {self.port=port;}
         let(cancel,receiver)=watch::channel(false); self.identity=identity.id.clone();
         let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared,receiver,self.changes.clone()));
         self.wifi_task=Some(ServiceTask {endpoint:format!("wss://{ip}:{port}/linkos"),cancel,task});
+        self.key_task=Some(ServiceTask {endpoint:key_port.to_string(),cancel:key_cancel,task:key_task});
         self.invalidate_qr(); Ok(self.snapshot())
     }
     pub async fn start_bluetooth(&mut self)->Result<Snapshot,String> {
@@ -194,10 +236,12 @@ impl SessionService {
         let text=serde_json::to_string(&qr).map_err(|_|"二维码编码失败")?;
         let svg=qrcode::QrCode::new(text.as_bytes()).map_err(|_|"二维码生成失败")?.render::<qrcode::render::svg::Color>().min_dimensions(320,320).build();
         let expires=qr.expires;
+        let key=Zeroizing::new(crate::pairing_key::generate()?);
+        let display=crate::pairing_key::display(&key);
         let mut shared=self.shared.as_ref().ok_or("服务已停止")?.lock().map_err(|_|"状态不可用")?;
         if shared.fault.is_some() {return Err("信任存储不可用".into());}
-        shared.ticket=Some(Ticket {qr,deadline:Instant::now()+Duration::from_secs(protocol::QR_TTL)});
-        Ok(QrDisplay {svg,expires})
+        shared.ticket=Some(Ticket {qr,deadline:Instant::now()+Duration::from_secs(protocol::QR_TTL),key,attempts:0,pending:BTreeMap::new()});
+        Ok(QrDisplay {svg,expires,key:display})
     }
     pub fn revoke(&mut self,id:String)->Result<Snapshot,String> {
         let result=self.shared.as_ref().ok_or("请先开启服务以读取可信记录")?.lock().map_err(|_|"状态不可用")?.revoke(&id);
@@ -209,6 +253,7 @@ impl SessionService {
         s.trust.auto_receive(&id,enabled)?; s.files.auto_receive(&id,enabled); drop(s); Ok(self.snapshot())
     }
     pub async fn stop_wifi(&mut self)->Snapshot {
+        if let Some(service)=self.key_task.take() {service.stop().await;}
         if let Some(service)=self.wifi_task.take() {service.stop().await; self.invalidate_qr();}
         self.snapshot()
     }
@@ -223,7 +268,47 @@ impl SessionService {
         self.snapshot()
     }
 }
-impl Drop for SessionService {fn drop(&mut self){for service in [&self.wifi_task,&self.bluetooth_task].into_iter().flatten(){let _=service.cancel.send(true);}}}
+impl Drop for SessionService {fn drop(&mut self){for service in [&self.wifi_task,&self.key_task,&self.bluetooth_task].into_iter().flatten(){let _=service.cancel.send(true);}}}
+
+async fn serve_keys(socket:UdpSocket,interface:Ipv4Addr,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>) {
+    let networks=if_addrs::get_if_addrs().unwrap_or_default().into_iter().filter_map(|i|match i.addr {
+        if_addrs::IfAddr::V4(a) if a.ip==interface => Some((u32::from(a.ip),u32::from(a.netmask))), _=>None
+    }).collect::<Vec<_>>();
+    let mut bytes=[0u8;crate::pairing_key::LIMIT+1];
+    loop {tokio::select! {biased;
+        _=cancel.changed()=>break,
+        received=socket.recv_from(&mut bytes)=>{
+            let Ok((len,peer))=received else {break};
+            let std::net::IpAddr::V4(ip)=peer.ip() else {continue};
+            let allowed=if interface.is_loopback() {ip.is_loopback()} else {networks.iter().any(|(address,mask)|u32::from(ip)&mask==address&mask)};
+            if allowed && len<=crate::pairing_key::LIMIT {
+                let offer=std::str::from_utf8(&bytes[..len]).ok().and_then(|text|shared.lock().ok()?.key_message(text,&peer.to_string()).ok());
+                if let Some(offer)=offer {let _=socket.send_to(offer.as_bytes(),peer).await;}
+            }
+            // Bound unauthenticated work and replies, including wrong-key traffic.
+            tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
+        }
+    }}
+}
+
+/// Preserve the buffered TLS ClientHello. Key queries finish on a separate raw connection.
+async fn bluetooth_bootstrap<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(stream:S,shared:&Arc<Mutex<Shared>>) -> Result<Option<BufReader<S>>,String> {
+    let mut stream=BufReader::new(stream);
+    if stream.fill_buf().await.map_err(|_|"蓝牙连接中断")?.first()!=Some(&b'{') {return Ok(Some(stream));}
+    let peer=protocol::random()?;
+    for round in 0..2 {
+        let mut line=Vec::new();
+        (&mut stream).take((crate::pairing_key::LIMIT+1) as u64).read_until(b'\n',&mut line).await.map_err(|_|"蓝牙查找中断")?;
+        if line.len()>crate::pairing_key::LIMIT || !line.ends_with(b"\n") {return Err("蓝牙查找消息过大".into());}
+        let text=std::str::from_utf8(&line).map_err(|_|"查找编码无效")?;
+        let(start,_)=crate::pairing_key::message_nonce(text)?;
+        if start!=(round==0) {return Err("蓝牙查找顺序无效".into());}
+        let offer={let mut s=shared.lock().map_err(|_|"状态不可用")?;s.key_message(text,&peer)?};
+        stream.write_all(format!("{offer}\n").as_bytes()).await.map_err(|_|"蓝牙查找中断")?;
+        stream.flush().await.map_err(|_|"蓝牙查找中断")?;
+    }
+    Ok(None)
+}
 
 async fn serve(listener: TcpListener, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, mut cancel: watch::Receiver<bool>, changes: watch::Sender<u64>) {
     let slots = match shared.lock() { Ok(s) => s.slots.clone(), Err(_) => return }; let mut tasks = JoinSet::new();
@@ -271,6 +356,7 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Netwo
             let tls=tls.clone();let server=server_id.clone();let shared=shared.clone();let changes=changes.clone();
             tasks.spawn(async move{let _slot=slot;let run=async{
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
+                let Some(stream)=timeout(Duration::from_secs(15),bluetooth_bootstrap(stream,&shared)).await.map_err(|_|"蓝牙查找超时")?? else {return Ok(());};
                 let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
                 let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
                 let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;

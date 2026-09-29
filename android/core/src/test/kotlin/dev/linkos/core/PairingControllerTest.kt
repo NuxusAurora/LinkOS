@@ -37,6 +37,43 @@ class PairingControllerTest {
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
     }
+    @Test fun keyPairingUsesOriginalReadyAndPersistenceBoundary() = runTest {
+        for(failSave in listOf(false,true)) {
+            val store=Store().apply { fail=failSave }; val socket=Socket(); var lookups=0
+            val controller=PairingController(store,identity,object:PairingTransport {
+                override suspend fun open(target:PairingTarget):SecureConnection {return socket}
+            },backgroundScope,StandardTestDispatcher(testScheduler),keyResolver=PairingKeyResolver { key, _ ->
+                assertEquals("01234",key); lookups++; PairingProtocol.parseQr(qr(),100)
+            }) {100}
+            runCurrent(); controller.pairKey("01234"); socket.challenge(); runCurrent()
+            assertEquals(1,lookups); assertTrue(store.data.isEmpty()); assertNull(controller.state.value.connectedId)
+            assertTrue(socket.sent.single().contains("\"mode\":\"pair\""))
+            socket.ready(); runCurrent()
+            assertEquals(if(failSave) null else serverId,controller.state.value.connectedId)
+            if(failSave) assertTrue(socket.closed) else assertEquals(1,store.data.size)
+            controller.disconnect(); runCurrent()
+        }
+    }
+    @Test fun keyLookupRejectsFormatExpiryAndCancelsOnPolicyOrLifecycleChange() = runTest {
+        for(cancel in listOf("disconnect","policy","lifecycle","expired")) {
+            var opened=0; var lookups=0; var at=100L
+            val controller=PairingController(Store(),identity,object:PairingTransport {
+                override suspend fun open(target:PairingTarget):SecureConnection {opened++;return Socket()}
+            },backgroundScope,StandardTestDispatcher(testScheduler),keyResolver=PairingKeyResolver { _, _ ->
+                lookups++; delay(1000); PairingProtocol.parseQr(qr(),100)
+            }) {at}
+            runCurrent(); controller.pairKey("1234"); runCurrent(); assertEquals(0,lookups)
+            controller.pairKey("01234"); runCurrent(); assertTrue(controller.state.value.keySearching)
+            when(cancel) {
+                "disconnect" -> controller.disconnect()
+                "policy" -> controller.setPolicy(TransportPolicy(false,true))
+                "lifecycle" -> controller.setAutomaticActive(false)
+                else -> at=220
+            }
+            advanceTimeBy(1001); runCurrent()
+            assertEquals(0,opened); assertFalse(controller.state.value.busy); assertFalse(controller.state.value.keySearching)
+        }
+    }
     @Test fun automaticConnectRetriesReachabilityAndStopsWhenLifecycleEnds() = runTest {
         val socket=Socket(); var attempts=0
         val controller=PairingController(trustedStore(),identity,object:PairingTransport {

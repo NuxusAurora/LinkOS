@@ -23,7 +23,8 @@ class LinkRuntime(val app:Application) {
     val chat=ChatController()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
         extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
-        initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)))
+        initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
+        keyResolver=PairingKeyClient(app))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()

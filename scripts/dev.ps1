@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('windows-check','windows-compile','windows-dev','windows-build','android-check','android-build','android-test-build','device-host','transfer-host')]
+    [ValidateSet('windows-check','windows-compile','windows-dev','windows-build','android-check','android-build','android-test-build','device-host','transfer-host','key-host')]
     [string]$Task = 'windows-check'
 )
 $ErrorActionPreference = 'Stop'
@@ -26,6 +26,7 @@ try {
         'windows-compile' { Push-Location windows; try { & npm.cmd run build; Check-Exit; & cargo check --tests --manifest-path src-tauri/Cargo.toml; Check-Exit } finally { Pop-Location } }
         'windows-build' { Push-Location windows; try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location } }
         'device-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_bridge_host -- --ignored --nocapture; Check-Exit }
+        'key-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_key_bridge_host -- --ignored --nocapture; Check-Exit }
         'transfer-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_transfer_host -- --ignored --nocapture; Check-Exit }
         { $_ -in @('android-check','android-build','android-test-build') } {
             if (-not $env:ANDROID_HOME) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }

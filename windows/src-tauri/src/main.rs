@@ -3,6 +3,7 @@
 mod protocol;
 mod connection_settings;
 mod session_protocol;
+mod pairing_key;
 mod identity;
 mod trust;
 mod session;

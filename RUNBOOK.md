@@ -1,5 +1,24 @@
 # LinkOS 运行与验证
 
+## 五位数字密码绑定
+
+电脑“连接”→“添加手机”同时显示二维码和 **5 位数字密码**（含前导 0）；手机“连接”→“密钥绑定”输入后点“绑定”。密码 120 秒有效，扫码/密码共用一次性票据；重新生成使旧票据失效。每组密码最多 5 次查询（正确查询也计数），用完可重新生成，二维码仍可使用。
+
+Wi-Fi：两端在同一局域网、开启 Wi-Fi 通道，电脑所选地址需可达。查找使用 UDP 53318，防火墙需允许当前专用网络入站；访客网/客户端隔离/广播屏蔽可能阻止发现。蓝牙：开启两端蓝牙通道、授权手机蓝牙连接，先在系统中配对；密码通过现有 LinkOS RFCOMM 服务查询。原安全认证成功后才成为可信设备。
+
+入口：Rust pairing_key.rs/session.rs；Android core PairingKeyProtocol.kt/PairingController.kt、app pairing/PairingKeyClient.kt/ui/PairingScreen.kt；Windows src/pairing.ts/style.css；契约 protocol/pairing-v1.json。约束见 [密码绑定指导](.agents/skills/linkos-feature-maintenance/references/pairing-key.md)。
+
+按共享 FIFO 取得第一阶段资格后：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pairing-key-device-test.ps1 -Serial emulator-5580 -SkipBuild
+```
+
+向量生成：rtk proxy node scripts/generate-key-vector.mjs（仅维护时有意执行；保留旧 auth/QR 向量）。AVD key-host 用临时状态/动态 TCP/UDP；脚本安装当前 worktree APK，仅清理自身端口/private 文件，证据在 artifacts/pairing-key-device/emulator-5580。本轮结果见 [专项证据](docs/verification/Pairing_Key_2026-09-29.md)，真实广播/RFCOMM、系统键盘与 DPI 按唯一真机清单集中验收。
+
 ## 当前 · 自动连接与精简界面
 
 两端启动后自动使用已开启通道连接已绑定设备；Android临时离线后每轮结束等待5秒重试，手机留后台需灵动岛前台服务实际运行。首次绑定：电脑连接页“添加手机”→手机“扫码绑定”。蓝牙仍需系统配对和已保存地址。附近列表/重扫/广播已删除，以下旧Sprint 1发现操作仅为历史证据，不适用于当前版本。

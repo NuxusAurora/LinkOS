@@ -251,5 +251,63 @@
       "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\",\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\"}",
       "valid": false
     }
-  ]
+  ],
+  "key_pairing": {
+    "version": 1,
+    "password": "five uniformly random ASCII digits 00000-99999, leading zeros preserved; trim outer ASCII spaces only",
+    "lifetime": "same 120 second single-use QR ticket, wall clock and monotonic TTL, no persistence",
+    "attempt_limit": "five new valid SPAKE2 starts per ticket across Wi-Fi and Bluetooth; retries with same nonce/message/source reuse exchange, never reset quota; QR remains usable when code lookup quota is exhausted",
+    "wifi": "UDP 53318 IPv4 selected interface subnet, max 10 messages/second. Broadcast only key_probe; key_available reveals no identity/token. SPAKE2 is unicast, fresh x per candidate. Loopback tests use dynamic ports",
+    "bluetooth": "existing RFCOMM UUID, system paired devices. Two strict bounded JSON lines before TLS; normal TLS ClientHello preserved. Bluetooth and UDP share ticket/quota",
+    "bounds": "strict fields/types/canonical Base64; no unknown or duplicate fields. 1024 bytes per message (including LF on RFCOMM). Max five pending exchanges, ten second deadline bound to sender; twenty second total phone lookup",
+    "suite": "RFC9382 SPAKE2-P256-SHA256-HKDF-HMAC, RFC M/N, uncompressed SEC1 points, on-curve and non-identity validation, cofactor=1; fresh nonzero x/y",
+    "w": "PBKDF2-HMAC-SHA256(password, UTF8(LinkOS/key/spake2/v1), iterations=10000, length=40 bytes), big-endian integer mod P256 order",
+    "identities": "A=UTF8(LinkOS/key/phone/v1\\n{client nonce}), B=UTF8(LinkOS/key/computer/v1)",
+    "transcript": "RFC9382 TT=LE64(len(A))||A||LE64(len(B))||B||LE64(len(pA))||pA||LE64(len(pB))||pB||LE64(len(K))||K||LE64(32)||w(big endian 32 bytes)",
+    "key_schedule": "Ke||Ka=SHA256(TT); HKDF-SHA256(Ka,nil,ConfirmationKeys,32) split KcA/KcB; confirmation HMAC-SHA256(KcA/B,TT)",
+    "messages": [
+      "key_probe / key_available: v=1,type,nonce=32 random bytes Base64",
+      "key_start: v=1,type,nonce,element=pA Base64",
+      "key_challenge: v=1,type,nonce,element=pB Base64,proof=cB Base64",
+      "key_finish: v=1,type,nonce,proof=cA Base64; rejected before QR disclosure on mismatch",
+      "key_offer: v=1,type,nonce,iv=12 random bytes Base64,sealed=AES-128-GCM(Ke, original QR JSON)||16 byte tag; AAD=UTF8(LinkOS/key/offer/v1\\n{nonce}\\n)"
+    ],
+    "trust": "only after both confirmations and encrypted offer, run original SPKI-pinned TLS1.3/AES256 plus phone signature. Discovery never writes trust or consumes auth token; no TLS fallback",
+    "invalidate": [
+      "regenerate",
+      "pair auth consumption",
+      "revoke",
+      "stop",
+      "listener topology change",
+      "expiry"
+    ]
+  },
+  "key_vector": {
+    "key": "01234",
+    "nonce": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+    "x": "43dd0fd7215bdcb482879fca3220c6a968e66d70b1356cac18bb26c84a78d729",
+    "y": "dcb60106f276b02606d8ef0a328c02e4b629f84f89786af5befb0bc75b6e66be",
+    "start": "{\"v\":1,\"type\":\"key_start\",\"nonce\":\"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\",\"element\":\"BGCsb+QdKtYngxuTOO253nkJOpRNTXhcLcMGyTssB89BEZJwXvIzxl3VFDn91/ISdMhRmXQekj+h6VMVVsnFJ90=\"}",
+    "challenge": "{\"v\":1,\"type\":\"key_challenge\",\"nonce\":\"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\",\"element\":\"BFTerviQShnl0neMiqXfGl3+5o+97ZUW37kJgm9n67pN8/VCcw0G+xKYYWLguY2Z5TasdEo5UttC04e6lvGl9F4=\",\"proof\":\"KCFD9CVrVHoxu6MWfzLMR04SF2hRGIEgtCXMB1AtoRE=\"}",
+    "finish": "{\"v\":1,\"type\":\"key_finish\",\"nonce\":\"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\",\"proof\":\"Qfw8lM89nZjkORl2xOtw3cbXhvNPS0d/VMgBykAoPUI=\"}",
+    "qr": {
+      "v": 1,
+      "name": "Key PC",
+      "server_id": "abababababababababababababababababababababababababababababababab",
+      "endpoint": "wss://192.168.1.2:53317/linkos",
+      "alternate_endpoint": "bt://02:12:34:56:78:9A/linkos",
+      "token": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+      "expires": 220
+    },
+    "offer": "{\"v\":1,\"type\":\"key_offer\",\"nonce\":\"AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\",\"iv\":\"BwcHBwcHBwcHBwcH\",\"sealed\":\"BhbAcdn/PtzwKJ+hQaPFJ177vcEzow6jo2eoSebK+OW1Z8EN3TiwX1OJB0AxoBK9M7umGplXUcZcjW27JDCXkoQlX6/P2N0ZmLGf5KnmrPO6SluXhEkP2ew+4p7yevp0Lt9vmUgCQJSRp+nQXc8rVC+giGLp3tIPoMYRzqu9FXqcA0S7N/3I/EgRPyTYyg+5w/PVc0iwGycfYdxn0+/xGG6R/SAIgwoyh/NDAxE7yjEUl70SQhfaVe1V5k7/km3rUbyELHsiovP2G5T5+HOKLHKQHAEvmpNNWCNXjPzDjEA6h5QIruiDngbJ6LwbGbJQvGRbuueaQz2HfZfiXxpNxekvNo778YVNh640iXUO+4qu+i09kRbdh1DTQxo=\"}"
+  },
+  "spake2_rfc_vector": {
+    "source": "https://www.rfc-editor.org/rfc/rfc9382.html#appendix-B",
+    "w": "2ee57912099d31560b3a44b1184b9b4866e904c49d12ac5042c97dca461b1a5f",
+    "x": "43dd0fd7215bdcb482879fca3220c6a968e66d70b1356cac18bb26c84a78d729",
+    "y": "dcb60106f276b02606d8ef0a328c02e4b629f84f89786af5befb0bc75b6e66be",
+    "ke": "0e0672dc86f8e45565d338b0540abe69",
+    "ca": "58ad4aa88e0b60d5061eb6b5dd93e80d9c4f00d127c65b3b35b1b5281fee38f0",
+    "cb": "d3e2e547f1ae04f2dbdbf0fc4b79f8ecff2dff314b5d32fe9fcef2fb26dc459b"
+  }
 }

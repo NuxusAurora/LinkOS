@@ -3,6 +3,10 @@ package dev.linkos.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -18,8 +22,43 @@ import dev.linkos.core.*
 fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit,
     onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit,
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
-    onSettings: () -> Unit, hasPermissions: Boolean) {
+    onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit) {
     var settings by rememberSaveable { mutableStateOf(false) }
+    // Credentials stay out of saved state, preferences and trusted records.
+    var keyDialog by remember { mutableStateOf(false) }
+    var keyGeneration by remember { mutableIntStateOf(0) }
+    // Reopening also replaces the draft: late IME/accessibility edits belong to the closed instance.
+    var key by remember(keyGeneration) { mutableStateOf("") }
+    var submitted by remember(keyGeneration) { mutableStateOf(false) }
+    fun dismissKey() {
+        if(submitted && state.busy) onDisconnect()
+        keyDialog = false; key = ""; submitted = false
+    }
+    LaunchedEffect(state.connectedId) {
+        if(submitted && state.connectedId != null) { keyDialog = false; key = ""; submitted = false }
+    }
+    if(keyDialog) AlertDialog(
+        onDismissRequest = ::dismissKey,
+        title = { Text("密钥绑定") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("输入电脑“添加手机”显示的密钥。两端需在同一 Wi-Fi；使用蓝牙需先在系统中配对。")
+                OutlinedTextField(key, { if(it.length <= 5 && it.all { c -> c in '0'..'9' }) key = it }, label = { Text("5 位数字密码") },
+                    supportingText = { Text("120 秒内有效，包含开头的 0") },
+                    singleLine = true, enabled = !state.busy,
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.NumberPassword),
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "电脑绑定密钥" })
+                if(submitted) Text(state.message, style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { submitted = true; onKey(key) },
+                enabled = !state.busy && runCatching { PairingKeyProtocol.normalize(key) }.isSuccess && state.loaded && (state.policy.wifi || state.policy.bluetooth)) {
+                Text(if(state.busy) "正在绑定…" else "绑定")
+            }
+        },
+        dismissButton = { TextButton(onClick = ::dismissKey) { Text(if(submitted && state.busy) "取消绑定" else "取消") } }
+    )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -31,7 +70,8 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             if(state.devices.isNotEmpty() || !state.loaded || state.message != "等待设备连接")
                 Text(state.message, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onScan, enabled = state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
+                Button(onClick = onScan, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
+                OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("密钥绑定") }
                 if(state.devices.isNotEmpty()) TextButton(onClick = if(state.automaticPaused) onAutomatic else onDisconnect) {
                     Text(if(state.automaticPaused) "恢复自动连接" else "暂停连接")
                 }
