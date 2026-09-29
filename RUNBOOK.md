@@ -1,5 +1,24 @@
 # LinkOS 运行与验证
 
+## 集中实机 ADB：本轮入口与限制（2026-09-29）
+
+最新 #83 已连接 HUAWEI PLA-AL10 / Android 12 / API 31；27 项 Android 仪器为 25 通过、2 失败，范围与原因见 [实机记录](docs/verification/Real_Device_ADB_2026-09-29.md)，状态只维护在 [唯一清单](docs/verification/Real_Device_Pending.md)。此前 #80/#81 连接超时是历史记录；当前地址仍为 `10.234.96.191:5555`，后续每批重新确认地址和物理型号。ADB 连接本身不是功能通过证据。
+
+按 FIFO 从 `C:/Users/jacky/.codex/worktrees/pairing-key/New project 7` 申请第二阶段票；取得 active/ready 后，显式 `adb -s <物理serial>` 安装 #77 集成 APK。系统栈入口为 TrustMigrationDeviceTest、TransportFailureDeviceTest、PinnedTrustDeviceTest；手机界面入口为 ModuleNavigationDeviceTest、InAppIslandDeviceTest、IslandGeometryDeviceTest、IslandBorderDeviceTest。ClipboardDeviceTest 的 `settingsAreAccessibleAndRemainOffByDefault` 只检查设置可达，未运行会覆盖剪贴板的适配器测试，不能当成真实共享/短信验收。
+
+已有物理设备的桥接命令从上述产物工作区运行，先确认没有旧宿主/端口占用，并沿用已验证的独立 Rust 缓存，避免误触发另一 target 的重编译：
+
+```powershell
+$env:CARGO_TARGET_DIR = 'D:/LinkOS-Builds/pairing-key/cargo-target'
+$env:CARGO_BUILD_JOBS = '1'
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 10.234.96.191:5555 -SkipBuild
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 10.234.96.191:5555 -SkipBuild
+```
+
+SkipBuild 只跳过 Android 构建，Rust 宿主仍经 cargo test 启动。本轮 Sprint 2 真实 Keystore/Room/固定 TLS/错误 pin/恢复/撤销通过；Sprint 3 等待 240 秒超时。两脚本使用动态 localhost + ADB reverse，无线 ADB 不改变这条转发路径的性质；不证明无 reverse 的 LAN、蓝牙或相机扫码。分别输出至该工作区 artifacts/sprint2-device、sprint3-device/10.234.96.191_5555；本轮脱敏摘要及人工复核保存在 main 的 ignored artifacts/real-device-2026-09-29/run-83。
+
+密码桥接脚本 pairing-key-device-test.ps1 目前仅接受 emulator-5580/5582，测试源码查找地址固定为 10.0.2.2；共享剪贴板脚本也固定 AVD 并使用模拟器 SMS。不要绕过这些约束把脚本结果算作实体广播、RFCOMM或运营商 SMS 通过。实机本轮仅确认输入前导 0、稳定坐标取消/重开为空；原自动取消失败仍待定位。用户人工确认电脑标题拖动可用，更多 DPI/屏幕和在线组合继续按清单执行。
+
 ## 五位数字密码绑定
 
 最终集成实现 `4e4c11e` 包含main共享剪贴板，第一阶段#77通过；集中真机使用 `C:/Users/jacky/.codex/worktrees/pairing-key/New project 7/android/app/build/outputs/apk/debug/app-debug.apk` 和 `D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe`，摘要及限制见专项证据。Git合入仅更新源码，main忽略目录中的历史产物需要重新构建后使用；RD-033/034/035使用当前集成版本验收。
