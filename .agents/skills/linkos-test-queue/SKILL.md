@@ -1,6 +1,6 @@
 ---
 name: linkos-test-queue
-description: LinkOS 新设计的 worktree 隔离开发、测试取号与 main 合入指导。执行自动测试、真机测试、双端联调或队列自身回归前申请 FIFO 资格；排队冻结代码，验证最新主线候选后安全快进合入。
+description: LinkOS 新设计的 worktree 隔离开发、两阶段测试取号与 main 合入指导。先在虚拟机及自动回归通过后提交并登记真机待测清单，再由用户集中真机验收；两阶段共用 FIFO，排队冻结代码。
 ---
 
 # LinkOS 测试申请与排队
@@ -9,24 +9,24 @@ description: LinkOS 新设计的 worktree 隔离开发、测试取号与 main �
 
 ## 设计隔离与主线合入
 
-新设计进入已授权实施时，先按 [worktree 与 main 合入指导](references/worktree-integration.md) 建立独立设计分支和 worktree，所有增改及测试均从该工作区进行。它与其他 worktree 共用本技能队列，不能为隔离工作区另建票库或跳过取号。测试通过只是合入的一个条件；还须同步最新 main、验证最终候选，再在 main checkout 用 `--ff-only` 合入。main 改变、冲突、无手机、历史开发及纯文档例外均按该指导处理。
+新设计进入已授权实施时，先按 [worktree 与 main 合入指导](references/worktree-integration.md) 建立独立设计分支和 worktree，所有增改及测试均从该工作区进行。它与其他 worktree 共用本技能队列，不能另建票库或跳过取号。第一阶段在虚拟机/模拟器及相关自动回归通过后立即提交实现，再登记 [真机待测清单](../../../docs/verification/Real_Device_Pending.md) 并提交文档；候选包含最新 main 且第一阶段通过即可 `--ff-only` 合入，第二阶段由用户后续统一真机验收。main 变化先在设计分支同步、第一阶段复验并更新待测版本，不以未测真机阻塞已满足条件的合入。
 
 ## 触发与边界
 
-- 需要实际执行自动测试、设备测试、手动功能/视觉验收、双端联调或队列工具自身回归时，先按本技能提交申请；`windows-check` / `android-check` 和设备脚本均包含测试。
-- 保留 `AGENTS.md` 的手机条件：无已连接、可用于本轮验收的手机且用户未单独要求该项测试时，记录“待用户后续联测”，暂不申请或占队。只读检查、文档静态核对、纯编译不自动入队；若会覆盖别人正在验收的共享 APK/EXE、操作测试端口或设备，也先申请。
+- 需要实际执行任一阶段的自动测试、虚拟机/模拟器或真机测试、手动功能/视觉验收、双端联调或队列工具自身回归时，先按本技能提交申请；`windows-check` / `android-check` 和设备脚本均包含测试。scope/command 明确阶段与实际目标，不能将模拟器票的 passed 当成真机验收。
+- 无真手机不阻塞第一阶段；真机验收仅在用户后续集中测试或明确单项要求、目标真机可用时执行。虚拟机安装中/不可用时不占票，记录“第一阶段待虚拟机”，不反复轮询或启动设备测试；测试可用状态按真实检查记录。只读检查、文档静态核对、纯编译不自动入队；若覆盖他人共享 APK/EXE、操作端口或设备也先申请。
 - “申请”是登记队列，不是再次向用户征求许可。现有授权内的测试，轮到后直接执行。
 - 本技能是协作约定，不是代码写入拦截器。未登记的外部测试不会被脚本自动识别；不能用空队列证明机器没有测试。
 
 ## 提交申请
 
-1. 在设计 worktree 完成实现及与当前 main 的必要同步，提交可测试候选；保存分支/worktree 路径、main 基线 SHA、候选 HEAD/相关源码状态、测试命令/范围及产物位置。脚本只记录 HEAD，不自动验证代码干净或产物来源；验收者另记录摘要。一次申请只覆盖本轮必要测试。选择稳定且唯一的 `owner`（聊天 ID，或生成一次 UUID）；后续调用沿用它。既有未提交开发的验收须额外保存源码摘要，不据此直接合入 main。
+1. 在设计 worktree 完成实现及与当前 main 的必要同步，保存稳定候选；第一阶段测试前不要求提交本轮实现。记录基线 HEAD、未提交/暂存差异、相关源码摘要、工作区/分支、main SHA、测试阶段、命令/范围、产物位置/摘要与环境。脚本只记录 HEAD，不能代表未提交被测源码，验收者另保存证据；合并待提交的工作树也遵循此规则。第一阶段通过并清理释放后才提交被测实现/合并结果，再登记真机清单。一次申请只覆盖本轮必要测试。选择稳定且唯一的 owner（聊天 ID 或一次生成的 UUID），后续沿用。
 2. 读取队列 `status`，并核对现有测试日志/进程和其他聊天的占用信息。若有未登记的已运行测试，先为该次测试登记 `owner=existing-<唯一标识>` 的占用申请，记录实际进程/测试入口；不要启动第二个测试或停止原测试。原测试结束且资源清理后，关闭该占用。无法确认原测试是否结束时继续等待。
 3. 使用项目内工具提交申请，填写真实命令描述（不写凭据、二维码或个人数据）：
 
 ```powershell
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "本轮测试范围" --command "scripts/dev.ps1 windows-check"
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "第一阶段：本轮虚拟机与自动回归" --command "scripts/dev.ps1 windows-check；android-check；实际虚拟机测试入口和目标"
 ```
 
 命令从被测 worktree 根目录执行；从其他目录调用时，使用脚本的实际路径，并在 action 前加 `--project "被测 worktree 的绝对路径"`，不能误登记为 main 工作区。
@@ -52,7 +52,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 
 ## 执行、释放与中断恢复
 
-1. 取得资格后核对设计 worktree 的实际源码/产物及手机状态。其他 worktree 的 main 前进不改变当前被测候选，不因此中断已有测试；清理释放后再按合入指导同步与复验。若本 worktree 源码被其他任务改变，记录实际版本/摘要及证据范围，不得用旧产物结果声称当前改动通过或允许合入。如需修复/合并，先清理并关闭申请，再开发、重新排队。
+1. 取得资格后核对设计 worktree 的实际源码/产物及本阶段目标状态；虚拟机/真机均明确设备标识，不用自动选“唯一设备”混淆阶段。其他 worktree 的 main 前进不改变当前被测候选，不因此中断已有测试；清理释放后再按合入指导同步与第一阶段复验。若本 worktree 被改，记录实际摘要及证据范围，不用旧产物结果声称当前改动通过。如需修复/合并，先清理关闭票，再开发、重新排队。
 2. 执行原测试，保留原命令、参数、环境与退出判定。测试期间保持被测代码稳定；排队工具只分配资格，不执行测试，也不管理设备。
 3. 全部测试及后台主机结束、测试端口/reverse/临时资源清理后，登记真实结果并释放；失败也要释放，不能占着资格修代码：
 
@@ -60,7 +60,7 @@ rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel -
 rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 2 --owner "chat-id" --result passed --note "实际结果及证据路径；测试进程和资源已清理" --confirm-stopped
 ```
 
-`result` 可用 `passed`、`failed`、`interrupted`、`not-run`。`passed` 只表示该票实际执行的测试通过，不证明合入条件全部满足，也不自动合并；必需验收仍未执行时保留待测状态。`--confirm-stopped` 是执行者基于进程/清理证据的声明，不是要求用户再次批准；不能提前声明。测试尚未执行但已取得资格，使用 `not-run`。
+`result` 可用 `passed`、`failed`、`interrupted`、`not-run`。`passed` 只证明该票的阶段、版本及范围，不自动合并或代表另一阶段；第一阶段通过后提交并登记真机清单，第二阶段条目保持待测，直至真实验收。`--confirm-stopped` 是执行者根据进程/清理证据声明，不要求用户再次批准；不能提前声明。取得资格但尚未执行时使用 `not-run`。
 
 脚本调用进程退出不会自动释放，因为测试可能跨多次工具调用。中断/聊天关闭留下的等待票或活动票不按时间失效；不要删除数据库或覆盖别人申请。恢复时核对票号、owner、原测试进程及子进程、端口/设备状态：确认已停止后，等待票用 `cancel`，活动票用 `finish --result interrupted --note "原占用、确认已停止的证据" --confirm-stopped`。确实仍在运行时保留占用。
 
