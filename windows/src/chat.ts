@@ -6,10 +6,10 @@ type Task={id:string;device_id:string;name:string;phase:string;bytes:number;size
 const active=(t:Task)=>["preparing","waiting","offered","transferring","verifying"].includes(t.phase);
 export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false,onMessages?:(messages:Message[])=>void,onConnection?:()=>void){
   host.classList.add("chat-window");
-  host.innerHTML=`<header class="chat-header"><div><h2>设备聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
+  host.innerHTML=`<header class="chat-header"><div><h2>聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
     <div class="chat-messages" role="log" aria-label="聊天记录"></div><div class="chat-file-status" aria-live="polite"></div>
-    <div class="attachment-panel" hidden><div class="attachment-title"><strong>最近改动</strong><button class="attachment-close secondary" aria-label="关闭文件面板">×</button></div><small class="recent-scope"></small><div class="recent-files"></div><button type="button" class="system-picker secondary">从文件管理器选择</button></div>
-    <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片或文件">＋</button><textarea class="chat-draft" rows="2" aria-label="消息或验证码" placeholder="消息或验证码"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
+    <div class="attachment-panel" hidden><div class="attachment-title"><strong>最近文件</strong><button class="attachment-close secondary" aria-label="关闭文件面板">×</button></div><small class="recent-scope"></small><div class="recent-files"></div><button type="button" class="system-picker secondary">选择文件</button></div>
+    <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片或文件">＋</button><textarea class="chat-draft" rows="2" aria-label="消息或验证码" placeholder="输入消息"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
   const el=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
   if(!compact){
     el(".chat-header h2").textContent="聊天";
@@ -29,7 +29,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   if(!compact)el(".show-ball").onclick=()=>void action("show_chat_ball");
   function renderMessages(){const shown=messages.filter(m=>m.peer_id===selected);const key=JSON.stringify(shown);if(key===messageKey)return;messageKey=key;
     const log=el(".chat-messages");const nearBottom=log.scrollTop+log.clientHeight>=log.scrollHeight-80;log.replaceChildren();
-    if(!shown.length){const empty=document.createElement("p");empty.className="chat-empty";empty.textContent="把消息、验证码或文件发到另一台设备。";log.append(empty)}
+    if(!shown.length){const empty=document.createElement("p");empty.className="chat-empty";empty.textContent="暂无消息";log.append(empty)}
     for(const message of shown){const row=document.createElement("article");row.className=`chat-message ${message.outgoing?"outgoing":"incoming"}`;const content=document.createElement("p");content.textContent=message.text;const meta=document.createElement("div");const status=document.createElement("small");status.textContent=message.outgoing?({sending:"发送中",delivered:"已送达",failed:"未送达"}[message.status]??message.status):"收到";const copy=document.createElement("button");copy.className="secondary chat-copy";copy.textContent="复制";copy.onclick=()=>void action("copy_chat_text",{text:message.text});meta.append(status,copy);row.append(content,meta);log.append(row)}
     if(nearBottom)log.scrollTop=log.scrollHeight;
   }
@@ -39,7 +39,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     if(!devices.some(d=>d.device_id===selected))selected=devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"";
     const key=JSON.stringify(devices)+selected;if(key!==deviceKey){deviceKey=key;const select=el<HTMLSelectElement>(".chat-peer");select.replaceChildren();for(const d of devices){const o=document.createElement("option");o.value=d.device_id;o.textContent=d.device_name+(d.connected?" · 已连接":" · 离线");select.append(o)}select.value=selected;}
     const peer=devices.find(d=>d.device_id===selected && d.connected);
-    el(".chat-connection").textContent=peer?`安全连接 · ${peer.transport ?? "读取通道中"}`:"等待手机连接";
+    el(".chat-connection").textContent=peer?`已连接 · ${peer.transport ?? "读取通道中"}`:"等待手机连接";
     renderMessages();onMessages?.(messages);controls();
     const box=el(".chat-file-status");box.replaceChildren();const task=tasks.filter(t=>t.device_id===selected&&t.id).sort((a,b)=>a.updated_at-b.updated_at).at(-1);if(task){const title=document.createElement("span");title.textContent=`${task.name} · ${active(task)?Math.floor(task.bytes/Math.max(task.size,1)*100)+"%":({completed:"已完成",failed:"未完成",cancelled:"已取消",rejected:"未接收"}[task.phase]??task.phase)}`;box.append(title);if(active(task)){const cancel=document.createElement("button");cancel.className="secondary";cancel.textContent="取消";cancel.onclick=()=>void action("transfer_action",{device:selected,id:task.id,action:"cancel"});box.append(cancel)}}
   }catch(e){el(".chat-connection").textContent="连接状态不可用";devices=[];controls()}}

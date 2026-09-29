@@ -43,8 +43,10 @@
     transition: none !important;
   }
 }
-#conversation .chat-window {max-width:none;height:clamp(360px,calc(100dvh - 244px),700px);min-height:360px}
-#conversation {padding-top:18px}
+#conversation .chat-window {max-width:none;height:clamp(360px,calc(100dvh - 160px),700px);min-height:360px}
+.app-nav {display:grid;gap:6px;margin-top:32px}
+#conversation {padding-top:0}
+#connection > h1 {font-size:22px;letter-spacing:0;margin:14px 0 24px}
 #connection .pairing {border-top:0;margin:0 0 24px;padding-top:8px}
 .t-acc {border-top:1px solid var(--line);margin:12px 0 24px}
 .t-acc-head.secondary {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:12px 0;border:0;border-radius:0;text-align:left;background:transparent}
@@ -59,8 +61,7 @@
 @media(max-width:600px) {
   #app {display:block}
   .sidebar {display:block;width:100%;padding:12px 20px;border-right:0;border-bottom:1px solid var(--line)}
-  .sidebar-label,.sidebar-bottom {display:none}
   .app-nav {display:flex;margin-top:12px}
   .app-nav button {flex:1;text-align:center}
-  #conversation .chat-window {height:clamp(320px,calc(100dvh - 290px),640px);min-height:320px}
+  #conversation .chat-window {height:clamp(320px,calc(100dvh - 230px),640px);min-height:320px}
 }

@@ -10,7 +10,7 @@ const phone = `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="25" y="11" w
 export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   host.innerHTML=`<div class="transfer-section-title"><h2>接收设置</h2><span id="file-device-count">已绑定设备</span></div><div id="file-devices" class="receive-policies"></div>
     <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="choose-folder" class="secondary">更改</button></div>
-    <h3>文件记录</h3><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">在聊天输入框的＋中选择图片或文件发送，最大 2 GiB。可信设备默认自动接收，可在此关闭。</p>`;
+    <h3>文件记录</h3><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">单个文件最大 2 GiB。关闭自动接收后，每次询问。</p>`;
   const island=document.createElement("aside");island.className="transfer-island t-resize";island.hidden=true;island.dataset.expanded="true";
   island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
   document.body.append(island);

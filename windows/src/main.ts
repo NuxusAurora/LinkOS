@@ -12,17 +12,14 @@ type Snapshot = { phase: string; detail: string; name: string; windowsVersion: n
 const root = document.querySelector<HTMLDivElement>("#app")!;
 root.innerHTML = `
   <aside class="sidebar">
-    <a class="wordmark" href="#main" aria-label="LinkOS 我的设备空间"><span class="logo" aria-hidden="true">L</span>LinkOS</a>
-    <p class="sidebar-label">我的设备空间</p>
+    <a class="wordmark" href="#main" aria-label="LinkOS"><span class="logo" aria-hidden="true">L</span>LinkOS</a>
     <nav class="app-nav" aria-label="功能"><button data-view="conversation" class="nav-current" aria-current="page">聊天</button><button data-view="connection">连接</button></nav>
-    <div class="sidebar-bottom"><span class="local-dot"></span>本地优先<br><small>你的设备，你的连接。</small><p>开发预览 · Sprint 3</p></div>
   </aside>
   <main id="main">
-    <header><span class="eyebrow">LINKOS / 你的设备空间</span><span class="platform">WINDOWS CLIENT</span></header>
     <section id="conversation" aria-label="聊天">
       <div id="chat"></div>
       <div id="file-tools" class="t-acc" data-open="false">
-        <button class="t-acc-head secondary" aria-expanded="false" aria-controls="file-tools-body">文件记录与接收设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+        <button class="t-acc-head secondary" aria-expanded="false" aria-controls="file-tools-body">文件与接收设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
         <div id="file-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner"><div id="files"></div></div></div>
       </div>
     </section>
@@ -30,7 +27,7 @@ root.innerHTML = `
     <h1>连接</h1>
     <section id="pairing" class="pairing" aria-label="绑定与安全连接"></section>
     <div id="nearby-tools" class="t-acc" data-open="false">
-    <button class="t-acc-head secondary" aria-expanded="false" aria-controls="nearby-tools-body">附近可见与广播<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
+    <button class="t-acc-head secondary" aria-expanded="false" aria-controls="nearby-tools-body">附近可见<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
     <div id="nearby-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner">
     <section class="device-panel" aria-labelledby="device-heading">
       <div class="computer" aria-hidden="true"><div class="monitor"><span>L</span></div><div class="stand"></div></div>
@@ -38,7 +35,7 @@ root.innerHTML = `
       <div id="status-pill" class="status-pill"><span class="status-dot"></span><span id="status-label">读取状态…</span></div>
     </section>
     <section class="controls" aria-labelledby="visibility-heading">
-      <div class="section-heading"><div><h2 id="visibility-heading">附近可见</h2><p>广播名称会向附近的蓝牙设备公开。</p></div><span class="section-index">01 / DISCOVERY</span></div>
+      <div class="section-heading"><div><h2 id="visibility-heading">蓝牙广播</h2><p>名称对附近设备公开。</p></div></div>
       <form id="broadcast-form">
         <label for="device-name">公开设备名称</label>
         <div class="input-row"><input id="device-name" name="deviceName" value="My PC" autocomplete="off" spellcheck="false" aria-describedby="name-help name-error"><button id="start" type="submit">开启广播</button><button id="stop" class="secondary" type="button" disabled>停止广播</button></div>
@@ -47,9 +44,8 @@ root.innerHTML = `
       </form>
       <div id="status-detail" class="status-detail" role="status" aria-live="polite">正在读取客户端状态…</div>
     </section>
-    <p class="pairing-note">手机在连接页扫描附近设备。广播名称尚未验证身份，绑定仍需扫描二维码。</p>
+    <p class="pairing-note">手机可发现此电脑，绑定仍需扫码。</p>
     </div></div></div></section>
-    <footer><span>文件在你的设备间直接传输。</span><span>本地连接 · Sprint 3</span></footer>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
 
