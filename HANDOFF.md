@@ -3,7 +3,7 @@
 ## 当前 · 自动连接与界面精简（2026-09-28）
 
 - 独立codex/simplify-connection，基线main dd98a95。已移除附近扫描/广播运行入口与宣传说明，连接设置/设备详情按需展开；Android已保存身份串行自动重连、临时不可达重试/失败阻止/手动暂停，Windows启动恢复通道设置。
-- 第一阶段#33通过：core44、前端2、Rust20（2 ignored）、模拟器仪器15项；APK/lint/release构建成功，手机横竖深浅与浏览器宽屏已预览。详细证据及限制见 [专项验证](docs/verification/Simplify_Connection_2026-09-28.md)。真实靠近、后台及原生Windows重启恢复待集中真机验收；实现提交后登记唯一清单。主checkout客户端仍运行，本轮不终止或覆盖。
+- 实现已本地提交 `849096a`。第一阶段#33通过：core44、前端2、Rust20（2 ignored）、模拟器仪器15项；APK/lint/release构建成功，手机横竖深浅与浏览器宽屏已预览。详细证据及限制见 [专项验证](docs/verification/Simplify_Connection_2026-09-28.md)。真实靠近、后台及原生Windows重启恢复登记 [RD-029](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。main已前进到纯文档 `3e07561`；主checkout客户端PID25172仍运行，按规则暂不合入，不终止或覆盖，独立分支保留。后续合入先同步当时最新main并复验。
 
 
 ## 当前 · 聊天与连接两个模块（2026-09-28）
