@@ -489,3 +489,10 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 | 仅蓝牙 | 系统已配对、支持 Classic RFCOMM、两端新构建 | 关闭两端 Wi-Fi；电脑仅蓝牙→手机选择电脑/首次 QR；双向文本/图片/文件，错误身份、关蓝牙、撤销、停止 | endpoint bt://，无 IP 依赖，真实双向一致，异常清理/无明文降级 | 系统配对、Wi-Fi/蓝牙切换 | 手机 Wi-Fi关闭、无 reverse/TCP监听时双向文本/131073 字节文件、电脑→手机图片及停止清理通过；初次 RFCOMM失败原因未确定；两端 Wi-Fi同时关闭和其余矩阵待用户后续联测 |
 
 证书反射入口的聚焦真机回归：`scripts/dev.ps1 android-test-build` 后安装 `android/app/build/outputs/apk/debug/app-debug.apk` 与 `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`，执行 SDK adb 的 `shell am instrument -w -e class dev.linkos.app.pairing.PinnedTrustDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求 `OK (2 tests)`。完整固定身份 WSS、错误 pin、Keystore/Room 与撤销回归仍用 `scripts/sprint2-device-test.ps1`，要求 `OK (1 test)`；它使用独立信任和临时 USB reverse，不替代真正无 IP 的蓝牙通道测试。
+
+
+## 手机灵动岛图片/文件菜单
+
+展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
+
+入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。

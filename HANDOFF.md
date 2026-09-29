@@ -1,5 +1,11 @@
 # Handoff
 
+## 当前 · 灵动岛附件类型菜单（2026-09-28）
+
+- 独立codex/chat-attachment-options，main基线b0ea690，实现f6df752。手机灵动岛＋展开图片/文件，再点收回；两项调用原系统选择器，保留悬浮草稿，收起/隐藏清空菜单。
+- 第一阶段FIFO #25：core36、APK/lint（0错误/12警告）通过；API36实际菜单/两选择器/取消/非空草稿/收起重开/横竖屏通过；已清理并释放。证据 `docs/verification/Attachment_Options_2026-09-28.md`。
+- 第二阶段RD-027及RD-025附件入口更新见 `docs/verification/Real_Device_Pending.md`，待用户集中真机测试；本轮未测真实连接/实收和厂商图库。
+
 ## 当前 · 灵动岛四边、拖尾与单实例（2026-09-28）
 
 - 在独立 codex/island-perimeter-lock worktree，从 main 9df91cf2 开发。手机默认左边、拖遍四边、左右逐字竖排/上下横排；11sp/44dp厚度/64–128dp文本自适应，正文按内容测量。展开“＋ / 发送 / 收起 / 隐藏”；展开时双击胶囊进入软件，隐藏保留服务/位置/草稿，从通知恢复。

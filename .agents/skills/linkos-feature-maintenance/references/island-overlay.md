@@ -1,5 +1,7 @@
 # Android 四边灵动岛维护
 
+2026-09-28 附件菜单：ChatService拥有attachmentsExpanded，＋仅切换正文底部44dp等宽图片/文件行，不重建输入框；窗口refresh重新测量。配置变化保留菜单/草稿，collapsePanel/removePanel清菜单。openChat分别传pickImage/pickFile，MainActivity一次消费并复用既有pickFile(image)，结果/异常仍走原处理。不能直接从Service读取Uri或绕过认证；不新增core依赖。API36 #25菜单/两选择器/取消/草稿/旋转通过，真实图库/在线发送待RD-027；见 `docs/verification/Attachment_Options_2026-09-28.md`。
+
 最新授权见 `docs/plans/Island_Perimeter.md`：默认左边，可同一次拖动遍历四边；左右逐字竖排、上下横排。原 `Island_Cutout.md` 与 `Island_Long_Edge_2026-09-28.md` 为旧固定长边方案/验收。当前证据见 `docs/verification/Island_Perimeter_2026-09-28.md`，操作见 RUNBOOK“手机灵动岛四边布局”。
 
 ## 源码与状态归属
