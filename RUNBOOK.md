@@ -28,6 +28,8 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 ## 新设计 worktree 与 main 合入
 
+本地 main 已于 2026-09-28 按用户指示，由当前开发分支 `codex/linkos-sprint1` 直接更名；更名时提交为 `9df3a7e`。原 checkout 仍是 main 工作区，现有未提交胶囊切口开发保留在原位置，各功能验收状态沿用 HANDOFF。创建新设计时读取最新 main SHA；未提交文件不会随 worktree 自动复制，不能为了取主线基线顺手提交、stash 或丢弃他人的工作。
+
 默认从最新本地 main 的已提交版本创建独立 `codex/<设计名>` 分支和 worktree；源码、指导、构建与测试都在该工作区。创建前检查 Git 工作区及 Codex `list_artifacts`，优先沿用同一设计的可用 worktree；需要新隔离区时使用 `create_worktree`，明确已核对的 main SHA 为 ref，等待返回路径后建立分支。详细入口：`.agents/skills/linkos-test-queue/references/worktree-integration.md`。这不改变新设计的实施授权，也不自动搬迁既有未提交工作；纯文档规则更新按静态核对交付。
 
 | 阶段 | 操作与通过条件 |
