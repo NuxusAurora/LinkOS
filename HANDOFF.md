@@ -9,7 +9,8 @@
 - 后续第一阶段默认使用该 AVD，代理启动/安装/测试先取 FIFO，显式 `adb -s emulator-5580` 并使用所属 worktree 产物；现有 Sprint 设备脚本没有 serial 参数，多设备环境按 RUNBOOK 操作。两阶段新规则保留，虚拟机就绪信息已替代“安装中”当前状态。
 - 待用户集中真机测试：唯一 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 追加本轮环境批次，关联 RD-001、RD-006～009、RD-014、RD-024 的已覆盖子项，不清除任何真机待测状态、不重复新增业务条目。真实 BLE/RFCOMM/USB/厂商后台等按清单条件由用户后续统一验收。
 - 尚未解决的局部观察：横屏截图底层文件页下部未完整显示，本轮胶囊顶部定位已确认，不能称文件页完整横屏通过；后续页面适配任务先用此 AVD 复现。native sdkmanager 的列表查询停留于 bootstrap，该次进程已结束；AVD 创建/启动与应用验证不受影响，若后续需要查询/升级再检查工具日志。
-- 本轮文档/清单已本地提交，不推送。交付时 main 仍为 `a27a5a4`、工作树干净、FIFO 空，但其 `windows/src-tauri/target/release/linkos.exe` 仍有既有运行实例（PID 27428/15864）；没有停止它们，按主线占用规则保留设计分支。后续确认 main checkout 空闲后，核对最新 main 与源码集合：只改文档可复用 #16，运行内容改变须同步并重新取号；满足条件再 `git merge --ff-only codex/android-emulator`。
+- 初次交付时 main `a27a5a4` 干净、FIFO 空，进程列表曾出现该 checkout 的 release/linkos.exe（PID 27428/15864），因此暂留设计分支；进程存在不证明用户主动运行，也未确认启动归属。用户提出异议后的只读复查先只剩 15864，随后完整查询已无 linkos.exe，本任务未终止这些进程。
+- 用户随后明确“可以直接提交”。重新核对两工作树干净、FIFO 空、main 仍为 `a27a5a4` 且为设计分支祖先；android/windows/protocol/scripts 无主线差异，Android/protocol 源码集合与 #16 一致。已在 main 执行 `git merge --ff-only codex/android-emulator`，从 `a27a5a4` 快进到 `2e92835`，环境/测试记录/唯一真机清单已进入主线。本次合入情况另补纯文档记录、静态核对并本地提交；未重复业务测试、未推送。
 
 ## 当前 · 手机灵动岛长边定位（2026-09-28）
 
