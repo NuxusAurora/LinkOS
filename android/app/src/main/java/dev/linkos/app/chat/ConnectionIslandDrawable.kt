@@ -19,7 +19,7 @@ internal enum class IslandConnectionPhase { IDLE, CONNECTING, CONNECTED }
 
 /** Presentation only: the service supplies the authenticated connection phase. */
 internal class ConnectionIslandDrawable(private val density: Float) : Drawable() {
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(23, 23, 25) }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK }
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(10, 132, 255)
         style = Paint.Style.STROKE

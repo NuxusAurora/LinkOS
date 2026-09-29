@@ -1,5 +1,17 @@
 # Handoff
 
+## 当前 · 手机灵动岛长边定位（2026-09-28）
+
+- 用户最终选择竖屏左侧、横屏顶部，已替代附件的摄像头包裹/手动摄像头校准方向。胶囊 48×190 / 190×48dp，标签分别 -90°/横排；正文向屏幕内部展开、正常阅读并可滚动。沿边比例保留于 Service 实例，旋转/分辨率变化重算；草稿/通知/后台服务和既有蓝圈继续保留。
+- 解耦：ChatService 拥有业务/草稿/标题手势；dynamicisland 拥有动态 WindowMetrics/Insets、纯几何、两窗注册/IME/显示监听、方向视图及可取消动画。窗口不拿 Runtime/协议/信任，core 无 UI 依赖。统一标准 Overlay 参数，无全屏透明窗/隐藏 API/辅助功能。系统状态栏仍由系统管理。
+- #11/#12 定位并修复首帧前重复 addView 导致孤立胶囊：用注册集合管理窗口，首帧前刷新/销毁加入回归。#13 发现小正文窗 IME inset 被误用为屏幕高度，#14 已改用全屏 WindowMetrics IME；本台实际底部 963px，正文与四个按钮完整在键盘上方。
+- #14 串行 android-build 35s、android-test-build 14s 成功，lint 0 errors/22 warnings/2 hints；USB 两 APK 安装 Success，instrumentation OK (8 tests)。Android 12/PLA-AL10 的竖屏左侧/两侧横屏顶部、文字方向、双窗展开收起、沿边拖动、外围导航、IME/草稿/清理、1080×2324 重算和关闭动画通过；截图已查看，编译与视觉分开登记。窄宽“＋文件”换行已改为单行，最终复验结果见 verification。
+- 前 #8 窗口坐标修复、#9 摄像头/旧 5 用例、#10 仅构建属调查历史，不能当作最终长边验收。#9 并发共享构建曾产生 DEX 缺类，已串行 clean 重建检查并修复，未清用户数据。各失败/中断票均清理释放，无测试主机/reverse 新增；手机原尺寸/旋转/动画/日志设置恢复，专用草稿已清空。
+- 最终 #15 android-build 47s/android-test-build 9s、USB install Success、OK (8 tests)；窄宽四标签单行/点击收起与正常动画多帧/胶囊锚点固定复验通过。最终产物与12个相关源码摘要见 verification。虚拟机第一阶段未执行，此次按用户已授权的有线真机专项执行，不写成模拟器通过。
+- 实际应用 widgetkit/activitykit/ios-hig-design/avoid-ai-design 的尺寸分工、单一实时状态、纯黑底/既有蓝圈、稳定触区、取消/减少动画与可访问描述。维护覆盖新 references/island-overlay.md、聊天指导、索引、计划、RUNBOOK 和 docs/verification/Island_Long_Edge_2026-09-28.md。
+- 本轮在原 checkout 完成已有未提交开发；用户已把该分支更名 main，新 worktree 规则明确不搬迁旧工作。其他任务的双通道和规则提交保留；仅提交本轮文件，不推送，生成产物/截图不提交。
+- 待用户后续联测/集中真机测试：统一状态与准备/步骤/标准/用户操作维护于 [Real_Device_Pending](docs/verification/Real_Device_Pending.md) 的 RD-008/RD-009、长边几何条目及既有 RD-006/RD-007；此处只保留摘要，不重复维护清单。更多设备/IME/可访问性、快速触摸/异常和在线组合未测不声称通过。
+
 ## 当前 · 虚拟机先测、提交后登记真机清单（2026-09-28）
 
 - 用户指定两阶段：第一阶段用虚拟机测试，通过即本地提交；再编辑本次真机待测文档，后续由用户统一测试全部待测真机项目。已写入唯一代理规则 `AGENTS.md`，不另建 agent.md；同步测试队列技能/worktree 合入指导、功能维护索引及发现/聊天/双通道指导入口、RUNBOOK。取代此前无手机连自动测试也暂停、真机未验收阻塞合入的安排。
