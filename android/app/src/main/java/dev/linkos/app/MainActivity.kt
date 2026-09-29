@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.discovery.DiscoveryViewModel
 import dev.linkos.app.ui.TransferIsland
+import dev.linkos.app.ui.ConnectionIsland
 import dev.linkos.app.ui.ReceiveFileSheet
 import androidx.compose.foundation.isSystemInDarkTheme
 import dev.linkos.app.ui.ChatScreen
@@ -90,7 +91,8 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                    TransferIsland(transferState,onCancel=pairing.files::cancel)
+                    if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
+                    else TransferIsland(transferState,onCancel=pairing.files::cancel)
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {
                         if(tab==1) PairingScreen(pairingState, onScan = {

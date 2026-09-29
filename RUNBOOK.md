@@ -498,3 +498,11 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
 
 入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。
+
+## 应用内灵动岛蓝圈
+
+打开LinkOS：顶部黑色胶囊显示等待/正在连接/已连接和蓝色拖尾，点击进入连接页；存在文件任务时显示原传输详情、百分比/取消以及蓝圈。此呈现不依赖后台灵动胶囊或悬浮权限；活跃传输快拖尾、成功闭合淡出、失败/拒绝/取消清除。关闭系统动画时沿用静态短线/短暂实圈。后台四边胶囊仍按原入口操作。
+
+源码：`android/app/src/main/java/dev/linkos/app/ui/TransferComponents.kt`、`ui/IslandSurface.kt`、`chat/ConnectionIslandDrawable.kt`；MainActivity组合真实快照。路径/边界/更新步骤见 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，计划 `docs/plans/InApp_Island_Ring.md`。
+
+按FIFO运行android-check与android-test-build后，显式 `adb -s emulator-5580` 安装所属worktree两APK；运行 `shell am instrument -w -r -e class dev.linkos.app.ui.InAppIslandDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest,dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。实际前台/点击与渲染仪器范围见测试源码；另核对关闭后台/撤回悬浮权限仍可见、浅深色/横竖屏/键盘、传输详情/取消和终态清理。证据 `docs/verification/InApp_Island_Ring_2026-09-28.md`；真实在线/文件/OEM在唯一Real_Device_Pending集中验收。

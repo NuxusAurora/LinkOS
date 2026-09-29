@@ -1,5 +1,13 @@
 # Android 四边灵动岛维护
 
+## 应用内蓝圈（2026-09-28）
+
+应用内入口 `MainActivity.kt` 在TransferState idle时显示 `ui/TransferComponents.kt::ConnectionIsland`，其他状态保留TransferIsland详情；点击连接胶囊进入连接页。两者经 `ui/IslandSurface.kt` 共用 `chat/ConnectionIslandDrawable.kt` 的蓝色拖尾和成功闭合淡出。Activity仅组合只读快照；无传输等待/连接中/成功分别映射IDLE/CONNECTING/CONNECTED，活跃传输映射CONNECTING，完成映射CONNECTED，其余终态传null清除边线。业务状态机/权限/信任不随呈现改变。
+
+IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化重算28dp圆角路径。Drawable默认参数仍适用于后台半圆角黑胶囊，应用内使用原171719底色。隐藏/窗口不可见/移除时setVisible(false)取消动画及Runnable，恢复可见时继续轨迹，重复同状态不重播；onRelease再清理。维护布局时保留至少48dp触区/文本stateDescription、原传输百分比/详情/取消、无悬浮权限和后台关闭时的应用内呈现。
+
+计划与边界见 `docs/plans/InApp_Island_Ring.md`；仪器入口 `ui/InAppIslandDeviceTest.kt`，连同边线/几何/模块导航在显式API36 AVD按FIFO运行。实际应用内横竖屏/浅深色/键盘截图另核对；夹具终态渲染不代表真实连接/文件成功。第一阶段结果见 `docs/verification/InApp_Island_Ring_2026-09-28.md`，第二阶段统一登记Real_Device_Pending。
+
 2026-09-28 附件菜单：ChatService拥有attachmentsExpanded，＋仅切换正文底部44dp等宽图片/文件行，不重建输入框；窗口refresh重新测量。配置变化保留菜单/草稿，collapsePanel/removePanel清菜单。openChat分别传pickImage/pickFile，MainActivity一次消费并复用既有pickFile(image)，结果/异常仍走原处理。不能直接从Service读取Uri或绕过认证；不新增core依赖。API36 #25菜单/两选择器/取消/草稿/旋转通过，真实图库/在线发送待RD-027；见 `docs/verification/Attachment_Options_2026-09-28.md`。
 
 最新授权见 `docs/plans/Island_Perimeter.md`：默认左边，可同一次拖动遍历四边；左右逐字竖排、上下横排。原 `Island_Cutout.md` 与 `Island_Long_Edge_2026-09-28.md` 为旧固定长边方案/验收。当前证据见 `docs/verification/Island_Perimeter_2026-09-28.md`，操作见 RUNBOOK“手机灵动岛四边布局”。
