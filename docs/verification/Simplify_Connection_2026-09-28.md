@@ -29,6 +29,14 @@ FIFO #33 第一阶段通过。AndroidCheck/core44通过（PairingController20，
 
 ## 第二阶段与限制
 
+## 2026-09-29 main集成复验
+
+用户要求合入；main `8a052b4`无未提交文件且原EXE占用已解除。以merge --no-commit --no-ff保留双方历史，逐块合并HANDOFF/RUNBOOK/真机清单；自动连接条目从RD-029改RD-030，主线蓝圈RD-029不变。MainActivity自动合并后核对自动连接生命周期和ConnectionIsland入口均保留，UI仅消费快照，连接核心不依赖UI。
+
+FIFO #44在官方LinkOS_API36 / emulator-5580 (Android16/API36)复验：AndroidCheck/core44无失败、APK与lint成功；AndroidTestBuild成功；两个APK安装Success，显式am start -W就绪后ModuleNavigation、IslandGeometry、IslandBorder、InAppIsland合计OK(17 tests)，10.979秒。初次串行包装因脚本切换目录漏启动第二个构建，已从worktree正确目录单独执行成功；没有源码修改。日志artifacts/simplify/*-44.log，截图merge-44.png已实际查看，主线蓝圈和精简聊天同时可见（第一次截到启动屏，等待后重截）。Windows/protocol相对#33未变，复用其回归/构建证据。
+
+集成源码集合SHA256 `1a3e5b7431e965c4078fe77616406c1cc46e29263f1f64b190be0b65e4814a04`；APK `62dbdc6795e4811299d6aec016eb553a2f6992b0896c88ade28fe5969a00a2c6`。清理测试APK、临时截图、app进程，无reverse/crash或Java/EXE占用，未改变旋转/主题/权限/信任，#44 passed释放后提交集成 `4b02767`。真实射频与厂商后台仍未测；RD-029/030使用本集成APK复验。
+
 真实射频靠近/远离、蓝牙系统配对、厂商后台、Wi-Fi换网和双端重启需用户集中真机验收。自动策略基于已保存通道可达性；不是距离测量，未实现mDNS。Windows启动时没有地址/蓝牙不可用需要设置重开；手机没有蓝牙备用地址且Wi-Fi改变需要更新地址。
 
 06:18检查存在主checkout release/linkos.exe PID25172（归属未认定），不终止也不覆盖；后续桌面预览优先独立浏览器，不把其视为原生启动恢复已测。

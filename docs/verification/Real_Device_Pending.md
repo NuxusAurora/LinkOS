@@ -20,6 +20,8 @@
 
 ## 新批次 · 自动连接与界面精简（2026-09-28）
 
+- 2026-09-29集成 `4b02767` 包含main `8a052b4`应用内蓝圈；FIFO #44 core44、构建/lint和API36仪器17项通过，清理释放。集成APK SHA256 `62dbdc6795e4811299d6aec016eb553a2f6992b0896c88ade28fe5969a00a2c6`，源码摘要与日志见专项验证，Windows同源复用#33。本功能改为唯一RD-030，原RD-029保留给main蓝圈；RD-029/030及关联后台场景均以集成版本待用户集中真机测试，历史版本结果保留。
+
 - 实现 `849096a`，分支 `codex/simplify-connection`，基线main `dd98a95`。独立产物根目录 `C:/Users/jacky/.codex/worktrees/simplify-connection/New project 7`：android/app/build/outputs/apk/debug/app-debug.apk、windows/src-tauri/target/release/linkos.exe；SHA256及源码摘要见 [专项验证](Simplify_Connection_2026-09-28.md)。
 - 第一阶段FIFO #33：官方LinkOS_API36 / emulator-5580，Android16/API36 AOSP；core44、前端2、Rust20通过（2手工host ignored），APK/lint/release构建成功，ModuleNavigation/IslandGeometry/IslandBorder仪器15项通过；手机横竖深浅及浏览器宽屏实际预览，清理后passed释放。原生Windows启动恢复、窄屏截图及物理在线不扩展为通过。
 - RD-028及历史发现条目中的“附近扫描/广播”对本批已移除，应验证入口不存在与下述自动连接；保留历史证据。RD-014、019、020及绑定/存储异常相关条目按本批新实现复验，不沿用旧在线结果。
