@@ -14,7 +14,7 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 ## Android 后台与悬浮胶囊
 
-当前定位/窗口以 [长边灵动岛指导](island-overlay.md) 为准：竖屏左侧、横屏顶部，标签按方向旋转，dynamicisland 接替旧 Service 的 positionPanel/usableSize。服务/业务/偏好约束继续保留；旧自由拖动验收不作为新布局证据。
+当前定位/窗口以 [四边灵动岛指导](island-overlay.md) 为准：默认左边，左右逐字竖排、上下横排，紧凑尺寸/四动作/展开双击/隐藏恢复/连续成功拖尾见Island_Perimeter计划与证据。服务/业务/偏好约束继续保留。下列旧尺寸、虚线和固定长边手势为历史实现描述，已由专项指导替代，不作为当前版本行为或验收。
 
 - `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。`linkos-chat/background-enabled` 默认 true，`backgroundEnabled` 表示用户偏好，`background` 单独表示前台服务实际运行；主界面开关和通知“停止连接”保存用户关闭选择，服务被系统销毁不篡改偏好。Activity 离开仅在没有实际后台服务且不处于选择器/授权期间时断开。
 - `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。MainActivity 前台 `restoreBackground` 在默认开启且权限齐备时启动；首次缺悬浮权限调用系统授权，拒绝后该 Activity 不反复弹出，聊天页保留“授权并开启灵动岛”。附近设备、悬浮与 Android 13+ 通知权限走原生流程，通知拒绝仍可运行服务；待授权和已尝试状态保存到 savedInstanceState。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。

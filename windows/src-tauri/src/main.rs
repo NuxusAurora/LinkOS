@@ -11,6 +11,8 @@ mod chat;
 mod local_files;
 mod floating;
 mod rfcomm;
+#[cfg(windows)]
+mod single_instance;
 
 use std::sync::Mutex;
 use bluetooth::{Advertiser, Snapshot};
@@ -80,6 +82,14 @@ fn stop_advertising(state: tauri::State<Mutex<Advertiser>>) -> Result<Snapshot, 
 }
 
 fn main() {
+    // Hold the OS handle for the complete app lifetime, including hidden/tray mode.
+    // This happens before any identity, listener, tray or window is created.
+    #[cfg(windows)]
+    let _instance = match single_instance::InstanceGuard::acquire() {
+        Ok(Some(guard)) => guard,
+        Ok(None) => return,
+        Err(error) => { eprintln!("无法获取 LinkOS 实例锁：{error}"); std::process::exit(1); }
+    };
     tauri::Builder::default()
         .manage(Mutex::new(Advertiser::new().expect("系统随机数不可用")))
         .setup(|app| {

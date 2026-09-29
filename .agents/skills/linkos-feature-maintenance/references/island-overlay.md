@@ -1,41 +1,41 @@
-# Android 长边灵动岛维护
+# Android 四边灵动岛维护
 
-用户最新选择：竖屏左侧、横屏顶部，替代原附件的摄像头包裹/手动摄像头校准。计划 `docs/plans/Island_Cutout.md`，证据 `docs/verification/Island_Long_Edge_2026-09-28.md`，操作见 RUNBOOK“手机灵动岛长边布局”。
+最新授权见 `docs/plans/Island_Perimeter.md`：默认左边，可同一次拖动遍历四边；左右逐字竖排、上下横排。原 `Island_Cutout.md` 与 `Island_Long_Edge_2026-09-28.md` 为旧固定长边方案/验收。当前证据见 `docs/verification/Island_Perimeter_2026-09-28.md`，操作见 RUNBOOK“手机灵动岛四边布局”。
 
-## 入口与归属
+## 源码与状态归属
 
-源码前缀 `android/app/src/main/java/dev/linkos/app/`：
+前缀 `android/app/src/main/java/dev/linkos/app/`：
 
 | 入口 | 职责 |
 | --- | --- |
-| `chat/ChatService.kt` | 通知/服务、Runtime 状态订阅、草稿/展开状态、输入/发送/复制/文件、标题手势 |
-| `dynamicisland/geometry/ScreenGeometryProvider.kt` / `ScreenGeometry.kt` | 每次读取 WindowMetrics、系统栏/全部切口/系统报告的手势与全屏 IME，不缓存启动分辨率 |
-| `geometry/LongEdgeLayoutResolver.kt` | 纯几何：LEFT/TOP、48×190 / 190×48dp 胶囊、沿边比例、安全区域与向内展开 |
-| `overlay/IslandWindowManager.kt` | 两个实际尺寸窗口、注册状态、显示/insets 监听、沿边比例、配置/IME 重算与失败/销毁清理 |
-| `overlay/IslandLayoutParamsFactory.kt` | TYPE_APPLICATION_OVERLAY、LAYOUT_IN_SCREEN、fitInsetsTypes=0、ALWAYS、TOP\|START；正文展开可获键盘焦点 |
-| `overlay/IslandWindowDiagnostics.kt` | debug 几何日志，不写消息、身份或认证信息 |
-| `ui/LongEdgeIslandView.kt` / `ui/IslandContentView.kt` | 在实际触摸窗口内旋转标签、省略与读屏描述；可滚动黑底正文 |
-| `animation/IslandAnimator.kt` | 240ms 进度，从当前帧反向、取消旧监听、尊重关闭动画 |
-| `chat/ConnectionIslandDrawable.kt` | 既有连接蓝圈；背景改纯黑，认证状态仍由 Runtime/Service 决定 |
+| `chat/ChatService.kt` | 真实Runtime订阅、通知/服务、草稿/展开/隐藏、动作及标题手势；保留隐藏前的位置快照 |
+| `dynamicisland/geometry/ScreenGeometryProvider.kt` / `ScreenGeometry.kt` | 每次读取WindowMetrics、系统栏/全部切口/手势与全屏IME，不缓存启动分辨率 |
+| `geometry/LongEdgeLayoutResolver.kt` | 纯几何，LEFT/TOP/RIGHT/BOTTOM、厚44dp、长度随文本在64–128dp内适配、指针投影/6dp角落滞回、沿边比例、安全区和向内展开 |
+| `overlay/IslandWindowManager.kt` | 双窗注册、显示/insets监听、beginDrag游标/moveBy投影、位置快照、正文测量、配置/IME及失败清理 |
+| `overlay/IslandLayoutParamsFactory.kt` / `IslandWindowDiagnostics.kt` | 标准Overlay参数；debug几何日志不写消息/身份 |
+| `ui/LongEdgeIslandView.kt` / `IslandContentView.kt` | 11sp竖排/横排、代码点省略与读屏描述；按内容测量的滚动黑底正文 |
+| `animation/IslandAnimator.kt` | 240ms展开进度，反向/取消/关闭动画 |
+| `chat/ConnectionIslandDrawable.kt` / `IslandBorderMotion.kt` | PathMeasure单短线/渐淡拖尾、纯呈现时钟、成功连续轨迹/闭合/淡出 |
 
-## 关键约束与已修缺陷
+## 约束与更新步骤
 
-- geometry 不引用聊天/Service/UI；窗口层不拿 Runtime/协议/信任。Service 销毁清理订阅、动画/回调、显示/insets 监听和两个窗口；任意窗口失败回滚并提示通知入口。
-- 独立注册集合管理 add/update/remove。addView 返回后、首帧前 isAttachedToWindow 仍可能 false，不能据此重复 add 或跳过移除；设备回归覆盖首帧前刷新/快速开关/销毁，避免孤立胶囊。
-- IME 必须来自同一全屏坐标系的 currentWindowMetrics.windowInsets.getInsets(ime())。小正文窗的 rootWindowInsets 只描述局部交集，拿它当屏幕键盘高度会反馈偏移并挡住按钮。
-- 不加全屏透明触摸窗、隐藏 API、辅助功能或 FLAG_LAYOUT_NO_LIMITS。Overlay 不能替换其他应用的系统状态栏。两窗只占实际矩形，NOT_TOUCH_MODAL 保留外围点击；系统报告的手势边界仍须 OEM 实测。
-- 竖屏只沿 y、横屏只沿 x 拖；0–1 比例在本 Service 内保存，旋转/尺寸变化保留，重启中点。标签竖屏 -90°、横屏 0°，正文正常阅读，不旋转整个窗口到触区外。
-- 收起隐藏 IME、保存草稿并移除正文窗，保留胶囊/比例/Drawable/服务。关闭动画期间保留正文画面，动作检查 expanded，避免重复发送。通知停止仍停止业务连接。
-- 正文最大 320×340dp，空间不足限制并可滚动；动作高 48dp，窄宽单行/省略、完整 contentDescription。不能靠固定高度挤掉输入与操作。
+- geometry不引用聊天/Service/UI，窗口层不拿Runtime/协议/信任；仅Service供应认证状态。视效或几何变化不修改协议/持久化信任。
+- 两窗只占真实矩形，NOT_TOUCH_MODAL保留外围点击；不用全屏透明窗、隐藏API、辅助功能或FLAG_LAYOUT_NO_LIMITS，不能替换系统状态栏。
+- 注册集合管理add/update/remove；首帧前isAttachedToWindow可能false，不能据此重复add/跳过移除。任意窗口失败回滚；销毁/隐藏清理动画、回调、显示/insets监听和两窗。
+- IME必须取全屏WindowMetrics.windowInsets，不能用小窗rootWindowInsets当屏幕键盘高度。
+- 四边/0–1比例仅Service实例保存；旋转/尺寸变化和隐藏恢复保留，重启默认左边中点。beginDrag建立游标，moveBy投影到最近边，跨角不松开即可换边。左右逐字竖排字形正立，上下横排，正文正常阅读。
+- 正文宽最多296dp、高按内容测量且最多260dp；空历史区隐藏，历史最多96dp，空间不足整窗滚动。动作44dp/单行/完整contentDescription，顺序「➕ / 发送 / 收起 / 隐藏」。展开后胶囊单击保持，双击打开聊天；拖动/多指/CANCEL重置双击状态，首次展开那一击不计作已展开双击。
+- 收起关闭IME/正文、保留草稿/胶囊/服务；隐藏清理两窗及动效、保留连接/草稿/位置，通知「显示胶囊」恢复。通知停止才停止连接。
+- 边线未连接3600ms一圈、连接中950ms；切换保留头部。成功保留轨迹继续一圈直至闭合、停留150ms/1800ms淡出；重复相同状态不重播。关闭动画静态短线/短暂实圈。不得注入假在线设备用于通过业务验收。
+- 修改时先核对源码和当前证据、同步纯几何/边界测试，再改视图/窗口/手势；独立worktree与共享FIFO规则仍适用。同步本指导、聊天指导、计划、HANDOFF/RUNBOOK和真机清单。
 
-## 更新与验证
+## 验证入口
 
-1. 读实际源码/证据；变更后同步指导、计划、HANDOFF/RUNBOOK。新设计遵守 worktree 指导；本轮旧开发按现有 main 未提交工作例外完成。
-2. 先改几何与边界用例，再改窗口/视图；业务/偏好仍按聊天指导。状态刷新不能重播连接成功外圈，不加入摄像头校准偏好。
-3. 同仓库 FIFO 内**串行** android-build → android-test-build → USB 安装 → IslandGeometryDeviceTest。禁止并发覆盖同一 app/build；调查期间并发曾导致 DEX 缺类，串行 clean 重建修复，无需清用户数据。
-4. `android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 8 项覆盖方向/两侧切口、内容进度/边界、IME、比例、钳制、密度/窄视口、首帧前刷新/销毁。需要可用手机与已授悬浮权限，不混跑破坏绑定的其他 instrumentation。
-5. 真机核对方向 0/1/3、点击、两种沿边拖动、外围操作、输入/草稿、键盘按钮、窄分辨率、关闭动画。改设置前保存原值；结束恢复、清理本次临时文件/捕获进程，再释放票。
+串行Android构建→test APK构建→显式AVD安装→instrumentation，全部在FIFO资格内。
+`android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 11项覆盖四角连续拖动、四边向内展开/旋转/IME、密度/窄视口/窗口注册。
+`chat/IslandBorderDeviceTest.kt` 2项覆盖加速、连续轨迹、重复状态、结束和双方向实际Bitmap；专用外部文件夹island-border-review保存图像，检查后清理。
+实际UI另核对四边/动作/双击/草稿/隐藏恢复/IME/旋转和截图，不把几何/编译当视觉通过。OEM手势/后台和真实连接转态留到Real_Device_Pending。
 
-实际应用 widgetkit 的紧凑/展开分工与尺寸适配，activitykit 的单一实时状态、黑底/稳定入口/取消与减少动画，ios-hig-design 的触区/层级，avoid-ai-design 保留原视觉与既有蓝圈。已读 widgetkit-advanced/activitykit-patterns 的 Dynamic Island 小节，不引入 Apple API。视觉截图和功能结果分开记录。
+旧长边调查：#8显式坐标修复；#9旧摄像头方案与并发Gradle缺类调查；#11/#12修复首帧前重复注册，#13/#14修复局部IME反馈，#15旧48×190dp版本真机最终回归。历史证据保留在Island_Long_Edge文档，不作为本版通过。
 
-Debug OEM 过滤日志时可暂设 log.tag.DynamicIslandGeometry=VERBOSE，结束恢复原值。官方边界：[LayoutParams](https://developer.android.com/reference/android/view/WindowManager.LayoutParams)、[WindowMetrics](https://developer.android.com/reference/android/view/WindowMetrics)、[挖孔](https://developer.android.com/develop/ui/views/layout/display-cutout)。真机状态/待测步骤统一维护 `docs/verification/Real_Device_Pending.md` 的 RD-008/RD-009/RD-024，在线生命周期/蓝圈另见 RD-006/RD-007。
+实际适用widgetkit紧凑/展开分工及尺寸触区、activitykit单一状态与连续成功/结束/减少动画、ios-hig-design层级/字体缩放/44dp动作、avoid-ai-design既有纯黑白/蓝线的密度调整；Apple API不进入Android。多系统/机型视觉与后台只能据各自实际证据报告。

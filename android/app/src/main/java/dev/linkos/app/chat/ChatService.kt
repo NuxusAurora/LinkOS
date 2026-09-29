@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import dev.linkos.app.LinkApplication
 import dev.linkos.app.MainActivity
 import dev.linkos.app.dynamicisland.geometry.ScreenGeometryProvider
+import dev.linkos.app.dynamicisland.geometry.IslandPosition
 import dev.linkos.app.dynamicisland.overlay.IslandWindowManager
 import dev.linkos.app.dynamicisland.ui.LongEdgeIslandView
 import dev.linkos.app.dynamicisland.ui.IslandContentView
@@ -30,9 +31,11 @@ class ChatService:Service() {
     private var expanded=false
     private var header:TextView?=null
     private var history:TextView?=null
+    private var historyScroll:ScrollView?=null
     private var editor:EditText?=null
     private var draft=""
     private var islandWindows:IslandWindowManager?=null
+    private var islandPosition=IslandPosition()
     private var island:LongEdgeIslandView?=null
     private var content:IslandContentView?=null
     private var islandBackground:ConnectionIslandDrawable?=null
@@ -52,7 +55,7 @@ class ChatService:Service() {
             header?.text=panelTitle()
             header?.stateDescription=panelTitle().removePrefix("L  ")
             island?.label=panelTitle()
-            history?.text=state.messages.filter {it.peerId==state.connectedId}.takeLast(6).joinToString("\n\n") {(if(it.outgoing) "我：" else "电脑：")+it.text}
+            updateHistory()
         }}
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
@@ -67,33 +70,71 @@ class ChatService:Service() {
         val last=runtime.chat.state.value.messages.lastOrNull {it.peerId==pairing.connectedId && !it.outgoing}
         return when {pairing.busy->"L  正在连接…";pairing.connectedId==null->"L  等待连接";last!=null->"L  ${last.text.take(20)}";else->"L  设备已连接"}
     }
-    private fun headerGestures(title:View){
+    private fun headerGestures(title:View, openOnDoubleTap:Boolean=false){
         val slop=ViewConfiguration.get(this).scaledTouchSlop
         var pointer=MotionEvent.INVALID_POINTER_ID;var originX=0f;var originY=0f
         var lastX=0;var lastY=0;var dragging=false
+        var lastTap=0L;var lastTapX=0f;var lastTapY=0f
         title.setOnTouchListener {view,event->
             when(event.actionMasked){
                 MotionEvent.ACTION_DOWN->{
                     pointer=event.getPointerId(0);originX=event.rawX;originY=event.rawY
                     lastX=0;lastY=0;dragging=false;view.isPressed=true
+                    islandWindows?.beginDrag()
                 }
                 MotionEvent.ACTION_MOVE->{
                     val index=event.findPointerIndex(pointer)
                     if(index>=0){
                         val dx=event.getRawX(index)-originX;val dy=event.getRawY(index)-originY
-                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;view.isPressed=false}
+                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;lastTap=0;view.isPressed=false}
                         if(dragging){val x=dx.roundToInt();val y=dy.roundToInt();islandWindows?.moveBy(x-lastX,y-lastY);lastX=x;lastY=y}
                     }
                 }
-                MotionEvent.ACTION_POINTER_DOWN->{dragging=true;view.isPressed=false}
+                MotionEvent.ACTION_POINTER_DOWN->{dragging=true;lastTap=0;view.isPressed=false}
                 MotionEvent.ACTION_POINTER_UP->if(event.getPointerId(event.actionIndex)==pointer){pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false}
                 MotionEvent.ACTION_UP->{
-                    if(pointer!=MotionEvent.INVALID_POINTER_ID && !dragging)view.performClick()
+                    if(pointer!=MotionEvent.INVALID_POINTER_ID && !dragging){
+                        val now=event.eventTime
+                        val doubleTap=openOnDoubleTap && expanded && lastTap>0 &&
+                            now-lastTap<=ViewConfiguration.getDoubleTapTimeout() &&
+                            abs(event.rawX-lastTapX)<=slop*2 && abs(event.rawY-lastTapY)<=slop*2
+                        if(doubleTap){lastTap=0;openChat()}
+                        else {
+                            // Only taps that began with the panel expanded can open the app.
+                            val wasExpanded=expanded
+                            view.performClick()
+                            lastTap=if(wasExpanded)now else 0
+                            lastTapX=event.rawX;lastTapY=event.rawY
+                        }
+                    }
                     pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false
                 }
-                MotionEvent.ACTION_CANCEL->{pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false}
+                MotionEvent.ACTION_CANCEL->{pointer=MotionEvent.INVALID_POINTER_ID;lastTap=0;view.isPressed=false}
             }
             true
+        }
+    }
+    private fun openChat(pickFile:Boolean=false){
+        collapsePanel()
+        startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",pickFile)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+    }
+    private fun hidePanel(){
+        panel?.let {getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(it.windowToken,0)}
+        removePanel()
+    }
+    private fun updateHistory(){
+        val log=history?:return
+        val messages=runtime.chat.state.value.let {state->state.messages.filter {it.peerId==state.connectedId}.takeLast(6)}
+        log.text=messages.joinToString("\n\n"){(if(it.outgoing)"我：" else "电脑：")+it.text}
+        historyScroll?.visibility=if(messages.isEmpty())View.GONE else View.VISIBLE
+        log.post {
+            if(history===log){
+                log.measure(View.MeasureSpec.makeMeasureSpec((panel?.width?:dp(296)).coerceAtLeast(1),View.MeasureSpec.AT_MOST),
+                    View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
+                historyScroll?.layoutParams=historyScroll?.layoutParams?.apply {height=minOf(dp(96),log.measuredHeight)}
+                islandWindows?.refresh()
+            }
         }
     }
     private fun collapsePanel(){
@@ -104,43 +145,46 @@ class ChatService:Service() {
     private fun showPanel(){
         val decoration=ConnectionIslandDrawable(resources.displayMetrics.density)
         val root=LinearLayout(this).apply {orientation=LinearLayout.VERTICAL;setPadding(dp(8),dp(4),dp(8),dp(4))}
-        val title=text(panelTitle(),14f).apply {typeface=Typeface.DEFAULT_BOLD;setSingleLine(true);minHeight=dp(44);ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription="轻点收起 LinkOS 聊天，按住拖动";stateDescription=panelTitle().removePrefix("L  ");accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setOnClickListener{collapsePanel()}}
+        val title=text(panelTitle(),12f).apply {typeface=Typeface.DEFAULT_BOLD;setPadding(dp(8),dp(4),dp(8),dp(4));setSingleLine(true);minHeight=dp(36);ellipsize=android.text.TextUtils.TruncateAt.END;contentDescription="轻点收起 LinkOS 聊天，按住拖动";stateDescription=panelTitle().removePrefix("L  ");accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE;setOnClickListener{collapsePanel()}}
         headerGestures(title)
         root.addView(title);header=title
         val anchor=LongEdgeIslandView(this).apply {
             background=decoration;label=panelTitle()
-            setOnClickListener{if(expanded)collapsePanel()else{expanded=true;renderPanel()}}
+            setOnClickListener{if(!expanded){expanded=true;renderPanel()}}
         }
-        headerGestures(anchor)
+        headerGestures(anchor,openOnDoubleTap=true)
         val container=IslandContentView(this).apply {addView(root)}
         panel=root;island=anchor;content=container;islandBackground=decoration
-        val manager=IslandWindowManager(this,windows,ScreenGeometryProvider(this,windows)) {
+        val manager=IslandWindowManager(this,windows,ScreenGeometryProvider(this,windows),islandPosition) {
             removePanel();runtime.controller.message("悬浮权限不可用，可从通知打开聊天")
         }
         islandWindows=manager
         manager.attach(anchor,container)
-        if(panel!=null){decoration.setPhase(if(connectionPhase==IslandConnectionPhase.CONNECTING)connectionPhase else IslandConnectionPhase.IDLE);renderPanel()}
+        if(panel!=null){decoration.setPhase(connectionPhase);renderPanel()}
     }
     private fun renderPanel(){
-        val root=panel?:return;editor?.let {draft=it.text.toString()};editor=null;history=null
+        val root=panel?:return;editor?.let {draft=it.text.toString()};editor=null;history=null;historyScroll=null
         if(expanded){
             while(root.childCount>1)root.removeViewAt(1)
             val log=text(runtime.chat.state.value.messages.filter {it.peerId==runtime.chat.state.value.connectedId}.takeLast(6).joinToString("\n\n"){(if(it.outgoing)"我：" else "电脑：")+it.text},13f).apply {setTextIsSelectable(true)}
-            history=log;root.addView(ScrollView(this).apply {addView(log)},LinearLayout.LayoutParams(-1,dp(160)))
+            history=log
+            val logScroll=ScrollView(this).apply {addView(log);visibility=if(log.text.isEmpty())View.GONE else View.VISIBLE}
+            historyScroll=logScroll;root.addView(logScroll,LinearLayout.LayoutParams(-1,dp(96)))
             val input=EditText(this).apply {setTextColor(Color.WHITE);setHintTextColor(Color.LTGRAY);hint="发送消息";maxLines=3;filters=arrayOf(android.text.InputFilter.LengthFilter(2048));inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE;setText(draft)}
             editor=input
-            root.addView(input,LinearLayout.LayoutParams(-1,dp(64)))
+            root.addView(input,LinearLayout.LayoutParams(-1,dp(56)))
             val actions=LinearLayout(this)
-            fun action(label:String,click:()->Unit){actions.addView(text(label).apply {setPadding(dp(6),dp(10),dp(6),dp(10));setSingleLine(true);ellipsize=android.text.TextUtils.TruncateAt.END;isClickable=true;contentDescription=label;setOnClickListener{if(expanded)click()}},LinearLayout.LayoutParams(0,dp(48),1f))}
-            action("＋文件"){collapsePanel();startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            fun action(label:String,description:String=label,click:()->Unit){actions.addView(text(label,13f).apply {gravity=Gravity.CENTER;setPadding(dp(4),dp(4),dp(4),dp(4));setSingleLine(true);ellipsize=android.text.TextUtils.TruncateAt.END;isClickable=true;isFocusable=true;contentDescription=description;setOnClickListener{if(expanded)click()}},LinearLayout.LayoutParams(0,dp(44),1f))}
+            action("＋","选择文件"){openChat(pickFile=true)}
             action("发送"){try{runtime.chat.send(input.text.toString());input.setText("")}catch(e:Exception){Toast.makeText(this,e.message,Toast.LENGTH_SHORT).show()}}
-            action("复制"){runtime.chat.state.value.messages.lastOrNull {it.peerId==runtime.chat.state.value.connectedId && !it.outgoing}?.let {copyMessage(this,it.text)}}
-            action("收起"){collapsePanel()};root.addView(actions)
+            action("收起"){collapsePanel()}
+            action("隐藏"){hidePanel()};root.addView(actions)
+            updateHistory()
         }
         islandWindows?.setExpanded(expanded)
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
-    private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.dispose();islandWindows=null;panel=null;island=null;content=null;header=null;history=null;expanded=false}
+    private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;expanded=false}
     override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);runtime.controller.disconnect();super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){

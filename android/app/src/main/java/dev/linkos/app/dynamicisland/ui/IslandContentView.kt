@@ -8,7 +8,7 @@ import android.widget.ScrollView
 /** A small scrollable window keeps all chat actions reachable above a short IME. */
 class IslandContentView(context: Context) : ScrollView(context) {
     init {
-        isFillViewport = true
+        isFillViewport = false
         background = GradientDrawable().apply {
             setColor(Color.BLACK)
             cornerRadius = 24 * resources.displayMetrics.density
