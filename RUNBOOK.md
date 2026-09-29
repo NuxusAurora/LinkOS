@@ -500,3 +500,46 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 展开胶囊→＋→正文底部“图片 / 文件”；再点＋收回。图片调用照片选择器（旧系统图库），文件调用OpenDocument。选类型后先收起并复用MainActivity，取消保留悬浮草稿；收起/隐藏清空菜单，方向变化保留菜单/草稿。
 
 入口 `android/app/src/main/java/dev/linkos/app/chat/ChatService.kt`（菜单/草稿）、`MainActivity.kt`（一次消费pickImage/pickFile）、`transfer/ImagePickerContract.kt`。按FIFO在设计worktree执行android-check，显式 `adb -s emulator-5580 install -r android/app/build/outputs/apk/debug/app-debug.apk`；核对＋开关、两选择器、取消/草稿、收起重开与旋转。证据 `docs/verification/Attachment_Options_2026-09-28.md`；物理图库/在线发送按RD-027集中验收。
+
+## 测试多实例与两路模拟器（2026-09-29）
+
+入口：windows/src-tauri/src/runtime_config.rs、runtime_status.rs、scripts/test-instance.py；[维护指导](.agents/skills/linkos-feature-maintenance/references/parallel-testing.md)；[验证记录](docs/verification/Parallel_Test_Instances_2026-09-29.md)。本次产物在独立 C:/Users/jacky/.codex/worktrees/parallel-test-instances/New project 7，尚未替换 main 的运行EXE。
+
+普通无参数启动仍单实例。测试参数 --test-instance lane-a / lane-b：标题/托盘标识实例，状态/身份/信任/收件/WebView在 %LOCALAPPDATA%/LinkOS/TestInstances/<id>；最近文件只读 fixtures，收件不能越出 received。测试实例默认仅 loopback 动态端口，BLE/RFCOMM在后端拒绝。原生文件选择器/拖入/剪贴板仍属共享桌面，必须取得 desktop-ui。UI近期文件说明仍沿用“桌面/文档/下载”，测试返回内容实际仅 fixtures。
+
+A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulator-5582，API36 AOSP x86_64，数据在 D:/LinkOS-Test-AVDs/LinkOS_API36_B.avd（C盘空间不足，专用B已迁往D盘），4 GiB / 2vCPU。先取号并确认端口及设备归属，再按需启动B：
+
+    rtk proxy powershell -NoProfile -Command 'Start-Process -FilePath "$env:LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -ArgumentList @("-avd","LinkOS_API36_B","-port","5582","-memory","4096","-cores","2","-gpu","auto","-no-window","-no-boot-anim","-no-snapshot-load","-no-snapshot-save") -WindowStyle Hidden'
+    rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emulator-5582 shell getprop sys.boot_completed
+
+以下从被测worktree执行，替换票号和owner；同一候选两槽联调可使用一张 global-exclusive 票。启动器不代取票、不启动AVD，要求指定模拟器已boot_completed=1。直接启动EXE不会创建reverse，完整联调使用启动器：
+
+    rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner my-test --scope "第一阶段：双实例" --command "两台AVD/真实EXE双向联调"
+    rtk proxy python scripts/test-instance.py start --lane a --ticket 42 --owner my-test --exe windows/src-tauri/target/release/linkos.exe
+    rtk proxy python scripts/test-instance.py start --lane b --ticket 42 --owner my-test --exe windows/src-tauri/target/release/linkos.exe
+    rtk proxy python scripts/test-instance.py status --lane a
+    rtk proxy python scripts/test-instance.py stop --lane a --ticket 42 --owner my-test
+    rtk proxy python scripts/test-instance.py stop --lane b --ticket 42 --owner my-test
+
+票号42仅为示例，必须使用request实际返回的active票。status仅显示最后一次runtime.json诊断快照，不是存活证明；启动/清理会核对PID创建时间、路径及本次reverse。失败保留lease，先恢复清理，再finish；不能按进程名批量结束。只关闭本轮启动的B（adb -s emulator-5582 emu kill），借用A不关闭；确认资源清理再finish。fixtures和收件证据由所属实例保留，二维码/配对令牌不进入提交。
+
+双模拟器回归：各自安装本worktree APK与测试APK，通过真实EXE界面的二维码，将解码JSON送入各自 files/parallel-qr.json，再运行：
+
+    adb -s <serial> shell am instrument -w -r -e lane <a或b> -e class dev.linkos.app.pairing.ParallelInstanceDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
+
+测试手机发送phone-a/b与1MiB，EXE界面选择当前已连接手机，发送reply-a/b并发送fixtures/reply-a.bin或reply-b.bin；文件字节为索引mod251加lane偏移（a=1,b=2，取低8位）。报告 files/parallel-report.json 及 OK (1 test) 必须一致。测试使用真实配对，不引入身份豁免。完成后删除设备报告/二维码；关闭测试进程前保存所需脱敏证据。
+
+原桥接脚本现在必须给Serial（旧文档无Serial示例已被此契约替代）：
+
+    rtk proxy powershell -File scripts/sprint2-device-test.ps1 -Serial emulator-5580 -SkipBuild
+    rtk proxy powershell -File scripts/sprint3-device-test.ps1 -Serial emulator-5582 -SkipBuild
+
+默认HostPort=0，生成二维码后读取实际端口，设备侧同端口reverse --no-rebind；输出分别在artifacts/sprint2-device/<serial>与sprint3-device/<serial>。内存采样器仍按linkos测试进程名采集，多个桥接host并行时不得把该CSV作为单槽内存证据。
+
+队列切换：status显示schema_version=1时仍全局FIFO；新版兼容v1。所有使用中的checkout先同步新脚本/规则，核对无活动/等待票及外部测试占用，再执行：
+
+    rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py migrate --confirm-idle
+
+工具创建备份、保留历史，升级到v2；当前共享库尚未执行。旧入口会拒绝v2，不能删库、绕过或猜测占用。迁移后request一次声明全部资源，例如 --resource slot:a --resource desktop-ui；互不相交的两张票可并发，相交资源FIFO。构建声明build-heavy，物理蓝牙声明bluetooth-adapter。不传resource仍全局独占。出现问题先停止新申请，保留现库与备份，全部占用清理后处理，不能在线回退丢失新票。
+
+自动回归（同样先取票）：scripts/check-test-instance.py，.agents/skills/linkos-test-queue/scripts/check_queue.py，scripts/dev.ps1 windows-check，scripts/dev.ps1 android-check。队列自测使用临时仓库，不能用其通过代替共享库已迁移。

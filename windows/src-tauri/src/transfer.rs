@@ -16,19 +16,30 @@ pub struct Progress {
 pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
 struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool> }
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64 }
-pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf }
+pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf> }
 impl Hub {
-    pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json") }) }
+    pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir,None)}
+    pub fn confined(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir.clone(),Some(received_dir))}
+    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined }) }
+    fn validate_directory(&self,path:&Path)->Result<(),String> {
+        if let Some(root)=&self.confined {
+            crate::runtime_config::reject_links(path)?;
+            let resolved=path.canonicalize().map_err(|_|"测试收件目录不存在")?;
+            if !resolved.starts_with(root.canonicalize().map_err(|_|"测试收件根不存在")?) {return Err("测试收件只能使用当前实例 received 目录".into());}
+        } Ok(())
+    }
     pub fn load(&self)->Result<(),String> {
         if self.settings.exists() {
             if std::fs::metadata(&self.settings).map_err(|_|"收件设置无法读取")?.len()>4096 { return Err("收件设置过大".into()); }
             let cfg:Settings=serde_json::from_slice(&std::fs::read(&self.settings).map_err(|_|"收件设置无法读取")?).map_err(|_|"收件设置损坏，请保留数据后处理")?;
             if cfg.version!=1 || !cfg.received_dir.is_absolute() {return Err("收件目录设置无效".into());}
+            self.validate_directory(&cfg.received_dir)?;
             self.state.lock().map_err(|_|"传输状态不可用")?.received_dir=cfg.received_dir;
         } Ok(())
     }
     pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:s.received_dir.to_string_lossy().into(),tasks:s.tasks.values().cloned().collect()} }
     pub fn directory(&self,path:PathBuf)->Result<(),String> {
+        self.validate_directory(&path)?;
         if !path.is_absolute() || !path.is_dir() {return Err("请选择有效收件文件夹".into());}
         if let Some(parent)=self.settings.parent() {std::fs::create_dir_all(parent).map_err(|_|"无法创建收件设置目录")?;}
         let cfg=Settings {version:1,received_dir:path.clone()};crate::trust::atomic_write(&self.settings,&serde_json::to_vec(&cfg).map_err(|_|"设置编码失败")?)?;
@@ -158,7 +169,7 @@ impl Engine {
     }
     async fn accept(&mut self)->Result<(),String> {
         let a=self.active.as_ref().ok_or("请求已失效")?;let id=a.offer.id().to_string();
-        let dir=self.hub.state.lock().unwrap().received_dir.clone();tokio::fs::create_dir_all(&dir).await.map_err(|_|"无法创建收件目录")?;
+        let dir=self.hub.state.lock().unwrap().received_dir.clone();self.hub.validate_directory(&dir)?;tokio::fs::create_dir_all(&dir).await.map_err(|_|"无法创建收件目录")?;
         let temp=dir.join(format!(".linkos-{id}.partial"));
         let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
         self.active.as_mut().unwrap().receive=Some(Receiving {file:Some(file),temp,dir,hash:Sha256::new(),offset:0});

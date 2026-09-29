@@ -109,6 +109,60 @@ class QueueChecks(unittest.TestCase):
         self.assertTrue(self.call("poll", "--ticket", second["ticket"], "--owner", "linked",
                                   project=other)["ready"])
 
+    def resource_request(self, owner, *values, code=0):
+        flags = [part for value in values for part in ("--resource", value)]
+        return self.call("request", "--owner", owner, "--scope", "resource check", "--command", "fixture", *flags, code=code)
+
+    def test_migration_requires_idle_and_preserves_history(self):
+        first = self.request("v1")
+        self.call("migrate", "--confirm-idle", code=1)
+        self.finish(first)
+        self.call("migrate", code=1)
+        migrated = self.call("migrate", "--confirm-idle")
+        self.assertTrue(Path(migrated["backup"]).is_file())
+        self.assertEqual(self.call("status")["schema_version"], 2)
+        second = self.request("v2")
+        self.assertGreater(second["ticket"], first["ticket"])
+        self.call("migrate", "--confirm-idle", code=1)
+
+    def test_resources_parallel_aliases_and_global_barrier(self):
+        self.call("migrate", "--confirm-idle")
+        a = self.resource_request("a", "slot:a")
+        b = self.resource_request("b", "slot:b")
+        waiting = self.resource_request("a2", "device:emulator-5580", code=2)
+        self.assertTrue(waiting["blocked_by"])
+        self.finish(a)
+        self.call("poll", "--ticket", waiting["ticket"], "--owner", "a2")
+        barrier = self.request("exclusive", code=2)
+        self.finish(b)
+        self.resource_request("b2", "slot:b", code=2)
+        self.finish(waiting)
+        self.call("poll", "--ticket", barrier["ticket"], "--owner", "exclusive")
+
+    def test_multiresource_fifo_and_no_partial_grants(self):
+        self.call("migrate", "--confirm-idle")
+        a = self.resource_request("a", "slot:a", "desktop-ui")
+        both = self.resource_request("both", "slot:a", "slot:b", code=2)
+        self.resource_request("later-b", "slot:b", code=2)
+        independent = self.resource_request("independent", "build-heavy")
+        self.finish(a); self.finish(independent)
+        self.assertTrue(self.call("poll", "--ticket", both["ticket"], "--owner", "both")["ready"])
+        self.resource_request("both", "slot:a", code=1)
+
+    def test_parallel_requests_respect_capacity_and_unknown_resources(self):
+        self.call("migrate", "--confirm-idle")
+        def submit(i):
+            result=subprocess.run([sys.executable,"-B",str(QUEUE),"--project",str(self.project),
+                "request","--owner",str(i),"--scope","stress","--command","fixture","--resource",f"instance:stress-{i}"],
+                capture_output=True,text=True)
+            self.assertIn(result.returncode,(0,2),result.stderr)
+            return json.loads(result.stdout)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            rows=list(pool.map(submit,range(8)))
+        self.assertEqual(sum(r["ready"] for r in rows),2)
+        self.assertEqual(len({r["ticket"] for r in rows}),8)
+        self.resource_request("bad","slot:c",code=1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

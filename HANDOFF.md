@@ -1,10 +1,13 @@
 # Handoff
 
-## 当前 · 测试多实例设计（2026-09-28，未实施）
+## 当前 · 测试多实例已实现（2026-09-29）
 
-- 已完成 [测试多实例与资源并发设计](docs/plans/Parallel_Test_Instances.md)：测试 ID 隔离 EXE 锁、身份/信任/收件/WebView 数据，动态监听端口，两台 AVD 与按资源 FIFO；正常启动保留单实例。
-- 本轮只交付设计与静态核对，未修改运行代码、队列数据库或模拟器，未运行构建及两阶段测试。现行全局 FIFO 继续有效。
-- 下一步实施从最新 main 建立独立设计 worktree，按计划先完成实例隔离再实现队列迁移；重点验证全部 WebView 创建时机、Kotlin/测试桥端口链路与两路互不干扰。真实蓝牙/桌面输入共享资源仍独占。
+- 独立 codex/parallel-test-instances，main 基线 3e07561。新增显式测试 ID、每实例锁/身份/信任/收件/WebView、动态 loopback 端口、测试 BLE/RFCOMM 拒绝；普通启动保持单实例。启动器按票和 PID 创建时间管理 EXE 与精确 reverse。
+- 第一阶段 #40 双 AVD + 两个真实 EXE：配对/错误 pin、双向聊天/1 MiB 哈希、WebView 存储隔离、A 退出 B 存活及 A 重启通过；指定 serial 的 Sprint2 配对和 Sprint3 双向100 MiB通过。#41清理回归3项、队列9项通过；Windows前端2/Rust22与Android core36、构建/lint证据见 [本轮验证](docs/verification/Parallel_Test_Instances_2026-09-29.md)。
+- #40/#41已清理释放：测试EXE/reverse/B模拟器/本轮构建守护进程退出；借用A与原正式EXE保留。正式身份/信任哈希未变。B AVD在D盘，命令见RUNBOOK。
+- 队列v2实现完成且临时仓库迁移/并发/FIFO回归通过，共享库仍v1；主线及其他测试入口同步后才可空闲迁移。不得删库让旧脚本继续运行。并发的桌面交互、蓝牙和重构建仍按资源独占。
+- 当前 main 3e07561 的 EXE PID25172仍运行；按项目规则保留设计分支，未改main、未结束该进程、未推送。待main无运行占用并再次核对最新提交后快进合入。
+- 第二阶段在提交实现后登记唯一 Real_Device_Pending 清单；真实蓝牙、真实USB/Wi-Fi、原生选择器/剪贴板和多登录会话尚未验收。
 
 ## 当前 · 聊天与连接两个模块（2026-09-28）
 
