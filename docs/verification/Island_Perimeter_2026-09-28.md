@@ -10,9 +10,9 @@
 
 ## 静态与构建、自动回归
 
-- FIFO #17：`scripts/dev.ps1 android-check`，core 36 项通过、APK 构建/lint 通过；lint 0 errors/17 warnings/2 hints。`windows-check` 前端 2 项、Rust 19 项通过、2 项忽略；单实例测试覆盖重复句柄、释放与实际子进程争用。Windows debug 构建通过。日志在 `artifacts/island-perimeter`。
+- FIFO #17：`scripts/dev.ps1 android-check`，core 36 项通过、APK 构建/lint 通过；lint 无错误。`windows-check` 前端 2 项、Rust 19 项通过、2 项忽略；单实例测试覆盖重复句柄、释放与实际子进程争用。Windows debug 构建通过。日志在 `artifacts/island-perimeter`。
 - #18：正式 `windows-build` 完成，实际 release EXE 关闭主窗后首实例仍存活；第二实例退出0、未创建第二服务；结束本轮拥有的首进程后第三次启动成功。记录 `windows-release-runtime.txt`：first=34356、second=28652、restart=23756。debug 的对应检查同样通过。所有本轮 EXE 已结束，未终止用户进程。
-- #20（04:27:21–04:34:48 UTC）：按资格串行 `android-check` 42s、`android-test-build` 15s 完成；复用未变更 core 回归，最终 APK/test APK 均安装 Success；`adb -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，OK(13 tests)。11 个几何/双窗/实际竖排字形断言，2 个边框时钟与 Bitmap 渲染测试；日志 `android-check-20.log`、`android-test-build-20.log`、`instrumentation-20.log`。这些证据不等于真实射频连接通过。
+- #20（04:27:21–04:34:48 UTC）：按资格串行 `android-check` 42s、`android-test-build` 15s 完成；复用未变更 core 回归；最终 lint XML 为0 errors/22 warnings/2 hints，最终 APK/test APK 均安装 Success；`adb -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，OK(13 tests)。11 个几何/双窗/实际竖排字形断言，2 个边框时钟与 Bitmap 渲染测试；日志 `android-check-20.log`、`android-test-build-20.log`、`instrumentation-20.log`。这些证据不等于真实射频连接通过。
 
 ## 第一阶段实际界面与行为
 
