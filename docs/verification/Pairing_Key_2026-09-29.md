@@ -48,3 +48,24 @@
 纯协议不依赖平台/UI/存储；PairingKeyClient只依赖系统网络/已配对蓝牙，不写信任；Controller注入resolver并进入原认证；Shared同锁拥有票据、额度与原子消费；UI发意图/读快照。Bouncy Castle仅轻量曲线API，不注册全局Provider；原TLS pin、Keystore、DPAPI和Room schema保持。密码不记录、持久化或写剪贴板。
 
 真实Wi-Fi广播/防火墙/访客隔离、系统配对/RFCOMM射频、双通道并发消费、物理相机扫码/OEM/后台、旋转/大字体/读屏/高DPI等，统一登记 [RD-035](Real_Device_Pending.md)，状态 **待用户集中真机测试**。RFC/交叉向量和字节流验证不能替代独立密码学审计。最新main已前进至共享剪贴板版本，最终集成需保留双方历史并复验后按独立FIFO快进；下文追加实际集成结果。
+
+## 最新main集成 · #77
+
+集成实现 `4e4c11e8af248f9937aa1971f533a0e9977ab527`，保留双方历史合并main `c14bc4924767ca1f00a54a4c2636d89aa17d3d91`。逐项解决三处冲突：HANDOFF同时保留两项记录；Android LinkRuntime同时注入PairingKeyClient和Clipboard/Chat/Files路由；Windows SessionService同时初始化ClipboardHub与key_task。原认证锁、剪贴板关闭默认、撤权及两通道生命周期保持。AGENTS记录五位密码授权，两个契约及维护索引均保留。
+
+- 冻结源码 SHA-256 `8e1c274d01155f6514a5e1d36b2572f0677540aae7a0e1a46ccf53b346835604`，方法同前。被测暂存树 `6aed7c6a29957993bd91c117988c1054c9d79ff1`，`artifacts/key-checks/merge-77-staged.diff` 保存完整合并差异；释放前逐文件摘要未变，立即提交合并结果。
+- #77四个构建/检查入口均成功，Windows CARGO_BUILD_JOBS=1。前端2/2，Rust31 passed /3手动host ignored，core54/54；lint0 errors /23 warnings /2 hints。Windows EXE和两APK成功，弃用/测试专用编译警告保留。
+- 票登记A上的6项组件计划，阅读主线Clipboard指导后实际把全部6项转到已声明的无窗口B，排除Qt宿主剪贴板同步干扰；没有修改冻结源码/测试和全局资源范围。实际目标为 `LinkOS_API36_B / emulator-5582`（Android16/API36 AOSP x86_64），本轮自有PID10736以 -no-window/-no-snapshot-load/-no-snapshot-save、4GiB/2vCPU启动，boot_completed=1后安装当前两APK。导航/01234/非法输入/取消重开、信任迁移、原生ClipData敏感标记/关闭/断连及设置 **OK(6 tests)**。日志 `ui-instrumentation-77-b.txt`；不宣称在A执行了这些6项。
+- A `emulator-5580` 的密码桥与原扫码桥分别 **OK(1 test)**，同前命令，实际UDP-SPAKE2→原TLS/Keystore/Room→消费/重连/撤销以及旧QR路径通过。
+- `node scripts/clipboard-device-test.mjs --ticket 77 --owner pairing-key-20260929 --lane b --python-libs artifacts/qr-libs --exe D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe`：实际EXE显式test-instance lane-b，经实际QR/TLS连接真实App；宿主独立性、手机→Windows/Windows→手机原生文本、新系统SMS数字码、关闭OTP与关闭共享全部通过，仪器 **OK(1 test)**，脚本退出0/result.passed=true。阶段 paired→clipboard_independent→await_pc→await_sms→await_disabled_sms→await_disabled_pc→passed。仅loopback/ADB reverse，不代表实体网络或运营商短信。
+- 解码依赖从既有公开测试库复制到本工作区独立ignored目录，Pillow12.3.0/zxing-cpp3.1.1，未改其他worktree库；系统原有文本剪贴板仅保存在调用进程内存，finally恢复，未输出或写文件。
+- `artifacts/shared-clipboard/windows-wide.png/windows-narrow.png` 实际原生宽屏和360×700 CSS viewport截图已查看，剪贴板控件/说明可达。360为压力预览，原生主窗最小宽度720；不计作物理DPI/读屏成功。密码UI同源复用#62/#76对应预览。
+- 清理：脚本stop自有EXE/reverse并删临时QR/设备报告；A/B App停止、两者reverse空，A IME0；只关闭本轮启动的B，父进程也退出。无本轮EXE/主机/cargo/rustc/java/qemu5582进程。借用A与既有无线真手机ADB连接保留，未操作该手机。#77 **passed**释放。
+
+| #77最终产物 | SHA-256 |
+| --- | --- |
+| android/app/build/outputs/apk/debug/app-debug.apk | 50df731a3c318e0f76bbc40857afa0fdd082b062124356e3b1a03666f2168006 |
+| android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | 8357ba491c8b721902a60b56f12119fc3410e87a5d9edf6f6e5ed3c33f17eaeb |
+| D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe | d923da5c655bd307e5cea8a2550ffcc4b8c1dc7ae6d2bdf4d9c2e8ffc25f70e1 |
+
+RD-033/034/035及原绑定关联场景采用此集成版本待用户集中真机测试；保留历史证据。当前候选包含最新main，第一阶段完成，文档静态核对后申请独立main合入票；具体合入记录随后追加。

@@ -197,6 +197,10 @@
 
 ## 新批次 · 五位数字密码绑定（2026-09-29）
 
+### 最终集成版本更新 · #77
+
+集成实现 `4e4c11e8af248f9937aa1971f533a0e9977ab527` 包含main `c14bc492` 共享剪贴板；第一阶段#77：前端2/Rust31/core54/lint0/两APK/EXE、headless B5582界面/密码取消重开/迁移/Clip组件6、A5580密码与原QR绑定各1、实际EXE+B双向原生剪贴板/新SMS/关闭开关/宿主独立性及原生宽窄UI全部通过，资源清理后passed释放。最终产物和SHA256见[专项验证#77](Pairing_Key_2026-09-29.md)。RD-035、受组合/会话变更影响的RD-033/034及原绑定关联场景统一按此集成版本待用户集中真机测试；历史实现与通过证据保留，旧产物不自动代表本版通过。下列e7238cf/#76为独立实现历史。
+
 - 实现 `e7238cf3105f3b530b99ca98830ed87e784419b3`，设计 `codex/pairing-key`，基线main `ad5f8fb7746c7009f16692dd8ebb5daadf5c4df5`；最新main已有RD-033/034，新增编号为RD-035。当前实现先通过第一阶段并提交，随后同步最新main复验并在本批追加最终版本，不将旧产物自动算作新集成通过。
 - #76：官方LinkOS_API36/emulator-5580，Android16/API36 AOSP；core48/lint0/两APK、输入/非法文本/取消重开/导航/迁移4、真实UDP-SPAKE2→固定证书TLS→Keystore/Room绑定桥1、原QR绑定桥1，以及数字软键盘01234/取消重开为空通过；Windows/协议同源复用#62前端2/Rust27/release与原生倒计时/刷新/过期预览。资源清理后passed释放，未操作真手机。
 - 工作区 `C:/Users/jacky/.codex/worktrees/pairing-key/New project 7`，APK `android/app/build/outputs/apk/debug/app-debug.apk`，仪器APK `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`，EXE `D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe`；产物SHA256、源码摘要、命令与失败/修复证据见[专项验证](Pairing_Key_2026-09-29.md)。RD-014/019等原绑定/蓝牙/存储场景保留旧证据，在本版按受影响范围关联复验。
