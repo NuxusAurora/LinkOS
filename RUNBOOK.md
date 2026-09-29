@@ -160,6 +160,8 @@ Gradle Wrapper 源码来自 Gradle v8.13.0 官方仓库；发行包 SHA-256 已�
 
 ## Android 官方模拟器
 
+测试多实例并发的拟议入口、资源隔离、队列迁移和验收见 [设计计划](docs/plans/Parallel_Test_Instances.md)。当前尚未实施，文中测试参数与新脚本不可直接使用；仍按本节单 AVD 和现行全局 FIFO 操作。
+
 本机已安装并启动：Android Emulator 稳定版 37.1.11；官方 Android 16 / API 36 AOSP x86_64 镜像 revision 2（无需 Google 商店），AVD `LinkOS_API36`，专用端口 5580 / 序列号 `emulator-5580`。使用 4 GiB RAM、4 核、1080×2400、420 dpi、4 GiB 数据分区及自动 GPU；本次 `-accel-check` 返回 0，WHPX 10.0.26200 可用，无需修改 BIOS 或重启。SDK 在 `%LOCALAPPDATA%/Android/Sdk`，AVD 在 `%USERPROFILE%/.android/avd`。桌面快捷方式“LinkOS 安卓虚拟机”用于日常手动启动；代理自动启动与测试必须先取号，同一 AVD 已开时直接使用。#16 首次验证 core 36 项、仪器 14 项通过，lint 0 errors；胶囊竖屏显示/展开/收起/拖动、横屏顶部已实际预览，范围与限制见 [环境验收记录](docs/verification/Emulator_2026-09-28.md)。
 
 ```powershell
