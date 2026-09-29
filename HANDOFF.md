@@ -1,5 +1,13 @@
 # Handoff
 
+## 当前 · 完整项目迁入 D 盘（2026-09-29）
+
+- 实体主工作区为 `D:/tool/LinkOS`，迁移基线 main 为 `edeb9433bb4c4b1e9f934cc39a72d56025ae9c55`；源码、Git 历史、隐藏文件、便携工具、缓存、产物及验收记录一起保留。旧 C 盘根目录仅留 15 个映射，Git main 工作区指向 D 盘，现有聊天仍可通过旧路径访问。
+- 用户授权删除不用的 worktree：已清理 9 个已合入、无进行中工作的工作区，分支引用未删除，验收 artifacts 和唯一未跟踪的 Python 缓存先保存。Codex 归档工具因未绑定当前聊天而拒绝，随后用 Git worktree 移除；Android 长路径残留在确认已取消登记后清理。
+- 保留 `codex/pairing-key` / `bb420aa0` 于 `D:/tool/LinkOS/.worktrees/pairing-key/New project 7`，Git 登记已修复，旧路径为 junction。原 `D:/LinkOS-Builds` 集中至 `.builds/`，旧路径为 junction，#77 集成产物保留。
+- 主目录 64,625 文件 / 13 链接、保留工作区 5,866 文件 / 4 junction 逐文件核对通过；构建缓存剩余复制的 20,142 文件 SHA-256 一致，最终库存 55,998 文件 / 12,087,427,547 字节与初始一致。迁移后复核 70,126 个应用/工具/产物文件通过，Git 完整性及全部分支/tag 引用核对通过；Windows target 压缩约节省 4.8 GiB。
+- FIFO #85 仅维护 5 份迁移文档并静态核对、本地提交。本轮没有构建/虚拟机/真机/视觉复验，#83 的失败及未测项继续按唯一清单处理；后续操作用 RUNBOOK 新路径。见 [迁移记录](docs/verification/Project_Relocation_2026-09-29.md)；本地原始证据在 ignored `artifacts/project-relocation-2026-09-29/`。
+
 ## 当前 · 集中真机 ADB #83 已执行（2026-09-29）
 
 - 无线目标已连接并确认 HUAWEI PLA-AL10 / Android 12 / API 31，安装了最终集成 #77 的两 APK。main `cc122099` 与产物工作区 `bb420aa0` 的差异仅为文档，三份产物 SHA-256 与 #77 一致；没有改运行源码。

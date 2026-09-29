@@ -1,15 +1,41 @@
 # LinkOS 运行与验证
 
+## 当前项目目录：D 盘（2026-09-29）
+
+实体主工作区为 `D:/tool/LinkOS`。新操作从这里进入；旧 C 盘根目录仅保留映射供现有聊天和脚本访问，没有实体项目文件。main 的本地 `core.worktree` 指向新目录，所有 worktree 共用迁入后的 `.git/linkos-test-queue/queue.sqlite3`，原票号保留。
+
+| 内容 | 当前路径 |
+| --- | --- |
+| 主线代码、文档、便携工具 | `D:/tool/LinkOS`、`.tools/` |
+| 保留的 #77 集成工作区 | `D:/tool/LinkOS/.worktrees/pairing-key/New project 7` |
+| 外部 Rust/Gradle 缓存 | `D:/tool/LinkOS/.builds/` |
+| #77 Windows 集成 EXE | `D:/tool/LinkOS/.builds/pairing-key/cargo-target/release/linkos.exe` |
+| #77 Android APK | `D:/tool/LinkOS/.worktrees/pairing-key/New project 7/android/app/build/outputs/apk/debug/app-debug.apk` |
+| 迁移清单、SHA-256、退休工作区 artifacts | `artifacts/project-relocation-2026-09-29/`（ignored） |
+
+```powershell
+Set-Location 'D:/tool/LinkOS'
+rtk git status --short --branch
+rtk git worktree list
+rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
+```
+
+`.worktrees/` 和 `.builds/` 在本地 `.git/info/exclude` 排除，不将 nested worktree 或缓存加入 main。主线 Windows target 已启用 NTFS 压缩，摘要一致；普通运行/构建入口沿用本文。系统 SDK、AVD 和个人应用状态沿用原本机位置。
+
+已清理 android-emulator、chat-attachment-options、desktop-simplify、island-in-app-ring、island-perimeter-lock、parallel-test-instances、shared-clipboard、simplify-connection、two-modules 共 9 个工作区，其提交和验收记录保留。历史记录中的这些路径只作来源定位；继续对应设计时从最新 main 按既有规则建立新 worktree。当前集中真机使用上表 #77 产物。
+
+维护步骤见 [工作区迁移指导](.agents/skills/linkos-feature-maintenance/references/workspace-relocation.md)，实际核对见 [迁移记录](docs/verification/Project_Relocation_2026-09-29.md)。本轮没有新增功能测试结果。
+
 ## 集中实机 ADB：本轮入口与限制（2026-09-29）
 
 最新 #83 已连接 HUAWEI PLA-AL10 / Android 12 / API 31；27 项 Android 仪器为 25 通过、2 失败，范围与原因见 [实机记录](docs/verification/Real_Device_ADB_2026-09-29.md)，状态只维护在 [唯一清单](docs/verification/Real_Device_Pending.md)。此前 #80/#81 连接超时是历史记录；当前地址仍为 `10.234.96.191:5555`，后续每批重新确认地址和物理型号。ADB 连接本身不是功能通过证据。
 
-按 FIFO 从 `C:/Users/jacky/.codex/worktrees/pairing-key/New project 7` 申请第二阶段票；取得 active/ready 后，显式 `adb -s <物理serial>` 安装 #77 集成 APK。系统栈入口为 TrustMigrationDeviceTest、TransportFailureDeviceTest、PinnedTrustDeviceTest；手机界面入口为 ModuleNavigationDeviceTest、InAppIslandDeviceTest、IslandGeometryDeviceTest、IslandBorderDeviceTest。ClipboardDeviceTest 的 `settingsAreAccessibleAndRemainOffByDefault` 只检查设置可达，未运行会覆盖剪贴板的适配器测试，不能当成真实共享/短信验收。
+按 FIFO 从 `D:/tool/LinkOS/.worktrees/pairing-key/New project 7` 申请第二阶段票；取得 active/ready 后，显式 `adb -s <物理serial>` 安装 #77 集成 APK。系统栈入口为 TrustMigrationDeviceTest、TransportFailureDeviceTest、PinnedTrustDeviceTest；手机界面入口为 ModuleNavigationDeviceTest、InAppIslandDeviceTest、IslandGeometryDeviceTest、IslandBorderDeviceTest。ClipboardDeviceTest 的 `settingsAreAccessibleAndRemainOffByDefault` 只检查设置可达，未运行会覆盖剪贴板的适配器测试，不能当成真实共享/短信验收。
 
 已有物理设备的桥接命令从上述产物工作区运行，先确认没有旧宿主/端口占用，并沿用已验证的独立 Rust 缓存，避免误触发另一 target 的重编译：
 
 ```powershell
-$env:CARGO_TARGET_DIR = 'D:/LinkOS-Builds/pairing-key/cargo-target'
+$env:CARGO_TARGET_DIR = 'D:/tool/LinkOS/.builds/pairing-key/cargo-target'
 $env:CARGO_BUILD_JOBS = '1'
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 10.234.96.191:5555 -SkipBuild
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 10.234.96.191:5555 -SkipBuild
@@ -21,7 +47,7 @@ SkipBuild 只跳过 Android 构建，Rust 宿主仍经 cargo test 启动。本�
 
 ## 五位数字密码绑定
 
-最终集成实现 `4e4c11e` 包含main共享剪贴板，第一阶段#77通过；集中真机使用 `C:/Users/jacky/.codex/worktrees/pairing-key/New project 7/android/app/build/outputs/apk/debug/app-debug.apk` 和 `D:/LinkOS-Builds/pairing-key/cargo-target/release/linkos.exe`，摘要及限制见专项证据。Git合入仅更新源码，main忽略目录中的历史产物需要重新构建后使用；RD-033/034/035使用当前集成版本验收。
+最终集成实现 `4e4c11e` 包含main共享剪贴板，第一阶段#77通过；集中真机使用 `D:/tool/LinkOS/.worktrees/pairing-key/New project 7/android/app/build/outputs/apk/debug/app-debug.apk` 和 `D:/tool/LinkOS/.builds/pairing-key/cargo-target/release/linkos.exe`，摘要及限制见专项证据。Git合入仅更新源码，main忽略目录中的历史产物需要重新构建后使用；RD-033/034/035使用当前集成版本验收。
 
 电脑“连接”→“添加手机”同时显示二维码和 **5 位数字密码**（含前导 0）；手机“连接”→“密钥绑定”输入后点“绑定”。密码 120 秒有效，扫码/密码共用一次性票据；重新生成使旧票据失效。每组密码最多 5 次查询（正确查询也计数），用完可重新生成，二维码仍可使用。
 
@@ -567,7 +593,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 ## 测试多实例与两路模拟器（2026-09-29）
 
-入口：windows/src-tauri/src/runtime_config.rs、runtime_status.rs、scripts/test-instance.py；[维护指导](.agents/skills/linkos-feature-maintenance/references/parallel-testing.md)；[验证记录](docs/verification/Parallel_Test_Instances_2026-09-29.md)。本次产物在独立 C:/Users/jacky/.codex/worktrees/parallel-test-instances/New project 7，尚未替换 main 的运行EXE。
+入口：windows/src-tauri/src/runtime_config.rs、runtime_status.rs、scripts/test-instance.py；[维护指导](.agents/skills/linkos-feature-maintenance/references/parallel-testing.md)；[验证记录](docs/verification/Parallel_Test_Instances_2026-09-29.md)。该历史工作区已在完整迁移中清理，原 artifacts 保存在迁移证据目录；当前集中验收使用本文开头的 #77 集成产物。
 
 普通无参数启动仍单实例。测试参数 --test-instance lane-a / lane-b：标题/托盘标识实例，状态/身份/信任/收件/WebView在 %LOCALAPPDATA%/LinkOS/TestInstances/<id>；最近文件只读 fixtures，收件不能越出 received。测试实例默认仅 loopback 动态端口，BLE/RFCOMM在后端拒绝。原生文件选择器/拖入/剪贴板仍属共享桌面，必须取得 desktop-ui。UI近期文件说明仍沿用“桌面/文档/下载”，测试返回内容实际仅 fixtures。
 
@@ -621,7 +647,7 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 合入状态：2026-09-29 FIFO #52已将上述实现快进合入main候选ce22b57，#53记录文档；不代表main忽略目录下旧EXE已重新构建或替换。当前已测EXE/APK仍在parallel-test-instances工作区，最终哈希见#50验证记录。共享库仍v1，迁移步骤及其他checkout同步要求不变。
 ## 共享剪贴板与验证码（2026-09-29）
 
-实现f882e56及清单0e611d1已通过FIFO #72合入本地main；#74只记录文档。已测APK/EXE仍在 `C:/Users/jacky/.codex/worktrees/shared-clipboard/New project 7`，摘要见 [专项证据](docs/verification/Shared_Clipboard_2026-09-29.md)；合入源码不会自动替换main忽略目录中的旧产物。两端须更新到本版后启用，真实设备按RD-033/034集中验收。
+实现f882e56及清单0e611d1已通过FIFO #72合入本地main；#74只记录文档。#72 原工作区已清理，原 artifacts 保存在迁移证据目录；当前集成 APK/EXE 使用本文开头 #77 的新路径。历史摘要见 [专项证据](docs/verification/Shared_Clipboard_2026-09-29.md)；合入源码不会自动替换main忽略目录中的旧产物。两端须更新到本版后启用，真实设备按RD-033/034集中验收。
 
 两端更新后，电脑聊天页展开“共享剪贴板设置”，为选中的手机开启；手机“聊天 → 设置”开启“共享剪贴板”。显示就绪后新复制文本自动同步。电脑每次仅选择一台可信手机，换手机会停止旧手机共享。
 
@@ -629,7 +655,7 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 
 入口：protocol/clipboard-v1.json，Windows src-tauri/src/clipboard.rs/native_clipboard.rs/session.rs/main.rs 与 src/chat.ts/modules.css；Android core ClipboardController.kt、app clipboard/AndroidClipboard.kt/OtpSmsReceiver.kt、LinkApplication/MainActivity、ui/ChatScreen。维护指导 .agents/skills/linkos-feature-maintenance/references/clipboard.md；设计 docs/plans/Shared_Clipboard.md。
 
-先取 FIFO 票，执行 windows-check/android-check/android-test-build/windows-build；资源较紧时 Windows 构建设置 CARGO_BUILD_JOBS=1。本设计 Rust target 独立保存在 D:/LinkOS-Builds/shared-clipboard/target（worktree target 为 junction），不覆盖其他任务输出。专用 LinkOS_API36_B 在取得资格后以 -port 5582 -no-window -no-snapshot-load -no-snapshot-save 启动；显式 emulator-5582 安装本 worktree 的 app-debug.apk/app-debug-androidTest.apk。无窗口避免 Qt 宿主剪贴板共享干扰；脚本另做独立性预检。原生组件仪器：
+先取 FIFO 票，执行 windows-check/android-check/android-test-build/windows-build；资源较紧时 Windows 构建设置 CARGO_BUILD_JOBS=1。本设计 Rust target 独立保存在 D:/tool/LinkOS/.builds/shared-clipboard/target（旧工作区已清理，缓存保留），不覆盖其他任务输出。专用 LinkOS_API36_B 在取得资格后以 -port 5582 -no-window -no-snapshot-load -no-snapshot-save 启动；显式 emulator-5582 安装本 worktree 的 app-debug.apk/app-debug-androidTest.apk。无窗口避免 Qt 宿主剪贴板共享干扰；脚本另做独立性预检。原生组件仪器：
 
     rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emulator-5582 shell am instrument -w -r -e class dev.linkos.app.clipboard.ClipboardDeviceTest,dev.linkos.app.ui.ModuleNavigationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
 

@@ -34,6 +34,8 @@
 
 ## 开发工具
 
+实体工作区现为 `D:/tool/LinkOS`，便携工具、ignored 产物及保留的集成 worktree 已一起迁入，旧路径以映射兼容。目录迁移、共享工具 junction、Git common-dir/FIFO、闲置工作区保存与清理见 [工作区迁移指导](workspace-relocation.md)，当前路径/命令见 RUNBOOK，证据见 `docs/verification/Project_Relocation_2026-09-29.md`。含 junction 的目录采用原生目录重命名或保留链接的复制，避免递归 Move-Item 遍历共享目标。
+
 Android 官方模拟器配置与启动/安装/仪器测试入口见 `RUNBOOK.md` 的“Android 官方模拟器”。本机专用 AVD 使用 `LinkOS_API36` / `emulator-5580`，与真实手机并存时必须显式 `adb -s`；现有 Sprint 设备桥脚本没有序列号参数，不能在多设备环境直接运行。维护时核对稳定版模拟器、镜像来源/校验、加速可用性、AVD 配置及实际产物 SHA-256；本地 SDK、AVD、下载与截图不提交。模拟器是运行真实应用的测试环境，不向业务状态注入在线设备或信任；系统仿真蓝牙结果不得扩展为电脑真实射频互通。后续增加镜像/设备测试时同步本节、技能索引、RUNBOOK 和 HANDOFF，保留 FIFO 与真机待测边界。
 
 入口：`scripts/dev.ps1`、`scripts/repair-adb-interface.ps1`、`scripts/generate-pairing-vectors.mjs`、`scripts/sprint2-device-test.ps1`、`scripts/sprint3-device-test.ps1`、`scripts/make-transfer-fixture.mjs`、`scripts/sample-transfer-memory.ps1`、`windows/vite.config.ts`、两端构建配置/锁文件、`windows/app-icon.svg` 和 `windows/src-tauri/icons/`。设备桥的独立身份、临时 QR、清理和结果判定见 [绑定专项指导](pairing.md) 与 [文件指导](files.md)。
