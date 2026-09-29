@@ -23,10 +23,11 @@ internal class BluetoothClient(private val context:Context) {
         continuation.invokeOnCancellation {close()}
         scope.launch {
             try {
-                val adapter=context.getSystemService(BluetoothManager::class.java).adapter?:error("电脑和手机需要支持经典蓝牙")
+                val adapter=context.getSystemService(BluetoothManager::class.java).adapter?:throw TransportUnavailableException("手机没有蓝牙适配器")
+                if(!adapter.isEnabled) throw TransportUnavailableException("请开启手机蓝牙")
                 val address=target.endpoint.removePrefix("bt://").removeSuffix("/linkos")
                 // Explicit permission check and SecurityException handling also protect revoked permissions.
-                require(context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)==android.content.pm.PackageManager.PERMISSION_GRANTED) {"请允许附近设备权限"}
+                if(context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)!=android.content.pm.PackageManager.PERMISSION_GRANTED) throw TransportUnavailableException("请允许附近设备权限")
                 val device=adapter.getRemoteDevice(address)
                 val opened=device.createRfcommSocketToServiceRecord(UUID.fromString("4c696e6b-4f53-4001-8001-000000000001"))
                 socket=opened
@@ -49,9 +50,9 @@ internal class BluetoothClient(private val context:Context) {
                 }
                 scope.launch {
                     try {for(frame in outgoing)BluetoothFrames.write(tls.output,frame)}
-                    catch(error:Exception) {close(error)}
+                    catch(error:Exception) {close(transportFailure(error))}
                 }
-                scope.launch {while(isActive) {delay(15000);if(outgoing.trySend(BluetoothFrames.Frame(9,byteArrayOf())).isFailure) {close(IOException("蓝牙心跳发送失败"));break}}}
+                scope.launch {while(isActive) {delay(15000);if(outgoing.trySend(BluetoothFrames.Frame(9,byteArrayOf())).isFailure) {close(SessionProtocolException("蓝牙发送队列超过限制"));break}}}
                 if(continuation.isActive)continuation.resume(connection) {_,value,_->value.close()} else {close();return@launch}
                 while(isActive) {
                     val frame=BluetoothFrames.read(tls.input)
@@ -59,11 +60,14 @@ internal class BluetoothClient(private val context:Context) {
                         1 -> messages.send(SessionFrame.Text(BluetoothFrames.text(frame.bytes)))
                         2 -> {require(frame.bytes.size>TransferProtocol.HEADER);messages.send(SessionFrame.Binary(frame.bytes))}
                         9 -> check(outgoing.trySend(BluetoothFrames.Frame(10,frame.bytes)).isSuccess)
-                        8 -> throw IOException("蓝牙连接已关闭")
+                        8 -> {
+                            val code=if(frame.bytes.size>=2) ((frame.bytes[0].toInt() and 255) shl 8) or (frame.bytes[1].toInt() and 255) else 1000
+                            if(code in setOf(1002,1003,1007,1008,1009,1010)) throw SessionProtocolException("电脑拒绝了会话协议")
+                            throw IOException("蓝牙连接已关闭")
+                        }
                     }
                 }
-            } catch(error:SecurityException) {val failure=IOException("请允许附近设备权限",error);if(continuation.isActive)continuation.resumeWithException(failure);close(failure)}
-            catch(error:Exception) {if(continuation.isActive)continuation.resumeWithException(error);close(error)}
+            } catch(error:Exception) {val failure=transportFailure(error);if(continuation.isActive)continuation.resumeWithException(failure);close(failure)}
         }
     }
 }

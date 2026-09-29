@@ -41,8 +41,15 @@ pub struct PairingQr {
     pub name: String,
     pub server_id: String,
     pub endpoint: String,
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "nonempty_alternate")]
+    pub alternate_endpoint: String,
     pub token: String,
     pub expires: u64,
+}
+fn nonempty_alternate<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    let value = String::deserialize(deserializer)?;
+    if value.is_empty() { return Err(serde::de::Error::custom("备用地址不能为空")); }
+    Ok(value)
 }
 impl PairingQr {
     pub fn validate(&self, now: u64) -> Result<(), String> {
@@ -50,6 +57,10 @@ impl PairingQr {
             return Err("无效绑定二维码".into());
         }
         endpoint(&self.endpoint)?;
+        if !self.alternate_endpoint.is_empty() {
+            endpoint(&self.alternate_endpoint)?;
+            if self.endpoint.starts_with("bt://") == self.alternate_endpoint.starts_with("bt://") { return Err("备用地址必须使用另一种通道".into()); }
+        }
         if decode(&self.token)?.len() != 32 || self.expires <= now || self.expires > now + QR_TTL { return Err("二维码已过期或有效期无效".into()); }
         Ok(())
     }
@@ -84,6 +95,14 @@ pub fn verify(server_id: &str, challenge: &str, auth: &Auth) -> Result<String, S
 mod tests {
     use super::*;
     #[test]
+    fn shared_dual_transport_qr_vectors() {
+        let data: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/pairing-v1.json")).unwrap();
+        for v in data["qr_vectors"].as_array().unwrap() {
+            let result=serde_json::from_str::<PairingQr>(v["json"].as_str().unwrap()).map_err(|e|e.to_string()).and_then(|qr|qr.validate(v["now"].as_u64().unwrap()));
+            assert_eq!(result.is_ok(),v["valid"].as_bool().unwrap(),"{}",v["name"]);
+        }
+    }
+    #[test]
     fn shared_signature_vectors() {
         let data: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/pairing-v1.json")).unwrap();
         for v in data["auth_vectors"].as_array().unwrap() {
@@ -97,7 +116,7 @@ mod tests {
         let vectors:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/bluetooth-session-v1.json")).unwrap();
         for value in vectors["vectors"]["valid_endpoints"].as_array().unwrap() {assert!(endpoint(value.as_str().unwrap()).is_ok());}
         for value in vectors["vectors"]["invalid_endpoints"].as_array().unwrap() {assert!(endpoint(value.as_str().unwrap()).is_err());}
-        let mut qr = PairingQr { v: 1, name: "我的电脑".into(), server_id: "a".repeat(64), endpoint: "wss://192.168.1.2:53317/linkos".into(), token: b64(&[0;32]), expires: 220 };
+        let mut qr = PairingQr { v: 1, name: "我的电脑".into(), server_id: "a".repeat(64), endpoint: "wss://192.168.1.2:53317/linkos".into(), alternate_endpoint: String::new(), token: b64(&[0;32]), expires: 220 };
         assert!(qr.validate(100).is_ok());
         assert!(qr.validate(220).is_err());
         qr.expires = 221; assert!(qr.validate(100).is_err());

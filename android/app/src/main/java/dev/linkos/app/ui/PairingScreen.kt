@@ -7,6 +7,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -14,17 +16,30 @@ import dev.linkos.core.*
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit, onDisconnect: () -> Unit, onRemove: (String) -> Unit) {
+fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit, onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit, onBluetooth: (TrustedComputer) -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item {
             Text("绑定你的电脑", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
-            Text("手机与电脑接入同一局域网。在电脑开启连接服务，生成二维码，然后在这里扫码。", lineHeight = 23.sp)
+            Text("在两端开启 Wi-Fi 或蓝牙，然后扫描电脑的绑定二维码。使用蓝牙前，先在系统蓝牙设置中配对。", lineHeight = 23.sp)
+        }
+        item {
+            Column {
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Wi-Fi", Modifier.weight(1f))
+                    Switch(checked = state.policy.wifi, onCheckedChange = { onTransports(it, state.policy.bluetooth) }, modifier = Modifier.semantics { contentDescription = "Wi-Fi 连接通道" })
+                }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("蓝牙", Modifier.weight(1f))
+                    Switch(checked = state.policy.bluetooth, onCheckedChange = { onTransports(state.policy.wifi, it) }, modifier = Modifier.semantics { contentDescription = "蓝牙连接通道" })
+                }
+                Text("双开时优先连接 Wi-Fi，不可用时尝试蓝牙。开关只控制 LinkOS；切换中断的文件需重新发送。", style = MaterialTheme.typography.bodySmall)
+            }
         }
         item {
             Text(state.message, lineHeight = 22.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onScan, enabled = state.loaded && !state.busy) { Text("扫码绑定") }
+                Button(onClick = onScan, enabled = state.loaded && !state.busy && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
                 if (state.connectedId != null || state.busy) TextButton(onClick = onDisconnect) { Text("断开连接") }
             }
         }
@@ -36,12 +51,14 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             OutlinedCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(device.deviceName, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text(if (state.connectedId == device.deviceId) "安全会话已连接" else "已绑定 · 未连接")
+                    Text(if (state.connectedId == device.deviceId) "安全会话已连接 · " + if(state.activeEndpoint.startsWith("bt://")) "蓝牙" else "Wi-Fi" else "已绑定 · 未连接")
                     Text("身份 ${device.deviceId.take(16)}", fontSize = 12.sp)
                     Text(device.endpoint, fontSize = 12.sp)
-                    if (edit) OutlinedTextField(address, { address = it }, label = { Text("电脑当前的局域网地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    if(device.alternateEndpoint.isNotEmpty()) Text(device.alternateEndpoint, fontSize = 12.sp)
+                    if (edit) OutlinedTextField(address, { address = it }, label = { Text("电脑当前的连接地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { onConnect(device, address) }, enabled = !state.busy && state.connectedId != device.deviceId) { Text("连接") }
+                        TextButton(onClick = { onConnect(device, address) }, enabled = !state.busy && state.connectedId != device.deviceId && (state.policy.wifi || state.policy.bluetooth)) { Text("自动连接") }
+                        TextButton(onClick = { onBluetooth(device) }, enabled = !state.busy && state.policy.bluetooth) { Text("设置蓝牙地址") }
                         TextButton(onClick = { edit = !edit }, enabled = !state.busy) { Text("更新地址") }
                         TextButton(onClick = { onRemove(device.deviceId) }, enabled = !state.busy) { Text("解除绑定") }
                     }

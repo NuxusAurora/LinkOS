@@ -67,5 +67,7 @@
 
 ## 聊天与后台/仅蓝牙扩展
 
+独立 Wi-Fi/蓝牙开关、共享双监听、QR 双地址、Room 迁移和自动选路入口见 [双通道专项指导](transports.md) 及 `docs/plans/Dual_Transport.md`；验证以 `docs/verification/Dual_Transport_2026-09-28.md` 为准。
+
 用户另授权并已加入源码的聊天、手机后台胶囊、电脑小球/托盘/拖入、最近 5 文件与系统文件选择、收件直接打开、可信自动接收和 RFCOMM 见 [聊天与蓝牙指导](chat-bluetooth.md)。2026-09-28 后续按用户要求将＋面板手写路径浏览迁为 Windows 原生文件选择器，近期列表保留；旧 browse_files 接口已移除。该指导覆盖协议、状态、所有权、系统权限、UI、持久化、工具与待测项；不将手动复制等同于未授权的自动剪贴板或短信/通知镜像。
 - 本轮“开始测试”发现并修复混合会话数值字段误解析及 Conscrypt null host；分派回归、Android 反射证书回归、完整 WSS 设备桥和部分 Wi-Fi/后台/蓝牙实机通过，证据见 `docs/verification/Chat_Bluetooth_2026-09-28.md`。保持业务解析与系统证书适配边界，未测项不扩展为全矩阵通过。

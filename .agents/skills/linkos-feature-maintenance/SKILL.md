@@ -23,8 +23,11 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 双向文件、接收授权、存储、动态进度、设备测试 | [文件专项指导](references/files.md) | 自动检查通过；本机 USB/Wi-Fi 双向 100 MiB、系统选择器和手机深/浅主题已验证 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 剪贴板、远控、通知、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |
+| Wi-Fi/蓝牙独立开关、同时监听、双地址迁移与自动选路 | [双通道指导](references/transports.md) | 源码已接入；静态/构建与待用户后续联测见 Dual_Transport verification，旧互斥流程已替换 |
 
 ## 更新方法
+
+2026-09-28 双通道更新：两个服务可独立开关/共存；纯选路策略、双地址迁移和拒绝/清理约束见 [双通道指导](references/transports.md)。旧“停止后切换模式”操作已替换，历史单通道真机结果不作为本轮通过证据。
 
 2026-09-28 手机灵动岛拖动与收起更新：`ChatService.kt::headerGestures/positionPanel/collapsePanel` 拥有标题手势、窗口位置及展开状态，收起保留胶囊、草稿和服务；系统边界适配及维护约束见 [聊天与蓝牙指导](references/chat-bluetooth.md)。Wi-Fi ADB 真机拖动/收起/草稿证据见 `docs/verification/Island_2026-09-28.md` 的同日追加小节。
 

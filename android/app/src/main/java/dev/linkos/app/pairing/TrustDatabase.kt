@@ -1,6 +1,7 @@
 package dev.linkos.app.pairing
 
 import androidx.room.*
+import androidx.room.migration.Migration
 import dev.linkos.core.*
 import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
@@ -23,17 +24,24 @@ class PreserveTrustOnCorruption : SupportSQLiteOpenHelper.Factory {
 }
 
 @Entity(tableName = "trusted_computers")
-data class ComputerEntity(@PrimaryKey val deviceId: String, val deviceName: String, val publicKey: String, val endpoint: String, val lastSeen: Long)
+data class ComputerEntity(@PrimaryKey val deviceId: String, val deviceName: String, val publicKey: String, val endpoint: String, val lastSeen: Long, @ColumnInfo(defaultValue = "''") val alternateEndpoint: String = "")
 @Dao
 interface ComputerDao {
     @Query("SELECT * FROM trusted_computers ORDER BY deviceName") suspend fun list(): List<ComputerEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(device: ComputerEntity)
     @Query("DELETE FROM trusted_computers WHERE deviceId = :id") suspend fun remove(id: String)
 }
-@Database(entities = [ComputerEntity::class], version = 1, exportSchema = true)
-abstract class TrustDatabase : RoomDatabase() { abstract fun computers(): ComputerDao }
+@Database(entities = [ComputerEntity::class], version = 2, exportSchema = true)
+abstract class TrustDatabase : RoomDatabase() {
+    abstract fun computers(): ComputerDao
+    companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) { db.execSQL("ALTER TABLE trusted_computers ADD COLUMN alternateEndpoint TEXT NOT NULL DEFAULT ''") }
+        }
+    }
+}
 class RoomComputerStore(private val dao: ComputerDao) : ComputerStore {
-    override suspend fun list() = dao.list().map { TrustedComputer(it.deviceId,it.deviceName,it.publicKey,it.endpoint,it.lastSeen) }
-    override suspend fun save(device: TrustedComputer) = dao.save(ComputerEntity(device.deviceId,device.deviceName,device.publicKey,device.endpoint,device.lastSeen))
+    override suspend fun list() = dao.list().map { TrustedComputer(it.deviceId,it.deviceName,it.publicKey,it.endpoint,it.lastSeen,it.alternateEndpoint) }
+    override suspend fun save(device: TrustedComputer) = dao.save(ComputerEntity(device.deviceId,device.deviceName,device.publicKey,device.endpoint,device.lastSeen,device.alternateEndpoint))
     override suspend fun remove(id: String) = dao.remove(id)
 }

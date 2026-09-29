@@ -4,7 +4,6 @@ import dev.linkos.core.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
-import java.io.IOException
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
@@ -47,18 +46,21 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
                         override fun close() { webSocket.cancel(); messages.close(); release() }
                     }
                     if (continuation.isActive) continuation.resume(connection) { _, value, _ -> value.close() } else connection.close()
-                } catch (error: Exception) { webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(IOException("TLS 身份校验失败", error)); release() }
+                } catch (error: Exception) { webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(SessionAuthenticationException("TLS 身份校验失败", error)); release() }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { messages.close(IOException("会话消息超过限制")); webSocket.cancel() }
+                if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel() }
             }
             override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {messages.close(IOException("文件消息超过限制"));webSocket.cancel()}
+                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel()}
             }
-            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) { messages.close(IOException("连接已关闭")); webSocket.close(code, null) }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { messages.close(); release() }
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                messages.close(if(code in setOf(1002,1003,1007,1008,1009,1010)) SessionProtocolException("电脑拒绝了会话协议") else TransportUnavailableException("通道已关闭"))
+                webSocket.close(code, null)
+            }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { messages.close(TransportUnavailableException("通道已关闭")); release() }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                val error = IOException("连接失败，请检查身份与局域网服务", t)
+                val error = transportFailure(t)
                 messages.close(error); if (continuation.isActive) continuation.resumeWithException(error); release()
             }
         })

@@ -6,6 +6,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PairingProtocolTest {
+    @Test fun sharedDualTransportQrVectors() {
+        val root = JsonParser.parseString(javaClass.getResource("/pairing-v1.json")!!.readText()).asJsonObject
+        root["qr_vectors"].asJsonArray.forEach { element ->
+            val v = element.asJsonObject
+            assertEquals(v["name"].asString, v["valid"].asBoolean,
+                runCatching { PairingProtocol.parseQr(v["json"].asString, v["now"].asLong) }.isSuccess)
+        }
+    }
     @Test fun crossLanguageSignaturesAndTranscript() {
         val root = JsonParser.parseString(javaClass.getResource("/pairing-v1.json")!!.readText()).asJsonObject
         root["auth_vectors"].asJsonArray.forEach { element ->

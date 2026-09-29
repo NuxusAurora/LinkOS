@@ -1,5 +1,14 @@
 # Handoff
 
+## 当前 · Wi-Fi 与蓝牙独立开关和自动选路（2026-09-28）
+
+- 源码已接入用户要求：两端 Wi-Fi/蓝牙独立开关，电脑真实双 listener 共存，手机持久开关和双地址，自动 Wi-Fi 优先/可用性回退，实际通道展示。采用固定吞吐优先策略，没有实时测速；蓝牙回退后保持该会话，下次自动连接再优先 Wi-Fi。中断文件重新发送，聊天不自动重发。
+- 身份/TLS/应用认证/协议/持久化失败停止，不用换路绕过验证。auth 已发送不能在另一通道重用 pair token；绑定中改开关取消并重新扫码。Rust 共用单一信任/单次 ticket/16 入站名额；认证替换等旧 Hub guard 清理后挂新会话，单 listener 停止不清除另一通道。Room 1→2 只加 alternateEndpoint，注册非破坏迁移，保留原公钥/地址；双开 QR 需要两端升级，单通道兼容。
+- 静态/构建：windows-compile 通过（tsc/Vite/cargo check --tests）；最终隔离 EXE release、Android core 测试源码/APK/测试 APK/lint 构建通过（1m50s；lint 0 errors / 22 warnings / 2 hints）。JSON 与差异空白静态检查通过，产物路径/摘要见 verification。新增 QR 交叉向量、策略/回退/取消/认证与协议拒绝、错误分类、双 listener TLS 组合和实际 Room 迁移测试源码，尚未执行自动/真机/视觉验收。
+- 开始时 adb 无连接手机，按默认策略暂缓测试。期间其他胶囊切口任务修改 ChatService/ConnectionIslandDrawable/dynamicisland，且占用队列 #9；Windows 改用独立 target。Android 初次重定向时机过晚仍覆盖共享 APK，已报告并改用 beforeProject/全新 android-isolated 输出；重用混合 kapt 缓存的失败及最终结果见 verification。未操作设备或释放其票；产物全量并发源码精确对应未确认。相关源码/文档本地提交，其他开发和忽略产物保留，不推送。
+- 维护覆盖 `references/transports.md`、绑定/聊天指导、技能索引、计划和 RUNBOOK。解耦复查通过本轮调用链：纯策略→单会话 Controller→系统适配，UI 仅读快照/命令；Runtime 拥有偏好/迁移；Rust 双任务各自取消、Shared 信任/名额唯一。行为时序仍待实际测试，结构检查不代替验收。
+- 待用户后续联测：连接可用手机并安排 FIFO 资格；两端装新版、系统蓝牙配对/附近权限、同网 Wi-Fi 和专用附件，执行 RUNBOOK“双通道”矩阵。核对单开双开、优先/回退、关闭备用不影响当前、双关清理、双向消息/图片/附件哈希、旧绑定升级/开关重启、错误 pin/撤销/不确定 QR、窄窗大字体/读屏。通过标准及用户操作见表；本轮未测不得声称通过。
+
 ## 当前 · 小组件技能应用规则（2026-09-28）
 
 - 已在 `AGENTS.md` 明确要求设备/悬浮卡片和电脑小球面板实际应用 `widgetkit`，手机胶囊及实时状态/进度/动效实际应用 `activitykit`；涉及两类时都使用，在 Compose / Tauri 中落实适用原则。

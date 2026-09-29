@@ -1,8 +1,28 @@
 {
-  "version":1,
-  "service_uuid":"4c696e6b-4f53-4001-8001-000000000001",
-  "endpoint":"bt://AA:BB:CC:DD:EE:FF/linkos (uppercase MAC, unicast and nonzero)",
-  "transport":"Classic Bluetooth RFCOMM, OS paired/encrypted, then pinned TLS 1.3 TLS_AES_256_GCM_SHA384. RFC6455 frames start directly after TLS (no HTTP upgrade); Android masks client frames. Same pairing-v1 challenge/auth/ready and chat-v1/transfer-v1 messages. No IP listener or Wi-Fi required.",
-  "limits":{"tls_and_auth_seconds":15,"text_bytes":4096,"binary_bytes":65576,"tls_record_bytes":18432,"heartbeat_seconds":15,"sessions":16},
-  "vectors":{"valid_endpoints":["bt://02:12:34:56:78:9A/linkos","bt://A4:83:E7:11:22:33/linkos"],"invalid_endpoints":["bt://00:00:00:00:00:00/linkos","bt://FF:FF:FF:FF:FF:FF/linkos","bt://01:12:34:56:78:9A/linkos","bt://aa:bb:cc:dd:ee:ff/linkos","bt://02:12:34:56:78:9A/linkos?q=1"]}
+  "version": 1,
+  "service_uuid": "4c696e6b-4f53-4001-8001-000000000001",
+  "endpoint": "bt://AA:BB:CC:DD:EE:FF/linkos (uppercase MAC, unicast and nonzero)",
+  "transport": "Classic Bluetooth RFCOMM, OS paired/encrypted, then pinned TLS 1.3 TLS_AES_256_GCM_SHA384. RFC6455 frames start directly after TLS (no HTTP upgrade); Android masks client frames. Same pairing-v1 challenge/auth/ready and chat-v1/transfer-v1 messages. No Wi-Fi required; Bluetooth-only opens no IP listener. May coexist with an independently controlled WSS listener using the same identity and trust owner.",
+  "limits": {
+    "tls_and_auth_seconds": 15,
+    "text_bytes": 4096,
+    "binary_bytes": 65576,
+    "tls_record_bytes": 18432,
+    "heartbeat_seconds": 15,
+    "sessions": 16
+  },
+  "vectors": {
+    "valid_endpoints": [
+      "bt://02:12:34:56:78:9A/linkos",
+      "bt://A4:83:E7:11:22:33/linkos"
+    ],
+    "invalid_endpoints": [
+      "bt://00:00:00:00:00:00/linkos",
+      "bt://FF:FF:FF:FF:FF:FF/linkos",
+      "bt://01:12:34:56:78:9A/linkos",
+      "bt://aa:bb:cc:dd:ee:ff/linkos",
+      "bt://02:12:34:56:78:9A/linkos?q=1"
+    ]
+  },
+  "routing_contract": "pairing-v1.json routing and optional alternate_endpoint; application switches do not toggle OS radios."
 }

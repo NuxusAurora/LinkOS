@@ -10,6 +10,8 @@ Sprint 1–3 基线已实现并完成记录中的本机验收。追加功能已�
 
 ## 默认测试策略与后续联测
 
+本轮新增双通道操作与待联测矩阵见下文“Wi-Fi 与蓝牙独立开关及自动选路”；旧单通道真机记录保留为历史证据。
+
 2026-09-28 用户指定：没有已连接、可用于本轮验收的手机时，默认暂缓测试，提出测试需求，待用户后续集中联测。此策略适用于本文各 Sprint 与功能维护指导的验证步骤；用户明确要求单独执行的测试按该次要求处理。
 
 1. 无手机时继续开发和必要的文档/静态检查或编译构建；`windows-check`、`android-check` 包含自动测试，默认暂缓，不能当作单纯构建命令使用。设备脚本、安装、双端联调和手机视觉检查也暂缓。不反复等待/轮询设备，不自动重启 ADB 或修复驱动。文档静态检查不属于运行应用测试。
@@ -264,6 +266,28 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 ## 聊天、后台胶囊、小球与仅蓝牙
 
+### Wi-Fi 与蓝牙独立开关及自动选路
+
+2026-09-28 新授权/实现，维护入口 `.agents/skills/linkos-feature-maintenance/references/transports.md`，计划 `docs/plans/Dual_Transport.md`，验证 `docs/verification/Dual_Transport_2026-09-28.md`。两个服务已支持共存，不再使用旧互斥模式。
+
+1. 电脑“安全连接”分别开关 Wi-Fi/蓝牙。Wi-Fi 先选本机 IPv4；蓝牙先在两端系统设置配对。两端开关控制本应用，不替用户切换系统无线电。可以两个同时开启；“全部关闭”停止两者。
+2. 手机“连接”分别开关 Wi-Fi/蓝牙，偏好重启保留。首次扫码绑定；双开二维码携带两个地址，需要本轮两端版本。已有绑定可“设置蓝牙地址”选择系统已配对电脑，或“更新地址”填写 wss://IPv4:53317/linkos。地址只是候选，不免身份验证；原绑定、公钥和信任保留。
+3. 手机“自动连接”在已允许且有地址的通道中优先 Wi-Fi；建连失败/超时尝试蓝牙。已认证通道断开可有界重连另一尚未尝试的通道；证书/身份/协议/持久化失败停止。当前通道在手机卡片、电脑可信列表与主窗/浮窗聊天提示中显示。
+4. 关闭备用通道保留当前连接；关闭当前通道/开启 Wi-Fi（原为蓝牙-only）会重新选择并清理旧会话。首次绑定进行中改开关取消并提示重新扫码；双关不连接。切换中断的文件重新选择发送，聊天消息不自动重发。
+5. 最优选择目前采用 Wi-Fi 吞吐优先的固定策略，没有实时测速/多通道聚合。回退至蓝牙后保持该会话，下次自动连接再优先 Wi-Fi。收到“状态未知”时等待状态恢复，不把旧快照当实时在线。
+
+标准构建：`scripts/dev.ps1 windows-compile` / `windows-build` / `android-build` / `android-test-build`。标准产物路径仍为 `windows/src-tauri/target/release/linkos.exe`、`android/app/build/outputs/apk/debug/app-debug.apk`、`android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`；覆盖正在验收的共享产物先取得队列资格。
+
+本轮存在其他手机验收，最终构建采用忽略目录隔离输出，实际交付 EXE 为 `artifacts/dual-transport/windows-target/release/linkos.exe`，APK 为 `artifacts/dual-transport/android-isolated/app/outputs/apk/debug/app-debug.apk`，测试 APK 为同目录下 `apk/androidTest/debug/app-debug-androidTest.apk`。Gradle 必须在 beforeProject 设置 buildDirectory；projectsEvaluated 过晚，仍会写共享 APK，已发生并记录在 verification，旧混合 kapt 缓存需改用新目录。本轮未安装/启动验收。电脑使用新版前从托盘退出旧客户端，以免占用同一监听端口/信任库；后续联测再安装新 APK。
+
+| 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
+| --- | --- | --- | --- | --- | --- |
+| 双通道自动回归/迁移 | 可用手机、新源码/工具链、FIFO 资格 | windows-check、android-check；android-test-build 后安装两 APK，am instrument -w -e class dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner；同一入口 class 改为 TransportFailureDeviceTest 执行分类回归 | 两端自动回归通过，迁移 OK (1 test)、分类 OK (3 tests)，旧公钥/地址/记录保留，备用地址重启保持 | 连接并授权调试手机 | 待用户后续联测；本轮只编译测试源码 |
+| Wi-Fi-only / 蓝牙-only | 两端新版本、已绑定、系统蓝牙配对/附近权限；专用消息及附件 | 两端只开一种→连接→双向消息、图片、131073 字节文件→关服务 | 显示实际通道/送达，文件 SHA-256 一致，停止清理；蓝牙-only 无 IP 依赖 | 配对、切换系统无线、核对收件 | 待用户后续联测 |
+| 双开、回退、当前/备用开关 | 两端新版本/双地址、Wi-Fi 可访问与可控断开、蓝牙正常、资格 | 双开自动连→关闭备用→恢复备用并停 Wi-Fi→重连蓝牙→下一次自动连 Wi-Fi；关闭当前、两者全关 | 双开优先 Wi-Fi；备用关闭不影响当前；可用性失败换路一次；无双会话/重复发送；中断文件清理并明确重发 | 保持应用/方向稳定，切换开关和可访问网络 | 待用户后续联测 |
+| 错误身份/撤销/不确定绑定 | 可控测试身份、双方新版本、临时数据、资格 | 错误 pin/证书/ready/撤销；auth 后断开再切换；首次绑定中改开关 | 认证失败停止，不以换路免验证；单次 token 不重复消费/发送，不确定时重新生成二维码；原信任保留 | 重新扫码，协助断连及权限操作 | 待用户后续联测 |
+| 开关持久化/视觉/无障碍 | 新版本/已有 v1 DB 备份、长名称、大字体、读屏；资格 | 升级→重启；开关切换/等待/失败/双地址/窄窗；读屏操作；蓝牙权限拒绝/撤回 | 开关语义/标签清楚，无假在线/裁切；旧绑定及双地址保留，权限错误可恢复 | 提供可用显示/字体/读屏环境并操作系统权限 | 待用户后续联测；未预览，不声称视觉通过 |
+
 ### 手机灵动岛默认开启与连接外圈
 
 入口：`LinkApplication.kt::backgroundEnabled`（SharedPreferences `linkos-chat/background-enabled`，缺省 true）→`MainActivity.kt::restoreBackground/setBackground`（前台启动、系统权限）→`chat/ChatService.kt`（实际服务、窗口与状态订阅）→`chat/ConnectionIslandDrawable.kt`（绘制/动画）。聊天页开关展示偏好，实际未运行时显示“授权并开启灵动岛”；手动关闭和通知“停止连接”持久保存关闭，系统销毁只改变实际运行状态。没有新增协议、信任或媒体权限。
@@ -314,7 +338,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 使用步骤：
 
-1. Wi-Fi 沿用安全连接页。仅蓝牙则先在两端系统蓝牙设置配对，电脑停止现有服务后点“仅蓝牙”；显示 bt:// 地址后，首次在手机扫码绑定，已有绑定在手机“聊天”→“仅蓝牙”选择对应系统已配对电脑。始终校验原公钥，无需 Wi-Fi；两个服务模式互斥，停止后切换。
+1. 连接操作使用上节“双通道”：两端可独立开关 Wi-Fi/蓝牙，电脑可同时监听。蓝牙先系统配对；首次扫码或已有绑定设置蓝牙地址，继续验证原公钥。单开独立使用，双开自动优先 Wi-Fi；不再停止另一服务才可开启。
 2. 两端聊天页发送文本，点“复制”手动复制消息/验证码；＋可选图片/文件。聊天仅内存保存每设备最近 200 条，进程退出丢弃，没有离线队列；“已送达”仅表示对端收到，30 秒无确认/断连显示未送达。
 3. 手机“后台灵动胶囊”默认开启，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；前台服务实际启动后，离开/关闭主界面仍维持会话。按住胶囊/展开面板标题拖动，轻点展开可输入、发送、复制或打开文件选择器。连接蓝色外圈动画及具体状态见上节。“收起”回到胶囊，入口、草稿及服务保留；通知“停止连接”保存关闭偏好并停服务清理。强行停止/OEM 杀进程不保证继续收发。
 4. 电脑默认显示蓝色可拖动小球（逻辑窗口 96×96），按钮最大直径 64 CSS px，按实际视口宽/高减 24px 适配并居中，给四边和阴影留出空间。点击展开 320×560 的聊天窗口，发送框随窗口宽度收窄，选择接收手机；拖入最多 20 个文件会依次发送到拖入时选定的在线设备，失败/断连停止剩余。×隐藏，小球隐藏至本进程退出；托盘可恢复小球/主窗。关闭主窗保留连接，托盘“退出 LinkOS”真正结束。颜色/视口布局入口 `windows/src/floating.css`，窗口尺寸/屏幕边缘定位入口 `windows/src-tauri/src/floating.rs`，`BALL_WINDOW_SIZE` 同时用于创建和 `ball_layout` 收起；改动后运行 `windows-build`，启动新 EXE 核对启动及展开后收起的小球四边、输入/＋/发送按钮无裁切。

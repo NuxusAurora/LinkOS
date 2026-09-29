@@ -16,13 +16,14 @@ class LinkApplication:Application() {
 }
 class LinkRuntime(val app:Application) {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).build()
+    private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).addMigrations(TrustDatabase.MIGRATION_1_2).build()
     private val preferences=app.getSharedPreferences("linkos-chat",0)
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
-        extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)))
+        extension=SessionRouter(listOf(ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
@@ -33,6 +34,10 @@ class LinkRuntime(val app:Application) {
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
     fun backgroundStarted(value:Boolean){running.value=value}
+    fun setTransports(wifi:Boolean,bluetooth:Boolean){
+        preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
+        controller.setPolicy(TransportPolicy(wifi,bluetooth))
+    }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
     fun refreshReceived(){receivedMutable.value=fileAccess.received()}

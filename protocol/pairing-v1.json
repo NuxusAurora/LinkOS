@@ -21,7 +21,11 @@
     "token": "32 random bytes, standard padded Base64",
     "server_id": "lowercase SHA-256 hex of DER SubjectPublicKeyInfo",
     "expires": "Unix seconds; exclusive upper bound",
-    "endpoint": "wss://IPv4:port/linkos or bt://uppercase-MAC/linkos (bluetooth-session-v1.json); no redirect, hostname, query, userinfo"
+    "endpoint": "wss://IPv4:port/linkos or bt://uppercase-MAC/linkos (bluetooth-session-v1.json); no redirect, hostname, query, userinfo",
+    "optional_fields": [
+      "alternate_endpoint"
+    ],
+    "alternate_endpoint": "Optional nonempty string for the other transport; same peer pin/token. Omit for single-transport QR. Old strict clients need upgrading for dual QR."
   },
   "identity": {
     "algorithm": "P-256",
@@ -174,5 +178,78 @@
       "signature": "MEQCIBAkn2499xRH/PDjrYSHU6fplPnR0Uj0so5YtSYD/w3ZAiAGuIciS4Bkluk/A/DTDYFVuyBTlHBOngehDl+spPx7GQ=="
     },
     "utf8_base64": "TGlua09TL2F1dGgvdjEKMjNmNmNiMzk3Y2VkMmVkZTc2MDQxODg4ZTdjYWY1ZWZhYWQ2ZTZhMDBhMzQyZmJhNmJkYTUwZDczNmRhNmE3MQpCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPQpwYWlyCk1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRXdQdGxFSE1sR2poZisxNlRTUFZKVTBkTW5YMmdnd0t4TDc2dG01OVpJQlBzc2FGSURkTEQyN08yenhtdExVdGhvYkJYQUtaNzdTQUxsNkNvY3c3VzhnPT0KNXJXTDZLK1Y1b21MNXB5NgpDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrPQo="
-  }
+  },
+  "routing": {
+    "policy": "Independent application transport switches. Prefer enabled WSS for expected throughput, then RFCOMM on availability failure before credentials are sent. After ready, one bounded fallback to the remaining enabled route using resume. Authentication, protocol, trust-store failures stop. No resending chat or resuming interrupted files.",
+    "concurrency": "Both listeners share trust, single-use ticket and a 16-slot admission cap. An authenticated replacement waits for the previous route to close before attaching business hubs.",
+    "live_upgrade": "When enabling Wi-Fi from Bluetooth, reselect once. While Bluetooth stays connected after fallback, retry Wi-Fi on the next explicit connect; no background speed probes."
+  },
+  "qr_vectors": [
+    {
+      "name": "legacy_wifi",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": true
+    },
+    {
+      "name": "legacy_bluetooth",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"bt://02:12:34:56:78:9A/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": true
+    },
+    {
+      "name": "dual_wifi_first",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\"}",
+      "valid": true
+    },
+    {
+      "name": "dual_bluetooth_first",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"bt://02:12:34:56:78:9A/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"wss://192.168.1.2:53317/linkos\"}",
+      "valid": true
+    },
+    {
+      "name": "same_transport",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"wss://192.168.1.3:53317/linkos\"}",
+      "valid": false
+    },
+    {
+      "name": "empty_alternate",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"\"}",
+      "valid": false
+    },
+    {
+      "name": "invalid_alternate",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"bt://00:00:00:00:00:00/linkos\"}",
+      "valid": false
+    },
+    {
+      "name": "null_alternate",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":null}",
+      "valid": false
+    },
+    {
+      "name": "unknown_field",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"extra\":\"x\"}",
+      "valid": false
+    },
+    {
+      "name": "expired_dual",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":100,\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\"}",
+      "valid": false
+    },
+    {
+      "name": "duplicate_alternate",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\",\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\"}",
+      "valid": false
+    }
+  ]
 }

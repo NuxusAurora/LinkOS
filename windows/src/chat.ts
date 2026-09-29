@@ -1,5 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-type Device={device_id:string;device_name:string;connected:boolean};
+type Device={device_id:string;device_name:string;connected:boolean;transport?:string|null};
 type Message={id:string;peer_id:string;text:string;outgoing:boolean;status:string;received_at:number};
 type FileEntry={name:string;path:string;directory:boolean;size:number;modified:number};
 type Task={id:string;device_id:string;name:string;phase:string;bytes:number;size:number;direction:string;updated_at:number};
@@ -32,7 +32,8 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     devices=session.devices;messages=rows;tasks=files.tasks;
     if(!devices.some(d=>d.device_id===selected))selected=devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"";
     const key=JSON.stringify(devices)+selected;if(key!==deviceKey){deviceKey=key;const select=el<HTMLSelectElement>(".chat-peer");select.replaceChildren();for(const d of devices){const o=document.createElement("option");o.value=d.device_id;o.textContent=d.device_name+(d.connected?" · 已连接":" · 离线");select.append(o)}select.value=selected;}
-    el(".chat-connection").textContent=devices.some(d=>d.connected)?`安全连接 · ${session.endpoint.startsWith("bt:")?"仅蓝牙":"Wi-Fi"}`:"等待手机连接";
+    const peer=devices.find(d=>d.device_id===selected && d.connected);
+    el(".chat-connection").textContent=peer?`安全连接 · ${peer.transport ?? "读取通道中"}`:"等待手机连接";
     renderMessages();onMessages?.(messages);controls();
     const box=el(".chat-file-status");box.replaceChildren();const task=tasks.filter(t=>t.device_id===selected&&t.id).sort((a,b)=>a.updated_at-b.updated_at).at(-1);if(task){const title=document.createElement("span");title.textContent=`${task.name} · ${active(task)?Math.floor(task.bytes/Math.max(task.size,1)*100)+"%":({completed:"已完成",failed:"未完成",cancelled:"已取消",rejected:"未接收"}[task.phase]??task.phase)}`;box.append(title);if(active(task)){const cancel=document.createElement("button");cancel.className="secondary";cancel.textContent="取消";cancel.onclick=()=>void action("transfer_action",{device:selected,id:task.id,action:"cancel"});box.append(cancel)}}
   }catch(e){el(".chat-connection").textContent="连接状态不可用";devices=[];controls()}}

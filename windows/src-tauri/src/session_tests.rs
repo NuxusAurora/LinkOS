@@ -14,13 +14,13 @@ fn auth(key: &SigningKey, server_id: &str, challenge: &str, token: &str) -> Auth
     a.signature = protocol::b64(sig.to_der().as_bytes()); a
 }
 fn ticket(id: &str, endpoint: &str) -> Ticket {
-    Ticket { qr: PairingQr { v:1, name:"Test PC".into(), server_id:id.into(), endpoint:endpoint.into(), token:protocol::random().unwrap(), expires:now()+120 }, deadline:Instant::now()+Duration::from_secs(120) }
+    Ticket { qr: PairingQr { v:1, name:"Test PC".into(), server_id:id.into(), endpoint:endpoint.into(), alternate_endpoint:String::new(), token:protocol::random().unwrap(), expires:now()+120 }, deadline:Instant::now()+Duration::from_secs(120) }
 }
 
 #[test]
 fn token_is_single_use_and_store_survives_restart() {
     let dir = temp_dir("authorize"); let path = dir.join("trusted_devices.json");
-    let mut s = Shared { chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
+    let mut s = Shared { slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
     let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
     let token = s.ticket.as_ref().unwrap().qr.token.clone();
     let a = auth(&key,"server","challenge",&token); let id = protocol::fingerprint(&protocol::decode(&a.public_key).unwrap());
@@ -38,7 +38,7 @@ fn token_is_single_use_and_store_survives_restart() {
     assert_eq!(s.trust.permissions(&id),["files_auto_receive"]);
     s.trust.auto_receive(&id,false).unwrap();
     assert!(!TrustStore::open(path.clone()).unwrap().receives_automatically(&id));
-    s.sessions.insert("old-connection".into(),id.clone()); s.revoke(&id).unwrap();
+    s.sessions.insert("old-connection".into(),SessionPeer {id:id.clone(),transport:"Wi-Fi",ended:watch::channel(false).1}); s.revoke(&id).unwrap();
     assert!(s.sessions.is_empty());
     assert!(s.authorize(&resume,id,Instant::now()).is_err());
     std::fs::remove_file(path).unwrap(); std::fs::remove_dir(dir).unwrap();
@@ -68,7 +68,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let restart = Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap(); assert_eq!(identity.id,restart.id);
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap(); let port = listener.local_addr().unwrap().port();
     let ticket = ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos")); let token = ticket.qr.token.clone();
-    let shared = Arc::new(Mutex::new(Shared { chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
+    let shared = Arc::new(Mutex::new(Shared { slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),dir.join("Received")),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
     let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
@@ -163,18 +163,69 @@ async fn file_control<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:&mu
 }
 
 #[tokio::test]
+async fn dual_routes_share_trust_replace_stale_session_and_stop_independently() {
+    let dir=temp_dir("dual-routes");
+    let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
+    let mut service=SessionService::new(dir.clone()); service.identity=identity.id.clone();
+    let shared=service.shared_state().unwrap();
+    let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();
+    let port=listener.local_addr().unwrap().port();
+    let(cancel,stop)=watch::channel(false);
+    let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config.clone()),identity.id.clone(),shared.clone(),stop,service.changes.clone()));
+    service.wifi_task=Some(ServiceTask {endpoint:format!("wss://127.0.0.1:{port}/linkos"),cancel,task});
+    let(client,server)=tokio::io::duplex(131072);
+    let(cancel,mut stop)=watch::channel(false);
+    let server_shared=shared.clone(); let server_id=identity.id.clone(); let changes=service.changes.clone(); let config=identity.config.clone();
+    let task=tokio::spawn(async move {
+        tokio::select! {
+            _=stop.changed()=>{},
+            _=async {
+                let tls=TlsAcceptor::from(config).accept(server).await.unwrap();
+                let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;
+                authenticated(ws,server_id,server_shared,changes,"蓝牙").await.unwrap();
+            }=>{},
+        }
+    });
+    service.bluetooth_task=Some(ServiceTask {endpoint:"bt://02:12:34:56:78:9A/linkos".into(),cancel,task});
+    assert!(service.snapshot().wifi_running && service.snapshot().bluetooth_running);
+    service.qr("Dual PC".into()).unwrap();
+    let token={let s=shared.lock().unwrap(); let qr=&s.ticket.as_ref().unwrap().qr; assert!(qr.endpoint.starts_with("wss://")); assert!(qr.alternate_endpoint.starts_with("bt://")); qr.token.clone()};
+    let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+    let mut wifi=connect(port,identity.certificate.clone()).await;
+    authenticate(&mut wifi,&key,&token).await;
+    assert!(wifi.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    let mut roots=rustls::RootCertStore::empty(); roots.add(identity.certificate.clone()).unwrap();
+    let cfg=rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
+    let tls=TlsConnector::from(Arc::new(cfg)).connect(ServerName::try_from("127.0.0.1").unwrap(),client).await.unwrap();
+    let mut bt=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Client,None).await;
+    authenticate(&mut bt,&key,"").await;
+    assert!(bt.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    assert_eq!(shared.lock().unwrap().sessions.len(),1);
+    assert_eq!(service.snapshot().devices[0].transport.as_deref(),Some("蓝牙"));
+    service.stop_wifi().await;
+    assert!(!service.snapshot().wifi_running && service.snapshot().bluetooth_running);
+    assert!(service.snapshot().devices[0].connected);
+    service.chat.send(&service.snapshot().devices[0].device.device_id,"other listener stopped".into()).unwrap();
+    assert!(bt.next().await.unwrap().unwrap().into_text().unwrap().contains("other listener stopped"));
+    service.stop_bluetooth().await;
+    assert!(!service.snapshot().running); assert!(shared.lock().unwrap().sessions.is_empty());
+    drop(bt); drop(wifi); drop(service); drop(shared);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     use crate::transfer_protocol::{self as fp,Control};
     use sha2::{Digest,Sha256};
     let dir=temp_dir("raw-tls");let received=dir.join("Received");
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
     let ticket=ticket(&identity.id,"bt://02:12:34:56:78:9A/linkos");let token=ticket.qr.token.clone();
-    let shared=Arc::new(Mutex::new(Shared{chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),received.clone()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
+    let shared=Arc::new(Mutex::new(Shared{slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files:crate::transfer::Hub::new(dir.clone(),received.clone()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
     let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
     let task=tokio::spawn(async move {
         let tls=acceptor.accept(server).await.unwrap();
         let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;
-        authenticated(ws,server_id,shared_server,watch::channel(0).0).await
+        authenticated(ws,server_id,shared_server,watch::channel(0).0,"蓝牙").await
     });
     let mut roots=rustls::RootCertStore::empty();roots.add(identity.certificate).unwrap();
     let cfg=rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
@@ -203,7 +254,7 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     let dir=temp_dir("file-tls");let received=dir.join("Received");let files=Hub::new(dir.clone(),received.clone());
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();let port=listener.local_addr().unwrap().port();
     let ticket=ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos"));let token=ticket.qr.token.clone();
-    let shared=Arc::new(Mutex::new(Shared {chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
+    let shared=Arc::new(Mutex::new(Shared { slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
     let (cancel,receiver)=watch::channel(false);let changes=watch::channel(0).0;
     let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
     let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let mut ws=connect(port,identity.certificate).await;

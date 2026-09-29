@@ -1,5 +1,7 @@
 # 聊天、悬浮入口、收件打开与仅蓝牙维护
 
+Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双通道专项指导](transports.md) 为准；本节保留各业务与平台适配约束。新增双通道的本轮编译证据见 `docs/verification/Dual_Transport_2026-09-28.md`，旧版单通道真机结果不证明新选路矩阵已通过。
+
 2026-09-28 用户追加授权，已实现源码与运行入口；本轮自动回归与部分 Wi-Fi 真机/视觉验证通过，仅蓝牙及剩余矩阵按最新 verification 登记。先读 `docs/plans/Chat_Bluetooth.md`、`docs/verification/Chat_Bluetooth_2026-09-28.md`、RUNBOOK 对应操作。测试安排遵守 AGENTS 默认策略，无可用手机时用 `windows-compile` / `android-build`，不运行含自动测试的 check。
 
 ## 聊天协议与状态
@@ -45,11 +47,11 @@
 ## 仅蓝牙：真正加密数据通道
 
 - 契约 `protocol/bluetooth-session-v1.json`，Classic RFCOMM UUID `4c696e6b-4f53-4001-8001-000000000001`。地址严格为 bt://大写单播非零MAC/linkos；PairingProtocol/session_protocol 两端共享合法/非法向量，QR 支持此地址。
-- Windows `rfcomm.rs` owns provider/listener/event token；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP，与 Wi-Fi 服务互斥，停止后切换。
+- Windows `rfcomm.rs` owns provider/listener/event token；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP；Wi-Fi 与蓝牙监听可同时开启，共享身份、信任、一次性票据和全局 16 个名额，单独停止一个通道不清除另一通道的会话。
 - Android `pairing/BluetoothClient.kt` 从 BluetoothSocket 流接入 core `BluetoothTlsStream`；Socket connect/读写在 IO，取消直接 close 中断阻塞。TLS 1.3 + TLS_AES_256_GCM_SHA384、固定 SPKI、自签名与有效期必须保留；蓝牙没有 IP SAN，地址不能当信任依据。证书后仍使用原挑战/签名/一次性票据认证。
 - Android Conscrypt 向 PinnedTrust 的三参数反射入口传 null host（无主机名 SSLEngine）。host 参数须可空，仅蓝牙空 expectedHost 将 null 当空并继续完整证书验证；WSS 仍精确匹配地址。`PinnedTrustDeviceTest` 先失败再通过 OK (2 tests)，有效证书蓝牙实际握手/双向消息/三块附件通过；修改后还须 Sprint 2 完整 WSS 设备桥回归，详见 pairing.md。
 - TLS 后直接 RFC6455 帧，无 HTTP Upgrade；Android 客户端加掩码，服务器不加掩码；只接受 FIN/无扩展/正确 opcode、长度与 UTF-8。TLS record 18432、完整文本 4096、二进制 65576，分配前检查；队列上限 8、15 秒 Ping。BluetoothStreams 为通用流/SSLEngine 适配，不依赖 Android/业务 UI。
-- Android 选择系统已配对电脑，再用已存公钥 resume；临时蓝牙重连保留已有 Wi-Fi endpoint。首次可扫码绑定蓝牙地址。系统蓝牙配对按 OS 要求只做一次；应用可信接收不取消 OS 配对。
+- Android 选择系统已配对电脑，再用已存公钥 resume；同时保存 Wi-Fi 与蓝牙地址，按独立开关筛选候选并优先 Wi-Fi。首次可扫码绑定蓝牙地址或双地址。系统蓝牙配对按 OS 要求只做一次；应用可信接收不取消 OS 配对。Room v1→v2 为新增 alternateEndpoint 的保留数据迁移。
 - 构建通过不能证明驱动、SDP 发现、Conscrypt SSLEngine、系统配对与真实吞吐。本轮手机 Wi-Fi关闭、reverse为空、电脑无 TCP服务监听，实际双向消息/131073 字节附件和电脑→手机图片通过，停止服务后断连/信任保留；重名另存且哈希一致。电脑 Wi-Fi用于本聊天，两端同时关闭仍待测；首次 QR/错误 pin/权限撤回/蓝牙关闭/撤销/中断传输/大文件等仍待用户后续联测。
 - 初次 RFCOMM connect 失败时，临时尝试微软样例的允许发现广播；随后进入 TLS。修复 null host 后恢复原 StartAdvertising 也认证/收发成功，未能确定初次失败原因；试验改动与诊断日志撤回，不把广播选项宣称为修复。后续若复现，先按阶段收集 adapter/SDP/socket.connect 证据，不削弱加密或直接反复重新配对。
 

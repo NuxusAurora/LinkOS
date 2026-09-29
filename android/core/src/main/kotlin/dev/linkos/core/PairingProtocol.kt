@@ -12,7 +12,7 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
-data class PairingTarget(val name: String, val serverId: String, val endpoint: String, val token: String = "", val expires: Long = 0)
+data class PairingTarget(val name: String, val serverId: String, val endpoint: String, val token: String = "", val expires: Long = 0, val alternateEndpoint: String = "")
 data class AuthMessage(val v: Int = 1, val mode: String, val public_key: String, val name: String, val token: String, val signature: String = "")
 
 object PairingProtocol {
@@ -57,10 +57,15 @@ object PairingProtocol {
     }
     fun parseQr(text: String, now: Long): PairingTarget {
         val f = fields(text)
-        require(f.keys == setOf("v","name","server_id","endpoint","token","expires") && f["v"] == "1") { "不支持的绑定二维码" }
-        val t = PairingTarget(f.getValue("name"), f.getValue("server_id"), f.getValue("endpoint"), f.getValue("token"), f.getValue("expires").toLong())
+        val required = setOf("v","name","server_id","endpoint","token","expires")
+        require((f.keys == required || f.keys == required + "alternate_endpoint") && f["v"] == "1") { "不支持的绑定二维码" }
+        val t = PairingTarget(f.getValue("name"), f.getValue("server_id"), f.getValue("endpoint"), f.getValue("token"), f.getValue("expires").toLong(), f["alternate_endpoint"] ?: "")
         require(validName(t.name) && validId(t.serverId) && decode(t.token).size == 32) { "无效绑定二维码" }
         validateEndpoint(t.endpoint)
+        if ("alternate_endpoint" in f) {
+            validateEndpoint(t.alternateEndpoint)
+            require(t.endpoint.startsWith("bt://") != t.alternateEndpoint.startsWith("bt://")) { "备用地址必须使用另一种通道" }
+        }
         require(t.expires > now && t.expires <= now + 120) { "二维码已过期或时间不一致，请在电脑重新生成" }
         return t
     }

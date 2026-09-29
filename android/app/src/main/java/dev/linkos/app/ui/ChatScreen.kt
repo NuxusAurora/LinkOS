@@ -18,7 +18,7 @@ import dev.linkos.app.transfer.ReceivedFile
     Column(Modifier.fillMaxSize().padding(horizontal=20.dp,vertical=8.dp)) {
         Text("设备聊天",style=MaterialTheme.typography.headlineMedium)
         Text(if(pairing.connectedId!=null)pairing.message else "连接电脑，发送消息和文件",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-        if(pairing.connectedId==null) Row {pairing.devices.take(1).forEach {device->TextButton(onClick={onConnect(device)}){Text("连接 ${device.deviceName}")};TextButton(onClick={onBluetooth(device)}){Text("仅蓝牙")}}}
+        if(pairing.connectedId==null) Row {pairing.devices.take(1).forEach {device->TextButton(onClick={onConnect(device)},enabled=!pairing.busy && (pairing.policy.wifi || pairing.policy.bluetooth)){Text("自动连接 ${device.deviceName}")};TextButton(onClick={onBluetooth(device)},enabled=!pairing.busy && pairing.policy.bluetooth){Text("蓝牙地址")}}}
         Row(Modifier.fillMaxWidth()) {Text("后台灵动胶囊",Modifier.weight(1f));Switch(background,onCheckedChange=onBackground)}
         if(background && !backgroundRunning)TextButton(onClick={onBackground(true)}) {Text("授权并开启灵动岛")}
         Row(Modifier.fillMaxWidth()) {Text("可信设备自动接收",Modifier.weight(1f));Switch(automatic,onCheckedChange=onAutomatic)}

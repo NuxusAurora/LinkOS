@@ -39,6 +39,10 @@ async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<sessio
 #[tauri::command]
 async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { Ok(state.lock().await.stop().await) }
 #[tauri::command]
+async fn stop_wifi_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { Ok(state.lock().await.stop_wifi().await) }
+#[tauri::command]
+async fn stop_bluetooth_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { Ok(state.lock().await.stop_bluetooth().await) }
+#[tauri::command]
 async fn pairing_qr(name: String, state: tauri::State<'_, Sessions>) -> Result<session::QrDisplay, String> { state.lock().await.qr(name) }
 #[tauri::command]
 async fn revoke_device(id: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { state.lock().await.revoke(id) }
@@ -83,7 +87,7 @@ fn main() {
             floating::create(app)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, start_bluetooth_session,stop_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![discovery_status, start_advertising, stop_advertising, session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(tauri::generate_context!())
         .expect("无法启动 LinkOS")
         .run(|app, event| {
