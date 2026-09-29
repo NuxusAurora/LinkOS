@@ -78,3 +78,8 @@ Windows、scripts、protocol、android/core与b226576运行源码无差异，复
 - 测试APK：6c5f19a2ed9feb33d7811c12696af82544ba7a78cdd669f78fdbdd12fb79cbc4
 
 多实例原RD-030再调整为RD-031，保留main RD-030自动连接与RD-029蓝圈。上述历史编号按本段最终映射理解。最终真机项按19dc923更新，全部待用户集中验收；共享队列仍v1。
+
+
+## 最终合入记录
+
+2026-09-29合入票#52（owner parallel-test-instances）取得active后，复核目标main干净、无linkos.exe、候选包含最新main；执行固定SHA的git merge --ff-only ce22b57e3cc1cb117a6eccf91b163fc0df56a944。main从926217d083a31317522d207a53c2c2dd3230ac15快进至该SHA，HEAD一致、工作区干净。Git完成，#52 passed释放；未推送、未改产物、未迁移共享队列。后续#53仅追加三份交接/运行/验证文档，运行源码仍与19dc923/#50一致。
