@@ -1,5 +1,11 @@
 # Handoff
 
+## 拍照等待与全部权限（2026-10-01，第一阶段通过）
+
+已完成：独立 codex/photo-folder-access，main基线 b53db94；实现8db3b20、排队缓存清理6d96087、目录边界c74a88f。JPEG等待15秒超时/中止恢复，权限统一申请，系统允许的共享存储默认向可信电脑只读开放。#103/104真实API36 Camera2→固定TLS→JPEG电脑保存通过；#105目录3项、构建/lint0通过，core61同源复用；UI/预览已查看。详细命令、产物SHA和限制见 [专项证据](docs/verification/Photo_Folder_Access_2026-10-01.md)。
+
+下一步：安装本工作区 `artifacts/photo-folder-access-2026-10-01/LinkOS.apk`，按唯一清单RD-036–039做用户集中真机测试；“正在拍照”实际OEM不返回JPEG的原因仍需手机日志，15秒超时为源码级检查，未故意制造物理HAL停滞。当前普通电脑EXE PID24860仍运行，依项目占用规则保留独立分支，未合入main/未推送；main仍b53db94。所有本轮测试票已释放、自己的AVD/宿主/reverse/采集已清理。
+
 ## 旧产物清理（2026-10-01）
 - 用户授权删除老版本和测试文件。FIFO #100 清理 12 个闲置目录/文件目标、16,370 个文件，共 8,154,713,796 字节（约 7.59 GiB）；明细在 ignored `artifacts/cleanup-20261001.json`。
 - 删除 shared-clipboard 旧 target、island-clipboard 两个 APK、dual-transport 三个构建目录、旧 discoverable EXE 和五份 100 MiB 传输样本。历史文档引用这些产物仅作为原验收记录，已删除文件需重新生成。

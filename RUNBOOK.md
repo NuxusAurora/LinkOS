@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 拍照恢复与所需权限（2026-10-01）
+
+手机首次启动会统一申请 LinkOS 使用的权限，系统特殊权限页需要用户确认；以后从聊天页或“手机外设与共享文件夹”点“开启所需权限”重试。相机/麦克风/验证码功能仍各自按用户操作启动。
+
+授予“所有文件访问”后，电脑文件夹刷新可浏览手机共享存储和挂载卷；默认为已绑定电脑只读开放。手机外设页“向这台电脑共享所有目录”可关闭，关闭后取消目录任务并作废能力；Android 系统保护目录不能通过本功能开放。原系统目录选择仍可使用。
+
+拍照等待 JPEG 最多15秒，超时明确报错，电脑重新发起拍照可重试。相册保存异常不阻断私有缓存JPEG发送；发送完成/取消/断连清理缓存。入口：PermissionSetup.kt、peripherals/SharedStorageFolders.kt、CaptureService.kt、PhonePeripherals.kt。验证按同仓库FIFO：android-check/test-build、PeripheralDeviceTest、SharedStorageDeviceTest、实际Camera2/TLS PeripheralBridgeDeviceTest；本轮证据及限制见 docs/verification/Photo_Folder_Access_2026-10-01.md。
+
+本轮独立设计工作区 `C:/Users/jacky/.codex/worktrees/photo-folder-access/LinkOS`，第一阶段#103/104/105通过；安装产物 `artifacts/photo-folder-access-2026-10-01/LinkOS.apk`，SHA256 `e58e0ae2a6a2bac9ce02e4e94924f65c6a07064df25fc58347f6961be34b4874`。电脑业务代码/协议未变，现有外设EXE可配合；无需替换正在运行的电脑客户端。物理手机安装/测试先取号并显式选择真机serial，系统权限需要用户在手机确认；ADB当前无真机可用，本轮未安装真机。main因运行占用暂未合入；本轮产物不能用原main APK代替。
+
 ## 旧构建与测试样本清理（2026-10-01）
 
 已删除旧 shared-clipboard target、island-clipboard APK、dual-transport 构建输出、discoverable EXE 和历史 100 MiB 传输样本；原验收日志、截图和摘要仍保留。历史命令引用的已删除产物需先按对应构建/测试脚本重新生成。清理明细见 ignored `artifacts/cleanup-20261001.json`。

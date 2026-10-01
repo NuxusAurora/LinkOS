@@ -8,7 +8,7 @@
 
 `CaptureService.kt` 快门停止连续预览，完成后恢复；捕获中止和 15 秒 JPEG 超时按请求/相机代际处理，超时退出忙状态、关闭重建相机，电脑重新请求可重试。照片先写私有临时 JPEG，相册保存异常不再阻止发送；PhonePeripherals 在传输结束、取消、断连清理缓存。单个拍照超时不终止麦克风；已有摄像头请求重建预览。模拟器成功不能证明 Huawei HAL 通过。
 
-验证入口：PeripheralDeviceTest、实际 Camera2/TLS 的 PeripheralBridgeDeviceTest、SharedStorageDeviceTest（隔离 AVD app-op；跨电脑/撤权/能力失效/越界链接）。专项记录见 docs/verification/Photo_Folder_Access_2026-10-01.md，开发中未验证。
+验证入口：PeripheralDeviceTest、实际 Camera2/TLS 的 PeripheralBridgeDeviceTest、SharedStorageDeviceTest（隔离 AVD app-op；跨电脑/撤权/能力失效/越界链接）。#103/104相机真实模拟器链路及#105目录边界通过；Android/media保留只读访问，data/obb仍拒绝。排队阶段已登记清理回调，未开始发送就取消/断连也清理缓存。专项记录见 docs/verification/Photo_Folder_Access_2026-10-01.md，物理/OEM和强制丢失JPEG超时尚未实测，源码超时检查不当作真机通过。
 
 2026-09-29 用户授权：手机作为系统摄像头/麦克风、电脑请求手机拍照并接收图片剪贴板和文件、浏览并使用手机授权目录。用户接受已签名虚拟音频驱动；修改另存电脑。当前证据/限制见 `docs/verification/Phone_Peripherals_2026-09-29.md`，真实驱动/手机硬件由唯一真机清单跟踪。
 
@@ -26,7 +26,7 @@
 
 1. 仅认证会话产生功能权限。拒绝未知操作、重复字段、跨会话请求、原始路径、非法 ID/序号、过大媒体。摄像头/麦克风只在 Wi-Fi；蓝牙可请求目录/照片/文件，不能承载实时媒体。
 2. 采集必须在手机可见界面确认并满足 CAMERA/RECORD_AUDIO 权限；相机/麦克风 FGS 通知可停止。电脑拍照仅打开请求，快门由手机点击；后台无法直接起 Activity 时必须明确使用通知。断连/撤销/任一端停止关闭对应系统资源；旧 Camera2 回调不得关闭新一代会话。
-3. 共享目录是每个可信电脑独立的 SAF **读取** grant；最多 32 个目录。不得请求写权限或把 URI 暴露电脑。随机目录能力 ID 仅本连接有效，每次使用检查电脑和持久权限；分页 50、最多枚举 20000、最多缓存 4096。取消/断连清理缓存，撤回共享立即停止该电脑的目录/下载任务，再释放 grant；别的电脑仍共享同一 URI 时保留平台 grant。提供器查询不持有 UI 读取偏好使用的锁。
+3. 手动选择的共享目录是每个可信电脑独立的 SAF **读取** grant；最多32个。默认共享存储另按2026-10-01用户授权及所有文件访问权限处理，不要求逐目录SAF grant，仍仅只读命令。不把URI/原始路径暴露电脑。随机目录能力ID仅本连接有效，每次使用检查电脑、策略和平台权限；分页50、最多枚举20000、最多缓存4096。取消/断连清理缓存，撤回共享立即停止该电脑目录/下载任务并关闭默认共享，再释放SAF grant；别的电脑仍共享同一URI时保留平台grant。提供器查询不持有UI读取偏好使用的锁。
 4. 文件点击按需下载到现有收件目录，校验 SHA-256 并 atomic commit 后打开电脑副本。手机无重命名/删除/写回命令。文件保留旧版 validName / 2 GiB 限制。可执行类文件只在 Explorer 选中，不直接执行。
 5. `peripheral_delivery` 必须早于 transfer offer，携带具体 request ID + transfer ID；只有相应手机/方向的 transfer 才显式接受。哈希失败不复制图片。剪贴板失败仍保留文件并允许重新复制；取消/断连不进行后续自动剪贴板写入。传输超时按对应进度续期，不能把 2 GiB 下载限制为固定总耗时。
 6. 媒体队列有界；帧文件私有，仅给 Windows LocalService 读取该目录。桥接器失败/停滞及时终止并通知手机；音频输出不能回退为真实扬声器。
