@@ -38,6 +38,7 @@ import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
 
 class MainActivity : ComponentActivity() {
+    private val permissionSetup=PermissionSetup(this){restoreBackground()}
     private val pairing: PairingViewModel by viewModels()
     private var scanWasPaused=false
     private var pickingFile=false
@@ -103,7 +104,10 @@ class MainActivity : ComponentActivity() {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                     if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
                     else TransferIsland(transferState,onCancel=pairing.files::cancel)
-                    if(tab==0)TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
+                    if(tab==0)FlowRow {
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
+                        TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
+                    }
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {
                         if(tab==1) PairingScreen(pairingState, onScan = {
@@ -138,7 +142,8 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         foreground = true
         pairing.runtime.foregroundStarted(true)
-        restoreBackground()
+        permissionSetup.once()
+        if(!permissionSetup.busy)restoreBackground()
     }
     override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground) pairing.runtime.foregroundStarted(false); super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
@@ -181,7 +186,7 @@ class MainActivity : ComponentActivity() {
         else {pendingBackground=false;startChatService()}
     }
     private fun restoreBackground(){
-        if(!foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return
+        if(permissionSetup.busy || !foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return
         if(Settings.canDrawOverlays(this) || !backgroundPrompted)setBackground(true)
     }
     private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}

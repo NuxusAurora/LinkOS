@@ -14,6 +14,9 @@ class FolderFailure(message:String):Exception(message)
 private fun folderCheck(condition:Boolean,message:String){if(!condition)throw FolderFailure(message)}
 class PhoneFolders(private val context:Context) {
     private val prefs=context.getSharedPreferences("linkos-folders",0)
+    private val storage=SharedStorageFolders(context){peer->prefs.getBoolean("all-$peer",true)}
+    fun allEnabled(peer:String)=prefs.getBoolean("all-$peer",true)
+    @Synchronized fun setAll(peer:String,enabled:Boolean){require(peer.matches(Regex("[0-9a-f]{64}")));check(prefs.edit().putBoolean("all-$peer",enabled).commit());storage.clear(peer)}
     private data class Handle(val peer:String,val tree:Uri,val document:String,val row:FolderEntry)
     private val handles=linkedMapOf<String,Handle>()
     @Synchronized private fun grants():List<Grant> = runCatching {val a=JSONArray(prefs.getString("grants","[]"));(0 until a.length()).map {val j=a.getJSONObject(it);Grant(j.getString("peer"),j.getString("uri"),j.getString("name"))}}.getOrElse {error("共享目录配置无法读取")}
@@ -31,12 +34,13 @@ class PhoneFolders(private val context:Context) {
     }
     @Synchronized fun names(peer:String)=runCatching {grants().filter {it.peer==peer}.map {it.name}}.getOrDefault(emptyList())
     @Synchronized fun remove(peer:String) {
+        setAll(peer,false)
         val all=grants();val removed=all.filter {it.peer==peer};val keep=all.filterNot {it.peer==peer}
         save(keep)
         removed.filter {g->keep.none {it.uri==g.uri}}.forEach {runCatching {context.contentResolver.releasePersistableUriPermission(Uri.parse(it.uri),Intent.FLAG_GRANT_READ_URI_PERMISSION)}}
         handles.entries.removeAll {it.value.peer==peer}
     }
-    @Synchronized fun clearSession(){handles.clear()}
+    @Synchronized fun clearSession(){handles.clear();storage.clear()}
     @Synchronized private fun register(peer:String,tree:Uri,document:String,name:String,directory:Boolean,size:Long,mime:String,modified:Long):FolderEntry {
         require(name.toByteArray().size<=1024 && name.none {Character.isISOControl(it)})
         handles.values.firstOrNull {it.peer==peer && it.tree==tree && it.document==document}?.let {return it.row}
@@ -44,7 +48,7 @@ class PhoneFolders(private val context:Context) {
         val row=FolderEntry(PeripheralProtocol.id(),name,directory,size.coerceAtLeast(0),mime,modified.coerceAtLeast(0))
         handles[row.id]=Handle(peer,tree,document,row);return row
     }
-    fun roots(peer:String):List<FolderEntry> = grants().filter {it.peer==peer}.take(32).map {g->
+    fun roots(peer:String):List<FolderEntry> = storage.roots(peer)+grants().filter {it.peer==peer}.take(32).map {g->
         val uri=Uri.parse(g.uri)
         folderCheck(context.contentResolver.persistedUriPermissions.any {it.uri==uri && it.isReadPermission},"系统已撤回目录授权，请重新选择文件夹")
         val label=g.name.take(256).let {if(it.lastOrNull()?.isHighSurrogate()==true)it.dropLast(1)else it}
@@ -57,6 +61,7 @@ class PhoneFolders(private val context:Context) {
         return h
     }
     fun list(peer:String,id:String,offset:Int):Pair<List<FolderEntry>,Int?> {
+        if(storage.owns(id))return storage.list(peer,id,offset)
         val h=handle(peer,id);check(h.row.directory)
         require(offset in 0..20000)
         val projection=arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED)
@@ -77,6 +82,7 @@ class PhoneFolders(private val context:Context) {
         return rows to if(more)index-1 else null
     }
     @Synchronized fun file(peer:String,id:String):Pair<Uri,String> {
+        if(storage.owns(id))return storage.file(peer,id)
         val h=handle(peer,id);folderCheck(!h.row.directory && h.row.size<=dev.linkos.core.TransferProtocol.MAX_FILE,"只能打开不超过 2 GiB 的文件")
         folderCheck(dev.linkos.core.TransferProtocol.validName(h.row.name),"文件名称无法在电脑保存，请先重命名")
         return DocumentsContract.buildDocumentUriUsingTree(h.tree,h.document) to h.row.name

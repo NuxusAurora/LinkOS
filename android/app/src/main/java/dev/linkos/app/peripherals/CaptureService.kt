@@ -33,7 +33,9 @@ class CaptureService:Service() {
     private var session:CameraCaptureSession?=null
     private var video:ImageReader?=null
     private var photo:ImageReader?=null
-    private var shotId:String?=null
+    @Volatile private var shotId:String?=null
+    private var photoTimeout:Runnable?=null
+    private var previewRequest:CaptureRequest?=null
     private var record:AudioRecord?=null
     private var audioThread:Thread?=null
     private val audioRunning=AtomicBoolean(false)
@@ -109,17 +111,23 @@ class CaptureService:Service() {
         photo=ImageReader.newInstance(photoSize.width,photoSize.height,ImageFormat.JPEG,2).apply {setOnImageAvailableListener({reader->runCatching {reader.acquireLatestImage()}.getOrNull()?.use {image->
             if(destroyed.get() || generation!=cameraGeneration.get())return@use
             val id=shotId?:return@use;shotId=null
+            photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null
             val bytes=ByteArray(image.planes[0].buffer.remaining()).also {image.planes[0].buffer.get(it)}
             try {
                 check(runtime.peripherals.active(id)) {"拍照请求已取消"}
                 val name="LinkOS_${System.currentTimeMillis()}_${id.take(6)}.jpg"
-                val values=ContentValues().apply {put(MediaStore.Images.Media.DISPLAY_NAME,name);put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/LinkOS");put(MediaStore.Images.Media.IS_PENDING,1)}
-                val uri=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:error("照片保存失败")
-                try {
-                    contentResolver.openOutputStream(uri)?.use {it.write(bytes)}?:error("照片保存失败")
-                    check(contentResolver.update(uri,ContentValues().apply {put(MediaStore.Images.Media.IS_PENDING,0)},null,null)==1)
-                    main.post {try {runtime.peripheralAccess.deliver(id,runtime.fileAccess.selected(uri));stop(id)}catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"照片发送失败");stop(id)}}
-                } catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
+                val file=java.io.File(cacheDir,name)
+                try {file.outputStream().use {it.write(bytes)}}catch(e:Exception){file.delete();throw e}
+                // The OEM gallery provider must not gate delivery of the captured JPEG.
+                runCatching {
+                    val values=ContentValues().apply {put(MediaStore.Images.Media.DISPLAY_NAME,name);put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/LinkOS");put(MediaStore.Images.Media.IS_PENDING,1)}
+                    val uri=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:error("照片保存失败")
+                    try {
+                        contentResolver.openOutputStream(uri)?.use {it.write(bytes)}?:error("照片保存失败")
+                        check(contentResolver.update(uri,ContentValues().apply {put(MediaStore.Images.Media.IS_PENDING,0)},null,null)==1)
+                    }catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
+                }.onFailure {android.util.Log.w("LinkOS-photo","相册保存失败，继续发送电脑")}
+                main.post {try {runtime.peripheralAccess.deliver(id,runtime.fileAccess.selected(android.net.Uri.fromFile(file))){file.delete()};stop(id)}catch(e:Exception){file.delete();runtime.peripherals.finish(id,"failed",e.message?:"照片发送失败");stop(id)}}
             } catch(e:Exception){main.post {runtime.peripherals.finish(id,"failed",e.message?:"拍照失败");stop(id)}}
             mutable.value=mutable.value.copy(photoBusy=false)
         }},handler)}
@@ -131,7 +139,7 @@ class CaptureService:Service() {
                     override fun onConfigured(s:CameraCaptureSession){
                         if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty()){s.close();return}
                         session=s
-                        try {val r=device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(video!!.surface);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);set(CaptureRequest.JPEG_QUALITY,55.toByte());val ranges=characteristics[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES];ranges?.filter {it.lower<=15 && it.upper>=15}?.minByOrNull {it.upper-it.lower}?.let {set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,it)}}.build();s.setRepeatingRequest(r,null,handler);cameraRequests.toList().forEach {runtime.peripherals.status(it,if(runtime.peripherals.current(it)?.op=="photo")"ready" else "starting","摄像头已打开，手机可以拍照")}}catch(e:Exception){main.post {if(generation==cameraGeneration.get())failCamera(e.message?:"预览失败")}}
+                        try {val r=device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {addTarget(video!!.surface);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);set(CaptureRequest.JPEG_QUALITY,55.toByte());val ranges=characteristics[CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES];ranges?.filter {it.lower<=15 && it.upper>=15}?.minByOrNull {it.upper-it.lower}?.let {set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,it)}}.build();previewRequest=r;s.setRepeatingRequest(r,null,handler);cameraRequests.toList().forEach {runtime.peripherals.status(it,if(runtime.peripherals.current(it)?.op=="photo")"ready" else "starting","摄像头已打开，手机可以拍照")}}catch(e:Exception){main.post {if(generation==cameraGeneration.get())failCamera(e.message?:"预览失败")}}
                     }
                     override fun onConfigureFailed(s:CameraCaptureSession){main.post {if(generation==cameraGeneration.get())failCamera("摄像头配置失败")}}
                 },handler)
@@ -151,9 +159,19 @@ class CaptureService:Service() {
             val device=camera?:error("摄像头尚未就绪");val target=photo?:error("摄像头尚未就绪")
             val s=session?:error("摄像头尚未就绪");shotId=id;mutable.value=mutable.value.copy(photoBusy=true)
             val generation=cameraGeneration.get()
-            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(target.surface);set(CaptureRequest.JPEG_QUALITY,95.toByte());set(CaptureRequest.JPEG_ORIENTATION,displayOrientation())}.build(),object:CameraCaptureSession.CaptureCallback(){override fun onCaptureFailed(session:CameraCaptureSession,request:CaptureRequest,failure:CaptureFailure){main.post {if(generation==cameraGeneration.get() && shotId==id){shotId=null;mutable.value=mutable.value.copy(photoBusy=false);runtime.peripherals.finish(id,"failed","拍照失败，请重试");stop(id)}}}},handler)
+            photoTimeout=Runnable {if(generation==cameraGeneration.get() && shotId==id)photoFailed(id,"相机未返回照片，请重新请求拍照")}.also {main.postDelayed(it,15000)}
+            runtime.peripherals.status(id,"starting","正在拍照，等待相机返回照片")
+            s.stopRepeating()
+            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(target.surface);set(CaptureRequest.CONTROL_MODE,CaptureRequest.CONTROL_MODE_AUTO);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);set(CaptureRequest.JPEG_QUALITY,95.toByte());set(CaptureRequest.JPEG_ORIENTATION,displayOrientation())}.build(),object:CameraCaptureSession.CaptureCallback(){
+                override fun onCaptureCompleted(session:CameraCaptureSession,request:CaptureRequest,result:TotalCaptureResult){
+                    if(generation==cameraGeneration.get() && !destroyed.get())runCatching {previewRequest?.let {session.setRepeatingRequest(it,null,handler)}}
+                }
+                override fun onCaptureFailed(session:CameraCaptureSession,request:CaptureRequest,failure:CaptureFailure){main.post {if(generation==cameraGeneration.get() && shotId==id)photoFailed(id,"拍照失败，请重新请求拍照")}}
+                override fun onCaptureSequenceAborted(session:CameraCaptureSession,sequenceId:Int){main.post {if(generation==cameraGeneration.get() && shotId==id)photoFailed(id,"拍照被相机中止，请重新请求拍照")}}
+            },handler)
         }catch(e:Exception){shotId=null;mutable.value=mutable.value.copy(photoBusy=false);runtime.peripherals.finish(id,"failed",e.message?:"拍照失败");stop(id)}
     }
+    private fun photoFailed(id:String,detail:String){shotId=null;photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null;mutable.value=mutable.value.copy(photoBusy=false,detail=detail);runtime.peripherals.finish(id,"failed",detail);cameraRequests.remove(id);closeCamera();if(cameraRequests.isNotEmpty())runCatching {ensureCamera()}.onFailure {failCamera("相机恢复失败，请重试")};if(audioId==null && cameraRequests.isEmpty())stopSelf()}
     @Suppress("MissingPermission") private fun startAudio(id:String) {
         if(audioRunning.get())return
         val minimum=AudioRecord.getMinBufferSize(48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT)
@@ -165,7 +183,7 @@ class CaptureService:Service() {
         audioThread=Thread({val bytes=ByteArray(1920);try {while(audioRunning.get() && runtime.peripherals.active(id)) {val n=r.read(bytes,0,bytes.size,AudioRecord.READ_BLOCKING);check(n>0 && n%2==0) {"麦克风读取失败"};if(audioRunning.get())runtime.peripherals.media(id,2,bytes.copyOf(n),SystemClock.elapsedRealtimeNanos()/1000)}}catch(e:Exception){if(audioRunning.get())main.post {runtime.peripherals.finish(id,"failed",e.message?:"麦克风读取失败");stop(id)}}},"LinkOS-microphone").apply {start()}
     }
     private fun failCamera(detail:String){cameraRequests.toList().forEach {runtime.peripherals.finish(it,"failed",detail)};cameraRequests.clear();closeCamera();if(audioId==null)stopSelf()}
-    private fun closeCamera(){cameraGeneration.incrementAndGet();session?.close();session=null;camera?.close();camera=null;video?.close();video=null;photo?.close();photo=null;shotId=null;mutable.value=mutable.value.copy(bitmap=null,camera=false,photoBusy=false)}
+    private fun closeCamera(){cameraGeneration.incrementAndGet();photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null;previewRequest=null;session?.close();session=null;camera?.close();camera=null;video?.close();video=null;photo?.close();photo=null;shotId=null;mutable.value=mutable.value.copy(bitmap=null,camera=false,photoBusy=false)}
     private fun stop(id:String) {
         if(audioId==id){audioRunning.set(false);runCatching {record?.stop()};audioThread?.join(1000);audioThread=null;record?.release();record=null;audioId=null;mutable.value=mutable.value.copy(microphone=false)}
         cameraRequests.remove(id);if(cameraRequests.isEmpty())closeCamera()

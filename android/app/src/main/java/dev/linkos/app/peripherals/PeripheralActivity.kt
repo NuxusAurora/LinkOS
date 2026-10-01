@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.LinkApplication
 
 class PeripheralActivity:ComponentActivity() {
+    private val permissionSetup=dev.linkos.app.PermissionSetup(this)
     private val runtime get()=(application as LinkApplication).runtime
     private var permissionId:String?=null
     private var sharingPeer:String?=null
@@ -66,6 +67,16 @@ class PeripheralActivity:ComponentActivity() {
                         }
                         Text("共享手机文件夹",style=MaterialTheme.typography.titleLarge)
                         Text("仅允许这台电脑浏览和下载。电脑上的修改另存电脑，手机原件保留。")
+                        Text(if(android.os.Environment.isExternalStorageManager())"所有文件访问权限已开启" else "所有文件访问权限未开启",style=MaterialTheme.typography.bodyMedium)
+                        Text("默认共享系统允许访问的存储目录；Android/data 等系统保护目录除外。",style=MaterialTheme.typography.bodySmall)
+                        TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
+                        state.connectedId?.let {peer->
+                            val all=remember(peer,revision){runtime.peripheralAccess.folders.allEnabled(peer)}
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                                Text("向这台电脑共享所有目录",Modifier.weight(1f))
+                                Switch(checked=all,onCheckedChange={enabled->if(enabled)runtime.peripheralAccess.folders.setAll(peer,true)else runtime.peripheralAccess.unshare(peer);revision++})
+                            }
+                        }
                         val names=remember(state.connectedId,revision){state.connectedId?.let {runtime.peripheralAccess.folders.names(it)}?:emptyList()}
                         names.forEach {Text(it)}
                         if(message.isNotEmpty())Text(message,style=MaterialTheme.typography.bodySmall)
@@ -79,6 +90,7 @@ class PeripheralActivity:ComponentActivity() {
         }
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
+    override fun onResume(){super.onResume();revision++}
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA

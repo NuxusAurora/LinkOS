@@ -48,6 +48,7 @@ class PeripheralDeviceTest {
     @Test fun unknownCapabilitiesAndUnissuedTreePermissionsAreRejected() {
         val folders=PhoneFolders(context)
         val peer="c".repeat(64)
+        folders.setAll(peer,false)
         assertTrue(folders.roots(peer).isEmpty())
         assertFails {folders.list(peer,"a".repeat(32),0)}
         assertFails {folders.file(peer,"a".repeat(32))}

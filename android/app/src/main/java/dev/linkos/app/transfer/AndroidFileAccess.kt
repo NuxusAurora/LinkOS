@@ -23,6 +23,10 @@ class AndroidFileAccess(private val context:Context,private val folder:String="D
     }
     private fun mimeFor(name:String)=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase())?:"application/octet-stream"
     fun selected(uri:Uri):SelectedFile {
+        if(uri.scheme=="file") {
+            val file=java.io.File(requireNotNull(uri.path))
+            return object:SelectedFile {override val name=file.name;override fun open()=file.inputStream()}
+        }
         val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {c->if(c.moveToFirst()) c.getString(0) else null}?:error("无法读取文件名称")
         return object:SelectedFile {override val name=name;override fun open()=resolver.openInputStream(uri)?:error("无法读取所选文件")}
     }
