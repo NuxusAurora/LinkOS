@@ -283,10 +283,10 @@ async fn android_peripheral_host() {
         let row=loop {service.peripherals.tick();let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==photo).unwrap();if row.phase=="completed"{break row}assert!(!["failed","stopped"].contains(&row.phase.as_str()),"{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
         assert!(row.clipboard);assert!(std::path::Path::new(&row.location).exists());
         let roots=service.peripherals.request(&device,"roots","",0,None).unwrap();
-        loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==roots).unwrap();if row.phase=="completed"{assert!(row.entries.is_empty());break}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;}
+        loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==roots).unwrap();if row.phase=="completed"{assert!(row.entries.iter().all(|entry|entry.directory));break}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;}
         let bad=service.peripherals.request(&device,"fetch",&"a".repeat(32),0,None).unwrap();
         loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==bad).unwrap();if row.phase=="failed"{break}tokio::time::sleep(Duration::from_millis(50)).await;}
-        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"photo":row.location,"clipboard":"prepared-image callback only; OS clipboard pending real-device test","roots":"empty authorized set","forged_entry":"rejected"})).unwrap()).unwrap();
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"photo":row.location,"clipboard":"prepared-image callback only; OS clipboard pending real-device test","roots":"authorized directory capabilities","forged_entry":"rejected"})).unwrap()).unwrap();
         println!("ANDROID_PERIPHERAL_PHOTO_VERIFIED");
         while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
     }).await;

@@ -718,3 +718,5 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
     rtk proxy node scripts/clipboard-device-test.mjs --ticket <实际票号> --owner <owner> --lane b --python-libs <Pillow与zxing-cpp目录>
 
 默认原生 EXE 为本 worktree windows/src-tauri/target/release/linkos.exe；启动器显式 --test-instance lane-b，隔离身份/状态/WebView/端口；结果/截图在 artifacts/shared-clipboard，不能提交二维码或产物。脚本清理自身EXE/reverse/临时QR；调用方关闭自己启动的 B，不关闭借用的 A。真机集中测试见唯一 Real_Device_Pending 清单，静态/构建/第一阶段/第二阶段分别报告。
+
+拍照只使用私有临时JPEG发送电脑，禁止写手机相册。传输完成提示停留2.5秒后1.2秒淡出：CaptureService.kt、ui/TransferComponents.kt、windows/src/transfer.ts及transfer.css。验收入口PeripheralBridgeDeviceTest和windows/tests/transfer-preview.html；证据docs/verification/Photo_Transfer_Fade_2026-10-01.md。

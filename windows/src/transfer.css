@@ -49,9 +49,12 @@
 .receive-dialog {border:1px solid #e1e1e7;padding:28px;max-width:calc(100vw - 40px);width:360px;border-radius:26px;text-align:center;background:#fff;color:#1d1d1f;box-shadow:0 24px 80px #0003}.receive-dialog::backdrop {background:#1113;backdrop-filter:blur(3px)}.receive-device svg {width:72px;height:72px;fill:#e7edf5;stroke:#536276;stroke-width:2;stroke-linecap:round}.receive-dialog h2 {font-size:21px;margin-top:12px}.receive-dialog p {font-size:13px;color:var(--muted);line-height:1.6;overflow-wrap:anywhere}.receive-file {padding:24px 8px;margin:16px 0;background:#f5f5f7;border-radius:14px}.receive-file strong {display:block;font-size:15px;font-weight:600;overflow-wrap:anywhere}.receive-file span {display:block;font-size:12px;color:var(--muted);margin-top:10px}.receive-buttons {display:flex;gap:10px;margin-top:24px}.receive-buttons button {flex:1;min-height:44px;border-radius:12px}
 button {transition:background 150ms ease,opacity 150ms ease,transform 150ms ease}button:active:enabled {transform:scale(.98)}
 @media (prefers-reduced-motion: reduce) {
+  .transfer-island {animation:none!important}
   .t-resize { transition: none !important; }
   .t-modal { transition: none !important; }
   .device-select,.device-avatar,.island-expanded,#island-progress::-webkit-progress-value,button {transition:none!important}
   .device-select:hover:enabled,.device-select:active:enabled,button:active:enabled {transform:none}
 }
+.transfer-island.is-fading {animation:transfer-complete-fade 1200ms ease-out forwards;pointer-events:none}
+@keyframes transfer-complete-fade {from {opacity:1} to {opacity:0}}
 @media(max-width:600px) {.transfer-heading {align-items:flex-start}.transfer-heading h1 {font-size:29px}.send-bar {flex-direction:column;align-items:stretch}.sidebar {display:flex;width:100%;padding:12px 20px;position:static;border-right:0;border-bottom:1px solid var(--line)}.sidebar-label,.sidebar-bottom {display:none}#app {flex-direction:column}.app-nav {display:flex;margin-top:12px}.app-nav button {flex:1}.airdrop-stage {min-height:200px}.file-device {width:calc(50% - 8px)} }

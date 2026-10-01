@@ -47,6 +47,12 @@ class PeripheralBridgeDeviceTest {
             click("拍照并发送电脑")
             withTimeout(30000){runtime.files.state.first {it.direction=="send" && it.phase=="completed"}}
             createdPhotoName=runtime.files.state.value.name.also {check(it.endsWith("_${request.id.take(6)}.jpg"))}
+            context.contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.Images.Media._ID),android.provider.MediaStore.Images.Media.DISPLAY_NAME+"=?",arrayOf(createdPhotoName),null)!!.use {assertFalse("Captured photo must not be written to the gallery",it.moveToFirst())}
+            context.startActivity(Intent(context,dev.linkos.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            Thread.sleep(5000)
+            ui.waitForIdle(100,1000)
+            assertFalse("Completed transfer hint must disappear",tree(ui.rootInActiveWindow).any {it.text?.toString()=="传输完成"})
+            assertFalse("Temporary captured JPEG must be cleaned after delivery",java.io.File(context.cacheDir,createdPhotoName!!).exists())
             withTimeout(10000){CaptureService.preview.first {!it.camera && !it.microphone}}
             withTimeout(10000){runtime.peripherals.state.first {it.requests.none {r->r.id==request.id}}}
             withTimeout(10000){runtime.peripherals.state.first {it.detail.contains("条目已失效")}}

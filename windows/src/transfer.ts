@@ -22,6 +22,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   const el=<T extends HTMLElement>(id:string) => document.getElementById(id) as T;
   let devices:Device[]=[];let tasks:Task[]=[];let deviceKey="";let historyKey="";let busy=false;let focused:Task|undefined;let offered:Task|undefined;let terminalKey="";let collapse:ReturnType<typeof setTimeout>|undefined;let closeTimer:ReturnType<typeof setTimeout>|undefined;
   const native=isTauri();
+  let dismiss:ReturnType<typeof setTimeout>|undefined;let dismissedKey="";
   function expand(value:boolean) {island.dataset.expanded=String(value);island.querySelector("button")!.setAttribute("aria-expanded",String(value));}
   island.querySelector("button")!.addEventListener("click",()=>expand(island.dataset.expanded!=="true"));
   function closeModal() {modal.classList.remove("is-open");modal.classList.add("is-closing");clearTimeout(closeTimer);const ms=matchMedia("(prefers-reduced-motion: reduce)").matches?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--modal-close-dur"))||150;closeTimer=setTimeout(()=>{modal.close();modal.classList.remove("is-closing");},ms);}
@@ -49,15 +50,24 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
     el("received-path").textContent=files.received_dir;
     focused=tasks.filter(t=>t.id).sort((a,b)=>Number(active(b))-Number(active(a)) || b.updated_at-a.updated_at)[0];
     if(focused) {
-      const t=focused;island.hidden=false;
+      const t=focused;const stateKey=t.id+t.phase;if(stateKey!==terminalKey)dismissedKey="";island.hidden=stateKey===dismissedKey;
       el("island-title").textContent=({preparing:"准备发送",waiting:"等待接收",offered:"收到文件请求",transferring:t.direction==="send"?"正在发送":"正在接收",verifying:"正在校验",completed:"传输完成",failed:"传输未完成",cancelled:"已取消",rejected:"未接收"} as Record<string,string>)[t.phase]??t.phase;
       el("island-file").textContent=t.name;el("island-detail").textContent=t.detail;const percent=t.size?Math.min(100,Math.floor(t.bytes/t.size*100)):t.phase==="completed"?100:0;
       el("island-percent").textContent=t.phase==="completed"?"✓":["transferring","verifying"].includes(t.phase)?`${percent}%`:"";
       el<HTMLProgressElement>("island-progress").value=percent;el("island-bytes").textContent=`${size(t.bytes)} / ${size(t.size)}`;el("island-time").textContent=`${(t.elapsed_ms/1000).toFixed(1)} 秒`;
       el("island-cancel").hidden=!active(t)||t.phase==="offered";
-      const stateKey=t.id+t.phase;if(stateKey!==terminalKey) {terminalKey=stateKey;clearTimeout(collapse);expand(true);if(!active(t))collapse=setTimeout(()=>expand(false),2500);}
+      if(stateKey!==terminalKey) {
+        terminalKey=stateKey;clearTimeout(collapse);clearTimeout(dismiss);
+        island.classList.remove("is-fading");island.inert=false;expand(true);
+        if(t.phase==="completed")collapse=setTimeout(()=>{
+          island.classList.add("is-fading");island.inert=true;
+          const ms=matchMedia("(prefers-reduced-motion: reduce)").matches?0:1200;
+          dismiss=setTimeout(()=>{dismissedKey=stateKey;island.hidden=true;document.documentElement.style.setProperty("--activity-space","0px");},ms);
+        },2500);
+        else if(!active(t))collapse=setTimeout(()=>expand(false),2500);
+      }
       island.dataset.phase=t.phase;
-    }
+    } else {clearTimeout(collapse);clearTimeout(dismiss);terminalKey="";island.hidden=true;island.classList.remove("is-fading");island.inert=false;}
     const offer=tasks.find(t=>t.phase==="offered");
     if(offer) {
       el("receive-title").textContent="接收文件";el("receive-from").textContent=`${offer.device_name} 想与你分享一个文件`;el("receive-name").textContent=offer.name;el("receive-size").textContent=size(offer.size);el("receive-location").textContent=`保存到 ${files.received_dir}`;
@@ -69,5 +79,5 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   async function refresh() {if(!native)return;try {const [session,files]=await Promise.all([invoke<{devices:Device[]}>("session_status"),invoke<Files>("transfer_status")]);render(session.devices,files);}catch {devices=[];controls();el("file-device-count").textContent="状态读取失败";}}
   if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定手机后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);
-  window.addEventListener("beforeunload",()=>{spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(closeTimer);},{once:true});
+  window.addEventListener("beforeunload",()=>{spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);},{once:true});
 }
