@@ -1,5 +1,15 @@
 # 真机待测清单
 
+## 2026-10-01 Windows安装与系统粘贴子范围
+
+Windows实现 `2508017`（独立 `codex/desktop-media-receive`）；固定EXE SHA256 `0442fcba965d1addd0927cc8338b804f317772b2fa9409848e5e64a802f5d200`，已覆盖并运行。第一阶段FIFO#116：Rust38、显式OS剪贴板1、前端2、原生/release通过；证据见 [Windows记录](Desktop_Media_Receive_2026-10-01.md)。Android继续使用本清单最新photo-folder-access版本，手机源码未变。
+
+- RD-036：本机摄像头DLL注册、signed VB-CABLE安装/枚举、原生camera/audio ready及清理退出0通过；正式UI组件可用，注册后probe崩溃已修复。供应商要求安装后重启电脑，本轮未重启。物理手机/会议音视频/方向/延迟/后台异常继续 **待用户集中真机测试**。
+- RD-037：Windows图片及文件剪贴板、实际Paint图片粘贴、Explorer文件粘贴哈希和所在目录精确选中通过专属测试图验收。本版重开受影响的真实手机复制/打开路径；物理手机照片/EXIF方向/大图/后台/取消/断连/剪贴板忙等仍 **待用户集中真机测试**，整项未关闭。
+- RD-038：电脑副本的Shell定位适配更新；真实手机完整目录/分页/提供器/只读边界/修改另存/源哈希复核继续 **待用户集中真机测试**。
+
+正式UI当前显示手机离线，已请用户打开手机LinkOS、恢复同Wi-Fi连接；没有用组件就绪或模拟器历史结果代替真实手机媒体/完整目录。下一次使用本轮固定EXE及本清单最新APK，手机确认相机/麦克风；会议选择LinkOS Phone Camera和CABLE Output。
+
 本文件是第二阶段待测状态的唯一维护入口。第一阶段先在设计 worktree 用虚拟机/模拟器及相关自动回归测试，通过清理后提交实现，再为这一次追加/更新本文件；真机项目由用户后续集中验收。两阶段共用同一 FIFO。操作方法见 [RUNBOOK](../../RUNBOOK.md)，主线/worktree 规则见 [合入指导](../../.agents/skills/linkos-test-queue/references/worktree-integration.md)。
 
 ## 新批次 · 手机摄像头、麦克风、拍照与只读目录（2026-09-29）

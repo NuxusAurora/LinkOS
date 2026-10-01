@@ -1,5 +1,9 @@
 # Handoff
 
+## Windows组件安装与图片定位（2026-10-01）
+
+实现 `2508017`，独立 `codex/desktop-media-receive`。摄像头注册及已签名VB-CABLE安装完成；修复系统路径、文件定位和注册后probe退出崩溃。FIFO#116：Rust38、系统剪贴板1、前端2、release/native通过；Explorer选中、文件粘贴哈希、Paint图片粘贴实测通过。固定EXE已覆盖并运行。证据见[Windows记录](docs/verification/Desktop_Media_Receive_2026-10-01.md)，真机子范围及版本见RD-036–038；手机离线，真实音视频和完整目录保留待测。正常用户程序仍运行，保留独立分支，未强行合入main/未推送。供应商要求安装音频驱动后重启，本轮未重启。
+
 ## 电脑固定输出替换（2026-10-01）
 
 已完成：按用户要求复用本聊天worktree继续交付；构建实现8cdea8a默认覆盖原 `.builds/phone-peripherals/cargo-target/release/linkos.exe` 及桥接器/DLL，备份恢复、精确停机与自动启动，不改配对数据。#106因PowerShell日志将正常Info当异常而失败并恢复旧文件；修正后#107解析/原生/TypeScript/Vite/release通过，前端2同源复用，新PID30528路径正确且创建真实窗口。释放后立即提交；详见 [固定输出记录](docs/verification/Desktop_Replace_2026-10-01.md)。旧PID24860已停止，下面拍照段关于它仍运行、main未合入的描述是本次交付前状态，已失效。

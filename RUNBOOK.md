@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 已安装Windows外设与图片路径修复（2026-10-01）
+
+固定EXE已更新为实现 `2508017` 并启动；摄像头已注册，VB-CABLE已安装。手机工具显示摄像头组件可用；音频选择 `CABLE Input`，会议软件选择 `CABLE Output`。供应商要求安装后重启电脑，本轮未自动重启。真实手机当前离线，连接同一Wi-Fi并在手机确认采集后继续RD-036–038。
+
+“复制照片”提供图片和真实文件剪贴板；“所在文件夹”打开并选中对应已保存文件，移动/删除后报错。系统路径在 `windows_paths.rs` 转换，Shell/CF_HDROP不直接使用混合分隔符或verbatim前缀；probe先释放COM对象再关闭COM，安装脚本等待regsvr32退出码。FIFO#116通过本机系统粘贴、选中及构建，见[验证记录](docs/verification/Desktop_Media_Receive_2026-10-01.md)。源码仍在独立 `codex/desktop-media-receive`；正常EXE占用main，未强行合入。磁盘固定产物已为修复版。
+
+系统剪贴板回归为显式ignored测试：先领桌面/剪贴板独占票，设置独立 `CARGO_TARGET_DIR` 后执行 `rtk proxy cargo test --manifest-path windows/src-tauri/Cargo.toml actual_system_photo_clipboard_and_file_location -- --ignored --nocapture`；再按输出夹具验证Paint图片粘贴、Explorer文件粘贴及哈希，清理自身资源。
+
 ## 电脑构建覆盖旧版本（2026-10-01）
 
 日常交付固定使用 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`。清除旧 `CARGO_TARGET_DIR` 后执行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`。脚本从 Git common-dir 找到主工作区，先备份 EXE/桥接器/DLL，只停止目标路径旧进程，成功覆盖并启动；失败恢复旧文件。配对、身份、设置、收件和 DLL 注册路径保持原位，不自动注册组件。
