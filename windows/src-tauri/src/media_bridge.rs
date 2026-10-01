@@ -235,9 +235,10 @@ pub fn open(path: &Path, folder: bool) -> Result<(), String> {
     if !path.is_absolute() || !path.exists() {
         return Err("下载文件已被移动或删除".into());
     }
+    let path = crate::windows_paths::shell_path(path);
     let mut c = Command::new("explorer.exe");
     if folder {
-        c.arg(path.parent().ok_or("文件夹不可用")?);
+        return select_file(&path);
     } else {
         let extension = path
             .extension()
@@ -249,7 +250,7 @@ pub fn open(path: &Path, folder: bool) -> Result<(), String> {
         ]
         .contains(&extension.as_str())
         {
-            c.arg("/select,").arg(path);
+            return select_file(&path);
         } else {
             c.arg(path);
         }
@@ -257,6 +258,38 @@ pub fn open(path: &Path, folder: bool) -> Result<(), String> {
     c.spawn()
         .map(|_| ())
         .map_err(|_| "文件无法打开，请从收件目录手动打开".into())
+}
+
+fn select_file(path: &Path) -> Result<(), String> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::{
+        System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED},
+        UI::Shell::{ILFree, SHOpenFolderAndSelectItems, SHParseDisplayName},
+    };
+    struct Com(bool);
+    impl Drop for Com {
+        fn drop(&mut self) { if self.0 { unsafe { CoUninitialize(); } } }
+    }
+    struct Item(*mut windows::Win32::UI::Shell::Common::ITEMIDLIST);
+    impl Drop for Item {
+        fn drop(&mut self) { unsafe { ILFree(Some(self.0)); } }
+    }
+    unsafe {
+        let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
+        // An existing STA is usable too; only balance successful init calls.
+        if hr.is_err() && hr.0 as u32 != 0x80010106 {
+            return Err("系统文件夹服务不可用".into());
+        }
+        let _com = Com(hr.is_ok());
+        let name: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
+        let mut item = std::ptr::null_mut();
+        SHParseDisplayName(windows::core::PCWSTR(name.as_ptr()), None, &mut item, 0, None)
+            .map_err(|_| "文件已移动或系统无法定位文件".to_string())?;
+        let item = Item(item);
+        // With no child array, Shell opens the parent and selects this item.
+        SHOpenFolderAndSelectItems(item.0, None, 0)
+            .map_err(|_| "文件夹无法打开，请从收件目录手动打开".into())
+    }
 }
 
 #[cfg(test)]

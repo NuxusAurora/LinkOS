@@ -24,7 +24,7 @@ int wmain(int argc,wchar_t** argv){
         for(UINT i=0;i<waveOutGetNumDevs();i++){WAVEOUTCAPSW c{};if(waveOutGetDevCapsW(i,&c,sizeof(c))==MMSYSERR_NOERROR){if(!first)std::cout<<",";first=false;std::cout<<"{\"id\":"<<i<<",\"name\":\""<<escape(utf8(c.szPname))<<"\"}";}}
         std::cout<<"]"<<std::endl;MFShutdown();CoUninitialize();return 0;
     }
-    if(mode==L"--probe"){ComPtr<IMFActivate> activate;HRESULT hr=CoCreateInstance(CLSID_VirtualCameraMediaSource,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&activate));MFShutdown();CoUninitialize();return FAILED(hr)?1:0;}
+    if(mode==L"--probe"){ComPtr<IMFActivate> activate;HRESULT hr=CoCreateInstance(CLSID_VirtualCameraMediaSource,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&activate));activate.Reset();MFShutdown();CoUninitialize();return FAILED(hr)?fail(hr):0;}
     if(mode==L"--camera" && argc==3){
         ComPtr<IMFVirtualCamera> camera;
         HRESULT hr=MFCreateVirtualCamera(MFVirtualCameraType_SoftwareCameraSource,MFVirtualCameraLifetime_Session,MFVirtualCameraAccess_CurrentUser,L"LinkOS Phone Camera",VIRTUALCAMERAMEDIASOURCE_CLSID,nullptr,0,&camera);

@@ -15,6 +15,7 @@ mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
 mod media_bridge;
+mod windows_paths;
 mod local_files;
 mod floating;
 mod rfcomm;
