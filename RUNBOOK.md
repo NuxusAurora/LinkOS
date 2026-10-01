@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 电脑构建覆盖旧版本（2026-10-01）
+
+日常交付固定使用 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`。清除旧 `CARGO_TARGET_DIR` 后执行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`。脚本从 Git common-dir 找到主工作区，先备份 EXE/桥接器/DLL，只停止目标路径旧进程，成功覆盖并启动；失败恢复旧文件。配对、身份、设置、收件和 DLL 注册路径保持原位，不自动注册组件。
+
+隔离测试显式设置自己的 `CARGO_TARGET_DIR` 并追加 `-BuildOnly`；正在运行的目标拒绝覆盖，不启动普通实例。共享输出/程序操作先FIFO取号；日常交付不要沿用任务专属target。构建期间会短暂停机，使用组件DLL的会议软件需先关闭。Windows PowerShell5原生stderr正常提示由进程退出码判定。证据见 [固定输出替换](docs/verification/Desktop_Replace_2026-10-01.md)。
+
 ## 拍照恢复与所需权限（2026-10-01）
 
 手机首次启动会统一申请 LinkOS 使用的权限，系统特殊权限页需要用户确认；以后从聊天页或“手机外设与共享文件夹”点“开启所需权限”重试。相机/麦克风/验证码功能仍各自按用户操作启动。

@@ -34,6 +34,8 @@
 
 ## 开发工具
 
+2026-10-01：`scripts/dev.ps1 windows-build` 默认通过Git common-dir使用主工作区 `.builds/phone-peripherals/cargo-target`，覆盖已有release三份程序并启动。构建层拥有精确路径停机、临时备份、失败恢复与启动生命周期，不读取业务状态、不改用户数据；显式target+BuildOnly保留隔离测试，运行中的测试目标拒绝覆盖。共享产物/进程操作先取号。更新时验证默认路径、退出码、恢复旧文件、构建及真实启动；Windows PowerShell5正常stderr不能作为编译失败。命令见RUNBOOK，证据见 `docs/verification/Desktop_Replace_2026-10-01.md`。
+
 实体工作区现为 `D:/tool/LinkOS`，便携工具、ignored 产物及保留的集成 worktree 已一起迁入，旧路径以映射兼容。目录迁移、共享工具 junction、Git common-dir/FIFO、闲置工作区保存与清理见 [工作区迁移指导](workspace-relocation.md)，当前路径/命令见 RUNBOOK，证据见 `docs/verification/Project_Relocation_2026-09-29.md`。含 junction 的目录采用原生目录重命名或保留链接的复制，避免递归 Move-Item 遍历共享目标。
 
 Android 官方模拟器配置与启动/安装/仪器测试入口见 `RUNBOOK.md` 的“Android 官方模拟器”。本机专用 AVD 使用 `LinkOS_API36` / `emulator-5580`，与真实手机并存时必须显式 `adb -s`；现有 Sprint 设备桥脚本没有序列号参数，不能在多设备环境直接运行。维护时核对稳定版模拟器、镜像来源/校验、加速可用性、AVD 配置及实际产物 SHA-256；本地 SDK、AVD、下载与截图不提交。模拟器是运行真实应用的测试环境，不向业务状态注入在线设备或信任；系统仿真蓝牙结果不得扩展为电脑真实射频互通。后续增加镜像/设备测试时同步本节、技能索引、RUNBOOK 和 HANDOFF，保留 FIFO 与真机待测边界。

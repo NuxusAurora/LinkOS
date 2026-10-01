@@ -1,3 +1,3 @@
-# Workbook
+﻿# Workbook
 
-当前没有活动任务。本轮产物与证据保存在 artifacts/photo-folder-access-2026-10-01；后续物理验收按唯一清单RD-036–039，交接见HANDOFF。
+当前没有活动任务。本轮交付与证据见HANDOFF及docs/verification/Desktop_Replace_2026-10-01.md；固定电脑输出保留。

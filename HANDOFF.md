@@ -1,5 +1,11 @@
 # Handoff
 
+## 电脑固定输出替换（2026-10-01）
+
+已完成：按用户要求复用本聊天worktree继续交付；构建实现8cdea8a默认覆盖原 `.builds/phone-peripherals/cargo-target/release/linkos.exe` 及桥接器/DLL，备份恢复、精确停机与自动启动，不改配对数据。#106因PowerShell日志将正常Info当异常而失败并恢复旧文件；修正后#107解析/原生/TypeScript/Vite/release通过，前端2同源复用，新PID30528路径正确且创建真实窗口。释放后立即提交；详见 [固定输出记录](docs/verification/Desktop_Replace_2026-10-01.md)。旧PID24860已停止，下面拍照段关于它仍运行、main未合入的描述是本次交付前状态，已失效。
+
+下一步：日常windows-build沿用固定目录；隔离测试显式target+BuildOnly。手机真实相机/权限/OEM及外设继续按RD-036–039集中验收，不把电脑启动结果当手机故障已真机修复。无推送。
+
 ## 拍照等待与全部权限（2026-10-01，第一阶段通过）
 
 已完成：独立 codex/photo-folder-access，main基线 b53db94；实现8db3b20、排队缓存清理6d96087、目录边界c74a88f。JPEG等待15秒超时/中止恢复，权限统一申请，系统允许的共享存储默认向可信电脑只读开放。#103/104真实API36 Camera2→固定TLS→JPEG电脑保存通过；#105目录3项、构建/lint0通过，core61同源复用；UI/预览已查看。详细命令、产物SHA和限制见 [专项证据](docs/verification/Photo_Folder_Access_2026-10-01.md)。
