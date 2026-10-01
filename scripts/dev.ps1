@@ -1,6 +1,7 @@
 ﻿param(
     [ValidateSet('windows-check','windows-compile','windows-dev','windows-build','android-check','android-build','android-test-build','device-host','transfer-host','key-host')]
-    [string]$Task = 'windows-check'
+    [string]$Task = 'windows-check',
+    [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
@@ -25,13 +26,53 @@ try {
         'windows-dev' { Push-Location windows; try { & npm.cmd run tauri -- dev; Check-Exit } finally { Pop-Location } }
         'windows-compile' { Push-Location windows; try { & npm.cmd run build; Check-Exit; & cargo check --tests --manifest-path src-tauri/Cargo.toml; Check-Exit } finally { Pop-Location } }
         'windows-build' {
-            $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $repo 'windows\src-tauri\target' }
+            $common = & git -C $repo rev-parse --path-format=absolute --git-common-dir
+            Check-Exit
+            $mainRoot = Split-Path $common.Trim() -Parent
+            $target = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $mainRoot '.builds\phone-peripherals\cargo-target' }
+            $target = [IO.Path]::GetFullPath($target)
+            $env:CARGO_TARGET_DIR = $target
+            $release = Join-Path $target 'release'
+            $exe = Join-Path $release 'linkos.exe'
+            $names = @('linkos.exe','linkos-media-bridge.exe','LinkOSCameraSource.dll')
+            $running = @(Get-Process -Name linkos -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe })
+            if ($BuildOnly -and $running.Count) { throw 'Use an isolated CARGO_TARGET_DIR for -BuildOnly: this output is running.' }
+            $backup = Join-Path ([IO.Path]::GetTempPath()) ('linkos-replace-' + [Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Path $backup | Out-Null
+            foreach ($name in $names) {
+                $source = Join-Path $release $name
+                if (Test-Path -LiteralPath $source) { Copy-Item -LiteralPath $source -Destination (Join-Path $backup $name) }
+            }
+            $succeeded = $false
             $native = Join-Path $target 'linkos-native'
-            & (Join-Path $PSScriptRoot 'build-media-bridge.ps1') -OutputDirectory $native
-            Push-Location windows
-            try { & npm.cmd run tauri -- build --no-bundle; Check-Exit } finally { Pop-Location }
-            foreach ($name in @('linkos-media-bridge.exe','LinkOSCameraSource.dll')) {
-                Copy-Item -LiteralPath (Join-Path $native $name) -Destination (Join-Path $target "release\$name") -Force
+            try {
+                foreach ($process in $running) { Stop-Process -Id $process.Id; $process.WaitForExit() }
+                & (Join-Path $PSScriptRoot 'build-media-bridge.ps1') -OutputDirectory $native
+                Push-Location windows
+                try {
+                    # Windows PowerShell 5 can turn native stderr progress into terminating errors when logged.
+                    $ErrorActionPreference = 'Continue'
+                    try { & npm.cmd run tauri -- build --no-bundle } finally { $ErrorActionPreference = 'Stop' }
+                    Check-Exit
+                } finally { Pop-Location }
+                foreach ($name in @('linkos-media-bridge.exe','LinkOSCameraSource.dll')) {
+                    Copy-Item -LiteralPath (Join-Path $native $name) -Destination (Join-Path $release $name) -Force
+                }
+                $succeeded = $true
+                Write-Host "Desktop replaced: $exe"
+            } finally {
+                if (-not $succeeded) {
+                    foreach ($name in $names) {
+                        $saved = Join-Path $backup $name
+                        if (Test-Path -LiteralPath $saved) { Copy-Item -LiteralPath $saved -Destination (Join-Path $release $name) -Force }
+                    }
+                }
+                if (($succeeded -and -not $BuildOnly) -or $running.Count) {
+                    Start-Process -FilePath $exe -WorkingDirectory $release -WindowStyle Hidden
+                }
+                if ((Split-Path $backup -Parent) -eq [IO.Path]::GetTempPath().TrimEnd('\')) {
+                    Remove-Item -LiteralPath $backup -Recurse -Force
+                }
             }
         }
         'device-host' { & cargo test --manifest-path windows/src-tauri/Cargo.toml android_bridge_host -- --ignored --nocapture; Check-Exit }
