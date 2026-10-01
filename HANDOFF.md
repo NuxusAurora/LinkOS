@@ -1,5 +1,11 @@
 # Handoff
 
+## 旧产物清理（2026-10-01）
+- 用户授权删除老版本和测试文件。FIFO #100 清理 12 个闲置目录/文件目标、16,370 个文件，共 8,154,713,796 字节（约 7.59 GiB）；明细在 ignored `artifacts/cleanup-20261001.json`。
+- 删除 shared-clipboard 旧 target、island-clipboard 两个 APK、dual-transport 三个构建目录、旧 discoverable EXE 和五份 100 MiB 传输样本。历史文档引用这些产物仅作为原验收记录，已删除文件需重新生成。
+- 保留运行中的 `.builds/pairing-key/cargo-target/release/linkos.exe` 及关联目录、phone-peripherals 最新外设构建、源码/测试脚本、日志/截图/摘要和真机待测清单。未停止程序，未删除 worktree 或开发工具。
+- 本轮仅静态核对删除目标与 Git 差异；没有构建、虚拟机、真机或视觉测试，不改变验收状态。
+
 ## 当前 · 手机外设与只读目录（2026-09-29）
 
 - 独立 `codex/phone-peripherals` / `C:/Users/jacky/.codex/worktrees/phone-peripherals/LinkOS` 从 main `5d04a0f` 开发。实现认证会话中的外设控制、手机确认与前台 Camera2/AudioRecord、电脑请求拍照、精确传输关联、校验后图片剪贴板、按电脑授权的只读 SAF 目录及按需打开电脑副本。

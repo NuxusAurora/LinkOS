@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 旧构建与测试样本清理（2026-10-01）
+
+已删除旧 shared-clipboard target、island-clipboard APK、dual-transport 构建输出、discoverable EXE 和历史 100 MiB 传输样本；原验收日志、截图和摘要仍保留。历史命令引用的已删除产物需先按对应构建/测试脚本重新生成。清理明细见 ignored `artifacts/cleanup-20261001.json`。
+
+保留 `.builds/phone-peripherals/` 外设构建，以及正在运行的 `.builds/pairing-key/cargo-target/release/linkos.exe` 和关联目录。清理未变更源码、测试脚本、工具或 `docs/verification/Real_Device_Pending.md`；历史测试结果仍只适用于原记录版本。
+
 ## 手机摄像头、麦克风、拍照与只读目录
 
 维护入口：[外设指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md)，设计：[Phone_Peripherals](docs/plans/Phone_Peripherals.md)，证据：[第一阶段/限制](docs/verification/Phone_Peripherals_2026-09-29.md)。手机在聊天界面打开“手机外设与共享文件夹”；电脑在聊天模块展开“手机工具”。两端连接新版本后可请求拍照/目录，实时音视频需要 Wi-Fi。拍照由手机确认并点击快门；共享目录通过系统目录选择器读取授权，电脑下载后使用并另存，手机原件不写回。
