@@ -4,7 +4,9 @@
 
 已完成：按用户要求复用本聊天worktree继续交付；构建实现8cdea8a默认覆盖原 `.builds/phone-peripherals/cargo-target/release/linkos.exe` 及桥接器/DLL，备份恢复、精确停机与自动启动，不改配对数据。#106因PowerShell日志将正常Info当异常而失败并恢复旧文件；修正后#107解析/原生/TypeScript/Vite/release通过，前端2同源复用，新PID30528路径正确且创建真实窗口。释放后立即提交；详见 [固定输出记录](docs/verification/Desktop_Replace_2026-10-01.md)。旧PID24860已停止，下面拍照段关于它仍运行、main未合入的描述是本次交付前状态，已失效。
 
-下一步：日常windows-build沿用固定目录；隔离测试显式target+BuildOnly。手机真实相机/权限/OEM及外设继续按RD-036–039集中验收，不把电脑启动结果当手机故障已真机修复。无推送。
+主线：FIFO #108 将干净无占用main从b53db94精确快进至49dfcb1，包含拍照权限修复及固定构建；合入后HEAD和状态已核对。普通电脑程序随后从固定路径恢复供用户使用。无推送。
+
+下一步：日常windows-build沿用固定目录；隔离测试显式target+BuildOnly。手机真实相机/权限/OEM及外设继续按RD-036–039集中验收，不把电脑启动结果当手机故障已真机修复。
 
 ## 拍照等待与全部权限（2026-10-01，第一阶段通过）
 
