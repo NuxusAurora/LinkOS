@@ -26,7 +26,7 @@
 
 维护入口：[外设指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md)，设计：[Phone_Peripherals](docs/plans/Phone_Peripherals.md)，证据：[第一阶段/限制](docs/verification/Phone_Peripherals_2026-09-29.md)。手机在聊天界面打开“手机外设与共享文件夹”；电脑在聊天模块展开“手机工具”。两端连接新版本后可请求拍照/目录，实时音视频需要 Wi-Fi。拍照由手机确认并点击快门；共享目录通过系统目录选择器读取授权，电脑下载后使用并另存，手机原件不写回。
 
-构建均从设计 worktree 执行，设置独立 CARGO_TARGET_DIR；`windows-build` 同时构建原生源/桥接器，将桥接 EXE 与 DLL 放到 release 目录，不注册组件。DLL 的 COM 注册单独需要管理员；Windows 11 中用户选择 `LinkOS Phone Camera`，音频选择所安装虚拟线缆的录音端，例如 `CABLE Output`。不要把收到 PCM 或 JPEG 扩展为会议软件成功使用的证据。
+构建从设计 worktree 执行；日常交付使用本文件开头的固定输出，隔离验收才设置独立 CARGO_TARGET_DIR 并追加 -BuildOnly；`windows-build` 同时构建原生源/桥接器，将桥接 EXE 与 DLL 放到 release 目录，不注册组件。DLL 的 COM 注册单独需要管理员；Windows 11 中用户选择 `LinkOS Phone Camera`，音频选择所安装虚拟线缆的录音端，例如 `CABLE Output`。不要把收到 PCM 或 JPEG 扩展为会议软件成功使用的证据。
 
 ```powershell
 $env:CARGO_TARGET_DIR = 'D:/tool/LinkOS/.builds/phone-peripherals/cargo-target'
