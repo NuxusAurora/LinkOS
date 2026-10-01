@@ -18,7 +18,7 @@ class SharedStorageFolders(private val context:Context,private val enabled:(Stri
         val base=root.canonicalFile;val path=file.canonicalFile
         if(path!=base && !path.toPath().startsWith(base.toPath()))throw FolderFailure("目录不可访问")
         val parts=base.toPath().relativize(path.toPath()).map {it.toString()}
-        if(parts.firstOrNull()=="Android" && (parts.size==1 || parts[1] in setOf("data","obb")))throw FolderFailure("系统保护目录不可访问")
+        if(parts.firstOrNull()=="Android" && parts.size>1 && parts[1] in setOf("data","obb"))throw FolderFailure("系统保护目录不可访问")
         if(!path.canRead())throw FolderFailure("系统未允许读取此目录或文件")
         return path
     }

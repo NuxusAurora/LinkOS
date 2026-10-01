@@ -33,6 +33,8 @@ class SharedStorageDeviceTest {
                 catch(e:java.lang.reflect.InvocationTargetException){assertTrue(e.cause is FolderFailure)}
             }finally {link.delete()}
             val entry=folders.list(peer,root.id,0).first.single {it.name==directory.name}
+            val androidEntry=folders.list(peer,root.id,0).first.firstOrNull {it.name=="Android"}
+            if(androidEntry!=null)assertFalse(folders.list(peer,androidEntry.id,0).first.any {it.name in setOf("data","obb")})
             val rows=folders.list(peer,entry.id,0).first
             assertFalse(rows.any {it.name=="escape"})
             val file=rows.single {it.name=="sample.txt"}
