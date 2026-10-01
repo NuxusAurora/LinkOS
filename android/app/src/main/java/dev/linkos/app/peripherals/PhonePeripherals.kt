@@ -13,6 +13,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
     private val workers=java.util.concurrent.ConcurrentHashMap<String,Job>()
     private data class Delivery(val transfer:String,val job:Job,val cleanup:()->Unit)
     private val deliveries=java.util.concurrent.ConcurrentHashMap<String,Delivery>()
+    private val pendingCleanups=java.util.concurrent.ConcurrentHashMap<String,()->Unit>()
     override fun request(request:PeripheralRequest) {
         val peer=controller.state.value.connectedId?:error("电脑已断开")
         when(request.op) {
@@ -21,6 +22,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                 runCatching {context.startService(Intent(context,CaptureService::class.java).putExtra("stopId",request.entry))}
                 workers.remove(request.entry)?.cancel()
                 deliveries.remove(request.entry)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}
+                pendingCleanups.remove(request.entry)?.invoke()
             }
             else -> {
                 val job=scope.launch(Dispatchers.IO,start=CoroutineStart.LAZY) {
@@ -46,7 +48,10 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
     }
     fun deliver(id:String,file:SelectedFile,cleanup:()->Unit={}) {
         check(controller.active(id)) {"请求已取消"}
-        files.send(file) {transferId->
+        pendingCleanups[id]=cleanup
+        val release={pendingCleanups.remove(id)?.invoke();Unit}
+        try {files.send(file) {transferId->
+            try {
             check(controller.active(id)) {"请求已取消"}
             controller.delivery(id,transferId)
             controller.status(id,"transferring","正在准备并发送到电脑")
@@ -57,13 +62,15 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                     throw CancellationException("delivery finished")
                 }}
             }
-            deliveries[id]=Delivery(transferId,job,cleanup)
+            deliveries[id]=Delivery(transferId,job,release)
             job.start()
-        }
+            }catch(e:Exception){release();throw e}
+        }}catch(e:Exception){release();throw e}
     }
     override fun close() {
         workers.values.toList().forEach {it.cancel()};workers.clear();folders.clearSession()
         deliveries.values.toList().forEach {it.job.cancel();it.cleanup()};deliveries.clear()
+        pendingCleanups.values.toList().forEach {it()};pendingCleanups.clear()
         context.stopService(Intent(context,CaptureService::class.java))
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(7301)
     }
@@ -72,6 +79,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             controller.finish(r.id,"failed","手机已撤回目录共享")
             workers.remove(r.id)?.cancel()
             deliveries.remove(r.id)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}
+            pendingCleanups.remove(r.id)?.invoke()
         }
         folders.remove(peer)
     }
