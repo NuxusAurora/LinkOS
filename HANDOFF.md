@@ -412,3 +412,7 @@
 - WSS/QR/信任及历史双向文件完成记录中的本机验收；聊天/后台悬浮/仅蓝牙等新增源码入口已实现、待联测，输入/通知镜像未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
 - 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
 - 仅本地提交相关工作，不推送、不发布。
+
+## 拍照不写相册与完成提示淡出（2026-10-01）
+已完成：独立codex/photo-transfer-fade，基线75b74ec，实现14242ec；JPEG只用私有缓存发送，两端完成提示停留2.5秒后1.2秒淡出。#118Android61/构建lint、#120API36真实拍照桥及无相册/清理/提示消失、#121Windows淡出/恢复/失败与Rust36/前端2通过；初次失败及限制见docs/verification/Photo_Transfer_Fade_2026-10-01.md。
+下一步：RD-040待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。
