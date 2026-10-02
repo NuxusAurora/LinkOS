@@ -18,4 +18,4 @@ CaptureService仅将JPEG写入私有cache供既有传输发送，完成/取消/�
 
 ## 第二阶段及产物
 
-APK在本worktree `android/app/build/outputs/apk/debug/app-debug.apk`，测试APK在同目录androidTest/debug。真实手机/OEM相机、相册确认、深浅主题/横竖屏/减少动态效果、原生Windows/DPI与连续任务观感留RD-040，待用户集中真机测试。未自动安装真手机或替换正式EXE，未推送。
+APK在本worktree `android/app/build/outputs/apk/debug/app-debug.apk`，测试APK在同目录androidTest/debug。真实手机/OEM相机、相册确认、深浅主题/横竖屏/减少动态效果、原生Windows/DPI与连续任务观感留RD-041，待用户集中真机测试。未自动安装真手机或替换正式EXE，未推送。

@@ -1,5 +1,11 @@
 # Handoff
 
+## Wi-Fi 自动排除虚拟IP（2026-10-01）
+
+独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-041待集中真机测试。
+
+当前普通客户端PID9552从main下固定输出运行，保留设计分支；未合入main、未替换EXE、未改手机endpoint、未推送。后续main可用时按合入FIFO核对最新main并复验必要变化，部署新版后核对192监听；旧手机地址需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过。
+
 ## 电脑固定输出替换（2026-10-01）
 
 已完成：按用户要求复用本聊天worktree继续交付；构建实现8cdea8a默认覆盖原 `.builds/phone-peripherals/cargo-target/release/linkos.exe` 及桥接器/DLL，备份恢复、精确停机与自动启动，不改配对数据。#106因PowerShell日志将正常Info当异常而失败并恢复旧文件；修正后#107解析/原生/TypeScript/Vite/release通过，前端2同源复用，新PID30528路径正确且创建真实窗口。释放后立即提交；详见 [固定输出记录](docs/verification/Desktop_Replace_2026-10-01.md)。旧PID24860已停止，下面拍照段关于它仍运行、main未合入的描述是本次交付前状态，已失效。
@@ -415,4 +421,4 @@
 
 ## 拍照不写相册与完成提示淡出（2026-10-01）
 已完成：独立codex/photo-transfer-fade，基线75b74ec，实现14242ec；JPEG只用私有缓存发送，两端完成提示停留2.5秒后1.2秒淡出。#118Android61/构建lint、#120API36真实拍照桥及无相册/清理/提示消失、#121Windows淡出/恢复/失败与Rust36/前端2通过；初次失败及限制见docs/verification/Photo_Transfer_Fade_2026-10-01.md。
-下一步：RD-040待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。
+下一步：RD-041待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。

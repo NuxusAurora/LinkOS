@@ -7,6 +7,7 @@ mod pairing_key;
 mod identity;
 mod trust;
 mod session;
+mod lan_addresses;
 mod transfer_protocol;
 mod transfer;
 mod chat;

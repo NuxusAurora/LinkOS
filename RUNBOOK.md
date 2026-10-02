@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
+
+Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。
+
+验证在设计worktree按FIFO执行`cargo test --manifest-path windows/src-tauri/Cargo.toml`（便携CARGO_HOME/RUSTUP_HOME指向D:/tool/LinkOS/.tools，CARGO_TARGET_DIR独立）。#119 Rust40通过4忽略、前端构建与同源本机枚举成功，见docs/verification/Wifi_Physical_Address_2026-10-01.md。手机原地址不会自动更改，部署后按实际Wi-Fi endpoint更新手机详情并重试；RD-040待集中验收。当前修复仅设计分支提交，普通EXE尚未替换。
+
 ## 电脑构建覆盖旧版本（2026-10-01）
 
 日常交付固定使用 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`。清除旧 `CARGO_TARGET_DIR` 后执行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`。脚本从 Git common-dir 找到主工作区，先备份 EXE/桥接器/DLL，只停止目标路径旧进程，成功覆盖并启动；失败恢复旧文件。配对、身份、设置、收件和 DLL 注册路径保持原位，不自动注册组件。

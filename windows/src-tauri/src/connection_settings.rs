@@ -32,6 +32,12 @@ impl ConnectionSettings {
 mod tests {
     use super::*;
     #[test]
+    fn saved_virtual_address_falls_back_to_filtered_lan() {
+        let settings = ConnectionSettings { ip: "172.24.144.1".into(), ..Default::default() };
+        assert_eq!(settings.address(&["192.168.43.93".into()]), Some("192.168.43.93".into()));
+        assert_eq!(settings.address(&[]), None);
+    }
+    #[test]
     fn preferences_survive_restart_and_corruption_is_not_defaulted() {
         let dir = std::env::temp_dir().join(format!("linkos-connection-settings-{}", std::process::id()));
         assert_eq!(ConnectionSettings::load(&dir).unwrap(), ConnectionSettings::default());

@@ -1,5 +1,11 @@
 # Wi-Fi / 蓝牙双通道维护
 
+## 自动排除虚拟网卡（2026-10-01）
+
+`windows/src-tauri/src/lan_addresses.rs` 独占IPv4枚举与网卡过滤，`session::addresses()`只调用它。Windows用if-addrs的IPv4 interface index查询GetIfEntry2，仅保留HardwareInterface位0、OperStatusUp、Type=6/71的物理以太网/Wi-Fi；排除虚拟、隧道、断开及回环/link-local/组播/广播/未指定地址。查询失败或缺失index拒绝该候选，不回退虚拟IP。不依赖名称或私网前缀；真实172网段仍允许。多物理接口按IPv4数值排序，不自动判断手机所在子网。
+
+connection_settings::address仍优先已保存且有效的候选；旧虚拟地址不在候选中即回退，重新启动Wi-Fi监听时保存新选择。运行中的旧监听不会被源码变更热迁移，手机旧endpoint不会自动更新。更新时维护Cargo的IpHelper/Ndis features、纯过滤测试及保存地址回退测试；按FIFO运行cargo test，另用同源诊断程序检查本机真实枚举。证据：[Wi-Fi虚拟地址修复](../../../../docs/verification/Wifi_Physical_Address_2026-10-01.md)，手机连接/重启待RD-040。协议/密钥/蓝牙不变。
+
 2026-09-28 自动连接与精简更新优先于下文旧手动连接入口：见 [自动连接指导](automatic-connection.md)。Windows启动恢复通道偏好；Android运行期间对临时不可达串行重试，内部单轮换路规则保持。
 
 

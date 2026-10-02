@@ -65,4 +65,4 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 新增功能可以在 `references/` 新增聚焦的指导并从本索引链接。原功能变更优先更新现有小节，避免形成相互冲突的重复规则。
 
-2026-10-01 拍照不写相册与完成提示淡出维护：phone-peripherals.md、files.md；已完成第一阶段，真实/OEM与原生观感见RD-040和Photo_Transfer_Fade_2026-10-01.md。
+2026-10-01 拍照不写相册与完成提示淡出维护：phone-peripherals.md、files.md；已完成第一阶段，真实/OEM与原生观感见RD-041和Photo_Transfer_Fade_2026-10-01.md。

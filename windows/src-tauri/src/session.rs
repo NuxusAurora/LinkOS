@@ -15,10 +15,7 @@ mod tests;
 
 pub fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() }
 pub fn addresses() -> Vec<String> {
-    let mut ips: Vec<String> = if_addrs::get_if_addrs().unwrap_or_default().into_iter().filter_map(|v| match v.ip() {
-        std::net::IpAddr::V4(ip) if !ip.is_loopback() && !ip.is_link_local() && !ip.is_unspecified() => Some(ip.to_string()), _ => None
-    }).collect();
-    ips.sort(); ips.dedup(); ips
+    crate::lan_addresses::addresses()
 }
 struct SessionPeer { id: String, transport: &'static str, ended: watch::Receiver<bool> }
 struct PendingKey {peer:String,deadline:Instant,exchange:crate::pairing_key::Exchange}
