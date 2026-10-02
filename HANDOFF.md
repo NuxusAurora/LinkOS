@@ -422,3 +422,5 @@
 ## 拍照不写相册与完成提示淡出（2026-10-01）
 已完成：独立codex/photo-transfer-fade，基线75b74ec，实现14242ec；JPEG只用私有缓存发送，两端完成提示停留2.5秒后1.2秒淡出。#118Android61/构建lint、#120API36真实拍照桥及无相册/清理/提示消失、#121Windows淡出/恢复/失败与Rust36/前端2通过；初次失败及限制见docs/verification/Photo_Transfer_Fade_2026-10-01.md。
 下一步：RD-041待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。
+
+最终集成：c641c2e已包含main c82d5fff；#124 Rust40/前端构建/浏览器完成隐藏与任务恢复/API36拍照桥两端各1通过，资源清理。唯一清单冲突保留双方并将拍照条目改为RD-041。main普通EXE仍运行，保持独立设计分支；下一步在main可用时另领合入票快进固定候选，真机安装/观感按RD-041集中验收。验证详情见Photo_Transfer_Fade_2026-10-01.md。

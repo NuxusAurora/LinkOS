@@ -19,3 +19,8 @@ CaptureService仅将JPEG写入私有cache供既有传输发送，完成/取消/�
 ## 第二阶段及产物
 
 APK在本worktree `android/app/build/outputs/apk/debug/app-debug.apk`，测试APK在同目录androidTest/debug。真实手机/OEM相机、相册确认、深浅主题/横竖屏/减少动态效果、原生Windows/DPI与连续任务观感留RD-041，待用户集中真机测试。未自动安装真手机或替换正式EXE，未推送。
+
+## 最终集成复验
+设计分支以merge保留main c82d5fff历史，唯一文档冲突保留双方清单，将本次编号改RD-041。FIFO #124：Rust40通过（4手动桥默认ignored）、tsc/Vite通过；合并后的Windows提示隐藏/活动恢复通过；API36真实拍照桥Android OK(1 test)与Rust1通过，模拟器端口54475；同源Android61/lint/APK及#121淡出曲线复用。实现集成提交c641c2e。host/AVD/reverse/临时QR/预览已清理。main正式EXE仍运行，依占用规则保留设计分支，未快进main/未部署真手机/未替换正式客户端。
+中断恢复：#123所属聊天排查Wi-Fi无法使用已interrupted/idle，其windows-build退出0且无cargo/rustc，依据实际证据将遗留票按interrupted关闭；普通交付EXE PID13888保留，未将原监听/关机工作标记通过。本聊天未获关机任务，不执行关机。
+APK SHA256：b8746956c6564222ad39c6689e6e173d6929abafee6a5e1a2df60b02e1dace73。
