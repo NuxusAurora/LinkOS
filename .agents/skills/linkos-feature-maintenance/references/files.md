@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+## 接收完成弹层的文件位置入口（2026-10-07）
+
+- `windows/src/transfer.ts` 只在 receive/completed/location 非空时显示“打开文件位置”，支持点击、Tab/Enter及Alt+O。完成后8秒收起，鼠标停留或键盘焦点在弹层内时保留展开；点击标题可重新展开。44px按钮、明确文字及焦点描边沿用现有层级，减少动效仍走原规则。
+- 解耦约定：Hub从自己的完成收件任务返回实际保存location；`main.rs::transfer_open_location` 只接受设备和任务编号，组合查询与spawn_blocking系统适配；`local_files.rs::reveal_received` 拥有文件存在性和Shell/COM/PIDL资源，不依赖UI或传输状态。UI不能提交任意路径。发送/未完成/记录失效、文件移动/删除和Shell失败返回明确错误。
+- `windows_paths.rs` 参考desktop-media-receive分支的系统边界实现，保留UTF-16，处理斜杠及verbatim本地/UNC路径；仅在Shell边界转换，任务原路径不改写。`SHOpenFolderAndSelectItems` 打开目录并选中文件，不执行文件内容。此次不合入该分支的其他功能。
+- 修改时核对宽窄、焦点/Alt+O、下一任务替换旧记录、改收件目录后仍定位旧文件、同名另存路径。同步命令注册和Cargo Shell features；不引入UI反向依赖，不改协议或Android。
+- FIFO后执行windows-check、路径/任务授权及无文件回归、隔离浏览器状态/交互/布局；#134前端2/Rust44/构建与900/320px浏览器交互通过，源码及证据见 `docs/verification/Receive_File_Location_2026-10-07.md`。原生Shell和真实手机收件定位待唯一清单RD-042，不以浏览器夹具证明原生定位。
+
 应用内TransferIsland经 `ui/IslandSurface.kt` 共享蓝色边线，保留详情/百分比/取消；活跃传输快拖尾，完成闭合淡出，失败/拒绝/取消清除边线。无传输时MainActivity呈现真实连接胶囊。此变化仅呈现，维护入口/生命周期与实际验证见 [灵动岛指导](island-overlay.md) 和 `docs/plans/InApp_Island_Ring.md`；夹具渲染不能算真实传输通过。
 
 2026-09-28 手机灵动岛＋先展开图片/文件，再由ChatService的pickImage/pickFile意图转MainActivity选择器；图库契约、Uri处理及发送引擎保持原入口。维护菜单时同步核对一次消费意图、取消/草稿和方向变化；窗口指导见island-overlay.md，第一阶段#25证据见 `docs/verification/Attachment_Options_2026-09-28.md`，真机RD-027待集中验收。

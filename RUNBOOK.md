@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 接收完成后打开文件位置（2026-10-07）
+
+电脑文件接收并校验保存后，顶部传输弹层显示“打开文件位置”；点击、Tab/Enter或Alt+O打开资源管理器并选中实际收件。完成后8秒收起，鼠标停留或焦点在弹层内则保留；收起后点击标题重新展开。文件移动/删除或记录被下一任务替换时明确报错。
+
+入口：`windows/src/transfer.ts` / `transfer.css` → `main.rs::transfer_open_location` → `transfer.rs::received_location` / `local_files.rs::reveal_received` / `windows_paths.rs`。不改协议或Android。验证先FIFO取号，再从设计worktree运行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check`；证据和第二阶段限制见 `docs/verification/Receive_File_Location_2026-10-07.md`。
+
+本轮实现d2d6ab5，#134自动/浏览器通过；没有生成或部署新EXE，正在运行的旧客户端暂未包含入口。第二阶段按唯一清单RD-042：先取号，显式设置隔离 `CARGO_TARGET_DIR` 后执行 `windows-build -BuildOnly` 生成对应版本；用户退出旧普通客户端后启动新版，实际手机接收完成再核对资源管理器选中。源码合入须等main无占用并重新核对最新main，独立领main合入票，不沿用测试票。
+
 ## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
 
 Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。

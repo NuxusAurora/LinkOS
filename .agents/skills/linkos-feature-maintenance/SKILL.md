@@ -27,7 +27,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | Compose / Tauri 页面、卡片、倒计时和错误恢复 | 界面、绑定专项指导的两端界面 | 已接入绑定页面；视觉与功能验收分别记录 |
 | 构建、图标、ADB、官方 Android 模拟器、协议向量与证据 | 开发工具 | 官方 AVD 为后续默认可覆盖测试环境；配置/命令与真实硬件待测边界见 RUNBOOK |
 | 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 第一阶段虚拟机通过即提交并登记清单；第二阶段由用户统一验收，当前证据见 HANDOFF |
-| 双向文件、接收授权、存储、动态进度、设备测试 | [文件专项指导](references/files.md) | 自动检查通过；本机 USB/Wi-Fi 双向 100 MiB、系统选择器和手机深/浅主题已验证 |
+| 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 共享文本剪贴板、新短信验证码自动复制 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
 | 远控、通知镜像、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |

@@ -1,5 +1,11 @@
 # Handoff
 
+## 接收文件位置快捷入口（2026-10-07，自动/浏览器通过）
+
+实现`d2d6ab54e4f2cf9b17dcc0c52cdddf82246e460f`，独立`codex/receive-file-location`，main基线c82d5ff；完成收件弹层增加按钮及Alt+O，按设备/任务编号查询实际保存路径，由独立Shell适配选中文件。未改Android或协议。FIFO #134前端2、Rust44通过4手动桥接忽略、tsc/Vite及Edge headless点击/Alt+O/Enter/错误/状态/900与320px/减少动效/焦点通过，截图已查看；资源清理后passed释放并立即提交。解耦复查：UI只读快照和命令，Hub拥有任务，Tauri组合，Shell/COM/PIDL无UI反向依赖。
+
+未合入或替换客户端：main保持c82d5ff，普通EXE PID7744仍从main固定目录运行，按占用规则保留设计分支。已登记[RD-042](docs/verification/Real_Device_Pending.md)，原生资源管理器实际选中、真实手机收件及DPI/多屏待用户集中真机测试。必要时先等main可用、核对最新提交与复验，再按独立main合入FIFO快进；没有推送。详细命令/摘要/失败与修正证据见[专项记录](docs/verification/Receive_File_Location_2026-10-07.md)。
+
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
 独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。
