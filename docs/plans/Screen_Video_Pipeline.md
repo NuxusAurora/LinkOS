@@ -1,6 +1,6 @@
 # 投屏视频链路调研与实施方案
 
-2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文是调研和后续实施方案；H.264 链路尚未实现、尚未通过验证。现有授权仍只包含用户主动开始的只读屏幕投屏。
+2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–3步已经通过各自范围验证，第4–6步仍待执行。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
 
 ## 查到的公开证据
 
@@ -55,4 +55,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-07，第2步已完成：实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，独立 `protocol/screen-media-v1.json` 与Rust/Kotlin纯模块。能力选择只能收窄；LPSV连接代际/请求绑定，配置/SPS/PPS/方向代际、IDR/序号/PTS、单AU2 MiB/块60,000及500ms重组清理。FIFO #150 Rust5/core75/两APK/lint0错误及API36 ART同源向量1通过，源码未变；命令、摘要与解耦复查见 [第2步证据](../verification/Screen_Media_Contract_2026-10-07.md)。协议模块不调用采集/网络/UI，不注册生产分派；正式适配器提供已认证transport handle、系统授权和销毁，并在同一有序媒体流按配置→首IDR交付，限制decoder/显示队列。
 
-下一步从第3步接入正式身份绑定的持续媒体连接、有限发送/接收和二进制推送/WebCodecs；第4–6步处理恢复、方向、10分钟和第二阶段。步骤2纯协议通过不代表正式推流或硬件/LAN通过，首版RD-043版本保持，补记前置证据。
+2026-10-07，第3步实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，正式单次系统授权/Surface AVC、当前控制/可信身份绑定的独立WSS、有限发送/重组/四AU本地窗口与TCP背压、二进制Channel/WebCodecs。#156通过干净候选的短时实际功能/界面：系统拒绝/允许、20秒不同画面27.48fps、全屏/恢复几何、两端停止/清屏、新系统授权及断连；PC接收至绘制p95 19.7ms不代表端到端。前端9、同源Rust51+5/core73/两APK/lint0；源/产物摘要及证据见 [第3步记录](../verification/Screen_Video_Stream_2026-10-07.md)。旧JPEG候选完整保留未提交，干净构建排除，普通程序未替换、未合入main/推送；RD-043登记本次开发版本。
+
+**下一步为第4步**：拥堵统计/滞回适应、失效依赖/IDR恢复、方向与尺寸代际、同一VirtualDisplay resize/setSurface。本步方向变化或过载明确停止并要求新系统确认，不能声称已实现无缝切换/自适应。第5步仍需至少10分钟和完整异常矩阵，第6步最终结构与用户集中真机；Huawei硬件/PC实际硬件解码/实体Wi-Fi未证明。
+
+本轮实际分层入口更新：新增core ScreenVideoController持有认证目标/状态；app ScreenVideoCaptureService拥有平台资源，VideoConnection认证适配；Rust screen_video.rs纯Hub、screen_video_window.rs组合、session.rs认证；screen-video-player.mjs/viewer拥有decoder/画面。上文解耦约定中ScreenController/ScreenCaptureService、screen.rs/window/viewer为最初路径，当前新AVC按这些独立模块维护，旧路径保留JPEG兼容，避免混改未通过候选。

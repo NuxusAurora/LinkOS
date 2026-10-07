@@ -1,5 +1,15 @@
 # Handoff
 
+## 视频管线第3步正式媒体连接（2026-10-07，本步通过）
+
+完成：实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，同一投屏设计worktree。ScreenActivity默认走单次系统授权→Surface AVC→身份/当前控制绑定的独立WSS→有限二进制Channel→WebCodecs；手机不等视频逐帧网络ACK。四AU/4 MiB本地窗口及TCP背压、单残片500ms、真实静态心跳、停止清屏与平台销毁。FIFO #156通过并清理释放，干净源码前端9、Rust51+5/core73、两APK/lint0错误（20 warnings）；API36 B真实生命周期仪器1及20秒不同绘制 **27.48fps**、PC接收至绘制p95 **19.7ms**，不是端到端延迟。实际截图已看，源/产物摘要、命令、失败修正与边界复查见 [第3步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。
+
+未提交：原JPEG/v2候选11份修改/3份未跟踪文件仍完整保留，未通过性能门槛；本轮没有混入提交。main.rs旧screen_frame改动仍属于旧候选。最终验证从本轮Git索引导出干净副本，排除旧候选；不要把当前全部dirty源码构建算作干净交付。
+
+下一步：[视频计划](docs/plans/Screen_Video_Pipeline.md) **第4步**，拥堵统计/码率滞回、失效依赖清理及IDR恢复、方向/尺寸代际与同一VirtualDisplay适配。当前队列满/解码异常/方向改变会明确结束，需新系统授权；还未做自适应或方向连续切换。第5步再做10分钟与完整异常矩阵，第6步最终结构/真机。Huawei硬件、电脑实际硬件解码和实体LAN仍待验证；[RD-043](docs/verification/Real_Device_Pending.md)登记本次开发版本及后续验收条件，待用户集中真机测试。
+
+其他：持续产物/证据 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`；复用此独立cargo-target可减少后续构建。临时干净副本/观察脚本/测试备份已清理，截图/日志/摘要/APK/EXE保留。普通PID6744/首版EXE保留，没有替换运行程序、合入main或推送。本节为当前状态，以下第1–2步和JPEG描述保留为历史。
+
 ## 视频管线第2步媒体契约（2026-10-07，通过）
 
 实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，同一投屏worktree；独立 screen-media-v1/AVC 契约、Rust纯库和Kotlin模块，不接入生产路由。当前连接代际/请求绑定，协商有限预算，SPS/PPS/方向代际、IDR/序号/PTS校验，单访问单元2 MiB/块60,000/500ms残片清理。FIFO #150 Rust5/core75/两APK/lint0错误（34 warnings）及API36 ART共享向量1通过，源码和旧JPEG候选摘要未变化。解耦复查通过，详见 [本步证据](docs/verification/Screen_Media_Contract_2026-10-07.md)。

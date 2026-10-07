@@ -1,5 +1,27 @@
 # LinkOS 运行与验证
 
+## 视频第3步正式媒体推送（2026-10-07，本步通过）
+
+开发候选 `1c81389`：手机聊天页“屏幕投屏”→可信电脑→每次系统确认→独立电脑视频窗口。ScreenActivity现在调用core `ScreenVideoController.kt`，app `screen/ScreenVideoCaptureService.kt`拥有采集/Surface编码，`VideoConnection.kt`与`pairing/PairingClient.kt`复用可信挑战签名/TLS连接 `/linkos/media`。Windows `screen_video.rs`拥有有界媒体流，`session.rs`认证/路由、`screen_video_window.rs`及main.rs组合窗口/二进制Channel；`screen-video.html`、`src/screen-video-viewer.ts`/`screen-video-player.mjs`/`screen-video.css`显示。主页面只有状态摘要；协议仍是唯一 `protocol/screen-media-v1.json`，旧JPEG客户端路径保留。维护见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+在设计worktree按FIFO取号后，windows目录运行npm test/build；portable Cargo及独立target运行cargo test和 `cargo build --offline --release --bin linkos --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`。直接Cargo release必须显式custom-protocol，否则EXE访问开发URL；先完成前端build再编译。Android目录运行：
+
+```powershell
+rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" --console=plain -I ../scripts/screen-video-stream.init.gradle
+```
+
+init脚本只选择显式测试manifest `android/app/src/videoStream/AndroidManifest.xml`，仅测试APK声明独立Java动态Activity，不进入生产APK、不绕过系统授权。B boot_completed=1后显式 `adb -s emulator-5582` 安装两APK，再从设计worktree运行：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动票> --owner <owner> --lane b --exe <独立生产EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24
+```
+
+宿主要求本worktree全局活动票及专用B空测试信任，复用test-instance的lane-b/CDP9241隔离；真实配对、取消/全屏系统授权、实际AVC/Channel/WebCodecs、动态像素变化、全屏/恢复几何、两端停止、再授权及断连。截图使用CDP viewport模式，不能仅凭默认surface截图缺少工具栏判定UI裁切；同时核对实际画面比例和DOM可见边界。结束宿主清理自身EXE/reverse/QR/阶段文件，调用方关闭自己启动的B并等待实际进程/监听消失，再释放票。
+
+本步#156前端9、同源#155 Rust51+5/core73/lint0错误及两APK，真实仪器1通过；20秒不同绘制27.48fps/本地p95 19.7ms。环境、命令、干净索引导出和全部摘要见 [本步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。产物根 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`：LinkOS.apk、LinkOS-test.apk、cargo-target/release/linkos.exe。原dirty JPEG候选未混入这些产物。
+
+本版方向变化会停止，拥堵/decoder异常明确退出，重启须新系统授权；第4步处理适应/恢复/方向，第5–6步10分钟/最终结构/真机。此20秒验证不能替代实体Wi-Fi、硬件能力或长时稳定性。[RD-043](docs/verification/Real_Device_Pending.md)包含本次开发版本/摘要，仍待用户集中真机测试；普通EXE未替换。下节第1–2步及首版路径为历史，当前默认视频入口以上述源码为准。
+
 ## 视频第2步媒体契约
 
 实现 `b00c50a`，独立 `protocol/screen-media-v1.json`、`android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt`、`windows/src-tauri/src/screen_media.rs`（由纯库lib.rs导出）。正式采集/会话/UI未接入，旧JPEG候选仍未通过；第3步在现有投屏worktree接入。边界与修改步骤见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。

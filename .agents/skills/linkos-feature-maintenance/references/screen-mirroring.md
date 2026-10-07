@@ -1,5 +1,23 @@
 # 手机屏幕投屏
 
+## 视频第3步维护入口（2026-10-07）
+
+实现1c81389，当前ScreenActivity默认AVC；#156本步真实播放/生命周期及短时24fps门槛通过，证据 `docs/verification/Screen_Video_Stream_2026-10-07.md`。下文JPEG和步骤1–2为历史/兼容维护，不代表当前默认入口。第4–6步恢复/方向/10分钟/最终结构和真实硬件/LAN仍未完成。
+
+所有者：core `ScreenVideoController.kt`持有当前认证control/目标/request/binding、协商与只读StateFlow，停止通过按ID注入，不引用Android/UI；`ScreenVideoCaptureService.kt`独占单次授权、notification/projection/display/Surface/encoder与handler/IO任务，晚回调核对id。`VideoConnection.kt`复用PairingClient pin/SAN/TLS1.3及PhoneKey挑战签名，媒体WSS `/linkos/media`仅resume、不改信任、不替换原控制。LinkApplication只组合路由及可见/活动原因，聊天后台关闭也可主动采集，结束恢复原策略。
+
+Rust `screen_video.rs`只拥有认证控制session、可信device/request/selection、assembler及有限IPC/活性；无Tauri/UI反向依赖。`session.rs`在原控制协商video_offer/accept/stop，媒体独立鲜活挑战签名后核对同device/当前control/同request/binding/selected和一次transport；断连/撤权/Guard关闭失效对象。`screen_video_window.rs`注册Tauri二进制Channel与独立 `video-<id>` 窗口，必须精确本次窗口才能订阅/消费/停止；main负责组合、tick和关闭。主页面screen_status只返回媒体元数据，不能广播像素给无关窗口。
+
+有限预算：手机整AU含分块header入队前≤4 MiB；单AU2 MiB/块60,000及500ms重组不变。PC最多4 AU/4 MiB消费窗，满时媒体socket等待本地空间形成TCP背压，2秒未消费结束；不用逐帧网络ACK阻塞手机、不任意丢弃差分帧。JS `screen-video-player.mjs`拥有decoder输入≤8、时间戳≤32、一个最新VideoFrame，真实输出尺寸校验，旧/停止回调close；viewer Promise等待≤5，停止同时关闭decoder/RAF、清媒体canvas与采样canvas。5秒Ping维护静态活性、15秒失联结束，不用心跳算帧率。本步方向改变明确停止，恢复/自适应/新代际在第4步实现。
+
+更新步骤：先唯一screen-media-v1与两端共享向量/纯层，再controller/媒体认证/平台采集，最后窗口/二进制推送与decoder。不得把JPEG ACK约束带入AVC；保留协议边界、队列/包预算、正向依赖、单次系统授权和无录像/输入/音频。认证失败/旧请求/重复transport/错窗口、残片/IPC超时/decoder出错及旧回调要保留可验证的拒绝与清理。按transport保留接收错误，旧Guard不能停止新请求。方向适配应复用同一VirtualDisplay，不能以同次授权重建第二个display。
+
+验证：FIFO下npm test/build、Rust全回归、core:test/APK/lint；显式init `scripts/screen-video-stream.init.gradle`只启用测试manifest/motion Java Activity。直接cargo release要 `--features tauri/custom-protocol`；真实宿主 `scripts/screen-video-device-test.mjs`见RUNBOOK，B5582显式目标、test-instance lane-b、CDP9241，真实配对及系统同意/取消。统计实际解码/绘制/相邻不同像素、PC同端帧龄；20秒不同画面≥24为本步门槛，10分钟仍第5步。测试schema v1要求全局票。宿主清理自身QR/phase/EXE/reverse，调用方关闭本轮AVD并等待端口/进程消失再释放。可见几何核对普通/全屏恢复，viewport截图补足默认surface截图中的合成层缺失。
+
+本轮旧JPEG候选11修改/3未跟踪保留；构建从仅本轮的干净Git索引副本执行，不能混入旧失败候选。#155/#156干净前端9/Rust51+5/core73/lint0错误20 warnings，真实仪器1、20秒不同27.48fps/local p95 19.7ms。软件AVD不证明Huawei硬件或实体Wi-Fi，PC硬件偏好不是实际硬件证据。步骤4–6、通知/OS关窗等完整矩阵仍待执行，唯一真机条目RD-043待集中验收；不替换普通程序或推送。
+
+界面原则实际读取ios-hig/widgetkit/activitykit/avoid-ai-design，沿用现有系统字体、平色/焦点、手机48dp与电脑44px操作，状态真实、结束清屏、画布contain完整比例。指定design-md/transitions-dev路径仍缺失，无新增装饰动效，不声称使用缺失技能。Apple原生API不适用于当前栈。
+
 ## 视频第2步维护入口（2026-10-07）
 
 实现b00c50a，`protocol/screen-media-v1.json`、core `ScreenMediaProtocol.kt`、Rust `screen_media.rs`及纯库lib.rs。纯层拥有协商值和assembler残片；无平台/UI/生产Controller/Hub依赖，local transport和时间由适配器传入。LPSV64字节、AVC Annex B、连接binding/请求ID、严格代际/序号/PTS、首IDR；接收能力只能收窄，单AU2 MiB、块60,000、连续offset且不交错，首片500ms到期。非法输入清空残片并要求新配置+IDR；不同local transport拒绝且不改状态。协议字段不授信。
@@ -30,7 +48,7 @@ viewer按33.333ms时隙扣除IPC耗时，`screen_frame(id,afterSequence)`/Hub.fr
 
 - `protocol/screen-v1.json` 与 Kotlin `ScreenController.kt` / Rust `screen.rs`：独立 LPSC/JSON 契约和两端共享向量。SessionRouter/session.rs 在文件之前分派；认证成功才 attach，断连/revoke 的 Guard/扩展清理。
 - Kotlin ScreenController 拥有目标电脑、请求ID、单次授权状态、序号/在途帧和只读 StateFlow。`prepare` 对当前 Wi-Fi 认证连接绑定请求；连接变化清除；`activate` 仅接收相同待授权ID。系统采集关闭通过注入的 ID 限定停止广播，不依赖页面。
-- Android `screen/ScreenActivity.kt` 选择已绑定电脑，复用 PairingController.resume；系统 ActivityResult 后启动 `ScreenCaptureService.kt`。服务声明 mediaProjection FGS，在 getMediaProjection 前进入前台；不存 token，不重启自动采集；通知/页面停止。
+- 首版Android `screen/ScreenActivity.kt` 选择已绑定电脑，复用 PairingController.resume；历史系统 ActivityResult 后启动 `ScreenCaptureService.kt`，当前默认入口改接上述ScreenVideoCaptureService。两种服务都声明 mediaProjection FGS，在 getMediaProjection 前进入前台；不存 token，不重启自动采集；通知/页面停止。
 - LinkRuntime 通过独立屏幕页可见计数及 screen.active 的去重观察聚合连接活动原因。授权弹窗和采集不依赖 ChatService；结束恢复原策略。不要在所有 idle/connected 状态更新时关闭手动连接，也不要让另一页面的 onStop 覆盖屏幕页活动。
 - ScreenCaptureService 独占一个 VirtualDisplay、两个图像缓冲和一个最新JPEG；handler串行转换/尺寸变化/销毁。14+ onCapturedContentResize 复用 resize/setSurface，不重复 createVirtualDisplay；31–33 配置变化同路处理。
 - Rust screen::Hub 只有认证会话和单个活跃投屏。`screen_window.rs` 独立适配窗口，main.rs注入/命令/关闭；WebView只消费快照。`screen-viewer.ts` 显示独立窗口；`screen-panel.ts` 主窗摘要/停止；窗口 capabilities 仅本地 screen-*。
