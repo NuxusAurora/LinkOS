@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 投屏滑动流畅性修复（2026-10-07，验证中）
+
+当前修复第一阶段未通过：JPEG/v2候选B36动态实测约13fps，未达18fps门槛，未提交实现/交付；原首版产物保持。官方方案调研与后续H.264实施/验收步骤见 [视频链路规划](docs/plans/Screen_Video_Pipeline.md)，硬件视频功能尚未实现。以下命令用于未提交JPEG候选的验证，不代表已发布功能。
+
+Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手机和电脑都需更新才能用v2，签名/信任和单次系统确认不变。入口仍为ScreenCaptureService/ScreenController、screen.rs、screen-viewer.ts；契约增加`protocol/screen-v2.json`，共享向量及时隙/版本/停止迟到响应回归。不含H264/音频/输入控制。
+
+本轮输出隔离于`D:/tool/LinkOS/.builds/phone-screen-smooth`；当前首版EXE不覆盖。按FIFO运行windows-check/android-check/android-test-build及独立release。桥脚本新增真实动态测试Activity（仅测试APK），旧APK/EXE基线显式`--min-fps 0`，新版默认`--min-fps 18`；`motion.json`记录接收/显示/不同画面速率。AVD转发不证明华为实体LAN性能，目标30fps不作为实测保证。记录见`docs/verification/Screen_Smooth_2026-10-07.md`。
+
 ## 手机屏幕投屏（2026-10-07，第一阶段通过）
 
 首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。

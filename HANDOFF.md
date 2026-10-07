@@ -1,5 +1,13 @@
 # Handoff
 
+## 投屏卡顿与厂商方案调研（2026-10-07，修复未通过）
+
+用户反馈 Mate70 Pro 同 Wi-Fi 动画/滑动不流畅，追加要求参考大厂方案。已核对微软 Miracast、华为官方排查资料、Android API 和 scrcpy 官方架构；后续采用 Surface 视频编码、有限队列和低延迟播放的方案见 [Screen_Video_Pipeline](docs/plans/Screen_Video_Pipeline.md)。H.264 尚未实现，华为硬件/实体 LAN 和桌面硬件解码均未验证。
+
+同一设计 worktree 中的未提交 JPEG/v2 候选：30fps 时隙、像素复用/条件 IPC。#146 B36 真实动态画面首版接收/不同图片加载6.63/5.65fps，候选13.23/13.31fps，未达18fps门槛。#147 TCP_NODELAY 单独试验无改善证据，已撤回；#148 Windows7/Rust45与release通过，测试APK因Gson编译依赖失败，未执行设备测试。清理释放后使用Android JSONObject修复测试报告，独立 assembleDebugAndroidTest成功，仅构建证据；诊断动态联调仍未执行。详见 [性能记录](docs/verification/Screen_Smooth_2026-10-07.md)。不提交未通过实现，不更新RD-043为新版本通过。
+
+所有测试票已结束，无自有AVD/测试监听；本轮隔离输出位于`D:/tool/LinkOS/.builds/phone-screen-smooth`。原首版客户端在`D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`运行（本轮核对PID6744），未覆盖产物、未安装物理手机、未合入main、未推送。下一步从视频方案步骤1验证真实编码→解码→显示能力，再稳定协议，不能继续把JPEG目标帧率当实际流畅度。
+
 ## 手机屏幕投屏（2026-10-07，第一阶段通过）
 
 独立 `codex/phone-screen-mirroring`，实现 `624f814000415d2dd06a5b663da1153d42fb02af`，main 基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。手机选择可信电脑，每次系统确认后经 Wi-Fi 显示于独立电脑窗口；全屏、方向变化、两端停止和断连清屏。独立 screen 协议/控制器、MediaProjection 服务、接收Hub及窗口适配；只读快照、单次授权ID和一个在途帧，采集资源按ID关闭，停止前延迟UI响应丢弃。解耦复查通过；不增加音频、输入控制、录像或自动采集。
