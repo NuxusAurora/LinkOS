@@ -47,6 +47,18 @@ fn read_ready(mut stdout: impl Read) -> Vec<u8> {
     }
     result
 }
+fn bounded_output(c:&mut Command)->Result<std::process::Output,String>{
+    let mut child=c.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_|"系统外设检查无法启动")?;
+    let stdout=child.stdout.take().ok_or("系统外设检查输出不可用")?;
+    let reader=std::thread::spawn(move||{let mut bytes=Vec::new();let _=stdout.take(65537).read_to_end(&mut bytes);bytes});
+    let deadline=Instant::now()+Duration::from_secs(3);
+    let status=loop {
+        match child.try_wait() {Ok(Some(status))=>break Ok(status),Ok(None) if Instant::now()<deadline=>std::thread::sleep(Duration::from_millis(20)),_=>{let _=child.kill();let _=child.wait();break Err("系统外设检查超时".to_string())}}
+    };
+    let stdout=reader.join().unwrap_or_default();
+    let status=status?;if stdout.len()>65536{return Err("系统外设检查输出超过限制".into())}
+    Ok(std::process::Output{status,stdout,stderr:Vec::new()})
+}
 pub fn availability() -> Availability {
     if !helper().is_file() {
         return Availability {
@@ -56,14 +68,10 @@ pub fn availability() -> Availability {
             detail: "请先构建并安装 LinkOS 摄像头组件；麦克风需已签名虚拟音频设备".into(),
         };
     }
-    let camera = command()
-        .arg("--probe")
-        .output()
+    let camera = bounded_output(command().arg("--probe"))
         .ok()
         .is_some_and(|o| o.status.success());
-    let audio = command()
-        .arg("--devices")
-        .output()
+    let audio = bounded_output(command().arg("--devices"))
         .ok()
         .filter(|o| o.status.success())
         .and_then(|o| serde_json::from_slice::<Vec<AudioDevice>>(&o.stdout).ok())
@@ -90,6 +98,7 @@ pub struct Bridge {
     child: Child,
     frame: Option<PathBuf>,
     audio: Option<mpsc::SyncSender<Vec<u8>>>,
+    camera: Option<mpsc::SyncSender<Vec<u8>>>,
     writer: Option<std::thread::JoinHandle<()>>,
     fault: Arc<Mutex<Option<String>>>,
 }
@@ -104,15 +113,14 @@ impl Bridge {
         #[cfg(windows)]
         if let Some(parent) = path.parent() {
             use std::os::windows::process::CommandExt;
-            let ok = Command::new("icacls.exe")
+            let ok = bounded_output(Command::new("icacls.exe")
                 .creation_flags(0x08000000)
                 .arg(parent)
                 .args(["/grant", "*S-1-5-19:(OI)(CI)RX"])
                 .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status()
+                .stderr(Stdio::null()))
                 .map_err(|_| "摄像头帧目录授权失败")?;
-            if !ok.success() {
+            if !ok.status.success() {
                 return Err("摄像头帧目录无法向 Windows Camera Frame Server 提供只读访问".into());
             }
         }
@@ -149,6 +157,7 @@ impl Bridge {
             child,
             frame,
             audio: None,
+            camera: None,
             writer: None,
             fault: fault.clone(),
         };
@@ -168,6 +177,14 @@ impl Bridge {
                     }
                 }
             }));
+        } else if let Some(path)=bridge.frame.clone() {
+            let (tx,rx)=mpsc::sync_channel::<Vec<u8>>(1);
+            bridge.camera=Some(tx);
+            bridge.writer=Some(std::thread::spawn(move||{
+                while let Ok(bytes)=rx.recv() {
+                    if let Err(error)=crate::trust::atomic_write(&path,&bytes){*fault.lock().unwrap()=Some(error);break;}
+                }
+            }));
         }
         Ok(bridge)
     }
@@ -184,7 +201,7 @@ impl Bridge {
             return Err("系统外设组件已退出".into());
         }
         if kind == 1 {
-            let path = self.frame.as_ref().ok_or("媒体类型不匹配")?;
+            self.frame.as_ref().ok_or("媒体类型不匹配")?;
             let (w, h) = image::ImageReader::new(std::io::Cursor::new(payload))
                 .with_guessed_format()
                 .map_err(|_| "图片格式无效")?
@@ -193,7 +210,10 @@ impl Bridge {
             if w == 0 || h == 0 || w > 1280 || h > 1280 {
                 return Err("摄像头画面尺寸超出限制".into());
             }
-            crate::trust::atomic_write(path, payload)
+            match self.camera.as_ref().ok_or("摄像头管道不可用")?.try_send(payload.to_vec()) {
+                Ok(()) | Err(mpsc::TrySendError::Full(_))=>Ok(()), // bounded preview: drop an obsolete frame
+                Err(_)=>Err("摄像头帧输出已关闭".into()),
+            }
         } else {
             match self
                 .audio
@@ -207,10 +227,16 @@ impl Bridge {
             }
         }
     }
+    pub fn retire(self)->std::thread::JoinHandle<()> {
+        // Child exit and disk/pipe cleanup must never run under a business or
+        // authorization lock, or on the shared network reader.
+        std::thread::spawn(move||drop(self))
+    }
 }
 impl Drop for Bridge {
     fn drop(&mut self) {
         self.audio.take();
+        self.camera.take();
         self.child.stdin.take();
         let limit = Instant::now() + Duration::from_millis(800);
         while Instant::now() < limit {

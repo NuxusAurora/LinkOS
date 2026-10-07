@@ -51,8 +51,12 @@ class LinkRuntime(val app:Application) {
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
     private var foreground = false
-    fun foregroundStarted(value:Boolean){foreground=value;controller.setAutomaticActive(foreground || running.value)}
-    fun backgroundStarted(value:Boolean){running.value=value;controller.setAutomaticActive(foreground || value)}
+    private val activityOwners=mutableSetOf<Any>()
+    private val backgroundOwner=Any()
+    private val sessionOwners=SessionOwners(scope){controller.setAutomaticActive(it)}
+    fun activityStarted(owner:Any,value:Boolean){if(value)activityOwners.add(owner)else activityOwners.remove(owner);foreground=activityOwners.isNotEmpty();sessionOwners.set(owner,value)}
+    fun captureStarted(owner:Any,value:Boolean){sessionOwners.set(owner,value)}
+    fun backgroundStarted(value:Boolean){running.value=value;sessionOwners.set(backgroundOwner,value)}
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
         controller.setPolicy(TransportPolicy(wifi,bluetooth))

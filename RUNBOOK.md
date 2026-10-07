@@ -724,3 +724,15 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
     rtk proxy node scripts/clipboard-device-test.mjs --ticket <实际票号> --owner <owner> --lane b --python-libs <Pillow与zxing-cpp目录>
 
 默认原生 EXE 为本 worktree windows/src-tauri/target/release/linkos.exe；启动器显式 --test-instance lane-b，隔离身份/状态/WebView/端口；结果/截图在 artifacts/shared-clipboard，不能提交二维码或产物。脚本清理自身EXE/reverse/临时QR；调用方关闭自己启动的 B，不关闭借用的 A。真机集中测试见唯一 Real_Device_Pending 清单，静态/构建/第一阶段/第二阶段分别报告。
+
+## 功能隔离修复（2026-10-07）
+
+外设页面与已确认采集不依赖聊天胶囊开启；会话实例所有权入口 `SessionOwners.kt`、LinkRuntime、MainActivity、PeripheralActivity、CaptureService。文件 Engine 在独立 worker 执行存储与回滚；Windows Business 独立 Hub、外设异步启动/清理、网络独立读写及 15 秒写入超时。损坏 clipboard-settings.json / transfer-settings.json 保留原文件，只禁用对应功能，修复或移走原件后显式重设；身份/信任故障仍阻止会话。
+
+维护入口 `.agents/skills/linkos-feature-maintenance/references/feature-isolation.md`；计划 `docs/plans/Feature_Isolation.md`；命令与验收证据 `docs/verification/Feature_Isolation_2026-10-07.md`。按 FIFO 运行 core/Rust/前端、两端构建/lint，然后 API36 `android_peripheral_host` + `PeripheralBridgeDeviceTest` 验证后台关闭的页面跳转、采集后 HOME、实际照片 TLS/哈希及清理。源码/构建/模拟器与物理设备结果分别报告。
+
+### 功能隔离修复验收与产物（2026-10-07）
+
+专项证据：`docs/verification/Feature_Isolation_2026-10-07.md`；源码LF摘要：同目录Feature_Isolation_Source_2026-10-07.json。持久产物与日志：设计worktree `artifacts/feature-isolation-delivery-20261007`，LinkOS.apk、LinkOS-test.apk、linkos.exe及同目录桥接器/DLL。主区普通EXE未更新。
+
+复测先取号。按官方AVD入口显式emulator-5580启动/安装；清除测试应用数据后再grant CAMERA，桥接目录夹具需MANAGE_EXTERNAL_STORAGE测试app-op allow；权限拒绝由独立PeripheralDeviceTest覆盖。启动隔离Rust `session::tests::android_peripheral_host --ignored --nocapture`（LINKOS_BRIDGE_OUTPUT独立目录、LINKOS_BRIDGE_PORT=0），将其QR私下复制到手机files/peripheral-qr.json，使用实际动态端口reverse；运行PeripheralBridgeDeviceTest。须同时核对JUnit OK1和宿主OK1；写宿主done并等退出，恢复app-op default、移除本轮reverse、停止自己的AVD后释放。无UI按钮时先确认系统ANR/权限弹窗，不能据ADB退出码认定通过。

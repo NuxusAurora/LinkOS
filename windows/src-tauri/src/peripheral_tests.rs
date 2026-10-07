@@ -1,7 +1,66 @@
 use super::*;
 use sha2::{Digest, Sha256};
+#[tokio::test]
+async fn service_shutdown_waits_for_inflight_bridge_start_cleanup(){
+    let dir=temp();let mut service=crate::session::SessionService::isolated(dir.clone(),dir.join("received"));
+    let (entered,waiting)=tokio::sync::oneshot::channel();let entered=Mutex::new(Some(entered));
+    let (release,gate)=std::sync::mpsc::channel();let gate=Mutex::new(gate);
+    let h=Hub::with_bridge_start(dir,service.files.clone(),Arc::new(move|_,_,_|{
+        entered.lock().unwrap().take().unwrap().send(()).unwrap();
+        gate.lock().unwrap().recv_timeout(Duration::from_secs(3)).unwrap();Err("test bridge unavailable".into())
+    }));service.peripherals=h.clone();
+    let (_guard,_output)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");
+    let request=std::thread::spawn(move||h.request("d","camera","",0,None));waiting.await.unwrap();
+    let mut shutdown=tokio::spawn(async move{service.stop().await;});
+    let waited=tokio::time::timeout(Duration::from_millis(100),&mut shutdown).await.is_err();
+    release.send(()).unwrap();assert!(request.join().unwrap().is_err());
+    tokio::time::timeout(Duration::from_secs(2),shutdown).await.unwrap().unwrap();
+    assert!(waited,"shutdown must include cleanup from requests that are still starting");
+}
+#[test]
+fn slow_bridge_start_does_not_block_snapshot_or_revocation() {
+    let dir = temp();
+    let (entered, waiting) = std::sync::mpsc::channel();
+    let gate = Arc::new((Mutex::new(false), std::sync::Condvar::new()));
+    let release = gate.clone();
+    let h = Hub::with_bridge_start(dir.clone(), Files::new(dir.clone(), dir.join("received")), Arc::new(move |_, _, _| {
+        entered.send(()).unwrap();
+        let (lock, signal) = &*gate;
+        let mut done = lock.lock().unwrap();
+        while !*done { done = signal.wait(done).unwrap(); }
+        Err("test bridge unavailable".into())
+    }));
+    let (_guard, mut output) = h.attach("s".into(), "d".into(), "Wi-Fi");
+    hello(&h, "s");
+    let requester = h.clone();
+    let request = std::thread::spawn(move || requester.request("d", "camera", "", 0, None));
+    waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+    let (sent, received) = std::sync::mpsc::channel();
+    let observer = h.clone();
+    let inspect = std::thread::spawn(move || { observer.snapshot(); observer.revoke("d"); sent.send(()).unwrap(); });
+    let responsive = received.recv_timeout(Duration::from_millis(500)).is_ok();
+    *release.0.lock().unwrap() = true; release.1.notify_all();
+    assert!(request.join().unwrap().is_err()); inspect.join().unwrap();
+    assert!(responsive, "bridge startup must not hold the hub lock");
+    assert!(output.try_recv().is_err(), "revoked startup must not send a capture request");
+}
 fn temp() -> PathBuf {
     std::env::temp_dir().join(format!("linkos-peripheral-{}", protocol::random_id()))
+}
+#[test]
+fn legal_large_listings_match_bluetooth_contract_and_route_on_both_channels() {
+    let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/bluetooth-session-v1.json")).unwrap();
+    assert_eq!(contract["limits"]["peripheral_listing_bytes"].as_u64().unwrap() as usize,protocol::LISTING_TEXT_BYTES);
+    assert_eq!(contract["limits"]["text_bytes"].as_u64().unwrap() as usize,crate::session_protocol::MAX_MESSAGE);
+    let dir=temp();let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
+    for (session,device,route) in [("wifi","d1","Wi-Fi"),("bt","d2","蓝牙")] {
+        let (_guard,_output)=h.attach(session.into(),device.into(),route);hello(&h,session);
+        let id=h.request(device,"roots","",0,None).unwrap();
+        let entries:Vec<_>=(0..50).map(|i|serde_json::json!({"id":format!("{i:032x}"),"name":format!("file_{i}_{}","x".repeat(160)),"directory":false,"size":9,"mime":"text/plain","modified":1})).collect();
+        let text=serde_json::json!({"v":1,"type":"peripheral_listing","id":id,"entries":entries}).to_string();
+        assert!(text.len()>4096);h.route(session,&text).unwrap();
+        assert_eq!(h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap().entries.len(),50);
+    }
 }
 fn hello(h: &Arc<Hub>, session: &str) {
     h.route(

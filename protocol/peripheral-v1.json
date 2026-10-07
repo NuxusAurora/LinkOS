@@ -38,7 +38,7 @@
       "failed",
       "stopped"
     ],
-    "peripheral_listing": "up to 50 opaque entries and optional provider next offset; encoded entries UTF-8 JSON <=60000 bytes including escaping; root display labels <=256 UTF-16 units",
+    "peripheral_listing": "up to 50 opaque entries and optional provider next offset; encoded entries UTF-8 JSON <=60000 bytes including escaping; complete phone-to-PC text envelope <=65536 bytes over WSS or Bluetooth; all other controls remain <=4096 bytes; root display labels <=256 UTF-16 units",
     "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"
   },
   "media": {

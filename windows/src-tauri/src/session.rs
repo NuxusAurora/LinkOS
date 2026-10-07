@@ -78,9 +78,9 @@ impl Shared {
         self.peripherals.revoke(id);
         self.ticket = None;
         self.sessions.retain(|_, device| device.id != id);
-        let result = self.trust.remove(id).and(clipboard_result);
+        let result = self.trust.remove(id);
         if let Err(e) = &result { self.fault = Some(e.clone()); }
-        result
+        result.and(clipboard_result)
     }
 }
 #[derive(Serialize)]
@@ -182,6 +182,7 @@ impl SessionService {
             if let Some(e)=&s.fault {detail=e.clone();}
         }}
         if !self.startup_notice.is_empty() { detail = self.startup_notice.clone(); }
+        if let Some(error)=self.files.configuration_error(){detail=format!("{detail}；文件功能不可用：{error}");}
         let key_discovery_port=self.key_task.as_ref().filter(|s|s.running()).and_then(|s|s.endpoint.parse().ok());
         Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:addresses(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}
     }
@@ -190,10 +191,14 @@ impl SessionService {
             if shared.lock().map_err(|_|"状态不可用")?.fault.is_some() {return Err("信任存储不可用".into());}
             return Ok(shared.clone());
         }
-        self.files.load()?;
+        // Optional file preferences fail only the file feature. Identity and trust
+        // remain mandatory, with their original fail-closed behavior.
+        let _=self.files.load();
         let trust=TrustStore::open(self.dir.join("trusted_devices.json"))?;
-        if self.clipboard.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){
-            self.clipboard.select(None)?;
+        if let Some(id)=self.clipboard.snapshot().device.filter(|id|!trust.contains(id)){
+            // Clear permission in memory before attempting optional persistence.
+            // A clipboard preference failure must not prevent trust/auth startup.
+            let _=self.clipboard.revoke(&id);
         }
         let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),peripherals:self.peripherals.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
@@ -268,11 +273,13 @@ impl SessionService {
     pub async fn stop_wifi(&mut self)->Snapshot {
         if let Some(service)=self.key_task.take() {service.stop().await;}
         if let Some(service)=self.wifi_task.take() {service.stop().await; self.invalidate_qr();}
+        self.peripherals.wait_retired().await;
         self.snapshot()
     }
     pub async fn stop_bluetooth(&mut self)->Snapshot {
         self.bluetooth.take();
         if let Some(service)=self.bluetooth_task.take() {service.stop().await; self.invalidate_qr();}
+        self.peripherals.wait_retired().await;
         self.snapshot()
     }
     pub async fn stop(&mut self)->Snapshot {
@@ -418,7 +425,32 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let (_clipboard_guard,mut clipboard_output)=clipboard.attach(session_id.clone(),id.clone());
     let peripherals=shared.lock().map_err(|_|"状态不可用")?.peripherals.clone();
     let (_peripherals_guard,mut peripheral_output)=peripherals.attach(session_id.clone(),id.clone(),transport);
-    ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
+    timeout(Duration::from_secs(15),ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into()))).await.map_err(|_|"写入超时")?.map_err(|_| "连接中断")?;
+    let (mut sink,mut reader)=ws.split();
+    let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);
+    let writer=async {
+        loop {
+            let (message,receipt,revoked)=tokio::select! {
+                Some(control)=control_output.recv()=>match control {
+                    WriterControl::Pong(data)=>(Message::Pong(data),None,false),
+                    WriterControl::Revoked(receipt)=>(Message::Text("{\"type\":\"revoked\"}".into()),Some(receipt),true),
+                },
+                Some(message)=peripheral_output.recv()=>(message,None,false),
+                Some(message)=clipboard_output.recv()=>{if !clipboard.allows_output(&session_id,&message){continue}(message,None,false)},
+                Some(message)=chat_output.recv()=>(message,None,false),
+                Some(message)=output.recv()=>(message,None,false),
+                else=>return Ok::<(),String>(()),
+            };
+            if !revoked {
+                let s=shared.lock().map_err(|_|"状态不可用")?;
+                if s.fault.is_some() || !s.trust.contains(&id) || !s.sessions.contains_key(&session_id){return Ok(())}
+            }
+            let result=bounded_send(&mut sink,message).await;
+            if let Some(receipt)=receipt {let _=receipt.send(result.clone());}
+            result?;
+        }
+    };
+    tokio::pin!(writer);
     loop {
         {
             let s = shared.lock().map_err(|_| "状态不可用")?;
@@ -427,25 +459,9 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
         tokio::select! {
             biased;
             _ = changed.changed() => {},
-            Some(message)=peripheral_output.recv()=> {
-                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}}
-                ws.send(message).await.map_err(|_|"手机工具连接已断开")?;
-            },
-            Some(message)=clipboard_output.recv()=> {
-                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
-                if !clipboard.allows_output(&session_id,&message){continue}
-                ws.send(message).await.map_err(|_|"剪贴板连接已断开")?;
-            },
-            Some(message)=chat_output.recv()=> {
-                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
-                ws.send(message).await.map_err(|_|"聊天连接已断开")?;
-            },
-            Some(message)=output.recv()=> {
-                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
-                ws.send(message).await.map_err(|_|"文件连接已断开")?;
-            },
-            message = timeout(Duration::from_secs(45), ws.next()) => match message {
-                Ok(Some(Ok(Message::Ping(data)))) => { ws.send(Message::Pong(data)).await.map_err(|_| "连接中断")?; },
+            result=&mut writer=>{result?;break},
+            message = timeout(Duration::from_secs(45), reader.next()) => match message {
+                Ok(Some(Ok(Message::Ping(data)))) => {controls.try_send(WriterControl::Pong(data)).map_err(|_|"心跳输出暂时繁忙")?;},
                 Ok(Some(Ok(Message::Text(text)))) if text.as_str() == "{\"type\":\"revoke\"}" => {
                     let result = {
                         let mut s = shared.lock().map_err(|_| "状态不可用")?;
@@ -453,7 +469,9 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                         s.revoke(&id)
                     };
                     changes.send_modify(|v| *v = v.wrapping_add(1)); result?;
-                    ws.send(Message::Text("{\"type\":\"revoked\"}".into())).await.map_err(|_| "连接中断")?;
+                    let (sent,receipt)=tokio::sync::oneshot::channel();
+                    controls.try_send(WriterControl::Revoked(sent)).map_err(|_|"撤销回执通道繁忙")?;
+                    tokio::select! {result=receipt=>result.map_err(|_|"撤销回执失败")??,result=&mut writer=>{result?;}}
                     break;
                 },
                 Ok(Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))))=> {
@@ -475,6 +493,13 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
             }
         }
     }
-    let _ = timeout(Duration::from_secs(1), ws.close(None)).await;
     Ok(())
+}
+
+enum WriterControl {
+    Pong(tokio_tungstenite::tungstenite::Bytes),
+    Revoked(tokio::sync::oneshot::Sender<Result<(),String>>),
+}
+async fn bounded_send<W: futures_util::Sink<Message,Error=tokio_tungstenite::tungstenite::Error>+Unpin>(sink:&mut W,message:Message)->Result<(),String>{
+    timeout(Duration::from_secs(15),sink.send(message)).await.map_err(|_|"通道写入超时，请重新连接")?.map_err(|_|"连接中断".into())
 }

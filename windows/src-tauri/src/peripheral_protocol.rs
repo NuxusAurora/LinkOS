@@ -69,3 +69,4 @@ pub fn packet(bytes: &[u8]) -> Result<Packet<'_>, String> {
         payload,
     })
 }
+pub const LISTING_TEXT_BYTES:usize=65536;

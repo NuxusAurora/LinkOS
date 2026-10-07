@@ -1,7 +1,6 @@
 package dev.linkos.app.pairing
 
 import dev.linkos.core.*
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.*
 import java.security.cert.CertificateException
@@ -27,7 +26,7 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
             .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_3).cipherSuites(CipherSuite.TLS_AES_256_GCM_SHA384).build()))
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).pingInterval(15, TimeUnit.SECONDS).build()
-        val messages = Channel<SessionFrame>(8)
+        val messages = SessionInbox(8)
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val socket = client.newWebSocket(Request.Builder().url(target.endpoint).build(), object : WebSocketListener() {
@@ -41,18 +40,20 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
                         override val serverPublicKey get() = peer.copyOf()
                         override suspend fun receive() = (messages.receive() as? SessionFrame.Text)?.value ?: error("认证需要文本消息")
                         override suspend fun receiveFrame() = messages.receive()
-                        override fun send(text: String) { check(text.toByteArray().size <= 4096 && webSocket.send(text)) { "发送失败" } }
-                        override fun sendBinary(bytes:ByteArray) {check(bytes.size in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK && webSocket.send(okio.ByteString.of(*bytes))) {"文件发送失败"}}
+                        override fun send(text: String) { SessionTextLimits.outgoing(text);if(!webSocket.send(text))throw TransportUnavailableException("发送通道暂时不可用") }
+                        override fun sendBinary(bytes:ByteArray) {require(bytes.size in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK);if(!webSocket.send(okio.ByteString.of(*bytes)))throw TransportUnavailableException("文件发送通道暂时不可用")}
                         override fun close() { webSocket.cancel(); messages.close(); release() }
                     }
                     if (continuation.isActive) continuation.resume(connection) { _, value, _ -> value.close() } else connection.close()
                 } catch (error: Exception) { webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(SessionAuthenticationException("TLS 身份校验失败", error)); release() }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel() }
+                if (text.toByteArray().size > 4096) { messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel();return }
+                try {messages.put(SessionFrame.Text(text))}catch(_:Exception){webSocket.cancel()}
             }
             override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel()}
+                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK) {messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel();return}
+                try {messages.put(SessionFrame.Binary(bytes.toByteArray()))}catch(_:Exception){webSocket.cancel()}
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 messages.close(if(code in setOf(1002,1003,1007,1008,1009,1010)) SessionProtocolException("电脑拒绝了会话协议") else TransportUnavailableException("通道已关闭"))
