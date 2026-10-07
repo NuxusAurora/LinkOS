@@ -40,6 +40,11 @@ impl Hub {
         } Ok(())
     }
     pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:s.received_dir.to_string_lossy().into(),tasks:s.tasks.values().cloned().collect()} }
+    pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
+        let s=self.state.lock().map_err(|_|"传输状态不可用")?;
+        let task=s.tasks.values().find(|t|t.device_id==device && t.id==id && t.direction=="receive" && t.phase=="completed" && !t.location.is_empty()).ok_or("该文件尚未接收完成或记录已失效")?;
+        Ok(PathBuf::from(&task.location))
+    }
     pub fn directory(&self,path:PathBuf)->Result<(),String> {
         self.validate_directory(&path)?;
         if !path.is_absolute() || !path.is_dir() {return Err("请选择有效收件文件夹".into());}
@@ -229,6 +234,30 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn location_requires_a_completed_incoming_task() {
+        let dir=std::env::temp_dir().join("linkos-location-policy");
+        let hub=Hub::new(dir.clone(),dir.join("Received"));
+        let saved=dir.join("Received").join("照片 (1).jpg");
+        let mut task=Progress {id:"saved-id".into(),device_id:"phone".into(),direction:"receive".into(),phase:"completed".into(),location:saved.to_string_lossy().into(),..Default::default()};
+        let set=|row:Progress|{hub.state.lock().unwrap().tasks.insert("session".into(),row);};
+        set(task.clone());
+        assert_eq!(hub.received_location("phone","saved-id").unwrap(),saved);
+        assert!(hub.received_location("phone","unknown-id").is_err());
+        assert!(hub.received_location("other-phone","saved-id").is_err());
+        let other=Progress {device_id:"other-phone".into(),location:dir.join("other.txt").to_string_lossy().into(),..task.clone()};
+        hub.state.lock().unwrap().tasks.insert("other-session".into(),other.clone());
+        assert_eq!(hub.received_location("other-phone","saved-id").unwrap(),PathBuf::from(other.location));
+        // Changing the preferred folder cannot redirect an already saved task.
+        hub.state.lock().unwrap().received_dir=dir.join("New-folder");
+        assert_eq!(hub.received_location("phone","saved-id").unwrap(),saved);
+        for phase in ["offered","transferring","verifying","failed","cancelled","rejected"] {
+            task.phase=phase.into();set(task.clone());assert!(hub.received_location("phone","saved-id").is_err());
+        }
+        task.phase="completed".into();task.direction="send".into();set(task.clone());
+        assert!(hub.received_location("phone","saved-id").is_err());
+        task.direction="receive".into();task.location.clear();set(task);
+        assert!(hub.received_location("phone","saved-id").is_err());
+    }
     #[test] fn directory_setting_persists_before_first_session() {
         let dir=std::env::temp_dir().join(format!("linkos-settings-{}",std::process::id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();
         let data=dir.join("first-launch");let hub=Hub::new(data.clone(),dir.join("default"));

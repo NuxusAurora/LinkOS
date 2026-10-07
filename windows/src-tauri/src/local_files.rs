@@ -8,6 +8,28 @@ fn entry(path:&Path)->Option<FileEntry> {
     Some(FileEntry{name,path:path.to_string_lossy().into(),directory:meta.is_dir(),size:meta.len(),modified:meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs()})
 }
 #[derive(Serialize)]pub struct Recent {pub files:Vec<FileEntry>,pub roots:Vec<String>,pub truncated:bool}
+pub fn reveal_received(path:&Path)->Result<(),String> {
+    if !path.is_absolute() || !path.is_file() {return Err("接收的文件已被移动或删除".into());}
+    use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::{System::Com::{CoInitializeEx,CoUninitialize,COINIT_MULTITHREADED},UI::Shell::{ILFree,SHOpenFolderAndSelectItems,SHParseDisplayName}};
+    struct Com(bool);
+    impl Drop for Com {fn drop(&mut self){if self.0 {unsafe {CoUninitialize();}}}}
+    struct Item(*mut windows::Win32::UI::Shell::Common::ITEMIDLIST);
+    impl Drop for Item {fn drop(&mut self){unsafe {ILFree(Some(self.0));}}}
+    let path=crate::windows_paths::shell_path(path);
+    unsafe {
+        let hr=CoInitializeEx(None,COINIT_MULTITHREADED);
+        // An existing STA can be used; balance only successful initialization.
+        if hr.is_err() && hr.0 as u32!=0x80010106 {return Err("系统文件夹服务不可用".into());}
+        let _com=Com(hr.is_ok());
+        let name:Vec<u16>=path.as_os_str().encode_wide().chain([0]).collect();
+        let mut item=std::ptr::null_mut();
+        SHParseDisplayName(windows::core::PCWSTR(name.as_ptr()),None,&mut item,0,None)
+            .map_err(|_|"接收的文件已被移动或系统无法定位".to_string())?;
+        let item=Item(item);
+        SHOpenFolderAndSelectItems(item.0,None,0).map_err(|_|"无法打开文件位置，请从收件文件夹查找".into())
+    }
+}
 pub fn recent(roots:Vec<PathBuf>)->Recent {
     let mut stack=roots.iter().cloned().map(|p|(p,0)).collect::<Vec<_>>();let mut files=vec![];let mut scanned=0;let mut truncated=false;
     while let Some((dir,depth))=stack.pop(){
@@ -23,6 +45,12 @@ pub fn recent(roots:Vec<PathBuf>)->Recent {
     Recent{files,roots:roots.into_iter().map(|p|p.to_string_lossy().into()).collect(),truncated}
 }
 #[cfg(test)]mod tests {
+    #[test]fn reveal_rejects_missing_or_non_file_paths(){
+        assert!(super::reveal_received(std::path::Path::new("relative.txt")).is_err());
+        let dir=std::env::temp_dir();
+        assert!(super::reveal_received(&dir).is_err());
+        assert!(super::reveal_received(&dir.join(format!("linkos-missing-{}.txt",std::process::id()))).is_err());
+    }
     #[test]fn latest_files(){
         let dir=std::env::temp_dir().join(format!("linkos-recent-{}",std::process::id()));std::fs::create_dir_all(dir.join("folder")).unwrap();
         for n in 0..7 {let file=std::fs::File::create(dir.join(format!("{n}.txt"))).unwrap();file.set_times(std::fs::FileTimes::new().set_modified(std::time::UNIX_EPOCH+std::time::Duration::from_secs(100+n))).unwrap();}

@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type Device = {device_id:string;device_name:string;connected:boolean;permissions:string[]};
-type Task = {id:string;device_id:string;device_name:string;name:string;direction:string;phase:string;size:number;bytes:number;elapsed_ms:number;updated_at:number;detail:string};
+type Task = {id:string;device_id:string;device_name:string;name:string;direction:string;phase:string;size:number;bytes:number;elapsed_ms:number;updated_at:number;detail:string;location:string};
 type Files = {received_dir:string;tasks:Task[]};
 const active = (t:Task) => ["preparing","waiting","offered","transferring","verifying"].includes(t.phase);
 const size = (b:number) => b>=1048576 ? `${(b/1048576).toFixed(1)} MB` : b>=1024 ? `${(b/1024).toFixed(1)} KB` : `${b} B`;
@@ -12,7 +12,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
     <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="choose-folder" class="secondary">更改</button></div>
     <h3>文件记录</h3><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">单个文件最大 2 GiB。关闭自动接收后，每次询问。</p>`;
   const island=document.createElement("aside");island.className="transfer-island t-resize";island.hidden=true;island.dataset.expanded="true";
-  island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
+  island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-location" class="island-cancel" hidden aria-keyshortcuts="Alt+O" title="打开文件位置（Alt+O）">打开文件位置</button><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
   document.body.append(island);
   const spacing=new ResizeObserver(()=>document.documentElement.style.setProperty("--activity-space",island.hidden?"0px":`${island.getBoundingClientRect().height+32}px`));
   spacing.observe(island);
@@ -25,13 +25,19 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   function expand(value:boolean) {island.dataset.expanded=String(value);island.querySelector("button")!.setAttribute("aria-expanded",String(value));}
   island.querySelector("button")!.addEventListener("click",()=>expand(island.dataset.expanded!=="true"));
   function closeModal() {modal.classList.remove("is-open");modal.classList.add("is-closing");clearTimeout(closeTimer);const ms=matchMedia("(prefers-reduced-motion: reduce)").matches?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--modal-close-dur"))||150;closeTimer=setTimeout(()=>{modal.close();modal.classList.remove("is-closing");},ms);}
-  function controls() {el<HTMLButtonElement>("choose-folder").disabled=!native||busy;host.querySelectorAll<HTMLInputElement>(".auto-receive input").forEach(input=>input.disabled=!native||busy);}
+  function controls() {el<HTMLButtonElement>("choose-folder").disabled=!native||busy;el<HTMLButtonElement>("island-location").disabled=!native||busy;host.querySelectorAll<HTMLInputElement>(".auto-receive input").forEach(input=>input.disabled=!native||busy);}
   async function command(name:string,args?:Record<string,unknown>) {if(busy)return;busy=true;controls();try {await invoke(name,args);}catch(e) {notify(String(e));}finally {busy=false;controls();await refresh();}}
   async function decision(action:string) {if(!offered)return;const task=offered;await command("transfer_action",{device:task.device_id,id:task.id,action});}
   el("choose-folder").onclick=()=>void command("choose_received_dir");
   el("receive-accept").onclick=()=>void decision("accept");el("receive-reject").onclick=()=>void decision("reject");
   modal.addEventListener("cancel",e=>{e.preventDefault();void decision("reject");});
   el("island-cancel").onclick=()=>{if(focused)void command("transfer_action",{device:focused.device_id,id:focused.id,action:"cancel"});};
+  el("island-location").onclick=()=>{if(focused?.direction==="receive"&&focused.phase==="completed"&&focused.location)void command("transfer_open_location",{device:focused.device_id,id:focused.id});};
+  const locationShortcut=(event:KeyboardEvent)=>{
+    if(event.code!=="KeyO"||!event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.repeat||!native||busy||island.hidden||el("island-location").hidden||modal.open)return;
+    event.preventDefault();expand(true);el<HTMLButtonElement>("island-location").click();
+  };
+  window.addEventListener("keydown",locationShortcut);
   function render(nextDevices:Device[],files:Files) {
     devices=nextDevices;tasks=files.tasks;
     const key=JSON.stringify(devices);
@@ -55,7 +61,9 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
       el("island-percent").textContent=t.phase==="completed"?"✓":["transferring","verifying"].includes(t.phase)?`${percent}%`:"";
       el<HTMLProgressElement>("island-progress").value=percent;el("island-bytes").textContent=`${size(t.bytes)} / ${size(t.size)}`;el("island-time").textContent=`${(t.elapsed_ms/1000).toFixed(1)} 秒`;
       el("island-cancel").hidden=!active(t)||t.phase==="offered";
-      const stateKey=t.id+t.phase;if(stateKey!==terminalKey) {terminalKey=stateKey;clearTimeout(collapse);expand(true);if(!active(t))collapse=setTimeout(()=>expand(false),2500);}
+      const canLocate=t.direction==="receive"&&t.phase==="completed"&&Boolean(t.location);
+      el("island-location").hidden=!canLocate;
+      const stateKey=t.id+t.phase;if(stateKey!==terminalKey) {terminalKey=stateKey;clearTimeout(collapse);expand(true);if(!active(t))collapse=setTimeout(()=>{if(!island.matches(":hover, :focus-within"))expand(false);},canLocate?8000:2500);}
       island.dataset.phase=t.phase;
     }
     const offer=tasks.find(t=>t.phase==="offered");
@@ -69,5 +77,5 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   async function refresh() {if(!native)return;try {const [session,files]=await Promise.all([invoke<{devices:Device[]}>("session_status"),invoke<Files>("transfer_status")]);render(session.devices,files);}catch {devices=[];controls();el("file-device-count").textContent="状态读取失败";}}
   if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定手机后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);
-  window.addEventListener("beforeunload",()=>{spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(closeTimer);},{once:true});
+  window.addEventListener("beforeunload",()=>{window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(closeTimer);},{once:true});
 }

@@ -17,6 +17,7 @@ mod peripheral_protocol;
 mod peripherals;
 mod media_bridge;
 mod local_files;
+mod windows_paths;
 mod floating;
 mod rfcomm;
 mod runtime_config;
@@ -90,6 +91,11 @@ async fn choose_received_dir(state:tauri::State<'_,Sessions>)->Result<(),String>
     let files=state.lock().await.files.clone();let Some(folder)=rfd::AsyncFileDialog::new().set_title("选择 LinkOS 收件文件夹").pick_folder().await else {return Ok(())};files.directory(folder.path().to_path_buf())
 }
 #[tauri::command]
+async fn transfer_open_location(device:String,id:String,state:tauri::State<'_,Sessions>)->Result<(),String> {
+    let path=state.lock().await.files.received_location(&device,&id)?;
+    tauri::async_runtime::spawn_blocking(move||local_files::reveal_received(&path)).await.map_err(|_|"打开文件位置失败")?
+}
+#[tauri::command]
 async fn transfer_action(device:String,id:String,action:String,state:tauri::State<'_,Sessions>)->Result<(),String> {
     let input=match action.as_str() {"accept"=>transfer::Input::Accept(id),"reject"=>transfer::Input::Reject(id),"cancel"=>transfer::Input::Cancel(id),_=>return Err("未知文件操作".into())};state.lock().await.files.request(&device,input)
 }
@@ -160,7 +166,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
