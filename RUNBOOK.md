@@ -736,3 +736,5 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 专项证据：`docs/verification/Feature_Isolation_2026-10-07.md`；源码LF摘要：同目录Feature_Isolation_Source_2026-10-07.json。持久产物与日志：设计worktree `artifacts/feature-isolation-delivery-20261007`，LinkOS.apk、LinkOS-test.apk、linkos.exe及同目录桥接器/DLL。主区普通EXE未更新。
 
 复测先取号。按官方AVD入口显式emulator-5580启动/安装；清除测试应用数据后再grant CAMERA，桥接目录夹具需MANAGE_EXTERNAL_STORAGE测试app-op allow；权限拒绝由独立PeripheralDeviceTest覆盖。启动隔离Rust `session::tests::android_peripheral_host --ignored --nocapture`（LINKOS_BRIDGE_OUTPUT独立目录、LINKOS_BRIDGE_PORT=0），将其QR私下复制到手机files/peripheral-qr.json，使用实际动态端口reverse；运行PeripheralBridgeDeviceTest。须同时核对JUnit OK1和宿主OK1；写宿主done并等退出，恢复app-op default、移除本轮reverse、停止自己的AVD后释放。无UI按钮时先确认系统ANR/权限弹窗，不能据ADB退出码认定通过。
+
+第二阶段本批条目为Real_Device_Pending.md的RD-044–045，实现f5aaa6f；真实蓝牙/OEM/驱动及OS图片粘贴按该清单集中验收。代码已保存于codex/feature-isolation，主区普通客户端运行时不执行main合入。

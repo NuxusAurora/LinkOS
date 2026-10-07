@@ -6,7 +6,7 @@
 
 FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release成功；官方API36设备7、实际Camera2/TLS/照片/页面切换/HOME保活/50条14791字节目录与非法条目1、Rust宿主1通过。117源码摘要未变化；系统UI ANR修复环境后同源重跑，历史失败保留。详见 [专项证据](docs/verification/Feature_Isolation_2026-10-07.md)。测试资源已清理并passed释放，交付与证据保存在本worktree `artifacts/feature-isolation-delivery-20261007`。
 
-下一步：实现立即本地提交，再登记唯一真机清单；真实蓝牙/OEM后台、Windows音视频驱动与OS图片粘贴仍待集中验收。main普通客户端仍在运行，依占用规则保留分支；未合入、未替换普通EXE、未推送。后续main空闲时另取合入票，核对最新main和候选证据。
+实现已提交 `f5aaa6f993a04cc08258b652ee00a0787aea7298`；第二阶段见唯一清单 [RD-044–045](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。主区main仍c82d5ff且干净，但普通EXE PID7744从固定输出运行，依占用规则保留分支；未合入、未替换普通EXE、未推送。后续main空闲时另取合入票，核对最新main和候选证据，必要时同步并复验。自己的测试临时缓存清理，持久交付目录保留。
 
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
