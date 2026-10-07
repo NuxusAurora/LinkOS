@@ -1,10 +1,12 @@
 # 手机屏幕投屏第一阶段记录
 
-用户2026-10-07授权选择一台可信电脑的 Wi-Fi 画面显示，每次系统确认，两端停止。独立 `codex/phone-screen-mirroring` / `C:/Users/jacky/.codex/worktrees/phone-screen-mirroring/LinkOS`，main基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。不含输入、音频、录像、自动采集或蓝牙实时投屏。
+用户2026-10-07授权选择一台可信电脑的 Wi-Fi 画面显示，每次系统确认，两端停止。实现提交 `624f814000415d2dd06a5b663da1153d42fb02af`，独立 `codex/phone-screen-mirroring` / `C:/Users/jacky/.codex/worktrees/phone-screen-mirroring/LinkOS`，main基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。不含输入、音频、录像、自动采集或蓝牙实时投屏。
 
 ## 最终验证
 
 FIFO **#142 passed**，源码冻结且结束逐文件摘要一致：`d6e690215f2075a6a36a4b67ad6af328813e82c7baa6d3c64fe337bffd80b292`。完整文件映射和原始证据在 `D:/tool/LinkOS/.builds/phone-screen-mirroring/evidence-142/`（source-142.json、各检查日志、artifacts.json、instrumentation.txt、result.json及截图）。
+
+提交时仅Git按现有规则将 `protocol/screen-v1.json`、`windows/src-tauri/src/session_tests.rs` 的CRLF规范为LF；工作树与被测源字节仍一致，逐文件核对暂存内容只有行尾差异，无行为变化。
 
 | 层级 | 实际结果及范围 |
 | --- | --- |
@@ -52,4 +54,4 @@ rtk proxy node scripts/screen-device-test.mjs --ticket 142 --owner phone-screen-
 
 实际读取并应用ios-hig-design（层级、安全边距/48dp）、widgetkit（真实单状态/动作、尺寸适配）、activitykit（真实生命周期及结束清帧）、avoid-ai-design（现有设计系统、平色及画面为中心、可见焦点）。指定transitions-dev及design-md目录缺失，未声称应用；本轮无装饰动效。截图预览覆盖上述实际窗口/手机画面，未覆盖所有大字体/读屏/最小窗/DPI/主题。
 
-真实手机/API31–33/OEM、实体LAN时延/拥堵/电量、后台/锁屏/系统停止、受保护应用、通知停止、OS窗口关闭、多个可信电脑选择及多手机忙碌均进入第二阶段RD-041（协议边界有自动测试，硬件/完整交互未实际测试）。ADB转发WSS不等于实体Wi-Fi通过。main干净且仍为基线，普通客户端PID7744从固定输出运行；保留设计分支，未合入main、未替换普通程序、未推送。
+真实手机/API31–33/OEM、实体LAN时延/拥堵/电量、后台/锁屏/系统停止、受保护应用、通知停止、OS窗口关闭、多个可信电脑选择及多手机忙碌均进入第二阶段RD-043（协议边界有自动测试，硬件/完整交互未实际测试）。登记时其它worktree已用RD-041/042，使用新ID避免冲突。ADB转发WSS不等于实体Wi-Fi通过。main干净且仍为基线，普通客户端PID7744从固定输出运行；保留设计分支，未合入main、未替换普通程序、未推送。

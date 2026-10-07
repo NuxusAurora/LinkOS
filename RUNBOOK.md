@@ -4,7 +4,7 @@
 
 首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。
 
-本轮隔离产物：`D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；电脑 `D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`（同目录保留桥接器/DLL，投屏本身无需注册摄像头或音频驱动）。#142 第一阶段通过，前端5/Rust44/core66/lint0错误及实际系统授权/画面/旋转/停止/重启/断连，见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。普通客户端仍运行，保留独立分支，未替换正式产物；真实手机/OEM及LAN按唯一清单集中验收。
+本轮实现 `624f814000415d2dd06a5b663da1153d42fb02af`，隔离产物：`D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；电脑 `D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`（同目录保留桥接器/DLL，投屏本身无需注册摄像头或音频驱动）。#142 第一阶段通过，前端5/Rust44/core66/lint0错误及实际系统授权/画面/旋转/停止/重启/断连，见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。普通客户端仍运行，保留独立分支，未替换正式产物；真实手机/OEM及LAN按唯一清单RD-043集中验收。
 
 源码：`protocol/screen-v1.json`；Android core ScreenController、app screen/ScreenActivity/ScreenCaptureService；Windows screen.rs/screen_window.rs、src/screen-viewer.ts/screen-panel.ts、screen.html。职责、兼容、限制与更新步骤见 [维护指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。画面仅在内存，不录制；首版8fps上限、长边1280/短边720、JPEG每帧64000字节上限，复杂画面/网络拥堵降低质量或尺寸。音频/输入不包含。
 
