@@ -27,16 +27,16 @@ class ScreenActivity:ComponentActivity() {
     private var pending=""
     private val consent=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
         val id=pending;pending=""
-        if(result.resultCode!=Activity.RESULT_OK || result.data==null){runtime.screen.stop(id,"未开始投屏，可再次申请系统确认");return@registerForActivityResult}
-        if(!runtime.screen.current(id)){return@registerForActivityResult}
-        try {ContextCompat.startForegroundService(this,Intent(this,ScreenCaptureService::class.java).putExtra("id",id).putExtra("result",result.resultCode).putExtra("consent",result.data))}
-        catch(e:Exception){runtime.screen.fail(id,"系统未允许启动投屏，请回到本页重新开始")}
+        if(result.resultCode!=Activity.RESULT_OK || result.data==null){runtime.screenVideo.stop(id,"未开始投屏，可再次申请系统确认");return@registerForActivityResult}
+        if(!runtime.screenVideo.current(id)){return@registerForActivityResult}
+        try {ContextCompat.startForegroundService(this,Intent(this,ScreenVideoCaptureService::class.java).putExtra("id",id).putExtra("result",result.resultCode).putExtra("consent",result.data))}
+        catch(e:Exception){runtime.screenVideo.fail(id,"系统未允许启动投屏，请回到本页重新开始")}
     }
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState);pending=savedInstanceState?.getString("screenRequest")?:"";enableEdgeToEdge()
         setContent {
             val pairing by runtime.controller.state.collectAsStateWithLifecycle()
-            val screen by runtime.screen.state.collectAsStateWithLifecycle()
+            val screen by runtime.screenVideo.state.collectAsStateWithLifecycle()
             var selected by rememberSaveable {mutableStateOf(pairing.connectedId?:"")}
             LaunchedEffect(pairing.devices,screen.peer){if(selected.isEmpty())selected=screen.peer?:pairing.devices.firstOrNull()?.deviceId?:""}
             MaterialTheme(colorScheme=if(isSystemInDarkTheme())darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary=Color(0xff0066cc))) {
@@ -58,11 +58,11 @@ class ScreenActivity:ComponentActivity() {
                         Text(screen.detail,style=MaterialTheme.typography.bodyLarge)
                         if(pairing.connectedId==selected && !screen.wifi)Text("当前使用蓝牙。请在连接页开启 Wi-Fi，并重新连接电脑。")
                         if(screen.active) {
-                            FilledTonalButton(onClick={runtime.screen.stop(screen.id)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("停止投屏")}
+                            FilledTonalButton(onClick={runtime.screenVideo.stop(screen.id)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("停止投屏")}
                         } else {
                             Button(enabled=screen.peer==selected && screen.wifi && selected.isNotEmpty(),onClick={
-                                try {pending=runtime.screen.prepare(selected);consent.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())}
-                                catch(e:Exception){runtime.screen.fail(pending,"无法申请屏幕共享，请检查电脑连接后重试")}
+                                try {pending=runtime.screenVideo.prepare(selected);consent.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())}
+                                catch(e:Exception){runtime.screenVideo.fail(pending,"无法申请屏幕共享，请检查电脑连接后重试")}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("开始投屏")}
                         }
                         Text("开始前需要系统确认；手机通知和电脑窗口均可停止。受保护内容可能无法显示。",style=MaterialTheme.typography.bodyMedium)

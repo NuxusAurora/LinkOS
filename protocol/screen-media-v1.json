@@ -1,7 +1,9 @@
 {
   "name": "LinkOS consent-bound AVC screen media",
   "version": 1,
-  "status": "Step 2 pure contract; not yet routed by production clients",
+  "status": "Step 3 production adapters implemented; verification pending",
+  "transport": "After per-capture consent, video_offer over the authenticated control connection. Only the exact video-<id> WebView may subscribe and accept. Dedicated /linkos/media reuses the same pinned TLS identity and fresh pairing-v1 resume challenge signature; then video_accept must equal the live control/request/binding selection. No pair mode, no session replacement or trust mutation. video_config and LPSV chunks share that ordered media connection. Control disconnect/revoke/stop invalidates it. Heartbeat Ping/Pong every 5 seconds maintains static-screen liveness. No media on Bluetooth.",
+  "runtimeBudgets": "Phone writer <=4 MiB including whole AU/chunk headers; receiver single partial AU <=2 MiB and 500ms timeout, completed Channel window <=4 AUs and 4 MiB, 2s local consumption timeout. Local generation/sequence consumption releases IPC window only, never phone stop-and-wait. Decoder input <=8 queued chunks/32 tracked timestamps, one latest decoded frame; close on overload/error rather than dropping dependent AVC slices. Initial step3 direction changes stop explicitly; adaptive recovery belongs to step4.",
   "authorization": "Only after per-capture system consent and capability negotiation over pinned, authenticated Wi-Fi control. The adapter binds the local transport handle, connection epoch (binding), trusted peer and request id. Packet fields never authenticate a connection. Drop assembler on disconnect/revoke/stop; no automatic JPEG fallback.",
   "compatibility": "Independent video_* controls and LPSV media; never reinterpret LPSC/JPEG or screen-v2. Unsolicited capabilities are forbidden. Unsupported version/codec fails this request without capture or permission downgrade.",
   "controls": {

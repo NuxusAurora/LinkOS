@@ -18,6 +18,9 @@ mod peripherals;
 mod media_bridge;
 mod screen;
 mod screen_window;
+mod screen_media;
+mod screen_video;
+mod screen_video_window;
 mod local_files;
 mod floating;
 mod rfcomm;
@@ -30,11 +33,11 @@ use tauri::Manager;
 type Sessions = tokio::sync::Mutex<session::SessionService>;
 
 #[tauri::command]
-async fn screen_status(state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{Ok(state.lock().await.screen.snapshot(false))}
+async fn screen_status(state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let s=state.lock().await;let video=s.video.snapshot();let legacy=s.screen.snapshot(false);if video.active() || (!legacy.active() && !video.id.is_empty()){return Ok(screen::Snapshot{id:video.id,name:video.name,phase:video.phase,detail:video.detail,width:video.width as u16,height:video.height as u16,..Default::default()})}Ok(legacy)}
 #[tauri::command]
 async fn screen_frame(id:String,state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let row=state.lock().await.screen.snapshot(true);if row.id!=id{return Ok(screen::Snapshot{phase:"stopped".into(),detail:"本次投屏已结束".into(),..Default::default()})}Ok(row)}
 #[tauri::command]
-async fn screen_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.screen.stop(&id,"电脑已停止投屏")}
+async fn screen_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let s=state.lock().await;if s.video.snapshot().id==id{s.video.stop(&id,"电脑已停止投屏");Ok(())}else{s.screen.stop(&id,"电脑已停止投屏")}}
 #[tauri::command]
 async fn screen_fullscreen(fullscreen:Option<bool>,window:tauri::WebviewWindow)->Result<(),String>{if !window.label().starts_with("screen-"){return Err("只支持投屏窗口".into())}window.set_fullscreen(fullscreen.unwrap_or(!window.is_fullscreen().map_err(|_|"无法读取窗口状态")?)).map_err(|_|"无法切换全屏".into())}
 
@@ -139,6 +142,7 @@ fn main() {
             service.peripherals.photo_access(native.clone());
             let peripherals=service.peripherals.clone();
             let screen=service.screen.clone();
+            let video=service.video.clone();
             let screen_handle=app.handle().clone();
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
@@ -152,7 +156,8 @@ fn main() {
             if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
             tauri::async_runtime::spawn(async move {
                 let mut shown=String::new();
-                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();peripherals.tick();screen.tick();screen_window::sync(&screen_handle,&screen,&mut shown);}
+                let mut video_shown=String::new();
+                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();peripherals.tick();screen.tick();video.tick();screen_window::sync(&screen_handle,&screen,&mut shown);screen_video_window::sync(&screen_handle,&video,&mut video_shown);}
             });
             if !config.testing() {
                 let handle=app.handle().clone();
@@ -174,12 +179,13 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
             if let tauri::RunEvent::WindowEvent{label,event:tauri::WindowEvent::CloseRequested{api,..},..}=&event {
                 if let Some(id)=label.strip_prefix("screen-"){let id=id.to_string();let handle=app.clone();tauri::async_runtime::spawn(async move {let _=handle.state::<Sessions>().lock().await.screen.stop(&id,"电脑已关闭投屏窗口");});}
+                else if let Some(id)=label.strip_prefix("video-"){let id=id.to_string();let handle=app.clone();tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.video.stop(&id,"电脑已关闭投屏窗口");});}
                 else {api.prevent_close();if let Some(w)=app.get_webview_window(label){let _=w.hide();}}
             }
             if let tauri::RunEvent::Exit = event {

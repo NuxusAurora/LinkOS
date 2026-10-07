@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {ScreenVideoPlayer} from '../src/screen-video-player.mjs';
+const config={generation:1,width:576,height:1280,sps:'000000016742001f',pps:'0000000168aa'};
+function fixture() {
+  let clears=0;const context={drawImage(){},getImageData(){return {data:[1,2,3]}},clearRect(){clears++}};
+  const canvas={width:0,height:0,getContext(){return context}};globalThis.document={createElement(){return {...canvas}}};
+  const decoders=[],consumed=[],errors=[];let closes=0;
+  class Decoder {
+    static async isConfigSupported(){return {supported:true}}
+    constructor(callbacks){this.callbacks=callbacks;this.state='unconfigured';this.decodeQueueSize=0;decoders.push(this)}
+    configure(){this.state='configured'}
+    decode(chunk){this.last=chunk}
+    close(){this.state='closed';closes++}
+  }
+  const player=new ScreenVideoPlayer({Decoder,Chunk:class{constructor(o){Object.assign(this,o)}},canvas,consume:async(g,s)=>{consumed.push([g,s])},fail:e=>errors.push(e),raf:()=>1,cancel(){},now:()=>100});
+  const packet=(sequence=0,key=1)=>{const b=new ArrayBuffer(30),v=new DataView(b);v.setUint32(0,1);v.setUint32(4,sequence);v.setBigUint64(8,BigInt(sequence+1));v.setUint8(16,key);new Uint8Array(b,24).set([0,0,0,1,key?0x65:0x41,0xaa]);return b;};
+  return {player,decoders,consumed,errors,packet,get closes(){return closes},get clears(){return clears}};
+}
+test('AVC keyframes include configuration and local consumption does not gate the next frame',async()=>{
+  const f=fixture();await f.player.configure(config);f.player.feed(f.packet());assert.equal(f.decoders[0].last.data.length,20);f.player.feed(f.packet(1,0));assert.equal(f.player.sequence,2);assert.deepEqual(f.consumed,[[1,0],[1,1]]);f.player.dispose();
+});
+test('decode backlog and repeated/non-key start are rejected before decode',async()=>{
+  const f=fixture();await f.player.configure(config);assert.throws(()=>f.player.feed(f.packet(0,0)));f.decoders[0].decodeQueueSize=8;assert.throws(()=>f.player.feed(f.packet()));assert.equal(f.decoders[0].last,undefined);f.player.dispose();
+});
+test('only one decoded frame is retained and late output after dispose is closed',async()=>{
+  const f=fixture();await f.player.configure(config);let closed=0;const frame=()=>({displayWidth:576,displayHeight:1280,timestamp:1,close(){closed++}});
+  f.decoders[0].callbacks.output(frame());f.decoders[0].callbacks.output(frame());assert.equal(closed,1);f.player.dispose();f.decoders[0].callbacks.output(frame());assert.equal(closed,3);assert.equal(f.closes,1);assert.equal(f.player.received.size,0);assert.equal(f.clears,2);assert.equal(f.player.sps.length,0);
+});
+test('decoded dimensions are checked against the negotiated config',async()=>{
+  const f=fixture();await f.player.configure(config);let closed=false;f.decoders[0].callbacks.output({displayWidth:1,displayHeight:1,close(){closed=true}});assert.ok(closed);assert.equal(f.errors.length,1);assert.equal(f.player.disposed,true);
+});

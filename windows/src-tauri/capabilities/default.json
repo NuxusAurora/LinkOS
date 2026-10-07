@@ -1,1 +1,1 @@
-{ "identifier": "main", "description": "Local device, floating chat and phone screen windows", "windows": ["main","chat-ball","screen-*"], "permissions": ["core:default"] }
+{ "identifier": "main", "description": "Local device, floating chat and phone screen windows", "windows": ["main","chat-ball","screen-*","video-*"], "permissions": ["core:default"] }

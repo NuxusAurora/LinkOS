@@ -1,0 +1,29 @@
+package dev.linkos.core
+
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+
+class ScreenVideoControllerTest {
+    private class Socket:ScreenVideoConnection {
+        override val serverPublicKey=byteArrayOf();override var queuedBytes=0L
+        val text=mutableListOf<String>();val bytes=mutableListOf<ByteArray>();var closed=false
+        override suspend fun receive()="";override fun send(text:String){this.text+=text};override fun close(){closed=true};override fun sendBinary(bytes:ByteArray){this.bytes+=bytes}
+    }
+    @Test fun continuousFramesAreNotAckGatedAndStopDestroysMedia():Unit=runBlocking {
+        val closed=mutableListOf<String>();val c=ScreenVideoController({closed+=it});val control=Socket()
+        c.connected(PairingTarget("PC","server","wss://127.0.0.1:5/linkos"),control);val id=c.prepare("server");assertTrue(control.text.isEmpty());c.activate(id)
+        val o=ScreenMediaProtocol.parse(control.text.single());val selected=o.copy(type="video_accept")
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected)));assertEquals(selected,c.awaitSelection(id));val media=Socket();c.bind(id,media)
+        c.configure(id,576,1280,ScreenMediaProtocol.hex("000000016742001f"),ScreenMediaProtocol.hex("0000000168aa"))
+        c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),1,true);c.unit(id,ScreenMediaProtocol.hex("0000000141aa"),2,false);assertEquals(2,media.bytes.size)
+        c.stop("0".repeat(32));assertFalse(media.closed);c.disconnected(control);assertTrue(media.closed);assertEquals(listOf(id),closed);assertFalse(c.current(id))
+    }
+    @Test fun queueBudgetAndConnectionReplacementCannotReuseSelection():Unit=runBlocking {
+        val c=ScreenVideoController({});val control=Socket();val target=PairingTarget("PC","server","wss://127.0.0.1:5/linkos")
+        c.connected(target,control);val id=c.prepare("server");c.activate(id);val selected=ScreenMediaProtocol.parse(control.text.single()).copy(type="video_accept")
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected)));val media=Socket();c.bind(id,media);c.configure(id,576,1280,ScreenMediaProtocol.hex("000000016742001f"),ScreenMediaProtocol.hex("0000000168aa"))
+        media.queuedBytes=4_194_304;assertThrows(IllegalArgumentException::class.java){c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),1,true)};assertTrue(media.bytes.isEmpty())
+        c.connected(target,Socket());assertTrue(media.closed);assertThrows(IllegalStateException::class.java){c.bind(id,Socket())}
+    }
+}
