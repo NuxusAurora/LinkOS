@@ -1,5 +1,13 @@
 # Handoff
 
+## 视频管线第1步能力验证（2026-10-07，通过）
+
+实现 `80319dd`，同一投屏worktree；FIFO #149通过并清理释放。测试APK真实系统拒绝/授权、MediaProjection→MediaCodec Surface AVC→真实Tauri WebCodecs/RAF显示、时长停止及资源释放；解析回归4、测试APK构建成功。API36 B软件编码 `c2.android.avc.encoder`，576×1280/30fps/4Mbps/0B帧/1秒GOP，6秒动态不同绘制29.47fps；20秒598编码/解码帧、574不同绘制。PC本地接收至绘制p50/p95为15.1/29.6ms，不是端到端延迟。实际截图已看，详情及解耦复查见 [能力证据](docs/verification/Screen_Video_Capability_2026-10-07.md)。
+
+本轮仅提交隔离测试模块，正式客户端/生产协议/CSP未改；原JPEG未通过候选保留未提交，不混入本轮。原EXE/APK及普通PID6744保留；测试自身EXE/Node连接/reverse/B AVD/监听已清理。真机 [RD-043](docs/verification/Real_Device_Pending.md) 原首版实现不变，补记能力证据，继续待集中测试。电脑实际硬件解码、Huawei硬件/实体Wi-Fi、方向变化/异常恢复及10分钟尚未验收。
+
+下一步按 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第2步稳定独立媒体版本/能力协商、codec配置/代际/关键帧/时间戳及有限重组，Rust/Kotlin共享有效与非法向量；之后第3步接入正式身份绑定的持续媒体通道。未合入main、未替换运行程序、未推送。下节“步骤1尚未实施”描述是此前状态，已由本节取代。
+
 ## 投屏卡顿与厂商方案调研（2026-10-07，修复未通过）
 
 用户反馈 Mate70 Pro 同 Wi-Fi 动画/滑动不流畅，追加要求参考大厂方案。已核对微软 Miracast、华为官方排查资料、Android API 和 scrcpy 官方架构；后续采用 Surface 视频编码、有限队列和低延迟播放的方案见 [Screen_Video_Pipeline](docs/plans/Screen_Video_Pipeline.md)。H.264 尚未实现，华为硬件/实体 LAN 和桌面硬件解码均未验证。

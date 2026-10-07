@@ -9,6 +9,8 @@
 - 两端必须升级：应用 `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`，SHA256 `15b4f877cba0426dcc1d7e5dab63cd558def8f65b43f060db5d25323467e9547`；仪器 `LinkOS-test.apk` / `be877a5c2ede9bca71857f5416deeaac801cca49fb2d7ad4ddbd61faf1e727db`；电脑 `cargo-target/release/linkos.exe` / `6b80794d8365d88a0471f4c8df3bae60fe196abc85d9b96ecc08396e246757d5`（同目录组件保留，投屏无需注册音视频驱动）。
 - 未安装物理手机、未替换普通EXE、未合入main或推送。取得新测试票，确认实际物理serial/型号/API以及实体同网Wi-Fi，显式 `adb -s <物理serial> install -r <本版APK>`；普通EXE退出后运行本版，保留既有身份/信任，确认实际可达endpoint（地址问题关联RD-040）。不以模拟器、ADB转发或旧版本结果代替实体LAN通过。
 - 登记时其他工作区已使用RD-041/042，本批采用RD-043，避免并发分支条目冲突；历史条目状态未改。
+- 2026-10-07补记视频第1步测试能力探针 **`80319ddda67c81fbc47ef5bb2a1b660b7e17c9c2` / #149 passed**：API36 B真实系统拒绝/授权、Surface AVC→真实Tauri WebCodecs/RAF播放及停止释放，6秒动态不同绘制29.47fps，整次20秒。证据见 [能力记录](Screen_Video_Capability_2026-10-07.md)。只新增测试模块；RD-043正式实现仍为上述 `624f814`，首版APK/EXE摘要不变，未安装物理手机；不将能力探针或原JPEG失败候选算作正式视频新版本通过。
+- 后续视频步骤2–6接入并完成第一阶段后，才更新RD-043的正式实现/两端产物。华为Mate70 Pro同5GHz Wi-Fi须测真实滑动/动画、实际编解码硬件能力、帧龄/画质、后台/锁屏/温度/持续运行至少10分钟，以及原表异常矩阵；准备稳定同网、正式两端新版本、真实手机/API及硬件日志，用户每次系统确认和停止。暂不把只供API36 B的测试APK安装到真实手机。当前状态仍为**待用户集中真机测试**。
 
 | ID | 功能/异常与准备 | 步骤 | 通过标准 | 用户操作及状态 |
 | --- | --- | --- | --- | --- |

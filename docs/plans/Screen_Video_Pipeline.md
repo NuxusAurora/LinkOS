@@ -49,4 +49,6 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 ## 当前状态
 
-官方资料与源码链路核对完成，方案已保存。H.264 步骤 1–6 均未实施。screen-v2/JPEG 候选仍未提交、未交付，性能第一阶段未通过；原首版 EXE/APK 保留，运行程序未替换，未合入 main、未推送。
+2026-10-07，第1步能力探针已实施并由 FIFO #149 通过：真实系统授权 → MediaCodec Surface AVC → 实际 Tauri WebView WebCodecs → RAF 绘制；6秒动态不同画面约29.47fps，20秒598帧，系统拒绝及停止释放通过。实现 `80319dd`；命令、配置、原始证据、解耦复查和限制见 [能力验证记录](../verification/Screen_Video_Capability_2026-10-07.md)。模拟器 `c2.android.avc.encoder` 为软件编码；电脑实际硬件加速仍未证明。
+
+该探针只存在于显式构建的测试APK和CDP注入，使用临时loopback/ADB reverse测试通道，没有修改生产CSP、媒体协议或正式投屏功能；不构成WSS/实体Wi-Fi/10分钟性能验收。步骤2–6仍未实施。下一步从第2步稳定新媒体契约开始，再按第3步接入正式持续推流。screen-v2/JPEG 候选仍未提交、未交付，性能第一阶段未通过；原首版 EXE/APK 保留，运行程序未替换，未合入 main、未推送。

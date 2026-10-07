@@ -1,5 +1,17 @@
 # LinkOS 运行与验证
 
+## 视频管线能力探针（2026-10-07，第1步已通过）
+
+测试模块 `80319dd`，#149实际API36 B软件Surface AVC→真实Tauri WebCodecs/RAF通过，动态不同画面29.47fps。完整命令/产物摘要/范围见 [能力记录](docs/verification/Screen_Video_Capability_2026-10-07.md)。正式投屏仍JPEG；下节的“硬件视频未实现”继续适用于正式功能，不能使用探针代替正式认证链路。
+
+源入口：`android/app/src/androidTest/java/dev/linkos/app/screen/VideoProbeActivity.java` / `VideoProbeService.java`；独立 `android/app/src/videoProbe/AndroidManifest.xml`；`scripts/screen-video-probe.init.gradle`；`scripts/screen-video-probe.mjs`、`scripts/lib/screen-video-probe.mjs` / `screen-video-webcodecs.mjs`；解析回归 `scripts/tests/screen-video-probe.test.mjs`。仅测试APK声明探针；不增加生产依赖/CSP或权限。适用于专用API36 B，非旧Android或真实手机安装入口。
+
+先按FIFO领全局独占票，在android目录显式编译 `rtk proxy ./gradlew.bat :app:assembleDebugAndroidTest --no-daemon '-Pkotlin.compiler.execution.strategy=in-process' --console=plain -I ../scripts/screen-video-probe.init.gradle`，复制 `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` 到任务独立输出；不要使用普通android-test-build覆盖此overlay后仍以旧摘要验收。Node回归 `rtk proxy node --test scripts/tests/screen-video-probe.test.mjs`。同票启动B、确认boot_completed=1、显式 `adb -s emulator-5582` 安装原首版APK及新测试APK后运行 `rtk proxy node scripts/screen-video-probe.mjs --ticket <活动票> --owner <owner> --exe <隔离EXE> --out <独立证据目录> --seconds 20`。
+
+脚本要求专用B/当前worktree活动全局票，CDP9241须空闲，EXE显式lane-b，临时媒体socket只绑定127.0.0.1且以本进程令牌限制；通过CDP提交有界实际编码字节而不放宽CSP。真实系统取消后必须无媒体连接，重新授权后测实际绘制像素变化；性能只记录，无正式24fps/10分钟通过声明。结束脚本清理测试包、socket/reverse/EXE/decoder；调用方关闭自己启动的B并确认5582/5583/9241监听消失后释放票。
+
+本次持久输出 `D:/tool/LinkOS/.builds/screen-video-capability-20261007`：测试APK、`run-149/result.json` / `webview-avc-motion.png`、构建/运行/AVD日志和source/artifact摘要。原首版EXE仍在`.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`，未覆盖。电脑真正硬件解码和Huawei/LAN仍待验证；正式视频步骤2–6未实现，后续真机统一见RD-043。
+
 ## 投屏滑动流畅性修复（2026-10-07，验证中）
 
 当前修复第一阶段未通过：JPEG/v2候选B36动态实测约13fps，未达18fps门槛，未提交实现/交付；原首版产物保持。官方方案调研与后续H.264实施/验收步骤见 [视频链路规划](docs/plans/Screen_Video_Pipeline.md)，硬件视频功能尚未实现。以下命令用于未提交JPEG候选的验证，不代表已发布功能。

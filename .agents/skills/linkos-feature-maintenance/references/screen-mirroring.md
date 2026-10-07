@@ -1,6 +1,8 @@
 # 手机屏幕投屏
 
-用户另要求参考大厂解决卡顿。官方调研与视频链路规划见 `docs/plans/Screen_Video_Pipeline.md`：MediaProjection → MediaCodec Surface/H.264 → 有限媒体队列 → 电脑低延迟解码/推送显示。H.264 尚未实现，硬件编解码能力未验证；不要把规划的流控/新通道套用到现有 JPEG 契约。当前 JPEG 候选动态约13fps，第一阶段未通过，仍未提交或交付；下述v2/诊断入口为未提交候选源码，首版有效证据仍只适用v1。
+用户另要求参考大厂解决卡顿。官方调研与视频链路规划见 `docs/plans/Screen_Video_Pipeline.md`：MediaProjection → MediaCodec Surface/H.264 → 有限媒体队列 → 电脑低延迟解码/推送显示。正式 H.264 链路尚未接入，硬件编解码能力未验证；不要把规划的流控/新通道套用到现有 JPEG 契约。当前 JPEG 候选动态约13fps，第一阶段未通过，仍未提交或交付；下述v2/诊断入口为未提交候选源码，首版有效证据仍只适用v1。
+
+2026-10-07视频步骤1能力探针 `80319dd` / FIFO #149通过，见 `docs/verification/Screen_Video_Capability_2026-10-07.md`。入口为androidTest的VideoProbeActivity/VideoProbeService、`android/app/src/videoProbe/AndroidManifest.xml`、`scripts/screen-video-probe.init.gradle`及`screen-video-probe.mjs`/`scripts/lib/screen-video-*.mjs`。显式init脚本仅选择测试manifest；正式APK/生产协议不变。采集资源归服务，临时包预算归Node，decoder/一个最新VideoFrame归WebView；模块不依赖生产Controller/Hub，不借用Kotlin运行时。修改时同步有界解析回归、真实系统拒绝/授权、实际AVC播放/不同画面和停止释放；脚本要求本worktree全局活动票及专用B，通过test-instance隔离。测试入口/产物在RUNBOOK，不得把CDP/loopback令牌当正式身份认证媒体通道。当前约29.47fps仅为20秒软件编码能力探针；真实硬件、WSS/LAN、方向变化及10分钟门槛未验证，步骤2–6未接入，JPEG旧失败结果不因此重算通过。
 
 用户2026-10-07授权首版：选择已绑定电脑、Wi-Fi画面显示、系统每次确认、两端停止。仅屏幕；无输入控制/音频/录像/自动采集。#142第一阶段通过，证据见 `docs/verification/Screen_Mirroring_2026-10-07.md`，真机按唯一清单集中验收。
 
