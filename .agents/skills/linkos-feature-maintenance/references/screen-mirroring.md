@@ -1,0 +1,35 @@
+# 手机屏幕投屏
+
+用户2026-10-07授权首版：选择已绑定电脑、Wi-Fi画面显示、系统每次确认、两端停止。仅屏幕；无输入控制/音频/录像/自动采集。#142第一阶段通过，证据见 `docs/verification/Screen_Mirroring_2026-10-07.md`，真机按唯一清单集中验收。
+
+## 入口与依赖
+
+- `protocol/screen-v1.json` 与 Kotlin `ScreenController.kt` / Rust `screen.rs`：独立 LPSC/JSON 契约和两端共享向量。SessionRouter/session.rs 在文件之前分派；认证成功才 attach，断连/revoke 的 Guard/扩展清理。
+- Kotlin ScreenController 拥有目标电脑、请求ID、单次授权状态、序号/在途帧和只读 StateFlow。`prepare` 对当前 Wi-Fi 认证连接绑定请求；连接变化清除；`activate` 仅接收相同待授权ID。系统采集关闭通过注入的 ID 限定停止广播，不依赖页面。
+- Android `screen/ScreenActivity.kt` 选择已绑定电脑，复用 PairingController.resume；系统 ActivityResult 后启动 `ScreenCaptureService.kt`。服务声明 mediaProjection FGS，在 getMediaProjection 前进入前台；不存 token，不重启自动采集；通知/页面停止。
+- LinkRuntime 通过独立屏幕页可见计数及 screen.active 的去重观察聚合连接活动原因。授权弹窗和采集不依赖 ChatService；结束恢复原策略。不要在所有 idle/connected 状态更新时关闭手动连接，也不要让另一页面的 onStop 覆盖屏幕页活动。
+- ScreenCaptureService 独占一个 VirtualDisplay、两个图像缓冲和一个最新JPEG；handler串行转换/尺寸变化/销毁。14+ onCapturedContentResize 复用 resize/setSurface，不重复 createVirtualDisplay；31–33 配置变化同路处理。
+- Rust screen::Hub 只有认证会话和单个活跃投屏。`screen_window.rs` 独立适配窗口，main.rs注入/命令/关闭；WebView只消费快照。`screen-viewer.ts` 显示独立窗口；`screen-panel.ts` 主窗摘要/停止；窗口 capabilities 仅本地 screen-*。
+
+## 关键约束
+
+1. 不从绑定/蓝牙发现获得屏幕权限；手机用户每次系统确认。授权期间换电脑/断连使旧ID失效；拒绝不会发送 screen_start。
+2. 首版只 Wi-Fi，不改变身份/绑定/摄像头/文件契约。连接时不自动发送新协议，新电脑不向旧手机发未知控制；两端升级才支持投屏，旧电脑收到用户主动 screen_start 可能拒绝并断连。
+3. 一次只向一台电脑发送；电脑同时最多一个投屏，其他手机收到失败。帧必须属于同一认证会话与请求ID；二进制尺寸/序号/时间/JPEG逐项检查，JPEG解码前限制像素。
+4. 8fps上限、64000载荷、1280长边/720短边。质量或尺寸降低以适配单个现有WSS消息，不增加无界分块缓存。仅一个媒体包在途，收到对应ACK才发下一个；125ms轮询 acquireLatestImage，在等待ACK期间也更新一个最新JPEG，静态画面复用该JPEG保持活性。接收端每秒最多16次解码以容忍到达抖动并约束认证客户端的CPU工作。
+5. 无新包2秒不显示旧帧，10秒停止。两端停止/窗口关闭/撤权/断连/退出清空画面并关闭平台资源。晚到旧帧不恢复显示，旧回调/旧窗口不停止新请求。screen-viewer 以 generation 丢弃停止前未完成的读取及错误；开始停止即增加代际，结束不继续轮询。新窗口按本次投屏ID创建，测试必须按ID选择，不能取任意旧 screen.html 页。
+6. 不落盘/保存屏幕/写剪贴板；仅隔离测试保存证据。受保护内容尊重系统屏蔽；显示失败不进行权限绕过。
+
+## 更新和验证
+
+修改契约 -> 两端纯层/共享向量 -> 平台适配 -> UI/入口。维护方不能把实际投屏改为摄像头或按最近图片猜测。每次核查单次授权、跨会话拒绝、停止/新会话代际和handler清理。
+
+先按FIFO领票：`scripts/dev.ps1 windows-check` / `android-check` / `android-test-build`；EXE用独立 CARGO_TARGET_DIR + windows-build -BuildOnly。ScreenControllerTest、screen_tests覆盖向量、授权/ACK、目标/蓝牙、尺寸/非法JPEG、断连/撤权/超时/帧清空；复用已有绑定、聊天和文件回归。
+
+实际联调 `scripts/screen-device-test.mjs --ticket <活动票> --owner <owner> --lane b --exe <本worktree隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <任务独立证据目录>`。仅专用AVD，boot_completed=1、两APK已安装且无生产信任；测试使用真实系统确认及真实身份配对。脚本通过 test-instance.py 显式隔离 lane-b，CDP9241只用于自己EXE；清理自身EXE/reverse/QR/报告，不关闭他人进程。调用方关闭自己启动的AVD后释放票。
+
+验收正常/异常：拒绝不采集、实际JPEG到原生窗口、静态/动态画面、横竖屏、全屏/缩放、两端停止、重新确认新ID、断连清空；真实手机/OEM、保护内容、Wi-Fi延迟/后台/锁屏进入唯一真机清单，不把模拟器或构建当真机通过。
+
+当前证据：前端5（含停止后延迟帧/错误及退出）、Rust44通过4手动桥忽略、core66、APK/lint0错误；B36实际授权/拒绝/MediaProjection/WSS/独立原生窗口/横竖/全屏/两端停止/重新授权/断连仪器1通过。实际窗口及手机画面截图已查看；未测试真实手机、真实LAN、保护应用、通知停止和OS窗口关闭，第二阶段覆盖。测试选择器须忽略系统按钮标签大小写、等 ActivityResult 终态和按钮启用，拒绝权限预授予或伪造在线设备。
+
+UI落实：ios-hig清晰层级/安全边距/48dp控件；widgetkit单状态/单动作/窄宽自适应；activitykit真实就绪/流式/结束及旧帧清除；avoid-ai-design沿用现有设计系统，以画面为中心、平色/系统字体/可见焦点。指定transitions-dev及design-md目录缺失，未声称使用；本轮无装饰动画。

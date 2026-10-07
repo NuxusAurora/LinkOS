@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。
+
+本轮隔离产物：`D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；电脑 `D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`（同目录保留桥接器/DLL，投屏本身无需注册摄像头或音频驱动）。#142 第一阶段通过，前端5/Rust44/core66/lint0错误及实际系统授权/画面/旋转/停止/重启/断连，见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。普通客户端仍运行，保留独立分支，未替换正式产物；真实手机/OEM及LAN按唯一清单集中验收。
+
+源码：`protocol/screen-v1.json`；Android core ScreenController、app screen/ScreenActivity/ScreenCaptureService；Windows screen.rs/screen_window.rs、src/screen-viewer.ts/screen-panel.ts、screen.html。职责、兼容、限制与更新步骤见 [维护指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。画面仅在内存，不录制；首版8fps上限、长边1280/短边720、JPEG每帧64000字节上限，复杂画面/网络拥堵降低质量或尺寸。音频/输入不包含。
+
+第一阶段从设计worktree按FIFO运行windows-check/android-check/android-test-build；隔离EXE指定`CARGO_TARGET_DIR=D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target`并windows-build -BuildOnly。实际链路脚本：`rtk proxy node scripts/screen-device-test.mjs --ticket <票号> --owner <owner> --lane b --exe <本轮EXE> --python-libs <Pillow/zxingcpp库目录> --out D:/tool/LinkOS/.builds/phone-screen-mirroring/evidence`，专用B须已启动并明确`adb -s emulator-5582`安装两APK。真实系统授权/拒绝、MediaProjection、TLS、原生显示、旋转/两端停止/重启/断连及截图；结束清理脚本自身实例/reverse/QR，关闭本轮启动的B再释放。第二阶段按唯一真机清单由用户集中执行。
+
 ## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
 
 Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。

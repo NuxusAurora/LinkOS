@@ -1,5 +1,13 @@
 # Handoff
 
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+独立 `codex/phone-screen-mirroring`，main 基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。手机选择可信电脑，每次系统确认后经 Wi-Fi 显示于独立电脑窗口；全屏、方向变化、两端停止和断连清屏。独立 screen 协议/控制器、MediaProjection 服务、接收Hub及窗口适配；只读快照、单次授权ID和一个在途帧，采集资源按ID关闭，停止前延迟UI响应丢弃。解耦复查通过；不增加音频、输入控制、录像或自动采集。
+
+#142 已 passed 并清理释放：前端5、Rust44/4手动桥忽略，复用同源 core66/lint0错误；API36 B 的真实系统拒绝/授权、MediaProjection→固定证书TLS→原生画面、横竖/全屏、电脑停止、重新授权、手机停止和断连仪器1通过，截图已查看。详细失败历史、源码/产物摘要和命令见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。第二阶段将登记唯一清单 RD-041；OEM/实体LAN/保护内容/通知及窗口关闭仍待用户集中验收。
+
+APK `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；EXE及同目录组件在该目录 `cargo-target/release/`。普通客户端 PID7744 在 main 固定输出运行，main干净且仍为基线；按占用规则保留设计分支，未合入 main、未替换正式程序、未安装物理手机、未推送。测试自身 EXE/reverse/二维码/报告/手机/AVD已清理，无测试监听；Windows仅残留零线程/零句柄的QEMU PID项，未动他人进程。
+
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
 独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。
