@@ -1,5 +1,25 @@
 # 手机屏幕投屏
 
+## 视频第4步当前维护入口（2026-10-07）
+
+最终实现379db01（含798707a），#163本步通过；证据 `docs/verification/Screen_Video_Recovery_2026-10-07.md`，下一步视频计划第5步至少10分钟/完整矩阵，再第6步最终结构/真机。以下第3步“过载/方向结束”和JPEG说明为历史，不能套用到当前AVC恢复。
+
+纯策略 `android/core/.../ScreenVideoAdaptation.kt`由ScreenVideoController拥有，注入发送端单调时钟、writer字节和接收本地消费龄，不依赖Android/UI/网络实现。每秒采样，queued≥524288或queue_ms≥180为不健康；queued<65536且queue_ms<60为健康，中间态清连续计数。2次不健康降一档、至少5秒保持、12次健康升一档。4/2/1Mbps、1280/720上限30fps，再1Mbps、960/540上限24fps及0.6Mbps、640/360上限15fps；16像素对齐，不能放宽协商尺寸/FPS。反馈3秒后过期，不能直接相减两端时钟。
+
+`protocol/screen-media-v1.json`、ScreenMediaProtocol.kt与screen_media.rs同步严格解析 `video_feedback`：原认证control、同request/id/binding/current generation，每秒一次，queue_ms整数0..15000；旧代际忽略、未来代际拒绝。这是未发布AVC开发契约扩展，旧第3步候选不识别feedback，两端同步更新；旧JPEG客户端走原路径，不自动AVC/JPEG降级。
+
+Controller在整AU入队前核对4MiB预算，满时不发送部分AU；退休旧依赖并等待writer<64KiB，再由service重建codec。`ScreenVideoCaptureService.kt`同一handler独占所有平台资源，只首次创建VirtualDisplay；方向/质量尺寸/FPS/恢复均detach旧Surface、释放旧codec、resize/setSurface新Surface，精确+1配置再请求IDR。仅码率变化可setParameters；API34+捕获resize、31–33配置变化同路处理，不持久化或复用系统授权创建第二个display。
+
+Rust纯Hub保留单残片2MiB/500ms、4AU/4MiB本地窗和TCP背压；2秒未消费、残片失联、decoder错误或超过两倍协商帧率的接收突发进入退休/新配置/IDR恢复。积压解除的到达速率不是编码帧率，不能直接结束合法会话；配置重置接收预算。恢复≤3次/10秒，等新配置≤5秒，**每个配置等首IDR也≤5秒**；心跳只维持普通已播放会话，不能延长等IDR。超限结束并要求重新系统确认。保留非法包/未来代际/身份不匹配的拒绝；恢复排空仅接受有界且结构合法的退休当前代际包。
+
+窗口 `video_recover`仅允许精确 `video-<id>`；Hub不引用Tauri/UI。player epoch退休关闭旧decoder/最新VideoFrame/时间戳及两个canvas，迟到输出/error/consume不能影响新代际；viewer清屏显示恢复，保留停止，实际新包才显示画面。无界缓存、输入/音频/录像/自动投屏不得加入。
+
+更新顺序：唯一契约/共享向量→纯策略/Controller及Hub→单资源所有者service→认证/窗口组合→player/viewer和回归。必须保留滞回/上下限、首IDR、旧消费/请求、恢复预算/超时、新配置预算及有心跳无首IDR的回归。按FIFO在干净索引副本运行npm/Rust/core/两APK/lint/release，排除旧JPEG候选；真实宿主加 `--recovery true`，具体环境/命令及清理见RUNBOOK。Tauri invoke只读，测试通过保留payload/headers的真实fetch延迟并验证数量，不能声称未生效注入已测试弱网。强停残留只在下一活动票备份后清理本轮专用B绑定。
+
+最终证据：前端11/Rust54+5/core76/lint0错误20 warnings；B真实仪器1、20秒不同26.37fps/local p95 21.6ms，方向gen1–3、decoder恢复gen4、4Mbps降2Mbps、解除突发恢复gen5、静态16秒及双端停止/重授权/断连通过。静态AVD仍编码重复帧，零AU心跳、所有低档尺寸/FPS与回升、10分钟及完整矩阵留第5步；Huawei硬件/PC实际硬件/LAN/OEM留RD-043，待用户集中真机测试。原11修改/3未跟踪JPEG候选摘要保持，不提交/打包；普通程序未替换、main未合入、未推送。
+
+UI实际应用已读ios-hig（状态层级/可达停止）、widgetkit及参考（尺寸/比例/单状态）、activitykit及参考（恢复清旧帧、实际播放才恢复画面）、avoid-ai-design（原系统字体/平色、画面优先）。实际预览方向/普通/全屏/停止及几何；CDP部分合成层截图缺工具栏，完整可见截图和限制在证据记录，不把技术检查冒充动画质量。外部design-md/transitions-dev缺失，不声称使用；不移植Apple原生API。
+
 ## 视频第3步维护入口（2026-10-07）
 
 实现1c81389，当前ScreenActivity默认AVC；#156本步真实播放/生命周期及短时24fps门槛通过，证据 `docs/verification/Screen_Video_Stream_2026-10-07.md`。下文JPEG和步骤1–2为历史/兼容维护，不代表当前默认入口。第4–6步恢复/方向/10分钟/最终结构和真实硬件/LAN仍未完成。

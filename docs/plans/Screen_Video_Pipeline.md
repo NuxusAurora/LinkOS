@@ -1,6 +1,6 @@
 # 投屏视频链路调研与实施方案
 
-2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–3步已经通过各自范围验证，第4–6步仍待执行。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
+2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–4步已经通过各自范围验证，第5–6步仍待执行。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
 
 ## 查到的公开证据
 
@@ -57,6 +57,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-07，第3步实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，正式单次系统授权/Surface AVC、当前控制/可信身份绑定的独立WSS、有限发送/重组/四AU本地窗口与TCP背压、二进制Channel/WebCodecs。#156通过干净候选的短时实际功能/界面：系统拒绝/允许、20秒不同画面27.48fps、全屏/恢复几何、两端停止/清屏、新系统授权及断连；PC接收至绘制p95 19.7ms不代表端到端。前端9、同源Rust51+5/core73/两APK/lint0；源/产物摘要及证据见 [第3步记录](../verification/Screen_Video_Stream_2026-10-07.md)。旧JPEG候选完整保留未提交，干净构建排除，普通程序未替换、未合入main/推送；RD-043登记本次开发版本。
 
-**下一步为第4步**：拥堵统计/滞回适应、失效依赖/IDR恢复、方向与尺寸代际、同一VirtualDisplay resize/setSurface。本步方向变化或过载明确停止并要求新系统确认，不能声称已实现无缝切换/自适应。第5步仍需至少10分钟和完整异常矩阵，第6步最终结构与用户集中真机；Huawei硬件/PC实际硬件解码/实体Wi-Fi未证明。
+2026-10-07，第4步完成：主体 `798707a`，最终首IDR截止修正 **`379db01a1f7a14bb01ffe5de55919d336b186fc0`**。每秒反馈/有限质量阶梯和滞回，新配置+首IDR恢复，同次系统授权的方向/尺寸代际与同一VirtualDisplay resize/setSurface；恢复3次/10秒，等新配置及首IDR各5秒期限。#163前端11/Rust54+5/core76/两APK/release/lint0，B真实仪器1、20秒不同26.37fps、方向/decoder/650ms真实IPC延迟降4Mbps到2Mbps、积压突发gen5恢复、静态16秒和停止/重授权/断连通过；#162中间候选也通过。源/产物摘要、失败修正、分层复查和限制见[第4步记录](../verification/Screen_Video_Recovery_2026-10-07.md)。恢复不增加系统授权或输入/录像，超限结束后由用户再次确认。
+
+**下一步为第5步**：至少10分钟、资源/延迟稳定、低档尺寸/FPS及回升、零AU心跳与完整异常矩阵；第6步最终独立结构和用户集中真机。当前20秒/注入不能代替长时、实体网络或厂商硬件/OEM结果；RD-043更新本次候选，Huawei硬件/PC实际硬件解码/实体Wi-Fi未证明。仍在设计分支，未替换普通客户端、合入main或推送。
 
 本轮实际分层入口更新：新增core ScreenVideoController持有认证目标/状态；app ScreenVideoCaptureService拥有平台资源，VideoConnection认证适配；Rust screen_video.rs纯Hub、screen_video_window.rs组合、session.rs认证；screen-video-player.mjs/viewer拥有decoder/画面。上文解耦约定中ScreenController/ScreenCaptureService、screen.rs/window/viewer为最初路径，当前新AVC按这些独立模块维护，旧路径保留JPEG兼容，避免混改未通过候选。

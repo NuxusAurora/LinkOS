@@ -1,5 +1,15 @@
 # Handoff
 
+## 视频管线第4步恢复与方向（2026-10-07，本步通过）
+
+最终 **`379db01a1f7a14bb01ffe5de55919d336b186fc0`**（包含主体798707a），同一 `codex/phone-screen-mirroring` worktree。认证消费反馈/有限质量滞回，队列满、decoder错误或拥塞解除后的积压突发退休旧依赖，新配置+首IDR恢复；旋转/尺寸/质量使用同次授权的同一VirtualDisplay resize/setSurface。恢复3次/10秒，等新配置5秒、每代首IDR5秒；心跳不延长首IDR截止。
+
+**#163 passed**：前端11/Rust54+5/core76、两APK/release/lint0错误20 warnings；API36 B真实仪器1、20秒不同绘制**26.37fps**，PC同端接收至绘制p95 **21.6ms**（非端到端）。方向gen1–3、decoder注入后gen4、真实650ms消费IPC使4Mbps降2Mbps、解除后突发恢复gen5、静态16秒、双端停止/清屏/新系统确认/断连通过。证据、摘要、失败修正、结构/技能复查及截图限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)。#162中间候选也通过，#157–161失败历史保留。
+
+下一步[视频计划](docs/plans/Screen_Video_Pipeline.md)**第5步**：至少10分钟、资源/延迟稳定、低档尺寸/FPS与回升、零AU心跳及完整异常矩阵；第6步最终独立结构及[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz真机。当前短时AVD/注入不证明硬件/实体LAN/OEM。最终两端产物在 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007`；旧第3步AVC开发候选不支持feedback，两端同步更新。
+
+原JPEG/v2候选11修改/3未跟踪和main.rs旧screen_frame补丁完整保留、未提交。继续本设计worktree，从只含本轮修改及已提交基线的索引副本构建，不能打包全部dirty源码。自己的AVD/EXE/reverse/端口及临时副本/脚本/失败profile备份已清理，证据/APK/EXE/既有cargo缓存保留。普通PID6744/首版产物保留，未安装真机、合入main或推送。本节为当前状态，以下步骤1–3与JPEG为历史。
+
 ## 视频管线第3步正式媒体连接（2026-10-07，本步通过）
 
 完成：实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，同一投屏设计worktree。ScreenActivity默认走单次系统授权→Surface AVC→身份/当前控制绑定的独立WSS→有限二进制Channel→WebCodecs；手机不等视频逐帧网络ACK。四AU/4 MiB本地窗口及TCP背压、单残片500ms、真实静态心跳、停止清屏与平台销毁。FIFO #156通过并清理释放，干净源码前端9、Rust51+5/core73、两APK/lint0错误（20 warnings）；API36 B真实生命周期仪器1及20秒不同绘制 **27.48fps**、PC接收至绘制p95 **19.7ms**，不是端到端延迟。实际截图已看，源/产物摘要、命令、失败修正与边界复查见 [第3步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。

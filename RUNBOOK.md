@@ -1,5 +1,23 @@
 # LinkOS 运行与验证
 
+## 视频第4步拥塞、恢复与方向（2026-10-07，本步通过）
+
+当前候选 `379db01`（含798707a）。源码入口沿用下一节正式AVC，新增core `ScreenVideoAdaptation.kt`；controller拥有反馈/质量/代际/首IDR期限，service拥有同次授权的VirtualDisplay/codec Surface，Rust `screen_video.rs`管理有界恢复，窗口注册 `video_recover`，player退休旧decoder/帧，viewer清屏显示恢复。唯一 `protocol/screen-media-v1.json` 新增认证control上的 `video_feedback`，AVC两端同步更新，旧JPEG路径保留；维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+质量4/2/1Mbps、1280/720上限30fps，再1Mbps、960/540上限24fps，0.6Mbps、640/360上限15fps；每秒采样，2次不健康降一档、5秒保持、12次健康升一档。队列有界，不任意丢H.264依赖帧；错误/超时/接收突发触发新配置+首IDR，恢复3次/10秒，等新配置和每代首IDR各5秒。旋转/尺寸仅resize/setSurface同一VirtualDisplay，不以同次授权创建第二个display；超限结束，再次开始须新系统确认。
+
+FIFO下干净索引副本执行下一节npm/Rust/core/两APK/lint/release命令，同一 `scripts/screen-video-stream.init.gradle` 测试manifest；不得混入未通过JPEG候选。B5582/lane-b/CDP9241实际联调：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24 --recovery true
+```
+
+`--recovery true`追加方向/回转、一次真实decoder错误、650ms消费IPC请求延迟/降码率、解除后的突发恢复、静态16秒。正常路径仍含系统拒绝/允许、全屏/几何、两端停止、重授权和断连。Tauri invoke只读，宿主延迟实际fetch请求、保留payload/headers并验证数量；不改身份/许可或伪造帧。失败保留result/阶段状态；强停中断仪器finally时，下一票仅备份清理自有专用B失败绑定。结束关闭自己EXE/仪器/reverse/QR/阶段文件，调用方关闭本票AVD并确认进程/端口消失后释放。
+
+最终#163：前端11/Rust54+5/core76、两APK/release、lint0错误20 warnings；B仪器1、20秒不同26.37fps、方向/decoder/4Mbps降2Mbps/突发gen5恢复/静态/停止通过。纯回归验证首IDR不来即使心跳也5秒截止。完整环境、命令、源/产物摘要和限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)；产物 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007/{LinkOS.apk,LinkOS-test.apk,linkos.exe}`。投屏本身无需桥/DLL，外设整包仍按既有三件产物要求核对。
+
+下一步第5步至少10分钟与完整异常矩阵：先扩展宿主/仪器阶段期限和长期取样，当前仪器每阶段90秒，不能直接将上述seconds改为600；未改代码时从本设计HEAD导出干净副本，宿主仍从设计worktree运行以匹配票。第6步最终结构/用户真机；实际低档尺寸/FPS与回升、零AU心跳、硬件/LAN/OEM等待验。唯一RD-043已更新最终候选，待用户集中真机测试；未替换普通程序、合入main或推送。以下第3步“方向/过载明确停止”为历史描述。
+
 ## 视频第3步正式媒体推送（2026-10-07，本步通过）
 
 开发候选 `1c81389`：手机聊天页“屏幕投屏”→可信电脑→每次系统确认→独立电脑视频窗口。ScreenActivity现在调用core `ScreenVideoController.kt`，app `screen/ScreenVideoCaptureService.kt`拥有采集/Surface编码，`VideoConnection.kt`与`pairing/PairingClient.kt`复用可信挑战签名/TLS连接 `/linkos/media`。Windows `screen_video.rs`拥有有界媒体流，`session.rs`认证/路由、`screen_video_window.rs`及main.rs组合窗口/二进制Channel；`screen-video.html`、`src/screen-video-viewer.ts`/`screen-video-player.mjs`/`screen-video.css`显示。主页面只有状态摘要；协议仍是唯一 `protocol/screen-media-v1.json`，旧JPEG客户端路径保留。维护见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
