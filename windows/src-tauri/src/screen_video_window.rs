@@ -39,6 +39,7 @@ pub async fn video_subscribe(
             let body = match event {
                 Event::Config(json) => InvokeResponseBody::Json(json),
                 Event::Unit(bytes) => InvokeResponseBody::Raw(bytes),
+                Event::Reset(generation) => InvokeResponseBody::Json(serde_json::json!({"type":"video_reset","generation":generation}).to_string()),
             };
             if on_frame.send(body).is_err() {
                 break;
@@ -47,6 +48,10 @@ pub async fn video_subscribe(
         hub.stop(&id, "视频显示窗口已关闭");
     });
     Ok(())
+}
+#[tauri::command]
+pub async fn video_recover(id:String,generation:u32,window:tauri::WebviewWindow,state:tauri::State<'_,Sessions>)->Result<(),String>{
+    authorized(&window,&id)?;state.lock().await.video.recover(&id,generation)
 }
 #[tauri::command]
 pub async fn video_consumed(

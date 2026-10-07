@@ -14,7 +14,8 @@
       "video_accept",
       "video_config",
       "video_keyframe",
-      "video_stop"
+      "video_stop",
+      "video_feedback"
     ],
     "limits": "Accept equals or narrows offer. One codec: avc-annexb. long/short edge max 1920/1080, fps 1..60, chunk 1..60000 <= AU 1..2097152. Defaults proposed for production step3: 1280/720, 30fps, 4Mbps."
   },
@@ -63,7 +64,8 @@
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_accept\",\"codec\":\"avc-annexb\",\"max_au\":256,\"max_chunk\":16,\"long_edge\":1280,\"short_edge\":720,\"max_fps\":30}",
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_config\",\"codec\":\"avc-annexb\",\"generation\":1,\"width\":576,\"height\":1280,\"rotation\":0,\"sps\":\"000000016742c01f8d680900a1a420202020f08846a0\",\"pps\":\"0000000168ce01a835c8\",\"max_b_frames\":0}",
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_keyframe\",\"generation\":1}",
-      "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_stop\",\"generation\":1}"
+      "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_stop\",\"generation\":1}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":1,\"queue_ms\":200}"
     ],
     "invalidControls": [
       "{\"v\":2,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_offer\",\"codec\":\"avc-annexb\",\"max_au\":2097152,\"max_chunk\":60000,\"long_edge\":1920,\"short_edge\":1080,\"max_fps\":60}",
@@ -104,7 +106,12 @@
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_config\",\"codec\":\"avc-annexb\",\"generation\":1e0,\"width\":576,\"height\":1280,\"rotation\":0,\"sps\":\"000000016742c01f8d680900a1a420202020f08846a0\",\"pps\":\"0000000168ce01a835c8\",\"max_b_frames\":0}",
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_config\",\"codec\":\"avc-annexb\",\"generation\":1,\"width\":576,\"height\":1280,\"rotation\":0,\"sps\":\"000000016742c01f8d680900a1a420202020f08846a0\",\"pps\":\"0000000168ce01a835c8\",\"max_b_frames\":0} {}",
       "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_offer\",\"codec\":\"avc-annexb\",\"max_au\":2097152,\"max_chunk\":60000,\"long_edge\":1920,\"short_edge\":1080,\"max_fps\":true}",
-      "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_config\",\"codec\":\"avc-annexb\",\"generation\":1,\"width\":null,\"height\":1280,\"rotation\":0,\"sps\":\"000000016742c01f8d680900a1a420202020f08846a0\",\"pps\":\"0000000168ce01a835c8\",\"max_b_frames\":0}"
+      "{\"v\":1,\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"type\":\"video_config\",\"codec\":\"avc-annexb\",\"generation\":1,\"width\":null,\"height\":1280,\"rotation\":0,\"sps\":\"000000016742c01f8d680900a1a420202020f08846a0\",\"pps\":\"0000000168ce01a835c8\",\"max_b_frames\":0}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":1,\"queue_ms\":15001}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":1,\"queue_ms\":-1}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":1,\"queue_ms\":1.5}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":0,\"queue_ms\":200}",
+      "{\"v\":1,\"type\":\"video_feedback\",\"id\":\"00112233445566778899aabbccddeeff\",\"binding\":\"ffeeddccbbaa99887766554433221100\",\"generation\":1,\"queue_ms\":200,\"unknown\":0}"
     ],
     "negotiations": [
       {
@@ -964,5 +971,11 @@
         ]
       }
     ]
+  },
+  "recovery": {
+    "feedback": "Once per second over authenticated original control, same id/binding/current generation. queue_ms 0..15000 uses receiver-local IPC age; not cross-device latency. Stale generations ignored; future generations rejected.",
+    "keyframe": "video_keyframe carries the retired generation; deduplicated, maximum 3 recoveries in 10s, 5s recovery timeout. Sender drains its bounded writer, recreates codec Surface on the same VirtualDisplay, sends exact +1 config then first IDR; no dependent frames retained across generations.",
+    "quality": "4/2/1Mbps at <=1280/720 30fps, then 1Mbps <=960/540 24fps and 0.6Mbps <=640/360 15fps. Two unhealthy 1s samples lower quality; 5s hold, 12 healthy samples raise one level. Config stays within negotiated dimensions/FPS. No automatic capture or JPEG downgrade.",
+    "direction": "Same system-approved MediaProjection and VirtualDisplay; resize/setSurface replaces encoder, exact +1 generation; retired IPC, decoder callbacks and frames cannot modify next generation."
   }
 }

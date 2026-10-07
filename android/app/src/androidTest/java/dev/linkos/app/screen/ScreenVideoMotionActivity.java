@@ -16,9 +16,10 @@ public class ScreenVideoMotionActivity extends Activity {
         super.onCreate(savedInstanceState);
         scene=new View(this) {
             final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+            final long initialTick=SystemClock.elapsedRealtime()/16;
             @Override protected void onDraw(Canvas canvas) {
                 canvas.drawColor(Color.rgb(245,245,247));
-                long tick=SystemClock.elapsedRealtime()/16;
+                long tick=getIntent().getBooleanExtra("still",false)?initialTick:SystemClock.elapsedRealtime()/16;
                 float y=(tick*11%(Math.max(1,getHeight())+240))-240;
                 for(int row=0;row<=8;row++) {
                     paint.setColor(Color.rgb(20+row*20,100,210-row*10));
@@ -27,7 +28,7 @@ public class ScreenVideoMotionActivity extends Activity {
                 paint.setColor(Color.BLACK);paint.setTextSize(48);
                 canvas.drawText("LinkOS motion test",40,100,paint);
                 canvas.drawText("Frame "+tick,40,160,paint);
-                if(running)postInvalidateOnAnimation();
+                if(running && !getIntent().getBooleanExtra("still",false))postInvalidateOnAnimation();
             }
         };
         scene.setContentDescription("LinkOS real motion test");setContentView(scene);

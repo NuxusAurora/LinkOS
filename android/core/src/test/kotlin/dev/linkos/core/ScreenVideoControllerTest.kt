@@ -23,7 +23,13 @@ class ScreenVideoControllerTest {
         val c=ScreenVideoController({});val control=Socket();val target=PairingTarget("PC","server","wss://127.0.0.1:5/linkos")
         c.connected(target,control);val id=c.prepare("server");c.activate(id);val selected=ScreenMediaProtocol.parse(control.text.single()).copy(type="video_accept")
         c.frame(SessionFrame.Text(ScreenVideoController.encode(selected)));val media=Socket();c.bind(id,media);c.configure(id,576,1280,ScreenMediaProtocol.hex("000000016742001f"),ScreenMediaProtocol.hex("0000000168aa"))
-        media.queuedBytes=4_194_304;assertThrows(IllegalArgumentException::class.java){c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),1,true)};assertTrue(media.bytes.isEmpty())
+        media.queuedBytes=4_194_304;assertFalse(c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),1,true));assertTrue(media.bytes.isEmpty());assertNull(c.takeAction(id))
+        media.queuedBytes=0;assertTrue(c.takeAction(id)!!.restart)
+        c.configure(id,1280,576,ScreenMediaProtocol.hex("000000016742001f"),ScreenMediaProtocol.hex("0000000168aa"),90)
+        assertFalse(c.unit(id,ScreenMediaProtocol.hex("0000000141aa"),1,false));assertTrue(c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),2,true))
+        val config=ScreenMediaProtocol.parse(media.text.last());assertEquals(2,config.generation);assertEquals(90,config.rotation)
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected.copy(type="video_keyframe",generation=1))))
+        assertNull(c.takeAction(id));assertEquals(2,ScreenMediaProtocol.packet(media.bytes.single(),selected).generation)
         c.connected(target,Socket());assertTrue(media.closed);assertThrows(IllegalStateException::class.java){c.bind(id,Socket())}
     }
 }

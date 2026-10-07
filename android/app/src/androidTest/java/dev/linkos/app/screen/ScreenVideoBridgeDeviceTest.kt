@@ -38,7 +38,9 @@ class ScreenVideoBridgeDeviceTest {
         val signal=java.io.File(context.filesDir,"screen-video-continue")
         val deadline=System.currentTimeMillis()+90000
         while(System.currentTimeMillis()<deadline){
-            report.writeText(JSONObject().put("phase",name).toString())
+            val data=JSONObject().put("phase",name);val id=runtime.screenVideo.state.value.id
+            if(runtime.screenVideo.current(id)){val q=runtime.screenVideo.quality(id);data.put("bitrate",q.bitrate).put("fps",q.fps)}
+            report.writeText(data.toString())
             if(signal.exists() && signal.readText().trim()==name){signal.delete();return};Thread.sleep(200)
         }
         error("Host did not continue phase $name")
@@ -72,6 +74,13 @@ class ScreenVideoBridgeDeviceTest {
             i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             withTimeout(5000){while(find("LinkOS real motion test")==null)delay(100)}
             Thread.sleep(500);phase("motion")
+            if(InstrumentationRegistry.getArguments().getString("recovery")=="true") {
+                assertTrue(i.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90));Thread.sleep(1500);phase("landscape")
+                assertTrue(i.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0));Thread.sleep(1500);phase("portrait_restored")
+                phase("recovery");phase("congestion")
+                i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).putExtra("still",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Thread.sleep(1000);phase("static")
+            }
             context.startActivity(Intent(context,ScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             // With chat background off, ending capture may close control while this Activity resumes.
             // Both terminal states must have released capture; a reset idle state is not still streaming.

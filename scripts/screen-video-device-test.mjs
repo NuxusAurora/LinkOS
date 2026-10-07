@@ -49,7 +49,7 @@ try {
   if(!JSON.parse(payload).endpoint.startsWith("wss://127.0.0.1:"))throw Error("Not an isolated test endpoint");
   await main.evaluate("document.getElementById('test-qr').remove()");writeFileSync(resolve(out,"qr.json"),payload);
   device("push",resolve(out,"qr.json"),"/data/local/tmp/linkos-screen-video-qr.json");device("shell","run-as","dev.linkos.app","mkdir","-p","files");device("shell","run-as","dev.linkos.app","cp","/data/local/tmp/linkos-screen-video-qr.json","files/screen-video-qr.json");device("shell","rm","/data/local/tmp/linkos-screen-video-qr.json");unlinkSync(resolve(out,"qr.png"));unlinkSync(resolve(out,"qr.json"));
-  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","class","dev.linkos.app.screen.ScreenVideoBridgeDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
+  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","recovery",args.recovery??"false","-e","class","dev.linkos.app.screen.ScreenVideoBridgeDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
   const log=b=>{logs+=b.toString();writeFileSync(resolve(out,"instrumentation.txt"),logs);};instrumentation.stdout.on("data",log);instrumentation.stderr.on("data",log);
   await phase("denied");if((await main.invoke("video_status")).id)throw Error("Denial must leave video idle");evidence.scope.push("system denial leaves capture idle");next("denied");
   await phase("portrait");let screen=await viewer((await main.invoke("video_status")).id);
@@ -72,14 +72,37 @@ try {
   if(evidence.motion.differentFps<Number(args["min-fps"]??24))throw Error("Different motion throughput below target; see motion.json");
   // Ordinary control/identity stays present while the media socket runs.
   const sessions=await main.invoke("session_status");if(sessions.devices.filter(d=>d.connected).length!==1)throw Error("Media replaced or duplicated control identity");
-  await screen.evaluate("document.querySelector('#screen-stop').click()");next("motion");
+  if(args.recovery==="true") {
+    const sameId=row.id;next("motion");await phase("landscape");
+    await wait(async()=>{const r=await main.invoke("video_status");return r.id===sameId&&r.width>r.height&&r.generation>row.generation&&!r.recovering},"landscape generation");
+    if(!await fit())throw Error("Landscape canvas clips");await screen.screenshot("windows-video-landscape.png");evidence.landscape=await main.invoke("video_status");next("landscape");
+    await phase("portrait_restored");await wait(async()=>{const r=await main.invoke("video_status");return r.id===sameId&&r.height>r.width&&r.generation>evidence.landscape.generation},"portrait restore");next("portrait_restored");
+    await phase("recovery");const beforeRecovery=await main.invoke("video_status"),beforeDraw=await screen.evaluate("window.__screenVideoMetrics.drawn");
+    await screen.evaluate("(()=>{const decode=VideoDecoder.prototype.decode;VideoDecoder.prototype.decode=function(chunk){VideoDecoder.prototype.decode=decode;throw Error('test decoder failure')}})()");
+    await wait(async()=>{const r=await main.invoke("video_status");return r.id===sameId&&r.generation>beforeRecovery.generation&&r.recoveries>0&&!r.recovering},"new config and IDR after decoder failure");
+    await wait(()=>screen.evaluate("window.__screenVideoMetrics.drawn>"+(beforeDraw+3)),"real frames after recovery");evidence.recovery=await main.invoke("video_status");await screen.screenshot("windows-video-recovered.png");next("recovery");
+    await phase("congestion");const congestionBefore=JSON.parse(device("shell","run-as","dev.linkos.app","cat","files/screen-video-report.json"));
+    // Tauri's invoke property is read-only. Delay the real custom-protocol request, retaining its payload/headers.
+    await screen.evaluate("(()=>{const original=window.fetch;window.__videoOriginalFetch=original;window.__videoDelayCount=0;window.fetch=function(input,options){if(String(input).includes('video_consumed')){window.__videoDelayCount++;return new Promise(resolve=>setTimeout(resolve,650)).then(()=>original.call(this,input,options))}return original.call(this,input,options)};if(window.fetch===original)throw Error('IPC delay injection unavailable')})()");
+    const congestionSamples=[];let delayed=0;
+    try {await wait(async()=>{const phone=JSON.parse(device("shell","run-as","dev.linkos.app","cat","files/screen-video-report.json")),pc=await main.invoke("video_status");congestionSamples.push({phone,pc});writeFileSync(resolve(out,"congestion-status.json"),JSON.stringify(congestionSamples,null,2));return phone.phase==='congestion'&&phone.bitrate<congestionBefore.bitrate},"receiver feedback lowers bitrate",10000);}
+    finally {delayed=await screen.evaluate("window.fetch=window.__videoOriginalFetch;delete window.__videoOriginalFetch;window.__videoDelayCount");}
+    if(delayed<4)throw Error("Real video consumption IPC was not delayed");
+    evidence.congestion={before:congestionBefore,delayed,phone:JSON.parse(device("shell","run-as","dev.linkos.app","cat","files/screen-video-report.json")),pc:await main.invoke("video_status")};next("congestion");
+    await phase("static");const staticBefore=await main.invoke("video_status");await sleep(16000);const staticAfter=await main.invoke("video_status");
+    evidence.static={before:staticBefore,after:staticAfter,seconds:16,metrics:await screen.evaluate("window.__screenVideoMetrics")};
+    if(staticAfter.id!==sameId||staticAfter.phase!=="streaming"||staticAfter.recovering)throw Error("Static picture lost heartbeat liveness: "+staticAfter.detail);next("static");
+    evidence.scope.push("same system consent/display survives portrait/landscape, injected decoder error with fresh IDR, delayed IPC feedback lowers bitrate, static heartbeat");
+  }
+  await screen.evaluate("document.querySelector('#screen-stop').click()");if(args.recovery!=="true")next("motion");
   await phase("pc_stopped");await wait(()=>screen.evaluate("document.querySelector('#screen-video').hidden && window.__screenVideoMetrics.disposed"),"desktop clear");await screen.screenshot("windows-video-stopped.png");next("pc_stopped");
   await phase("restarted");screen=await viewer((await main.invoke("video_status")).id);await wait(()=>screen.evaluate("window.__screenVideoMetrics.drawn>2"),"new real decoder stream");next("restarted");
   await phase("phone_stopped");await wait(async()=>(await main.invoke("video_status")).phase==="stopped","phone stop");next("phone_stopped");
   await phase("disconnect_stream");next("disconnect_stream");await phase("passed");await wait(async()=>(await main.invoke("video_status")).phase==="stopped","disconnect cleanup");
   await new Promise(done=>instrumentation.exitCode===null?instrumentation.once("exit",done):done());if(!logs.includes("OK (1 test)"))throw Error("Video instrumentation failed");
   evidence.scope.push("fullscreen, both stops, new system consent, original control disconnect cleanup");evidence.passed=true;await main.screenshot("windows-main.png");writeFileSync(resolve(out,"result.json"),JSON.stringify(evidence,null,2));console.log("PASS formal AVC capture/identity/channel/display/stop lifecycle");
-}finally {
+}catch(error){evidence.passed=false;evidence.error=String(error);throw error;}finally {
+  writeFileSync(resolve(out,"result.json"),JSON.stringify(evidence,null,2));
   if(instrumentation?.exitCode===null){device("shell","am","force-stop","dev.linkos.app");await new Promise(done=>instrumentation.once("exit",done));}
   try{device("shell","run-as","dev.linkos.app","rm","-f","files/screen-video-qr.json","files/screen-video-report.json","files/screen-video-continue")}catch{}
   try{device("shell","am","force-stop","dev.linkos.app.test")}catch{}

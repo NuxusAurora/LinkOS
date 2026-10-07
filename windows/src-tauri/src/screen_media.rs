@@ -29,6 +29,7 @@ pub struct Control {
     pub sps: String,
     pub pps: String,
     pub max_b_frames: u32,
+    pub queue_ms: u32,
 }
 struct Fields(BTreeMap<String, Value>);
 impl<'de> Deserialize<'de> for Fields {
@@ -109,6 +110,7 @@ pub fn parse(text: &str) -> Result<Control> {
             "max_b_frames",
         ],
         "video_stop" | "video_keyframe" => &["generation"],
+        "video_feedback" => &["generation", "queue_ms"],
         _ => return Err("unknown video control"),
     };
     let keys: std::collections::BTreeSet<&str> = ["v", "type", "id", "binding"]
@@ -151,6 +153,7 @@ pub fn parse(text: &str) -> Result<Control> {
             String::new()
         },
         max_b_frames: n("max_b_frames")?,
+        queue_ms: n("queue_ms")?,
     };
     validate(&c)?;
     Ok(c)
@@ -181,6 +184,7 @@ pub fn validate(c: &Control) -> Result<()> {
             ensure(sps.len() >= 8 && nals(&sps)? == [7] && pps.len() >= 6 && nals(&pps)? == [8])
         }
         "video_stop" | "video_keyframe" => ensure((1..=i32::MAX as u32).contains(&c.generation)),
+        "video_feedback" => ensure((1..=i32::MAX as u32).contains(&c.generation) && c.queue_ms <= 15000),
         _ => Err("unknown video control"),
     }
 }

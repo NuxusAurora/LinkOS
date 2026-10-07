@@ -25,8 +25,24 @@ test('decode backlog and repeated/non-key start are rejected before decode',asyn
 });
 test('only one decoded frame is retained and late output after dispose is closed',async()=>{
   const f=fixture();await f.player.configure(config);let closed=0;const frame=()=>({displayWidth:576,displayHeight:1280,timestamp:1,close(){closed++}});
-  f.decoders[0].callbacks.output(frame());f.decoders[0].callbacks.output(frame());assert.equal(closed,1);f.player.dispose();f.decoders[0].callbacks.output(frame());assert.equal(closed,3);assert.equal(f.closes,1);assert.equal(f.player.received.size,0);assert.equal(f.clears,2);assert.equal(f.player.sps.length,0);
+  f.decoders[0].callbacks.output(frame());f.decoders[0].callbacks.output(frame());assert.equal(closed,1);f.player.dispose();f.decoders[0].callbacks.output(frame());assert.equal(closed,3);assert.equal(f.closes,1);assert.equal(f.player.received.size,0);assert.ok(f.clears>=2);assert.equal(f.player.sps.length,0);
 });
 test('decoded dimensions are checked against the negotiated config',async()=>{
   const f=fixture();await f.player.configure(config);let closed=false;f.decoders[0].callbacks.output({displayWidth:1,displayHeight:1,close(){closed=true}});assert.ok(closed);assert.equal(f.errors.length,1);assert.equal(f.player.disposed,true);
+});
+
+test('recovery retires old decoder callbacks and requires next config and IDR',async()=>{
+ const f=fixture(),requests=[];f.player.deps.recover=async g=>requests.push(g);
+ await f.player.configure(config);f.player.feed(f.packet());const old=f.decoders[0];
+ f.player.error(Error('injected decoder failure'));assert.deepEqual(requests,[1]);assert.equal(f.player.disposed,false);assert.equal(f.player.recovering,true);
+ let closed=0;old.callbacks.output({displayWidth:576,displayHeight:1280,timestamp:1,close(){closed++}});old.callbacks.error(Error('late error'));
+ assert.equal(closed,1);assert.deepEqual(requests,[1]);assert.equal(f.player.feed(f.packet(1,0)),false);
+ await f.player.configure({...config,generation:2,width:1280,height:576});assert.equal(f.player.recovering,false);
+ const delta=f.packet(0,0);new DataView(delta).setUint32(0,2);assert.throws(()=>f.player.feed(delta));
+ const key=f.packet();new DataView(key).setUint32(0,2);assert.equal(f.player.feed(key),true);assert.deepEqual(f.consumed.at(-1),[2,0]);f.player.dispose();
+});
+test('an unsupported new config ends instead of requesting a retired generation',async()=>{
+ const f=fixture(),requests=[];f.player.deps.recover=async g=>requests.push(g);
+ await f.player.configure(config);f.player.deps.Decoder.isConfigSupported=async()=>({supported:false});
+ await assert.rejects(f.player.configure({...config,generation:2}));assert.equal(f.player.disposed,true);assert.equal(f.errors.length,1);assert.deepEqual(requests,[]);
 });

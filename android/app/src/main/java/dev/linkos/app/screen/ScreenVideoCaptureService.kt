@@ -32,25 +32,35 @@ class ScreenVideoCaptureService:Service() {
     private var encoder:MediaCodec?=null
     private var surface:Surface?=null
     private var width=0;private var height=0;private var lastPts=-1L
+    private var contentWidth=0;private var contentHeight=0;private var encoderFps=0
+    private var selected:ScreenMediaControl?=null
     @Volatile private var destroyed=false
     private val info=MediaCodec.BufferInfo()
     private val drain=object:Runnable {
         override fun run() {
             if(destroyed || !controller.current(id))return
             try {
+                controller.takeAction(id)?.let {action->
+                    val c=selected!!;val size=controller.dimensions(id,contentWidth,contentHeight)
+                    if(action.restart || size!=(width to height) || encoderFps!=minOf(c.maxFps,action.quality.fps)) {
+                        startEncoder(c);return
+                    }
+                    encoder?.setParameters(Bundle().apply{putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE,action.quality.bitrate)})
+                }
                 val codec=encoder?:return
                 repeat(8) {
                     val index=codec.dequeueOutputBuffer(info,0)
                     if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         val f=codec.outputFormat
-                        controller.configure(id,width,height,bytes(f.getByteBuffer("csd-0")!!),bytes(f.getByteBuffer("csd-1")!!))
+                        controller.configure(id,width,height,bytes(f.getByteBuffer("csd-0")!!),bytes(f.getByteBuffer("csd-1")!!),rotation())
+                        codec.setParameters(Bundle().apply{putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME,0)})
                     } else if(index>=0) {
                         try {
                             if(info.size>0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG==0) {
                                 val output=codec.getOutputBuffer(index)!!;output.position(info.offset);output.limit(info.offset+info.size)
                                 val data=accessUnit(bytes(output));val key=info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME!=0
                                 val pts=maxOf(info.presentationTimeUs,lastPts+1)
-                                if(data.isNotEmpty()){controller.unit(id,data,pts,key);lastPts=pts}
+                                if(data.isNotEmpty() && controller.unit(id,data,pts,key))lastPts=pts
                             }
                         } finally {codec.releaseOutputBuffer(index,false)}
                     }
@@ -78,7 +88,7 @@ class ScreenVideoCaptureService:Service() {
             projection=getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK,consent)
             projection!!.registerCallback(object:MediaProjection.Callback(){
                 override fun onStop(){controller.stop(id,"系统已结束屏幕共享");stopSelf()}
-                override fun onCapturedContentResize(w:Int,h:Int){if(display!=null && (w>h)!=(width>height)){controller.stop(id,"屏幕方向已变化，请重新开始投屏");stopSelf()}}
+                override fun onCapturedContentResize(w:Int,h:Int){resizeCapture(w,h)}
             },handler)
             controller.activate(id)
             scope.launch {
@@ -101,22 +111,34 @@ class ScreenVideoCaptureService:Service() {
         return START_NOT_STICKY
     }
     private fun startEncoder(c:ScreenMediaControl) {
-        val bounds=getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-        val scale=minOf(1.0,c.longEdge.toDouble()/maxOf(bounds.width(),bounds.height()),c.shortEdge.toDouble()/minOf(bounds.width(),bounds.height()))
-        width=maxOf(16,(bounds.width()*scale).toInt()/16*16);height=maxOf(16,(bounds.height()*scale).toInt()/16*16)
+        selected=c
+        if(contentWidth==0){val bounds=getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds;contentWidth=bounds.width();contentHeight=bounds.height()}
+        handler.removeCallbacks(drain)
+        display?.surface=null
+        runCatching{encoder?.stop()};encoder?.release();encoder=null;surface?.release();surface=null
+        val size=controller.dimensions(id,contentWidth,contentHeight);width=size.first;height=size.second;lastPts=-1
+        val quality=controller.quality(id);encoderFps=minOf(c.maxFps,quality.fps)
         val format=MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC,width,height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT,MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE,4_000_000);setInteger(MediaFormat.KEY_FRAME_RATE,c.maxFps)
-            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER,c.maxFps.toFloat());setInteger(MediaFormat.KEY_MAX_B_FRAMES,0)
+            setInteger(MediaFormat.KEY_BIT_RATE,quality.bitrate);setInteger(MediaFormat.KEY_FRAME_RATE,encoderFps)
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER,encoderFps.toFloat());setInteger(MediaFormat.KEY_MAX_B_FRAMES,0)
             setInteger(MediaFormat.KEY_I_FRAME_INTERVAL,1);setInteger(MediaFormat.KEY_PROFILE,MediaCodecInfo.CodecProfileLevel.AVCProfileBaseline)
             setInteger(MediaFormat.KEY_LEVEL,MediaCodecInfo.CodecProfileLevel.AVCLevel31)
         }
         encoder=MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
         encoder!!.configure(format,null,null,MediaCodec.CONFIGURE_FLAG_ENCODE);surface=encoder!!.createInputSurface();encoder!!.start()
-        display=projection!!.createVirtualDisplay("LinkOS video",width,height,resources.configuration.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,handler)
+        if(display==null)display=projection!!.createVirtualDisplay("LinkOS video",width,height,resources.configuration.densityDpi,DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,surface,null,handler)
+        else {display!!.resize(width,height,resources.configuration.densityDpi);display!!.surface=surface}
         handler.post(drain)
     }
-    override fun onConfigurationChanged(config:Configuration){super.onConfigurationChanged(config);if(Build.VERSION.SDK_INT<34 && display!=null){controller.stop(id,"屏幕方向已变化，请重新开始投屏");stopSelf()}}
+    private fun resizeCapture(w:Int,h:Int) {
+        if(destroyed || !controller.current(id) || w<=0 || h<=0)return
+        contentWidth=w;contentHeight=h
+        val c=selected?:return
+        if(display!=null && controller.dimensions(id,w,h)!=(width to height))try{startEncoder(c)}catch(e:Exception){controller.fail(id,"无法调整投屏尺寸，请重新开始");stopSelf()}
+    }
+    @Suppress("DEPRECATION") private fun rotation()=getSystemService(WindowManager::class.java).defaultDisplay.rotation*90
+    override fun onConfigurationChanged(config:Configuration){super.onConfigurationChanged(config);if(Build.VERSION.SDK_INT<34)handler.post{val bounds=getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds;resizeCapture(bounds.width(),bounds.height())}}
     override fun onDestroy() {
         destroyed=true;scope.cancel();controller.stop(id)
         handler.post {handler.removeCallbacks(drain);display?.release();display=null;runCatching{encoder?.stop()};encoder?.release();encoder=null;surface?.release();surface=null;projection?.stop();projection=null;worker.quitSafely()}

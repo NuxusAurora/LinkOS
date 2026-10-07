@@ -2,7 +2,7 @@
 use crate::screen_media::{self as media, Assembler, Control};
 use serde::Serialize;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
@@ -24,6 +24,7 @@ pub fn encode(c: &Control) -> String {
         "video_config" => {
             serde_json::json!({"codec":c.codec,"generation":c.generation,"width":c.width,"height":c.height,"rotation":c.rotation,"sps":c.sps,"pps":c.pps,"max_b_frames":0})
         }
+        "video_feedback" => serde_json::json!({"generation":c.generation,"queue_ms":c.queue_ms}),
         _ => serde_json::json!({"generation":c.generation}),
     };
     v.as_object_mut()
@@ -42,6 +43,10 @@ pub struct Snapshot {
     pub height: u32,
     pub buffered: usize,
     pub inflight: usize,
+    pub generation: u32,
+    pub recoveries: u64,
+    pub queue_ms: u32,
+    pub recovering: bool,
 }
 impl Snapshot {
     pub fn active(&self) -> bool {
@@ -51,6 +56,7 @@ impl Snapshot {
 pub enum Event {
     Config(String),
     Unit(Vec<u8>),
+    Reset(u32),
 }
 struct Peer {
     device: String,
@@ -72,6 +78,10 @@ struct Stream {
     config: Option<Control>,
     budget_at: Instant,
     budget: u32,
+    recovery_times: VecDeque<Instant>,
+    recovery_at: Option<Instant>,
+    feedback_at: Instant,
+    consumed_at: Instant,
 }
 #[derive(Default)]
 struct State {
@@ -213,6 +223,10 @@ impl Hub {
                     config: None,
                     budget_at: Instant::now(),
                     budget: 0,
+                    recovery_times: VecDeque::new(),
+                    recovery_at: None,
+                    feedback_at: Instant::now(),
+                    consumed_at: Instant::now(),
                 });
                 Ok(())
             }
@@ -319,8 +333,8 @@ impl Hub {
         self.state.lock().unwrap().stream.as_ref().is_some_and(|t| {
             t.row.active()
                 && t.transport.as_deref() == Some(transport)
-                && t.inflight.len() < 4
-                && t.inflight.values().map(|v| v.0).sum::<usize>() + media::MAX_AU + 24 <= 4_194_304
+                && (t.row.recovering || (t.inflight.len() < 4
+                && t.inflight.values().map(|v| v.0).sum::<usize>() + media::MAX_AU + 24 <= 4_194_304))
         })
     }
     pub fn failed(&self, transport: &str, detail: &str) {
@@ -354,9 +368,8 @@ impl Hub {
             .ok_or("视频未连接")?
             .configure(transport, &c)
             .map_err(str::to_owned)?;
-        if !t.inflight.is_empty() {
-            return Err("仍有旧视频数据未消费".into());
-        }
+        // Config is ordered after old network packets. Retire old IPC consumers/decoder dependencies.
+        t.inflight.clear();
         t.subscriber
             .as_ref()
             .ok_or("视频窗口已关闭")?
@@ -364,6 +377,11 @@ impl Hub {
             .map_err(|_| "视频配置队列已满")?;
         t.row.width = c.width;
         t.row.height = c.height;
+        t.row.generation = c.generation;
+        t.budget = 0;
+        t.budget_at = Instant::now();
+        t.row.recovering = false;
+        t.recovery_at = None;
         t.config = Some(c);
         t.alive = Instant::now();
         Ok(())
@@ -379,6 +397,11 @@ impl Hub {
             .as_mut()
             .filter(|t| t.row.active() && t.transport.as_deref() == Some(transport))
             .ok_or("视频连接已失效")?;
+        if t.row.recovering {
+            let p = media::packet(bytes,t.selected.as_ref().ok_or("视频未协商")?).map_err(str::to_owned)?;
+            if p.generation != t.row.generation {return Err("恢复中的视频代际无效".into())}
+            t.alive=Instant::now();return Ok(());
+        }
         let Some(u) = t
             .assembler
             .as_mut()
@@ -393,7 +416,10 @@ impl Hub {
             t.budget = 0;
         }
         if t.budget >= t.selected.as_ref().unwrap().max_fps * 2 {
-            return Err("视频接收帧率超限".into());
+            // A bounded writer may release a legitimate burst after TCP/IPC congestion clears.
+            // Retire its dependencies instead of treating arrival timing as capture frame rate.
+            Self::request_recovery(&mut s, "正在恢复手机画面")?;
+            return Ok(());
         }
         t.budget += 1;
         if t.inflight.len() >= 4
@@ -429,10 +455,34 @@ impl Hub {
             .as_mut()
             .filter(|t| t.row.id == id && t.row.active())
             .ok_or("视频已停止")?;
-        t.inflight
+        // A callback already in flight when the generation was retired must not end the new stream.
+        if generation<t.row.generation || (t.row.recovering && generation==t.row.generation){return Ok(())}
+        let (_,received)=t.inflight
             .remove(&(generation, sequence))
             .ok_or("视频消费序号无效")?;
+        t.row.queue_ms=received.elapsed().as_millis().min(15000) as u32;
+        t.consumed_at=Instant::now();
         Ok(())
+    }
+    fn request_recovery(s:&mut State, detail:&str)->Result<(),String> {
+        let t=s.stream.as_mut().filter(|t|t.row.active()).ok_or("视频已停止")?;
+        if t.row.recovering{return Ok(())}
+        let generation=t.row.generation;if generation==0{return Err("视频尚未配置".into())}
+        while t.recovery_times.front().is_some_and(|at|at.elapsed()>=Duration::from_secs(10)){t.recovery_times.pop_front();}
+        if t.recovery_times.len()>=3{return Err("视频恢复次数过多，请检查网络后重新开始".into())}
+        t.recovery_times.push_back(Instant::now());t.recovery_at=Some(Instant::now());
+        t.row.recovering=true;t.row.recoveries+=1;t.row.detail=detail.into();t.inflight.clear();
+        if let Some(a)=t.assembler.as_mut(){a.close()}
+        t.subscriber.as_ref().ok_or("视频窗口已关闭")?.try_send(Event::Reset(generation)).map_err(|_|"视频恢复队列已满")?;
+        let mut c=t.offer.clone();c.kind="video_keyframe".into();c.generation=generation;
+        s.peers.get(&t.session).ok_or("视频控制已关闭")?.output.try_send(Message::Text(encode(&c).into())).map_err(|_|"视频恢复请求失败".to_owned())
+    }
+    pub fn recover(&self,id:&str,generation:u32)->Result<(),String> {
+        let mut s=self.state.lock().unwrap();let t=s.stream.as_ref().filter(|t|t.row.id==id&&t.row.active()).ok_or("视频已停止")?;
+        if generation<t.row.generation{return Ok(())}
+        if generation!=t.row.generation{return Err("视频恢复代际无效".into())}
+        let result=Self::request_recovery(&mut s,"正在恢复手机画面");
+        if let Err(detail)=&result{Self::end(&mut s,detail)}result
     }
     pub fn stop(&self, id: &str, detail: &str) {
         let mut s = self.state.lock().unwrap();
@@ -446,16 +496,18 @@ impl Hub {
             c.get_or_insert_with(Instant::now).elapsed().as_millis() as u64
         };
         let mut s = self.state.lock().unwrap();
-        let expired = s.stream.as_mut().is_some_and(|t| {
-            t.row.active()
-                && (t.alive.elapsed() > Duration::from_secs(15)
-                    || t.inflight
-                        .values()
-                        .any(|v| v.1.elapsed() > Duration::from_secs(2))
-                    || t.assembler.as_mut().is_some_and(|a| a.expire(now)))
-        });
-        if expired {
+        let Some(t)=s.stream.as_mut().filter(|t|t.row.active()) else{return};
+        if t.alive.elapsed()>Duration::from_secs(15) || t.recovery_at.is_some_and(|at|at.elapsed()>Duration::from_secs(5)) {
             Self::end(&mut s, "视频连接或显示超时，请重新开始")
+            ;return;
+        }
+        let recovery=!t.row.recovering && (t.inflight.values().any(|v|v.1.elapsed()>Duration::from_secs(2)) || t.assembler.as_mut().is_some_and(|a|a.expire(now)));
+        if recovery {if let Err(detail)=Self::request_recovery(&mut s,"正在恢复手机画面"){Self::end(&mut s,&detail)}return}
+        if t.row.generation>0 && !t.row.recovering && t.feedback_at.elapsed()>=Duration::from_secs(1) {
+            t.feedback_at=Instant::now();let mut c=t.offer.clone();c.kind="video_feedback".into();c.generation=t.row.generation;
+            c.queue_ms=t.inflight.values().map(|v|v.1.elapsed().as_millis().min(15000) as u32).max().unwrap_or(0).max(if t.consumed_at.elapsed()<Duration::from_secs(1){t.row.queue_ms}else{0});
+            let session=t.session.clone();
+            if let Some(peer)=s.peers.get(&session){let _=peer.output.try_send(Message::Text(encode(&c).into()));}
         }
     }
 }
@@ -539,5 +591,46 @@ mod tests {
         drop(m);
         assert_eq!(h.snapshot().inflight, 0);
         assert!(!h.snapshot().active());
+    }
+    #[test]
+    fn congestion_release_burst_recovers_and_resets_generation_budget() {
+        let h=Arc::new(Hub::default());let (_g,mut control)=h.attach("control".into(),"phone".into(),"phone".into(),true);
+        let o=offer(&"a".repeat(32),&"b".repeat(32));h.route("control",&encode(&o)).unwrap();let mut rx=h.subscribe(&o.id).unwrap();
+        let selected=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();let (_m,_)=h.join("phone",&selected,"media".into()).unwrap();
+        let config=Control{kind:"video_config".into(),generation:1,width:576,height:1280,sps:"000000016742001f".into(),pps:"0000000168aa".into(),..selected.clone()};
+        h.config("media",&encode(&config)).unwrap();rx.try_recv().unwrap();
+        for n in 0..=60 {
+            let data=[0,0,0,1,if n==0 {0x65}else{0x41},0xaa];
+            let packet=media::Packet{generation:1,sequence:n,time_us:n as u64*33333+1,key:n==0,total:6,offset:0,payload:&data};
+            h.receive("media",&media::encode_packet(&selected,&packet).unwrap()).unwrap();
+            if n<60 {assert!(matches!(rx.try_recv().unwrap(),Event::Unit(_)));h.consumed(&o.id,1,n).unwrap();}
+        }
+        assert!(h.snapshot().recovering);assert!(h.snapshot().active());assert_eq!(h.snapshot().inflight,0);
+        assert!(matches!(rx.try_recv().unwrap(),Event::Reset(1)));assert_eq!(media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap().kind,"video_keyframe");
+        h.config("media",&encode(&Control{generation:2,..config})).unwrap();rx.try_recv().unwrap();
+        let data=[0,0,0,1,0x65,0xaa];let first=media::Packet{generation:2,sequence:0,time_us:1,key:true,total:6,offset:0,payload:&data};
+        h.receive("media",&media::encode_packet(&selected,&first).unwrap()).unwrap();assert!(matches!(rx.try_recv().unwrap(),Event::Unit(_)));
+        assert!(!h.snapshot().recovering);assert_eq!(h.snapshot().generation,2);
+    }
+    #[test]
+    fn recovery_retires_dependencies_and_old_consumers_without_reauthorizing() {
+        let h=Arc::new(Hub::default());let (_g,mut control)=h.attach("control".into(),"phone".into(),"phone".into(),true);
+        let o=offer(&"a".repeat(32),&"b".repeat(32));h.route("control",&encode(&o)).unwrap();let mut rx=h.subscribe(&o.id).unwrap();
+        let selected=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();let (_m,_)=h.join("phone",&selected,"media".into()).unwrap();
+        let config=Control{kind:"video_config".into(),generation:1,width:576,height:1280,sps:"000000016742001f".into(),pps:"0000000168aa".into(),..selected.clone()};
+        h.config("media",&encode(&config)).unwrap();rx.try_recv().unwrap();
+        let data=[0,0,0,1,0x65,0xaa];let packet=media::Packet{generation:1,sequence:0,time_us:1,key:true,total:6,offset:0,payload:&data};
+        let bytes=media::encode_packet(&selected,&packet).unwrap();h.receive("media",&bytes).unwrap();rx.try_recv().unwrap();
+        h.recover(&o.id,1).unwrap();h.recover(&o.id,1).unwrap();assert_eq!(h.snapshot().recoveries,1);assert!(matches!(rx.try_recv().unwrap(),Event::Reset(1)));
+        let request=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();assert_eq!(request.kind,"video_keyframe");
+        h.receive("media",&bytes).unwrap();assert_eq!(h.snapshot().inflight,0);
+        let next=Control{generation:2,width:1280,height:576,..config.clone()};h.config("media",&encode(&next)).unwrap();rx.try_recv().unwrap();
+        h.consumed(&o.id,1,0).unwrap();assert!(!h.snapshot().recovering);assert!(h.allowed("media"));
+        let delta=[0,0,0,1,0x41,0xaa];let wrong=media::Packet{generation:2,key:false,payload:&delta,..packet.clone()};
+        assert!(h.receive("media",&media::encode_packet(&selected,&wrong).unwrap()).is_err());
+        // Reconfiguring is mandatory after an invalid dependent start; replay config cannot reopen it.
+        assert!(h.config("media",&encode(&next)).is_err());
+        for g in 3..=4 {h.config("media",&encode(&Control{generation:g,..config.clone()})).unwrap();rx.try_recv().unwrap();h.recover(&o.id,g).unwrap();rx.try_recv().unwrap();control.try_recv().unwrap();}
+        h.config("media",&encode(&Control{generation:5,..config})).unwrap();rx.try_recv().unwrap();assert!(h.recover(&o.id,5).is_err());assert!(!h.snapshot().active());
     }
 }

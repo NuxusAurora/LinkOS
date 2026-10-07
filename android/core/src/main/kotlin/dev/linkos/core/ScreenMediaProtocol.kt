@@ -12,7 +12,7 @@ data class ScreenMediaControl(
     val maxAu: Int = 0, val maxChunk: Int = 0, val longEdge: Int = 0,
     val shortEdge: Int = 0, val maxFps: Int = 0, val generation: Int = 0,
     val width: Int = 0, val height: Int = 0, val rotation: Int = 0,
-    val sps: String = "", val pps: String = "", val maxBFrames: Int = 0,
+    val sps: String = "", val pps: String = "", val maxBFrames: Int = 0, val queueMs:Int=0,
 )
 data class ScreenMediaPacket(
     val id: String, val binding: String, val generation: Int, val sequence: Int,
@@ -41,7 +41,7 @@ object ScreenMediaProtocol {
             r.beginObject()
             while (r.hasNext()) {
                 val name = r.nextName()
-                require(name in base + limits + config && name !in fields)
+                require(name in base + limits + config + setOf("queue_ms") && name !in fields)
                 require(r.peek() == if (name in strings) JsonToken.STRING else JsonToken.NUMBER)
                 val value = r.nextString()
                 if (name !in strings) require(integers.matches(value) && value.toIntOrNull() != null)
@@ -55,6 +55,7 @@ object ScreenMediaProtocol {
             "video_offer", "video_accept" -> limits
             "video_config" -> config
             "video_stop", "video_keyframe" -> setOf("generation")
+            "video_feedback" -> setOf("generation","queue_ms")
             else -> error("Unknown video control")
         }
         require(fields.keys == keys && fields["v"] == "1")
@@ -62,7 +63,7 @@ object ScreenMediaProtocol {
         return ScreenMediaControl(type, fields.getValue("id"), fields.getValue("binding"),
             fields["codec"] ?: "avc-annexb", n("max_au"), n("max_chunk"), n("long_edge"),
             n("short_edge"), n("max_fps"), n("generation"), n("width"), n("height"), n("rotation"),
-            fields["sps"] ?: "", fields["pps"] ?: "", n("max_b_frames")).also { validate(it) }
+            fields["sps"] ?: "", fields["pps"] ?: "", n("max_b_frames"),n("queue_ms")).also { validate(it) }
     }
 
     fun validate(c: ScreenMediaControl) {
@@ -78,6 +79,7 @@ object ScreenMediaProtocol {
                 require(nals(hex(c.pps)) == listOf(8) && hex(c.pps).size >= 6)
             }
             "video_stop", "video_keyframe" -> require(c.generation > 0)
+            "video_feedback" -> require(c.generation>0 && c.queueMs in 0..15000)
             else -> error("Unknown video control")
         }
     }
