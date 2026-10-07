@@ -25,7 +25,7 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
     private var adaptation=ScreenVideoAdaptation()
     private var receiverAge=0;private var feedbackAt=-10000L
     private var recovery=false;private var recoveryIssued=false;private var recoveryDeadline=0L
-    private var waitingKey=true
+    private var waitingKey=true;private var keyDeadline=0L
     private val recoveries=java.util.ArrayDeque<Long>()
     fun target(id:String)=synchronized(lock) {check(current(id));target!!.copy(token="",expires=0)}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
@@ -57,7 +57,7 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
         check(current(id) && media!=null && generation<Int.MAX_VALUE)
         val c=selected!!.copy(type="video_config",generation=generation+1,width=width,height=height,sps=sps.hex(),pps=pps.hex(),rotation=rotation)
         ScreenMediaProtocol.validate(c);require(maxOf(width,height)<=selected!!.longEdge && minOf(width,height)<=selected!!.shortEdge)
-        media!!.send(encode(c));generation++;sequence=0;lastPts=-1;waitingKey=true;recovery=false;recoveryIssued=false
+        media!!.send(encode(c));generation++;sequence=0;lastPts=-1;waitingKey=true;keyDeadline=now()+5000;recovery=false;recoveryIssued=false
     }
     fun quality(id:String)=synchronized(lock){check(current(id));adaptation.quality}
     fun dimensions(id:String,width:Int,height:Int)=synchronized(lock){check(current(id));adaptation.dimensions(width,height,selected!!)}
@@ -105,7 +105,7 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
     fun current(id:String)=synchronized(lock){state.value.id==id && state.value.active && control!=null}
     fun stop(id:String=state.value.id,detail:String="投屏已停止")=synchronized(lock){end(id,"stopped",detail,true)}
     fun fail(id:String,detail:String)=synchronized(lock){end(id,"failed",detail,true)}
-    fun expire()=synchronized(lock){if((state.value.phase in setOf("starting","ready") && now()>=deadline) || (recovery && now()>=recoveryDeadline))end(state.value.id,"failed","视频连接或恢复超时，请重新开始",true)}
+    fun expire()=synchronized(lock){if((state.value.phase in setOf("starting","ready") && now()>=deadline) || (recovery && now()>=recoveryDeadline) || (waitingKey && generation>0 && now()>=keyDeadline))end(state.value.id,"failed","视频连接或恢复超时，请重新开始",true)}
     override fun disconnected(connection:SecureConnection)=synchronized(lock) {
         if(control!==connection)return@synchronized
         val id=state.value.id;end(id,"failed","电脑连接已断开，投屏已停止",false);control=null;target=null;mutable.value=ScreenState(detail="电脑连接已断开")

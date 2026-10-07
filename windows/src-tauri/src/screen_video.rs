@@ -82,6 +82,7 @@ struct Stream {
     recovery_at: Option<Instant>,
     feedback_at: Instant,
     consumed_at: Instant,
+    key_at: Option<Instant>,
 }
 #[derive(Default)]
 struct State {
@@ -227,6 +228,7 @@ impl Hub {
                     recovery_at: None,
                     feedback_at: Instant::now(),
                     consumed_at: Instant::now(),
+                    key_at: None,
                 });
                 Ok(())
             }
@@ -383,6 +385,7 @@ impl Hub {
         t.row.recovering = false;
         t.recovery_at = None;
         t.config = Some(c);
+        t.key_at = Some(Instant::now());
         t.alive = Instant::now();
         Ok(())
     }
@@ -422,6 +425,7 @@ impl Hub {
             return Ok(());
         }
         t.budget += 1;
+        t.key_at = None; // Assembler requires an IDR for the first completed AU in every generation.
         if t.inflight.len() >= 4
             || t.inflight.values().map(|v| v.0).sum::<usize>() + u.data.len() + 24 > 4_194_304
         {
@@ -497,7 +501,7 @@ impl Hub {
         };
         let mut s = self.state.lock().unwrap();
         let Some(t)=s.stream.as_mut().filter(|t|t.row.active()) else{return};
-        if t.alive.elapsed()>Duration::from_secs(15) || t.recovery_at.is_some_and(|at|at.elapsed()>Duration::from_secs(5)) {
+        if t.alive.elapsed()>Duration::from_secs(15) || t.recovery_at.is_some_and(|at|at.elapsed()>Duration::from_secs(5)) || t.key_at.is_some_and(|at|at.elapsed()>=Duration::from_secs(5)) {
             Self::end(&mut s, "视频连接或显示超时，请重新开始")
             ;return;
         }
@@ -591,6 +595,16 @@ mod tests {
         drop(m);
         assert_eq!(h.snapshot().inflight, 0);
         assert!(!h.snapshot().active());
+    }
+    #[test]
+    fn heartbeat_cannot_extend_config_without_first_idr() {
+        let h=Arc::new(Hub::default());let (_g,mut control)=h.attach("control".into(),"phone".into(),"phone".into(),true);
+        let o=offer(&"a".repeat(32),&"b".repeat(32));h.route("control",&encode(&o)).unwrap();let mut rx=h.subscribe(&o.id).unwrap();
+        let selected=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();let (_m,_)=h.join("phone",&selected,"media".into()).unwrap();
+        let config=Control{kind:"video_config".into(),generation:1,width:576,height:1280,sps:"000000016742001f".into(),pps:"0000000168aa".into(),..selected};
+        h.config("media",&encode(&config)).unwrap();rx.try_recv().unwrap();
+        h.state.lock().unwrap().stream.as_mut().unwrap().key_at=Some(Instant::now()-Duration::from_secs(5));
+        h.heartbeat("media");h.tick();assert!(!h.snapshot().active());assert_eq!(h.snapshot().inflight,0);
     }
     #[test]
     fn congestion_release_burst_recovers_and_resets_generation_budget() {

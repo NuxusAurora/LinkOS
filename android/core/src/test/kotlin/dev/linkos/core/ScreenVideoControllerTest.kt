@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ScreenVideoControllerTest {
+    @Test fun newConfigWithoutFirstKeyframeStillExpires():Unit=runBlocking {
+        var time=0L;val c=ScreenVideoController({}, {time});val control=Socket()
+        c.connected(PairingTarget("PC","server","wss://127.0.0.1:5/linkos"),control);val id=c.prepare("server");c.activate(id)
+        val selected=ScreenMediaProtocol.parse(control.text.single()).copy(type="video_accept")
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected)));val media=Socket();c.bind(id,media)
+        val sps=ScreenMediaProtocol.hex("000000016742001f");val pps=ScreenMediaProtocol.hex("0000000168aa")
+        c.configure(id,576,1280,sps,pps);assertTrue(c.unit(id,ScreenMediaProtocol.hex("0000000165aa"),1,true))
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected.copy(type="video_keyframe",generation=1))))
+        assertTrue(c.takeAction(id)!!.restart);c.configure(id,576,1280,sps,pps)
+        time=4999;c.expire();assertTrue(c.current(id));time=5000;c.expire();assertFalse(c.current(id));assertTrue(media.closed)
+    }
     private class Socket:ScreenVideoConnection {
         override val serverPublicKey=byteArrayOf();override var queuedBytes=0L
         val text=mutableListOf<String>();val bytes=mutableListOf<ByteArray>();var closed=false
