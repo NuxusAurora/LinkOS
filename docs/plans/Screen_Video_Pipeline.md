@@ -51,4 +51,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-07，第1步能力探针已实施并由 FIFO #149 通过：真实系统授权 → MediaCodec Surface AVC → 实际 Tauri WebView WebCodecs → RAF 绘制；6秒动态不同画面约29.47fps，20秒598帧，系统拒绝及停止释放通过。实现 `80319dd`；命令、配置、原始证据、解耦复查和限制见 [能力验证记录](../verification/Screen_Video_Capability_2026-10-07.md)。模拟器 `c2.android.avc.encoder` 为软件编码；电脑实际硬件加速仍未证明。
 
-该探针只存在于显式构建的测试APK和CDP注入，使用临时loopback/ADB reverse测试通道，没有修改生产CSP、媒体协议或正式投屏功能；不构成WSS/实体Wi-Fi/10分钟性能验收。步骤2–6仍未实施。下一步从第2步稳定新媒体契约开始，再按第3步接入正式持续推流。screen-v2/JPEG 候选仍未提交、未交付，性能第一阶段未通过；原首版 EXE/APK 保留，运行程序未替换，未合入 main、未推送。
+该探针只存在于显式构建的测试APK和CDP注入，使用临时loopback/ADB reverse测试通道，没有修改生产CSP、媒体协议或正式投屏功能；不构成WSS/实体Wi-Fi/10分钟性能验收。screen-v2/JPEG 候选仍未提交、未交付，性能第一阶段未通过；原首版 EXE/APK 保留，运行程序未替换，未合入 main、未推送。
+
+2026-10-07，第2步已完成：实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，独立 `protocol/screen-media-v1.json` 与Rust/Kotlin纯模块。能力选择只能收窄；LPSV连接代际/请求绑定，配置/SPS/PPS/方向代际、IDR/序号/PTS、单AU2 MiB/块60,000及500ms重组清理。FIFO #150 Rust5/core75/两APK/lint0错误及API36 ART同源向量1通过，源码未变；命令、摘要与解耦复查见 [第2步证据](../verification/Screen_Media_Contract_2026-10-07.md)。协议模块不调用采集/网络/UI，不注册生产分派；正式适配器提供已认证transport handle、系统授权和销毁，并在同一有序媒体流按配置→首IDR交付，限制decoder/显示队列。
+
+下一步从第3步接入正式身份绑定的持续媒体连接、有限发送/接收和二进制推送/WebCodecs；第4–6步处理恢复、方向、10分钟和第二阶段。步骤2纯协议通过不代表正式推流或硬件/LAN通过，首版RD-043版本保持，补记前置证据。

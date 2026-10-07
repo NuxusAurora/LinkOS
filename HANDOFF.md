@@ -1,5 +1,11 @@
 # Handoff
 
+## 视频管线第2步媒体契约（2026-10-07，通过）
+
+实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，同一投屏worktree；独立 screen-media-v1/AVC 契约、Rust纯库和Kotlin模块，不接入生产路由。当前连接代际/请求绑定，协商有限预算，SPS/PPS/方向代际、IDR/序号/PTS校验，单访问单元2 MiB/块60,000/500ms残片清理。FIFO #150 Rust5/core75/两APK/lint0错误（34 warnings）及API36 ART共享向量1通过，源码和旧JPEG候选摘要未变化。解耦复查通过，详见 [本步证据](docs/verification/Screen_Media_Contract_2026-10-07.md)。
+
+下一步为 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第3步：正式身份绑定的持续媒体连接、有限流控和二进制推送/WebCodecs显示；第4–6步再处理恢复/长时/真机。协议通过不代表正式H.264已接入；首版 [RD-043](docs/verification/Real_Device_Pending.md) 待测保持，补记前置证据。旧JPEG/v2候选因性能门槛未通过保持未提交，本步未改它们。普通PID6744/首版产物保留，未合入main、未替换、未推送。测试AVD/文件/Gradle清理并passed释放；持久证据 `.builds/screen-media-contract-20261007` 仅作协议仪器产物。
+
 ## 视频管线第1步能力验证（2026-10-07，通过）
 
 实现 `80319dd`，同一投屏worktree；FIFO #149通过并清理释放。测试APK真实系统拒绝/授权、MediaProjection→MediaCodec Surface AVC→真实Tauri WebCodecs/RAF显示、时长停止及资源释放；解析回归4、测试APK构建成功。API36 B软件编码 `c2.android.avc.encoder`，576×1280/30fps/4Mbps/0B帧/1秒GOP，6秒动态不同绘制29.47fps；20秒598编码/解码帧、574不同绘制。PC本地接收至绘制p50/p95为15.1/29.6ms，不是端到端延迟。实际截图已看，详情及解耦复查见 [能力证据](docs/verification/Screen_Video_Capability_2026-10-07.md)。

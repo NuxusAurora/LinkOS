@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 视频第2步媒体契约
+
+实现 `b00c50a`，独立 `protocol/screen-media-v1.json`、`android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt`、`windows/src-tauri/src/screen_media.rs`（由纯库lib.rs导出）。正式采集/会话/UI未接入，旧JPEG候选仍未通过；第3步在现有投屏worktree接入。边界与修改步骤见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+按FIFO取号，portable Cargo及独立CARGO_TARGET_DIR执行 `rtk proxy cargo test --manifest-path windows/src-tauri/Cargo.toml --lib`；Android目录用项目JDK/GRADLE_USER_HOME执行 `rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain`。同票B API36安装两APK，把唯一protocol JSON推入目标app `files/screen-media-v1.json`，运行 `ScreenMediaDeviceTest`；完整环境、命令和清理见 [专项记录](docs/verification/Screen_Media_Contract_2026-10-07.md)。向量改变时两端一起复验，不复制第二份永久向量。
+
+#150 Rust5/core75、两APK/lint0错误、ART向量1通过；持久输出 `D:/tool/LinkOS/.builds/screen-media-contract-20261007`。两APK含保留的未通过JPEG候选，只作协议仪器证据。硬件/LAN/10分钟及正式视频第3–6步未验证；RD-043补前置证据，不改首版待测版本。
+
 ## 视频管线能力探针（2026-10-07，第1步已通过）
 
 测试模块 `80319dd`，#149实际API36 B软件Surface AVC→真实Tauri WebCodecs/RAF通过，动态不同画面29.47fps。完整命令/产物摘要/范围见 [能力记录](docs/verification/Screen_Video_Capability_2026-10-07.md)。正式投屏仍JPEG；下节的“硬件视频未实现”继续适用于正式功能，不能使用探针代替正式认证链路。
@@ -10,7 +18,7 @@
 
 脚本要求专用B/当前worktree活动全局票，CDP9241须空闲，EXE显式lane-b，临时媒体socket只绑定127.0.0.1且以本进程令牌限制；通过CDP提交有界实际编码字节而不放宽CSP。真实系统取消后必须无媒体连接，重新授权后测实际绘制像素变化；性能只记录，无正式24fps/10分钟通过声明。结束脚本清理测试包、socket/reverse/EXE/decoder；调用方关闭自己启动的B并确认5582/5583/9241监听消失后释放票。
 
-本次持久输出 `D:/tool/LinkOS/.builds/screen-video-capability-20261007`：测试APK、`run-149/result.json` / `webview-avc-motion.png`、构建/运行/AVD日志和source/artifact摘要。原首版EXE仍在`.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`，未覆盖。电脑真正硬件解码和Huawei/LAN仍待验证；正式视频步骤2–6未实现，后续真机统一见RD-043。
+本次持久输出 `D:/tool/LinkOS/.builds/screen-video-capability-20261007`：测试APK、`run-149/result.json` / `webview-avc-motion.png`、构建/运行/AVD日志和source/artifact摘要。原首版EXE仍在`.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`，未覆盖。电脑真正硬件解码和Huawei/LAN仍待验证；第2步纯契约已通过，正式视频步骤3–6未实现，后续真机统一见RD-043。
 
 ## 投屏滑动流畅性修复（2026-10-07，验证中）
 

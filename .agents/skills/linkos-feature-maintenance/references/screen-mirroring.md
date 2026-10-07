@@ -1,5 +1,15 @@
 # 手机屏幕投屏
 
+## 视频第2步维护入口（2026-10-07）
+
+实现b00c50a，`protocol/screen-media-v1.json`、core `ScreenMediaProtocol.kt`、Rust `screen_media.rs`及纯库lib.rs。纯层拥有协商值和assembler残片；无平台/UI/生产Controller/Hub依赖，local transport和时间由适配器传入。LPSV64字节、AVC Annex B、连接binding/请求ID、严格代际/序号/PTS、首IDR；接收能力只能收窄，单AU2 MiB、块60,000、连续offset且不交错，首片500ms到期。非法输入清空残片并要求新配置+IDR；不同local transport拒绝且不改状态。协议字段不授信。
+
+后续修改先更新唯一协议及共享向量，再两端模块/回归；config/NAL这里只验证包络，不能把通过当作码流解码或SPS实际尺寸有效。第3步需在正式认证/每次系统授权后构造assembler，在同一有序媒体流按配置→首IDR交付，限制发送/完成AU/decoder队列，查询真实codec支持和实际输出尺寸；即使没有后续包也定时调用expire清理失联残片，静态画面活性由单独心跳判断。停止/断连/撤权销毁对象，`close()`只关闭可恢复代际，不能留作授权对象；不自动JPEG回退，不把测试通道改为生产认证。
+
+验证按FIFO执行Rust `cargo test --lib`、core:test及两APK/lint；B5582显式安装，唯一JSON推入app私有files，`ScreenMediaDeviceTest`消费同源5有效/39非法控制、7协商、19包、26轨迹。命令/清理见RUNBOOK及 `docs/verification/Screen_Media_Contract_2026-10-07.md`；#150 Rust5/core75/lint0/ART1通过，未测试UI/视频播放。正式步骤3–6未接入；首版RD-043待测版本保持，本步只补前置证据，JPEG旧失败不重算通过。
+
+## 首版与第1步历史
+
 用户另要求参考大厂解决卡顿。官方调研与视频链路规划见 `docs/plans/Screen_Video_Pipeline.md`：MediaProjection → MediaCodec Surface/H.264 → 有限媒体队列 → 电脑低延迟解码/推送显示。正式 H.264 链路尚未接入，硬件编解码能力未验证；不要把规划的流控/新通道套用到现有 JPEG 契约。当前 JPEG 候选动态约13fps，第一阶段未通过，仍未提交或交付；下述v2/诊断入口为未提交候选源码，首版有效证据仍只适用v1。
 
 2026-10-07视频步骤1能力探针 `80319dd` / FIFO #149通过，见 `docs/verification/Screen_Video_Capability_2026-10-07.md`。入口为androidTest的VideoProbeActivity/VideoProbeService、`android/app/src/videoProbe/AndroidManifest.xml`、`scripts/screen-video-probe.init.gradle`及`screen-video-probe.mjs`/`scripts/lib/screen-video-*.mjs`。显式init脚本仅选择测试manifest；正式APK/生产协议不变。采集资源归服务，临时包预算归Node，decoder/一个最新VideoFrame归WebView；模块不依赖生产Controller/Hub，不借用Kotlin运行时。修改时同步有界解析回归、真实系统拒绝/授权、实际AVC播放/不同画面和停止释放；脚本要求本worktree全局活动票及专用B，通过test-instance隔离。测试入口/产物在RUNBOOK，不得把CDP/loopback令牌当正式身份认证媒体通道。当前约29.47fps仅为20秒软件编码能力探针；真实硬件、WSS/LAN、方向变化及10分钟门槛未验证，步骤2–6未接入，JPEG旧失败结果不因此重算通过。
