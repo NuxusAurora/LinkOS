@@ -1,5 +1,13 @@
 # Handoff
 
+## 手机灵动岛更扁（2026-10-07）
+
+实现 `3f84c5d8c8a59efebb9654b96a6c0a7f4ec53279`，独立 `codex/island-slim` / `C:/Users/jacky/.codex/worktrees/island-slim/LinkOS`，基线main `f10f37d`。后台胶囊可见黑底/蓝边由44dp收至约24dp，按字形/字号适当增加，原11sp与44dp触区保留。activitykit/widgetkit/ios-hig-design/avoid-ai-design原则已实际应用，View→Android Drawable边界复查通过；状态、窗口几何、协议及应用内胶囊未改。
+
+第一阶段FIFO #168 passed：core61、API36几何/文字/边线14、12组字号/方向Bitmap、实际四边拖动/触区展开/收起草稿通过，lint0 errors / 18 warnings；输入前后85份源码摘要一致。已停止自己AVD/应用/Gradle并释放资格，临时缓存清理；实际软键盘显示/OEM/真实连接状态组合待第二阶段 [RD-046](docs/verification/Real_Device_Pending.md)。安装包在该worktree `artifacts/island-slim-20261007/LinkOS.apk`，命令、SHA及实际范围见 [专项记录](docs/verification/Island_Slim_2026-10-07.md)。实现后清单/记录另做文档提交，生成产物不提交。
+
+下一步：用户集中真机验收RD-046。main干净且未前进，但普通电脑程序PID9276在main目录运行，因此保留本设计分支/工作区；未合入/未推送。待该占用结束后重新核对main与候选，按独立合入FIFO快进；若main变化先同步并做第一阶段复验。
+
 ## 新版本构建交付（2026-10-07）
 
 已从干净 main `c82d5fff12d6cc574d45bbfbc0d38864c9720935` 构建 Windows 固定输出及 Android Debug APK，应用版本仍为 `0.1.0`。Windows 原生 DLL/桥接器、TypeScript/Vite、release 均成功；实际普通启动 PID15964、窗口句柄非零且响应正常。Android 首次因旧 C 盘增量缓存失败（#164），隔离本项目生成缓存后 #165 完整重建成功，lint 0 errors / 31 warnings / 3 hints，APK v2 签名校验通过。构建输入摘要前后一致，无功能源码或依赖修改。

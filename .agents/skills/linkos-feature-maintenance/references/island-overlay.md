@@ -44,7 +44,7 @@ IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化�
 ## 验证入口
 
 串行Android构建→test APK构建→显式AVD安装→instrumentation，全部在FIFO资格内。
-`android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 11项覆盖四角连续拖动、四边向内展开/旋转/IME、密度/窄视口/窗口注册。
+`android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 12项覆盖四角连续拖动、四边向内展开/旋转/IME、密度/窄视口/窗口注册及4边×3字号实际Bitmap文字边界/44dp触区；与边线组合要求 `OK (14 tests)`。
 `chat/IslandBorderDeviceTest.kt` 2项覆盖加速、连续轨迹、重复状态、结束和双方向实际Bitmap；专用外部文件夹island-border-review保存图像，检查后清理。
 实际UI另核对四边/动作/双击/草稿/隐藏恢复/IME/旋转和截图，不把几何/编译当视觉通过。OEM手势/后台和真实连接转态留到Real_Device_Pending。
 

@@ -535,7 +535,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 轻点展开后按钮为「＋ / 发送 / 收起 / 隐藏」；此时再双击胶囊打开软件聊天。正文按内容测量（最多296×260dp），空历史区隐藏；收起保存草稿/关闭IME，隐藏保留后台连接/草稿，通过通知「显示胶囊」恢复。短线带渐淡拖尾：等待3600ms一圈，连接中950ms；成功保留当前轨迹继续一圈闭合，停留150ms再1800ms淡出。
 
-FIFO内从所属worktree依次android-check → android-test-build → 显式 `adb -s emulator-5580 install -r` 两APK → `am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求OK(13 tests)。APK路径同下节，生成图在应用外部files/island-border-review，检查后清理。实际预览四边/IME/草稿/四动作/双击/隐藏恢复与旋转，不能用几何或构建代替。真机OEM/射频连接状态等按Real_Device_Pending本轮项等待集中验收。
+FIFO内从所属worktree依次android-check → android-test-build → 显式 `adb -s emulator-5580 install -r` 两APK → `am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求OK(14 tests)。APK路径同下节，生成图在应用外部files/island-border-review和island-slim-review，检查后清理。实际预览四边/IME/草稿/四动作/双击/隐藏恢复与旋转，不能用几何或构建代替。真机OEM/射频连接状态等按Real_Device_Pending本轮项等待集中验收。
 
 ### LinkOS 单实例
 
