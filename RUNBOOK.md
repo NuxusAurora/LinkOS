@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 目录分页与内部页面生命周期修复（2026-10-08）
+
+源码实现69f887c；运行入口仍为聊天页“手机外设与共享文件夹”和电脑“打开手机文件夹”。目录及根层共用完整4096字节JSON预算，根层“加载更多”消费roots offset；无需开启后台胶囊才能在内部页面保持认证连接。前台owner在LinkApplication/MainActivity/PeripheralActivity管理，无页面/无后台服务500ms后关闭；选择器/权限流程按各自owner暂留，销毁必释放。
+
+源码入口、边界、更新步骤见[外设维护指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md#2026-10-08-目录帧预算与内部页会话)；具体命令、产物摘要及#189/#190范围见[验证记录](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。先取测试票，再按所属worktree执行android-check/android-test-build与windows-check；SharedStorageDeviceTest在专用AVD临时allow所有文件app-op后运行并恢复，全部ADB显式emulator-5580。实际TLS桥使用隔离LINKOS_BRIDGE_OUTPUT、动态端口及同端口reverse，二维码不打印/提交。
+
+第一阶段core63/前端2/Rust41、目录/导航7及实际相机/TLS/生命周期1+宿主1通过，lint0错误18警告3提示；已查看手机外设空态/真实模拟器相机预览。Windows本轮只测试/构建前端及Rust测试程序，未构建或替换正式EXE，根层多页实际原生交互待真机集中验收。新APK位于C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk；正式手机和下节2026-10-07产物未自动更新。真实OEM/蓝牙/照片粘贴/权限异常按[RD-036–038](docs/verification/Real_Device_Pending.md)复测。
+
 ## 最新真机验收与权限入口（2026-10-08）
 
 本轮物理USB目标`3EV0225618004634` / HUAWEI PLA-AL10 / Android12 API31，使用下节2026-10-07交付APK/EXE；main `f10f37d`运行输入未变。#170真机28/29仪器通过、密码自动取消失败；安全桥接/双向100MiB USB转发、普通实例真实LAN消息/小文件/五位密码及专用只读下载部分通过。较大目录列表和后台关闭进入外设页断连尚未通过，详见[实机命令/复现/清理](docs/verification/Real_Device_ADB_2026-10-08.md)。实时状态只维护[唯一清单](docs/verification/Real_Device_Pending.md)，不把局部通过或构建成功当作整批验收通过。

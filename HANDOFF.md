@@ -1,5 +1,13 @@
 # Handoff
 
+## 目录预算与内部外设页修复（2026-10-08）
+
+独立codex/peripheral-session-fixes，基线main333315c，实现69f887c：目录按完整JSON的4096字节分页，根层可继续加载；主页面/外设页面分别登记前台归属，后台胶囊关闭时切页和旋转保持会话，全部退后台后清理。
+
+第一阶段#190通过；同运行源码#189 core63、前端2、Rust41（4手动宿主忽略）、两APK/lint0、官方API36 AVD目录/导航7通过；#190实际Camera2/TLS照片及内部页/旋转/SAF取消/返回/Home仪器1+宿主1通过。首次桥等待10s超时未复现，已保留阶段诊断与失败记录。解耦复查通过，范围/保留项和命令见[专项证据](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。
+
+第二阶段只更新[RD-036–038待测版本](docs/verification/Real_Device_Pending.md)，待用户集中真机复测；旧#170失败证据保留。新APK及日志保留在设计worktree artifacts/peripheral-session-fixes，未更新真实手机或固定正式EXE；Windows需重建后验证根层“加载更多”，当前正式产物仍是2026-10-07版。第一阶段资源已清理释放，本地提交，不推送。主线合入结果以本节后续合入回执为准。
+
 ## 集中真机验收（2026-10-08）
 
 main `f10f37d`、2026-10-07 APK/EXE，物理USB HUAWEI PLA-AL10 / Android12 API31。#170真机Android仪器28/29通过，密码自动取消断言失败；安全桥接与双向100MiB USB转发各Android1+Rust宿主1通过，哈希一致。普通实例真实LAN双向消息/小文件、正确五位密码绑定、专用文件只读下载/另存及旧会话能力拒绝部分通过。运行源码189文件前后一致，没有功能修改或新增第一阶段结果。
