@@ -57,3 +57,9 @@ rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emu
 UI使用ios-hig-design的原有语义字体/系统控件和导航上下文，avoid-ai-design以inside-design-system局部检查；根层复用原“加载更多”，没有新增装饰/布局。实际查看手机外设空态和真实模拟器相机预览，按钮与状态可达；页面可滚动。Windows布局未变，根层多SAF/卷的原生持续点击未预览。ActivityKit的终态/取消清理原则用于退出会话及采集的验证，未加入Apple API或改动胶囊动画。
 
 第二阶段为[RD-036–038](Real_Device_Pending.md)待用户集中真机测试：华为原失败目录、真实相机快门/照片粘贴、驱动/会议、物理蓝牙、系统权限/提供器/多电脑和显示矩阵。模拟器Camera2与本机TLS不等于实体硬件/网络/剪贴板通过。
+
+## 本地主线合入
+
+文档候选`14b4dee18a3fefdfc0f5f67cb858e907d64ce4d6`包含实现69f887c、最终第一阶段证据及RD-036–038清单；FIFO #191 active/ready后重查main干净、无运行占用且为候选祖先，在D:/tool/LinkOS执行`git merge --ff-only 14b4dee18a3fefdfc0f5f67cb858e907d64ce4d6`，main由333315c精确快进为该候选，前后工作区干净，passed释放。
+
+主线189个受测输入逐字节等于source-final.json，复用原第一阶段范围；没有新增设备测试或发布。#192仅维护本节、HANDOFF和workbook记录，静态核对后本地提交，不推送。自有任务脚本缓存已移至忽略的commands证据并清理，独立cargo-target保留作项目构建产物/复跑依赖，不混入提交；设计分支/worktree保留。

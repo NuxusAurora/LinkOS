@@ -6,7 +6,9 @@
 
 第一阶段#190通过；同运行源码#189 core63、前端2、Rust41（4手动宿主忽略）、两APK/lint0、官方API36 AVD目录/导航7通过；#190实际Camera2/TLS照片及内部页/旋转/SAF取消/返回/Home仪器1+宿主1通过。首次桥等待10s超时未复现，已保留阶段诊断与失败记录。解耦复查通过，范围/保留项和命令见[专项证据](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。
 
-第二阶段只更新[RD-036–038待测版本](docs/verification/Real_Device_Pending.md)，待用户集中真机复测；旧#170失败证据保留。新APK及日志保留在设计worktree artifacts/peripheral-session-fixes，未更新真实手机或固定正式EXE；Windows需重建后验证根层“加载更多”，当前正式产物仍是2026-10-07版。第一阶段资源已清理释放，本地提交，不推送。主线合入结果以本节后续合入回执为准。
+第二阶段只更新[RD-036–038待测版本](docs/verification/Real_Device_Pending.md)，待用户集中真机复测；旧#170失败证据保留。新APK及日志保留在设计worktree artifacts/peripheral-session-fixes，未更新真实手机或固定正式EXE；Windows需重建后验证根层“加载更多”，当前正式产物仍是2026-10-07版。第一阶段资源已清理释放，本地提交，不推送。
+
+FIFO #191已将干净无占用main从333315c精确快进至候选14b4dee（实现69f887c、待测/指导文档14b4dee），189个受测输入文件逐字节核对一致。#192仅保存本次合入和workbook清理，无新增测试结论。专属任务脚本缓存已清理，命令副本/产物/日志留设计worktree，构建依赖目标保留供复跑；分支与worktree保留，不推送。
 
 ## 集中真机验收（2026-10-08）
 
