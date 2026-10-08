@@ -1,10 +1,18 @@
 # Handoff
 
+## 新版本构建交付（2026-10-07）
+
+已从干净 main `c82d5fff12d6cc574d45bbfbc0d38864c9720935` 构建 Windows 固定输出及 Android Debug APK，应用版本仍为 `0.1.0`。Windows 原生 DLL/桥接器、TypeScript/Vite、release 均成功；实际普通启动 PID15964、窗口句柄非零且响应正常。Android 首次因旧 C 盘增量缓存失败（#164），隔离本项目生成缓存后 #165 完整重建成功，lint 0 errors / 31 warnings / 3 hints，APK v2 签名校验通过。构建输入摘要前后一致，无功能源码或依赖修改。
+
+电脑程序为 `.builds/phone-peripherals/cargo-target/release/linkos.exe`；手机安装包为 `artifacts/new-version-20261007/LinkOS.apk`。本地回执、日志和最终普通启动记录保存于该 artifacts 目录，详细摘要及命令见 [本次构建记录](docs/verification/New_Version_2026-10-07.md)。本次缓存和自己的 Java 守护进程已清理，生成产物不提交；纯文档维护票 #166 更新交接和运行说明并本地提交，不推送。
+
+本轮只构建及核对启动/产物，未执行自动回归、模拟器、真机或视觉测试。原真机待测状态保留；后续用户集中验收继续按 [唯一清单](docs/verification/Real_Device_Pending.md) 取号执行，使用本次产物并记录实际版本。Wi-Fi 过滤实现 `1786c1f` 已在 main 中，本次 EXE 已包含；手机 LAN 连接仍按 RD-040 验收。
+
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
 独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。
 
-当前普通客户端PID9552从main下固定输出运行，保留设计分支；未合入main、未替换EXE、未改手机endpoint、未推送。后续main可用时按合入FIFO核对最新main并复验必要变化，部署新版后核对192监听；旧手机地址需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过。
+历史交付时普通客户端PID9552从main下固定输出运行，保留设计分支；当时未替换EXE或修改手机endpoint。2026-10-07已核对 main `c82d5ff` 包含实现 `1786c1f`，并完成上述新版构建；旧手机地址仍需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过，RD-040状态不变。
 
 ## 电脑固定输出替换（2026-10-01）
 

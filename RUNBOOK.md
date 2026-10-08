@@ -1,10 +1,18 @@
 # LinkOS 运行与验证
 
+## 最新构建产物（2026-10-07）
+
+源码基线 main `c82d5ff`，应用版本 `0.1.0`。日常 Windows EXE 位于 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`，同目录的 `linkos-media-bridge.exe` 和 `LinkOSCameraSource.dll` 一并更新。Android Debug APK 为 `D:/tool/LinkOS/artifacts/new-version-20261007/LinkOS.apk`，标准构建输出仍为 `android/app/build/outputs/apk/debug/app-debug.apk`。摘要、构建/签名/lint结果及限制见 [本次构建记录](docs/verification/New_Version_2026-10-07.md)。
+
+继续从项目根目录按 FIFO 取得共享输出资格，执行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build` 及 `android-build`；Windows 日常交付清除 `CARGO_TARGET_DIR`，默认覆盖固定目录并启动，隔离测试则使用独立 target 和 `-BuildOnly`。`android-build` 编译核心测试类、APK并做lint，不执行核心测试。安装手机另按测试队列和显式设备目标执行。
+
+本次 Android 首次 DEX 构建报迁移前 C 盘根路径。确认自己的构建/守护进程停止后，持新构建票将 `android/.gradle/8.13`、`android/app/build`、`android/core/build` 的生成缓存隔离，再执行原 `android-build` 即成功。恢复仅涉及这些生成目录，不修改源码，不删除共享下载缓存或旧项目目录；隔离缓存验证后已清理。若再次出现同类错误，先检查日志中的根路径并重新取号，不能持失败票直接修复。构建成功不更新既有真机验收状态。
+
 ## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
 
 Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。
 
-验证在设计worktree按FIFO执行`cargo test --manifest-path windows/src-tauri/Cargo.toml`（便携CARGO_HOME/RUSTUP_HOME指向D:/tool/LinkOS/.tools，CARGO_TARGET_DIR独立）。#119 Rust40通过4忽略、前端构建与同源本机枚举成功，见docs/verification/Wifi_Physical_Address_2026-10-01.md。手机原地址不会自动更改，部署后按实际Wi-Fi endpoint更新手机详情并重试；RD-040待集中验收。当前修复仅设计分支提交，普通EXE尚未替换。
+验证在设计worktree按FIFO执行`cargo test --manifest-path windows/src-tauri/Cargo.toml`（便携CARGO_HOME/RUSTUP_HOME指向D:/tool/LinkOS/.tools，CARGO_TARGET_DIR独立）。#119 Rust40通过4忽略、前端构建与同源本机枚举成功，见docs/verification/Wifi_Physical_Address_2026-10-01.md。2026-10-07核对 main `c82d5ff` 已包含实现 `1786c1f`，本次固定 EXE 已重建。手机原地址不会自动更改，使用新版后按实际Wi-Fi endpoint更新手机详情并重试；RD-040待集中验收。
 
 ## 电脑构建覆盖旧版本（2026-10-01）
 
