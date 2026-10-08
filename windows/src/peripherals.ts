@@ -59,7 +59,7 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void)
   host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>b.onclick=async()=>{try{if(b.dataset.op==="roots"){crumbs=[];await browse("roots");}else{await request(b.dataset.op!);el(".phone-live").textContent="请求已发送，请在手机确认或拍照";}}catch(e){notify(String(e));}});
   el(".phone-back").onclick=()=>{crumbs.pop();const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
   el(".phone-folder-refresh").onclick=()=>{const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
-  el(".phone-more").onclick=()=>{const parent=crumbs.at(-1);if(parent && next!==null)browse("list",parent.id,next);};
+  el(".phone-more").onclick=()=>{const parent=crumbs.at(-1);if(next!==null)browse(parent?"list":"roots",parent?.id,next);};
   select.onchange=()=>{crumbs=[];entries=[];browseRequest="";busy=false;el(".phone-browser").hidden=true;controls();renderResults();};audio.onchange=controls;el(".phone-refresh").onclick=refresh;
   controls();void refresh();void update();let timer:ReturnType<typeof setTimeout>;const loop=async()=>{await update();timer=setTimeout(loop,700);};timer=setTimeout(loop,700);window.addEventListener("beforeunload",()=>clearTimeout(timer),{once:true});
 }

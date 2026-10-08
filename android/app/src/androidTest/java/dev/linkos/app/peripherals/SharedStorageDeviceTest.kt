@@ -13,6 +13,28 @@ import java.io.File
 class SharedStorageDeviceTest {
     private val context=InstrumentationRegistry.getInstrumentation().targetContext
     private fun rejected(block:()->Unit){try{block();fail("Access should be rejected")}catch(_:FolderFailure){}}
+    @Test fun largeDirectoryPagesStayUnderTextLimitWithoutMissingFiles(){
+        assertTrue(Environment.isExternalStorageManager())
+        val folders=SharedStorageFolders(context){true};val peer="d".repeat(64)
+        val directory=File(Environment.getExternalStorageDirectory(),"LinkOSPagingTest").apply {mkdirs()}
+        val files=(0 until 65).map {File(directory,"%03d-中文名称很长的文件.txt".format(it)).apply {writeText("fixture $it")}}
+        try {
+            val root=folders.roots(peer).first {it.name=="手机共享存储"}
+            var rootOffset=0;var entry:FolderEntry?=null
+            do {val(page,next)=folders.list(peer,root.id,rootOffset);entry=page.find {it.name==directory.name}?:entry;if(next==null)break;rootOffset=next}while(true)
+            assertNotNull(entry)
+            val names=mutableListOf<String>();var offset=0;var pages=0
+            do {
+                val(page,next)=folders.list(peer,entry!!.id,offset)
+                assertTrue(page.isNotEmpty());assertTrue(page.size<50)
+                assertTrue(dev.linkos.core.PeripheralProtocol.listingJson("b".repeat(32),page,next).toByteArray(Charsets.UTF_8).size<=4096)
+                names+=page.map {it.name};pages++
+                if(next==null)break
+                assertTrue(next>offset);offset=next
+            }while(true)
+            assertTrue(pages>1);assertEquals(files.map {it.name}.sorted(),names)
+        }finally {files.forEach {it.delete()};directory.delete();folders.clear()}
+    }
     @Test fun sharedStorageIsReadOnlyPeerBoundAndRevocable() {
         assertTrue("Requires test-only MANAGE_EXTERNAL_STORAGE app-op",Environment.isExternalStorageManager())
         var enabled=true

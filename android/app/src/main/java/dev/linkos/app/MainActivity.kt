@@ -141,11 +141,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
-        pairing.runtime.foregroundStarted(true)
+        pairing.runtime.foregroundStarted(this,true)
         permissionSetup.once()
         if(!permissionSetup.busy)restoreBackground()
     }
-    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground) pairing.runtime.foregroundStarted(false); super.onStop() }
+    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
+    override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }

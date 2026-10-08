@@ -90,6 +90,9 @@ class PeripheralActivity:ComponentActivity() {
         }
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
+    override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
+    override fun onStop(){if(permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false);super.onStop()}
+    override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}
     override fun onResume(){super.onResume();revision++}
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return

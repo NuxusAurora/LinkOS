@@ -324,7 +324,7 @@ impl Hub {
         Ok(id)
     }
     pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
-        if text.len() > 65536 {
+        if text.len() > protocol::MAX_TEXT_BYTES {
             return Err("手机工具消息过长".into());
         }
         let control: Control = serde_json::from_str(text).map_err(|_| "手机工具消息格式错误")?;

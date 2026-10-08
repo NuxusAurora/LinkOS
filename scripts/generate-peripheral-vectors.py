@@ -20,15 +20,20 @@ packets = []
 for kind, payload in ((1, bytes.fromhex("ffd8ffd9")), (2, bytes.fromhex("0000ff7f0080"))):
     data = b"LPAV" + bytes((1, kind, 0, 0)) + bytes.fromhex(identifier) + struct.pack(">IQ", 3, 123456) + payload
     packets.append(dict(kind=kind, id=identifier, sequence=3, timeUs=123456, payload=payload.hex(), hex=data.hex()))
+listings = []
+for count, name, accepted in ((1, '中文"文件夹', True), (30, '中文目录', False), (1, 'x' * 1024, True)):
+    entries = [dict(id="1" * 32, name=name, directory=True, size=0, mime="vnd.android.document/directory", modified=0) for _ in range(count)]
+    value = json.dumps(dict(v=1, type="peripheral_listing", id=identifier, entries=entries, next=20000), ensure_ascii=False, separators=(",", ":"))
+    listings.append(dict(value=value, accepted=accepted))
 contract = {
     "name": "LinkOS phone peripherals", "version": 1,
     "authorization": "Authenticated pinned TLS only. Phone explicitly confirms capture and grants read-only SAF folders per trusted computer.",
     "negotiation": {"type": "peripheral_hello", "features": ["camera", "microphone", "photo", "folders"]},
     "request": {"type": "peripheral_request", "ops": ["camera", "microphone", "photo", "roots", "list", "fetch", "stop"], "id": "16 random bytes as lower hex", "entry": "opaque session-scoped entry or stopped request ID; never a path", "offset": "integer 0..20000", "maxBytes": 4096},
-    "responses": {"peripheral_state": ["waiting", "starting", "ready", "streaming", "transferring", "completed", "failed", "stopped"], "peripheral_listing": "up to 50 opaque entries and optional next offset", "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"},
+    "responses": {"peripheral_state": ["waiting", "starting", "ready", "streaming", "transferring", "completed", "failed", "stopped"], "peripheral_listing": "up to 50 opaque entries and optional provider next offset; complete UTF-8 JSON including envelope and escaping <=4096 bytes; roots and list both honor offset/next without dropping entries; root display labels <=256 UTF-16 units", "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"},
     "media": {"headerBytes": 36, "magic": "LPAV", "version": 1, "kind": {"1": "JPEG, max 1280 per dimension", "2": "PCM signed LE16 mono 48000 Hz"}, "reserved": "two zero bytes", "requestId": "16 bytes", "sequence": "BE uint32, max 2^31-1, strictly increases", "timeUs": "BE uint64, monotonic sender time, max 2^63-1", "payloadMaxBytes": 64000, "audioMaxBytes": 8192, "audioLength": "nonempty and even", "transports": "Wi-Fi only; USB ADB forwarding is verification, not a physical USB transport"},
     "lifecycle": "stop/disconnect/revoke/timeout closes capture and native bridges; no permission inherited from discovery or reconnection; stale camera input becomes black after 2s",
     "files": "reuse transfer-v1 hashes and atomic no-overwrite commit; exact ID correlates receipt; modification stays on PC",
-    "vectors": dict(validRequests=valid, invalidRequests=invalid, packets=packets),
+    "vectors": dict(validRequests=valid, invalidRequests=invalid, packets=packets, listings=listings),
 }
 (root / "protocol/peripheral-v1.json").write_text(json.dumps(contract, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

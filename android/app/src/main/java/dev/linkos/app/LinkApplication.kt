@@ -50,9 +50,16 @@ class LinkRuntime(val app:Application) {
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
     }
-    private var foreground = false
-    fun foregroundStarted(value:Boolean){foreground=value;controller.setAutomaticActive(foreground || running.value)}
-    fun backgroundStarted(value:Boolean){running.value=value;controller.setAutomaticActive(foreground || value)}
+    private val foregroundOwners=mutableSetOf<Any>()
+    private val foreground get()=foregroundOwners.isNotEmpty()
+    private var foregroundStop:Job?=null
+    fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);updateAutomaticActivity()}
+    fun backgroundStarted(value:Boolean){running.value=value;updateAutomaticActivity()}
+    private fun updateAutomaticActivity(){
+        foregroundStop?.cancel();foregroundStop=null
+        if(foreground || running.value)controller.setAutomaticActive(true)
+        else foregroundStop=scope.launch {delay(500);if(!foreground && !running.value)controller.setAutomaticActive(false)}
+    }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
         controller.setPolicy(TransportPolicy(wifi,bluetooth))

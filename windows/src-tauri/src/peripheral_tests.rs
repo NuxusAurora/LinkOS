@@ -30,6 +30,19 @@ fn shared_media_vectors_and_rejections() {
         assert!(protocol::packet(&bytes[..35]).is_err());
     }
 }
+#[test]
+fn shared_listing_vectors_obey_text_transport_budget() {
+    let j: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/peripheral-v1.json")).unwrap();
+    for vector in j["vectors"]["listings"].as_array().unwrap() {
+        let dir = temp();
+        let h = Hub::new(dir.clone(), Files::new(dir.clone(), dir.join("received")));
+        let (_guard, _output) = h.attach("s".into(), "d".into(), "Wi-Fi");
+        hello(&h, "s");
+        let id = h.request("d", "roots", "", 0, None).unwrap();
+        let text = vector["value"].as_str().unwrap().replace("00112233445566778899aabbccddeeff", &id);
+        assert_eq!(h.route("s", &text).is_ok(), vector["accepted"].as_bool().unwrap());
+    }
+}
 #[tokio::test]
 async fn negotiation_requests_and_responses_are_session_scoped() {
     let dir = temp();
