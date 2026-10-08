@@ -14,6 +14,7 @@ public class ScreenVideoMotionActivity extends Activity {
     private View scene;
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        applyMode();
         scene=new View(this) {
             final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
             final long initialTick=SystemClock.elapsedRealtime()/16;
@@ -33,6 +34,16 @@ public class ScreenVideoMotionActivity extends Activity {
         };
         scene.setContentDescription("LinkOS real motion test");setContentView(scene);
     }
+    private void applyMode(){
+        boolean secure=getIntent().getBooleanExtra("secure",false);
+        if(secure)getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        try(java.io.FileWriter report=new java.io.FileWriter(new java.io.File(getFilesDir(),"screen-scene.json"))){
+            report.write("{\"secure\":"+secure+",\"still\":"+getIntent().getBooleanExtra("still",false)+",\"secureFlag\":"+((getWindow().getAttributes().flags&android.view.WindowManager.LayoutParams.FLAG_SECURE)!=0)+"}");
+        }catch(java.io.IOException e){throw new IllegalStateException(e);}
+        if(scene!=null)scene.invalidate();
+    }
+    @Override protected void onNewIntent(android.content.Intent intent){super.onNewIntent(intent);setIntent(intent);applyMode();}
     @Override protected void onResume(){super.onResume();running=true;scene.invalidate();}
     @Override protected void onPause(){running=false;super.onPause();}
 }

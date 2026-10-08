@@ -8,6 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.linkos.app.LinkApplication
 import dev.linkos.core.PairingProtocol
+import dev.linkos.core.ScreenVideoConnection
+import dev.linkos.core.ScreenMediaProtocol
 import org.json.JSONObject
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -21,6 +23,8 @@ class ScreenVideoBridgeDeviceTest {
     private val i=InstrumentationRegistry.getInstrumentation()
     private val context=i.targetContext
     private val runtime get()=(context.applicationContext as LinkApplication).runtime
+    private val acceptance get()=InstrumentationRegistry.getArguments().getString("acceptance")=="true"
+    @Volatile private var suppressed=0
     private fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList()else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
     private fun find(vararg labels:String)=tree(i.uiAutomation.rootInActiveWindow).firstOrNull {node->labels.any {label->node.text?.toString()?.equals(label,true)==true || node.contentDescription?.toString()?.equals(label,true)==true}}
     private fun click(vararg labels:String) {
@@ -36,15 +40,38 @@ class ScreenVideoBridgeDeviceTest {
     private fun phase(name:String) {
         val report=java.io.File(context.filesDir,"screen-video-report.json")
         val signal=java.io.File(context.filesDir,"screen-video-continue")
-        val deadline=System.currentTimeMillis()+90000
+        val duration=if(name=="motion") (InstrumentationRegistry.getArguments().getString("seconds")?.toLongOrNull()?:20)+120 else 180
+        val deadline=System.currentTimeMillis()+duration*1000
         while(System.currentTimeMillis()<deadline){
-            val data=JSONObject().put("phase",name);val id=runtime.screenVideo.state.value.id
+            val data=JSONObject().put("phase",name).put("suppressed",suppressed);val id=runtime.screenVideo.state.value.id
             if(runtime.screenVideo.current(id)){val q=runtime.screenVideo.quality(id);data.put("bitrate",q.bitrate).put("fps",q.fps)}
             report.writeText(data.toString())
             if(signal.exists() && signal.readText().trim()==name){signal.delete();return};Thread.sleep(200)
         }
         error("Host did not continue phase $name")
     }
+    // Test-APK injection at our own adapter boundary. The original signed WSS remains alive
+    // (including real Ping/Pong); production classes/authorization are never replaced.
+    private fun silenceUnits():Pair<()->Unit,()->Unit> {
+        val c=runtime.screenVideo
+        val lockField=c.javaClass.getDeclaredField("lock").apply{isAccessible=true}
+        val mediaField=c.javaClass.getDeclaredField("media").apply{isAccessible=true}
+        val lock=lockField.get(c)
+        val original=synchronized(lock){mediaField.get(c) as ScreenVideoConnection}
+        val resume=java.util.concurrent.atomic.AtomicBoolean(false)
+        val quiet=object:ScreenVideoConnection by original {
+            override fun sendBinary(bytes:ByteArray){suppressed++}
+            override fun send(text:String) {
+                // Resume only at the ordered new config, before its first IDR. Resuming
+                // old dependent units would deliberately violate the sequence contract.
+                if(resume.get() && ScreenMediaProtocol.parse(text).type=="video_config")synchronized(lock){if(mediaField.get(c)===this)mediaField.set(c,original)}
+                original.send(text)
+            }
+        }
+        synchronized(lock){mediaField.set(c,quiet)}
+        return Pair({resume.set(true)}, {synchronized(lock){if(mediaField.get(c)===quiet)mediaField.set(c,original)}})
+    }
+    private fun screenActivity()=context.startActivity(Intent(context,ScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     private suspend fun start() {
         click("开始投屏")
         // API36 AOSP defaults to app sharing. Select the full-screen system option.
@@ -78,8 +105,17 @@ class ScreenVideoBridgeDeviceTest {
                 assertTrue(i.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_90));Thread.sleep(1500);phase("landscape")
                 assertTrue(i.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0));Thread.sleep(1500);phase("portrait_restored")
                 phase("recovery");phase("congestion")
-                i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).putExtra("still",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                if(acceptance){phase("quality_down");phase("quality_up")}
+                i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).putExtra("still",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 Thread.sleep(1000);phase("static")
+                if(acceptance) {
+                    val quiet=silenceUnits()
+                    try{Thread.sleep(1000);phase("zero_au");quiet.first();phase("zero_resumed")}finally{quiet.second()}
+                    i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).putExtra("secure",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    Thread.sleep(1000);phase("protected")
+                    i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    Thread.sleep(1000);phase("unprotected")
+                }
             }
             context.startActivity(Intent(context,ScreenActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             // With chat background off, ending capture may close control while this Activity resumes.
@@ -88,6 +124,25 @@ class ScreenVideoBridgeDeviceTest {
             assertTrue(i.uiAutomation.setRotation(UiAutomation.ROTATION_FREEZE_0));Thread.sleep(1000)
             start();phase("restarted")
             click("停止投屏");withTimeout(10000){runtime.screenVideo.state.first {!it.active}};stopped();phase("phone_stopped")
+            if(acceptance) {
+                start();phase("window_close")
+                withTimeout(15000){runtime.screenVideo.state.first {!it.active}};stopped();screenActivity();phase("window_closed")
+                start();phase("notification_stream")
+                val notifications=context.getSystemService(android.app.NotificationManager::class.java).activeNotifications
+                java.io.File(context.filesDir,"screen-video-notification.json").writeText(org.json.JSONArray(notifications.map{n->JSONObject().put("id",n.id).put("actions",org.json.JSONArray(n.notification.actions?.map{it.title.toString()}?:emptyList<String>()))}).toString())
+                val notification=notifications.single{it.id==7401}.notification
+                notification.actions.single{it.title.toString()=="停止投屏"}.actionIntent.send()
+                withTimeout(10000){runtime.screenVideo.state.first {!it.active}};stopped();phase("notification_stopped")
+                start();phase("lock_stream")
+                i.uiAutomation.executeShellCommand("input keyevent 223").close()
+                val keyguard=context.getSystemService(android.app.KeyguardManager::class.java)
+                withTimeout(5000){while(!keyguard.isKeyguardLocked)delay(100)}
+                java.io.File(context.filesDir,"screen-video-lock.json").writeText(JSONObject().put("keyguardLocked",keyguard.isKeyguardLocked).toString())
+                withTimeout(15000){runtime.screenVideo.state.first {!it.active}};stopped();phase("locked_stopped")
+                i.uiAutomation.executeShellCommand("input keyevent 224").close()
+                i.uiAutomation.executeShellCommand("wm dismiss-keyguard").close()
+                Thread.sleep(1000);screenActivity();phase("unlocked")
+            }
             start();phase("disconnect_stream")
             withContext(Dispatchers.Main){runtime.controller.disconnect()}
             withTimeout(10000){runtime.screenVideo.state.first {it.peer==null}};stopped()

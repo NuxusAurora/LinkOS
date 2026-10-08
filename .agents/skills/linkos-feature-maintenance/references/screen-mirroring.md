@@ -1,6 +1,22 @@
 # 手机屏幕投屏
 
-## 视频第4步当前维护入口（2026-10-07）
+## 视频第5步当前维护入口（2026-10-08）
+
+#186第一阶段通过：603秒不同26.65fps、全部窗口≥25.30、资源增量/本地延迟门槛和完整异常矩阵；固定实现版本见唯一RD-043。证据 `docs/verification/Screen_Video_Acceptance_2026-10-08.md`，源码/产物摘要/命令/失败历史集中在该记录，运行入口见RUNBOOK顶部。下一步第6步独立结构复查与Huawei同5GHz集中真机；以下步骤1–4状态为历史。
+
+本轮生产只改纯 `windows/src-tauri/src/screen_video.rs`。Stream拥有 `pressure_since`；tick播放态消费龄≥180ms持续≥2秒、上次恢复≥5秒时复用request_recovery退休依赖/新配置/首IDR，配置清零压力和旧queue_ms。持续响应的慢消费不能仅靠2秒无消费超时处理，否则TCP积压可能阻塞实际Ping/Pong。恢复3次/10秒、等配置/首IDR5秒及15秒活性保持，不增加独立无界reader队列或放宽期限。Hub的capacity被session媒体reader调用，必须同时核对subscriber剩余槽（Config也占四槽）、4AU和4MiB；恢复排空仍只接受合法退休包。状态/队列/生命周期仍属Hub，平台/窗口不反向进入纯层。
+
+保留 `sustained_slow_consumption_retires_backlog_before_media_ping_is_starved` 与 `metadata_slots_also_backpressure_the_bounded_subscriber_queue` 回归及第4步全部预算/旧代际/超时回归。变更阈值或Channel容量时追踪capacity调用方、config/reset/end及旧consume，重跑同源npm/Rust/core/宿主门槛测试与实际矩阵；按FIFO从干净HEAD加当前相关修改构建，不能打包旧JPEG候选。第5步范围限定解耦复查通过不替代第6步最终独立复查。
+
+测试入口：androidTest的ScreenVideoBridgeDeviceTest/ScreenVideoMotionActivity，`scripts/screen-video-device-test.mjs`，新增lib/screen-video-acceptance.mjs、screen-video-resources.ps1、screen-video-close-window.py与scripts/tests/screen-video-acceptance.test.mjs。acceptance≥600秒、每约30秒记录本地单调时钟/不同画面/队列/PC全子进程资源及Android PSS；资源排除首分钟后比较前后三分之一中位数，预算见模块与专项记录。不得把PC本地receive→draw当端到端，或把smoke/序号/重复帧当10分钟有效FPS。
+
+静态/保护夹具须CLEAR_TOP+SINGLE_TOP触发onNewIntent，并核对实际still/secure/window flag报告；NEW_TASK移到前台不保证传入新intent。零AU仅在测试APK用自己Controller lock保护media delegate，保留原认证WSS/PingPong；恢复在新有序config之前切回，finally仅在仍是自己的delegate时清理，避免旧序号缺口或覆盖新会话。真实video_consumed延迟仍保留payload/headers并核对数量。WM_CLOSE只匹配精确标题及本次EXE路径；通知发送实际PendingIntent；锁屏须实证KeyguardLocked，熄屏不等于锁定。
+
+专用B无安全PIN且空测试信任；宿主保存/恢复POST_NOTIFICATIONS及disabled-keyguard状态，不改变生产权限行为。仪器motion期限seconds+120、其他180秒，所有阶段都要宿主完成信号。结束等待仪器、关闭自己的EXE/reverse/QR/报告/信号并恢复设置，调用方关闭AVD、确认进程/端口消失再释放票；失败残留只成功备份后清理自己的专用B绑定，不能操作物理手机/他人信任。临时缓存清理，持久产物/证据保存。无输入/音频/录像/自动投屏。
+
+UI审查沿用ios-hig-design、widgetkit/activitykit及相关参考、avoid-ai-design detect，实际看正式横屏/停止/保护截图及控件几何；画面优先、比例contain、停止可达和终态清屏保持。部分CDP截图缺工具栏，不冒充完整视觉或OEM动效验收；Huawei硬件/电脑实际硬件/LAN/温度和辅助功能留RD-043。
+
+## 视频第4步维护入口（2026-10-07，历史）
 
 最终实现379db01（含798707a），#163本步通过；证据 `docs/verification/Screen_Video_Recovery_2026-10-07.md`，下一步视频计划第5步至少10分钟/完整矩阵，再第6步最终结构/真机。以下第3步“过载/方向结束”和JPEG说明为历史，不能套用到当前AVC恢复。
 

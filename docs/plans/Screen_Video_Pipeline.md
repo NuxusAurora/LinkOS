@@ -59,6 +59,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-07，第4步完成：主体 `798707a`，最终首IDR截止修正 **`379db01a1f7a14bb01ffe5de55919d336b186fc0`**。每秒反馈/有限质量阶梯和滞回，新配置+首IDR恢复，同次系统授权的方向/尺寸代际与同一VirtualDisplay resize/setSurface；恢复3次/10秒，等新配置及首IDR各5秒期限。#163前端11/Rust54+5/core76/两APK/release/lint0，B真实仪器1、20秒不同26.37fps、方向/decoder/650ms真实IPC延迟降4Mbps到2Mbps、积压突发gen5恢复、静态16秒和停止/重授权/断连通过；#162中间候选也通过。源/产物摘要、失败修正、分层复查和限制见[第4步记录](../verification/Screen_Video_Recovery_2026-10-07.md)。恢复不增加系统授权或输入/录像，超限结束后由用户再次确认。
 
-**下一步为第5步**：至少10分钟、资源/延迟稳定、低档尺寸/FPS及回升、零AU心跳与完整异常矩阵；第6步最终独立结构和用户集中真机。当前20秒/注入不能代替长时、实体网络或厂商硬件/OEM结果；RD-043更新本次候选，Huawei硬件/PC实际硬件解码/实体Wi-Fi未证明。仍在设计分支，未替换普通客户端、合入main或推送。
+2026-10-08，第5步完成：**#186 passed**并清理释放，正式动态603.1276秒、16,071不同画面、**26.65fps**，每窗≥25.30；资源增量预算及本地p95前后23.5/25.3ms通过。全部质量档/实际尺寸FPS/回升、零AU20秒原WSS心跳、实际FLAG_SECURE、方向/decoder/拥塞、两端/OS窗口/通知停止、真实Keyguard锁屏、重新授权/控制断连通过。同源#179宿主2/前端11/Rust56+5/core76与构建，最终仪器APK/lint0错误20 warnings。修复持续慢消费Pong积压和IPC配置事件漏计槽；完整数字/来源/边界复查/视觉与失败历史见[第5步记录](../verification/Screen_Video_Acceptance_2026-10-08.md)，固定实现SHA见RD-043。
+
+**下一步为第6步独立结构复查**，之后用户集中Huawei同5GHz真机。当前AVD及消费注入不证明实体端到端/弱网、硬件加速、温度或OEM结果；RD-043保持待用户集中真机测试。仍在设计分支，未替换普通客户端、合入main或推送。
 
 本轮实际分层入口更新：新增core ScreenVideoController持有认证目标/状态；app ScreenVideoCaptureService拥有平台资源，VideoConnection认证适配；Rust screen_video.rs纯Hub、screen_video_window.rs组合、session.rs认证；screen-video-player.mjs/viewer拥有decoder/画面。上文解耦约定中ScreenController/ScreenCaptureService、screen.rs/window/viewer为最初路径，当前新AVC按这些独立模块维护，旧路径保留JPEG兼容，避免混改未通过候选。

@@ -1,6 +1,27 @@
 # LinkOS 运行与验证
 
-## 视频第4步拥塞、恢复与方向（2026-10-07，本步通过）
+## 视频第5步长时与异常（2026-10-08，当前）
+
+本步第一阶段#186通过：603.1276秒动态不同26.65fps，每窗≥25.30，资源增量及本地p95门槛通过，完整异常仪器1通过。生产同源#179宿主2/前端11/Rust56+5/core76、TS/Vite/release/两APK；最终仪器APK/lint0错误20 warnings。详细版本/数值/摘要、失败与适用范围集中见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。本轮产物根 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，开发候选两端同步更新；投屏本身无需外设驱动/桥，完整外设包仍按既有产物要求。
+
+生产入口沿用下方正式AVC路径，新增约束在 `windows/src-tauri/src/screen_video.rs`：持续播放消费龄≥180ms连续2秒且上次恢复≥5秒，按原关键帧退休恢复；配置重置压力。subscriber四槽也包含配置事件，capacity同时检查槽/AU/字节。原恢复3次/10秒、配置及首IDR各5秒、500ms残片/15秒活性不变。维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+测试源码为androidTest `ScreenVideoBridgeDeviceTest.kt` / `ScreenVideoMotionActivity.java`；宿主 `scripts/screen-video-device-test.mjs`；统计、精确EXE及子进程资源、正常OS关窗口入口依次为 `scripts/lib/screen-video-acceptance.mjs`、`screen-video-resources.ps1`、`screen-video-close-window.py`，统计回归 `scripts/tests/screen-video-acceptance.test.mjs`。所有构建/测试按全局FIFO，干净HEAD副本加本轮修改，排除旧JPEG候选；构建命令与环境见上述记录，沿用 `scripts/screen-video-stream.init.gradle` 测试manifest。B5582 boot并安装本轮两APK后，从申请票对应设计worktree运行：
+
+```powershell
+rtk proxy node --test scripts/tests/screen-video-acceptance.test.mjs
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 600 --min-fps 24 --recovery true --acceptance true
+```
+
+`acceptance`要求≥600秒和recovery；每约30秒记录PC单调时间的接收/解码/绘制/不同画面、本地p95、队列，以及EXE+WebView资源和Android PSS；门槛、热身排除与增量预算见统计模块/专项记录。仪器motion期限seconds+120，其他阶段180秒。诊断用 `--smoke true --seconds 20`，只标记matrix smoke。
+
+矩阵包含原有授权/方向/decoder/650ms消费拥塞/双端停止/断连，加240ms持续消费完整质量阶梯/回升、真实still报告、20秒仅抑制AU但保留原认证WSS心跳、新配置后恢复、FLAG_SECURE实际flag/黑像素、精确本轮EXE窗口WM_CLOSE、真实通知PendingIntent、真实Keyguard锁屏及新系统确认。专用B应无其他信任、无安全PIN；测试临时授予通知并启用滑动锁屏，宿主保存并恢复原状态。仅测试APK反射自身media边界；不新增生产授权绕过。熄屏且锁屏disabled=true不能算锁屏通过。
+
+宿主结束清理自身仪器/EXE/reverse/QR/报告/信号并恢复设置；调用方关闭本票AVD，核对进程和5582/5583/9241监听消失才释放。失败绑定只在确认属于自己且成功备份后清理。全部ADB明确B，不重启ADB或操作真实手机。
+
+下一步第6步独立结构与[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz集中真机；硬件、实体端到端/LAN、OEM/温度待验。保持设计分支，不替换普通客户端、合入main或推送。下方步骤1–4命令/结果为历史；本节为当前门槛。
+
+## 视频第4步拥塞、恢复与方向（2026-10-07，历史）
 
 当前候选 `379db01`（含798707a）。源码入口沿用下一节正式AVC，新增core `ScreenVideoAdaptation.kt`；controller拥有反馈/质量/代际/首IDR期限，service拥有同次授权的VirtualDisplay/codec Surface，Rust `screen_video.rs`管理有界恢复，窗口注册 `video_recover`，player退休旧decoder/帧，viewer清屏显示恢复。唯一 `protocol/screen-media-v1.json` 新增认证control上的 `video_feedback`，AVC两端同步更新，旧JPEG路径保留；维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
 
@@ -16,7 +37,7 @@ rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> -
 
 最终#163：前端11/Rust54+5/core76、两APK/release、lint0错误20 warnings；B仪器1、20秒不同26.37fps、方向/decoder/4Mbps降2Mbps/突发gen5恢复/静态/停止通过。纯回归验证首IDR不来即使心跳也5秒截止。完整环境、命令、源/产物摘要和限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)；产物 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007/{LinkOS.apk,LinkOS-test.apk,linkos.exe}`。投屏本身无需桥/DLL，外设整包仍按既有三件产物要求核对。
 
-下一步第5步至少10分钟与完整异常矩阵：先扩展宿主/仪器阶段期限和长期取样，当前仪器每阶段90秒，不能直接将上述seconds改为600；未改代码时从本设计HEAD导出干净副本，宿主仍从设计worktree运行以匹配票。第6步最终结构/用户真机；实际低档尺寸/FPS与回升、零AU心跳、硬件/LAN/OEM等待验。唯一RD-043已更新最终候选，待用户集中真机测试；未替换普通程序、合入main或推送。以下第3步“方向/过载明确停止”为历史描述。
+第4步当时为短时验收；第5步已扩展阶段期限、长期取样和完整矩阵，当前命令/状态见顶部。唯一RD-043仍待用户集中真机测试；以下第3步“方向/过载明确停止”为历史描述。
 
 ## 视频第3步正式媒体推送（2026-10-07，本步通过）
 

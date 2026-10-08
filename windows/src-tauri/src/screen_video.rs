@@ -83,6 +83,7 @@ struct Stream {
     feedback_at: Instant,
     consumed_at: Instant,
     key_at: Option<Instant>,
+    pressure_since: Option<Instant>,
 }
 #[derive(Default)]
 struct State {
@@ -229,6 +230,7 @@ impl Hub {
                     feedback_at: Instant::now(),
                     consumed_at: Instant::now(),
                     key_at: None,
+                    pressure_since: None,
                 });
                 Ok(())
             }
@@ -335,7 +337,7 @@ impl Hub {
         self.state.lock().unwrap().stream.as_ref().is_some_and(|t| {
             t.row.active()
                 && t.transport.as_deref() == Some(transport)
-                && (t.row.recovering || (t.inflight.len() < 4
+                && (t.row.recovering || (t.subscriber.as_ref().is_some_and(|tx|tx.capacity()>0) && t.inflight.len() < 4
                 && t.inflight.values().map(|v| v.0).sum::<usize>() + media::MAX_AU + 24 <= 4_194_304))
         })
     }
@@ -384,6 +386,8 @@ impl Hub {
         t.budget_at = Instant::now();
         t.row.recovering = false;
         t.recovery_at = None;
+        t.pressure_since = None;
+        t.row.queue_ms = 0;
         t.config = Some(c);
         t.key_at = Some(Instant::now());
         t.alive = Instant::now();
@@ -505,11 +509,21 @@ impl Hub {
             Self::end(&mut s, "视频连接或显示超时，请重新开始")
             ;return;
         }
-        let recovery=!t.row.recovering && (t.inflight.values().any(|v|v.1.elapsed()>Duration::from_secs(2)) || t.assembler.as_mut().is_some_and(|a|a.expire(now)));
+        let queue_ms=t.inflight.values().map(|v|v.1.elapsed().as_millis().min(15000) as u32).max().unwrap_or(0)
+            .max(if t.consumed_at.elapsed()<Duration::from_secs(1){t.row.queue_ms}else{0});
+        // A responding but persistently slow consumer also builds TCP backlog. Retire
+        // dependent frames early enough to read real Ping/Pong, without adding a reader
+        // queue or extending liveness deadlines. The existing recovery budget still applies.
+        if !t.row.recovering && t.key_at.is_none() && queue_ms>=180 {
+            t.pressure_since.get_or_insert_with(Instant::now);
+        }else{t.pressure_since=None;}
+        let pressure=t.pressure_since.is_some_and(|at|at.elapsed()>=Duration::from_secs(2))
+            && t.recovery_times.back().is_none_or(|at|at.elapsed()>=Duration::from_secs(5));
+        let recovery=!t.row.recovering && (pressure || t.inflight.values().any(|v|v.1.elapsed()>Duration::from_secs(2)) || t.assembler.as_mut().is_some_and(|a|a.expire(now)));
         if recovery {if let Err(detail)=Self::request_recovery(&mut s,"正在恢复手机画面"){Self::end(&mut s,&detail)}return}
         if t.row.generation>0 && !t.row.recovering && t.feedback_at.elapsed()>=Duration::from_secs(1) {
             t.feedback_at=Instant::now();let mut c=t.offer.clone();c.kind="video_feedback".into();c.generation=t.row.generation;
-            c.queue_ms=t.inflight.values().map(|v|v.1.elapsed().as_millis().min(15000) as u32).max().unwrap_or(0).max(if t.consumed_at.elapsed()<Duration::from_secs(1){t.row.queue_ms}else{0});
+            c.queue_ms=queue_ms;
             let session=t.session.clone();
             if let Some(peer)=s.peers.get(&session){let _=peer.output.try_send(Message::Text(encode(&c).into()));}
         }
@@ -595,6 +609,45 @@ mod tests {
         drop(m);
         assert_eq!(h.snapshot().inflight, 0);
         assert!(!h.snapshot().active());
+    }
+    #[test]
+    fn metadata_slots_also_backpressure_the_bounded_subscriber_queue() {
+        let h=Arc::new(Hub::default());let (_g,mut control)=h.attach("control".into(),"phone".into(),"phone".into(),true);
+        let o=offer(&"a".repeat(32),&"b".repeat(32));h.route("control",&encode(&o)).unwrap();let mut rx=h.subscribe(&o.id).unwrap();
+        let selected=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();let (_m,_)=h.join("phone",&selected,"media".into()).unwrap();
+        h.config("media",&encode(&Control{kind:"video_config".into(),generation:1,width:576,height:1280,sps:"000000016742001f".into(),pps:"0000000168aa".into(),..selected.clone()})).unwrap();
+        // Keep the actual configuration event in the four-slot pipe, then add three AUs.
+        for n in 0..3 {
+            assert!(h.capacity("media"));let data=[0,0,0,1,if n==0{0x65}else{0x41},0xaa];
+            let p=media::Packet{generation:1,sequence:n,time_us:n as u64+1,key:n==0,total:6,offset:0,payload:&data};h.receive("media",&media::encode_packet(&selected,&p).unwrap()).unwrap();
+        }
+        assert_eq!(h.snapshot().inflight,3);assert!(!h.capacity("media"),"configuration occupies the fourth pipe slot");
+        assert!(matches!(rx.try_recv().unwrap(),Event::Config(_)));assert!(h.capacity("media"));
+        let data=[0,0,0,1,0x41,0xaa];let p=media::Packet{generation:1,sequence:3,time_us:4,key:false,total:6,offset:0,payload:&data};h.receive("media",&media::encode_packet(&selected,&p).unwrap()).unwrap();
+        assert!(h.snapshot().active());assert_eq!(h.snapshot().inflight,4);assert!(!h.capacity("media"));
+    }
+    #[test]
+    fn sustained_slow_consumption_retires_backlog_before_media_ping_is_starved() {
+        let h=Arc::new(Hub::default());let (_g,mut control)=h.attach("control".into(),"phone".into(),"phone".into(),true);
+        let o=offer(&"a".repeat(32),&"b".repeat(32));h.route("control",&encode(&o)).unwrap();let mut rx=h.subscribe(&o.id).unwrap();
+        let selected=media::parse(control.try_recv().unwrap().to_text().unwrap()).unwrap();let (_m,_)=h.join("phone",&selected,"media".into()).unwrap();
+        let config=Control{kind:"video_config".into(),generation:1,width:576,height:1280,sps:"000000016742001f".into(),pps:"0000000168aa".into(),..selected.clone()};
+        h.config("media",&encode(&config)).unwrap();rx.try_recv().unwrap();
+        // The consumer keeps responding, so the existing 2s 'no consumption' timeout
+        // never fires. Actual local consumption age is nevertheless persistently bad.
+        for n in 0..25 {
+            let data=[0,0,0,1,if n==0 {0x65}else{0x41},0xaa];
+            let packet=media::Packet{generation:1,sequence:n,time_us:n as u64+1,key:n==0,total:6,offset:0,payload:&data};
+            h.receive("media",&media::encode_packet(&selected,&packet).unwrap()).unwrap();rx.try_recv().unwrap();
+            h.state.lock().unwrap().stream.as_mut().unwrap().inflight.get_mut(&(1,n)).unwrap().1=Instant::now()-Duration::from_millis(240);
+            h.consumed(&o.id,1,n).unwrap();h.tick();
+            if h.snapshot().recovering {break}
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(h.snapshot().recovering,"sustained pressure must retire dependencies before Pong is trapped in backlog");
+        assert!(h.allowed("media"));assert_eq!(h.snapshot().inflight,0);assert!(h.capacity("media"));
+        assert!(matches!(rx.try_recv().unwrap(),Event::Reset(1)));
+        assert!(std::iter::from_fn(||control.try_recv().ok()).any(|m|media::parse(m.to_text().unwrap()).unwrap().kind=="video_keyframe"));
     }
     #[test]
     fn heartbeat_cannot_extend_config_without_first_idr() {
