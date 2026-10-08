@@ -46,9 +46,9 @@ rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emu
 
 #189 git跟踪android/windows/protocol/scripts共189文件SHA映射摘要`bfa7ea0787ae3f15797c367cb1f55935f41806bbf2a405764b291e2c66e48c7d`。最终映射`c8c35a8e95bbd07eb1ed3630dcc0258476a79d91a09ba49b4295f809e7b51d95`，唯一差异为PeripheralBridgeDeviceTest诊断；方法为逐文件SHA→按路径排序紧凑JSON→SHA256。原始before/final映射及summary.json在本地artifacts。
 
-应用APK SHA256 `99a9464c16409e9ce95f124845c955e810e40bc855c76911bcd6826098fdb3bb`；最终仪器APK `ea90953cd51f7d1d30454e373cba4f1b849805c163e5c0f90fe39d96f232ecc5`。保留LinkOS.apk、LinkOS-androidTest.apk及脱敏照片/截图/日志；Windows只构建前端和Rust测试程序，未构建/替换正式EXE，真手机未安装。原2026-10-07正式程序及手机绑定未动。
+应用APK SHA256 `99a9464c16409e9ce95f124845c955e810e40bc855c76911bcd6826098fdb3bb`；最终仪器APK `ea90953cd51f7d1d30454e373cba4f1b849805c163e5c0f90fe39d96f232ecc5`。保留LinkOS.apk、LinkOS-androidTest.apk及截图/日志/照片接收回执，临时接收JPEG已清理；Windows只构建前端和Rust测试程序，未构建/替换正式EXE，真手机未安装。原2026-10-07正式程序及手机绑定未动。
 
-每张测试票释放前结束自有Gradle/Java、Rust宿主及专用AVD，app force-stop，reverse为空，模拟器MANAGE_EXTERNAL_STORAGE恢复原default，二维码/临时宿主身份/设备QR/JPEG清理。照片保存在本轮忽略的证据目录，不提交密钥/二维码/生成输出。#190清理后立即提交实现。
+每张测试票释放前结束自有Gradle/Java、Rust宿主及专用AVD，app force-stop，reverse为空，模拟器MANAGE_EXTERNAL_STORAGE恢复原default，二维码/临时宿主身份/设备QR/JPEG清理。只保留本轮忽略的截图/日志/接收回执，不提交密钥/二维码/生成输出。#190清理后立即提交实现。
 
 ## 结构与预览复查
 
@@ -62,4 +62,6 @@ UI使用ios-hig-design的原有语义字体/系统控件和导航上下文，avo
 
 文档候选`14b4dee18a3fefdfc0f5f67cb858e907d64ce4d6`包含实现69f887c、最终第一阶段证据及RD-036–038清单；FIFO #191 active/ready后重查main干净、无运行占用且为候选祖先，在D:/tool/LinkOS执行`git merge --ff-only 14b4dee18a3fefdfc0f5f67cb858e907d64ce4d6`，main由333315c精确快进为该候选，前后工作区干净，passed释放。
 
-主线189个受测输入逐字节等于source-final.json，复用原第一阶段范围；没有新增设备测试或发布。#192仅维护本节、HANDOFF和workbook记录，静态核对后本地提交，不推送。自有任务脚本缓存已移至忽略的commands证据并清理，独立cargo-target保留作项目构建产物/复跑依赖，不混入提交；设计分支/worktree保留。
+主线189个受测输入中185个原始字节摘要等于source-final.json，4个仅CRLF/LF差异：android/gradlew.bat、protocol/bluetooth-session-v1.json、protocol/peripheral-v1.json、windows/src-tauri/src/session_protocol.rs。设计worktree的189个文件仍与原始受测摘要一致；仅将CRLF归一为LF后，main与设计worktree全部一致。`git diff 69f887c HEAD -- android windows protocol scripts`为空；逐文件证据保存在忽略的artifacts/peripheral-session-fixes/main-input-comparison.json，保留原始受测摘要。没有为摘要一致而修改源码行尾，复用原第一阶段范围；没有新增设备测试或发布。
+
+#192仅维护本节、HANDOFF和workbook记录，静态核对后本地提交，不推送。自有任务脚本缓存已移至忽略的commands证据并清理，独立cargo-target保留作项目构建产物/复跑依赖，不混入提交；设计分支/worktree保留。
