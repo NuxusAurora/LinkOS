@@ -1,7 +1,11 @@
 package dev.linkos.app.dynamicisland
 
 import android.graphics.Insets
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Rect
+import android.content.res.Configuration
 import android.view.WindowManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -12,6 +16,7 @@ import dev.linkos.app.dynamicisland.geometry.ScreenGeometryProvider
 import dev.linkos.app.dynamicisland.overlay.IslandWindowManager
 import dev.linkos.app.dynamicisland.ui.IslandContentView
 import dev.linkos.app.dynamicisland.ui.LongEdgeIslandView
+import dev.linkos.app.chat.ConnectionIslandDrawable
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -177,6 +182,51 @@ class IslandGeometryDeviceTest {
             assertFalse(island.isAttachedToWindow)
             assertFalse(content.isAttachedToWindow)
             assertEquals(0, failures)
+        }
+    }
+
+    @Test fun slimSurfaceFitsTextAndPreservesGestureAreaOnEveryEdgeAndFontScale() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.runOnMainSync {
+            for (scale in listOf(1f, 1.5f, 2f)) {
+                val context = instrumentation.targetContext.createConfigurationContext(
+                    Configuration(instrumentation.targetContext.resources.configuration).apply { fontScale = scale })
+                val density = context.resources.displayMetrics.density
+                val tapBreadth = kotlin.math.round(44 * density).toInt()
+                for (edge in IslandEdge.entries) {
+                    val surface = ConnectionIslandDrawable(density)
+                    val view = LongEdgeIslandView(context).apply {
+                        setCompactBackground(surface); label = "L  等待连接"; this.edge = edge
+                    }
+                    val length = view.preferredLength(edge)
+                    val width = if (edge.vertical) tapBreadth else length
+                    val height = if (edge.vertical) length else tapBreadth
+                    view.layout(0, 0, width, height)
+                    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                    try {
+                        view.draw(Canvas(bitmap))
+                        val visibleBreadth = if (edge.vertical) surface.bounds.width() else surface.bounds.height()
+                        assertEquals(tapBreadth, if (edge.vertical) view.width else view.height)
+                        assertTrue(visibleBreadth < tapBreadth)
+                        if (scale == 1f) assertEquals(24 * density, visibleBreadth.toFloat(), 2f)
+                        var textPixels = 0
+                        for (y in 0 until height) for (x in 0 until width) {
+                            val pixel = bitmap.getPixel(x, y)
+                            if (Color.alpha(pixel) > 0 && Color.red(pixel) > 220 && Color.green(pixel) > 220 && Color.blue(pixel) > 220) {
+                                textPixels++
+                                assertTrue(surface.bounds.contains(x, y))
+                                if (edge.vertical) assertTrue(x > surface.bounds.left + density && x < surface.bounds.right - density)
+                                else assertTrue(y > surface.bounds.top + density && y < surface.bounds.bottom - density)
+                            }
+                        }
+                        assertTrue("No readable text for $edge at scale $scale", textPixels > 0)
+                        val directory = java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "island-slim-review").apply { mkdirs() }
+                        java.io.File(directory, "${edge.name}-$scale.png").outputStream().use {
+                            assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
+                        }
+                    } finally { surface.dispose(); bitmap.recycle() }
+                }
+            }
         }
     }
 

@@ -6,6 +6,8 @@
 
 ## 解耦与尺寸
 
+2026-10-07用户追加要求更扁、够放中间文字：可见黑底/蓝边短轴默认约24dp，随实际字号/字形自适应；窗口仍44dp以保留原点击/拖动范围，字仍居中。LongEdgeIslandView拥有DrawableWrapper与视觉边界；Service只提供原Drawable，geometry/窗口/手势及业务生命周期不变。
+
 - ChatService 只组合真实 Runtime 快照、聊天/草稿、通知和手势命令。胶囊展示不改变信任或连接策略。
 - LongEdgeLayoutResolver 保持纯几何，保存四边枚举与比例，WindowManager 独占双窗、拖动游标、测量、显示/IME 监听。厚44dp、长度随文本在64–128dp内适配，正文宽最多296dp、高按内容且最多260dp；空历史区隐藏，消息最多96dp，动作44dp。不新增全屏透明窗。
 - IslandBorderMotion 为可直接验收的呈现时钟；Drawable 仅沿 PathMeasure 画轮廓和可取消动画，Service 销毁/隐藏清理，不进入 core/网络。

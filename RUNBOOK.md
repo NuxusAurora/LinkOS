@@ -531,7 +531,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 ### 手机灵动岛四边布局
 
-最新方向见 `docs/plans/Island_Perimeter.md`；维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，结果 `docs/verification/Island_Perimeter_2026-09-28.md`。默认左边中点，左右文字逐字竖排、上下横排；厚44dp、长度随文本在64–128dp内适配，字体11sp。按住拖遍四边，向上到边顶切换顶部。旋转/IME重新计算，隐藏恢复保留本Service位置，重启回默认位置。
+最新方向见 `docs/plans/Island_Perimeter.md`；维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，结果 `docs/verification/Island_Perimeter_2026-09-28.md`。默认左边中点，左右文字逐字竖排、上下横排；窗口/触区厚44dp、长度随文本在64–128dp内适配，字体11sp。2026-10-07可见黑底/蓝边改为约24dp，按字号/字形增加余量，入口 `LongEdgeIslandView.setCompactBackground`，实际范围见 `docs/verification/Island_Slim_2026-10-07.md`。按住拖遍四边，向上到边顶切换顶部。旋转/IME重新计算，隐藏恢复保留本Service位置，重启回默认位置。
 
 轻点展开后按钮为「＋ / 发送 / 收起 / 隐藏」；此时再双击胶囊打开软件聊天。正文按内容测量（最多296×260dp），空历史区隐藏；收起保存草稿/关闭IME，隐藏保留后台连接/草稿，通过通知「显示胶囊」恢复。短线带渐淡拖尾：等待3600ms一圈，连接中950ms；成功保留当前轨迹继续一圈闭合，停留150ms再1800ms淡出。
 

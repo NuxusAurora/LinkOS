@@ -3,7 +3,10 @@ package dev.linkos.app.dynamicisland.ui
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.DrawableWrapper
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.View
@@ -15,15 +18,42 @@ class LongEdgeIslandView(context: Context) : View(context) {
         color = Color.WHITE
         typeface = Typeface.DEFAULT
     }
+    private var compactBackground: CompactBackground? = null
     var label = ""
         set(value) {
             if (field == value) return
-            field = value; stateDescription = value.removePrefix("L  "); invalidate()
+            field = value; stateDescription = value.removePrefix("L  ")
+            compactBackground?.refreshBounds(); invalidate()
             onLabelSizeChanged?.invoke()
         }
     var onLabelSizeChanged: (() -> Unit)? = null
     var edge = IslandEdge.LEFT
-        set(value) { if (field != value) { field = value; invalidate() } }
+        set(value) { if (field != value) { field = value; compactBackground?.refreshBounds(); invalidate() } }
+
+    /** Keep the 44dp gesture window while fitting the visible surface to the text. */
+    fun setCompactBackground(drawable: Drawable) {
+        compactBackground = CompactBackground(drawable)
+        background = compactBackground
+    }
+
+    private inner class CompactBackground(drawable: Drawable) : DrawableWrapper(drawable) {
+        fun refreshBounds() = onBoundsChange(bounds)
+
+        override fun onBoundsChange(bounds: Rect) {
+            val density = resources.displayMetrics.density
+            val breadth = if (edge.vertical) bounds.width() else bounds.height()
+            paint.textSize = minOf(11 * resources.displayMetrics.scaledDensity, breadth * .42f)
+            val metrics = paint.fontMetrics
+            val widestGlyph = if (edge.vertical) label.removePrefix("L  ").codePoints().toArray()
+                .maxOfOrNull { paint.measureText(String(Character.toChars(it))) } ?: 0f else 0f
+            val thickness = kotlin.math.ceil(maxOf(24 * density,
+                maxOf(metrics.descent - metrics.ascent, widestGlyph) + 8 * density).toDouble())
+                .toInt().coerceAtMost(breadth)
+            val inset = ((breadth - thickness) / 2).coerceAtLeast(0)
+            if (edge.vertical) drawable?.setBounds(bounds.left + inset, bounds.top, bounds.right - inset, bounds.bottom)
+            else drawable?.setBounds(bounds.left, bounds.top + inset, bounds.right, bounds.bottom - inset)
+        }
+    }
 
     init {
         isClickable = true
