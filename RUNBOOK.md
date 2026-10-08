@@ -1,5 +1,27 @@
 # LinkOS 运行与验证
 
+## 最新真机验收与权限入口（2026-10-08）
+
+本轮物理USB目标`3EV0225618004634` / HUAWEI PLA-AL10 / Android12 API31，使用下节2026-10-07交付APK/EXE；main `f10f37d`运行输入未变。#170真机28/29仪器通过、密码自动取消失败；安全桥接/双向100MiB USB转发、普通实例真实LAN消息/小文件/五位密码及专用只读下载部分通过。较大目录列表和后台关闭进入外设页断连尚未通过，详见[实机命令/复现/清理](docs/verification/Real_Device_ADB_2026-10-08.md)。实时状态只维护[唯一清单](docs/verification/Real_Device_Pending.md)，不把局部通过或构建成功当作整批验收通过。
+
+桥接脚本当前必须显式`-Serial`，`-SkipBuild`仍启动Rust测试宿主；取得FIFO资格后执行：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 3EV0225618004634 -SkipBuild
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 3EV0225618004634 -SkipBuild
+```
+
+这些使用动态ADB reverse；无reverse的实体LAN需普通客户端与真实手机另测，测试实例的loopback不能冒充LAN。当前电脑`wss://10.234.160.127:53317/linkos`，手机同身份详情已更新并实际可连；换网络后重新核对当前地址，不固化本轮IP。
+
+找不到“所有文件访问”时，从LinkOS“开启所需权限”或在持票时打开应用专属系统页：
+
+```powershell
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s 3EV0225618004634 shell am start -W -a android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION -d package:dev.linkos.app
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s 3EV0225618004634 shell cmd appops get dev.linkos.app MANAGE_EXTERNAL_STORAGE
+```
+
+本机华为页面实际开关已开、appops allow、应用Environment API确认；特殊权限由用户在系统页确认，不能仅用dumpsys manifest granted字段判定。权限已开但根列表仍失败时，保留错误和条目数量/响应预算证据，不重复请求同一权限。该电脑的共享开关原关闭，本轮临时开启后已恢复；权限开启不覆盖用户已关闭的每电脑共享偏好。当前后台关闭会使内部外设页断连，临时开启后台只能作为验收继续条件，不能算已修复。
+
 ## 最新构建产物（2026-10-07）
 
 源码基线 main `c82d5ff`，应用版本 `0.1.0`。日常 Windows EXE 位于 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`，同目录的 `linkos-media-bridge.exe` 和 `LinkOSCameraSource.dll` 一并更新。Android Debug APK 为 `D:/tool/LinkOS/artifacts/new-version-20261007/LinkOS.apk`，标准构建输出仍为 `android/app/build/outputs/apk/debug/app-debug.apk`。摘要、构建/签名/lint结果及限制见 [本次构建记录](docs/verification/New_Version_2026-10-07.md)。
@@ -333,7 +355,7 @@ rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-558
 
 新 AVD 首次进入 App 需按实际场景授予附近设备、通知和“显示在其他应用上层”权限。UI 冒烟核对启动无崩溃、权限失败可恢复、后台胶囊显示/展开/收起/拖动，并保存实际截图；上述 6 项仪器结果需出现 `OK (6 tests)`，同时检查 `INSTRUMENTATION_FAILED`、失败数与崩溃日志，不能只看 ADB 进程退出码。最新主线的 `dev.linkos.app.dynamicisland.IslandGeometryDeviceTest` 另含 8 项长边/IME/窗口回归，在已授权悬浮权限的 AVD 可追加到 class 列表，组合运行要求 `OK (14 tests)`；几何与注册回归不代替实际界面预览。
 
-模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。现有 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 没有目标参数，在模拟器和手机并存时不要直接运行；改用显式 `adb -s` 的同等步骤，或后续在独立任务中增加目标支持。
+模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。当前 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 必须显式传 `-Serial`；模拟器和手机并存时只操作指定目标，等价 ADB 步骤同样显式 `-s`。默认 HostPort=0，由脚本读取实际动态端口并创建、清理自己的 reverse。
 
 | 场景 | 默认测试环境 / 通过标准 | 剩余要求 |
 | --- | --- | --- |
@@ -416,10 +438,10 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
 # 已连接并授权 USB 调试的手机：
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 3EV0225618004634
 ```
 
-Windows check 包含 7 项 Rust 测试（其中真实 TLS 集成测试覆盖多个认证/撤销场景）和 2 项既有前端测试；另有 1 个手动设备主机测试默认忽略。Android core 共 16 项测试。设备脚本构建、安装测试 APK，通过 USB reverse 的 53317 验证真实 Android Keystore、Room 和固定身份 WSS，最终必须有 `OK (1 test)`；该测试不会读取或删除正式可信记录。输出位于忽略的 `artifacts/sprint2-device/`，临时 QR 与 reverse 在结束时清理。APK 可保留供重跑；正式 APK 不包含测试主机或 QR 注入入口。
+Windows check 包含 7 项 Rust 测试（其中真实 TLS 集成测试覆盖多个认证/撤销场景）和 2 项既有前端测试；另有 1 个手动设备主机测试默认忽略。Android core 共 16 项测试。设备脚本构建、安装测试 APK，通过 USB reverse 的动态端口验证真实 Android Keystore、Room 和固定身份 WSS，最终必须有 `OK (1 test)`；该测试不会读取或删除正式可信记录。输出位于忽略的 `artifacts/sprint2-device/<serial>/`，临时 QR 与 reverse 在结束时清理。APK 可保留供重跑；正式 APK 不包含测试主机或 QR 注入入口。上方 Serial 为本机物理设备示例，换设备时先核对并替换。
 
 `scripts/dev.ps1 android-test-build` 仅构建 `app-debug.apk` 和 `app-debug-androidTest.apk`；`device-host` 是设备脚本调用的独立测试主机。`scripts/generate-pairing-vectors.mjs` 会改写共享契约与公开向量，普通验证不要执行。Room schema 是版本化源契约，需提交；测试日志、设备截图、QR、DPAPI 和产物不提交。
 
@@ -477,7 +499,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
 # 手机连上并已授权 USB 调试，桌面连接服务停止、53317 空闲后：
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 3EV0225618004634
 ```
 
 本轮自动测试：Windows 前端 2/2、Rust 11 passed / 2 ignored；Android core 20/20，APK/lint 通过（0 errors / 17 warnings / 1 hint）；测试 APK 构建通过。两个 ignored 为需设备参与的测试主机。Windows 实际发布版已查看空态与页签；浏览器状态夹具核对等待、进度展开/收起、完成、错误与接收焦点。更多结果见 Sprint 3 验证文件。
