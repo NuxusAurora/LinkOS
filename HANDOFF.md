@@ -1,12 +1,20 @@
 # Handoff
 
+## 视频第6步独立结构复查（2026-10-11）
+
+已完成主代理跨链复查，结论**未通过**：发现P2，`screen-video-player.mjs:72` 的旧recover Promise迟到失败会销毁已配置并接收首IDR的新代decoder。#201现有player回归6/6通过，纯fixture确认第2代被旧第1代失败清屏/停止，票以failed释放；职责/身份/有限预算的逐项证据和后续最小修复/两类回归见[复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。
+
+本轮只保存复查/交接文档，不修源码。第5步实现6268522及#179/#186证据、两端产物摘要已核对保留；[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、硬件编解码、实体端到端/LAN及OEM/温度仍待用户集中验收。下一步修复该代际归属、按FIFO验证并更新候选后重查；当前不能标记第6步通过。
+
+旧JPEG11修改/3未跟踪共14份摘要保持，仍因原第一阶段失败而未提交/交付。文档静态检查和本地提交按本轮范围完成；无本轮临时缓存或测试进程，未替换普通客户端、合入main或推送。下面第5步为历史功能通过状态。
+
 ## 视频管线第5步长时与异常（2026-10-08，本步通过）
 
 本轮实现 **`626852225c1dadf12d6ec0ff9816772c619d5f66`**，版本登记见[RD-043](docs/verification/Real_Device_Pending.md)。纯Hub补持续慢消费压力恢复及IPC配置事件占槽背压；新增长时资源/延迟门槛和完整仪器矩阵，认证、系统授权与协议不变。
 
 **#186 passed**并清理释放：正式动态603.1276秒、16,071不同画面、平均**26.65fps**，每窗25.30–27.54；PC本地p95前/后23.5/25.3ms，资源增量及有界队列通过。全部质量档/回升、方向、decoder/拥塞、零AU20秒、保护黑屏、两端/OS窗口/通知停止、真实锁屏、重授权/断连通过。同源#179宿主2/前端11/Rust56+5/core76及构建/release；最终仪器APK/lint0错误20 warnings。细节/来源/范围限定解耦通过/视觉结果见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。
 
-下一步[视频计划](docs/plans/Screen_Video_Pipeline.md)**第6步独立结构复查**，再由用户集中验收[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz真机；实体端到端延迟、硬件加速、弱网/OEM/温度仍未验证。当前两端产物及持久证据在 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，保持设计分支，未替换普通客户端、合入main或推送。
+第5步当时下一步为[视频计划](docs/plans/Screen_Video_Pipeline.md)第6步独立结构复查，当前复查结论见上方2026-10-11记录。[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、实体端到端延迟、硬件加速、弱网/OEM/温度仍未验证。两端产物及持久证据在 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，保持设计分支。
 
 原JPEG候选/main.rs旧补丁14份摘要保持，未混入构建或提交；自己的EXE/仪器/reverse/AVD及端口已清理，AVD原通知/锁屏设置已恢复。临时构建副本/脚本/失败profile缓存已清理，APK/EXE、日志、XML、截图及摘要保留。以下步骤1–4为历史。
 

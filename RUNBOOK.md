@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 视频第6步结构门槛（2026-10-11，当前）
+
+第6步跨链复查已执行但**未通过**，P2旧恢复失败回调缺少generation/epoch归属，会清掉新代decoder/画面。#201纯前端既有6项通过，deferred恢复Promise复现确认缺陷并以failed释放；复现fixture、26份入口摘要、身份/有限队列/取消逐项结果和后续修复验证要求集中在[结构复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。本轮只有文档提交，无新实现/构建或设备验收；现有6268522候选及第5步功能证据继续有效，结构门槛须修复后另取FIFO复验。
+
+当前AVC入口/命令沿用下方第5步；修改player恢复时需在reset后的请求处捕获本次代际/epoch，新配置或退休后忽略旧失败，同时保持当前恢复失败会结束。补两种时序回归并保留consume/decoder/dispose回归，必要设备复验按既有隔离AVD/FIFO执行，通过后提交实现再更新[RD-043](docs/verification/Real_Device_Pending.md)。Huawei同5GHz、真实硬件和端到端/LAN仍待用户集中真机验收。本轮未预览视觉/动效，不替换普通客户端、合入main或推送。
+
 ## 视频第5步长时与异常（2026-10-08，当前）
 
 本步第一阶段#186通过：603.1276秒动态不同26.65fps，每窗≥25.30，资源增量及本地p95门槛通过，完整异常仪器1通过。生产同源#179宿主2/前端11/Rust56+5/core76、TS/Vite/release/两APK；最终仪器APK/lint0错误20 warnings。详细版本/数值/摘要、失败与适用范围集中见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。本轮产物根 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，开发候选两端同步更新；投屏本身无需外设驱动/桥，完整外设包仍按既有产物要求。
@@ -19,7 +25,7 @@ rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> -
 
 宿主结束清理自身仪器/EXE/reverse/QR/报告/信号并恢复设置；调用方关闭本票AVD，核对进程和5582/5583/9241监听消失才释放。失败绑定只在确认属于自己且成功备份后清理。全部ADB明确B，不重启ADB或操作真实手机。
 
-下一步第6步独立结构与[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz集中真机；硬件、实体端到端/LAN、OEM/温度待验。保持设计分支，不替换普通客户端、合入main或推送。下方步骤1–4命令/结果为历史；本节为当前门槛。
+第5步后的第6步结构复查已执行，未通过项及修复入口见顶部；[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz集中真机仍待执行，硬件、实体端到端/LAN、OEM/温度待验。保持设计分支，不替换普通客户端、合入main或推送。下方步骤1–4命令/结果为历史。
 
 ## 视频第4步拥塞、恢复与方向（2026-10-07，历史）
 

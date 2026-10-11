@@ -1,8 +1,14 @@
 # 手机屏幕投屏
 
+## 视频第6步结构复查（2026-10-11，未通过）
+
+主代理最终跨链复查完成，P2位于 `windows/src/screen-video-player.mjs:72`：旧recover Promise的catch只看disposed，迟到失败可销毁已配置并接收首IDR的新代。#201既有player6项通过，deferred复现确认、failed释放；本轮只提交文档，未修实现。逐项边界/源码摘要/复现fixture见 `docs/verification/Screen_Video_Structure_2026-10-11.md`。第5步6268522及#179/#186功能证据保留，不把其通过当第6步结构通过。
+
+后续修改在reset之后捕获本次恢复epoch/generation，失败只允许作用于仍属于该次恢复的资源；新配置或退休后忽略旧失败。必须补新代首IDR后旧recover失败不dispose/stop、当前恢复失败仍结束两种回归，并保留旧decoder/consume/停止清屏回归。按FIFO验证后另提交实现及更新RD-043候选，再复查受影响调用链；不为修复引入新全局状态、协议变更或放宽期限。Huawei同5GHz/真实硬件/端到端/OEM继续待用户集中真机验收，步骤6当前不能标记通过。
+
 ## 视频第5步当前维护入口（2026-10-08）
 
-#186第一阶段通过：603秒不同26.65fps、全部窗口≥25.30、资源增量/本地延迟门槛和完整异常矩阵；固定实现版本见唯一RD-043。证据 `docs/verification/Screen_Video_Acceptance_2026-10-08.md`，源码/产物摘要/命令/失败历史集中在该记录，运行入口见RUNBOOK顶部。下一步第6步独立结构复查与Huawei同5GHz集中真机；以下步骤1–4状态为历史。
+#186第一阶段通过：603秒不同26.65fps、全部窗口≥25.30、资源增量/本地延迟门槛和完整异常矩阵；固定实现版本见唯一RD-043。证据 `docs/verification/Screen_Video_Acceptance_2026-10-08.md`，源码/产物摘要/命令/失败历史集中在该记录，运行入口见RUNBOOK。第6步已复查未通过，见上方；Huawei同5GHz集中真机继续待测。以下步骤1–4状态为历史。
 
 本轮生产只改纯 `windows/src-tauri/src/screen_video.rs`。Stream拥有 `pressure_since`；tick播放态消费龄≥180ms持续≥2秒、上次恢复≥5秒时复用request_recovery退休依赖/新配置/首IDR，配置清零压力和旧queue_ms。持续响应的慢消费不能仅靠2秒无消费超时处理，否则TCP积压可能阻塞实际Ping/Pong。恢复3次/10秒、等配置/首IDR5秒及15秒活性保持，不增加独立无界reader队列或放宽期限。Hub的capacity被session媒体reader调用，必须同时核对subscriber剩余槽（Config也占四槽）、4AU和4MiB；恢复排空仍只接受合法退休包。状态/队列/生命周期仍属Hub，平台/窗口不反向进入纯层。
 

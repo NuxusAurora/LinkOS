@@ -1,6 +1,6 @@
 # 投屏视频链路调研与实施方案
 
-2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–4步已经通过各自范围验证，第5–6步仍待执行。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
+2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–5步已经通过各自范围验证，第6步结构复查2026-10-11已执行但发现P2未通过，第二阶段仍待用户集中真机验收。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
 
 ## 查到的公开证据
 
@@ -61,6 +61,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-08，第5步完成：**#186 passed**并清理释放，正式动态603.1276秒、16,071不同画面、**26.65fps**，每窗≥25.30；资源增量预算及本地p95前后23.5/25.3ms通过。全部质量档/实际尺寸FPS/回升、零AU20秒原WSS心跳、实际FLAG_SECURE、方向/decoder/拥塞、两端/OS窗口/通知停止、真实Keyguard锁屏、重新授权/控制断连通过。同源#179宿主2/前端11/Rust56+5/core76与构建，最终仪器APK/lint0错误20 warnings。修复持续慢消费Pong积压和IPC配置事件漏计槽；完整数字/来源/边界复查/视觉与失败历史见[第5步记录](../verification/Screen_Video_Acceptance_2026-10-08.md)，固定实现SHA见RD-043。
 
-**下一步为第6步独立结构复查**，之后用户集中Huawei同5GHz真机。当前AVD及消费注入不证明实体端到端/弱网、硬件加速、温度或OEM结果；RD-043保持待用户集中真机测试。仍在设计分支，未替换普通客户端、合入main或推送。
+2026-10-11，**第6步结构复查已执行、未通过**：跨手机Controller/平台服务/媒体认证/Rust Hub/窗口/decoder追踪，职责、依赖及应用层有限预算成立；player旧代recover Promise迟到失败缺少epoch/generation归属，可销毁已配置的新代。#201现有player6项通过，deferred复现确认；逐项结论、源摘要和最小修复/回归建议见[结构复查记录](../verification/Screen_Video_Structure_2026-10-11.md)。本轮只提交文档，下一步修复并按FIFO复验后重查结构。
+
+Huawei同5GHz真机仍待用户集中验收；AVD及消费注入不证明实体端到端/弱网、硬件加速、温度或OEM结果，RD-043保持待用户集中真机测试。保留设计分支与6268522候选，不替换普通客户端、合入main或推送。
 
 本轮实际分层入口更新：新增core ScreenVideoController持有认证目标/状态；app ScreenVideoCaptureService拥有平台资源，VideoConnection认证适配；Rust screen_video.rs纯Hub、screen_video_window.rs组合、session.rs认证；screen-video-player.mjs/viewer拥有decoder/画面。上文解耦约定中ScreenController/ScreenCaptureService、screen.rs/window/viewer为最初路径，当前新AVC按这些独立模块维护，旧路径保留JPEG兼容，避免混改未通过候选。
