@@ -1,5 +1,9 @@
 # Handoff
 
+## 手机APK安装（2026-10-11）
+
+按用户单项要求，FIFO #193将2026-10-08目录预算/内部外设页修复APK覆盖安装到USB华为PLA-AL10，并启动MainActivity。安装Success、启动Status ok、设备base.apk SHA-256与原第一阶段产物一致；install -r保留应用数据目录。安装回执、路径及限制见[本次安装记录](docs/verification/Phone_APK_Install_2026-10-11.md)。手机应用留运行；没有功能或视觉验收、没有替换电脑EXE，唯一真机待测清单状态不变。#194仅文档收尾，本地提交，不推送。
+
 ## 目录预算与内部外设页修复（2026-10-08）
 
 独立codex/peripheral-session-fixes，基线main333315c，实现69f887c：目录按完整JSON的4096字节分页，根层可继续加载；主页面/外设页面分别登记前台归属，后台胶囊关闭时切页和旋转保持会话，全部退后台后清理。

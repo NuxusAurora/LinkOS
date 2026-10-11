@@ -6,7 +6,7 @@
 
 源码入口、边界、更新步骤见[外设维护指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md#2026-10-08-目录帧预算与内部页会话)；具体命令、产物摘要及#189/#190范围见[验证记录](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。先取测试票，再按所属worktree执行android-check/android-test-build与windows-check；SharedStorageDeviceTest在专用AVD临时allow所有文件app-op后运行并恢复，全部ADB显式emulator-5580。实际TLS桥使用隔离LINKOS_BRIDGE_OUTPUT、动态端口及同端口reverse，二维码不打印/提交。
 
-第一阶段core63/前端2/Rust41、目录/导航7及实际相机/TLS/生命周期1+宿主1通过，lint0错误18警告3提示；已查看手机外设空态/真实模拟器相机预览。Windows本轮只测试/构建前端及Rust测试程序，未构建或替换正式EXE，根层多页实际原生交互待真机集中验收。新APK位于C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk；正式手机和下节2026-10-07产物未自动更新。真实OEM/蓝牙/照片粘贴/权限异常按[RD-036–038](docs/verification/Real_Device_Pending.md)复测。
+第一阶段core63/前端2/Rust41、目录/导航7及实际相机/TLS/生命周期1+宿主1通过，lint0错误18警告3提示；已查看手机外设空态/真实模拟器相机预览。Windows本轮只测试/构建前端及Rust测试程序，未构建或替换正式EXE，根层多页实际原生交互待真机集中验收。新APK位于C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk；2026-10-11已按用户要求通过FIFO #193覆盖安装到USB华为PLA-AL10并启动，安装包哈希一致，见[安装记录](docs/verification/Phone_APK_Install_2026-10-11.md)。下节2026-10-07归档产物及电脑EXE保持原版本。真实OEM/蓝牙/照片粘贴/权限异常按[RD-036–038](docs/verification/Real_Device_Pending.md)复测。
 
 ## 最新真机验收与权限入口（2026-10-08）
 
