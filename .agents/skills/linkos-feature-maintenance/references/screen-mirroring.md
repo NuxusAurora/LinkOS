@@ -2,7 +2,7 @@
 
 ## 2026-10-11 恢复修复及main生命周期集成
 
-实现770b9f0，第一阶段最终#205 passed；第6步P2关闭，主代理对播放器/精确ID调用链/Runtime生命周期的范围限定解耦复核通过。源摘要、命令、产物、失败及视觉保留项集中见`docs/verification/Screen_Recovery_Integration_2026-10-11.md`，当前待测版本只维护RD-043及直接受影响RD-036–038；实体Huawei同5GHz/硬件/LAN/端到端/OEM继续待用户集中验收。本轮不重新部署。
+实现770b9f0，第一阶段最终#205 passed；第6步P2关闭，主代理对播放器/精确ID调用链/Runtime生命周期的范围限定解耦复核通过。源摘要、命令、产物、失败及视觉保留项集中见`docs/verification/Screen_Recovery_Integration_2026-10-11.md`，当前待测版本只维护RD-043及直接受影响RD-036–038；实体Huawei同5GHz/硬件/LAN/端到端/OEM继续待用户集中验收。集成轮不重新部署；后续用户选择仅替换电脑，已由#209完成，手机仍为旧APK，实际摘要/启动及恢复路径见`docs/verification/Screen_Deploy_2026-10-11.md`。
 
 `ScreenVideoPlayer.error`在reset后捕获epoch；recover Promise reject必须同时匹配当前epoch和generation且未disposed才能dispose/fail。configure、retire、consume/output/error各自保留原归属检查，不用新全局状态、协议或放宽期限代替。保留四项回归：新代首IDR后旧失败、support等待期间旧失败、当前恢复失败仍结束、dispose后失败不重复停止；复跑player10及相关viewer/Hub/core回归和实际视频矩阵。纯状态回归不能冒充实体网络故障。
 

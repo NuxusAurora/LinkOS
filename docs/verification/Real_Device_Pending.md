@@ -6,7 +6,7 @@
 
 实现 `770b9f079a1d3e929a7d913d445c9a77c5da5391`，codex/screen-recovery-fix，包含main275380d及已提交投屏98094d9。第一阶段最终#205 passed，清理后提交；自动回归、API36 B实际视频短矩阵/26.14fps、目录/导航/协议与实际Camera2/TLS/内部页生命周期均按[集成证据](Screen_Recovery_Integration_2026-10-11.md)的范围通过。#203 RED、#204初始化NPE、#205夹具准备及23.92fps短采样失败均保留，不把本次20秒当新版10分钟或真机通过。
 
-两端待测产物统一用`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011/LinkOS.apk`及`cargo-target/release/linkos.exe`，准确SHA集中见集成证据；LinkOS-test.apk仅专用AVD。**尚未部署到实体手机或替换普通电脑程序**；下方“已安装交付”仍是无投屏版本。集中真机测试另取FIFO、确认真实serial/型号/API及可达LAN，安装双方新版并保持原身份/信任，不能沿用旧版本局部通过结论。
+两端待测产物统一用`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011/LinkOS.apk`及`cargo-target/release/linkos.exe`，准确SHA集中见集成证据；LinkOS-test.apk仅专用AVD。后续 #209 按用户“先只替换电脑”已部署新版到固定普通 EXE 路径，摘要与原产物一致，启动响应和生产身份/绑定保持见[替换记录](Screen_Deploy_2026-10-11.md)。**实体手机未更新**，仍为下方历史无投屏 APK。安装及启动不改变本清单验收状态。集中真机测试另取FIFO、确认真实serial/型号/API及可达LAN，安装手机新版并核对双方摘要，保持原身份/信任，不能沿用旧版本局部通过结论。
 
 | 条目 | 本版受影响范围及补充验收 | 状态 |
 | --- | --- | --- |
@@ -15,9 +15,9 @@
 
 以下历史段落中的“当前”仅指当轮版本，最新候选以上方为准。原条目完整准备条件、用户操作及异常矩阵保留，不另建第二份清单。
 
-## 2026-10-11 · 已安装历史交付产物（本轮未替换）
+## 2026-10-11 · 已安装历史交付产物（电脑后来已替换）
 
-本轮已从含实现69f887c的main重建固定EXE/桥接器/DLL，重新构建并安装华为PLA-AL10的APK。当前APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，SHA256 `ea5b8298a2862323cd8ead4d4ef43b3235f4904c33ad14e9491ca4ca10781f91`；电脑使用RUNBOOK中的固定release路径，EXE SHA256 `724d084977d36ae0b5d2f12798e6361aa37e01ec364ee9f6a9458e33ff57a738`。安装哈希及两端启动核对见[交付证据](Build_Install_2026-10-11.md)，仅构建/安装通过，没有新的功能/视觉验收。后续集中测试核对这次实际产物，RD-036–038及其他状态保持；下方旧APK摘要是原第一阶段及历史产物。
+该历史轮从含实现69f887c的main重建固定EXE/桥接器/DLL，重新构建并安装华为PLA-AL10的APK。当前手机APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，SHA256 `ea5b8298a2862323cd8ead4d4ef43b3235f4904c33ad14e9491ca4ca10781f91`；该轮EXE SHA256 `724d084977d36ae0b5d2f12798e6361aa37e01ec364ee9f6a9458e33ff57a738` 已被上节新版替换。安装哈希及两端启动核对见[历史交付证据](Build_Install_2026-10-11.md)，仅构建/安装通过，没有新的功能/视觉验收。后续集中测试核对最新实际产物，RD-036–038及其他状态保持；下方旧APK摘要是原第一阶段及历史产物。
 
 ## 2026-10-08 · RD-036–038修复后待复测版本
 
