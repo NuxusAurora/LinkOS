@@ -8,6 +8,8 @@ import "./modules.css";
 import { mountPeripherals } from "./peripherals";
 import { mountScreen } from "./screen-panel";
 import "./screen.css";
+import { mountPhoneUpdate } from "./phone-update";
+import "./phone-update.css";
 
 const root = document.querySelector<HTMLDivElement>("#app")!;
 root.innerHTML = `
@@ -31,6 +33,7 @@ root.innerHTML = `
     <section id="connection" aria-label="连接" hidden>
     <h1>连接</h1>
     <section id="pairing" class="pairing" aria-label="绑定与安全连接"></section>
+    <div id="phone-update"></div>
     </section>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
@@ -44,6 +47,7 @@ function toast(message: string) {
   toastTimer = setTimeout(() => el("#toast").classList.remove("is-open"), 4000);
 }
 mountPairing(el("#pairing"), toast);
+mountPhoneUpdate(el("#phone-update"), toast);
 function navigate(view:string) {
   for(const id of ["conversation","connection"]) el(`#${id}`).hidden=id!==view;
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{b.classList.toggle("nav-current",b.dataset.view===view);b.setAttribute("aria-current",b.dataset.view===view?"page":"false");});

@@ -1,5 +1,17 @@
 # LinkOS 运行与验证
 
+## 下一版 USB 手机升级（0.1.1，第一阶段待测）
+
+连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。此节描述待验证实现，尚未替换普通程序或实体手机。
+
+完整发行构建必须准备同签名APK与官方ADB，并编译固化到EXE；在独立worktree、FIFO下运行：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-phone-update.ps1 -OutputDirectory D:/tool/LinkOS/.builds/phone-app-update-20261011 -ReferenceApkPath D:/tool/LinkOS/.builds/screen-recovery-fix-20261011/LinkOS.apk
+```
+
+该入口BuildOnly、隔离Cargo目标，不启动/替换普通EXE。仅windows-build且没有LINKOS_PHONE_UPDATE_PACKAGE时明确显示缺少配套包；不可宣称可升级。第一阶段实际UI/USB回归入口为`scripts/phone-update-device-test.mjs --ticket <实际票号> --owner <owner> --exe <隔离完整EXE> --old-apk <旧应用APK> --out <证据目录>`，显式专用emulator-5582，由调用方在同票启动/结束。实际测试实例默认禁用USB，只有明确`LINKOS_UPDATE_TEST_SERIAL=emulator-5582`才可测试；普通实例忽略该变量。该仪器仅在AVD准备/恢复旧APK夹具时使用-d，生产升级永不降级/卸载或清数据。
+
 ## 视频投屏恢复修复版本（2026-10-11，已合入main）
 
 源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏；#206将main快进到8b99971，#207仅交接文档。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。

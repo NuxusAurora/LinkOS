@@ -26,11 +26,21 @@ mod floating;
 mod rfcomm;
 mod runtime_config;
 mod runtime_status;
+mod phone_update;
+mod phone_update_bundle;
+mod phone_update_usb;
 #[cfg(windows)]
 mod single_instance;
 
 use tauri::Manager;
 type Sessions = tokio::sync::Mutex<session::SessionService>;
+
+#[tauri::command]
+fn phone_update_status(state:tauri::State<'_,phone_update::Updater>)->phone_update::Snapshot{state.snapshot()}
+#[tauri::command]
+fn phone_update_refresh(state:tauri::State<'_,phone_update::Updater>)->Result<(),String>{state.refresh()}
+#[tauri::command]
+fn phone_update_install(offer:u64,state:tauri::State<'_,phone_update::Updater>)->Result<(),String>{state.install(offer)}
 
 #[tauri::command]
 async fn screen_status(state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let s=state.lock().await;let video=s.video.snapshot();let legacy=s.screen.snapshot(false);if video.active() || (!legacy.active() && !video.id.is_empty()){return Ok(screen::Snapshot{id:video.id,name:video.name,phase:video.phase,detail:video.detail,width:video.width as u16,height:video.height as u16,..Default::default()})}Ok(legacy)}
@@ -148,6 +158,9 @@ fn main() {
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
             app.manage(Sessions::new(service));
+            let update_root=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            let testing=config.testing();
+            app.manage(phone_update::Updater::start(move|stop|Ok(Box::new(phone_update_usb::Usb::new(&update_root,stop,testing)?))));
             if let Some(root)=&config.root {
                 for window in &app.config().app.windows {
                     tauri::WebviewWindowBuilder::from_config(app,window)?.data_directory(root.join("webview")).build()?;
@@ -179,7 +192,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
@@ -190,6 +203,7 @@ fn main() {
             }
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                app.state::<phone_update::Updater>().shutdown();
                 tauri::async_runtime::block_on(async { app.state::<Sessions>().lock().await.stop().await; });
                 let _=app.state::<runtime_status::RuntimeStatus>().publish("stopped","");
             }
