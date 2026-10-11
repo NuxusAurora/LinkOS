@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-## 下一版 USB 手机升级（0.1.1，第一阶段通过）
+## 下一版 USB 手机升级（0.1.1，已合入main）
 
 连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。完整EXE在上述输出的cargo-target/release、APK在phone-package；尚未替换普通程序或实体手机。
 
@@ -11,6 +11,8 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-phon
 ```
 
 该入口BuildOnly、隔离Cargo目标，不启动/替换普通EXE。仅windows-build且没有LINKOS_PHONE_UPDATE_PACKAGE时明确显示缺少配套包；不可宣称可升级。第一阶段实际UI/USB回归入口为`scripts/phone-update-device-test.mjs --ticket <实际票号> --owner <owner> --exe <隔离完整EXE> --old-apk <旧应用APK> --out <证据目录>`，显式专用emulator-5582，由调用方在同票启动/结束。实际测试实例默认禁用USB，只有明确`LINKOS_UPDATE_TEST_SERIAL=emulator-5582`才可测试；普通实例忽略该变量。该仪器仅在AVD准备/恢复旧APK夹具时使用-d，生产升级永不降级/卸载或清数据。
+
+#215已将固定候选98acdea快进到main，#216只维护合入交接，不扩大#214范围。合入后源码内容核对与换行差异见本批证据；源码合入不等于当前普通EXE/APK已替换。未来部署或实体USB验证仍另取FIFO并保留生产身份与原数据。
 
 ## 视频投屏恢复修复版本（2026-10-11，已合入main）
 

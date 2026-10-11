@@ -1,10 +1,10 @@
 # Handoff
 
-## 下一版 USB 手机应用升级（2026-10-11，第一阶段通过）
+## 下一版 USB 手机应用升级（2026-10-11，已合入main）
 
 独立codex/phone-app-update，基线main d6d73c20，实现932b7ca：0.1.1/code2完整EXE自带同签名APK及官方ADB，连接页检测唯一授权USB手机、自动传送、明确点击“安装新版”覆盖；绑定当前Android用户及原数据标识，拒绝同版/降级/目标变化，不改变旧v1连接协议。第一阶段最终#214通过并清理，前端15/Rust68+5/core78、构建/lint、实际API36 B旧包覆盖与数据/信任摘要及正常/720px UI预览通过。范围限定解耦复核通过，失败历史、实际证据及系统安装事务限制集中见[升级证据](docs/verification/Phone_App_Update_2026-10-11.md)。
 
-实现已本地提交，最新main包含条件已核对，接下来按独立合入FIFO快进；清单[RD-044及继承硬件条目](docs/verification/Real_Device_Pending.md)待用户集中真机测试。没有互联网更新服务器、没有替换普通电脑或实体手机；原PID40800留运行。自己的测试实例/reverse/AVD/端口、手机marker/缓存、测试bundle缓存和task-cache已清理并核对，命令/日志/产物保留；不推送。以下为各轮历史状态。
+FIFO #215已将干净main从d6d73c20精确快进到固定候选98acdeaaa0cfe1292a984c67e9401ae2e41e0075（实现932b7ca、清单/证据文档98acdea）；#216仅文档收尾。合入核对246个输入字节一致，3个既有文件仅换行差异，归一后全部一致、运行Git diff为空；#215备注提前声称249个字节相同，已在本批证据和merge-main.json明确更正。清单[RD-044及继承硬件条目](docs/verification/Real_Device_Pending.md)待用户集中真机测试。没有互联网更新服务器、没有替换普通电脑或实体手机；原PID40800留运行。自己的测试实例/reverse/AVD/端口、手机marker/缓存、测试bundle缓存和task-cache已清理并核对，命令/日志/产物保留；工作登记已清理，不推送。以下为各轮历史状态。
 
 ## 新版电脑程序已替换（2026-10-11）
 

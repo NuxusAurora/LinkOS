@@ -51,3 +51,9 @@ rtk proxy node scripts/phone-update-device-test.mjs --ticket 214 --owner phone-a
 主代理按最终diff及调用链复核 **通过（限本次约定）**：组合层→Updater/Backend、USB→固化资源；UI仅快照与当前offer，无UI反向依赖、协议修改或信任存储耦合。worker拥有状态/取消/资源清理，模块初始化失败不使会话功能退出；factory替换/关闭与失败回归验证该边界。详细证据见review-final.md，功能结果不代替结构判断。
 
 系统安装事务提交后，取消/超时无法保证撤销系统安装，重连只读实际版本，不自动回滚/重装/降级。断线无法清理手机APK时，下次同配套版本才能复用/清理；跨版本遗留文件不承诺自动清理。ADB服务保留。AVD不能验证USB线缆/驱动授权、Huawei OEM安装确认、生产绑定/Keystore实际可用性、多设备、磁盘满和跨DPI/读屏；列入唯一 **RD-044**，待用户集中真机测试。旧投屏/外设测试范围和状态保留；0.1.1只更改Android版本号，不能把本次升级成功当作这些硬件功能已验收。不推送、发布或替换普通客户端。
+
+## main合入与最后核对
+
+独立合入FIFO #215已把干净可用main从`d6d73c20c0acff1e0b5f0f521bddc0c1997c6e7a`精确快进到固定候选`98acdeaaa0cfe1292a984c67e9401ae2e41e0075`；实现932b7ca、真机清单/证据98acdea，包含申请时最新main。普通实例只依赖ignored冻结EXE，无主线源码进程占用，没有停止或替换它；不推送。
+
+原commands/merge-main.py的快进成功，但后置“249个输入字节完全一致”断言遇到3个既有换行差异而退出1，merge-main.json当时未写出；#215 note提前写了全部字节一致，此描述**不准确**。#216只读复核：246个字节完全相同，android/gradlew.bat、protocol/bluetooth-session-v1.json、windows/src-tauri/src/session_protocol.rs仅CRLF/LF不同，归一后249个内容全部一致；实现到候选的运行Git diff为空。准确记录现存merge-main.json，核对命令commands/verify-merge.py；保留原断言脚本，不抹除失败。#216仅文档收尾，无新业务/设备/视觉结论，清理自己的活动登记，分支和worktree保留供后续升级维护。

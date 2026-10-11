@@ -11,3 +11,5 @@ Windows入口`src-tauri/src/phone_update.rs`拥有串行状态和只读Snapshot/
 修改状态/生命周期先跑phone_update/USB解析回归及相关windows-check、android-check；按FIFO在专用AVD从此前真实APK覆盖到新版，核对手机缓存、版本、数据/信任摘要、实际Windows按钮和状态/窄宽。打包拒绝错误包、版本或签名；旧协议连接回归保持。范围限定解耦复查追踪main→Updater→Backend/资源，UI不得直接依赖ADB或信任存储。通过清理后提交实现、追加唯一Real_Device_Pending并提交文档，再按合入FIFO快进main；真正Huawei USB/OEM确认继续待集中验收。不推送或发布网络服务器。
 
 后续升版同步Android code/name、Windows package/lock/Cargo/tauri、Engine VERSION_CODE/NAME、build.rs断言、packager校验及UI默认文案；参考APK必须来自已验证同签名发布。不得沿用旧版本SHA或把可改manifest当运行时更新授权。真实dumpsys的ceDataInode在`User N:`行内，原安装时间在所属用户块内；仪器必须实际核对这些字段，不允许undefined互相比对假通过。AVD原包恢复后检查pm path/版本/用户/目录编号并sync再退出，原包缺失只从自己已核对备份覆盖恢复，不能清数据。
+
+#215已将候选98acdea（实现932b7ca/清单文档）快进main；#216只维护合入与清理，未部署。合入源码内容与换行核对以专项证据为准，不把队列备注当源码摘要证明。

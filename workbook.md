@@ -1,17 +1,6 @@
 # Workbook
 
-## task: phone-app-update-20261011
-- 负责人：当前主代理；不使用子代理
-- 开始/更新：2026-10-11T06:53:00-07:00
-- 状态：实现932b7ca已提交，#214第一阶段通过清理；准备main合入FIFO
-- 正在做：保存唯一RD-044及证据文档，核对最新main并快进固定候选。
-- 为什么：旧APK无升级接收器且未知消息会断连；不改变v1认证或要求先安装新协议才能升级。
-- 涉及范围：Windows独立更新控制器/USB适配/打包入口及连接页状态；Android/Windows下一版版本号；计划、维护与验证/真机清单。
-- 基线：main d6d73c20c0acff1e0b5f0f521bddc0c1997c6e7a；本worktree C:/Users/jacky/.codex/worktrees/phone-app-update/LinkOS。
-- 共享资源：同仓库FIFO、SDK/AVD与桌面；测试前取号。普通PID40800及实体手机不操作。
-- 独立缓存区：D:/tool/LinkOS/.builds/phone-app-update-20261011/task-cache已清理并确认不存在；产物/命令/证据保留同父目录，构建隔离目标。
-- 当前改动/影响：独立Controller/USB适配/固化资源摘要、连接页升级区域、0.1.1/code2和打包/真实EXE仪器已接入。复制原Cargo依赖到专属target，.tools及node_modules复用既有依赖（共享缓存，FIFO）；未改旧源/生产程序，无网络发布/下载服务器授权。
-- 协作提示：保留main、其他worktree与生产身份/绑定；仅安装dev.linkos.app配套APK、禁止降级/卸载/清数据；本地提交，不推送。
+2026-10-11下一版USB升级完成：实现932b7ca/0.1.1/code2，最终#214第一阶段通过并清理，#215固定候选98acdea已快进main，#216仅文档收尾。实际旧APK覆盖、用户/版本/数据标识/信任摘要及正常/720px界面通过，限定解耦复核通过；失败历史和合入换行差异/过早备注更正见docs/verification/Phone_App_Update_2026-10-11.md。唯一RD-044及继承硬件矩阵待用户集中真机测试。自己测试实例/reverse/AVD/端口/marker/手机缓存及测试bundle缓存、task-cache已清理核对；命令/产物/日志留D:/tool/LinkOS/.builds/phone-app-update-20261011，普通PID40800和实体手机未替换，分支/worktree保留，不推送。当前无本任务活动登记。
 
 2026-10-11 已验证投屏版电脑替换完成：用户随后选择“先只替换电脑”，手机安装取消。#209 PC子范围通过，整票因原手机子范围取消按interrupted关闭；#210纯文档收尾。普通新版PID40800持续响应、生产身份/绑定字节不变、三文件及旧备份摘要一致；正常TEMP启动，自己的task-cache已清理并核对不存在。回执/命令/备份保留D:/tool/LinkOS/.builds/screen-deploy-20261011，准确状态及限制见docs/verification/Screen_Deploy_2026-10-11.md；RD状态不变，不推送。当前无本任务活动登记。
 
