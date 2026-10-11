@@ -36,6 +36,74 @@ main `f10f37d`、2026-10-07 APK/EXE，物理USB HUAWEI PLA-AL10 / Android12 API3
 
 本轮只构建及核对启动/产物，未执行自动回归、模拟器、真机或视觉测试。原真机待测状态保留；后续用户集中验收继续按 [唯一清单](docs/verification/Real_Device_Pending.md) 取号执行，使用本次产物并记录实际版本。Wi-Fi 过滤实现 `1786c1f` 已在 main 中，本次 EXE 已包含；手机 LAN 连接仍按 RD-040 验收。
 
+## 视频第6步独立结构复查（2026-10-11）
+
+已完成主代理跨链复查，结论**未通过**：发现P2，`screen-video-player.mjs:72` 的旧recover Promise迟到失败会销毁已配置并接收首IDR的新代decoder。#201现有player回归6/6通过，纯fixture确认第2代被旧第1代失败清屏/停止，票以failed释放；职责/身份/有限预算的逐项证据和后续最小修复/两类回归见[复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。
+
+本轮只保存复查/交接文档，不修源码。第5步实现6268522及#179/#186证据、两端产物摘要已核对保留；[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、硬件编解码、实体端到端/LAN及OEM/温度仍待用户集中验收。下一步修复该代际归属、按FIFO验证并更新候选后重查；当前不能标记第6步通过。
+
+旧JPEG11修改/3未跟踪共14份摘要保持，仍因原第一阶段失败而未提交/交付。文档静态检查和本地提交按本轮范围完成；无本轮临时缓存或测试进程，未替换普通客户端、合入main或推送。下面第5步为历史功能通过状态。
+
+## 视频管线第5步长时与异常（2026-10-08，本步通过）
+
+本轮实现 **`626852225c1dadf12d6ec0ff9816772c619d5f66`**，版本登记见[RD-043](docs/verification/Real_Device_Pending.md)。纯Hub补持续慢消费压力恢复及IPC配置事件占槽背压；新增长时资源/延迟门槛和完整仪器矩阵，认证、系统授权与协议不变。
+
+**#186 passed**并清理释放：正式动态603.1276秒、16,071不同画面、平均**26.65fps**，每窗25.30–27.54；PC本地p95前/后23.5/25.3ms，资源增量及有界队列通过。全部质量档/回升、方向、decoder/拥塞、零AU20秒、保护黑屏、两端/OS窗口/通知停止、真实锁屏、重授权/断连通过。同源#179宿主2/前端11/Rust56+5/core76及构建/release；最终仪器APK/lint0错误20 warnings。细节/来源/范围限定解耦通过/视觉结果见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。
+
+第5步当时下一步为[视频计划](docs/plans/Screen_Video_Pipeline.md)第6步独立结构复查，当前复查结论见上方2026-10-11记录。[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、实体端到端延迟、硬件加速、弱网/OEM/温度仍未验证。两端产物及持久证据在 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，保持设计分支。
+
+原JPEG候选/main.rs旧补丁14份摘要保持，未混入构建或提交；自己的EXE/仪器/reverse/AVD及端口已清理，AVD原通知/锁屏设置已恢复。临时构建副本/脚本/失败profile缓存已清理，APK/EXE、日志、XML、截图及摘要保留。以下步骤1–4为历史。
+
+## 视频管线第4步恢复与方向（2026-10-07，历史）
+
+最终 **`379db01a1f7a14bb01ffe5de55919d336b186fc0`**（包含主体798707a），同一 `codex/phone-screen-mirroring` worktree。认证消费反馈/有限质量滞回，队列满、decoder错误或拥塞解除后的积压突发退休旧依赖，新配置+首IDR恢复；旋转/尺寸/质量使用同次授权的同一VirtualDisplay resize/setSurface。恢复3次/10秒，等新配置5秒、每代首IDR5秒；心跳不延长首IDR截止。
+
+**#163 passed**：前端11/Rust54+5/core76、两APK/release/lint0错误20 warnings；API36 B真实仪器1、20秒不同绘制**26.37fps**，PC同端接收至绘制p95 **21.6ms**（非端到端）。方向gen1–3、decoder注入后gen4、真实650ms消费IPC使4Mbps降2Mbps、解除后突发恢复gen5、静态16秒、双端停止/清屏/新系统确认/断连通过。证据、摘要、失败修正、结构/技能复查及截图限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)。#162中间候选也通过，#157–161失败历史保留。
+
+下一步[视频计划](docs/plans/Screen_Video_Pipeline.md)**第5步**：至少10分钟、资源/延迟稳定、低档尺寸/FPS与回升、零AU心跳及完整异常矩阵；第6步最终独立结构及[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz真机。当前短时AVD/注入不证明硬件/实体LAN/OEM。最终两端产物在 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007`；旧第3步AVC开发候选不支持feedback，两端同步更新。
+
+原JPEG/v2候选11修改/3未跟踪和main.rs旧screen_frame补丁完整保留、未提交。继续本设计worktree，从只含本轮修改及已提交基线的索引副本构建，不能打包全部dirty源码。自己的AVD/EXE/reverse/端口及临时副本/脚本/失败profile备份已清理，证据/APK/EXE/既有cargo缓存保留。普通PID6744/首版产物保留，未安装真机、合入main或推送。本节为当前状态，以下步骤1–3与JPEG为历史。
+
+## 视频管线第3步正式媒体连接（2026-10-07，本步通过）
+
+完成：实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，同一投屏设计worktree。ScreenActivity默认走单次系统授权→Surface AVC→身份/当前控制绑定的独立WSS→有限二进制Channel→WebCodecs；手机不等视频逐帧网络ACK。四AU/4 MiB本地窗口及TCP背压、单残片500ms、真实静态心跳、停止清屏与平台销毁。FIFO #156通过并清理释放，干净源码前端9、Rust51+5/core73、两APK/lint0错误（20 warnings）；API36 B真实生命周期仪器1及20秒不同绘制 **27.48fps**、PC接收至绘制p95 **19.7ms**，不是端到端延迟。实际截图已看，源/产物摘要、命令、失败修正与边界复查见 [第3步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。
+
+未提交：原JPEG/v2候选11份修改/3份未跟踪文件仍完整保留，未通过性能门槛；本轮没有混入提交。main.rs旧screen_frame改动仍属于旧候选。最终验证从本轮Git索引导出干净副本，排除旧候选；不要把当前全部dirty源码构建算作干净交付。
+
+下一步：[视频计划](docs/plans/Screen_Video_Pipeline.md) **第4步**，拥堵统计/码率滞回、失效依赖清理及IDR恢复、方向/尺寸代际与同一VirtualDisplay适配。当前队列满/解码异常/方向改变会明确结束，需新系统授权；还未做自适应或方向连续切换。第5步再做10分钟与完整异常矩阵，第6步最终结构/真机。Huawei硬件、电脑实际硬件解码和实体LAN仍待验证；[RD-043](docs/verification/Real_Device_Pending.md)登记本次开发版本及后续验收条件，待用户集中真机测试。
+
+其他：持续产物/证据 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`；复用此独立cargo-target可减少后续构建。临时干净副本/观察脚本/测试备份已清理，截图/日志/摘要/APK/EXE保留。普通PID6744/首版EXE保留，没有替换运行程序、合入main或推送。本节为当前状态，以下第1–2步和JPEG描述保留为历史。
+
+## 视频管线第2步媒体契约（2026-10-07，通过）
+
+实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，同一投屏worktree；独立 screen-media-v1/AVC 契约、Rust纯库和Kotlin模块，不接入生产路由。当前连接代际/请求绑定，协商有限预算，SPS/PPS/方向代际、IDR/序号/PTS校验，单访问单元2 MiB/块60,000/500ms残片清理。FIFO #150 Rust5/core75/两APK/lint0错误（34 warnings）及API36 ART共享向量1通过，源码和旧JPEG候选摘要未变化。解耦复查通过，详见 [本步证据](docs/verification/Screen_Media_Contract_2026-10-07.md)。
+
+下一步为 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第3步：正式身份绑定的持续媒体连接、有限流控和二进制推送/WebCodecs显示；第4–6步再处理恢复/长时/真机。协议通过不代表正式H.264已接入；首版 [RD-043](docs/verification/Real_Device_Pending.md) 待测保持，补记前置证据。旧JPEG/v2候选因性能门槛未通过保持未提交，本步未改它们。普通PID6744/首版产物保留，未合入main、未替换、未推送。测试AVD/文件/Gradle清理并passed释放；持久证据 `.builds/screen-media-contract-20261007` 仅作协议仪器产物。
+
+## 视频管线第1步能力验证（2026-10-07，通过）
+
+实现 `80319dd`，同一投屏worktree；FIFO #149通过并清理释放。测试APK真实系统拒绝/授权、MediaProjection→MediaCodec Surface AVC→真实Tauri WebCodecs/RAF显示、时长停止及资源释放；解析回归4、测试APK构建成功。API36 B软件编码 `c2.android.avc.encoder`，576×1280/30fps/4Mbps/0B帧/1秒GOP，6秒动态不同绘制29.47fps；20秒598编码/解码帧、574不同绘制。PC本地接收至绘制p50/p95为15.1/29.6ms，不是端到端延迟。实际截图已看，详情及解耦复查见 [能力证据](docs/verification/Screen_Video_Capability_2026-10-07.md)。
+
+本轮仅提交隔离测试模块，正式客户端/生产协议/CSP未改；原JPEG未通过候选保留未提交，不混入本轮。原EXE/APK及普通PID6744保留；测试自身EXE/Node连接/reverse/B AVD/监听已清理。真机 [RD-043](docs/verification/Real_Device_Pending.md) 原首版实现不变，补记能力证据，继续待集中测试。电脑实际硬件解码、Huawei硬件/实体Wi-Fi、方向变化/异常恢复及10分钟尚未验收。
+
+下一步按 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第2步稳定独立媒体版本/能力协商、codec配置/代际/关键帧/时间戳及有限重组，Rust/Kotlin共享有效与非法向量；之后第3步接入正式身份绑定的持续媒体通道。未合入main、未替换运行程序、未推送。下节“步骤1尚未实施”描述是此前状态，已由本节取代。
+
+## 投屏卡顿与厂商方案调研（2026-10-07，修复未通过）
+
+用户反馈 Mate70 Pro 同 Wi-Fi 动画/滑动不流畅，追加要求参考大厂方案。已核对微软 Miracast、华为官方排查资料、Android API 和 scrcpy 官方架构；后续采用 Surface 视频编码、有限队列和低延迟播放的方案见 [Screen_Video_Pipeline](docs/plans/Screen_Video_Pipeline.md)。H.264 尚未实现，华为硬件/实体 LAN 和桌面硬件解码均未验证。
+
+同一设计 worktree 中的未提交 JPEG/v2 候选：30fps 时隙、像素复用/条件 IPC。#146 B36 真实动态画面首版接收/不同图片加载6.63/5.65fps，候选13.23/13.31fps，未达18fps门槛。#147 TCP_NODELAY 单独试验无改善证据，已撤回；#148 Windows7/Rust45与release通过，测试APK因Gson编译依赖失败，未执行设备测试。清理释放后使用Android JSONObject修复测试报告，独立 assembleDebugAndroidTest成功，仅构建证据；诊断动态联调仍未执行。详见 [性能记录](docs/verification/Screen_Smooth_2026-10-07.md)。不提交未通过实现，不更新RD-043为新版本通过。
+
+所有测试票已结束，无自有AVD/测试监听；本轮隔离输出位于`D:/tool/LinkOS/.builds/phone-screen-smooth`。原首版客户端在`D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`运行（本轮核对PID6744），未覆盖产物、未安装物理手机、未合入main、未推送。下一步从视频方案步骤1验证真实编码→解码→显示能力，再稳定协议，不能继续把JPEG目标帧率当实际流畅度。
+
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+独立 `codex/phone-screen-mirroring`，实现 `624f814000415d2dd06a5b663da1153d42fb02af`，main 基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。手机选择可信电脑，每次系统确认后经 Wi-Fi 显示于独立电脑窗口；全屏、方向变化、两端停止和断连清屏。独立 screen 协议/控制器、MediaProjection 服务、接收Hub及窗口适配；只读快照、单次授权ID和一个在途帧，采集资源按ID关闭，停止前延迟UI响应丢弃。解耦复查通过；不增加音频、输入控制、录像或自动采集。
+
+#142 已 passed 并清理释放：前端5、Rust44/4手动桥忽略，复用同源 core66/lint0错误；API36 B 的真实系统拒绝/授权、MediaProjection→固定证书TLS→原生画面、横竖/全屏、电脑停止、重新授权、手机停止和断连仪器1通过，截图已查看。详细失败历史、源码/产物摘要和命令见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。唯一清单 [RD-043](docs/verification/Real_Device_Pending.md) 已登记；OEM/实体LAN/保护内容/通知及窗口关闭仍待用户集中验收。
+
+APK `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；EXE及同目录组件在该目录 `cargo-target/release/`。普通客户端 PID7744 在 main 固定输出运行，main干净且仍为基线；按占用规则保留设计分支，未合入 main、未替换正式程序、未安装物理手机、未推送。测试自身 EXE/reverse/二维码/报告/手机/AVD已清理，无测试监听；Windows仅残留零线程/零句柄的QEMU PID项，未动他人进程。
+
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
 独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。

@@ -9,6 +9,8 @@ import dev.linkos.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class LinkApplication:Application() {
     lateinit var runtime:LinkRuntime;private set
@@ -21,6 +23,8 @@ class LinkRuntime(val app:Application) {
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
+    val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
+    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
     val clipboard=ClipboardController(clipboardAccess).apply {setEnabled(preferences.getBoolean("clipboard-enabled",false))}
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
@@ -37,28 +41,31 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
-        extension=SessionRouter(listOf(PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app))
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
     private val automaticMutable=MutableStateFlow(preferences.getBoolean("auto-receive",true));val automatic=automaticMutable.asStateFlow()
-    init {
-        clipboardAccess.connect(clipboard)
-        scope.launch {while(isActive){delay(1000);chat.expire();clipboard.expire()}}
-        scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
-        scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
-    }
     private val foregroundOwners=mutableSetOf<Any>()
     private val foreground get()=foregroundOwners.isNotEmpty()
     private var foregroundStop:Job?=null
-    fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);updateAutomaticActivity()}
-    fun backgroundStarted(value:Boolean){running.value=value;updateAutomaticActivity()}
-    private fun updateAutomaticActivity(){
+    init {
+        clipboardAccess.connect(clipboard)
+        scope.launch {while(isActive){delay(1000);chat.expire();clipboard.expire();screen.expire();screenVideo.expire()}}
+        scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
+        scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
+        scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
+        scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
+    }
+    private fun connectionActivity()=foreground || running.value || screen.state.value.active || screenVideo.state.value.active
+    fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);refreshConnectionActivity()}
+    fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
+    private fun refreshConnectionActivity(){
         foregroundStop?.cancel();foregroundStop=null
-        if(foreground || running.value)controller.setAutomaticActive(true)
-        else foregroundStop=scope.launch {delay(500);if(!foreground && !running.value)controller.setAutomaticActive(false)}
+        if(connectionActivity())controller.setAutomaticActive(true)
+        else foregroundStop=scope.launch {delay(500);if(!connectionActivity())controller.setAutomaticActive(false)}
     }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()

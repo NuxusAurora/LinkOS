@@ -10,6 +10,7 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
@@ -20,6 +21,9 @@
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
         <service android:name=".chat.ChatService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".peripherals.CaptureService" android:exported="false" android:foregroundServiceType="camera|microphone" />
+        <service android:name=".screen.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".screen.ScreenVideoCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <activity android:name=".screen.ScreenActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
         <activity android:name=".peripherals.PeripheralActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/Theme.LinkOS" />
         <receiver android:name=".clipboard.OtpSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
             <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>

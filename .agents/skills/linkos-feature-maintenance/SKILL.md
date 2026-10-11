@@ -22,6 +22,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
+| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、独立电脑窗口、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | H.264步骤1–5功能范围通过；步骤6结构#201发现P2旧recover失败回调影响新代，未通过、待修复复验；固定6268522及Huawei同5GHz真机待测见RD-043；JPEG失败候选未交付，无输入/音频/录像 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |

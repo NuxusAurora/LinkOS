@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Opt-in instrument APK overlay only; never merged into the production APK. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <application>
+        <activity android:name="dev.linkos.app.screen.VideoProbeActivity"
+            android:exported="true" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <service android:name="dev.linkos.app.screen.VideoProbeService"
+            android:exported="false" android:foregroundServiceType="mediaProjection" />
+    </application>
+</manifest>

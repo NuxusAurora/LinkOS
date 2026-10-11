@@ -46,6 +46,111 @@ rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s 3EV
 
 本次 Android 首次 DEX 构建报迁移前 C 盘根路径。确认自己的构建/守护进程停止后，持新构建票将 `android/.gradle/8.13`、`android/app/build`、`android/core/build` 的生成缓存隔离，再执行原 `android-build` 即成功。恢复仅涉及这些生成目录，不修改源码，不删除共享下载缓存或旧项目目录；隔离缓存验证后已清理。若再次出现同类错误，先检查日志中的根路径并重新取号，不能持失败票直接修复。构建成功不更新既有真机验收状态。
 
+## 视频第6步结构门槛（2026-10-11，当前）
+
+第6步跨链复查已执行但**未通过**，P2旧恢复失败回调缺少generation/epoch归属，会清掉新代decoder/画面。#201纯前端既有6项通过，deferred恢复Promise复现确认缺陷并以failed释放；复现fixture、26份入口摘要、身份/有限队列/取消逐项结果和后续修复验证要求集中在[结构复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。本轮只有文档提交，无新实现/构建或设备验收；现有6268522候选及第5步功能证据继续有效，结构门槛须修复后另取FIFO复验。
+
+当前AVC入口/命令沿用下方第5步；修改player恢复时需在reset后的请求处捕获本次代际/epoch，新配置或退休后忽略旧失败，同时保持当前恢复失败会结束。补两种时序回归并保留consume/decoder/dispose回归，必要设备复验按既有隔离AVD/FIFO执行，通过后提交实现再更新[RD-043](docs/verification/Real_Device_Pending.md)。Huawei同5GHz、真实硬件和端到端/LAN仍待用户集中真机验收。本轮未预览视觉/动效，不替换普通客户端、合入main或推送。
+
+## 视频第5步长时与异常（2026-10-08，当前）
+
+本步第一阶段#186通过：603.1276秒动态不同26.65fps，每窗≥25.30，资源增量及本地p95门槛通过，完整异常仪器1通过。生产同源#179宿主2/前端11/Rust56+5/core76、TS/Vite/release/两APK；最终仪器APK/lint0错误20 warnings。详细版本/数值/摘要、失败与适用范围集中见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。本轮产物根 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，开发候选两端同步更新；投屏本身无需外设驱动/桥，完整外设包仍按既有产物要求。
+
+生产入口沿用下方正式AVC路径，新增约束在 `windows/src-tauri/src/screen_video.rs`：持续播放消费龄≥180ms连续2秒且上次恢复≥5秒，按原关键帧退休恢复；配置重置压力。subscriber四槽也包含配置事件，capacity同时检查槽/AU/字节。原恢复3次/10秒、配置及首IDR各5秒、500ms残片/15秒活性不变。维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+测试源码为androidTest `ScreenVideoBridgeDeviceTest.kt` / `ScreenVideoMotionActivity.java`；宿主 `scripts/screen-video-device-test.mjs`；统计、精确EXE及子进程资源、正常OS关窗口入口依次为 `scripts/lib/screen-video-acceptance.mjs`、`screen-video-resources.ps1`、`screen-video-close-window.py`，统计回归 `scripts/tests/screen-video-acceptance.test.mjs`。所有构建/测试按全局FIFO，干净HEAD副本加本轮修改，排除旧JPEG候选；构建命令与环境见上述记录，沿用 `scripts/screen-video-stream.init.gradle` 测试manifest。B5582 boot并安装本轮两APK后，从申请票对应设计worktree运行：
+
+```powershell
+rtk proxy node --test scripts/tests/screen-video-acceptance.test.mjs
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 600 --min-fps 24 --recovery true --acceptance true
+```
+
+`acceptance`要求≥600秒和recovery；每约30秒记录PC单调时间的接收/解码/绘制/不同画面、本地p95、队列，以及EXE+WebView资源和Android PSS；门槛、热身排除与增量预算见统计模块/专项记录。仪器motion期限seconds+120，其他阶段180秒。诊断用 `--smoke true --seconds 20`，只标记matrix smoke。
+
+矩阵包含原有授权/方向/decoder/650ms消费拥塞/双端停止/断连，加240ms持续消费完整质量阶梯/回升、真实still报告、20秒仅抑制AU但保留原认证WSS心跳、新配置后恢复、FLAG_SECURE实际flag/黑像素、精确本轮EXE窗口WM_CLOSE、真实通知PendingIntent、真实Keyguard锁屏及新系统确认。专用B应无其他信任、无安全PIN；测试临时授予通知并启用滑动锁屏，宿主保存并恢复原状态。仅测试APK反射自身media边界；不新增生产授权绕过。熄屏且锁屏disabled=true不能算锁屏通过。
+
+宿主结束清理自身仪器/EXE/reverse/QR/报告/信号并恢复设置；调用方关闭本票AVD，核对进程和5582/5583/9241监听消失才释放。失败绑定只在确认属于自己且成功备份后清理。全部ADB明确B，不重启ADB或操作真实手机。
+
+第5步后的第6步结构复查已执行，未通过项及修复入口见顶部；[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz集中真机仍待执行，硬件、实体端到端/LAN、OEM/温度待验。保持设计分支，不替换普通客户端、合入main或推送。下方步骤1–4命令/结果为历史。
+
+## 视频第4步拥塞、恢复与方向（2026-10-07，历史）
+
+当前候选 `379db01`（含798707a）。源码入口沿用下一节正式AVC，新增core `ScreenVideoAdaptation.kt`；controller拥有反馈/质量/代际/首IDR期限，service拥有同次授权的VirtualDisplay/codec Surface，Rust `screen_video.rs`管理有界恢复，窗口注册 `video_recover`，player退休旧decoder/帧，viewer清屏显示恢复。唯一 `protocol/screen-media-v1.json` 新增认证control上的 `video_feedback`，AVC两端同步更新，旧JPEG路径保留；维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+质量4/2/1Mbps、1280/720上限30fps，再1Mbps、960/540上限24fps，0.6Mbps、640/360上限15fps；每秒采样，2次不健康降一档、5秒保持、12次健康升一档。队列有界，不任意丢H.264依赖帧；错误/超时/接收突发触发新配置+首IDR，恢复3次/10秒，等新配置和每代首IDR各5秒。旋转/尺寸仅resize/setSurface同一VirtualDisplay，不以同次授权创建第二个display；超限结束，再次开始须新系统确认。
+
+FIFO下干净索引副本执行下一节npm/Rust/core/两APK/lint/release命令，同一 `scripts/screen-video-stream.init.gradle` 测试manifest；不得混入未通过JPEG候选。B5582/lane-b/CDP9241实际联调：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24 --recovery true
+```
+
+`--recovery true`追加方向/回转、一次真实decoder错误、650ms消费IPC请求延迟/降码率、解除后的突发恢复、静态16秒。正常路径仍含系统拒绝/允许、全屏/几何、两端停止、重授权和断连。Tauri invoke只读，宿主延迟实际fetch请求、保留payload/headers并验证数量；不改身份/许可或伪造帧。失败保留result/阶段状态；强停中断仪器finally时，下一票仅备份清理自有专用B失败绑定。结束关闭自己EXE/仪器/reverse/QR/阶段文件，调用方关闭本票AVD并确认进程/端口消失后释放。
+
+最终#163：前端11/Rust54+5/core76、两APK/release、lint0错误20 warnings；B仪器1、20秒不同26.37fps、方向/decoder/4Mbps降2Mbps/突发gen5恢复/静态/停止通过。纯回归验证首IDR不来即使心跳也5秒截止。完整环境、命令、源/产物摘要和限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)；产物 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007/{LinkOS.apk,LinkOS-test.apk,linkos.exe}`。投屏本身无需桥/DLL，外设整包仍按既有三件产物要求核对。
+
+第4步当时为短时验收；第5步已扩展阶段期限、长期取样和完整矩阵，当前命令/状态见顶部。唯一RD-043仍待用户集中真机测试；以下第3步“方向/过载明确停止”为历史描述。
+
+## 视频第3步正式媒体推送（2026-10-07，本步通过）
+
+开发候选 `1c81389`：手机聊天页“屏幕投屏”→可信电脑→每次系统确认→独立电脑视频窗口。ScreenActivity现在调用core `ScreenVideoController.kt`，app `screen/ScreenVideoCaptureService.kt`拥有采集/Surface编码，`VideoConnection.kt`与`pairing/PairingClient.kt`复用可信挑战签名/TLS连接 `/linkos/media`。Windows `screen_video.rs`拥有有界媒体流，`session.rs`认证/路由、`screen_video_window.rs`及main.rs组合窗口/二进制Channel；`screen-video.html`、`src/screen-video-viewer.ts`/`screen-video-player.mjs`/`screen-video.css`显示。主页面只有状态摘要；协议仍是唯一 `protocol/screen-media-v1.json`，旧JPEG客户端路径保留。维护见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+在设计worktree按FIFO取号后，windows目录运行npm test/build；portable Cargo及独立target运行cargo test和 `cargo build --offline --release --bin linkos --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`。直接Cargo release必须显式custom-protocol，否则EXE访问开发URL；先完成前端build再编译。Android目录运行：
+
+```powershell
+rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" --console=plain -I ../scripts/screen-video-stream.init.gradle
+```
+
+init脚本只选择显式测试manifest `android/app/src/videoStream/AndroidManifest.xml`，仅测试APK声明独立Java动态Activity，不进入生产APK、不绕过系统授权。B boot_completed=1后显式 `adb -s emulator-5582` 安装两APK，再从设计worktree运行：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动票> --owner <owner> --lane b --exe <独立生产EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24
+```
+
+宿主要求本worktree全局活动票及专用B空测试信任，复用test-instance的lane-b/CDP9241隔离；真实配对、取消/全屏系统授权、实际AVC/Channel/WebCodecs、动态像素变化、全屏/恢复几何、两端停止、再授权及断连。截图使用CDP viewport模式，不能仅凭默认surface截图缺少工具栏判定UI裁切；同时核对实际画面比例和DOM可见边界。结束宿主清理自身EXE/reverse/QR/阶段文件，调用方关闭自己启动的B并等待实际进程/监听消失，再释放票。
+
+本步#156前端9、同源#155 Rust51+5/core73/lint0错误及两APK，真实仪器1通过；20秒不同绘制27.48fps/本地p95 19.7ms。环境、命令、干净索引导出和全部摘要见 [本步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。产物根 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`：LinkOS.apk、LinkOS-test.apk、cargo-target/release/linkos.exe。原dirty JPEG候选未混入这些产物。
+
+本版方向变化会停止，拥堵/decoder异常明确退出，重启须新系统授权；第4步处理适应/恢复/方向，第5–6步10分钟/最终结构/真机。此20秒验证不能替代实体Wi-Fi、硬件能力或长时稳定性。[RD-043](docs/verification/Real_Device_Pending.md)包含本次开发版本/摘要，仍待用户集中真机测试；普通EXE未替换。下节第1–2步及首版路径为历史，当前默认视频入口以上述源码为准。
+
+## 视频第2步媒体契约
+
+实现 `b00c50a`，独立 `protocol/screen-media-v1.json`、`android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt`、`windows/src-tauri/src/screen_media.rs`（由纯库lib.rs导出）。正式采集/会话/UI未接入，旧JPEG候选仍未通过；第3步在现有投屏worktree接入。边界与修改步骤见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+按FIFO取号，portable Cargo及独立CARGO_TARGET_DIR执行 `rtk proxy cargo test --manifest-path windows/src-tauri/Cargo.toml --lib`；Android目录用项目JDK/GRADLE_USER_HOME执行 `rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain`。同票B API36安装两APK，把唯一protocol JSON推入目标app `files/screen-media-v1.json`，运行 `ScreenMediaDeviceTest`；完整环境、命令和清理见 [专项记录](docs/verification/Screen_Media_Contract_2026-10-07.md)。向量改变时两端一起复验，不复制第二份永久向量。
+
+#150 Rust5/core75、两APK/lint0错误、ART向量1通过；持久输出 `D:/tool/LinkOS/.builds/screen-media-contract-20261007`。两APK含保留的未通过JPEG候选，只作协议仪器证据。硬件/LAN/10分钟及正式视频第3–6步未验证；RD-043补前置证据，不改首版待测版本。
+
+## 视频管线能力探针（2026-10-07，第1步已通过）
+
+测试模块 `80319dd`，#149实际API36 B软件Surface AVC→真实Tauri WebCodecs/RAF通过，动态不同画面29.47fps。完整命令/产物摘要/范围见 [能力记录](docs/verification/Screen_Video_Capability_2026-10-07.md)。正式投屏仍JPEG；下节的“硬件视频未实现”继续适用于正式功能，不能使用探针代替正式认证链路。
+
+源入口：`android/app/src/androidTest/java/dev/linkos/app/screen/VideoProbeActivity.java` / `VideoProbeService.java`；独立 `android/app/src/videoProbe/AndroidManifest.xml`；`scripts/screen-video-probe.init.gradle`；`scripts/screen-video-probe.mjs`、`scripts/lib/screen-video-probe.mjs` / `screen-video-webcodecs.mjs`；解析回归 `scripts/tests/screen-video-probe.test.mjs`。仅测试APK声明探针；不增加生产依赖/CSP或权限。适用于专用API36 B，非旧Android或真实手机安装入口。
+
+先按FIFO领全局独占票，在android目录显式编译 `rtk proxy ./gradlew.bat :app:assembleDebugAndroidTest --no-daemon '-Pkotlin.compiler.execution.strategy=in-process' --console=plain -I ../scripts/screen-video-probe.init.gradle`，复制 `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` 到任务独立输出；不要使用普通android-test-build覆盖此overlay后仍以旧摘要验收。Node回归 `rtk proxy node --test scripts/tests/screen-video-probe.test.mjs`。同票启动B、确认boot_completed=1、显式 `adb -s emulator-5582` 安装原首版APK及新测试APK后运行 `rtk proxy node scripts/screen-video-probe.mjs --ticket <活动票> --owner <owner> --exe <隔离EXE> --out <独立证据目录> --seconds 20`。
+
+脚本要求专用B/当前worktree活动全局票，CDP9241须空闲，EXE显式lane-b，临时媒体socket只绑定127.0.0.1且以本进程令牌限制；通过CDP提交有界实际编码字节而不放宽CSP。真实系统取消后必须无媒体连接，重新授权后测实际绘制像素变化；性能只记录，无正式24fps/10分钟通过声明。结束脚本清理测试包、socket/reverse/EXE/decoder；调用方关闭自己启动的B并确认5582/5583/9241监听消失后释放票。
+
+本次持久输出 `D:/tool/LinkOS/.builds/screen-video-capability-20261007`：测试APK、`run-149/result.json` / `webview-avc-motion.png`、构建/运行/AVD日志和source/artifact摘要。原首版EXE仍在`.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`，未覆盖。电脑真正硬件解码和Huawei/LAN仍待验证；第2步纯契约已通过，正式视频步骤3–6未实现，后续真机统一见RD-043。
+
+## 投屏滑动流畅性修复（2026-10-07，验证中）
+
+当前修复第一阶段未通过：JPEG/v2候选B36动态实测约13fps，未达18fps门槛，未提交实现/交付；原首版产物保持。官方方案调研与后续H.264实施/验收步骤见 [视频链路规划](docs/plans/Screen_Video_Pipeline.md)，硬件视频功能尚未实现。以下命令用于未提交JPEG候选的验证，不代表已发布功能。
+
+Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手机和电脑都需更新才能用v2，签名/信任和单次系统确认不变。入口仍为ScreenCaptureService/ScreenController、screen.rs、screen-viewer.ts；契约增加`protocol/screen-v2.json`，共享向量及时隙/版本/停止迟到响应回归。不含H264/音频/输入控制。
+
+本轮输出隔离于`D:/tool/LinkOS/.builds/phone-screen-smooth`；当前首版EXE不覆盖。按FIFO运行windows-check/android-check/android-test-build及独立release。桥脚本新增真实动态测试Activity（仅测试APK），旧APK/EXE基线显式`--min-fps 0`，新版默认`--min-fps 18`；`motion.json`记录接收/显示/不同画面速率。AVD转发不证明华为实体LAN性能，目标30fps不作为实测保证。记录见`docs/verification/Screen_Smooth_2026-10-07.md`。
+
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。
+
+本轮实现 `624f814000415d2dd06a5b663da1153d42fb02af`，隔离产物：`D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；电脑 `D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`（同目录保留桥接器/DLL，投屏本身无需注册摄像头或音频驱动）。#142 第一阶段通过，前端5/Rust44/core66/lint0错误及实际系统授权/画面/旋转/停止/重启/断连，见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。普通客户端仍运行，保留独立分支，未替换正式产物；真实手机/OEM及LAN按唯一清单RD-043集中验收。
+
+源码：`protocol/screen-v1.json`；Android core ScreenController、app screen/ScreenActivity/ScreenCaptureService；Windows screen.rs/screen_window.rs、src/screen-viewer.ts/screen-panel.ts、screen.html。职责、兼容、限制与更新步骤见 [维护指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。画面仅在内存，不录制；首版8fps上限、长边1280/短边720、JPEG每帧64000字节上限，复杂画面/网络拥堵降低质量或尺寸。音频/输入不包含。
+
+第一阶段从设计worktree按FIFO运行windows-check/android-check/android-test-build；隔离EXE指定`CARGO_TARGET_DIR=D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target`并windows-build -BuildOnly。实际链路脚本：`rtk proxy node scripts/screen-device-test.mjs --ticket <票号> --owner <owner> --lane b --exe <本轮EXE> --python-libs <Pillow/zxingcpp库目录> --out D:/tool/LinkOS/.builds/phone-screen-mirroring/evidence`，专用B须已启动并明确`adb -s emulator-5582`安装两APK。真实系统授权/拒绝、MediaProjection、TLS、原生显示、旋转/两端停止/重启/断连及截图；结束清理脚本自身实例/reverse/QR，关闭本轮启动的B再释放。第二阶段按唯一真机清单由用户集中执行。
+
 ## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
 
 Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。
