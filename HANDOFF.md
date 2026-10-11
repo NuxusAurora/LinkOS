@@ -1,5 +1,11 @@
 # Handoff
 
+## 投屏恢复修复与主线集成候选（2026-10-11）
+
+实现770b9f0：合并已提交视频投屏与最新main，修复旧恢复Promise迟到失败误停新decoder；保留目录分页/外设页owner机制，修正Runtime订阅前初始化并纳入活动投屏保活。第一阶段最终#205通过并清理释放后提交；前端15/宿主6/Rust57+5/core78、构建/lint，以及API36 B适用仪器10、实际视频完整短矩阵1和相机TLS/生命周期仪器1+宿主1通过。范围限定解耦复核通过，失败历史、来源/产物和视觉限制集中见[集成证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
+
+候选已包含main275380d，主线快进另取FIFO并记录实际SHA。本轮未重新部署；已安装两端仍为下节的无投屏版本。新版及RD-036–038直接生命周期复测按[唯一清单](docs/verification/Real_Device_Pending.md)，RD-043仍待用户集中真机测试。旧投屏worktree14份未提交候选及screen-integration暂存工作前后摘要不变，不推送。以下带日期段落描述各轮历史状态。
+
 ## EXE构建与手机安装（2026-10-11）
 
 按用户要求从当前main既有源码完成固定EXE/桥接器/DLL和Android APK构建，华为PLA-AL10覆盖安装Success、MainActivity启动ok，设备APK哈希与本次产物一致，数据目录保持。最终普通电脑PID9424窗口响应正常，手机应用留运行。产物、SHA、命令及范围见[交付记录](docs/verification/Build_Install_2026-10-11.md)；APK在artifacts/build-install-20261011/LinkOS.apk，电脑仍用既有固定release路径。

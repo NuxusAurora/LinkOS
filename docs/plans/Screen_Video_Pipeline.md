@@ -1,6 +1,6 @@
 # 投屏视频链路调研与实施方案
 
-2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–5步已经通过各自范围验证，第6步结构复查2026-10-11已执行但发现P2未通过，第二阶段仍待用户集中真机验收。现有授权仍只包含用户主动开始的只读屏幕投屏；当前不是整条视频方案或真机验收完成。
+2026-10-07，用户反馈华为 Mate70 Pro 同 Wi-Fi 下画面连续更新，但滑动和动画不流畅，并要求参考大厂做法。本文记录调研和分步实施；第1–5步已有各自范围历史验证，第6步2026-10-11发现的P2已在770b9f0修复，受影响播放器/调用链与main生命周期复核及#205第一阶段通过。第二阶段仍待用户集中真机验收，新版长时/实体性能不由旧证据自动覆盖。现有授权仍只包含用户主动开始的只读屏幕投屏。
 
 ## 查到的公开证据
 
@@ -63,6 +63,8 @@ WebCodecs 受 WebView 版本、系统 codec、GPU 与配置影响，硬件偏好
 
 2026-10-11，**第6步结构复查已执行、未通过**：跨手机Controller/平台服务/媒体认证/Rust Hub/窗口/decoder追踪，职责、依赖及应用层有限预算成立；player旧代recover Promise迟到失败缺少epoch/generation归属，可销毁已配置的新代。#201现有player6项通过，deferred复现确认；逐项结论、源摘要和最小修复/回归建议见[结构复查记录](../verification/Screen_Video_Structure_2026-10-11.md)。本轮只提交文档，下一步修复并按FIFO复验后重查结构。
 
-Huawei同5GHz真机仍待用户集中验收；AVD及消费注入不证明实体端到端/弱网、硬件加速、温度或OEM结果，RD-043保持待用户集中真机测试。保留设计分支与6268522候选，不替换普通客户端、合入main或推送。
+2026-10-11，修复及集成实现770b9f0：reset后捕获恢复epoch/generation，旧失败不能停止新decoder，当前失败仍结束；ScreenActivity复用main页面owner、活动采集保活并修正订阅前初始化。#203先确认RED，最终#205自动回归/实际短视频完整矩阵/目录导航及Camera2/TLS生命周期通过、资源清理后提交，受影响调用链范围限定解耦复核通过。全部数字、初次失败、来源/产物及新版长时保留项集中见[集成记录](../verification/Screen_Recovery_Integration_2026-10-11.md)。旧复查P2在此关闭，原失败证据不删除。
+
+Huawei同5GHz真机仍待用户集中验收；AVD及消费注入不证明实体端到端/弱网、硬件加速、温度或OEM结果，RD-043更新770b9f0且保持待用户集中真机测试。主线按独立合入FIFO推进，不重新部署或推送；旧6268522和#186只保留历史范围。
 
 本轮实际分层入口更新：新增core ScreenVideoController持有认证目标/状态；app ScreenVideoCaptureService拥有平台资源，VideoConnection认证适配；Rust screen_video.rs纯Hub、screen_video_window.rs组合、session.rs认证；screen-video-player.mjs/viewer拥有decoder/画面。上文解耦约定中ScreenController/ScreenCaptureService、screen.rs/window/viewer为最初路径，当前新AVC按这些独立模块维护，旧路径保留JPEG兼容，避免混改未通过候选。

@@ -1,5 +1,11 @@
 # 手机外设、拍照与只读文件夹
 
+## 2026-10-11 投屏集成后的页面生命周期
+
+770b9f0保留下方main目录分页和Activity owner设计，加入ScreenActivity owner及活动JPEG/AVC保活。Runtime字段必须先于立即执行的StateFlow collector初始化；每次活跃条件变化取消旧500ms关闭任务，再按当前页面/ChatService/投屏active核对。全部owner/服务/投屏都结束才允许关闭，PairingController不依赖Activity。同时检查系统选择器/权限临时owner和onDestroy释放，不把页面前台当采集授权。
+
+最终#205 core78/目录导航等仪器10、实际Camera2/TLS照片与后台关闭的切页/旋转/SAF取消/返回/Home仪器1+宿主1通过，源码/命令/失败集中见`docs/verification/Screen_Recovery_Integration_2026-10-11.md`。SharedStorageDeviceTest要求临时allow所有文件权限；PeripheralBridgeDeviceTest空根前提要求default且无SAF授权，顺序运行时必须恢复，不能误将非空合法根认作产品缺陷。RD-036–038更新本版生命周期且保留原真机矩阵，仍待用户集中验收。
+
 ## 2026-10-08 目录帧预算与内部页会话
 
 实现 `69f887c`，第一阶段最终 #190 通过，同运行源码的 core63/前端2/Rust41及目录/导航仪器7复用#189。实际 Camera2→固定TLS→照片校验与生命周期仪器1/宿主1通过；初次桥等待超时保留在[专项证据](../../../../docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。RD-036–038按唯一清单等待集中真机复测。

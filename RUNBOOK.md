@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 视频投屏恢复修复版本（2026-10-11，主线集成候选）
+
+源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
+
+本轮已验证产物在`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011`：LinkOS.apk、仅AVD用LinkOS-test.apk；电脑完整目录为cargo-target/release（linkos.exe旁保留桥接器/DLL）。**尚未重新安装物理手机或替换普通EXE**，下节仍是目前安装的历史版本。以后安装/覆盖固定输出/运行冒烟另取FIFO，核对真实serial和两端摘要，保留生产绑定；不把仅源码快进当成用户设备已经更新。
+
+Runtime owner字段必须先于立即执行的StateFlow订阅初始化；ScreenActivity沿用owner入口，活动投屏纳入保活，无页面/后台服务/活动采集时500ms退出。目录仪器需要临时所有文件app-op allow，外设照片桥的空根夹具则要求恢复default且无SAF授权。专用B测试信任须为空或成功备份隔离并原字节恢复，不能清物理手机或他人绑定。#205是短时矩阵及自动回归通过；新版本10分钟/实体性能、OEM、权限与RD-036–038继续按[唯一清单](docs/verification/Real_Device_Pending.md)集中验收。
+
 ## 最新构建与手机安装（2026-10-11）
 
 当前交付EXE为`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`，相邻桥接器/DLL已同步重建；Android APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，已覆盖安装USB华为PLA-AL10并启动，设备包哈希一致。两端版本仍0.1.0，构建来源main49e9296（运行源码与任务起点6212b1f相同）。摘要、签名/lint、文件占用重试及临时目录清理见[本次交付记录](docs/verification/Build_Install_2026-10-11.md)。
