@@ -3,13 +3,13 @@
 ## task: phone-app-update-20261011
 - 负责人：当前主代理；不使用子代理
 - 开始/更新：2026-10-11T06:53:00-07:00
-- 状态：实现已保存，准备第一阶段FIFO；独立设计分支 codex/phone-app-update
-- 正在做：验证旧APK检测、自动USB传送和明确点击覆盖安装；主代理复查边界与实际窗口/数据保持。
+- 状态：实现932b7ca已提交，#214第一阶段通过清理；准备main合入FIFO
+- 正在做：保存唯一RD-044及证据文档，核对最新main并快进固定候选。
 - 为什么：旧APK无升级接收器且未知消息会断连；不改变v1认证或要求先安装新协议才能升级。
 - 涉及范围：Windows独立更新控制器/USB适配/打包入口及连接页状态；Android/Windows下一版版本号；计划、维护与验证/真机清单。
 - 基线：main d6d73c20c0acff1e0b5f0f521bddc0c1997c6e7a；本worktree C:/Users/jacky/.codex/worktrees/phone-app-update/LinkOS。
 - 共享资源：同仓库FIFO、SDK/AVD与桌面；测试前取号。普通PID40800及实体手机不操作。
-- 独立缓存区：D:/tool/LinkOS/.builds/phone-app-update-20261011/task-cache；产物/命令/证据在同父目录，构建隔离目标。
+- 独立缓存区：D:/tool/LinkOS/.builds/phone-app-update-20261011/task-cache已清理并确认不存在；产物/命令/证据保留同父目录，构建隔离目标。
 - 当前改动/影响：独立Controller/USB适配/固化资源摘要、连接页升级区域、0.1.1/code2和打包/真实EXE仪器已接入。复制原Cargo依赖到专属target，.tools及node_modules复用既有依赖（共享缓存，FIFO）；未改旧源/生产程序，无网络发布/下载服务器授权。
 - 协作提示：保留main、其他worktree与生产身份/绑定；仅安装dev.linkos.app配套APK、禁止降级/卸载/清数据；本地提交，不推送。
 

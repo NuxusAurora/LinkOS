@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-## 下一版 USB 手机升级（0.1.1，第一阶段待测）
+## 下一版 USB 手机升级（0.1.1，第一阶段通过）
 
-连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。此节描述待验证实现，尚未替换普通程序或实体手机。
+连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。完整EXE在上述输出的cargo-target/release、APK在phone-package；尚未替换普通程序或实体手机。
 
 完整发行构建必须准备同签名APK与官方ADB，并编译固化到EXE；在独立worktree、FIFO下运行：
 
