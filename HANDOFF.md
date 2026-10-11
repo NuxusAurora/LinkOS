@@ -1,10 +1,12 @@
 # Handoff
 
-## 投屏恢复修复与主线集成候选（2026-10-11）
+## 投屏恢复修复与主线集成完成（2026-10-11）
 
 实现770b9f0：合并已提交视频投屏与最新main，修复旧恢复Promise迟到失败误停新decoder；保留目录分页/外设页owner机制，修正Runtime订阅前初始化并纳入活动投屏保活。第一阶段最终#205通过并清理释放后提交；前端15/宿主6/Rust57+5/core78、构建/lint，以及API36 B适用仪器10、实际视频完整短矩阵1和相机TLS/生命周期仪器1+宿主1通过。范围限定解耦复核通过，失败历史、来源/产物和视觉限制集中见[集成证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
 
-候选已包含main275380d，主线快进另取FIFO并记录实际SHA。本轮未重新部署；已安装两端仍为下节的无投屏版本。新版及RD-036–038直接生命周期复测按[唯一清单](docs/verification/Real_Device_Pending.md)，RD-043仍待用户集中真机测试。旧投屏worktree14份未提交候选及screen-integration暂存工作前后摘要不变，不推送。以下带日期段落描述各轮历史状态。
+FIFO #206已将干净main从275380d97eb1da3fd81cbbc999c01bc2baee5e23精确快进至固定候选8b99971aff5de24af8047d2f87b2bdb6042b690b（实现770b9f0、清单/指导文档8b99971），被测运行源码diff为空；原普通EXE在ignored构建目录运行且不依赖主线源码，未覆盖产物或停止用户实例。#207仅文档收尾，不增加测试结论。task-cache已实际清理并核对不存在，命令/证据/产物及依赖目标保留，自己的测试进程/AVD/端口/reverse已结束。
+
+本轮未重新部署；已安装两端仍为下节的无投屏版本。新版及RD-036–038直接生命周期复测按[唯一清单](docs/verification/Real_Device_Pending.md)，RD-043仍待用户集中真机测试。旧投屏worktree14份未提交候选及screen-integration暂存工作前后摘要不变，不推送。以下带日期段落描述各轮历史状态。
 
 ## EXE构建与手机安装（2026-10-11）
 

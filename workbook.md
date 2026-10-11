@@ -1,4 +1,6 @@
-﻿# Workbook
+# Workbook
+
+2026-10-11投屏恢复修复与main集成完成：实现770b9f0、最终第一阶段#205通过清理、#206固定候选8b99971快进主线、#207文档收尾。四项旧恢复时序回归、适用AVD完整短视频矩阵及目录/导航/相机TLS生命周期通过，范围限定解耦复核通过；初次失败及性能保留项见docs/verification/Screen_Recovery_Integration_2026-10-11.md。自己的task-cache已确认不存在，命令/日志/截图/产物和依赖目标保留；旧两个开发worktree未提交/暂存状态及diff摘要不变。本轮未重新部署，RD-043及RD-036–038按唯一清单待用户集中真机测试，不推送。当前无本任务活动登记。
 
 此前构建/安装任务已结束。2026-10-11用户要求的EXE/APK构建及华为手机覆盖安装已完成，#198构建/签名/安装/启动通过，#199确认缓存清理并从正常环境恢复电脑实例，#200仅文档收尾。第一次文件占用失败及清理描述更正、当前产物/命令均记录在[交付证据](docs/verification/Build_Install_2026-10-11.md)。自有task-cache目录已确认不存在；APK/日志/命令副本保留artifacts/build-install-20261011，电脑和手机应用留运行供用户使用；功能/视觉待测状态保持，不推送。
 
@@ -7,18 +9,6 @@
 2026-10-08目录预算/内部外设页修复69f887c，第一阶段#190完成、同源#189回归复用，FIFO #191候选14b4dee已合入main；#192仅文档收尾。状态与保留项见HANDOFF、docs/verification/Peripheral_Session_Fixes_2026-10-08.md及唯一RD-036–038待测清单。
 
 2026-10-08任务AVD/宿主/Java/端口/reverse及QR/私有身份已清理，专属task-cache已清理；新APK、命令副本/截图/日志留设计worktree artifacts/peripheral-session-fixes，独立cargo-target保留作构建产物及复跑依赖。当轮正式EXE/真手机未更新，历史#170/#171和2026-10-07证据/产物保留。不推送。
-
-## task: screen-recovery-fix-20261011
-- 负责人：当前投屏修复与主线集成聊天
-- 开始/更新：2026-10-11T05:50:54-07:00
-- 状态：实现770b9f0已提交；#203 RED确认、#204初始化失败保留、最终#205通过清理释放；登记新版真机清单并准备FIFO主线快进
-- 正在做：修复旧恢复 Promise 迟到失败清掉新投屏画面的缺陷，同步已提交投屏分支与最新 main，验证后合入 main。
-- 为什么：用户明确要求修复并入主线；当前安装版本未包含投屏。
-- 涉及范围：投屏播放器/回归、已提交投屏功能集成、对应维护指导、HANDOFF/RUNBOOK、RD-043；保留其他 worktree 的未提交 JPEG 候选和集成差异。
-- 共享资源：同仓库 FIFO；测试取得资格后用专用 AVD B/隔离实例与构建输出；main 合入另取票。
-- 独立缓存区：D:/tool/LinkOS/.builds/screen-recovery-fix-20261011/task-cache；源码在新建 screen-recovery-fix worktree。
-- 当前改动/影响：已提交投屏与main语义合并、播放器回归先行；原真机复测优先级转为投屏修复集成，既有功能验收状态保留。
-- 协作提示：不修改 phone-screen-mirroring 和 screen-integration 中未提交工作；只合并已提交投屏候选；不推送。
 
 ## 已提交投屏分支的历史交接
 

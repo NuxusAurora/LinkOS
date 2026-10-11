@@ -57,8 +57,10 @@ rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidT
 
 电脑EXE旁保留同源原生桥接器/DLL，本轮未改其源码。已查看正式竖屏/横屏/全屏、恢复、停止清屏与保护黑屏截图；沿用ios-hig-design的信息层级/间距/可达控件、widgetkit的尺寸/禁用及终态、activitykit的恢复/停止状态、avoid-ai-design detect检查现有系统风格。没有新增视觉模板。截图显示画面比例contain、停止可达、结束清屏；部分全屏CDP截图仅画布，不冒充完整工具栏或OEM动效、读屏/大字验收。
 
-原AVD测试信任DB三文件已原字节恢复，通知/disabled-keyguard与MANAGE_EXTERNAL_STORAGE默认值恢复，reverse为空；本票camera/mic临时grant已撤回（相机原拒绝有证据，麦克风原grant未提前记录），专用AVD后台胶囊保持仪器关闭状态。私有向量/QR/scene/相机截图、临时宿主身份已清理；自己EXE、仪器、宿主、Java、AVD及5582/5583/9241监听已结束。原生产电脑程序与实体手机未操作。持久日志、截图和APK/EXE/cargo依赖保留，task-cache在交接保存后清理。
+原AVD测试信任DB三文件已原字节恢复，通知/disabled-keyguard与MANAGE_EXTERNAL_STORAGE默认值恢复，reverse为空；本票camera/mic临时grant已撤回（相机原拒绝有证据，麦克风原grant未提前记录），专用AVD后台胶囊保持仪器关闭状态。私有向量/QR/scene/相机截图、临时宿主身份已清理；自己EXE、仪器、宿主、Java、AVD及5582/5583/9241监听已结束。原生产电脑程序与实体手机未操作。持久日志、截图和APK/EXE/cargo依赖保留，task-cache已成功删除并核对不存在，命令副本先保存到commands。
 
 ## 第二阶段及主线合入
 
-新版RD-043及直接受影响的RD-036–038生命周期版本登记在[唯一真机清单](Real_Device_Pending.md)，均**待用户集中真机测试**。Huawei同5GHz、真实手机/电脑硬件、实体端到端/温度、OEM后台和显示/辅助功能仍未验证。两端安装产物仍为早先无投屏版本；本轮没有重新部署或推送。合入票及main前后SHA另由HANDOFF记录，测试票不替代合入票。
+新版RD-043及直接受影响的RD-036–038生命周期版本登记在[唯一真机清单](Real_Device_Pending.md)，均**待用户集中真机测试**。Huawei同5GHz、真实手机/电脑硬件、实体端到端/温度、OEM后台和显示/辅助功能仍未验证。两端安装产物仍为早先无投屏版本；本轮没有重新部署或推送。
+
+FIFO **#206 passed**：2026-10-11T13:28Z，在`D:/tool/LinkOS`以`git merge --ff-only 8b99971aff5de24af8047d2f87b2bdb6042b690b`将main从`275380d97eb1da3fd81cbbc999c01bc2baee5e23`快进到固定候选；main/设计工作区干净、候选包含最新main、与770b9f0被测运行源码diff为空。没有main源码构建/测试/dev server占用；旧普通EXE仅运行ignored独立构建产物，快进不覆盖该产物或身份。原始回执在证据根main-integration-206.json，Git结束并释放。**#207仅文档交接/登记清理**，不改变运行输入、不增加功能验收结论。

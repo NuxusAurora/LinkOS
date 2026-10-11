@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-## 视频投屏恢复修复版本（2026-10-11，主线集成候选）
+## 视频投屏恢复修复版本（2026-10-11，已合入main）
 
-源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
+源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏；#206将main快进到8b99971，#207仅交接文档。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
 
 本轮已验证产物在`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011`：LinkOS.apk、仅AVD用LinkOS-test.apk；电脑完整目录为cargo-target/release（linkos.exe旁保留桥接器/DLL）。**尚未重新安装物理手机或替换普通EXE**，下节仍是目前安装的历史版本。以后安装/覆盖固定输出/运行冒烟另取FIFO，核对真实serial和两端摘要，保留生产绑定；不把仅源码快进当成用户设备已经更新。
 
