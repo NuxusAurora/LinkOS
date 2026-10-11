@@ -34,6 +34,8 @@
 
 ## 开发工具
 
+2026-10-11既有源码EXE/APK构建、USB安装及实际启动核对见[交付记录](../../../../docs/verification/Build_Install_2026-10-11.md)。固定EXE被构建途中重新启动的旧实例占用时保留日志、核对旧文件哈希并如实释放失败票，再排队按原入口重试；不在活动票中修改工具源码。独立TEMP构建后，自动启动的普通客户端/WebView也可能继承该目录并锁住临时文件；清理前核对本次进程归属，从正常环境重启，限定删除绝对目标并验证目录不存在。缓存删除的非终止错误不能按成功退出码忽略，其他应用/WebView不受此流程清理。构建/安装不改变唯一真机清单的功能验收状态。
+
 2026-10-01：`scripts/dev.ps1 windows-build` 默认通过Git common-dir使用主工作区 `.builds/phone-peripherals/cargo-target`，覆盖已有release三份程序并启动。构建层拥有精确路径停机、临时备份、失败恢复与启动生命周期，不读取业务状态、不改用户数据；显式target+BuildOnly保留隔离测试，运行中的测试目标拒绝覆盖。共享产物/进程操作先取号。更新时验证默认路径、退出码、恢复旧文件、构建及真实启动；Windows PowerShell5正常stderr不能作为编译失败。命令见RUNBOOK，证据见 `docs/verification/Desktop_Replace_2026-10-01.md`。
 
 实体工作区现为 `D:/tool/LinkOS`，便携工具、ignored 产物及保留的集成 worktree 已一起迁入，旧路径以映射兼容。目录迁移、共享工具 junction、Git common-dir/FIFO、闲置工作区保存与清理见 [工作区迁移指导](workspace-relocation.md)，当前路径/命令见 RUNBOOK，证据见 `docs/verification/Project_Relocation_2026-09-29.md`。含 junction 的目录采用原生目录重命名或保留链接的复制，避免递归 Move-Item 遍历共享目标。

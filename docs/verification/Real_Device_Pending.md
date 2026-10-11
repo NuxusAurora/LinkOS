@@ -2,6 +2,10 @@
 
 本文件是第二阶段待测状态的唯一维护入口。第一阶段先在设计 worktree 用虚拟机/模拟器及相关自动回归测试，通过清理后提交实现，再为这一次追加/更新本文件；真机项目由用户后续集中验收。两阶段共用同一 FIFO。操作方法见 [RUNBOOK](../../RUNBOOK.md)，主线/worktree 规则见 [合入指导](../../.agents/skills/linkos-test-queue/references/worktree-integration.md)。
 
+## 2026-10-11 · 当前交付产物（验收状态不变）
+
+本轮已从含实现69f887c的main重建固定EXE/桥接器/DLL，重新构建并安装华为PLA-AL10的APK。当前APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，SHA256 `ea5b8298a2862323cd8ead4d4ef43b3235f4904c33ad14e9491ca4ca10781f91`；电脑使用RUNBOOK中的固定release路径，EXE SHA256 `724d084977d36ae0b5d2f12798e6361aa37e01ec364ee9f6a9458e33ff57a738`。安装哈希及两端启动核对见[交付证据](Build_Install_2026-10-11.md)，仅构建/安装通过，没有新的功能/视觉验收。后续集中测试核对这次实际产物，RD-036–038及其他状态保持；下方旧APK摘要是原第一阶段及历史产物。
+
 ## 2026-10-08 · RD-036–038修复后待复测版本
 
 实现`69f887cb14522b1a322f956c4fd7956895c20c0b`，codex/peripheral-session-fixes，基线main333315c。第一阶段最终#190 passed，core63/前端2/Rust41/目录与导航7复用#189同运行源码；#190实际Camera2/TLS照片及关闭后台胶囊后的切页/旋转/SAF取消/返回/Home仪器1+宿主1通过。详见[本轮证据与限制](Peripheral_Session_Fixes_2026-10-08.md)。

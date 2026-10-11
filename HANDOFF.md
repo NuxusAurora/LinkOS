@@ -1,6 +1,12 @@
 # Handoff
 
-## 手机APK安装（2026-10-11）
+## EXE构建与手机安装（2026-10-11）
+
+按用户要求从当前main既有源码完成固定EXE/桥接器/DLL和Android APK构建，华为PLA-AL10覆盖安装Success、MainActivity启动ok，设备APK哈希与本次产物一致，数据目录保持。最终普通电脑PID9424窗口响应正常，手机应用留运行。产物、SHA、命令及范围见[交付记录](docs/verification/Build_Install_2026-10-11.md)；APK在artifacts/build-install-20261011/LinkOS.apk，电脑仍用既有固定release路径。
+
+#196因构建途中旧EXE重新启动锁定目标而失败，旧三文件保持完整；#198重试构建/安装通过。#199清理本次应用继承TEMP所占临时文件，重启到正常环境，缓存确认不存在，并更正#198过早报告清理完成的note。#200仅文档收尾，本地提交，不推送。190源码输入字节摘要前后一致；本轮没有新功能/视觉验收，RD-036–038继续待用户集中真机测试。
+
+## 手机APK安装（2026-10-11，先前单项安装）
 
 按用户单项要求，FIFO #193将2026-10-08目录预算/内部外设页修复APK覆盖安装到USB华为PLA-AL10，并启动MainActivity。安装Success、启动Status ok、设备base.apk SHA-256与原第一阶段产物一致；install -r保留应用数据目录。安装回执、路径及限制见[本次安装记录](docs/verification/Phone_APK_Install_2026-10-11.md)。手机应用留运行；没有功能或视觉验收、没有替换电脑EXE，唯一真机待测清单状态不变。#194仅文档收尾，本地提交，不推送。
 

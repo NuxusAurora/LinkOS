@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 最新构建与手机安装（2026-10-11）
+
+当前交付EXE为`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`，相邻桥接器/DLL已同步重建；Android APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，已覆盖安装USB华为PLA-AL10并启动，设备包哈希一致。两端版本仍0.1.0，构建来源main49e9296（运行源码与任务起点6212b1f相同）。摘要、签名/lint、文件占用重试及临时目录清理见[本次交付记录](docs/verification/Build_Install_2026-10-11.md)。
+
+日常执行现有`rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`及`android-build`，共享固定输出/安装前先FIFO取号，Windows清除继承的CARGO_TARGET_DIR。若使用任务专属TEMP，构建入口启动的普通客户端也会继承它；清理前核对本次实例，必要时从正常TEMP重启，使用删除错误及目录不存在核对实际清理。只停止核对过的目标实例，不批量结束WebView或其他应用。手机安装使用显式`adb -s 3EV0225618004634 install -r <本轮APK绝对路径>`。
+
+本次构建/签名、安装哈希和实际启动通过，没有新自动回归、虚拟机或真机功能/视觉结论。[唯一待测清单](docs/verification/Real_Device_Pending.md)继续保留RD-036–038等状态；下方带日期段落为原版本历史证据，不把2026-10-07旧产物用于本次安装核对。
+
 ## 目录分页与内部页面生命周期修复（2026-10-08）
 
 源码实现69f887c；运行入口仍为聊天页“手机外设与共享文件夹”和电脑“打开手机文件夹”。目录及根层共用完整4096字节JSON预算，根层“加载更多”消费roots offset；无需开启后台胶囊才能在内部页面保持认证连接。前台owner在LinkApplication/MainActivity/PeripheralActivity管理，无页面/无后台服务500ms后关闭；选择器/权限流程按各自owner暂留，销毁必释放。
