@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "transport": "LAN IPv4 UDP 53318; untrusted routing hints; reply source address + port; original pinned TLS/auth mandatory; no permissions/names/tokens/trust records",
+  "limit_bytes": 512,
+  "server_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+  "probe": {
+    "v": 1,
+    "type": "trusted_probe",
+    "server_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+  },
+  "offer": {
+    "v": 1,
+    "type": "trusted_offer",
+    "server_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "nonce": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+    "port": 53317
+  },
+  "vectors": [
+    {
+      "name": "valid",
+      "probe": "{\"v\":1,\"type\":\"trusted_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}",
+      "valid": true
+    },
+    {
+      "name": "wrong_id",
+      "probe": "{\"v\":1,\"type\":\"trusted_probe\",\"server_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}",
+      "valid": false
+    },
+    {
+      "name": "unknown",
+      "probe": "{\"v\":1,\"type\":\"trusted_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"extra\":1}",
+      "valid": false
+    },
+    {
+      "name": "version",
+      "probe": "{\"v\":2,\"type\":\"trusted_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}",
+      "valid": false
+    },
+    {
+      "name": "nonce",
+      "probe": "{\"v\":1,\"type\":\"trusted_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AA==\"}",
+      "valid": false
+    },
+    {
+      "name": "type",
+      "probe": "{\"v\":1,\"type\":\"key_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}",
+      "valid": false
+    },
+    {
+      "name": "duplicate",
+      "probe": "{\"v\":1,\"type\":\"trusted_probe\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"v\":1}",
+      "valid": false
+    }
+  ],
+  "offer_vectors": [
+    {
+      "name": "valid",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"port\":53317}",
+      "valid": true
+    },
+    {
+      "name": "wrong_id",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"port\":53317}",
+      "valid": false
+    },
+    {
+      "name": "nonce",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AA==\",\"port\":53317}",
+      "valid": false
+    },
+    {
+      "name": "port",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"port\":0}",
+      "valid": false
+    },
+    {
+      "name": "unknown",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"port\":53317,\"extra\":1}",
+      "valid": false
+    },
+    {
+      "name": "duplicate",
+      "json": "{\"v\":1,\"type\":\"trusted_offer\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"nonce\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"port\":53317,\"v\":1}",
+      "valid": false
+    }
+  ]
+}

@@ -20,6 +20,8 @@ class LinkRuntime(val app:Application) {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).addMigrations(TrustDatabase.MIGRATION_1_2).build()
     private val preferences=app.getSharedPreferences("linkos-chat",0)
+    private val deviceNameMutable=MutableStateFlow(preferences.getString("device-name","我的手机") ?: "我的手机")
+    val deviceName=deviceNameMutable.asStateFlow()
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
@@ -43,7 +45,7 @@ class LinkRuntime(val app:Application) {
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=SessionRouter(listOf(ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
-        keyResolver=PairingKeyClient(app))
+        keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
@@ -72,6 +74,14 @@ class LinkRuntime(val app:Application) {
         controller.setPolicy(TransportPolicy(wifi,bluetooth))
     }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
+    fun setDeviceName(value:String){
+        if(!PairingProtocol.validName(value)){controller.message("请输入较短的单行设备名称");return}
+        scope.launch {
+            val saved=withContext(Dispatchers.IO){preferences.edit().putString("device-name",value).commit()}
+            if(saved){deviceNameMutable.value=value;controller.message("手机名称已保存，下次连接时同步到电脑")}
+            else controller.message("名称无法保存，请检查存储")
+        }
+    }
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
     fun setClipboard(value:Boolean){preferences.edit().putBoolean("clipboard-enabled",value).apply();clipboard.setEnabled(value)}
     fun setOtp(value:Boolean){preferences.edit().putBoolean("otp-enabled",value).apply();otpMutable.value=value}

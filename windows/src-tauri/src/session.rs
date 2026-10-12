@@ -91,7 +91,7 @@ impl Shared {
 pub struct DeviceSnapshot { #[serde(flatten)] device: TrustedDevice, connected: bool, transport: Option<String> }
 #[derive(Serialize)]
 pub struct Snapshot {
-    running: bool, server_id: String, endpoint: String, addresses: Vec<String>,
+    running: bool, server_id: String, endpoint: String, addresses: Vec<String>, device_name: String,
     devices: Vec<DeviceSnapshot>, detail: String, qr_expires: Option<u64>,
     wifi_running: bool, bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
     key_discovery_port: Option<u16>,
@@ -169,7 +169,8 @@ impl SessionService {
         let wifi_running=self.wifi_task.as_ref().is_some_and(ServiceTask::running);
         let bluetooth_running=self.bluetooth_task.as_ref().is_some_and(ServiceTask::running);
         let running=wifi_running || bluetooth_running;
-        let wifi_endpoint=self.wifi_task.as_ref().filter(|s|s.running()).map(|s|s.endpoint.clone()).unwrap_or_default();
+        let current_addresses=addresses();
+        let wifi_endpoint=self.wifi_task.as_ref().filter(|s|s.running()).map(|s|current_endpoint(&s.endpoint,&current_addresses)).unwrap_or_default();
         let bluetooth_endpoint=self.bluetooth_task.as_ref().filter(|s|s.running()).map(|s|s.endpoint.clone()).unwrap_or_default();
         let endpoint=if wifi_running {wifi_endpoint.clone()} else {bluetooth_endpoint.clone()};
         let mut detail=match (wifi_running,bluetooth_running) {
@@ -189,7 +190,7 @@ impl SessionService {
         }}
         if !self.startup_notice.is_empty() { detail = self.startup_notice.clone(); }
         let key_discovery_port=self.key_task.as_ref().filter(|s|s.running()).and_then(|s|s.endpoint.parse().ok());
-        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:addresses(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}
+        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:current_addresses,device_name:crate::device_name::load(&self.dir).unwrap_or_default(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}
     }
     fn shared_state(&mut self)->Result<Arc<Mutex<Shared>>,String> {
         if let Some(shared)=&self.shared {
@@ -211,20 +212,22 @@ impl SessionService {
         self.stop_wifi().await;
         if !addresses().contains(&ip) && ip!="127.0.0.1" {return Err("请选择本机局域网 IPv4 地址".into());}
         let parsed:Ipv4Addr=ip.parse().map_err(|_|"地址无效")?;
-        let identity=Identity::load(&self.dir,vec![ip.clone()])?;
+        let hosts=if self.loopback_only {vec![ip.clone(),"10.0.2.2".into()]}else{vec![ip.clone()]};
+        let identity=Identity::load(&self.dir,hosts)?;
         let shared=self.shared_state()?;
-        let listener=TcpListener::bind((parsed,self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
+        // A production LAN listener survives address changes. Accepted interfaces are checked below.
+        let listener=TcpListener::bind((if parsed.is_loopback(){parsed}else{Ipv4Addr::UNSPECIFIED},self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
         let port=listener.local_addr().map_err(|_|"无法读取监听地址")?.port();
         // Production queries use a fixed LAN UDP port; test/bridge listeners stay on loopback with dynamic ports.
         let key_socket=UdpSocket::bind((if parsed.is_loopback() {Ipv4Addr::LOCALHOST} else {Ipv4Addr::UNSPECIFIED},if parsed.is_loopback() {0} else {crate::pairing_key::PORT}))
             .await.map_err(|_|"无法监听密钥查找端口 53318，请检查占用")?;
         let key_port=key_socket.local_addr().map_err(|_|"无法读取密钥查找端口")?.port();
         let(key_cancel,key_receiver)=watch::channel(false);
-        let key_task=tokio::spawn(serve_keys(key_socket,parsed,shared.clone(),key_receiver));
+        let key_task=tokio::spawn(serve_keys(key_socket,parsed,identity.id.clone(),port,shared.clone(),key_receiver));
         // Keep the assigned port on service restart so this process's ADB mapping stays valid.
         if self.loopback_only {self.port=port;}
         let(cancel,receiver)=watch::channel(false); self.identity=identity.id.clone();
-        let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared,receiver,self.changes.clone()));
+        let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared,receiver,self.changes.clone(),if parsed.is_loopback(){None}else{Some((self.dir.clone(),parsed))}));
         self.wifi_task=Some(ServiceTask {endpoint:format!("wss://{ip}:{port}/linkos"),cancel,task});
         self.key_task=Some(ServiceTask {endpoint:key_port.to_string(),cancel:key_cancel,task:key_task});
         self.invalidate_qr(); Ok(self.snapshot())
@@ -243,6 +246,7 @@ impl SessionService {
     }
     pub fn qr(&mut self,name:String)->Result<QrDisplay,String> {
         if !protocol::valid_name(&name) {return Err("设备名称需为 1–64 UTF-8 字节且不含控制字符".into());}
+        crate::device_name::save(&self.dir,&name)?;
         let status=self.snapshot(); if !status.running {return Err("请先开启 Wi-Fi 或蓝牙服务".into());}
         let alternate_endpoint=if status.wifi_running && status.bluetooth_running {status.bluetooth_endpoint} else {String::new()};
         let qr=PairingQr {v:1,name,server_id:self.identity.clone(),endpoint:status.endpoint,alternate_endpoint,token:protocol::random()?,expires:now()+protocol::QR_TTL};
@@ -260,6 +264,10 @@ impl SessionService {
     pub fn revoke(&mut self,id:String)->Result<Snapshot,String> {
         let result=self.shared.as_ref().ok_or("请先开启服务以读取可信记录")?.lock().map_err(|_|"状态不可用")?.revoke(&id);
         self.changes.send_modify(|v|*v=v.wrapping_add(1)); result?; Ok(self.snapshot())
+    }
+    pub fn set_name(&mut self,name:String)->Result<Snapshot,String> {
+        crate::device_name::save(&self.dir,&name)?;
+        self.invalidate_qr(); Ok(self.snapshot())
     }
     pub fn file_permission(&mut self,id:String,enabled:bool)->Result<Snapshot,String> {
         let mut s=self.shared.as_ref().ok_or("请先开启服务")?.lock().map_err(|_|"状态不可用")?;
@@ -289,19 +297,33 @@ impl SessionService {
 }
 impl Drop for SessionService {fn drop(&mut self){for service in [&self.wifi_task,&self.key_task,&self.bluetooth_task].into_iter().flatten(){let _=service.cancel.send(true);}}}
 
-async fn serve_keys(socket:UdpSocket,interface:Ipv4Addr,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>) {
-    let networks=if_addrs::get_if_addrs().unwrap_or_default().into_iter().filter_map(|i|match i.addr {
-        if_addrs::IfAddr::V4(a) if a.ip==interface => Some((u32::from(a.ip),u32::from(a.netmask))), _=>None
-    }).collect::<Vec<_>>();
+fn lan_peer_allowed(interface:Ipv4Addr,ip:Ipv4Addr)->bool {
+    if interface.is_loopback(){return ip.is_loopback()}
+    let current=addresses();
+    if_addrs::get_if_addrs().unwrap_or_default().into_iter().any(|i|match i.addr {
+        if_addrs::IfAddr::V4(a) if current.contains(&a.ip.to_string()) => u32::from(ip)&u32::from(a.netmask)==u32::from(a.ip)&u32::from(a.netmask),_=>false
+    })
+}
+fn current_endpoint(original:&str,current:&[String])->String {
+    let Some(address)=original.strip_prefix("wss://").and_then(|s|s.strip_suffix("/linkos")) else{return String::new()};
+    let Some((host,port))=address.split_once(':') else{return String::new()};
+    if host=="127.0.0.1" || current.iter().any(|ip|ip==host){return original.into()}
+    current.first().map(|ip|format!("wss://{ip}:{port}/linkos")).unwrap_or_default()
+}
+async fn serve_keys(socket:UdpSocket,interface:Ipv4Addr,id:String,port:u16,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>) {
     let mut bytes=[0u8;crate::pairing_key::LIMIT+1];
     loop {tokio::select! {biased;
         _=cancel.changed()=>break,
         received=socket.recv_from(&mut bytes)=>{
             let Ok((len,peer))=received else {break};
             let std::net::IpAddr::V4(ip)=peer.ip() else {continue};
-            let allowed=if interface.is_loopback() {ip.is_loopback()} else {networks.iter().any(|(address,mask)|u32::from(ip)&mask==address&mask)};
+            let allowed=lan_peer_allowed(interface,ip);
             if allowed && len<=crate::pairing_key::LIMIT {
-                let offer=std::str::from_utf8(&bytes[..len]).ok().and_then(|text|shared.lock().ok()?.key_message(text,&peer.to_string()).ok());
+                let offer=std::str::from_utf8(&bytes[..len]).ok().and_then(|text| {
+                    let mut s=shared.lock().ok()?;
+                    if s.fault.is_some(){return None}
+                    crate::trusted_discovery::reply(text,&id,port).or_else(||s.key_message(text,&peer.to_string()).ok())
+                });
                 if let Some(offer)=offer {let _=socket.send_to(offer.as_bytes(),peer).await;}
             }
             // Bound unauthenticated work and replies, including wrong-key traffic.
@@ -329,7 +351,7 @@ async fn bluetooth_bootstrap<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>
     Ok(None)
 }
 
-async fn serve(listener: TcpListener, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, mut cancel: watch::Receiver<bool>, changes: watch::Sender<u64>) {
+async fn serve(listener: TcpListener, mut tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, mut cancel: watch::Receiver<bool>, changes: watch::Sender<u64>, mut lan:Option<(PathBuf,Ipv4Addr)>) {
     let slots = match shared.lock() { Ok(s) => s.slots.clone(), Err(_) => return }; let mut tasks = JoinSet::new();
     loop {
         tokio::select! {
@@ -338,6 +360,15 @@ async fn serve(listener: TcpListener, tls: TlsAcceptor, server_id: String, share
             Some(_) = tasks.join_next(), if !tasks.is_empty() => {},
             accepted = listener.accept() => {
                 let Ok((socket, _)) = accepted else { break };
+                if let Some((dir,certificate_ip))=&mut lan {
+                    let Ok(std::net::SocketAddr::V4(local))=socket.local_addr() else{continue};
+                    if !addresses().contains(&local.ip().to_string()){continue}
+                    if local.ip()!=certificate_ip {
+                        let Ok(identity)=Identity::load(dir,vec![local.ip().to_string()]) else{continue};
+                        if identity.id!=server_id {continue}
+                        tls=TlsAcceptor::from(identity.config); *certificate_ip=*local.ip();
+                    }
+                }
                 if let Ok(slot) = slots.clone().try_acquire_owned() {
                     let tls = tls.clone(); let id = server_id.clone(); let shared = shared.clone(); let changes = changes.clone();
                     tasks.spawn(async move { let _slot = slot; let _ = connection(socket, tls, id, shared, changes).await; });

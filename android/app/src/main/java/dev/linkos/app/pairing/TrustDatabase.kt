@@ -30,6 +30,7 @@ interface ComputerDao {
     @Query("SELECT * FROM trusted_computers ORDER BY deviceName") suspend fun list(): List<ComputerEntity>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun save(device: ComputerEntity)
     @Query("DELETE FROM trusted_computers WHERE deviceId = :id") suspend fun remove(id: String)
+    @Query("UPDATE trusted_computers SET deviceName = :name WHERE deviceId = :id") suspend fun rename(id:String,name:String):Int
 }
 @Database(entities = [ComputerEntity::class], version = 2, exportSchema = true)
 abstract class TrustDatabase : RoomDatabase() {
@@ -44,4 +45,5 @@ class RoomComputerStore(private val dao: ComputerDao) : ComputerStore {
     override suspend fun list() = dao.list().map { TrustedComputer(it.deviceId,it.deviceName,it.publicKey,it.endpoint,it.lastSeen,it.alternateEndpoint) }
     override suspend fun save(device: TrustedComputer) = dao.save(ComputerEntity(device.deviceId,device.deviceName,device.publicKey,device.endpoint,device.lastSeen,device.alternateEndpoint))
     override suspend fun remove(id: String) = dao.remove(id)
+    override suspend fun rename(id:String,name:String){require(PairingProtocol.validName(name));check(dao.rename(id,name)==1)}
 }

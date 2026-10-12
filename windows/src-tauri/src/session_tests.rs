@@ -105,6 +105,17 @@ fn temp_dir(label: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("linkos-{label}-{}-{}", std::process::id(), now()));
     std::fs::create_dir_all(&dir).unwrap(); dir
 }
+#[test]
+fn changed_route_keeps_identity_and_selects_current_address() {
+    let dir=temp_dir("changed-route");
+    let old=Identity::load(&dir,vec!["192.168.1.2".into()]).unwrap();
+    let new=Identity::load(&dir,vec!["192.168.43.93".into()]).unwrap();
+    assert_eq!(old.id,new.id);
+    assert_eq!(current_endpoint("wss://192.168.1.2:53317/linkos",&["192.168.43.93".into()]),"wss://192.168.43.93:53317/linkos");
+    assert_eq!(current_endpoint("wss://192.168.1.2:53317/linkos",&[]),"");
+    assert_eq!(current_endpoint("wss://127.0.0.1:43317/linkos",&[]),"wss://127.0.0.1:43317/linkos");
+    std::fs::remove_dir_all(dir).unwrap();
+}
 fn auth(key: &SigningKey, server_id: &str, challenge: &str, token: &str) -> Auth {
     let mut a = Auth { v: 1, mode: if token.is_empty() { "resume" } else { "pair" }.into(), public_key: protocol::b64(key.verifying_key().to_public_key_der().unwrap().as_bytes()), name: "测试手机".into(), token: token.into(), signature: String::new() };
     let sig: Signature = key.sign(&protocol::transcript(server_id, challenge, &a));
@@ -173,7 +184,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
     let shared = Arc::new(Mutex::new(Shared { video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
-    let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
+    let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
     for (version, host) in [(&rustls::version::TLS12,"127.0.0.1"), (&rustls::version::TLS13,"127.0.0.2")] {
         let mut roots = rustls::RootCertStore::empty(); roots.add(identity.certificate.clone()).unwrap();
@@ -309,7 +320,7 @@ async fn dual_routes_share_trust_replace_stale_session_and_stop_independently() 
     let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();
     let port=listener.local_addr().unwrap().port();
     let(cancel,stop)=watch::channel(false);
-    let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config.clone()),identity.id.clone(),shared.clone(),stop,service.changes.clone()));
+    let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config.clone()),identity.id.clone(),shared.clone(),stop,service.changes.clone(),None));
     service.wifi_task=Some(ServiceTask {endpoint:format!("wss://127.0.0.1:{port}/linkos"),cancel,task});
     let(client,server)=tokio::io::duplex(131072);
     let(cancel,mut stop)=watch::channel(false);
@@ -434,7 +445,7 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     let ticket=ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos"));let token=ticket.qr.token.clone();
     let shared=Arc::new(Mutex::new(Shared { video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
     let (cancel,receiver)=watch::channel(false);let changes=watch::channel(0).0;
-    let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone()));
+    let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let mut ws=connect(port,identity.certificate).await;
     let auth=authenticate(&mut ws,&key,&token).await;let device=protocol::fingerprint(&protocol::decode(&auth.public_key).unwrap());ws.next().await.unwrap().unwrap();
     shared.lock().unwrap().trust.auto_receive(&device,false).unwrap();files.auto_receive(&device,false);

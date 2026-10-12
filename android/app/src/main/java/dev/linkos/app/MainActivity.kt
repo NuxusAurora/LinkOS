@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val pairingState by pairing.state.collectAsStateWithLifecycle()
+            val deviceName by pairing.runtime.deviceName.collectAsStateWithLifecycle()
             val transferState by pairing.files.state.collectAsStateWithLifecycle()
             val chatState by pairing.chat.state.collectAsStateWithLifecycle()
             val background by pairing.runtime.background.collectAsStateWithLifecycle()
@@ -119,7 +120,7 @@ class MainActivity : ComponentActivity() {
                             onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey)
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename)
                         else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
