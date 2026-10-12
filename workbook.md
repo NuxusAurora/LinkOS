@@ -1,20 +1,6 @@
 # Workbook
 
-## task: 01a12e5c-a871-74c3-aaa0-270709c4bc9f
-
-- 负责人：继续 LinkOS 下一步
-- 开始：2026-10-11T21:28:41-07:00
-- 更新：2026-10-11T21:35:00-07:00
-- 状态：第一阶段#221通过并实际清理释放，实现6d5b797已提交；登记RD-044修复版本，随后按FIFO合入main及重新部署真机
-- 正在做：修复真实Huawei API31包级firstInstallTime与API36用户块格式兼容，先失败回归再最小解析修复，完成第一阶段后重新部署并继续手机覆盖升级。
-- 为什么：main已包含932b7ca，但普通电脑与实体手机尚未部署该版本；用户要求继续下一步。
-- 涉及范围：phone_update_usb.rs解析与聚焦回归；固定release三文件、生产状态只读摘要；HANDOFF.md、RUNBOOK.md、升级维护索引/指导、唯一真机清单及本轮证据。
-- 共享资源：D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release；普通LinkOS实例；USB目标3EV0225618004634；所有设备/启动操作另取FIFO。
-- 独立缓存区：D:/tool/LinkOS/.builds/usb-deploy-20261011-01a12e5c/task-cache；修复构建和证据为D:/tool/LinkOS/.builds/usb-update-api31-20261011；持久命令/回执/旧备份保留，已有node_modules和只读依赖复用。
-- 当前改动/影响：电脑0.1.1普通PID11004已核对响应与身份/信任字节；手机仍0.1.0/code1，firstInstallTime包级、user0/inode515924；未执行APK安装。#218清理备注提前写出，#219实际清理证据更正；TIME_WAIT属PID0且无CDP监听。
-- 协作提示：主线起点a5c4f2b；其他worktree及旧未提交候选只读保留；不推送。缺手机仅暂缓手机升级，继续电脑替换与交接。
-
-解耦约定（本次修复前补充基线）：只在USB系统元数据解析边界兼容两种firstInstallTime位置；优先当前用户块，兼容包级字段必须在首个用户块之前，禁止借用其他用户字段，缺失/空/重复拒绝。Updater保留设备/user/version/inode/安装时间一致性校验和明确安装，UI/协议/Android APK不改。复用现有Backend与取消/清理路径，不新增状态、外部依赖或接口。验证聚焦解析正常/异常、原Windows回归与API36实际旧包覆盖；Huawei覆盖/原绑定实际可用另取单项真机票。
+2026-10-11两端0.1.1部署及Huawei API31兼容修复完成：实现6d5b797，#221第一阶段/限定解耦通过并清理释放，#222固定候选2a9b0be快进main，#223实际产品按钮升级Huawei、同版检查、原包数据/信任摘要/启动及普通修复EXE部署收尾通过；#224仅文档收尾。原绑定实际Wi-Fi认证尚未建立，唯一RD-044记录部分通过，其余硬件/异常矩阵继续待用户集中验收。证据/失败更正/合入换行核对见[本轮记录](docs/verification/USB_Update_API31_2026-10-11.md)。自有测试资源与两处task-cache已清理核对，命令/回执/产物/备份保留D:/tool/LinkOS/.builds/usb-update-api31-20261011及首次usb-deploy证据根；普通电脑PID21636和手机PID7979留运行，其他worktree保留，不推送。本任务活动登记已移除。
 
 2026-10-11下一版USB升级完成：实现932b7ca/0.1.1/code2，最终#214第一阶段通过并清理，#215固定候选98acdea已快进main，#216仅文档收尾。实际旧APK覆盖、用户/版本/数据标识/信任摘要及正常/720px界面通过，限定解耦复核通过；失败历史和合入换行差异/过早备注更正见docs/verification/Phone_App_Update_2026-10-11.md。唯一RD-044及继承硬件矩阵待用户集中真机测试。自己测试实例/reverse/AVD/端口/marker/手机缓存及测试bundle缓存、task-cache已清理核对；命令/产物/日志留D:/tool/LinkOS/.builds/phone-app-update-20261011，普通PID40800和实体手机未替换，分支/worktree保留，不推送。当前无本任务活动登记。
 

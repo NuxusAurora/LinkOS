@@ -2,13 +2,13 @@
 
 ## USB升级API31兼容修复（2026-10-11）
 
-实现6d5b797，#221第一阶段通过；兼容实际Huawei Android12包级firstInstallTime和API36用户块，当前用户优先，兼容包级只读首个用户块前，不读取其他用户的安装记录。源码入口/约束见[升级维护](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)，准确回归/完整EXE和失败更正见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。修复EXE在D:/tool/LinkOS/.builds/usb-update-api31-20261011/cargo-target/release，配套APK仍为已验证phone-app-update-20261011/phone-package/LinkOS.apk；三个release文件同目录。普通电脑当前#214的0.1.1/PID11004，修复包尚待重新部署，真实手机仍旧版；RD-044保留为修复版本待测。
+实现6d5b797，#221第一阶段通过，#222固定候选2a9b0be已快进main；兼容实际Huawei Android12包级firstInstallTime和API36用户块，当前用户优先，兼容包级只读首个用户块前，不读取其他用户的安装记录。源码入口/约束见[升级维护](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)，准确回归/完整EXE、部署和失败更正见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。构建来源为D:/tool/LinkOS/.builds/usb-update-api31-20261011/cargo-target/release，#223已部署三个release文件到固定D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release；EXE为76856e916490c39d7dc3eb90b089e527481309f7567625c057633a51da85a35b，普通PID21636正常环境响应。配套APK仍为D:/tool/LinkOS/.builds/phone-app-update-20261011/phone-package/LinkOS.apk，已通过产品按钮升级真实Huawei至0.1.1/code2并启动，原包数据和信任摘要保持。RD-044实际认证、硬件/异常/视觉矩阵继续待用户集中验收。
 
-复跑从codex/usb-update-api31所属worktree先取FIFO，运行commands/run.py check/release（命令副本在上述证据根保存）；CARGO_TARGET_DIR用独立cargo-target，LINKOS_PHONE_UPDATE_PACKAGE指向已核对的固定phone-package，已有CARGO_HOME/RUSTUP_HOME只读工具复用。实际升级回归沿用scripts/phone-update-device-test.mjs，明确ticket/owner、新EXE、旧APK和专用emulator-5582；调用方负责自有AVD启动/关闭，不能将该票当作实体USB成功。重新部署/真机操作另取票，保留生产身份与原数据。
+复跑从codex/usb-update-api31所属worktree先取FIFO，运行commands/run.py check/release（命令副本在上述证据根保存）；CARGO_TARGET_DIR用独立cargo-target，LINKOS_PHONE_UPDATE_PACKAGE指向已核对的固定phone-package，已有CARGO_HOME/RUSTUP_HOME只读工具复用。实际升级回归沿用scripts/phone-update-device-test.mjs，明确ticket/owner、新EXE、旧APK和专用emulator-5582；调用方负责自有AVD启动/关闭，不能将该票当作实体USB成功。再次部署/真机操作另取票，保留生产身份与原数据；当前手机同版不会提供安装，不为重跑降级或清数据。原绑定连接页尚未显示已连接，后续持票核对当前LAN/电脑通道和原可信地址再做认证与收发验证。
 
-## 下一版 USB 手机升级（0.1.1，已合入main）
+## USB 手机升级入口（0.1.1，初版实现与历史证据）
 
-连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。完整EXE在上述输出的cargo-target/release、APK在phone-package；尚未替换普通程序或实体手机。
+连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。#214当时尚未部署，当前修复版两端部署见上节，RD-044只记录实际覆盖的子范围。
 
 完整发行构建必须准备同签名APK与官方ADB，并编译固化到EXE；在独立worktree、FIFO下运行：
 
@@ -18,19 +18,19 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-phon
 
 该入口BuildOnly、隔离Cargo目标，不启动/替换普通EXE。仅windows-build且没有LINKOS_PHONE_UPDATE_PACKAGE时明确显示缺少配套包；不可宣称可升级。第一阶段实际UI/USB回归入口为`scripts/phone-update-device-test.mjs --ticket <实际票号> --owner <owner> --exe <隔离完整EXE> --old-apk <旧应用APK> --out <证据目录>`，显式专用emulator-5582，由调用方在同票启动/结束。实际测试实例默认禁用USB，只有明确`LINKOS_UPDATE_TEST_SERIAL=emulator-5582`才可测试；普通实例忽略该变量。该仪器仅在AVD准备/恢复旧APK夹具时使用-d，生产升级永不降级/卸载或清数据。
 
-#215已将固定候选98acdea快进到main，#216只维护合入交接，不扩大#214范围。合入后源码内容核对与换行差异见本批证据；源码合入不等于当前普通EXE/APK已替换。未来部署或实体USB验证仍另取FIFO并保留生产身份与原数据。
+#215已将固定候选98acdea快进到main，#216只维护合入交接，不扩大#214范围。合入后源码内容核对与换行差异见本批证据；源码合入不等于当前普通EXE/APK已替换。后续#222/#223修复合入及实体USB部署见顶部；再次部署或实机验证仍另取FIFO并保留生产身份与原数据。
 
 ## 视频投屏恢复修复版本（2026-10-11，已合入main）
 
 源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏；#206将main快进到8b99971，#207仅交接文档。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
 
-已验证产物在`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011`：LinkOS.apk、仅AVD用LinkOS-test.apk；电脑完整目录为cargo-target/release（linkos.exe旁保留桥接器/DLL）。后续 #209 已按用户选择**仅替换普通电脑 EXE** 到既有固定路径，新版 PID40800 窗口响应、生产身份/绑定字节不变；SHA、旧三文件备份及命令见[替换记录](docs/verification/Screen_Deploy_2026-10-11.md)。实体手机未更新，仍为下节历史 APK。以后安装/覆盖固定输出/运行冒烟另取FIFO，核对真实serial和两端摘要，保留生产绑定；不把仅源码快进当成用户设备已经更新。
+已验证产物在`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011`：LinkOS.apk、仅AVD用LinkOS-test.apk；电脑完整目录为cargo-target/release（linkos.exe旁保留桥接器/DLL）。后续 #209 已按用户选择**仅替换普通电脑 EXE** 到既有固定路径，新版 PID40800 窗口响应、生产身份/绑定字节不变；SHA、旧三文件备份及命令见[替换记录](docs/verification/Screen_Deploy_2026-10-11.md)。该时点实体手机未更新；当前两端0.1.1部署见顶部。以后安装/覆盖固定输出/运行冒烟另取FIFO，核对真实serial和两端摘要，保留生产绑定；不把仅源码快进当成用户设备已经更新。
 
 Runtime owner字段必须先于立即执行的StateFlow订阅初始化；ScreenActivity沿用owner入口，活动投屏纳入保活，无页面/后台服务/活动采集时500ms退出。目录仪器需要临时所有文件app-op allow，外设照片桥的空根夹具则要求恢复default且无SAF授权。专用B测试信任须为空或成功备份隔离并原字节恢复，不能清物理手机或他人绑定。#205是短时矩阵及自动回归通过；新版本10分钟/实体性能、OEM、权限与RD-036–038继续按[唯一清单](docs/verification/Real_Device_Pending.md)集中验收。
 
 ## 先前构建与手机安装（2026-10-11，电脑已被上节替换）
 
-该轮交付EXE使用`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`（后来已替换，准确当前摘要见上节）；Android APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，已覆盖安装USB华为PLA-AL10并启动，设备包哈希一致，仍是目前手机版本。该轮两端版本0.1.0，构建来源main49e9296（运行源码与任务起点6212b1f相同）。摘要、签名/lint、文件占用重试及临时目录清理见[历史交付记录](docs/verification/Build_Install_2026-10-11.md)。
+该轮交付EXE使用`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`（后来已替换，准确当前摘要见上节）；Android APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，已覆盖安装USB华为PLA-AL10并启动，设备包哈希一致；该APK已被顶部0.1.1版本替换。该轮两端版本0.1.0，构建来源main49e9296（运行源码与任务起点6212b1f相同）。摘要、签名/lint、文件占用重试及临时目录清理见[历史交付记录](docs/verification/Build_Install_2026-10-11.md)。
 
 日常执行现有`rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`及`android-build`，共享固定输出/安装前先FIFO取号，Windows清除继承的CARGO_TARGET_DIR。若使用任务专属TEMP，构建入口启动的普通客户端也会继承它；清理前核对本次实例，必要时从正常TEMP重启，使用删除错误及目录不存在核对实际清理。只停止核对过的目标实例，不批量结束WebView或其他应用。手机安装使用显式`adb -s 3EV0225618004634 install -r <本轮APK绝对路径>`。
 
