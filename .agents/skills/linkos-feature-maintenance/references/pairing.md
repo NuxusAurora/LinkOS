@@ -75,3 +75,6 @@
 - `scripts/sprint2-device-test.ps1` 检查 ADB、构建/安装两个 APK、添加仅 53317 的 USB reverse、启动隐藏测试主机、转交短时测试 QR、执行测试、finally 移除 reverse/QR。它不会重启 ADB 或操作用户正式信任库。生成证据在 `artifacts/sprint2-device/`，不提交。
 - Android 测试使用独立临时 alias 和数据库，并在 finally 清理。修改脚本时保留输出检查：`am instrument` 即使命令退出成功也可能报告测试失败，必须匹配 `OK (1 test)`。
 - USB reverse 通过只证明手机系统栈与 Rust 服务实际互通，不证明 Wi-Fi 路由、Windows 防火墙或相机扫码；这些单独记入验收。
+
+
+2026-10-12固定身份换网发现与自定义名称见[可信设备指导](trusted-device-discovery.md)。实现7b915ca/#234第一阶段通过，发现只提供候选，原pin/SAN/签名/ready与持久化继续决定连接；RD-045待真机。既有绑定的电脑显示名可在手机本地编辑，不从广播或电脑新名称自动覆盖。

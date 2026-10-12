@@ -24,3 +24,6 @@
 Windows设置修改运行 connection_settings 测试和原TLS/session回归，验证关闭设置重启不重开、启动错误真实可见，界面设置仍能恢复通道。两端构建/自动及API36导航草稿按FIFO；实体BLE/RFCOMM靠近/远离、厂商后台、换网、扫码和文件实际发送在唯一真机清单集中验收。
 
 技能实际应用：avoid-ai-design去掉模板化说明/标签；ios-hig-design采用系统字、语义色/操作区；widgetkit设备名与状态优先，详情按需展开；activitykit使用真实连接/暂停/失败状态，不用显示层定时器控制连接；transitions-dev沿用21-accordion的折叠与可访问性。证据见 `docs/verification/Simplify_Connection_2026-09-28.md`；未测项目不得凭构建扩展为通过。
+
+
+2026-10-12原绑定恢复在Wi-Fi开启时先查找固定编号的新路由，失败回退保存端点；空路由须退出busy后允许重试，身份/协议失败仍阻止自动重试。已连蓝牙不被抢占，显式暂停/通道关闭和取消继续有效。入口与7b915ca/#234证据见[可信设备指导](trusted-device-discovery.md)，RD-045真实切网/OEM待测；旧版仅缓存地址的说明作为基线。

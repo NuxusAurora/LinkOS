@@ -1,10 +1,20 @@
 # LinkOS 运行与验证
 
+## 原编号发现与自定义名称（2026-10-12）
+
+实现7b915ca，第一阶段#234通过，未替换日常客户端或实体手机。运行入口：手机“连接→连接设置→手机名称”，保存后下次认证同步到电脑；电脑“连接→连接设置→电脑名称”，保存用于新绑定；手机已绑定电脑“详情→设备名称”仅改本机显示名，保持原身份和权限。合法名称限制沿用1–64 UTF-8字节/无控制字符，错误输入提示缩短为单行。
+
+协议`protocol/trusted-discovery-v1.json`、Windows `trusted_discovery.rs`/`device_name.rs`/`session.rs`，Android `TrustedDeviceClient.kt`/`TrustedDiscoveryProtocol.kt`/`PairingController.kt`/`TrustDatabase.kt`及组合层`LinkApplication.kt`。职责、兼容、维护与取消路径见[专用指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md)。UDP53318是公开编号查询，回复源地址为候选，不携带名称/绑定凭据；TCP接受当前物理LAN地址并使用原DPAPI身份，认证成功才保存新地址。仅可达LAN/热点，不支持互联网中继；已连接蓝牙不会自动被Wi-Fi发现替换，投屏仍须Wi-Fi及每次系统确认。
+
+复跑先FIFO取号，再从对应worktree隔离输出。标准npm/cargo/Gradle、`PairingKeyDeviceTest`与名称/认证/迁移仪器命令、实际来源与产物SHA集中见[验证文档](docs/verification/Trusted_Device_Discovery_2026-10-12.md)，不重复维护第二份。官方API36 B目标必须显式`emulator-5582`；本轮源/两APK及调试EXE位于`C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS`，证据根`.builds/trusted-device-discovery-20261012`。测试EXE显式`--test-instance <独立id>`，仅loopback动态端口；10.0.2.2 SAN只用于AVD测试实例。发行/USB升级需按既有build-phone-update入口重新准备完整包；本轮debug EXE不能作为正式升级交付。
+
+真实Huawei热点、换网/跨物理网卡、旧IP回退、Wi-Fi关闭/蓝牙、停止/身份失败/OEM及名称显示矩阵统一[RD-045与继承项](docs/verification/Real_Device_Pending.md)待用户集中验收。首次部署保留原Keystore/DPAPI与信任，不以重绑或清数据绕过恢复验证；记录实际手机错误和网络条件，不将旧IP推断写成已经证实的真机根因。
+
 ## 热点换网与最新真机结果（2026-10-12）
 
 集中#230确认Huawei诊断APK/原普通0.1.1 EXE的拔USB真实LAN混合使用>10分钟、Home/其他App各>60秒及全屏子范围；热点切换后Wi-Fi未恢复，票按failed释放。来源/摘要、范围与复测入口集中见[本轮记录](docs/verification/Real_Device_Acceptance_2026-10-12.md)，状态以[唯一真机清单](docs/verification/Real_Device_Pending.md)为准。精确fps/端到端延迟、独立停止释放、重新授权、锁屏及外设剩余场景未测。
 
-已有server_id是固定公钥SPKI摘要，IP是可变路由；当前手机自动连接主要使用已保存端点，Windows既有监听端点不会随换网自动热更新。用户已授权按原设备编号重新发现地址；尚未实现，不承诺当前版自动换网成功。更换网络后的复测先取号，保留原绑定并核对实际手机/电脑地址和认证状态；蓝牙不能用于只支持Wi-Fi的实时投屏。
+已有server_id是固定公钥SPKI摘要，IP是可变路由；此次真机仍用旧部署版，主要使用已保存端点与启动时监听。上节新版源码已加入按原编号发现与动态监听，尚未部署/复测此Huawei组合，不承诺当前日常版自动换网成功。更换网络后的复测先取号，保留原绑定并核对实际手机/电脑地址和认证状态；蓝牙不能用于只支持Wi-Fi的实时投屏。
 
 ## Huawei切后台投屏断开（2026-10-11）
 

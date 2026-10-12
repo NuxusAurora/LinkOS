@@ -1,0 +1,11 @@
+# 固定编号发现与自定义名称
+
+实现前边界及顺序见[设计](../../../../docs/plans/Trusted_Device_Discovery.md)。实现7b915ca，最终第一阶段#234及范围限定解耦复查通过；准确命令、摘要、失败/恢复与限制见[证据](../../../../docs/verification/Trusted_Device_Discovery_2026-10-12.md)，第二阶段RD-045待用户集中真机测试，未部署普通EXE或手机。
+
+- 固定server_id仍为SPKI SHA256；trusted-discovery-v1.json是UDP53318公开路由查询，不构成信任。Rust trusted_discovery.rs严格请求解析，Kotlin TrustedDiscoveryProtocol.kt严格回复/来源地址解析，共享向量覆盖非法版本、重复/未知字段、错误nonce/ID/端口。
+- Android TrustedDeviceClient.kt拥有网卡/UDP与限时/关闭，只有Wi-Fi客户端网络才绑定Socket，热点主持不绑定蜂窝默认网络。PairingController注入可替换resolver，仅恢复原绑定且Wi-Fi开启时查找；失败保留已保存路径，认证失败不能换路。通过原TLS pin/签名/ready且存储成功后公开连接，更新实际成功路径；不自动切换已连接蓝牙。
+- Windows session.rs生产TCP绑定any，在accept处核对当前physical LAN及对应SAN，动态证书仍使用原DPAPI私钥；同一监听旧会话独立。UDP按当前物理网卡子网检查并保持原100ms限速/取消等待。loopback测试隔离不改变，AVD测试实例额外SAN10.0.2.2仅供模拟器宿主别名。
+- device_name.rs原子保存电脑device-name.txt，二维码使用用户输入；set_device_name不改身份/信任并使旧QR失效。LinkRuntime手机名称保存在原linkos-chat preferences、commit成功后更新Flow，下次连接进入已签名auth。手机可信名称可在PairingScreen详情本地编辑，ready持久化保持此名称，不把未认证广播名称写入。
+- 不扩大到互联网中继/蓝牙媒体/远控。防火墙、热点客户端隔离、OEM路由及换网仍需真机。网络通信仍使用IP；IP不是身份依据。
+- 维护先改契约及双端向量测试，再改网络适配/选路；保持设备ID、公钥、代数取消、暂停/双关闭和信任故障拒绝。名称保持1–64UTF-8字节/无控制字符约束，不改Room schema。
+- 按FIFO运行RUNBOOK中的标准npm/cargo/Gradle回归、PairingKeyDeviceTest实际平台UDP→原绑定WSS恢复及DeviceNameDeviceTest界面；证据根commands/check.ps1是本轮辅助脚本。core84/前端15/Rust5+73、API36 B平台桥1+宿主1和界面/系统7通过；原生1062×790长中文/空错误/保存重开已预览，窄窗、可信详情名称UI、DPI/IME及真实网络分开列为待测。无候选/异常/超时必须退出busy后允许下一轮，不能使未开启缓存路径的原蓝牙绑定一直忙碌。
