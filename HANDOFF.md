@@ -1,5 +1,9 @@
 # Handoff
 
+## 电脑本机 API 第一阶段通过（2026-10-12）
+
+用户要求电脑API替代Computer Use，保留Wi-Fi/热点无感恢复验证目标。独立codex/desktop-local-api，基线7b28a5f；127.0.0.1动态端口、当前用户DPAPI令牌，接口复用原连接/聊天服务。#249客户端2/前端15/Rust5+77/core84及双APK/lint通过，#250真实API36 TLS/Keystore消息与单绑定、发行EXE接口/通道/重启令牌/原身份及退出清理通过；限定解耦复核通过。准确版本、失败历史、命令/产物/资源清理集中[证据](docs/verification/Desktop_Local_API_2026-10-12.md)，更新入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)。测试宿主/AVD/EXE/profile/task-cache已清理；生产尚未替换、手机生产代码未变。#247只有同网起点检查，按用户要求interrupted释放；RD-045完整Wi-Fi/热点恢复仍待后续实测。
+
 ## 换网新版已部署，手机旧重复电脑已清理（2026-10-12）
 
 #239完整发行构建/同签名校验通过，#240已将a8df6e9 EXE及61bf93e APK覆盖日常电脑/Huawei API31，原DPAPI、信任及手机原安装/数据保持。#240 Esc/#241及#243 USB中断历史保留。#244已在产品UI核对并删除未连接的旧c53070f1本机记录，保留当前e1b92a6f；Room/实际页面只剩1台电脑、冷启原Keystore蓝牙认证恢复，电脑原身份/手机信任权限及保留记录字段保持。用户反馈未重新绑定，旧/新身份的创建过程未确证，不按名称/IP自动合并公钥。准确版本、辅助核对失败/修正、视觉和清理证据集中见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)，唯一[RD-045及继承项](docs/verification/Real_Device_Pending.md)仍保留Wi-Fi/热点完整换网、双向业务、名称/显示和投屏未验收矩阵。无业务源码变更，task-cache已清理、活动登记结束、测试资源释放；普通新版留运行，#245只文档收尾，不推送。

@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+电脑本机API第一阶段#249/#250通过、生产尚未部署：契约`protocol/desktop-api-v1.json`，入口`local_api.rs`/`desktop_control.rs`，调用`scripts/desktop-api.py`。普通启动在`%LOCALAPPDATA%/dev.linkos.desktop/local-api.json`发布动态地址/当前用户DPAPI加密令牌；测试实例在各自`state`发布。`rtk proxy python -B scripts/desktop-api.py`默认GET `/v1/status`；GET `/v1/chat`读取确认状态，PUT `/v1/channels/wifi`或`bluetooth`用JSON `enabled`控制通道，POST `/v1/chat`用`device`/`text`向既有可信设备发消息。Python调用`call(state_dir,method,path,body)`避免命令行JSON转义；客户端无代理/重定向/自动重试，令牌不打印。首版不提供配对、撤销、权限修改或采集。标准回归/平台桥/实际发行EXE验证方法见[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)，准确命令、摘要、失败及局限集中[验证记录](docs/verification/Desktop_Local_API_2026-10-12.md)。
+
 2026-10-12日常两端已覆盖完整换网发现发行包：电脑仍运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`，来源`.builds/trusted-discovery-deploy-20261012-01a12f6e/cargo-target/release`，配套APK在同根`phone-package/LinkOS.apk`；完整摘要、原身份/数据核对、#239–244及复测步骤见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。#244已通过产品UI移除手机旧c530记录、保留有效e1记录；冷启后Room/界面均1台电脑且蓝牙原认证恢复，电脑原身份/手机权限保持。Wi-Fi/热点完整换网仍待测。再次重复时先取号比较每条记录与生产SPKI，不能按名称/IP合并不同公钥；离线移除旧电脑记录时不撤销当前电脑的有效手机绑定。下方历史段落中的“未部署/当前”仅指对应批次，当前真机状态统一见RD-045。
 
 ## 原编号发现与自定义名称（2026-10-12）

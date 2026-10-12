@@ -1,4 +1,30 @@
 use super::*;
+
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+#[ignore="First-stage DesktopApiDeviceTest on a dedicated API36 emulator; no production state"]
+async fn android_desktop_api_host(){
+    let root=bridge_root("desktop-api-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("API Bridge PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    let sessions=Arc::new(tokio::sync::Mutex::new(service));let state=sessions.clone();
+    let handler:crate::local_api::Handler=Arc::new(move|command|{let state=state.clone();Box::pin(async move{crate::desktop_control::execute(&state,command).await})});
+    let api=crate::local_api::Server::start(root.join("state"),handler).await.unwrap();
+    println!("ANDROID_DESKTOP_API_READY");
+    let result=timeout(Duration::from_secs(120),async{
+        loop{
+            if sessions.lock().await.chat.snapshot().iter().any(|m|m.text=="api-reply" && m.outgoing && m.status=="delivered"){break;}
+            tokio::time::sleep(Duration::from_millis(150)).await;
+        }
+        let status=serde_json::to_value(sessions.lock().await.snapshot()).unwrap();
+        assert_eq!(status["devices"].as_array().unwrap().len(),1);
+        crate::trust::atomic_write(&root.join("host-passed.json"),b"{\"api_reply_delivered\":true,\"trust_count\":1}").unwrap();
+    }).await;
+    api.stop().await;sessions.lock().await.stop().await;
+    assert!(!root.join("state/local-api.json").exists());assert!(result.is_ok(),"API bridge timed out");
+}
 use p256::{ecdsa::{signature::Signer, Signature, SigningKey}, pkcs8::EncodePublicKey};
 use rustls::pki_types::ServerName;
 use tokio_rustls::TlsConnector;

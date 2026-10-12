@@ -3,12 +3,12 @@
 ## task: rediscovery-wifi-01a12f6e
 - 负责人：当前Wi-Fi与热点切换复测聊天
 - 开始：2026-10-12T05:35:00-07:00
-- 状态：登记后申请第二阶段真机测试票，先核对实际设备与网络
+- 状态：电脑API第一阶段#249/#250同源通过并清理；准备本地提交、真机清单登记及main合入/日常电脑部署，之后继续切网
 - 为什么：用户要求Wi-Fi/热点切换自动恢复连接，并保持单一设备，实现无感连接体验。
-- 涉及范围：Huawei当前有效原绑定、真实Wi-Fi→个人热点→Wi-Fi切换、自动恢复时间、认证通道、两端设备列表与持久化；相关验证、HANDOFF/RUNBOOK/RD-045与维护指导。发现源码问题时先释放票，在独立设计worktree处理，不在main修改业务。
+- 涉及范围：Windows本机HTTP API、DPAPI令牌、共享连接命令及脚本调用；基线main7b28a5f。完成第一阶段后通过API部署/继续Huawei当前有效绑定的Wi-Fi→热点→Wi-Fi切换、恢复时间和单设备验证；同步协议/维护指导、HANDOFF/RUNBOOK及RD清单，不在main修改业务。
 - 共享资源：Huawei USB serial 3EV0225618004634、生产电脑53317/53318、真实WLAN/热点、蓝牙及桌面UI；每次实际操作持FIFO资格，保留身份/信任/权限。
-- 独立缓存区：D:/tool/LinkOS/.builds/wifi-hotspot-20261012-01a12f6e/task-cache；持久命令、脱敏证据与必要私有备份放同根其他目录，均不提交。
-- 当前改动/影响：仅登记；部署仍为已核对61bf93e APK/a8df6e9 EXE与7b915ca实现，旧重复c530已移除，当前e1绑定保持。第一阶段#234历史证据不冒充本轮物理切网通过。
+- 独立缓存区：C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS/.builds/desktop-local-api-20261012/task-cache；构建输出cargo-target及持久命令/证据位于同根，生产真机证据使用D:/tool/LinkOS/.builds/wifi-hotspot-20261012-01a12f6e。私有数据不提交。
+- 当前改动/影响：#249自动回归及#250 API36真实TLS/Keystore消息/单记录与发行EXE接口、重启身份/令牌和清理通过，源码摘要182ec669；测试profile/AVD/host/cache已清理。#247同网只读起点没有已认证连接、尚未切热点。生产仍61bf93e APK/a8df6e9 EXE及当前e1绑定；不用Computer Use。证据集中docs/verification/Desktop_Local_API_2026-10-12.md。
 - 协作提示：测试可能暂时切换网络及连接通道；不重新绑定、不清数据、不修改防火墙，其他worktree保留。
 
 2026-10-12新版部署及手机旧重复电脑清理完成：#239完整发行构建/签名通过，#240普通两端覆盖及原数据保持，因物理Esc中断；#241/#243因USB不可用或掉线释放。#244通过实际产品界面仅移除离线旧c53070f1，保留与当前电脑公钥一致的e1b92a6f；冷重开后数据库与界面均一台电脑，自动恢复蓝牙认证，当前有效记录编号/公钥/名称/地址及电脑原手机信任/权限保持。用户表示没有重新绑定，新增记录创建过程未观察；不按名称/IP合并不同公钥。无业务代码修改，证据集中[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。自有测试资源与task-cache已清理，命令/产物/必要私有备份保留D:/tool/LinkOS/.builds/trusted-discovery-deploy-20261012-01a12f6e；普通应用留运行，其他worktree保留。本任务活动登记结束，#245仅文档静态核对及本地提交，不推送；RD-045完整Wi-Fi/热点、双向业务及RD-043矩阵继续待用户集中真机测试。

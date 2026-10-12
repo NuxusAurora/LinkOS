@@ -91,9 +91,9 @@ impl Shared {
 pub struct DeviceSnapshot { #[serde(flatten)] device: TrustedDevice, connected: bool, transport: Option<String> }
 #[derive(Serialize)]
 pub struct Snapshot {
-    running: bool, server_id: String, endpoint: String, addresses: Vec<String>, device_name: String,
+    running: bool, server_id: String, endpoint: String, pub addresses: Vec<String>, device_name: String,
     devices: Vec<DeviceSnapshot>, detail: String, qr_expires: Option<u64>,
-    wifi_running: bool, bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
+    pub wifi_running: bool, pub bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
     key_discovery_port: Option<u16>,
     key_attempts_remaining: Option<u8>,
 }

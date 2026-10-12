@@ -35,7 +35,11 @@ mod single_instance;
 use tauri::Manager;
 mod trusted_discovery;
 mod device_name;
-type Sessions = tokio::sync::Mutex<session::SessionService>;
+mod protected_storage;
+mod desktop_control;
+mod local_api;
+type Sessions = desktop_control::Sessions;
+struct LocalApi(std::sync::Mutex<Option<local_api::Server>>);
 
 #[tauri::command]
 fn phone_update_status(state:tauri::State<'_,phone_update::Updater>)->phone_update::Snapshot{state.snapshot()}
@@ -87,15 +91,15 @@ async fn session_status(state: tauri::State<'_, Sessions>,status:tauri::State<'_
     let snapshot=state.lock().await.snapshot();status.publish("ready",&snapshot.wifi_endpoint)?;Ok(snapshot)
 }
 #[tauri::command]
-async fn start_session(ip: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(true),None,Some(ip.clone()))?; service.start(ip).await }
+async fn start_session(ip: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::wifi(&state,true,Some(ip)).await }
 #[tauri::command]
-async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{let mut service=state.lock().await; service.remember_channels(None,Some(true),None)?; service.start_bluetooth().await}
+async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{desktop_control::bluetooth(&state,true).await}
 #[tauri::command]
-async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(false),Some(false),None)?; Ok(service.stop().await) }
+async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::stop(&state).await }
 #[tauri::command]
-async fn stop_wifi_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(false),None,None)?; Ok(service.stop_wifi().await) }
+async fn stop_wifi_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::wifi(&state,false,None).await }
 #[tauri::command]
-async fn stop_bluetooth_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(None,Some(false),None)?; Ok(service.stop_bluetooth().await) }
+async fn stop_bluetooth_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::bluetooth(&state,false).await }
 #[tauri::command]
 async fn pairing_qr(name: String, state: tauri::State<'_, Sessions>) -> Result<session::QrDisplay, String> { state.lock().await.qr(name) }
 #[tauri::command]
@@ -161,7 +165,17 @@ fn main() {
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
-            app.manage(Sessions::new(service));
+            let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
+            let api_sessions=sessions.clone();
+            let api_dir=if let Some(root)=&config.root{root.join("state")}else{app.path().app_local_data_dir()?};
+            let handler:local_api::Handler=std::sync::Arc::new(move|command|{
+                let sessions=api_sessions.clone();Box::pin(async move{desktop_control::execute(&sessions,command).await})
+            });
+            let api=match tauri::async_runtime::block_on(local_api::Server::start(api_dir,handler)){
+                Ok(api)=>Some(api),Err(error)=>{eprintln!("本机API未启动：{error}");None}
+            };
+            app.manage(LocalApi(std::sync::Mutex::new(api)));
+            app.manage(sessions);
             let update_root=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
             let testing=config.testing();
             app.manage(phone_update::Updater::start(move|stop|Ok(Box::new(phone_update_usb::Usb::new(&update_root,stop,testing)?))));
@@ -207,6 +221,8 @@ fn main() {
             }
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                let api=app.state::<LocalApi>().0.lock().ok().and_then(|mut value|value.take());
+                if let Some(api)=api{tauri::async_runtime::block_on(api.stop());}
                 app.state::<phone_update::Updater>().shutdown();
                 tauri::async_runtime::block_on(async { app.state::<Sessions>().lock().await.stop().await; });
                 let _=app.state::<runtime_status::RuntimeStatus>().publish("stopped","");
