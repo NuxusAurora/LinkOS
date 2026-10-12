@@ -66,7 +66,7 @@ class ScreenVideoCaptureService:Service() {
                     }
                 }
                 handler.postDelayed(this,4)
-            } catch(e:Exception){android.util.Log.w("LinkOSVideo","Encoder/send failed",e);controller.fail(id,"视频发送或编码失败，请停止后重新开始");stopSelf()}
+            } catch(e:Exception){ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"encoder_send_failed",error=e);android.util.Log.w("LinkOSVideo","Encoder/send failed",e);controller.fail(id,"视频发送或编码失败，请停止后重新开始");stopSelf()}
         }
     }
     private val receiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){if(intent.getStringExtra("id")==id)stopSelf()}}
@@ -87,7 +87,7 @@ class ScreenVideoCaptureService:Service() {
             startForeground(7401,NotificationCompat.Builder(this,"linkos-screen").setSmallIcon(R.drawable.ic_linkos).setContentTitle("正在共享手机屏幕").setContentText("目标电脑：${controller.state.value.name}").setContentIntent(open).addAction(0,"停止投屏",stop).setOngoing(true).build(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
             projection=getSystemService(MediaProjectionManager::class.java).getMediaProjection(Activity.RESULT_OK,consent)
             projection!!.registerCallback(object:MediaProjection.Callback(){
-                override fun onStop(){controller.stop(id,"系统已结束屏幕共享");stopSelf()}
+                override fun onStop(){ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"projection_stop");controller.stop(id,"系统已结束屏幕共享");stopSelf()}
                 override fun onCapturedContentResize(w:Int,h:Int){resizeCapture(w,h)}
             },handler)
             controller.activate(id)
@@ -95,8 +95,9 @@ class ScreenVideoCaptureService:Service() {
                 var connection:ScreenVideoConnection?=null
                 try {
                     val selected=controller.awaitSelection(id)
-                    connection=openVideo(PairingClient(this@ScreenVideoCaptureService),controller.target(id),selected)
+                    connection=openVideo(PairingClient(this@ScreenVideoCaptureService,onFailure={error,local->ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"media_transport_failed",error=error,locallyClosing=local)}),controller.target(id),selected)
                     controller.bind(id,connection)
+                    ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"media_bound")
                     val socket=connection
                     handler.post {
                         if(destroyed || !controller.current(id))return@post
@@ -104,7 +105,7 @@ class ScreenVideoCaptureService:Service() {
                     }
                     // Ping/Pong is handled by OkHttp. Any close/failure tears down this capture.
                     socket.receiveFrame();error("媒体连接收到非法控制")
-                } catch(e:Exception){if(controller.current(id)){android.util.Log.w("LinkOSVideo","Media connection failed",e);controller.fail(id,"视频连接已结束，请重新开始")};stopSelf()}
+                } catch(e:Exception){ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"media_closed",error=e);if(controller.current(id)){android.util.Log.w("LinkOSVideo","Media connection failed",e);controller.fail(id,"视频连接已结束，请重新开始")};stopSelf()}
                 finally {connection?.close()}
             }
         } catch(_:Exception){controller.fail(id,"投屏启动失败，请重新确认系统授权和电脑连接");stopSelf()}
@@ -140,6 +141,7 @@ class ScreenVideoCaptureService:Service() {
     @Suppress("DEPRECATION") private fun rotation()=getSystemService(WindowManager::class.java).defaultDisplay.rotation*90
     override fun onConfigurationChanged(config:Configuration){super.onConfigurationChanged(config);if(Build.VERSION.SDK_INT<34)handler.post{val bounds=getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds;resizeCapture(bounds.width(),bounds.height())}}
     override fun onDestroy() {
+        ScreenSessionDiagnostics.record(this,"service_destroy",controller.state.value.phase,controller.state.value.detail)
         destroyed=true;scope.cancel();controller.stop(id)
         handler.post {handler.removeCallbacks(drain);display?.release();display=null;runCatching{encoder?.stop()};encoder?.release();encoder=null;surface?.release();surface=null;projection?.stop();projection=null;worker.quitSafely()}
         unregisterReceiver(receiver);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()

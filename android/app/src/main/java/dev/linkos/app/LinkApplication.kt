@@ -24,7 +24,7 @@ class LinkRuntime(val app:Application) {
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
-    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)})
+    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
     val clipboard=ClipboardController(clipboardAccess).apply {setEnabled(preferences.getBoolean("clipboard-enabled",false))}
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
@@ -40,7 +40,7 @@ class LinkRuntime(val app:Application) {
     }
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
-    val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app),scope,
+    val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=SessionRouter(listOf(ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app))

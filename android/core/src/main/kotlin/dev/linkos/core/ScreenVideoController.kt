@@ -9,7 +9,7 @@ import kotlinx.coroutines.withTimeout
 /** Independent control owner. A media socket is accepted only while its original control handle lives. */
 interface ScreenVideoConnection : SecureConnection { val queuedBytes: Long }
 data class ScreenVideoAction(val quality:ScreenVideoQuality,val restart:Boolean)
-class ScreenVideoController(private val closeCapture: (String) -> Unit, private val now: () -> Long = {System.nanoTime()/1_000_000}) : SessionExtension {
+class ScreenVideoController(private val closeCapture: (String) -> Unit, private val now: () -> Long = {System.nanoTime()/1_000_000}, private val onEnded:(String,String)->Unit={_,_->}) : SessionExtension {
     private val lock=Any()
     private val mutable=MutableStateFlow(ScreenState()); val state=mutable.asStateFlow()
     private var control:SecureConnection?=null
@@ -112,7 +112,10 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
     }
     private fun end(id:String,phase:String,detail:String,notify:Boolean) {
         if(state.value.id!=id || !state.value.active)return
-        val started=state.value.phase!="consent";mutable.value=state.value.copy(phase=phase,detail=detail)
+        val started=state.value.phase!="consent"
+        // Optional adapter diagnostics must never change authorization or failure cleanup.
+        runCatching{onEnded(phase,detail)}
+        mutable.value=state.value.copy(phase=phase,detail=detail)
         selection.cancel();media?.close();media=null
         if(notify && started)runCatching{control?.send(encode(offer!!.copy(type="video_stop",generation=maxOf(1,generation))))}
         closeCapture(id)

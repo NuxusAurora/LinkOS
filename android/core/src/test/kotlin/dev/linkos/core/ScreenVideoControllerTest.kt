@@ -5,6 +5,20 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ScreenVideoControllerTest {
+    @Test fun diagnosticFailureCannotBlockCleanupOrReportAnOldRequest():Unit=runBlocking {
+        var reports=0;val captures=mutableListOf<String>()
+        val c=ScreenVideoController({captures+=it},onEnded={phase,detail->
+            reports++;assertEquals("failed",phase);assertEquals("diagnostic test",detail);error("storage unavailable")
+        })
+        val control=Socket();c.connected(PairingTarget("PC","server","wss://127.0.0.1:5/linkos"),control)
+        val id=c.prepare("server");c.activate(id)
+        val selected=ScreenMediaProtocol.parse(control.text.single()).copy(type="video_accept")
+        c.frame(SessionFrame.Text(ScreenVideoController.encode(selected)));val media=Socket();c.bind(id,media)
+        c.fail("0".repeat(32),"old callback");assertEquals(0,reports)
+        c.fail(id,"diagnostic test");assertEquals(1,reports);assertTrue(media.closed)
+        assertEquals(listOf(id),captures);assertFalse(c.current(id));assertEquals("failed",c.state.value.phase)
+        c.disconnected(control);assertEquals(1,reports)
+    }
     @Test fun newConfigWithoutFirstKeyframeStillExpires():Unit=runBlocking {
         var time=0L;val c=ScreenVideoController({}, {time});val control=Socket()
         c.connected(PairingTarget("PC","server","wss://127.0.0.1:5/linkos"),control);val id=c.prepare("server");c.activate(id)

@@ -7,11 +7,12 @@ import okhttp3.*
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class PairingClient(private val app: android.content.Context? = null) : PairingTransport {
+class PairingClient(private val app: android.content.Context? = null, private val onFailure:(Throwable,Boolean)->Unit={_,_->}) : PairingTransport {
     override suspend fun open(target: PairingTarget): SecureConnection {
         PairingProtocol.validateEndpoint(target.endpoint)
         if (target.endpoint.startsWith("bt://")) return BluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
@@ -29,6 +30,7 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(10, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).pingInterval(if(video)5 else 15, TimeUnit.SECONDS).build()
         val messages = Channel<SessionFrame>(8)
+        val locallyClosing=AtomicBoolean(false)
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val socket = client.newWebSocket(Request.Builder().url(target.endpoint + if(video) "/media" else "").build(), object : WebSocketListener() {
@@ -45,16 +47,16 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
                         override suspend fun receiveFrame() = messages.receive()
                         override fun send(text: String) { check(text.toByteArray().size <= (if(video)24576 else 4096) && webSocket.send(text)) { "发送失败" } }
                         override fun sendBinary(bytes:ByteArray) {check(bytes.size in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK && webSocket.send(okio.ByteString.of(*bytes))) {"文件发送失败"}}
-                        override fun close() { webSocket.cancel(); messages.close(); release() }
+                        override fun close() { locallyClosing.set(true); webSocket.cancel(); messages.close(); release() }
                     }
                     if (continuation.isActive) continuation.resume(connection) { _, value, _ -> value.close() } else connection.close()
-                } catch (error: Exception) { webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(SessionAuthenticationException("TLS 身份校验失败", error)); release() }
+                } catch (error: Exception) { locallyClosing.set(true); webSocket.cancel(); if (continuation.isActive) continuation.resumeWithException(SessionAuthenticationException("TLS 身份校验失败", error)); release() }
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel() }
+                if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { locallyClosing.set(true); messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel() }
             }
             override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel()}
+                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {locallyClosing.set(true);messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel()}
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 messages.close(if(code in setOf(1002,1003,1007,1008,1009,1010)) SessionProtocolException("电脑拒绝了会话协议") else TransportUnavailableException("通道已关闭"))
@@ -62,11 +64,12 @@ class PairingClient(private val app: android.content.Context? = null) : PairingT
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { messages.close(TransportUnavailableException("通道已关闭")); release() }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                runCatching { onFailure(t,locallyClosing.get()) }
                 val error = transportFailure(t)
                 messages.close(error); if (continuation.isActive) continuation.resumeWithException(error); release()
             }
         })
-        continuation.invokeOnCancellation { socket.cancel(); messages.close(); release() }
+        continuation.invokeOnCancellation { locallyClosing.set(true); socket.cancel(); messages.close(); release() }
     }
 }
 

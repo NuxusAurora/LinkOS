@@ -7,7 +7,7 @@ import {interval,longRun} from './lib/screen-video-acceptance.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),"..");
 const args=Object.fromEntries(process.argv.slice(2).reduce((r,v,i,a)=>{if(i%2===0)r.push([v.slice(2),a[i+1]]);return r},[]));
 if(!args.ticket||!args.owner||!args.exe||!args["python-libs"])throw Error("--ticket --owner --exe --python-libs required");
-const acceptance=args.acceptance==='true',smoke=args.smoke==='true',duration=Number(args.seconds??20);
+const acceptance=args.acceptance==='true',smoke=args.smoke==='true',background=args.background==='true',duration=Number(args.seconds??20);
 if(!Number.isFinite(duration)||duration<=0||duration>1800||acceptance&&!smoke&&duration<600)throw Error('Acceptance requires at least 600 seconds (smoke is diagnostic only)');
 if(acceptance&&args.recovery!=='true')throw Error('Acceptance requires --recovery true');
 const lane=args.lane??"b",serial=lane==="b"?"emulator-5582":"emulator-5580",port=9241;
@@ -66,7 +66,7 @@ try {
   if(!JSON.parse(payload).endpoint.startsWith("wss://127.0.0.1:"))throw Error("Not an isolated test endpoint");
   await main.evaluate("document.getElementById('test-qr').remove()");writeFileSync(resolve(out,"qr.json"),payload);
   device("push",resolve(out,"qr.json"),"/data/local/tmp/linkos-screen-video-qr.json");device("shell","run-as","dev.linkos.app","mkdir","-p","files");device("shell","run-as","dev.linkos.app","cp","/data/local/tmp/linkos-screen-video-qr.json","files/screen-video-qr.json");device("shell","rm","/data/local/tmp/linkos-screen-video-qr.json");unlinkSync(resolve(out,"qr.png"));unlinkSync(resolve(out,"qr.json"));
-  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","recovery",args.recovery??"false","-e","acceptance",String(acceptance),"-e","seconds",String(duration),"-e","class","dev.linkos.app.screen.ScreenVideoBridgeDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
+  instrumentation=spawn(adb,["-s",serial,"shell","am","instrument","-w","-r","-e","background",String(background),"-e","recovery",args.recovery??"false","-e","acceptance",String(acceptance),"-e","seconds",String(duration),"-e","class","dev.linkos.app.screen.ScreenVideoBridgeDeviceTest","dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner"],{cwd:root,windowsHide:true});
   const log=b=>{logs+=b.toString();writeFileSync(resolve(out,"instrumentation.txt"),logs);};instrumentation.stdout.on("data",log);instrumentation.stderr.on("data",log);
   await phase("denied");if((await main.invoke("video_status")).id)throw Error("Denial must leave video idle");evidence.scope.push("system denial leaves capture idle");next("denied");
   await phase("portrait");let screen=await viewer((await main.invoke("video_status")).id);
@@ -76,6 +76,21 @@ try {
   if(!await fit())throw Error("Canvas or controls clipped in normal window");
   await screen.invoke("video_fullscreen",{fullscreen:true});await sleep(300);await screen.screenshot("windows-video-fullscreen.png");await screen.invoke("video_fullscreen",{fullscreen:false});
   evidence.scope.push("system MediaProjection to Surface AVC to independent signed WSS to binary Channel and WebCodecs");next("portrait");
+  if(background) {
+    evidence.background=[];
+    for(const name of ['background_home','background_settings']) {
+      await phase(name);
+      const samples=[];
+      for(let elapsed=0;elapsed<30;elapsed+=2) {
+        await sleep(2000);
+        const item={elapsedSeconds:elapsed+2,phone:phone(),video:await main.invoke('video_status'),sessions:await main.invoke('session_status'),metrics:await screen.evaluate('window.__screenVideoMetrics')};
+        samples.push(item);writeFileSync(resolve(out,name+'.json'),JSON.stringify(samples,null,2));
+        if(!item.phone.connected || item.phone.chatBackground!==false || !item.video.id || item.video.id!==row.id || item.video.phase!=='streaming' || item.metrics.disposed || item.sessions.devices.filter(d=>d.connected).length!==1)throw Error('Control/capture ended in '+name+'; see phase samples');
+      }
+      evidence.background.push({phase:name,seconds:30,connected:true,videoId:row.id,chatBackground:false});next(name);
+    }
+    evidence.scope.push('Home and Settings: 30s each, original authenticated control/video ID, optional chat service off');
+  }
   await phase("motion");
   const first=await screen.evaluate("window.__screenVideoMetrics"),received=await main.invoke("video_status");
   if(acceptance&&!smoke){

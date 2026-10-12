@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## Huawei切后台投屏断开（2026-10-11）
+
+本机用户将“设置→应用和服务→应用启动管理→LinkOS”从自动管理改为手动管理后恢复；允许后台运行，厂商启动管理与Android电池优化白名单分别检查。当前手机已同签名覆盖0.1.1/code2诊断APK，普通电脑未替换。诊断源/边界及后台30秒回归入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，实际首因顺序、#227/#228及当前产物SHA集中见[本轮记录](docs/verification/Screen_Background_Diagnostics_2026-10-11.md)。完整真机项目仍按RD-043集中验收。
+
+日志私有路径`files/screen-session-diagnostics.json`，最多32项、不含画面/身份/地址/异常原文；明确真实serial后只读`adb shell run-as dev.linkos.app cat`。常规停止、投影结束也会有清理事件，先看最早非主动关闭错误，不能把后续projection_stop或encoder发送失败当首因。系统设置由用户确认，保持每次投屏系统授权，不自动恢复采集。复跑先领FIFO，不重启ADB、清数据或操作他人设备。
+
 ## USB升级API31兼容修复（2026-10-11）
 
 实现6d5b797，#221第一阶段通过，#222固定候选2a9b0be已快进main；兼容实际Huawei Android12包级firstInstallTime和API36用户块，当前用户优先，兼容包级只读首个用户块前，不读取其他用户的安装记录。源码入口/约束见[升级维护](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)，准确回归/完整EXE、部署和失败更正见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。构建来源为D:/tool/LinkOS/.builds/usb-update-api31-20261011/cargo-target/release，#223已部署三个release文件到固定D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release；EXE为76856e916490c39d7dc3eb90b089e527481309f7567625c057633a51da85a35b，普通PID21636正常环境响应。配套APK仍为D:/tool/LinkOS/.builds/phone-app-update-20261011/phone-package/LinkOS.apk，已通过产品按钮升级真实Huawei至0.1.1/code2并启动，原包数据和信任摘要保持。RD-044实际认证、硬件/异常/视觉矩阵继续待用户集中验收。

@@ -43,7 +43,13 @@ class ScreenVideoBridgeDeviceTest {
         val duration=if(name=="motion") (InstrumentationRegistry.getArguments().getString("seconds")?.toLongOrNull()?:20)+120 else 180
         val deadline=System.currentTimeMillis()+duration*1000
         while(System.currentTimeMillis()<deadline){
-            val data=JSONObject().put("phase",name).put("suppressed",suppressed);val id=runtime.screenVideo.state.value.id
+            val data=JSONObject().put("phase",name).put("suppressed",suppressed)
+                .put("connected",runtime.controller.state.value.connectedId!=null)
+                .put("videoPhase",runtime.screenVideo.state.value.phase)
+                .put("videoDetail",runtime.screenVideo.state.value.detail)
+                .put("connectionDetail",runtime.controller.state.value.message)
+                .put("chatBackground",runtime.background.value)
+            val id=runtime.screenVideo.state.value.id
             if(runtime.screenVideo.current(id)){val q=runtime.screenVideo.quality(id);data.put("bitrate",q.bitrate).put("fps",q.fps)}
             report.writeText(data.toString())
             if(signal.exists() && signal.readText().trim()==name){signal.delete();return};Thread.sleep(200)
@@ -98,6 +104,18 @@ class ScreenVideoBridgeDeviceTest {
             withTimeout(5000){runtime.screenVideo.state.first {!it.active}}
             assertFalse(runtime.screenVideo.state.value.active);stopped();phase("denied")
             start();phase("portrait")
+            if(InstrumentationRegistry.getArguments().getString("background")=="true") {
+                i.uiAutomation.executeShellCommand("input keyevent 3").close()
+                Thread.sleep(1000);phase("background_home")
+                assertNotNull("Control must survive Home",runtime.controller.state.value.connectedId)
+                assertTrue("Capture must survive Home",runtime.screenVideo.state.value.active)
+                assertFalse(runtime.background.value)
+                context.startActivity(Intent(android.provider.Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Thread.sleep(1000);phase("background_settings")
+                assertNotNull("Control must survive another app",runtime.controller.state.value.connectedId)
+                assertTrue("Capture must survive another app",runtime.screenVideo.state.value.active)
+                screenActivity();Thread.sleep(1000)
+            }
             i.context.startActivity(Intent(i.context,ScreenVideoMotionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             withTimeout(5000){while(find("LinkOS real motion test")==null)delay(100)}
             Thread.sleep(500);phase("motion")

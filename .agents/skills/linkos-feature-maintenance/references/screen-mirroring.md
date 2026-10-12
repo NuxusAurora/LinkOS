@@ -1,5 +1,13 @@
 # 手机屏幕投屏
 
+## Huawei后台断开与私有诊断（2026-10-11）
+
+用户在真实Huawei API31拔USB后Home/其他App约10秒断开，两条Wi-Fi SocketException先于采集服务回收；标准后台权限/电池白名单已放行。用户将华为应用启动“自动管理”改为“手动管理”后反馈恢复。先检查“设置→应用和服务→应用启动管理→LinkOS”，关闭自动管理并允许后台运行；电池优化白名单不能替代该厂商设置。特殊设置由用户确认，不能为保活卸载/禁用系统组件，或扩大为自动重新投屏。实际时长与范围见[排查证据](../../../../docs/verification/Screen_Background_Diagnostics_2026-10-11.md)，完整真机矩阵继续RD-043。
+
+源码入口`screen/ScreenSessionDiagnostics.kt`、`LinkApplication.kt`、`pairing/PairingClient.kt`、`ScreenVideoCaptureService.kt`、core `ScreenVideoController.kt`。只在绑定/异常/结束向私有AtomicFile写最多32项；保留事件顺序、异常类别/固定错误枚举、localClosing及网络/电源布尔值/importance，不保存画面、身份/ID、地址或异常原文。组合根注入可选观察器，PairingClient不依赖screen；观察器/IO失败不得阻断原清理。主动关闭标记仅诊断，不改变网络/授权/超时/状态机。修改时复查cancel/close/失败、旧ID及采集销毁路径，保持有界存储，重跑Controller回归、ScreenSessionDiagnosticsDeviceTest隐私/IO失败及受影响实际视频矩阵。
+
+宿主`scripts/screen-video-device-test.mjs --background true`启用Home/Settings各30秒且后台聊天关闭的实际控制/视频连续性检查，其他参数及FIFO规则保持。#227第一版短视频矩阵26.52fps通过，#228追加诊断分类/隐私仪器2通过；没有本轮10分钟或新版本完整OEM矩阵结论。读取诊断只用明确serial的`adb shell run-as dev.linkos.app cat files/screen-session-diagnostics.json`，不提交原始私有数据；首次SocketException没有具体errno，第二版失败尚未捕获，不假定CPU/Wi-Fi锁或心跳超时为根因。
+
 ## 2026-10-11 恢复修复及main生命周期集成
 
 实现770b9f0，第一阶段最终#205 passed；第6步P2关闭，主代理对播放器/精确ID调用链/Runtime生命周期的范围限定解耦复核通过。源摘要、命令、产物、失败及视觉保留项集中见`docs/verification/Screen_Recovery_Integration_2026-10-11.md`，当前待测版本只维护RD-043及直接受影响RD-036–038；实体Huawei同5GHz/硬件/LAN/端到端/OEM继续待用户集中验收。集成轮不重新部署；后续用户选择仅替换电脑，已由#209完成，手机仍为旧APK，实际摘要/启动及恢复路径见`docs/verification/Screen_Deploy_2026-10-11.md`。
