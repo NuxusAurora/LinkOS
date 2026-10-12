@@ -1,5 +1,11 @@
 # Handoff
 
+## Huawei后台投屏断开排查（2026-10-11，配置已恢复）
+
+用户确认华为“应用启动管理”原为自动管理，改为手动管理后恢复。此前真实Wi-Fi投屏拔USB后台重复断开，SocketException先于采集回收，进程未死/电池白名单已放行。实现`5a478f0`仅保存32项私有诊断与可选Home/Settings回归，不改保活、协议或心跳；#227短视频26.52fps及后台各30秒通过，#228追加日志隐私/IO失败仪器2及构建/lint通过，范围限定解耦复查通过。观察器失败/旧ID不能阻断原释放；实际范围、失败与SHA集中见[本轮证据](docs/verification/Screen_Background_Diagnostics_2026-10-11.md)。
+
+Huawei现为0.1.1/code2同签名诊断APK，绑定数据保持；普通电脑未替换，用户已拔USB留正常使用。恢复后未由ADB计时；原绑定真实LAN认证/投屏子范围已补到RD-044，后台配置单项记录在RD-043，完整长时/硬件/OEM矩阵继续按[唯一清单](docs/verification/Real_Device_Pending.md)待用户集中真机测试。自己AVD/测试实例/reverse/仪器已结束，AVD原信任字节恢复；证据、命令、APK与私有回滚备份保留在D:/tool/LinkOS/.builds/screen-background-fix-20261011，task-cache清理后留回执。本地提交/主线合入回执保存同目录main-merge.json，不推送。
+
 ## 两端0.1.1部署与USB升级API31修复（2026-10-11，已完成）
 
 按“下一步”推进两端0.1.1部署时，Huawei API31包级firstInstallTime触发原解析器安全拒绝。独立codex/usb-update-api31，基线main3ddb3f2，修复6d5b797：当前用户块优先，兼容首个用户块之前的包级记录，空/重复与跨用户借用拒绝。#220有效红灯、#221前端15/Rust70+5、完整release及API36 B实际旧包升级/原用户与数据/信任摘要通过，249输入字节不变，范围限定解耦复查通过；资源已清理释放。来源/产物、失败与清理更正集中见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。

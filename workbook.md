@@ -1,5 +1,7 @@
 # Workbook
 
+2026-10-11 Huawei后台投屏断开排查完成：用户将应用启动自动管理改为手动管理后恢复；真实Wi-Fi SocketException先于采集回收，电池白名单不替代厂商设置。实现5a478f0新增32项私有诊断及可选后台回归，#227第一阶段短矩阵/26.52fps、#228隐私/IO失败仪器2和构建/lint通过并清理，限定解耦复查通过。范围、失败、受测输入/产物及配置步骤见docs/verification/Screen_Background_Diagnostics_2026-10-11.md；RD-043完整矩阵待用户集中测试，RD-044原信任LAN认证/投屏子范围补记。自己AVD/仪器/隔离实例/reverse已结束、AVD信任原字节恢复；命令/证据/APK/私有回滚备份保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，缓存清理回执与主线合入回执留同根。手机已拔USB留使用，电脑未替换，不推送。当前无本任务活动登记。
+
 2026-10-11两端0.1.1部署及Huawei API31兼容修复完成：实现6d5b797，#221第一阶段/限定解耦通过并清理释放，#222固定候选2a9b0be快进main，#223实际产品按钮升级Huawei、同版检查、原包数据/信任摘要/启动及普通修复EXE部署收尾通过；#224仅文档收尾。原绑定实际Wi-Fi认证尚未建立，唯一RD-044记录部分通过，其余硬件/异常矩阵继续待用户集中验收。证据/失败更正/合入换行核对见[本轮记录](docs/verification/USB_Update_API31_2026-10-11.md)。自有测试资源与两处task-cache已清理核对，命令/回执/产物/备份保留D:/tool/LinkOS/.builds/usb-update-api31-20261011及首次usb-deploy证据根；普通电脑PID21636和手机PID7979留运行，其他worktree保留，不推送。本任务活动登记已移除。
 
 2026-10-11下一版USB升级完成：实现932b7ca/0.1.1/code2，最终#214第一阶段通过并清理，#215固定候选98acdea已快进main，#216仅文档收尾。实际旧APK覆盖、用户/版本/数据标识/信任摘要及正常/720px界面通过，限定解耦复核通过；失败历史和合入换行差异/过早备注更正见docs/verification/Phone_App_Update_2026-10-11.md。唯一RD-044及继承硬件矩阵待用户集中真机测试。自己测试实例/reverse/AVD/端口/marker/手机缓存及测试bundle缓存、task-cache已清理核对；命令/产物/日志留D:/tool/LinkOS/.builds/phone-app-update-20261011，普通PID40800和实体手机未替换，分支/worktree保留，不推送。当前无本任务活动登记。
