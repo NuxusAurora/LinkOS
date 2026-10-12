@@ -283,6 +283,18 @@ fn field(dump: &str, key: &str) -> Option<String> {
         .find_map(|line| line.trim().strip_prefix(key).map(|s| s.trim().to_string()))
         .filter(|s| !s.is_empty())
 }
+fn install_time(rows: &[&str]) -> Result<Option<String>, String> {
+    let mut found = None;
+    for row in rows {
+        if let Some(value) = row.trim().strip_prefix("firstInstallTime=") {
+            if value.trim().is_empty() || found.is_some() {
+                return Err("原安装记录为空或不明确".into());
+            }
+            found = Some(value.trim().to_string());
+        }
+    }
+    Ok(found)
+}
 pub fn parse_package(serial: &str, user: u32, name: &str, dump: &str) -> Result<Phone, String> {
     let version = field(dump, "versionCode=")
         .and_then(|s| s.split_whitespace().next()?.parse::<u64>().ok())
@@ -304,7 +316,16 @@ pub fn parse_package(serial: &str, user: u32, name: &str, dump: &str) -> Result<
         .iter()
         .position(|line| line.trim().starts_with("User "))
         .map_or(lines.len(), |offset| start + 1 + offset);
-    let user_dump = lines[start..end].join("\n");
+    // Recent Android versions store this per user; Android 12 stores it at
+    // package level. Never use another user's section as the legacy fallback.
+    let first_user = lines
+        .iter()
+        .position(|line| line.trim().starts_with("User "))
+        .unwrap_or(start);
+    let first_install = match install_time(&lines[start..end])? {
+        Some(time) => time,
+        None => install_time(&lines[..first_user])?.ok_or("无法核对原安装记录")?,
+    };
     let inode = row
         .split_whitespace()
         .find_map(|value| value.strip_prefix("ceDataInode="))
@@ -316,7 +337,7 @@ pub fn parse_package(serial: &str, user: u32, name: &str, dump: &str) -> Result<
         name: name.into(),
         version_code: version,
         version_name: field(dump, "versionName=").ok_or("无法核对 LinkOS 版本名称")?,
-        first_install: field(&user_dump, "firstInstallTime=").ok_or("无法核对原安装记录")?,
+        first_install,
         data_inode: inode.into(),
     })
 }
@@ -363,5 +384,41 @@ mod tests {
             &data.replacen("installed=true", "installed=false", 1)
         )
         .is_err());
+    }
+
+    #[test]
+    fn supports_package_install_time_without_borrowing_other_users() {
+        // Actual Huawei Android 12/API31 shape; package time precedes user rows.
+        let legacy = "versionCode=1 minSdk=31 targetSdk=36\nversionName=0.1.0\nfirstInstallTime=2026-09-28 19:15:11\nUser 0: ceDataInode=515924 installed=true\nUser 128: ceDataInode=0 installed=false";
+        let phone = parse_package("phone", 0, "PLA-AL10", legacy).unwrap();
+        assert_eq!(phone.first_install, "2026-09-28 19:15:11");
+        assert_eq!(phone.data_inode, "515924");
+        assert!(parse_package("phone", 128, "PLA-AL10", legacy).is_err());
+
+        let modern = "versionCode=1\nversionName=0.1.0\nfirstInstallTime=package-time\nUser 0: ceDataInode=42 installed=true\nfirstInstallTime=user-zero\nUser 10: ceDataInode=99 installed=true\nfirstInstallTime=user-ten";
+        assert_eq!(
+            parse_package("phone", 10, "Phone", modern)
+                .unwrap()
+                .first_install,
+            "user-ten"
+        );
+        let missing = modern
+            .replace("firstInstallTime=package-time\n", "")
+            .replace("firstInstallTime=user-ten", "");
+        assert!(parse_package("phone", 10, "Phone", &missing).is_err());
+    }
+
+    #[test]
+    fn rejects_ambiguous_or_empty_install_time_metadata() {
+        let prefix = "versionCode=1\nversionName=0.1.0\n";
+        let user = "User 0: ceDataInode=42 installed=true\n";
+        for data in [
+            format!("{prefix}firstInstallTime=one\nfirstInstallTime=two\n{user}"),
+            format!("{prefix}firstInstallTime=\n{user}"),
+            format!("{prefix}{user}firstInstallTime=one\nfirstInstallTime=two"),
+            format!("{prefix}firstInstallTime=package\n{user}firstInstallTime="),
+        ] {
+            assert!(parse_package("phone", 0, "Phone", &data).is_err());
+        }
     }
 }
