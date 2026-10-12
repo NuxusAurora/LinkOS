@@ -1,8 +1,8 @@
 # Handoff
 
-## 电脑本机 API 第一阶段通过（2026-10-12）
+## 电脑本机 API 已部署，后台切热点未恢复（2026-10-12）
 
-实现13c860c，用户要求电脑API替代Computer Use，保留Wi-Fi/热点无感恢复验证目标。独立codex/desktop-local-api，基线7b28a5f；127.0.0.1动态端口、当前用户DPAPI令牌，接口复用原连接/聊天服务。#249客户端2/前端15/Rust5+77/core84及双APK/lint通过，#250真实API36 TLS/Keystore消息与单绑定、发行EXE接口/通道/重启令牌/原身份及退出清理通过；限定解耦复核通过。准确版本、失败历史、命令/产物/资源清理集中[证据](docs/verification/Desktop_Local_API_2026-10-12.md)，更新入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)。测试宿主/AVD/EXE/profile/task-cache已清理；生产尚未替换、手机生产代码未变。API真机范围登记[RD-046](docs/verification/Real_Device_Pending.md)，#247只有同网起点检查、按用户要求interrupted释放；RD-045完整Wi-Fi/热点恢复仍待后续实测。
+实现13c860c，用户要求电脑API替代Computer Use。#249/#250自动回归、API36真实TLS/Keystore及发行EXE第一阶段通过，限定解耦复核通过；#252将候选a91ba63精确快进main，#253 fe66c42f普通EXE/桥/DLL已部署，原DPAPI/信任公钥/权限及电脑通道偏好保持，手机仍61bf93e APK未重装。API和前台Wi-Fi/热点消息子范围通过，两端各1条，无新增重复；前台恢复约27–36秒。用户开启后台后Home+ChatService运行时切热点超过110秒未认证，整票failed，不能称无感通过。下一步独立worktree查清STA/热点并存与后台恢复，保留安全及暂停语义。准确版本、失败、计时限制与清理集中[证据](docs/verification/Desktop_Local_API_2026-10-12.md)，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。自有观察器/测试资源已结束，正常API电脑及用户后台服务留用、电脑原通道已恢复；#254仅文档收尾，不推送。
 
 ## 换网新版已部署，手机旧重复电脑已清理（2026-10-12）
 

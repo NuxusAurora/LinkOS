@@ -1,6 +1,6 @@
-# 电脑本机 API 第一阶段验证
+# 电脑本机 API 验证与普通部署
 
-用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现`13c860c95c8ca535316497905af26f69d519ff1d`位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。本记录先覆盖API第一阶段，尚未部署普通客户端或完成Huawei切网；真实网络结果另记，不能由模拟器通过推定热点通过。
+用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现`13c860c95c8ca535316497905af26f69d519ff1d`位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。第一阶段通过后，#252将候选`a91ba63d0a75793b7e25e4d332a871309524602f`精确快进main，#253已部署普通电脑。**API部署、前台消息和单设备子范围通过；后台切热点未恢复，不能称无感连接通过。** 真实证据见末节，不由模拟器结果推定。
 
 API复用现有SessionService/Chat：GET状态与最近200条聊天、PUT Wi-Fi/蓝牙通道、POST停止/可信设备消息。127.0.0.1动态端口、每进程256位随机令牌、当前用户DPAPI清单；严格Host/Bearer，拒绝Origin/重复字段/长度歧义/过限，不提供配对、撤销、权限、任意执行或采集。手机协议及Android生产代码未改。源码、契约、调用和维护入口集中[专用指导](../../.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)。
 
@@ -58,3 +58,26 @@ test调用Python客户端测试、npm test、cargo test；android执行`:core:te
 #250 passed前实际确认自身host/发行测试EXE/B AVD及5582/5583已结束，无ADB reverse；专用Room/Keystore由instrument finally删除，原B数据库/偏好逐字节核对恢复。自己的api-check profile和task-cache在验证绝对路径及非重解析点后移除，确认不存在；命令/日志/构建产物/必要私有备份保留证据根。普通应用及其他worktree未操作。
 
 UI未新增/修改，未作本轮视觉/动效验收。实体蓝牙、OEM前后台、Wi-Fi/热点切换、真实消息/小文件及旧显示矩阵仍按唯一[真机清单](Real_Device_Pending.md)后续验证；本地API通过不能消除RD-045网络待测或RD-043历史热点失败。
+
+## 普通部署及真实切网 #251–254
+
+#251备份原普通EXE/桥/DLL及电脑身份、信任、连接偏好、名称，停止旧PID26364并确认53317/53318释放。#252干净main从7b28a5f精确快进上述a91ba63，同源输入保持。#253将上表三件Windows发行产物逐件SHA核对后部署至`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release`，正常PID25204启动；实际API只监听`127.0.0.1:50792`（本次动态值，调用方不写死），清单/令牌未打印。手机仍Huawei PLA-AL10/API31、serial `3EV0225618004634`、61bf93e同签名0.1.1/code2 APK，没有重装、清数据或重绑。
+
+真实证据保存在上述worktree `.builds/desktop-local-api-20261012/real-device`；同根commands的deploy/observe/switch-observe/phone-trust/background-receipt/deployment-receipt辅助脚本被忽略，不代替已提交调用客户端。每秒API状态及专用消息ack，明确serial的活动/服务/网络，Room/WAL稳定只读副本互相核对；私有信任副本/历史聊天/凭据不提交。测试暂通过API关闭电脑蓝牙以排除兜底，手机通道不改。
+
+电脑原e1b92a6f…身份DPAPI与备份原字节相同，原可信手机5f15809d…编号/名称/公钥/权限保持。手机所有实际读取阶段Room quick_check正常、电脑记录1条，编号/名称/公钥稳定摘要均`0f76a78ba7adf788041c38d51d19a393a844d37d9a4ded748ff4f88081b151eb`；电脑每秒快照也始终1条。没有新增重复设备证据，未按名字/IP合并公钥。
+
+| 范围 | 实际结果与计时限制 |
+| --- | --- |
+| 普通Wi-Fi起点 | 电脑10.234.20.120、手机10.234.49.17，同SSID CMCC-30-326-5G。起点手机前台com.gbox.android，45秒无认证；只用ADB将现有MainActivity带回前台，观察开始后1.078秒Wi-Fi认证、消息delivered，不是换网总延迟 |
+| 用户第一次热点 | 用户确认“末光的移动设备”为热点；实际TCP Established电脑192.168.43.93/手机192.168.43.1，手机保存新路径，消息delivered、60秒已认证观察，两端各1条。观察在用户完成后开始，首样本已在线，不能把0.234秒说成切网延迟 |
+| 第一次切回Wi-Fi | 每秒看到电脑地址更新，但USB掉线；重接时手机在USB设置页，现有LinkOS带回前台后另一观察器2.141秒恢复并送达。连续观察316.859秒间隔包含前后台与用户等待，不算纯网络耗时或后台通过 |
+| 前台重切热点/普通Wi-Fi | 只用已保存两个netsh profile，无点连接/改地址/重绑。从新电脑地址出现到认证分别27.156及35.515秒，消息均delivered、手机保存新路径、两端各1条。Wi-Fi观察末尾在用户开启后台设置期间再次离线，不声称连续稳定30秒 |
+| 用户开启后台 | 原background-enabled=false；用户在聊天页开启后发送“后台切网测试”，API看到incoming received。手机留Huawei桌面，开关true、ChatService isForeground=true，初始Wi-Fi已认证，不只是根据开关推定服务运行 |
+| 后台热点失败 | 手机wlan0/Wi-Fi及wlan1/192.168.43.1热点并存，服务仍运行、全局restrict-background disabled。电脑实际切到192.168.43.93后，另110秒逐秒观察仍无Wi-Fi认证/无专用消息；Room原电脑1条。后台恢复失败，未改VPN/防火墙/OEM策略 |
+
+辅助netsh报告热点不可用时，手机TetheredState仍在；Windows原生WlanScan返回0、有界等待后扫描重新出现该SSID，再切换成功。只说明本次刷新后网络可见，不推定热点曾关闭。[Microsoft WlanScan](https://learn.microsoft.com/en-us/windows/win32/api/wlanapi/nf-wlanapi-wlanscan)是调用依据；没有Computer Use。另一次只读命令误附无参数Get-Content，exit1无状态修改，已改用有效源码读取；文档补丁一度因行匹配失败整体未写入，核对diff为空后重做。
+
+当前TrustedDeviceClient选首个Wi-Fi network且只查询其interfaceName，缺少热点与STA并存路径；这是下一轮需验证的发现边界缺口，**尚未证明是后台失败唯一根因**。原15秒WebSocket ping、备用蓝牙及5秒重试会影响等待；尚无实际控制通道异常栈，不把源码时序当作已证实根因。下一轮补有针对性诊断/回归，保留pin/签名/暂停/撤销语义。
+
+#253整票failed关闭，API子范围通过保留。自有观察器exit0，无测试实例/AVD/宿主/reverse；手机临时XML已移除。API恢复电脑原Wi-Fi/蓝牙设置，connection-settings.json逐字节等于备份，电脑回普通Wi-Fi；三产物/DPAPI/可信公钥权限再次核对。普通PID25204及用户主动开启的后台服务留用，最终快照当时离线，不虚报恢复。备份/证据/产物保留，task-cache已清理；#254仅文档维护，不新增运行结论。不推送。真实小文件、完整OEM/锁屏/功耗/投屏/显示矩阵继续维护唯一RD-045/046等清单。

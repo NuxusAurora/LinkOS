@@ -1,6 +1,6 @@
 # 电脑本机 API
 
-用户2026-10-12要求API替代Computer Use。源码：`windows/src-tauri/src/local_api.rs`及安全/socket测试、`desktop_control.rs`共享连接适配、`protected_storage.rs`当前用户DPAPI；`main.rs`仅组合共享Sessions和监听生命周期。契约[desktop-api-v1](../../../../protocol/desktop-api-v1.json)，调用脚本`scripts/desktop-api.py`；设计/边界见[计划](../../../../docs/plans/Desktop_Local_API.md)。第一阶段#249/#250及限定解耦复核通过，准确命令、摘要、失败与清理见[验证记录](../../../../docs/verification/Desktop_Local_API_2026-10-12.md)。生产部署、真实热点与蓝牙硬件须另验。
+用户2026-10-12要求API替代Computer Use。源码：`windows/src-tauri/src/local_api.rs`及安全/socket测试、`desktop_control.rs`共享连接适配、`protected_storage.rs`当前用户DPAPI；`main.rs`仅组合共享Sessions和监听生命周期。契约[desktop-api-v1](../../../../protocol/desktop-api-v1.json)，调用脚本`scripts/desktop-api.py`；设计/边界见[计划](../../../../docs/plans/Desktop_Local_API.md)。第一阶段#249/#250及限定解耦复核通过，准确命令、摘要、失败与清理见[验证记录](../../../../docs/verification/Desktop_Local_API_2026-10-12.md)。#252候选a91ba63已快进main，#253普通fe66c42f EXE已部署，原身份/可信公钥/权限保持、前台两网消息/各1条通过；后台热点110秒未恢复，整票failed。电脑原通道已恢复；后续网络/OEM异常仍按RD-045/046复测，不能称无感通过。
 
 - 仅127.0.0.1动态端口，每进程随机令牌，DPAPI加密发布`local-api.json`；隔离实例放各自state，普通实例放app_local_data_dir。无Origin/CORS/重定向/代理，精确Host+Bearer认证。不要打印令牌或复制生产身份；脚本不自动重试修改请求。
 - 只读状态、聊天状态、Wi-Fi/蓝牙开关、停止连接和既有可信设备消息发送；不提供授信、撤销、权限修改或采集。UI/API共用desktop_control→SessionService/Chat，设备身份和偏好不由HTTP层修改；返回设备状态删除public_key。手机协议未改变。
