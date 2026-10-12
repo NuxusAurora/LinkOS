@@ -72,3 +72,5 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 
 2026-10-12固定身份换网发现与自定义名称见[可信设备指导](references/trusted-device-discovery.md)：协议、网络/取消、认证后选路、两端本机名称与手机可信显示名。实现7b915ca，第一阶段#234通过，真实热点/OEM及显示矩阵按RD-045集中验收；旧版手动地址/启动时IP说明仅作基线。
+
+2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。

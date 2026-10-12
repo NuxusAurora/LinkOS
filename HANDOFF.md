@@ -1,5 +1,9 @@
 # Handoff
 
+## 后台发现出口修复，第一阶段通过（2026-10-12）
+
+独立codex/seamless-network-recovery，基线dc895eb。#255/256实际发现查询绑定WIFI|VPN/tun0；已修复为非VPN物理Wi-Fi与并存热点各自IPv4查询。#258有效RED，#259 core84/双APK/lint0错误，#261官方API36 B平台5与原绑定UDP/Keystore/Room/TLS恢复/撤销1通过，限定解耦复查通过，清理完成。准确命令/摘要/失败夹具及限制见[证据](docs/verification/Seamless_Network_Recovery_2026-10-12.md)。手机新版未部署，真实后台复测仍待完成，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。电脑用本机API，不使用Computer Use，不推送。
+
 ## 电脑本机 API 已部署，后台切热点未恢复（2026-10-12）
 
 实现13c860c，用户要求电脑API替代Computer Use。#249/#250自动回归、API36真实TLS/Keystore及发行EXE第一阶段通过，限定解耦复核通过；#252将候选a91ba63精确快进main，#253 fe66c42f普通EXE/桥/DLL已部署，原DPAPI/信任公钥/权限及电脑通道偏好保持，手机仍61bf93e APK未重装。API和前台Wi-Fi/热点消息子范围通过，两端各1条，无新增重复；前台恢复约27–36秒。用户开启后台后Home+ChatService运行时切热点超过110秒未认证，整票failed，不能称无感通过。下一步独立worktree查清STA/热点并存与后台恢复，保留安全及暂停语义。准确版本、失败、计时限制与清理集中[证据](docs/verification/Desktop_Local_API_2026-10-12.md)，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。自有观察器/测试资源已结束，正常API电脑及用户后台服务留用、电脑原通道已恢复；#254仅文档收尾，不推送。

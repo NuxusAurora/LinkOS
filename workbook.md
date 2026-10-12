@@ -3,11 +3,11 @@
 ## task: rediscovery-wifi-01a12f6e
 - 负责人：当前Wi-Fi与热点切换复测聊天
 - 开始：2026-10-12T05:35:00-07:00
-- 状态：API工作单元已提交13c860c、登记a91ba63并#252合入main/#253部署；前台消息/单设备通过，后台热点失败，记录后继续独立worktree修复
+- 状态：后台发现出口修复第一阶段#261通过，独立codex/seamless-network-recovery，基线main dc895eb；即将提交/登记真机清单，再验证Huawei后台切网。
 - 为什么：用户要求Wi-Fi/热点切换自动恢复连接，并保持单一设备，实现无感连接体验。
-- 涉及范围：Windows本机HTTP API、DPAPI令牌、共享连接命令及脚本调用；基线main7b28a5f。完成第一阶段后通过API部署/继续Huawei当前有效绑定的Wi-Fi→热点→Wi-Fi切换、恢复时间和单设备验证；同步协议/维护指导、HANDOFF/RUNBOOK及RD清单，不在main修改业务。
+- 涉及范围：Android可信发现/安全通道错误分类/自动重连与直接生命周期调用链，先定位后台失败边界，再以回归驱动最小修复；电脑使用既有API观察，不使用Computer Use。保持生产原身份、公钥、权限、显式暂停与撤销语义，不改OEM/VPN/防火墙；约定见docs/plans/Seamless_Network_Recovery.md。
 - 共享资源：Huawei USB serial 3EV0225618004634、生产电脑53317/53318、真实WLAN/热点、蓝牙及桌面UI；每次实际操作持FIFO资格，保留身份/信任/权限。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS/.builds/desktop-local-api-20261012/task-cache；构建输出cargo-target及持久命令/证据位于同根，API/本轮真机证据位于同根real-device；task-cache已清理。私有数据不提交。
+- 独立缓存区：本worktree .builds/seamless-network-recovery-20261012/task-cache；命令/必要诊断/构建证据留同根。API基线证据仍留desktop-local-api worktree，私有数据不提交。
 - 当前改动/影响：#249自动回归及#250 API36真实TLS/Keystore消息/单记录与发行EXE接口、重启身份/令牌和清理通过，源码摘要182ec669；测试profile/AVD/host/cache已清理。#247同网只读起点没有已认证连接、尚未切热点。生产为61bf93e APK/fe66c42f EXE及当前e1绑定；#253前台切网27–36秒、消息ack/两端1条，用户开启后台后热点110秒未认证，整票failed。原电脑通道已恢复，用户后台设置保留，自有观察器已结束；下一轮查清STA/热点并存和后台失败，不用Computer Use。证据集中docs/verification/Desktop_Local_API_2026-10-12.md。
 - 协作提示：测试可能暂时切换网络及连接通道；不重新绑定、不清数据、不修改防火墙，其他worktree保留。
 
