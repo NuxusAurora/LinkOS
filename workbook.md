@@ -1,5 +1,16 @@
 # Workbook
 
+## task: rediscovery-delivery-01a12f6e
+- 负责人：当前新版部署与真机复测聊天
+- 开始/更新：2026-10-12T02:34:45-07:00
+- 状态：进行中，先完整发行构建，再原绑定覆盖部署与RD-045换网复测
+- 为什么：用户确认下一步，已合入固定编号发现和名称实现尚未部署到日常两端。
+- 涉及范围：仅部署/验证文档、HANDOFF.md、RUNBOOK.md、Real_Device_Pending.md、对应维护指导及本登记；不预先修改业务代码。源码采用main f12c141对应的7b915ca实现，复用无源码差异的trusted-device-discovery设计worktree。
+- 共享资源：FIFO、隔离构建工具缓存、固定普通EXE路径、明确serial后Huawei USB/实际WLAN与桌面；保留原身份/绑定/数据，所有设备和部署操作持票。
+- 独立缓存区：D:/tool/LinkOS/.builds/trusted-discovery-deploy-20261012-01a12f6e/task-cache；持久命令/产物/脱敏证据放同根其他目录，不提交私有数据。
+- 当前改动/影响：#238仅登记并本地提交；未构建、部署或操作设备。已有#234第一阶段证据仅复用于相同运行源码，不作为新版真机结果。
+- 协作提示：既有worktree和产物不覆盖；当前日常EXE未运行。用户手机/网络切换仍需实际准备与操作，不推送。
+
 2026-10-12集中真机#230局部通过、整票failed释放：拔USB原绑定真实LAN混合显示653.49秒、Home/其他App各>60秒及全屏通过；热点换网Wi-Fi不能恢复，用户转蓝牙并授权固定设备编号换网发现设计。停止/系统重授权及外设未完整测试。证据集中docs/verification/Real_Device_Acceptance_2026-10-12.md，RD-043失败待复测，其他状态按唯一清单保留。自有两观察进程exit0、task-cache清理，命令/私有证据留.builds/real-device-acceptance-20261011-01a12ed5；普通程序/ADB/其他worktree保留。#231仅文档维护，本任务活动登记已结束，不推送；新设计在独立worktree登记。
 
 2026-10-11 Huawei后台投屏断开排查完成：用户将应用启动自动管理改为手动管理后恢复；真实Wi-Fi SocketException先于采集回收，电池白名单不替代厂商设置。实现5a478f0新增32项私有诊断及可选后台回归，#227第一阶段短矩阵/26.52fps、#228隐私/IO失败仪器2和构建/lint通过并清理，限定解耦复查通过。范围、失败、受测输入/产物及配置步骤见docs/verification/Screen_Background_Diagnostics_2026-10-11.md；RD-043完整矩阵待用户集中测试，RD-044原信任LAN认证/投屏子范围补记。自己AVD/仪器/隔离实例/reverse已结束、AVD信任原字节恢复；命令/证据/APK/私有回滚备份保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，缓存清理回执与主线合入回执留同根。手机已拔USB留使用，电脑未替换，不推送。当前无本任务活动登记。
