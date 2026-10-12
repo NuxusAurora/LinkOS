@@ -1,5 +1,11 @@
 # Handoff
 
+## USB升级API31兼容修复（2026-10-11，第一阶段通过）
+
+按“下一步”推进两端0.1.1部署时，Huawei API31包级firstInstallTime触发原解析器安全拒绝。独立codex/usb-update-api31，基线main3ddb3f2，修复6d5b797：当前用户块优先，兼容首个用户块之前的包级记录，空/重复与跨用户借用拒绝。#220有效红灯、#221前端15/Rust70+5、完整release及API36 B实际旧包升级/原用户与数据/信任摘要通过，249输入字节不变，范围限定解耦复查通过；资源已清理释放。来源/产物、失败与清理更正集中见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。
+
+#218电脑子范围已部署#214的0.1.1，#219普通PID11004及身份信任/备份复核通过；手机仍旧code1，修复版尚待合入和重新部署。唯一[RD-044](docs/verification/Real_Device_Pending.md)已更新为本修复版本，待本轮真机升级及后续集中矩阵；其他worktree保持，不推送。以下为历史状态。
+
 ## 下一版 USB 手机应用升级（2026-10-11，已合入main）
 
 独立codex/phone-app-update，基线main d6d73c20，实现932b7ca：0.1.1/code2完整EXE自带同签名APK及官方ADB，连接页检测唯一授权USB手机、自动传送、明确点击“安装新版”覆盖；绑定当前Android用户及原数据标识，拒绝同版/降级/目标变化，不改变旧v1连接协议。第一阶段最终#214通过并清理，前端15/Rust68+5/core78、构建/lint、实际API36 B旧包覆盖与数据/信任摘要及正常/720px UI预览通过。范围限定解耦复核通过，失败历史、实际证据及系统安装事务限制集中见[升级证据](docs/verification/Phone_App_Update_2026-10-11.md)。

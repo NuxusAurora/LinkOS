@@ -1,5 +1,7 @@
 # USB 手机应用升级维护
 
+2026-10-11部署发现Huawei Android12/API31将firstInstallTime放在包级，而#214 API36在当前用户块；原版安全拒绝“无法核对原安装记录”，未安装。修复6d5b797/#221第一阶段通过，证据见docs/verification/USB_Update_API31_2026-10-11.md；实际真机与原绑定仍按RD-044。更新parse_package时优先当前用户块的唯一非空安装时间，缺字段才使用首个User块之前的唯一非空包级字段；不能拿当前用户之前另一用户的字段兜底，也不能忽略所选范围空/重复。用户installed/inode、完整Phone目标核对及明确安装流程仍必需。新增supports_package_install_time_without_borrowing_other_users、rejects_ambiguous_or_empty_install_time_metadata覆盖实际Huawei格式和异常，不改UI/协议/Android包。
+
 本轮用户授权下一版本先USB自动准备及提供安装；设计与解耦约定见`docs/plans/Phone_App_Update.md`。实现932b7ca、最终#214第一阶段自动回归/实际AVD覆盖安装/数据标识与信任摘要/正常和720px UI及限定解耦复核通过，证据与失败历史集中见`docs/verification/Phone_App_Update_2026-10-11.md`；真实USB/Huawei OEM/生产绑定有效性按RD-044待用户集中测试。尚未部署普通电脑或实体手机。旧APK缺少升级接收器，禁止向旧v1发送新查询/认证字段；现有认证/聊天/文件协议不变，不读取生产信任或绕过系统权限。
 
 Windows入口`src-tauri/src/phone_update.rs`拥有串行状态和只读Snapshot/当前offer；`phone_update_usb.rs`只做参数化、隐藏、有期限的ADB子进程与固定包/缓存路径；`phone_update_bundle.rs`按编译固化摘要释放配套APK、官方ADB及NOTICE，校验后临时文件原子替换，损坏缓存从内置资源修复，资源准备失败可显式重新检查。main组合并注册IPC，`src/phone-update.ts/.css`在连接页消费快照和明确安装命令，提交安装到状态回执之间禁用重复操作。同版/高版不准备或降级，自动传送不自动安装，切设备/版本/断线废止offer，失败不会自动重试安装。退出取消当前客户端并等待，仅清理本次固定缓存路径，每次最多5秒；断线无法清理的手机临时APK只能在重连时复用/清理，不声称立即删除成功。Android安装事务提交后，电脑退出/客户端超时不能保证撤销系统安装；重连检查实际版本，不自动回滚、降级或重装。保留ADB服务及其他应用。

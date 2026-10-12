@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## USB升级API31兼容修复（2026-10-11）
+
+实现6d5b797，#221第一阶段通过；兼容实际Huawei Android12包级firstInstallTime和API36用户块，当前用户优先，兼容包级只读首个用户块前，不读取其他用户的安装记录。源码入口/约束见[升级维护](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)，准确回归/完整EXE和失败更正见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。修复EXE在D:/tool/LinkOS/.builds/usb-update-api31-20261011/cargo-target/release，配套APK仍为已验证phone-app-update-20261011/phone-package/LinkOS.apk；三个release文件同目录。普通电脑当前#214的0.1.1/PID11004，修复包尚待重新部署，真实手机仍旧版；RD-044保留为修复版本待测。
+
+复跑从codex/usb-update-api31所属worktree先取FIFO，运行commands/run.py check/release（命令副本在上述证据根保存）；CARGO_TARGET_DIR用独立cargo-target，LINKOS_PHONE_UPDATE_PACKAGE指向已核对的固定phone-package，已有CARGO_HOME/RUSTUP_HOME只读工具复用。实际升级回归沿用scripts/phone-update-device-test.mjs，明确ticket/owner、新EXE、旧APK和专用emulator-5582；调用方负责自有AVD启动/关闭，不能将该票当作实体USB成功。重新部署/真机操作另取票，保留生产身份与原数据。
+
 ## 下一版 USB 手机升级（0.1.1，已合入main）
 
 连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。完整EXE在上述输出的cargo-target/release、APK在phone-package；尚未替换普通程序或实体手机。
