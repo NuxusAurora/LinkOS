@@ -1,6 +1,6 @@
 # 电脑本机 API 第一阶段验证
 
-用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。本记录先覆盖API第一阶段，尚未部署普通客户端或完成Huawei切网；真实网络结果另记，不能由模拟器通过推定热点通过。
+用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现`13c860c95c8ca535316497905af26f69d519ff1d`位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。本记录先覆盖API第一阶段，尚未部署普通客户端或完成Huawei切网；真实网络结果另记，不能由模拟器通过推定热点通过。
 
 API复用现有SessionService/Chat：GET状态与最近200条聊天、PUT Wi-Fi/蓝牙通道、POST停止/可信设备消息。127.0.0.1动态端口、每进程256位随机令牌、当前用户DPAPI清单；严格Host/Bearer，拒绝Origin/重复字段/长度歧义/过限，不提供配对、撤销、权限、任意执行或采集。手机协议及Android生产代码未改。源码、契约、调用和维护入口集中[专用指导](../../.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)。
 
