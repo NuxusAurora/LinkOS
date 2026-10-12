@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 热点换网与最新真机结果（2026-10-12）
+
+集中#230确认Huawei诊断APK/原普通0.1.1 EXE的拔USB真实LAN混合使用>10分钟、Home/其他App各>60秒及全屏子范围；热点切换后Wi-Fi未恢复，票按failed释放。来源/摘要、范围与复测入口集中见[本轮记录](docs/verification/Real_Device_Acceptance_2026-10-12.md)，状态以[唯一真机清单](docs/verification/Real_Device_Pending.md)为准。精确fps/端到端延迟、独立停止释放、重新授权、锁屏及外设剩余场景未测。
+
+已有server_id是固定公钥SPKI摘要，IP是可变路由；当前手机自动连接主要使用已保存端点，Windows既有监听端点不会随换网自动热更新。用户已授权按原设备编号重新发现地址；尚未实现，不承诺当前版自动换网成功。更换网络后的复测先取号，保留原绑定并核对实际手机/电脑地址和认证状态；蓝牙不能用于只支持Wi-Fi的实时投屏。
+
 ## Huawei切后台投屏断开（2026-10-11）
 
 本机用户将“设置→应用和服务→应用启动管理→LinkOS”从自动管理改为手动管理后恢复；允许后台运行，厂商启动管理与Android电池优化白名单分别检查。当前手机已同签名覆盖0.1.1/code2诊断APK，普通电脑未替换。诊断源/边界及后台30秒回归入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，实际首因顺序、#227/#228及当前产物SHA集中见[本轮记录](docs/verification/Screen_Background_Diagnostics_2026-10-11.md)。完整真机项目仍按RD-043集中验收。

@@ -1,5 +1,7 @@
 # Workbook
 
+2026-10-12集中真机#230局部通过、整票failed释放：拔USB原绑定真实LAN混合显示653.49秒、Home/其他App各>60秒及全屏通过；热点换网Wi-Fi不能恢复，用户转蓝牙并授权固定设备编号换网发现设计。停止/系统重授权及外设未完整测试。证据集中docs/verification/Real_Device_Acceptance_2026-10-12.md，RD-043失败待复测，其他状态按唯一清单保留。自有两观察进程exit0、task-cache清理，命令/私有证据留.builds/real-device-acceptance-20261011-01a12ed5；普通程序/ADB/其他worktree保留。#231仅文档维护，本任务活动登记已结束，不推送；新设计在独立worktree登记。
+
 2026-10-11 Huawei后台投屏断开排查完成：用户将应用启动自动管理改为手动管理后恢复；真实Wi-Fi SocketException先于采集回收，电池白名单不替代厂商设置。实现5a478f0新增32项私有诊断及可选后台回归，#227第一阶段短矩阵/26.52fps、#228隐私/IO失败仪器2和构建/lint通过并清理，限定解耦复查通过。范围、失败、受测输入/产物及配置步骤见docs/verification/Screen_Background_Diagnostics_2026-10-11.md；RD-043完整矩阵待用户集中测试，RD-044原信任LAN认证/投屏子范围补记。自己AVD/仪器/隔离实例/reverse已结束、AVD信任原字节恢复；命令/证据/APK/私有回滚备份保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，缓存清理回执与主线合入回执留同根。手机已拔USB留使用，电脑未替换，不推送。当前无本任务活动登记。
 
 2026-10-11两端0.1.1部署及Huawei API31兼容修复完成：实现6d5b797，#221第一阶段/限定解耦通过并清理释放，#222固定候选2a9b0be快进main，#223实际产品按钮升级Huawei、同版检查、原包数据/信任摘要/启动及普通修复EXE部署收尾通过；#224仅文档收尾。原绑定实际Wi-Fi认证尚未建立，唯一RD-044记录部分通过，其余硬件/异常矩阵继续待用户集中验收。证据/失败更正/合入换行核对见[本轮记录](docs/verification/USB_Update_API31_2026-10-11.md)。自有测试资源与两处task-cache已清理核对，命令/回执/产物/备份保留D:/tool/LinkOS/.builds/usb-update-api31-20261011及首次usb-deploy证据根；普通电脑PID21636和手机PID7979留运行，其他worktree保留，不推送。本任务活动登记已移除。
