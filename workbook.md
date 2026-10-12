@@ -1,5 +1,19 @@
 # Workbook
 
+## task: 01a12e5c-a871-74c3-aaa0-270709c4bc9f
+
+- 负责人：继续 LinkOS 下一步
+- 开始：2026-10-11T21:28:41-07:00
+- 更新：2026-10-11T21:28:41-07:00
+- 状态：进行中；登记票 #217，随后另取部署票
+- 正在做：按上一轮下一步同步已验证0.1.1完整EXE；核对USB华为手机可用性，通过产品升级入口准备并覆盖旧APK，保留原数据与绑定。
+- 为什么：main已包含932b7ca，但普通电脑与实体手机尚未部署该版本；用户要求继续下一步。
+- 涉及范围：固定release三文件、生产状态只读摘要；预计HANDOFF.md、RUNBOOK.md、升级维护索引/指导、唯一真机清单及本轮部署证据。不改功能源码。
+- 共享资源：D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release；普通LinkOS实例；USB目标3EV0225618004634；所有设备/启动操作另取FIFO。
+- 独立缓存区：D:/tool/LinkOS/.builds/usb-deploy-20261011-01a12e5c/task-cache；持久回执、命令和旧三文件备份保留同级commands及previous-release。
+- 当前改动/影响：仅工作登记；复用#214产物并逐一验证SHA，不重建、不清生产数据；当前进程检查未发现运行中的linkos/ADB/AVD/构建或测试宿主。
+- 协作提示：主线起点a5c4f2b；其他worktree及旧未提交候选只读保留；不推送。缺手机仅暂缓手机升级，继续电脑替换与交接。
+
 2026-10-11下一版USB升级完成：实现932b7ca/0.1.1/code2，最终#214第一阶段通过并清理，#215固定候选98acdea已快进main，#216仅文档收尾。实际旧APK覆盖、用户/版本/数据标识/信任摘要及正常/720px界面通过，限定解耦复核通过；失败历史和合入换行差异/过早备注更正见docs/verification/Phone_App_Update_2026-10-11.md。唯一RD-044及继承硬件矩阵待用户集中真机测试。自己测试实例/reverse/AVD/端口/marker/手机缓存及测试bundle缓存、task-cache已清理核对；命令/产物/日志留D:/tool/LinkOS/.builds/phone-app-update-20261011，普通PID40800和实体手机未替换，分支/worktree保留，不推送。当前无本任务活动登记。
 
 2026-10-11 已验证投屏版电脑替换完成：用户随后选择“先只替换电脑”，手机安装取消。#209 PC子范围通过，整票因原手机子范围取消按interrupted关闭；#210纯文档收尾。普通新版PID40800持续响应、生产身份/绑定字节不变、三文件及旧备份摘要一致；正常TEMP启动，自己的task-cache已清理并核对不存在。回执/命令/备份保留D:/tool/LinkOS/.builds/screen-deploy-20261011，准确状态及限制见docs/verification/Screen_Deploy_2026-10-11.md；RD状态不变，不推送。当前无本任务活动登记。
