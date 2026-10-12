@@ -2,6 +2,12 @@
 
 实现 `7b915caa4f36c04c62e09801f4509359250b17a1`，基线 main `0263df5be3a3b11dc8d1aecf868a2718b6129f3c`，分支 `codex/trusted-device-discovery`。工作区为 `C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS`。最终 FIFO #234 通过并清理后立即提交实现；#232/#233 失败历史保留。未替换普通客户端或真实手机，不推送。
 
+## 主线合入
+
+FIFO #236 在资格 active/ready=true 后复查 main 分支、干净/无运行占用、候选与证据，并执行 `git -C D:/tool/LinkOS merge --ff-only d2eb920a8f970de695bd54eda378759d11914e4e`。main 从上述0263df5精确快进到该固定候选（实现7b915ca＋证据/RD文档d2eb920），核对目标工作树干净、18个受测输入LF归一摘要一致、Git结束后passed释放。回执 `C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS/.builds/trusted-device-discovery-20261012/main-merge.json`。先前#235因申请命令未写完整SHA，未执行Git并按not-run释放，重新领#236；没有绕过FIFO。
+
+#237 只保存这次合入与交接，运行源码/协议未变，复用#234第一阶段证据；不增加硬件、真机、部署或发行包结论。设计worktree/分支保留供后续更新，自己的task-cache/profile已清理，产物/日志不归档删除。
+
 ## 行为与边界
 
 固定编号沿用公钥 SPKI SHA256，名称不参与信任判断。手机恢复已绑定电脑时，通过 UDP53318 按原编号查找地址；回复只是路由候选，仍须通过原 TLS 公钥/SAN、挑战签名、ready 和持久化，才能显示连接并更新端点。新地址失败可按原规则尝试保存路径，身份或协议失败则停止。发现为空、异常或超时且没有已开启缓存路径时结束 busy，自动连接可继续下一轮；取消/暂停/关闭 Wi-Fi 会关闭查询。

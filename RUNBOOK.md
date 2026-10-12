@@ -2,7 +2,7 @@
 
 ## 原编号发现与自定义名称（2026-10-12）
 
-实现7b915ca，第一阶段#234通过，未替换日常客户端或实体手机。运行入口：手机“连接→连接设置→手机名称”，保存后下次认证同步到电脑；电脑“连接→连接设置→电脑名称”，保存用于新绑定；手机已绑定电脑“详情→设备名称”仅改本机显示名，保持原身份和权限。合法名称限制沿用1–64 UTF-8字节/无控制字符，错误输入提示缩短为单行。
+实现7b915ca，第一阶段#234通过，源码已按FIFO合入main，准确合入回执见下方验证文档；未替换日常客户端或实体手机。运行入口：手机“连接→连接设置→手机名称”，保存后下次认证同步到电脑；电脑“连接→连接设置→电脑名称”，保存用于新绑定；手机已绑定电脑“详情→设备名称”仅改本机显示名，保持原身份和权限。合法名称限制沿用1–64 UTF-8字节/无控制字符，错误输入提示缩短为单行。
 
 协议`protocol/trusted-discovery-v1.json`、Windows `trusted_discovery.rs`/`device_name.rs`/`session.rs`，Android `TrustedDeviceClient.kt`/`TrustedDiscoveryProtocol.kt`/`PairingController.kt`/`TrustDatabase.kt`及组合层`LinkApplication.kt`。职责、兼容、维护与取消路径见[专用指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md)。UDP53318是公开编号查询，回复源地址为候选，不携带名称/绑定凭据；TCP接受当前物理LAN地址并使用原DPAPI身份，认证成功才保存新地址。仅可达LAN/热点，不支持互联网中继；已连接蓝牙不会自动被Wi-Fi发现替换，投屏仍须Wi-Fi及每次系统确认。
 
