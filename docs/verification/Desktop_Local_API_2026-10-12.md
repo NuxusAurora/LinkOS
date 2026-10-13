@@ -1,5 +1,9 @@
 # 电脑本机 API 验证与普通部署
 
+## 2026-10-13 证据位置更新
+
+本轮历史 worktree 为下文记录的 `desktop-local-api`；#293 已将必要原产物、命令、日志和私有备份逐文件迁移到 `D:/tool/LinkOS/.builds/desktop-local-api-20261012`，182 项 SHA256 核对一致。下文证据根及 `real-device` 现以该稳定绝对路径为准，双 APK 单独保存在该根 `android/app/build/outputs/apk`，测试宿主仍在 `cargo-target/debug/deps`。管理归档状态/恢复入口见[归档记录](Worktree_Archive_Desktop_Local_API_2026-10-13.md)。原命令保留当时路径以便溯源，复跑须先调整历史路径并取号；本次未执行功能测试，历史验收结论不扩展。
+
 用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现`13c860c95c8ca535316497905af26f69d519ff1d`位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。第一阶段通过后，#252将候选`a91ba63d0a75793b7e25e4d332a871309524602f`精确快进main，#253已部署普通电脑。**API部署、前台消息和单设备子范围通过；后台切热点未恢复，不能称无感连接通过。** 真实证据见末节，不由模拟器结果推定。
 
 API复用现有SessionService/Chat：GET状态与最近200条聊天、PUT Wi-Fi/蓝牙通道、POST停止/可信设备消息。127.0.0.1动态端口、每进程256位随机令牌、当前用户DPAPI清单；严格Host/Bearer，拒绝Origin/重复字段/长度歧义/过限，不提供配对、撤销、权限、任意执行或采集。手机协议及Android生产代码未改。源码、契约、调用和维护入口集中[专用指导](../../.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)。

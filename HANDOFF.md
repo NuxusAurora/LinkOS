@@ -1,5 +1,9 @@
 # Handoff
 
+## 电脑本机 API 旧工作区归档（2026-10-13）
+
+#293 纯文档维护已保存 182 个原文件（343.28 MiB）至 `D:/tool/LinkOS/.builds/desktop-local-api-20261012`，复制前后及归档后 SHA256 全部一致。Codex 管理归档完成，可恢复附件已登记，旧目录和 Git worktree 登记移除；C 盘可用空间本次观察增加约 5.34 GiB，D 盘仅保存上述 343.28 MiB。旧 HEAD a91ba63 已在 main，历史活动登记已由后续 #266/主线交接确认结束。恢复入口、保留命名标记和实际回执集中[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。日常程序和其他任务保持；仅本地文档提交，不推送。
+
 ## 原编号发现工作区已管理归档（2026-10-13）
 
 trusted-device-discovery旧checkout已由Codex管理归档，目录及Git worktree登记移除；必要产物/验收证据迁移到D盘稳定根并通过102项摘要核对，C盘可用空间观察增加约4.50 GiB。归档回执、恢复入口、保留目录和静态核对见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。仅维护文档，未改业务源码或新增功能验收，不推送。

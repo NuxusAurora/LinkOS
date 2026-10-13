@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 电脑 API 旧工作区证据保存（2026-10-13）
+
+原 `desktop-local-api` 工作区的验收产物/命令/私有备份已保存到 `D:/tool/LinkOS/.builds/desktop-local-api-20261012`；发行三组件仍在该根 `cargo-target/release`，测试宿主在 `cargo-target/debug/deps`，双 APK 在 `android/app/build/outputs/apk`，其余日志/原始观测/备份保持相对路径。完整迁移清单、SHA256 和管理归档状态见[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。历史辅助命令保持原字节，含旧 worktree 路径时先按该记录映射到稳定根及当前源码；再次执行构建/设备测试仍须取号。生产使用主目录安装路径。
+
 ## 当前后台换网部署与复测（2026-10-13）
 
 Huawei API31已ADB同签名覆盖0f0e2289 APK，普通电脑仍fe66c42f API EXE。#266真实后台两轮Wi-Fi/个人热点往返及双向消息子范围通过，具体计时、版本/命令/证据与剩余边界集中[复测记录](docs/verification/Background_Network_Retest_2026-10-13.md)，状态只维护[真机清单](docs/verification/Real_Device_Pending.md)。电脑内嵌升级APK未重打包。复跑先FIFO，保持原绑定，手机开启后台胶囊与目标个人热点，电脑API临时关闭产品蓝牙后核对实际TCP/新认证/消息与60秒稳定，结束恢复原网络/通道。53317启动失败先只读核对端口所属，不能擅自结束无关程序；本轮用户明确授权结束占端口的WPS云服务。以下日期段落按各轮历史理解。
@@ -10,7 +14,7 @@ Android入口`pairing/TrustedDiscoveryRoutes.kt`/`TrustedDeviceClient.kt`，约�
 
 电脑本机API第一阶段#249/#250通过，#253已部署fe66c42f普通EXE，手机生产代码未改：契约`protocol/desktop-api-v1.json`，入口`local_api.rs`/`desktop_control.rs`，调用`scripts/desktop-api.py`。普通启动在`%LOCALAPPDATA%/dev.linkos.desktop/local-api.json`发布动态地址/当前用户DPAPI加密令牌；测试实例在各自`state`发布。`rtk proxy python -B scripts/desktop-api.py`默认GET `/v1/status`；GET `/v1/chat`读取确认状态，PUT `/v1/channels/wifi`或`bluetooth`用JSON `enabled`控制通道，POST `/v1/chat`用`device`/`text`向既有可信设备发消息。Python调用`call(state_dir,method,path,body)`避免命令行JSON转义；客户端无代理/重定向/自动重试，令牌不打印。首版不提供配对、撤销、权限修改或采集。标准回归/平台桥/实际发行EXE验证方法见[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)，准确命令、摘要、失败及局限集中[验证记录](docs/verification/Desktop_Local_API_2026-10-12.md)。
 
-2026-10-12日常两端已覆盖完整换网发现发行包：电脑仍运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`，电脑最新来源`C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS/.builds/desktop-local-api-20261012/cargo-target/release`；手机仍`.builds/trusted-discovery-deploy-20261012-01a12f6e/phone-package/LinkOS.apk`（61bf93e）；完整摘要、原身份/数据核对、#239–244及复测步骤见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。#244已通过产品UI移除手机旧c530记录、保留有效e1记录；冷启后Room/界面均1台电脑且蓝牙原认证恢复，电脑原身份/手机权限保持。后续#253前台切网消息/两端各1条通过，后台开启后切热点仍失败；完整无感恢复/小文件/OEM矩阵继续待修复复测，最新证据见[API及切网记录](docs/verification/Desktop_Local_API_2026-10-12.md)。再次重复时先取号比较每条记录与生产SPKI，不能按名称/IP合并不同公钥；离线移除旧电脑记录时不撤销当前电脑的有效手机绑定。下方历史段落中的“未部署/当前”仅指对应批次，当前真机状态统一见RD-045。
+2026-10-12日常两端已覆盖完整换网发现发行包：电脑仍运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`，电脑最新来源`D:/tool/LinkOS/.builds/desktop-local-api-20261012/cargo-target/release`；手机仍`.builds/trusted-discovery-deploy-20261012-01a12f6e/phone-package/LinkOS.apk`（61bf93e）；完整摘要、原身份/数据核对、#239–244及复测步骤见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。#244已通过产品UI移除手机旧c530记录、保留有效e1记录；冷启后Room/界面均1台电脑且蓝牙原认证恢复，电脑原身份/手机权限保持。后续#253前台切网消息/两端各1条通过，后台开启后切热点仍失败；完整无感恢复/小文件/OEM矩阵继续待修复复测，最新证据见[API及切网记录](docs/verification/Desktop_Local_API_2026-10-12.md)。再次重复时先取号比较每条记录与生产SPKI，不能按名称/IP合并不同公钥；离线移除旧电脑记录时不撤销当前电脑的有效手机绑定。下方历史段落中的“未部署/当前”仅指对应批次，当前真机状态统一见RD-045。
 
 ## 原编号发现与自定义名称（2026-10-12）
 
