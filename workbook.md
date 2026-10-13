@@ -1,6 +1,6 @@
 # Workbook
 
-2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，最终候选另取main合入票，不推送。
+2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
 

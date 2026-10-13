@@ -44,6 +44,12 @@ PowerShell记录Cargo进度时使用直接Cargo调用、真实退出码和测试
 
 每轮已结束自己的build/仪器/host/helper及预览HTTP服务；只停止本任务启动的AVD，未重启共享ADB或触碰实体Huawei/日常EXE/AirPods。专用reverse已移除，协议/QR临时文件已清理，测试Keystore别名和Room库由仪器释放；task-cache完成后清理，持久构建/日志/截图/源码摘要保留。主线其他任务和worktree保持。
 
+## 本地主线合入回执
+
+#275在2026-10-13T10:51:07Z核对main干净、无Git操作/源码运行占用、候选及祖先关系后，`git -C D:/tool/LinkOS merge --ff-only 808c40a98d4e713803a8e599c513eccc359df0e2`，main从`3e00203f6f76c42d0b39008dae233edd80035c25`精确快进该固定候选，结束干净并passed释放。候选包含实现、同步main的合并及真机清单文档提交；第二阶段仍待RD-047，没有部署或推送。独立回执留`D:/tool/LinkOS/.builds/shared-headphones-20261013/main-merge.json`；#276只在main补记本回执及HANDOFF/workbook，不修改运行内容。
+
+首次按字节比较主线checkout摘要未匹配，并非被测源码语义改变：逐一核对287份受测输入，8份既有文件只有CRLF/LF差异（LinkApplication、MainActivity、gradlew.bat、bluetooth-session-v1.json、Windows main/session/session_protocol/session_tests），其余字节一致，Git工作树干净。测试worktree原始摘要仍为`74d6d1d8d14d42bab1d89c53339a232ad53a6480eff828fcf09f01e21d43421b`，main checkout原始摘要为`4036a33a332a497d7f6dc1245b0eb74e1f85bd861b40f8aa601552b9c0519ea3`，双方逐文件LF归一后的相同摘要为`8dd637b76f434227472dc141a6325f5b185db7e8dda55e091ef8ac00bdca0d26`。该差异/路径均入回执，没有改写运行源码或将不同字节冒称完全相同；合入复用不受行尾影响的原第一阶段证据。
+
 ## 第二阶段与交付限制
 
 唯一状态维护于RD-047：实际AirPods Max的两个方向媒体混播、音质/延迟、禁止采集应用、耳机断开与重连、锁屏/后台/OEM、切网/投屏互斥、活跃通知/音量/可访问性。当前功能不采集麦克风、不操作通话或蓝牙配对、不改变系统默认输出；Windows复制所选播放端全部应用声音，私人通话前必须停止。发送是播放副本，不能保证发送端静音或任意应用可采集，不能承诺游戏零延迟。原生AirPods设备切换与双路混播是不同能力，见[Apple设备切换说明](https://support.apple.com/en-nz/104988)。
