@@ -203,6 +203,18 @@ Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手�
 
 本轮输出隔离于`D:/tool/LinkOS/.builds/phone-screen-smooth`；当前首版EXE不覆盖。按FIFO运行windows-check/android-check/android-test-build及独立release。桥脚本新增真实动态测试Activity（仅测试APK），旧APK/EXE基线显式`--min-fps 0`，新版默认`--min-fps 18`；`motion.json`记录接收/显示/不同画面速率。AVD转发不证明华为实体LAN性能，目标30fps不作为实测保证。记录见`docs/verification/Screen_Smooth_2026-10-07.md`。
 
+## 共享耳机（2026-10-13，第一阶段通过）
+
+维护：[共享耳机指导](.agents/skills/linkos-feature-maintenance/references/shared-headphones.md)；设计：[Shared_Headphones](docs/plans/Shared_Headphones.md)；来源/产物/证据：[本轮验证](docs/verification/Shared_Headphones_2026-10-13.md)。当前未部署日常安装，真机/听感/活动视觉统一[RD-047](docs/verification/Real_Device_Pending.md)。两端须含本实现；旧同版APK/内嵌包和旧EXE不支持新audio-v1功能，未来部署重新构建发行EXE/配套helper与同签名APK并保持原身份/信任。
+
+手机聊天页“共享耳机”选择耳机连接电脑或手机，每次仅一个方向，换方向先停。电脑展开“共享耳机”→“音频设备”，明确选择接收耳机输出或要复制的电脑播放端；手机接收先连接耳机、刷新并选择实际设备。当前可信Wi-Fi连接后开始；手机发送每次系统音频/MediaProjection确认，收到远端声音与本地媒体混播，接收端提供独立音量，两端页面/手机常驻通知可停止。耳机消失、断连/撤销/超时/失败停止，不自动回退默认扬声器或重启共享。
+
+Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。两端发送是播放副本，发送端仍可能出声；不承诺任意App静音、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。
+
+源码：`protocol/audio-v1.json`；Android core `AudioShareController.kt`及app `audio/AudioShareActivity.kt`/`AudioShareService.kt`/`PlaybackCapture.kt`，组合入口LinkApplication/MainActivity；Windows `audio_share.rs`/`audio_bridge.rs`、`native-camera/shared_audio.h`及`audio-share.ts/css`，main/session注册。`build-media-bridge.ps1`产出独立`--share-devices/capture/play`模式，helper必须与被运行的EXE或测试EXE同级。
+
+测试先取得FIFO资格、冻结本轮源码：`scripts/dev.ps1 windows-check`/`android-check`/`android-test-build`及隔离原生编译；日志混合重定向时按验证记录直接调用Cargo并核对实际退出码/结果。API36 `AudioShareDeviceTest`读取本轮`audio-v1.json`至私有files，实际平台采集测试需在60秒内确认AVD系统对话框；debug-only CaptureProbe没有release入口。真实Android↔Windows认证最短PCM双向与停止：`rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/shared-headphones-device-test.ps1 -Serial emulator-5580 -HostTestBinary <本任务Rust测试EXE>`，脚本只创建/移除自己的动态reverse、使用隔离身份，核对instrumentation及host结果。实际WASAPI：`rtk proxy python -B scripts/shared-audio-native-check.py --helper <隔离helper> --endpoint <明确在线render-id>`，优先已安装的虚拟render端，核对PCM并清理helper；`native_stream_trait_play_capture_and_failure_release --ignored`另核对Rust Stream生命周期。以上合成/静音PCM不代替听感或实体耳机，当前结果和摘要以本轮验证记录为准。
+
 ## 手机屏幕投屏（2026-10-07，第一阶段通过）
 
 首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。

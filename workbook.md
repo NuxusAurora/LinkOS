@@ -1,15 +1,6 @@
 # Workbook
 
-## task: shared-headphones-01a13497
-- 负责人：当前共享耳机聊天，主代理
-- 开始：2026-10-13T00:00:00-07:00
-- 状态：第一阶段#273通过，正在同步最新main文档；用户选择双向可选、仅媒体声音混播，耳机AirPods Max（没有原生双源混播）。
-- 为什么：耳机固定连接一端，另一端经可信 Wi-Fi 转发，避免蓝牙连接抢夺。
-- 涉及范围：独立 codex/shared-headphones，main 基线3eeb3999810adb14ff20adc916a49cfa8dae1cd6；新增 audio-v1 契约、两端控制器/平台音频适配、共享耳机入口、回归及维护/运行/交接文档；不改通话、蓝牙配对及默认音频设备。
-- 共享资源：Git refs、测试FIFO；.tools及windows/node_modules以junction复用主线依赖，Gradle/cargo下载缓存共享，测试全部使用全局独占票；输出在本worktree。实际测试取得资格后使用官方API36模拟器及隔离Windows实例，不操作生产手机/耳机。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS/.builds/shared-headphones-20261013/task-cache；必要日志留同级，Rust/原生输出隔离在D:/tool/LinkOS/.builds/shared-headphones-20261013（C盘只剩约3.6GB，不使用其他任务target）。
-- 当前改动/影响：新增协议/两端控制器/平台适配/UI/适用回归及维护指导；核心88、Rust5+84、双APK/lint0与API36十二项通过；真实耳机听感及部署待集中验收。方案只复制系统允许的媒体声音，保留发送端播放；平台/实体AirPods听感边界见计划。
-- 协作提示：保留现有换网等任务记录与所有其他worktree；主线不直接开发、不推送。职责/清理/兼容与验收写入docs/plans/Shared_Headphones.md。
+2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，最终候选另取main合入票，不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
 
