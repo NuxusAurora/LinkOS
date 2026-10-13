@@ -249,6 +249,8 @@ Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与
 
 ## 旧构建与测试样本清理（2026-10-01）
 
+2026-10-13 追加清理旧 Cargo 中间缓存，记录及保留条件见[当轮回执](docs/verification/Cache_Cleanup_2026-10-13.md)。现存顶层 EXE/DLL/APK 和原验收证据保持；被清理的 `.fingerprint/build/deps/examples/incremental` 需要下次构建重新生成，首次构建会较慢。活动构建根与共享工具缓存排除，不能整批删除 `.builds`，也不能跟随 worktree 的工具 junction 清理共享目录。原历史产物与测试结论仍以各轮记录为准。
+
 已删除旧 shared-clipboard target、island-clipboard APK、dual-transport 构建输出、discoverable EXE 和历史 100 MiB 传输样本；原验收日志、截图和摘要仍保留。历史命令引用的已删除产物需先按对应构建/测试脚本重新生成。清理明细见 ignored `artifacts/cleanup-20261001.json`。
 
 保留 `.builds/phone-peripherals/` 外设构建，以及正在运行的 `.builds/pairing-key/cargo-target/release/linkos.exe` 和关联目录。清理未变更源码、测试脚本、工具或 `docs/verification/Real_Device_Pending.md`；历史测试结果仍只适用于原记录版本。

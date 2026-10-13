@@ -1,5 +1,18 @@
 # Workbook
 
+## task: cleanup-01a13584
+- 负责人：当前清理聊天
+- 开始：2026-10-13（原登记的具体开始时刻未核实）
+- 更新：2026-10-13T07:32:53.424521-07:00
+- 状态：主目录缓存清理完成，继续核对 worktree 缓存与系统加载问题
+- 正在做：保存 #282 清理回执；#288 仅文档收尾，后续冷 worktree 缓存尚未执行。
+- 为什么：用户要求清理旧构筑和不用的文件。
+- 涉及范围：本次 Cache_Cleanup 验证记录、HANDOFF、RUNBOOK、自己的登记；ignored 构建输出。
+- 共享资源：活动构建与共享工具缓存保留；已执行主目录旧 Cargo 中间缓存清理。
+- 独立缓存区：原 task-cache 已核对并删除；脚本与回执移至 artifacts/cleanup-20261013-01a13584。
+- 当前改动/影响：57.136 GiB 逻辑缓存删除，1794 项保留摘要一致；17 个 worktree 未归档/删除，#286 取消。
+- 协作提示：保护其他任务/未合入或未保存工作。独立 Explorer 排查记录在 Codex maintenance 目录。
+
 2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
