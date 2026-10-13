@@ -2,7 +2,7 @@
 
 ## 电脑本机 API 旧工作区归档（2026-10-13）
 
-#293 纯文档维护已保存 182 个原文件（343.28 MiB）至 `D:/tool/LinkOS/.builds/desktop-local-api-20261012`，复制前后及归档后 SHA256 全部一致。Codex 管理归档完成，可恢复附件已登记，旧目录和 Git worktree 登记移除；C 盘可用空间本次观察增加约 5.34 GiB，D 盘仅保存上述 343.28 MiB。旧 HEAD a91ba63 已在 main，历史活动登记已由后续 #266/主线交接确认结束。恢复入口、保留命名标记和实际回执集中[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。日常程序和其他任务保持；仅本地文档提交，不推送。
+#293 完成 Codex 管理归档，旧目录和 Git worktree 登记已移除，C 盘可用空间当轮观察增加约 5.34 GiB。此前复制且核对的 182 个原文件（343.28 MiB）随后按用户明确“这些都删了”“直接删除，我给你授权”全部删除；`D:/tool/LinkOS/.builds/desktop-local-api-20261012` 已不存在。源码/Git 可恢复归档、主目录日常程序和其他任务保持；当时 APK/EXE/原始验收备份已不再保留，后续复验重新构建取号。当前状态、删除回执及恢复边界集中[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。#299 仅文档收尾，本地提交，不推送。
 
 ## 原编号发现工作区已管理归档（2026-10-13）
 

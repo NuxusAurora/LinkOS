@@ -1,8 +1,8 @@
 # 电脑本机 API 验证与普通部署
 
-## 2026-10-13 证据位置更新
+## 2026-10-13 当前原文件状态
 
-本轮历史 worktree 为下文记录的 `desktop-local-api`；#293 已将必要原产物、命令、日志和私有备份逐文件迁移到 `D:/tool/LinkOS/.builds/desktop-local-api-20261012`，182 项 SHA256 核对一致。下文证据根及 `real-device` 现以该稳定绝对路径为准，双 APK 单独保存在该根 `android/app/build/outputs/apk`，测试宿主仍在 `cargo-target/debug/deps`。管理归档状态/恢复入口见[归档记录](Worktree_Archive_Desktop_Local_API_2026-10-13.md)。原命令保留当时路径以便溯源，复跑须先调整历史路径并取号；本次未执行功能测试，历史验收结论不扩展。
+本轮历史 worktree 已管理归档。#293 曾迁移并核对的 182 个原文件随后按用户明确要求全部删除，`D:/tool/LinkOS/.builds/desktop-local-api-20261012` 已不存在；下文 APK/EXE、辅助命令、日志、私有信任/偏好备份与原始观测均仅为当时记录，不再声明文件可用。源码/Git 归档、已提交的验收摘要及极小的清理清单/回执保留，详情见[归档与删除记录](Worktree_Archive_Desktop_Local_API_2026-10-13.md)。复跑从源码重新构建并取号，删除操作不新增或扩展功能验收结论。
 
 用户2026-10-12要求电脑LinkOS提供API，并明确不用Computer Use；继续Wi-Fi/热点无感恢复与单设备目标。实现`13c860c95c8ca535316497905af26f69d519ff1d`位于`codex/desktop-local-api`，worktree `C:/Users/jacky/.codex/worktrees/desktop-local-api/LinkOS`，基线main `7b28a5fddab1c44588436b9f4d1c2d758cdcaa4b`。第一阶段通过后，#252将候选`a91ba63d0a75793b7e25e4d332a871309524602f`精确快进main，#253已部署普通电脑。**API部署、前台消息和单设备子范围通过；后台切热点未恢复，不能称无感连接通过。** 真实证据见末节，不由模拟器结果推定。
 

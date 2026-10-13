@@ -1,5 +1,7 @@
 # Workbook
 
+2026-10-13 用户要求删除电脑API历史文件完成：#298撤回后依用户明确直接指令，原182项清单/字节/SHA256/无reparse及无占用核对通过，原D:/tool/LinkOS/.builds/desktop-local-api-20261012整个343.28 MiB目录已删除并核对不存在；D盘当轮可用空间观察增加343.63 MiB。主目录日常程序/源码、其他任务及Git归档保持；回执与当前恢复边界见docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md。#299仅文档收尾，无临时缓存，活动登记结束，本地提交，不推送。
+
 2026-10-13 desktop-local-api旧工作区管理归档完成：a91ba63已在main，#293保存182个原文件（343.28 MiB）至D:/tool/LinkOS/.builds/desktop-local-api-20261012，复制前后及归档后SHA256全部一致。Codex可恢复归档附件、旧目录/Git登记移除已核对；C盘可用空间本次观察增加5.34 GiB，旧父目录只留0字节命名标记。生产PID12564及其他任务保持；无临时缓存、无业务源码/设备/功能验收变动。回执与恢复入口集中docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md，持久命令/清理回执在artifacts/worktree-archive-desktop-local-api-20261013。活动登记结束，文档本地提交，不推送。
 
 2026-10-13 trusted-device-discovery旧工作区管理归档完成：HEAD d2eb920已在main；#292纯文档票下保存102个原文件至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，复制后和归档后摘要全部一致，Codex归档附件及目录/Git登记移除核对通过，C盘可用空间观察增加约4.50 GiB。具体回执、恢复入口和父目录命名标记保留见docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md。业务源码/设备/生产运行状态不改，无临时缓存，保留其他任务登记；本任务活动条目已移除，本地文档提交，不推送。
