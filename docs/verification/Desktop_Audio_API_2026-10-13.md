@@ -65,3 +65,7 @@ API36初次runner读到上轮隔离host历史phone-api，误以为新连接已�
 限定解耦复查：**通过，本轮mute/UI文案diff及直接调用链**。Bridge独占capture进程、读取worker与MuteLease，按采集停止→worker join→lease释放顺序销毁；lease只调用native adapter，3秒有界握手/回收，启动失败也由Drop释放。原生endpoint mutex在还原后释放，stdin EOF适配父进程退出；HTTP/UI仍只复用Hub，没有新增静音状态副本或反向依赖。协议HTTP形状保持兼容，仅补充capture静音和停止恢复语义。范围证据为最终diff、现有Hub停止/断连清理调用方、管道及真实WASAPI故障回归，与音频验收分开判断。离线设备/驱动失败或同时强杀主进程和guardian不能保证即时恢复，保留系统限制。
 
 UI实际采用原有苹果风格层级/控件与可访问状态，仅保留标题、标签、操作及短状态，移除说明段落；ios-hig/widgetkit/activitykit适用原则与avoid-ai-design精简指导落实在audio-share.ts，未改变布局/动效。本轮没有Windows真实界面预览，不把build当作视觉通过。真实Realtek静音及AirPods听感留到用户已授权的第二阶段单项复测。
+
+## 最新main文档集成
+
+静音实现3a3faea之后单独d4b2975登记RD-047。同步时main归档/删除记录前进：#300等待票撤回，未执行；放弃尚未提交的旧文档合并，重新merge --no-commit --no-ff main e47d146，逐项保留HANDOFF/workbook双方条目，并接受已静态核对的当前归档路径。全部运行输入289文件仍为55d808fe，无源码/协议/测试/依赖交集变化；#301取得active资格后Cargo5+89通过8ignored，无残留测试进程，释放后立即提交合并38703de。原#295虚拟WASAPI/API36/前端/发行证据按相同输入与相同产物复用，不新增声音/视觉结论。
