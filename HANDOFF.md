@@ -4,6 +4,18 @@
 
 API实现a3950d1，静音修正3a3faea，独立codex/desktop-audio-api，基线fa14d136。五个音频接口与UI共用Hub；Windows采集Bridge持原生静音租约，停止/故障/父进程退出恢复原mute且不改音量/默认设备。#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、实际API36认证回执及五API、npm15/build和发行EXE合作退出通过；限定解耦复核通过。当前发行e83d9ab7 EXE/5006821b helper，手机同源c2417111；准备同步最新main及单项真机复测。#287用户已听到手机AirPods提示音，但电脑也外放，整票failed；新版本尚无听感结论。准确输入、产物、失败与清理集中[本轮证据](docs/verification/Desktop_Audio_API_2026-10-13.md)，声音/异常/视觉只维护[RD-047](docs/verification/Real_Device_Pending.md)。用户已授权耳机连手机、同Wi-Fi、只在耳机播放及停止恢复；接口不足需补建并写md。不推送；全部合入且无依赖后归档本设计工作区并回收独占缓存。
 
+## 电脑本机 API 旧工作区归档（2026-10-13）
+
+#293 完成 Codex 管理归档，旧目录和 Git worktree 登记已移除，C 盘可用空间当轮观察增加约 5.34 GiB。此前复制且核对的 182 个原文件（343.28 MiB）随后按用户明确“这些都删了”“直接删除，我给你授权”全部删除；`D:/tool/LinkOS/.builds/desktop-local-api-20261012` 已不存在。源码/Git 可恢复归档、主目录日常程序和其他任务保持；当时 APK/EXE/原始验收备份已不再保留，后续复验重新构建取号。当前状态、删除回执及恢复边界集中[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。#299 仅文档收尾，本地提交，不推送。
+
+## 原编号发现工作区已管理归档（2026-10-13）
+
+trusted-device-discovery旧checkout已由Codex管理归档，目录及Git worktree登记移除；必要产物/验收证据迁移到D盘稳定根并通过102项摘要核对，C盘可用空间观察增加约4.50 GiB。归档回执、恢复入口、保留目录和静态核对见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。仅维护文档，未改业务源码或新增功能验收，不推送。
+
+## 旧构建缓存清理（2026-10-13）
+
+#282 删除 110 个 Cargo 中间缓存目录，逻辑大小约 57.136 GiB；1794 项保留产物/证据摘要全部一致，当轮 D 盘实际可用空间增加约 48.545 GiB。活动构建、日常 EXE 配套、共享工具及全部 17 个额外 worktree 保留。#286 后续申请已取消，第二批计划未执行；管理归档权限、未合入/未提交及活动依赖条件详见[清理记录](docs/verification/Cache_Cleanup_2026-10-13.md)。#288 仅文档核对与本地提交，不推送，无新增功能验收结论。
+
 ## 双向可选共享耳机，第一阶段通过（2026-10-13）
 
 实现70449ce，独立codex/shared-headphones，基线3eeb399；同步最新main文档后a1a4f93，运行源码摘要保持，#274复验通过。耳机固定连手机或电脑，另一端经可信Wi-Fi发送立体声PCM并在耳机端混播，独立音量、两端/通知停止；不管理蓝牙配对/默认设备。#273 core88/Rust5+84/双APK/lint0/API36十二项通过，#270/#272适用原生链路、短PCM双向认证与实际界面证据复用，限定解耦复核通过。准确产物/源码、失败修复、清理与保留项集中[验证记录](docs/verification/Shared_Headphones_2026-10-13.md)，第二阶段只维护[RD-047](docs/verification/Real_Device_Pending.md)。当前未部署日常手机/电脑，真实AirPods混播、延迟/路由/后台及活动视觉待验收；发行EXE/配套helper及同签名APK须按本实现构建，版本未递增，不把旧同版升级包当新实现。Windows共享所选播放端全部应用声音、发送端仍可能出声，私人通话先停止。必要证据保留，自己的测试/AVD资源及缓存已清理；#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
@@ -32,7 +44,7 @@ API实现a3950d1，静音修正3a3faea，独立codex/desktop-audio-api，基线f
 
 最终第一阶段#234 core84、前端15、Rust5+73、双APK/lint0、隔离原生EXE、API36 B实际UDP/原绑定TLS/Room更名旧地址恢复1+宿主1及名称/系统仪器7通过；两端本机名称设置已实际预览，电脑中文长名/空错误/重开与身份字节保持通过。范围限定解耦复查通过。准确版本、失败历史、环境中断/恢复、来源、截图与限制集中见[本轮证据](docs/verification/Trusted_Device_Discovery_2026-10-12.md)；未部署普通EXE/真实手机，新版热点/物理网卡/OEM及显示矩阵按唯一[RD-045及继承项](docs/verification/Real_Device_Pending.md)待用户集中真机测试。
 
-自己EXE/AVD/宿主/reverse/端口及测试profile/task-cache已清理，B原信任/偏好6文件逐字节恢复；命令/日志/产物/私有备份留设计worktree的.builds/trusted-device-discovery-20261012，不提交生成物或私密数据。FIFO #236已将候选d2eb920精确快进main，18个被测输入LF归一后匹配；#237仅文档收尾。准确合入回执见本轮证据，不推送。后续集中测试前构建完整发行EXE及同签名APK、核对原身份/数据与真实serial，不用本轮调试EXE替换完整发行包。
+自己EXE/AVD/宿主/reverse/端口及测试profile/task-cache已清理，B原信任/偏好6文件逐字节恢复；命令/日志/产物/私有备份于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，102文件摘要一致，不提交生成物或私密数据。旧工作区的管理归档状态、稳定路径和回执见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。FIFO #236已将候选d2eb920精确快进main，18个被测输入LF归一后匹配；#237仅文档收尾。准确合入回执见本轮证据，不推送。后续集中测试前构建完整发行EXE及同签名APK、核对原身份/数据与真实serial，不用本轮调试EXE替换完整发行包。
 
 ## 集中真机局部验收与热点换网设计（2026-10-12）
 

@@ -15,6 +15,25 @@
 - 验证：API实现a3950d1，静音修正3a3faea；最终#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、API36真实TLS及五音频操作、前端15/build、发行EXE合作退出及清理通过。精确证据及失败/调度修正见docs/verification/Desktop_Audio_API_2026-10-13.md。#287耳机收到但电脑同时外放，新版真实AirPods继续第二阶段。
 - 协作提示：保留其他worktree，源码修改前释放#277已完成；完成本地提交和排队快进main，不推送。前轮部署证据集中D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565。
 
+2026-10-13 用户要求删除电脑API历史文件完成：#298撤回后依用户明确直接指令，原182项清单/字节/SHA256/无reparse及无占用核对通过，原D:/tool/LinkOS/.builds/desktop-local-api-20261012整个343.28 MiB目录已删除并核对不存在；D盘当轮可用空间观察增加343.63 MiB。主目录日常程序/源码、其他任务及Git归档保持；回执与当前恢复边界见docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md。#299仅文档收尾，无临时缓存，活动登记结束，本地提交，不推送。
+
+2026-10-13 desktop-local-api旧工作区管理归档完成：a91ba63已在main，#293保存182个原文件（343.28 MiB）至D:/tool/LinkOS/.builds/desktop-local-api-20261012，复制前后及归档后SHA256全部一致。Codex可恢复归档附件、旧目录/Git登记移除已核对；C盘可用空间本次观察增加5.34 GiB，旧父目录只留0字节命名标记。生产PID12564及其他任务保持；无临时缓存、无业务源码/设备/功能验收变动。回执与恢复入口集中docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md，持久命令/清理回执在artifacts/worktree-archive-desktop-local-api-20261013。活动登记结束，文档本地提交，不推送。
+
+2026-10-13 trusted-device-discovery旧工作区管理归档完成：HEAD d2eb920已在main；#292纯文档票下保存102个原文件至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，复制后和归档后摘要全部一致，Codex归档附件及目录/Git登记移除核对通过，C盘可用空间观察增加约4.50 GiB。具体回执、恢复入口和父目录命名标记保留见docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md。业务源码/设备/生产运行状态不改，无临时缓存，保留其他任务登记；本任务活动条目已移除，本地文档提交，不推送。
+
+## task: cleanup-01a13584
+- 负责人：当前清理聊天
+- 开始：2026-10-13（原登记的具体开始时刻未核实）
+- 更新：2026-10-13T07:32:53.424521-07:00
+- 状态：主目录缓存清理完成，继续核对 worktree 缓存与系统加载问题
+- 正在做：保存 #282 清理回执；#288 仅文档收尾，后续冷 worktree 缓存尚未执行。
+- 为什么：用户要求清理旧构筑和不用的文件。
+- 涉及范围：本次 Cache_Cleanup 验证记录、HANDOFF、RUNBOOK、自己的登记；ignored 构建输出。
+- 共享资源：活动构建与共享工具缓存保留；已执行主目录旧 Cargo 中间缓存清理。
+- 独立缓存区：原 task-cache 已核对并删除；脚本与回执移至 artifacts/cleanup-20261013-01a13584。
+- 当前改动/影响：57.136 GiB 逻辑缓存删除，1794 项保留摘要一致；17 个 worktree 未归档/删除，#286 取消。
+- 协作提示：保护其他任务/未合入或未保存工作。独立 Explorer 排查记录在 Codex maintenance 目录。
+
 2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
@@ -53,4 +72,4 @@
 
 播放器独占decoder/epoch/恢复Promise；恢复失败只能操作所属epoch和generation，当前失败仍经原fail回调停止本request。Viewer只调用精确id命令，无协议/权限/预算变更。应用Runtime继续拥有前台Activity owner集合与500ms退出清理；ScreenActivity复用owner入口，采集active在系统授权/后台采集期间保留认证连接。系统适配不反向依赖UI；核对切页/旋转/停止/销毁和错误/迟到回调路径，回归及真实AVD集成分别验证。
 
-2026-10-12固定编号发现与自定义名称完成：实现7b915ca，基线0263df5，最终第一阶段#234 core84/前端15/Rust5+73/双APK与lint/实际API36 B原绑定恢复与名称7+桥1+宿主1及两端名称预览通过，范围限定解耦复核通过。失败与环境恢复/来源/产物/清理见docs/verification/Trusted_Device_Discovery_2026-10-12.md；唯一RD-045及继承项待用户集中真机测试。原AVD信任偏好6文件逐字节恢复，自己EXE/AVD/host/reverse/端口/profile及task-cache已实际清理；命令/日志/产物留设计worktree的.builds/trusted-device-discovery-20261012，不替换普通客户端或手机、不推送。#236固定候选d2eb920已精确快进main、18受测输入核对匹配，#237仅文档收尾；回执保留证据根main-merge.json，当前无本任务活动登记。
+2026-10-12固定编号发现与自定义名称完成：实现7b915ca，基线0263df5，最终第一阶段#234 core84/前端15/Rust5+73/双APK与lint/实际API36 B原绑定恢复与名称7+桥1+宿主1及两端名称预览通过，范围限定解耦复核通过。失败与环境恢复/来源/产物/清理见docs/verification/Trusted_Device_Discovery_2026-10-12.md；唯一RD-045及继承项待用户集中真机测试。原AVD信任偏好6文件逐字节恢复，自己EXE/AVD/host/reverse/端口/profile及task-cache已实际清理；命令/日志/产物后于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，旧worktree管理归档见当轮记录；当时不替换普通客户端或手机、不推送。#236固定候选d2eb920已精确快进main、18受测输入核对匹配，#237仅文档收尾；回执保留证据根main-merge.json，当前无本任务活动登记。
