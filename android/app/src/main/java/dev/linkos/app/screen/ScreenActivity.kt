@@ -27,6 +27,7 @@ class ScreenActivity:ComponentActivity() {
     private var pending=""
     private val consent=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
         val id=pending;pending=""
+        if(runtime.audio.state.value.active && runtime.audio.state.value.anchor=="computer"){runtime.screenVideo.fail(id,"请先停止手机声音共享");return@registerForActivityResult}
         if(result.resultCode!=Activity.RESULT_OK || result.data==null){runtime.screenVideo.stop(id,"未开始投屏，可再次申请系统确认");return@registerForActivityResult}
         if(!runtime.screenVideo.current(id)){return@registerForActivityResult}
         try {ContextCompat.startForegroundService(this,Intent(this,ScreenVideoCaptureService::class.java).putExtra("id",id).putExtra("result",result.resultCode).putExtra("consent",result.data))}
@@ -61,7 +62,7 @@ class ScreenActivity:ComponentActivity() {
                             FilledTonalButton(onClick={runtime.screenVideo.stop(screen.id)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("停止投屏")}
                         } else {
                             Button(enabled=screen.peer==selected && screen.wifi && selected.isNotEmpty(),onClick={
-                                try {pending=runtime.screenVideo.prepare(selected);consent.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())}
+                                try {check(!(runtime.audio.state.value.active && runtime.audio.state.value.anchor=="computer"));pending=runtime.screenVideo.prepare(selected);consent.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())}
                                 catch(e:Exception){runtime.screenVideo.fail(pending,"无法申请屏幕共享，请检查电脑连接后重试")}
                             },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("开始投屏")}
                         }

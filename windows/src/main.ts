@@ -7,6 +7,7 @@ import "./chat.css";
 import "./modules.css";
 import { mountPeripherals } from "./peripherals";
 import { mountScreen } from "./screen-panel";
+import { mountAudioShare } from "./audio-share";
 import "./screen.css";
 import { mountPhoneUpdate } from "./phone-update";
 import "./phone-update.css";
@@ -21,6 +22,7 @@ root.innerHTML = `
     <section id="conversation" aria-label="聊天">
       <div id="chat"></div>
       <div id="screen-tools"></div>
+      <div id="audio-tools"></div>
       <div id="phone-tools" class="t-acc" data-open="false">
         <button class="t-acc-head secondary" aria-expanded="false" aria-controls="phone-tools-body">手机工具<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
         <div id="phone-tools-body" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner"><div id="peripherals"></div></div></div>
@@ -56,6 +58,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>b.addEven
 mountTransfers(el("#files"),toast);
 mountPeripherals(el("#peripherals"),toast);
 mountScreen(el("#screen-tools"),toast);
+mountAudioShare(el("#audio-tools"),toast);
 mountChat(el("#chat"),toast,false,undefined,()=>navigate("connection"));
 document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   const trigger=disclosure.querySelector<HTMLButtonElement>(".t-acc-head")!;

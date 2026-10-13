@@ -106,6 +106,7 @@ class MainActivity : ComponentActivity() {
                     if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
                     else TransferIsland(transferState,onCancel=pairing.files::cancel)
                     if(tab==0)FlowRow {
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))}){Text("共享耳机")}
                         TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))}){Text("屏幕投屏")}
                         TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
                         TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}

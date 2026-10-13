@@ -17,6 +17,8 @@ mod peripheral_protocol;
 mod peripherals;
 mod media_bridge;
 mod screen;
+mod audio_bridge;
+mod audio_share;
 mod screen_window;
 mod screen_media;
 mod screen_video;
@@ -59,6 +61,16 @@ async fn screen_fullscreen(fullscreen:Option<bool>,window:tauri::WebviewWindow)-
 
 #[tauri::command]
 async fn peripheral_status(state:tauri::State<'_,Sessions>)->Result<peripherals::Snapshot,String>{Ok(state.lock().await.peripherals.snapshot())}
+#[tauri::command]
+async fn audio_status(state:tauri::State<'_,Sessions>)->Result<audio_share::Snapshot,String>{Ok(state.lock().await.audio.snapshot())}
+#[tauri::command]
+async fn audio_devices()->Result<Vec<audio_bridge::Device>,String>{tauri::async_runtime::spawn_blocking(audio_bridge::devices).await.map_err(|_|"声音设备读取失败")?}
+#[tauri::command]
+async fn audio_configure(playback:String,capture:String,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.audio.configure(playback,capture)}
+#[tauri::command]
+async fn audio_volume(value:u8,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.audio.volume(value)}
+#[tauri::command]
+async fn audio_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let hub=state.lock().await.audio.clone();tauri::async_runtime::spawn_blocking(move||hub.stop(&id)).await.map_err(|_|"停止声音失败")?}
 #[tauri::command]
 async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Sessions>)->Result<String,String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
 #[tauri::command]
@@ -160,6 +172,8 @@ fn main() {
             service.peripherals.photo_access(native.clone());
             let peripherals=service.peripherals.clone();
             let screen=service.screen.clone();
+            let audio=service.audio.clone();
+            tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             let video=service.video.clone();
             let screen_handle=app.handle().clone();
             let clipboard=service.clipboard.clone();
@@ -210,7 +224,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

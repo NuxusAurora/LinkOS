@@ -46,7 +46,8 @@ class PairingClient(private val app: android.content.Context? = null, private va
                         override suspend fun receive() = (messages.receive() as? SessionFrame.Text)?.value ?: error("认证需要文本消息")
                         override suspend fun receiveFrame() = messages.receive()
                         override fun send(text: String) { check(text.toByteArray().size <= (if(video)24576 else 4096) && webSocket.send(text)) { "发送失败" } }
-                        override fun sendBinary(bytes:ByteArray) {check(bytes.size in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK && webSocket.send(okio.ByteString.of(*bytes))) {"文件发送失败"}}
+                        // Frame-specific lower bounds belong to each protocol decoder (audio can be 32 bytes).
+                        override fun sendBinary(bytes:ByteArray) {check(bytes.size in 1..TransferProtocol.HEADER+TransferProtocol.CHUNK && webSocket.send(okio.ByteString.of(*bytes))) {"二进制消息发送失败"}}
                         override fun close() { locallyClosing.set(true); webSocket.cancel(); messages.close(); release() }
                     }
                     if (continuation.isActive) continuation.resume(connection) { _, value, _ -> value.close() } else connection.close()
@@ -56,7 +57,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                 if (text.toByteArray().size > 4096 || messages.trySend(SessionFrame.Text(text)).isFailure) { locallyClosing.set(true); messages.close(SessionProtocolException("会话消息超过限制")); webSocket.cancel() }
             }
             override fun onMessage(webSocket: WebSocket, bytes: okio.ByteString) {
-                if(bytes.size !in TransferProtocol.HEADER+1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {locallyClosing.set(true);messages.close(SessionProtocolException("文件消息超过限制"));webSocket.cancel()}
+                if(bytes.size !in 1..TransferProtocol.HEADER+TransferProtocol.CHUNK || messages.trySend(SessionFrame.Binary(bytes.toByteArray())).isFailure) {locallyClosing.set(true);messages.close(SessionProtocolException("二进制消息超过限制"));webSocket.cancel()}
             }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 messages.close(if(code in setOf(1002,1003,1007,1008,1009,1010)) SessionProtocolException("电脑拒绝了会话协议") else TransportUnavailableException("通道已关闭"))

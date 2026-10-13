@@ -1,5 +1,16 @@
 # Workbook
 
+## task: shared-headphones-01a13497
+- 负责人：当前共享耳机聊天，主代理
+- 开始：2026-10-13T00:00:00-07:00
+- 状态：主体已实施，准备第一阶段；用户选择双向可选、仅媒体声音混播，耳机AirPods Max（没有原生双源混播）。
+- 为什么：耳机固定连接一端，另一端经可信 Wi-Fi 转发，避免蓝牙连接抢夺。
+- 涉及范围：独立 codex/shared-headphones，main 基线3eeb3999810adb14ff20adc916a49cfa8dae1cd6；新增 audio-v1 契约、两端控制器/平台音频适配、共享耳机入口、回归及维护/运行/交接文档；不改通话、蓝牙配对及默认音频设备。
+- 共享资源：Git refs、测试FIFO；.tools及windows/node_modules以junction复用主线依赖，Gradle/cargo下载缓存共享，测试全部使用全局独占票；输出在本worktree。实际测试取得资格后使用官方API36模拟器及隔离Windows实例，不操作生产手机/耳机。
+- 独立缓存区：C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS/.builds/shared-headphones-20261013/task-cache；必要日志留同级，Rust/原生输出隔离在D:/tool/LinkOS/.builds/shared-headphones-20261013（C盘只剩约3.6GB，不使用其他任务target）。
+- 当前改动/影响：新增协议/两端控制器/平台适配/UI/适用回归及维护指导；尚未运行验证，不声称功能通过。方案只复制系统允许的媒体声音，保留发送端播放；平台/实体AirPods听感边界见计划。
+- 协作提示：保留现有换网等任务记录与所有其他worktree；主线不直接开发、不推送。职责/清理/兼容与验收写入docs/plans/Shared_Headphones.md。
+
 ## task: rediscovery-wifi-01a12f6e
 - 负责人：当前Wi-Fi与热点切换复测聊天
 - 开始：2026-10-12T05:35:00-07:00

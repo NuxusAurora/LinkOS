@@ -25,6 +25,7 @@ class LinkRuntime(val app:Application) {
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
+    val audio=AudioShareController({id->dev.linkos.app.audio.AudioShareService.stop(app,id)},{id,pcm->dev.linkos.app.audio.AudioShareService.enqueue(id,pcm)})
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
     val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
@@ -43,7 +44,7 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
-        extension=SessionRouter(listOf(ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(AudioShareProtocol::handles to audio,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
@@ -55,13 +56,14 @@ class LinkRuntime(val app:Application) {
     private var foregroundStop:Job?=null
     init {
         clipboardAccess.connect(clipboard)
-        scope.launch {while(isActive){delay(1000);chat.expire();clipboard.expire();screen.expire();screenVideo.expire()}}
+        scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();screen.expire();screenVideo.expire()}}
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
         scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
         scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
+        scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
     }
-    private fun connectionActivity()=foreground || running.value || screen.state.value.active || screenVideo.state.value.active
+    private fun connectionActivity()=foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active
     fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);refreshConnectionActivity()}
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){

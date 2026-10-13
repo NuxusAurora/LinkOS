@@ -1,0 +1,29 @@
+# 共享耳机
+
+2026-10-13用户授权两端可选、媒体混播，耳机型号AirPods Max。设计与平台依据见[计划](../../../../docs/plans/Shared_Headphones.md)。第一阶段通过，硬件混播与部署待集中真机验收；准确证据见[验证记录](../../../../docs/verification/Shared_Headphones_2026-10-13.md)。
+
+## 入口与职责
+
+- `protocol/audio-v1.json`包含严格控制及LPAU PCM帧、双端共享向量；无旧协议字段或自动启动握手，用户开始时才发送新契约，两端需升级。仅可信认证Wi-Fi；蓝牙会话明确失败。
+- Android core `AudioShareController.kt`独立拥有方向/随机ID/ACK窗口/超时，只读StateFlow；`LinkApplication.kt`一次注册router、tick和活跃连接条件。core不依赖投屏/外设/Compose。
+- app `audio/AudioShareService.kt`拥有`PlaybackCapture.kt`单次AudioRecord/MediaProjection适配器、耳机AudioTrack、设备回调/有界缓冲；`AudioShareActivity.kt`权限/耳机方向及音量；MainActivity聊天入口。新service非导出，FGS mediaProjection/mediaPlayback类型；不申请排他focus、不改通信模式、不采集麦克风/通话。通知停止Intent以随机会话id作identifier，不用FLAG_UPDATE_CURRENT覆盖另一代token。
+- Windows `audio_share.rs`Hub管理认证会话、唯一方向、endpoint配置/音量/ACK/期限/状态，平台通过Access/Stream替换；`audio_bridge.rs`管理原生子进程、启动超时和有界PCM管道；`native-camera/shared_audio.h`WASAPI shared render/loopback，复用`linkos-media-bridge.exe`独立`--share-*`模式，无摄像头注册、默认设备或蓝牙操作。
+- session.rs认证后attach、guard detach、revoke、文本/二进制各单次分派；main.rs仅命令/tick注册。`audio-share.ts/css`现有聊天中的分组设备/状态/停止及独立接收音量，不持有网络/平台资源。
+
+## 保留约束与修改方法
+
+先契约/共享向量→两端控制器→平台适配→只读快照/UI→回归。PCM48k双声道LE16，包4–7680字节/4字节对齐；单方向，最多4个未确认包，3秒无ACK/input结束，开始10秒，缓冲至多4包。Android播放满队列丢最旧，Windows本地有界管道丢新包；不能无限积压或回放历史声音。帧序号确认绑定本会话ID，跨会话/方向/重复包拒绝。断连/撤销/超时/停止/设备消失/平台错误清理，重连不采集；旧授权/旧服务回调按ID失效。
+
+手机发送是系统允许的播放副本，只MEDIA/GAME/UNKNOWN及同profile允许采集的App；发送端可能本地出声，不能承诺任意App静音/重定向。手机发送与投屏projection互斥，保持既有投屏授权/停止语义；接收可与投屏共存。耳机选择排除扬声器/SCO，锁定实际设备，拔出停止；Windows明确选择endpoint，不自动回退默认扬声器。Windows会复制该endpoint全部应用声音，不能按usage过滤；私人通话须先停止共享，UI必须保留此说明。
+
+`PairingClient`只校验非空二进制外层上限，各协议decoder负责自己的帧头/最小长度；不能恢复文件协议41字节的外层下限，否则合法32字节LPAU帧会导致断连。文件decoder的40字节帧头与payload校验不变。
+
+Windowshelper启动读取READY有3秒上限，失败先kill/wait再join；线程仅写PCM队列不回调Hub锁，Hub持有io但worker不持有Hub/Arc，避免销毁死锁/引用环。原native麦克风单声道/虚拟输出行为不改变。
+
+## 验证
+
+按测试FIFO先取号：`scripts/dev.ps1 windows-check`、`android-check`、`android-test-build`；原生`build-media-bridge.ps1 -OutputDirectory <本任务输出>`，helper需与被测EXE同目录。两端协议共享vectors/packetVector；core AudioShareControllerTest、Rust audio_share_tests覆盖窗口、非法ACK、停止/过期/连接代际/跨会话/方向及资源释放。ART AudioShareDeviceTest读取私有files/audio-v1.json，实际48k立体声AudioTrack静音写入/释放、耳机过滤及断开入口生命周期。静音PCM不证明混播听感；模拟器没有实体AirPods不冒充耳机/蓝牙通过。
+
+第一阶段#273 core88、Rust5+84、双APK/lint0、API36音频/系统12项通过；#272实际Keystore/Room/pinTLS最短PCM双向与停止1项及宿主1项、原生Stream故障清理1项通过，#270 WASAPI合成PCM及电脑浏览器预览通过。`scripts/shared-headphones-device-test.ps1`明确serial/隔离host测试EXE；`scripts/shared-audio-native-check.py`明确helper/endpoint，优先虚拟播放端。debug-only CaptureProbe Activity/Service只供平台仪器使用，无release入口，不生成在线设备或落盘音频。
+
+第二阶段只维护唯一真机清单。系统采集初始化/静音读出/授权撤回已测；真实应用内容、耳机混播、受保护内容、profile/切网/后台/锁屏/OEM、音质延迟与实体停止矩阵待验收。UI已实际预览手机两种方向的未连接/无耳机状态及电脑设备设置；活动音量/通知/动效和实体耳机状态未预览。使用既有蓝色/系统字体、分组选择/Slider、48dp按钮及可滚动安全区；紧凑状态只显示方向和当前阶段，终态通知撤下，不把构建当视觉或听感验收。

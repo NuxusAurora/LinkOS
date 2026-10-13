@@ -31,6 +31,7 @@ struct Shared {
     peripherals: Arc<crate::peripherals::Hub>,
     screen: Arc<crate::screen::Hub>,
     video: Arc<crate::screen_video::Hub>,
+    audio: Arc<crate::audio_share::Hub>,
     slots: Arc<Semaphore>,
 }
 impl Shared {
@@ -78,6 +79,7 @@ impl Shared {
         self.chat.revoke(id);
         let clipboard_result=self.clipboard.revoke(id);
         self.peripherals.revoke(id);
+        self.audio.revoke(id);
         self.screen.revoke(id);
         self.video.revoke(id);
         self.ticket = None;
@@ -113,6 +115,7 @@ pub struct SessionService {
     pub peripherals: Arc<crate::peripherals::Hub>,
     pub screen: Arc<crate::screen::Hub>,
     pub video: Arc<crate::screen_video::Hub>,
+    pub audio: Arc<crate::audio_share::Hub>,
     dir: PathBuf,
     shared: Option<Arc<Mutex<Shared>>>,
     identity: String,
@@ -128,7 +131,7 @@ impl SessionService {
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
         let files=crate::transfer::Hub::new(dir.clone(),received);
-        Self { port:53317, loopback_only:false, video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
+        Self { audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -202,7 +205,7 @@ impl SessionService {
         if self.clipboard.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){
             self.clipboard.select(None)?;
         }
-        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),slots:Arc::new(Semaphore::new(16))}));
+        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),audio:self.audio.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
@@ -511,6 +514,9 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let video=shared.lock().map_err(|_|"状态不可用")?.video.clone();
     let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
     let (_video_guard,mut video_output)=video.attach(session_id.clone(),id.clone(),name,transport=="Wi-Fi");
+    let audio=shared.lock().map_err(|_|"状态不可用")?.audio.clone();
+    let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
+    let (_audio_guard,mut audio_output)=audio.attach(session_id.clone(),id.clone(),name,transport=="Wi-Fi");
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into())).await.map_err(|_| "连接中断")?;
     loop {
         {
@@ -520,6 +526,10 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
         tokio::select! {
             biased;
             _ = changed.changed() => {},
+            Some(message)=audio_output.recv()=> {
+                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}}
+                timeout(Duration::from_secs(2),ws.send(message)).await.map_err(|_|"声音发送超时")?.map_err(|_|"声音连接已断开")?;
+            },
             Some(message)=video_output.recv()=> {
                 {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}}
                 timeout(Duration::from_secs(2),ws.send(message)).await.map_err(|_|"视频控制发送超时")?.map_err(|_|"视频控制连接已断开")?;
@@ -560,6 +570,7 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                 Ok(Some(Ok(message @ (Message::Text(_) | Message::Binary(_)))))=> {
                     {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
                     if let Message::Text(text)=&message {
+                        if crate::audio_share::handles(text){let hub=audio.clone();let text=text.to_string();let session=session_id.clone();tokio::task::spawn_blocking(move||hub.route(&session,&text)).await.map_err(|_|"声音请求失败")??;continue;}
                         if crate::screen_video::handles(text){if screen.snapshot(false).active(){return Err("电脑已有JPEG投屏".into())}video.route(&session_id,text)?;continue;}
                         if crate::screen::handles(text){if video.snapshot().active(){return Err("电脑已有视频投屏".into())}screen.route(&session_id,text)?;continue;}
                         if crate::peripheral_protocol::handles(text){peripherals.route(&session_id,text)?;continue;}
@@ -571,7 +582,7 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                         }
                         if crate::chat::handles(text) {chat.route(&session_id,text)?;continue;}
                     }
-                    if let Message::Binary(bytes)=&message {if crate::screen::media(bytes){screen.receive(&session_id,bytes)?;continue;}if crate::peripheral_protocol::media(bytes){peripherals.media(&session_id,bytes)?;continue;}}
+                    if let Message::Binary(bytes)=&message {if crate::audio_share::media(bytes){audio.receive(&session_id,bytes)?;continue;}if crate::screen::media(bytes){screen.receive(&session_id,bytes)?;continue;}if crate::peripheral_protocol::media(bytes){peripherals.media(&session_id,bytes)?;continue;}}
                     files.route(&session_id,message)?;
                 },
                 _ => break,
