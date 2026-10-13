@@ -1,8 +1,8 @@
 # Handoff
 
-## 共享耳机本机 API，第一阶段通过（2026-10-13）
+## 共享耳机本机 API 与电脑静音，第一阶段通过（2026-10-13）
 
-实现a3950d1，独立codex/desktop-audio-api，基线fa14d136。补建音频状态/设备/配置/音量/按id停止五接口，UI/API共用既有Hub；原生枚举有界，退出取消待输入请求并排空已派发操作。#281客户端3/前端15及构建通过，最终#285 Rust5+88、实际API36 TLS/Keystore消息及五音频操作、发行c3ed026c EXE接口/合作退出通过，限定解耦复核通过。准确输入、产物、失败与清理集中[本轮证据](docs/verification/Desktop_Audio_API_2026-10-13.md)，真机声音只维护[RD-047](docs/verification/Real_Device_Pending.md)。先前#277已部署手机c2417111/电脑f3df672f并保持原绑定，API缺口使听感联测中止；本API发行尚待合入后部署。用户已确认AirPods连手机、两端同Wi-Fi，随后先验证电脑声音到手机耳机。不推送；完成合入/交接后按新规则归档本设计工作区并回收独占缓存。
+API实现a3950d1，静音修正3a3faea，独立codex/desktop-audio-api，基线fa14d136。五个音频接口与UI共用Hub；Windows采集Bridge持原生静音租约，停止/故障/父进程退出恢复原mute且不改音量/默认设备。#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、实际API36认证回执及五API、npm15/build和发行EXE合作退出通过；限定解耦复核通过。当前发行e83d9ab7 EXE/5006821b helper，手机同源c2417111；准备同步最新main及单项真机复测。#287用户已听到手机AirPods提示音，但电脑也外放，整票failed；新版本尚无听感结论。准确输入、产物、失败与清理集中[本轮证据](docs/verification/Desktop_Audio_API_2026-10-13.md)，声音/异常/视觉只维护[RD-047](docs/verification/Real_Device_Pending.md)。用户已授权耳机连手机、同Wi-Fi、只在耳机播放及停止恢复；接口不足需补建并写md。不推送；全部合入且无依赖后归档本设计工作区并回收独占缓存。
 
 ## 双向可选共享耳机，第一阶段通过（2026-10-13）
 

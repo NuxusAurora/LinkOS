@@ -12,7 +12,7 @@
 - 独立缓存区：D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/task-cache
 - 解耦约定：HTTP只管有界认证/严格参数与分派；desktop_control单向调用现有Hub/原生枚举，Tauri复用同一适配。Hub独占方向/会话/配置/资源。阻塞枚举与停止不持Sessions锁，失败、超时及退出须回收所属子进程；旧id不能停止新共享。无新采集启动、自动系统确认、绑定/权限授予或默认设备改变。
 - 追加约定（真实反馈接手）：用户明确要求电脑发送时只在耳机播放、停止后恢复。静音限当前明确capture endpoint，由Windows Bridge拥有独立原生静音租约，不新增Hub/UI/HTTP可变状态。原生适配只改变mute位，先返回原值再执行静音，父进程管道关闭或退出自动恢复；启动失败、采集故障、停止与销毁均释放，尊重用户主动取消静音。播放方向不持静音租约；无蓝牙配对、默认设备、麦克风或音量更改。自动回归及实际WASAPI验证恢复/故障/父进程退出；听感单独验收。
-- 验证：#280有效RED，#281客户端3/前端15/build，最终#285 Rust5+88、API36真实TLS及五音频操作、发行c3ed026c EXE合作退出和清理通过；实现a3950d1。精确证据及调度/退出审查修正见docs/verification/Desktop_Audio_API_2026-10-13.md。真实AirPods继续第二阶段。
+- 验证：API实现a3950d1，静音修正3a3faea；最终#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、API36真实TLS及五音频操作、前端15/build、发行EXE合作退出及清理通过。精确证据及失败/调度修正见docs/verification/Desktop_Audio_API_2026-10-13.md。#287耳机收到但电脑同时外放，新版真实AirPods继续第二阶段。
 - 协作提示：保留其他worktree，源码修改前释放#277已完成；完成本地提交和排队快进main，不推送。前轮部署证据集中D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565。
 
 2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
