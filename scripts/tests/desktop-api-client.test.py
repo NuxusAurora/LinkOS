@@ -4,6 +4,8 @@ from pathlib import Path
 import tempfile
 import json
 import unittest
+import sys
+import io
 from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location("desktop_api", Path(__file__).parents[1] / "desktop-api.py")
@@ -20,5 +22,18 @@ class DestinationTests(unittest.TestCase):
 
     def test_redirect_never_forwards_credentials(self):
         self.assertIsNone(api.NoRedirect().redirect_request(None,None,307,"redirect",{},"http://attacker"))
+
+    def test_audio_cli_preserves_exact_request_and_does_not_retry(self):
+        for method, path, body in [
+            ("GET", "/v1/audio/status", None), ("GET", "/v1/audio/devices", None),
+            ("PUT", "/v1/audio/configuration", {"playback":"", "capture":"render-id"}),
+            ("PUT", "/v1/audio/volume", {"value":70}),
+            ("POST", "/v1/audio/stop", {"id":"000102030405060708090a0b0c0d0e0f"}),
+        ]:
+            args=["desktop-api.py","--state-dir","isolated","--method",method,"--path",path]
+            if body is not None: args += ["--json",json.dumps(body)]
+            with patch.object(sys,"argv",args), patch.object(api,"call",return_value={}) as call, patch.object(sys,"stdout",io.StringIO()):
+                api.main()
+                call.assert_called_once_with("isolated",method,path,body)
 
 if __name__ == "__main__": unittest.main()

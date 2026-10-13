@@ -27,3 +27,7 @@ Windowshelper启动读取READY有3秒上限，失败先kill/wait再join；线程
 第一阶段#273 core88、Rust5+84、双APK/lint0、API36音频/系统12项通过；#272实际Keystore/Room/pinTLS最短PCM双向与停止1项及宿主1项、原生Stream故障清理1项通过，#270 WASAPI合成PCM及电脑浏览器预览通过。`scripts/shared-headphones-device-test.ps1`明确serial/隔离host测试EXE；`scripts/shared-audio-native-check.py`明确helper/endpoint，优先虚拟播放端。debug-only CaptureProbe Activity/Service只供平台仪器使用，无release入口，不生成在线设备或落盘音频。
 
 第二阶段只维护唯一真机清单。系统采集初始化/静音读出/授权撤回已测；真实应用内容、耳机混播、受保护内容、profile/切网/后台/锁屏/OEM、音质延迟与实体停止矩阵待验收。UI已实际预览手机两种方向的未连接/无耳机状态及电脑设备设置；活动音量/通知/动效和实体耳机状态未预览。使用既有蓝色/系统字体、分组选择/Slider、48dp按钮及可滚动安全区；紧凑状态只显示方向和当前阶段，终态通知撤下，不把构建当视觉或听感验收。
+
+## 本机自动化入口（2026-10-13）
+
+电脑音频状态、在线 render 设备、playback/capture 选择、共享音量和按会话 id 停止均经 `desktop_control.rs` 同时服务 Tauri 与本机 HTTP API。五个路径及有界枚举维护见 `desktop-local-api.md` 和唯一契约 `protocol/desktop-api-v1.json`，客户端 `scripts/desktop-api.py`。手机端耳机已连接时，先枚举 Windows 当前播放端，用其精确 id 配置 capture；配置不会采集或改变系统默认。声音发起及系统确认沿用手机入口，实体听感仍待 RD-047；不以配置成功声称听感通过。

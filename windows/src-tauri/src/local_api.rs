@@ -49,13 +49,15 @@ async fn serve(listener:TcpListener,token:Arc<Zeroizing<String>>,handler:Handler
         peer=listener.accept()=>match peer {
             Ok((stream,address))=>{
                 if address.ip()!=Ipv4Addr::LOCALHOST || jobs.len()>=8 {drop(stream);continue;}
-                let token=token.clone();let handler=handler.clone();
-                jobs.spawn(async move{let _=connection(stream,port,&token,handler).await;});
+                let token=token.clone();let handler=handler.clone();let receiver=cancel.clone();
+                jobs.spawn(async move{let _=connection(stream,port,&token,handler,receiver).await;});
             },
             Err(_)=>break,
         }
     }}
-    drop(listener);jobs.abort_all();while jobs.join_next().await.is_some(){}
+    // Cancel pending input, but drain dispatched operations: their blocking native
+    // workers must finish kill/wait/join before API shutdown can return.
+    drop(listener);while jobs.join_next().await.is_some(){}
 }
 struct Request {method:String,path:String,headers:BTreeMap<String,String>,length:usize}
 #[derive(serde::Deserialize)]
@@ -98,11 +100,32 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("PUT","/v1/channels/bluetooth")=>serde_json::from_slice(body).map(Command::Bluetooth).map_err(|_|400),
         ("POST","/v1/chat")=>serde_json::from_slice(body).map(Command::ChatSend).map_err(|_|400),
         ("POST","/v1/connection/stop")=>serde_json::from_slice::<EmptyRequest>(body).map(|_|Command::Stop).map_err(|_|400),
+        ("GET","/v1/audio/status")=>Ok(Command::AudioStatus),
+        ("GET","/v1/audio/devices")=>Ok(Command::AudioDevices),
+        ("PUT","/v1/audio/configuration")=>{
+            let config:crate::desktop_control::AudioConfiguration=serde_json::from_slice(body).map_err(|_|400u16)?;
+            if config.playback.len()>1024 || config.capture.len()>1024 {return Err(400)}
+            Ok(Command::AudioConfigure(config))
+        },
+        ("PUT","/v1/audio/volume")=>{
+            let volume:crate::desktop_control::AudioVolume=serde_json::from_slice(body).map_err(|_|400u16)?;
+            if volume.value>100 {return Err(400)}
+            Ok(Command::AudioVolume(volume))
+        },
+        ("POST","/v1/audio/stop")=>{
+            let stop:crate::desktop_control::AudioStop=serde_json::from_slice(body).map_err(|_|400u16)?;
+            if !crate::audio_share::valid_id(&stop.id) {return Err(400)}
+            Ok(Command::AudioStop(stop))
+        },
         _=>Err(404),
     }
 }
-async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler)->Result<(),()> {
-    let result=timeout(IO_LIMIT,async {
+async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler,mut cancel:watch::Receiver<bool>)->Result<(),()> {
+    if *cancel.borrow(){return Ok(())}
+    let result=tokio::select! {
+      biased;
+      _=cancel.changed()=>return Ok(()),
+      result=timeout(IO_LIMIT,async {
         let mut header=Zeroizing::new(Vec::new());
         while !header.ends_with(b"\r\n\r\n") {
             if header.len()>=HEADER_LIMIT{return Err(431u16)}
@@ -111,7 +134,8 @@ async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler)->R
         let request=parse_header(&header)?;authorize(&request,port,token)?;
         let mut body=Zeroizing::new(vec![0;request.length]);stream.read_exact(&mut body).await.map_err(|_|400u16)?;
         route(&request,&body)
-    }).await;
+      })=>result,
+    };
     let (status,value)=match result {
         Ok(Ok(command))=>match timeout(Duration::from_secs(30),handler(command)).await{
             Ok(Ok(value))=>(200,value),Ok(Err(message))=>(409,json!({"error":"operation_failed","message":message})),Err(_)=>(504,json!({"error":"operation_timeout"})),

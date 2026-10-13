@@ -949,3 +949,19 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
     rtk proxy node scripts/clipboard-device-test.mjs --ticket <实际票号> --owner <owner> --lane b --python-libs <Pillow与zxing-cpp目录>
 
 默认原生 EXE 为本 worktree windows/src-tauri/target/release/linkos.exe；启动器显式 --test-instance lane-b，隔离身份/状态/WebView/端口；结果/截图在 artifacts/shared-clipboard，不能提交二维码或产物。脚本清理自身EXE/reverse/临时QR；调用方关闭自己启动的 B，不关闭借用的 A。真机集中测试见唯一 Real_Device_Pending 清单，静态/构建/第一阶段/第二阶段分别报告。
+
+## 共享耳机本机 API
+
+长期补建规则见 `AGENTS.md`“电脑 API 维护规则”。调用客户端与当前用户 DPAPI 清单：`scripts/desktop-api.py`；请求契约集中 `protocol/desktop-api-v1.json`。普通实例默认 state 为 `%LOCALAPPDATA%/dev.linkos.desktop`，测试实例必须显式 `--state-dir` 指向自己的 state，不复制生产信任。
+
+```powershell
+rtk proxy python -B scripts/desktop-api.py --path /v1/audio/status
+rtk proxy python -B scripts/desktop-api.py --path /v1/audio/devices
+rtk proxy python -B scripts/desktop-api.py --method PUT --path /v1/audio/configuration --json '{"playback":"","capture":"枚举返回的精确设备id"}'
+rtk proxy python -B scripts/desktop-api.py --method PUT --path /v1/audio/volume --json '{"value":70}'
+rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop --json '{"id":"状态返回的32位小写十六进制id"}'
+```
+
+手机连接耳机时 capture 为电脑音乐实际播放的 render 端；电脑连接耳机时 playback 为耳机 render 端。设备选择只在本进程保存，重启须重新配置；活跃会话先按当前 id 停止再换设备。音量为共享流 0–100，不是系统音量；过期 id 不会停止新会话。不提供 start/API 绕过手机系统确认。Windows 枚举失败/超时返回409，3秒内停止并回收 helper。源码维护入口：`local_api.rs`、`desktop_control.rs`、`audio_bridge.rs`；Tauri 在 `main.rs` 使用同一适配。
+
+按 FIFO 验证 `scripts/tests/desktop-api-client.test.py`、Cargo 全目标（不能仅 `--lib`，本机 API 测试在 main 二进制）、npm test/build、API36 既有真实 TLS/API 联通及隔离发行 EXE。真机听感、OEM 和实体设备异常单独记录 RD-047，构建和合成 PCM 不等于听感。

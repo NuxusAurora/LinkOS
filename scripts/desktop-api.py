@@ -73,7 +73,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-dir", default=str(Path(os.environ.get("LOCALAPPDATA", "")) / "dev.linkos.desktop"))
     parser.add_argument("--method", choices=["GET", "PUT", "POST"], default="GET")
-    parser.add_argument("--path", choices=["/v1/status", "/v1/chat", "/v1/channels/wifi", "/v1/channels/bluetooth", "/v1/connection/stop"], default="/v1/status")
+    parser.add_argument("--path", choices=["/v1/status", "/v1/chat", "/v1/channels/wifi", "/v1/channels/bluetooth", "/v1/connection/stop", "/v1/audio/status", "/v1/audio/devices", "/v1/audio/configuration", "/v1/audio/volume", "/v1/audio/stop"], default="/v1/status")
     parser.add_argument("--json", dest="body")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

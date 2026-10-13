@@ -62,15 +62,15 @@ async fn screen_fullscreen(fullscreen:Option<bool>,window:tauri::WebviewWindow)-
 #[tauri::command]
 async fn peripheral_status(state:tauri::State<'_,Sessions>)->Result<peripherals::Snapshot,String>{Ok(state.lock().await.peripherals.snapshot())}
 #[tauri::command]
-async fn audio_status(state:tauri::State<'_,Sessions>)->Result<audio_share::Snapshot,String>{Ok(state.lock().await.audio.snapshot())}
+async fn audio_status(state:tauri::State<'_,Sessions>)->Result<audio_share::Snapshot,String>{desktop_control::audio_status(&state).await}
 #[tauri::command]
-async fn audio_devices()->Result<Vec<audio_bridge::Device>,String>{tauri::async_runtime::spawn_blocking(audio_bridge::devices).await.map_err(|_|"声音设备读取失败")?}
+async fn audio_devices()->Result<Vec<audio_bridge::Device>,String>{desktop_control::audio_devices().await}
 #[tauri::command]
-async fn audio_configure(playback:String,capture:String,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.audio.configure(playback,capture)}
+async fn audio_configure(playback:String,capture:String,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_configure(&state,playback,capture).await.map(|_|())}
 #[tauri::command]
-async fn audio_volume(value:u8,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.audio.volume(value)}
+async fn audio_volume(value:u8,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_volume(&state,value).await.map(|_|())}
 #[tauri::command]
-async fn audio_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let hub=state.lock().await.audio.clone();tauri::async_runtime::spawn_blocking(move||hub.stop(&id)).await.map_err(|_|"停止声音失败")?}
+async fn audio_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_stop(&state,id).await.map(|_|())}
 #[tauri::command]
 async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Sessions>)->Result<String,String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
 #[tauri::command]

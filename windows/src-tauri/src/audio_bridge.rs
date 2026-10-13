@@ -28,14 +28,54 @@ fn command() -> Command {
     c
 }
 pub fn devices() -> Result<Vec<Device>, String> {
-    let out = command()
-        .arg("--share-devices")
-        .output()
-        .map_err(|_| "请构建共享音频组件")?;
-    if !out.status.success() {
-        return Err("无法读取音频设备".into());
+    let mut cmd = command();
+    cmd.arg("--share-devices");
+    device_output(cmd, std::time::Duration::from_secs(3))
+}
+fn device_output(mut cmd: Command, limit: std::time::Duration) -> Result<Vec<Device>, String> {
+    const MAX_OUTPUT: usize = 65536;
+    let mut child = cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().map_err(|_| "请构建共享音频组件")?;
+    let stdout = child.stdout.take().expect("piped stdout");
+    let (tx, rx) = mpsc::sync_channel(1);
+    let reader = std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let result = stdout.take((MAX_OUTPUT + 1) as u64).read_to_end(&mut bytes)
+            .map(|_| bytes).map_err(|_| "无法读取音频设备".to_string());
+        let _ = tx.send(result);
+    });
+    let deadline = std::time::Instant::now() + limit;
+    let mut output = None;
+    let result = loop {
+        if output.is_none() {
+            if let Ok(value) = rx.try_recv() { output = Some(value); }
+        }
+        match output.as_ref() {
+            Some(Err(_)) => break Err("无法读取音频设备".into()),
+            Some(Ok(bytes)) if bytes.len() > MAX_OUTPUT => break Err("音频设备列表过大".into()),
+            _ => {}
+        }
+        match child.try_wait() {
+            Ok(Some(status)) if !status.success() => break Err("无法读取音频设备".into()),
+            Ok(Some(_)) if output.is_some() => break parse_devices(output.take().unwrap().unwrap()),
+            Err(_) => break Err("无法读取音频设备".into()),
+            _ => {}
+        }
+        if std::time::Instant::now() >= deadline { break Err("声音设备读取超时".into()); }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    };
+    // Also runs on overflow, failure and timeout. Joining follows kill + wait.
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = reader.join();
+    result
+}
+fn parse_devices(bytes: Vec<u8>) -> Result<Vec<Device>, String> {
+    let devices: Vec<Device> = serde_json::from_slice(&bytes).map_err(|_| "音频设备列表无效")?;
+    if devices.len() > 128 || devices.iter().any(|d| d.id.is_empty() || d.id.len() > 1024 || d.name.len() > 1024) {
+        return Err("音频设备列表无效".into());
     }
-    serde_json::from_slice(&out.stdout).map_err(|_| "音频设备列表无效".into())
+    Ok(devices)
 }
 pub struct Bridge {
     child: Child,
@@ -174,6 +214,34 @@ impl Drop for Bridge {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "Child fixture only; invoked by enumeration bounds test"]
+    fn enumeration_child_fixture() {
+        if std::env::var("LINKOS_ENUM_FIXTURE").as_deref() == Ok("overflow") {
+            std::io::stdout().write_all(&[b'x'; 70000]).unwrap();
+        }
+        std::thread::sleep(std::time::Duration::from_secs(60));
+    }
+    #[test]
+    fn enumeration_timeout_overflow_and_invalid_output_are_bounded() {
+        for mode in ["hang", "overflow"] {
+            let mut cmd = Command::new(std::env::current_exe().unwrap());
+            cmd.args(["--exact", "audio_bridge::tests::enumeration_child_fixture", "--ignored", "--nocapture"])
+                .env("LINKOS_ENUM_FIXTURE", mode);
+            #[cfg(windows)] {
+                use std::os::windows::process::CommandExt;
+                cmd.creation_flags(0x08000000);
+            }
+            let started = std::time::Instant::now();
+            let error = device_output(cmd, std::time::Duration::from_secs(1)).err().unwrap();
+            assert_eq!(error, if mode == "hang" { "声音设备读取超时" } else { "音频设备列表过大" });
+            assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        }
+        assert!(parse_devices(b"[]".to_vec()).unwrap().is_empty());
+        assert!(parse_devices(br#"[{"id":"endpoint","name":"render"}]"#.to_vec()).is_ok());
+        assert!(parse_devices(br#"[{"id":"","name":"render"}]"#.to_vec()).is_err());
+        assert!(parse_devices(b"garbage".to_vec()).is_err());
+    }
     #[test]
     #[ignore = "Explicit installed render endpoint and sibling native helper; no production settings"]
     fn native_stream_trait_play_capture_and_failure_release() {
