@@ -1,5 +1,7 @@
 # 固定编号发现与自定义名称
 
+2026-10-13真机复测：#265同签名部署0f0e2289 APK，#266 Huawei后台STA/AP/VPN并存、原绑定两轮Wi-Fi/热点往返及双向消息子范围通过；原身份/信任与电脑通道恢复保持。计时、WPS端口冲突/用户授权、夹具失败与清理集中[证据](../../../../docs/verification/Background_Network_Retest_2026-10-13.md)。当前完整状态仍由RD-045/046维护，短时恢复不等于即时无感或长时/OEM/投屏通过；下文为历史各轮状态。
+
 实现前边界及顺序见[设计](../../../../docs/plans/Trusted_Device_Discovery.md)。实现7b915ca，最终第一阶段#234及范围限定解耦复查通过；准确命令、摘要、失败/恢复与限制见[证据](../../../../docs/verification/Trusted_Device_Discovery_2026-10-12.md)。#239–240完整发行包已覆盖普通EXE/Huawei；#240测试被Esc中断，#241–243核对不同历史公钥、跨网络生产SPKI稳定。#244实际UI移除未连接旧c530记录，保留e1有效记录；冷启Room/页面1条、原蓝牙认证及电脑原信任权限保持通过，无源码修补。准确部署、辅助失败/修正及范围限制见[后续记录](../../../../docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)，RD-045完整Wi-Fi/热点/业务及显示矩阵保持未完成范围。
 
 - 固定server_id仍为SPKI SHA256；trusted-discovery-v1.json是UDP53318公开路由查询，不构成信任。Rust trusted_discovery.rs严格请求解析，Kotlin TrustedDiscoveryProtocol.kt严格回复/来源地址解析，共享向量覆盖非法版本、重复/未知字段、错误nonce/ID/端口。
