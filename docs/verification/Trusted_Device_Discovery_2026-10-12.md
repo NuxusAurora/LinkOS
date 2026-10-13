@@ -1,12 +1,12 @@
 # 固定编号发现与自定义名称 · 第一阶段
 
-实现 `7b915caa4f36c04c62e09801f4509359250b17a1`，基线 main `0263df5be3a3b11dc8d1aecf868a2718b6129f3c`，分支 `codex/trusted-device-discovery`。工作区为 `C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS`。最终 FIFO #234 通过并清理后立即提交实现；#232/#233 失败历史保留。未替换普通客户端或真实手机，不推送。
+实现 `7b915caa4f36c04c62e09801f4509359250b17a1`，基线 main `0263df5be3a3b11dc8d1aecf868a2718b6129f3c`，分支 `codex/trusted-device-discovery`。原工作区为 `C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS`；2026-10-13产物与必要验收证据已迁移至 `D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved`，管理归档状态和恢复信息见[归档记录](Trusted_Device_Discovery_Archive_2026-10-13.md)。最终 FIFO #234 通过并清理后立即提交实现；#232/#233 失败历史保留。当轮未替换普通客户端或真实手机，不推送。
 
 ## 主线合入
 
-FIFO #236 在资格 active/ready=true 后复查 main 分支、干净/无运行占用、候选与证据，并执行 `git -C D:/tool/LinkOS merge --ff-only d2eb920a8f970de695bd54eda378759d11914e4e`。main 从上述0263df5精确快进到该固定候选（实现7b915ca＋证据/RD文档d2eb920），核对目标工作树干净、18个受测输入LF归一摘要一致、Git结束后passed释放。回执 `C:/Users/jacky/.codex/worktrees/trusted-device-discovery/LinkOS/.builds/trusted-device-discovery-20261012/main-merge.json`。先前#235因申请命令未写完整SHA，未执行Git并按not-run释放，重新领#236；没有绕过FIFO。
+FIFO #236 在资格 active/ready=true 后复查 main 分支、干净/无运行占用、候选与证据，并执行 `git -C D:/tool/LinkOS merge --ff-only d2eb920a8f970de695bd54eda378759d11914e4e`。main 从上述0263df5精确快进到该固定候选（实现7b915ca＋证据/RD文档d2eb920），核对目标工作树干净、18个受测输入LF归一摘要一致、Git结束后passed释放。回执现保存于 `D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved/main-merge.json`，原JSON中的路径保留当时环境。先前#235因申请命令未写完整SHA，未执行Git并按not-run释放，重新领#236；没有绕过FIFO。
 
-#237 只保存这次合入与交接，运行源码/协议未变，复用#234第一阶段证据；不增加硬件、真机、部署或发行包结论。设计worktree/分支保留供后续更新，自己的task-cache/profile已清理，产物/日志不归档删除。
+#237 只保存这次合入与交接，运行源码/协议未变，复用#234第一阶段证据；不增加硬件、真机、部署或发行包结论。当时设计worktree/分支与产物/日志保留，自己的task-cache/profile已清理；2026-10-13按用户清理授权迁移必要文件并办理管理归档，详见上述归档记录。
 
 ## 行为与边界
 
@@ -43,15 +43,15 @@ rtk proxy powershell -NoProfile -File scripts/pairing-key-device-test.ps1 -Seria
 rtk proxy adb -s emulator-5582 shell am instrument -w -r -e class dev.linkos.app.ui.DeviceNameDeviceTest,dev.linkos.app.pairing.PinnedTrustDeviceTest,dev.linkos.app.pairing.TransportFailureDeviceTest,dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-完整命令/回执/截图在工作区 `.builds/trusted-device-discovery-20261012`：`commands/check.ps1`、`android-234.log`、`regressions-234.log`、`bridge-234-recovered.log`、`instrumentation-ui-234.txt`、`desktop-name-error.png`、`desktop-name-wide.png`、`desktop-name-final-reopened.png`、`android-name-settings.png`、`artifacts-234.json`、`restored-app-data.json`、`cleanup-234.json`。宿主日志位于 `artifacts/pairing-key-device/emulator-5582/host.log`。这些是本地证据，不提交生成产物、二维码、身份或私有备份。
+完整命令/回执/截图现保存于 `D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved`：`commands/check.ps1`、`android-234.log`、`regressions-234.log`、`bridge-234-recovered.log`、`instrumentation-ui-234.txt`、`desktop-name-error.png`、`desktop-name-wide.png`、`desktop-name-final-reopened.png`、`android-name-settings.png`、`artifacts-234.json`、`restored-app-data.json`、`cleanup-234.json`。宿主日志位于该稳定根的 `artifacts/pairing-key-device/emulator-5582/host.log`；core XML/HTML与app lint报告位于 `reports/android-core`、`reports/android-app`。原命令/JSON中的旧路径保持历史字节，重跑须使用可用工作区并调整输出路径。这些是本地证据，不提交生成产物、二维码、身份或私有备份。
 
-18 个本轮源码/协议输入的原始与 LF 归一摘要见 [来源清单](Trusted_Device_Discovery_Source_2026-10-12.json)。冻结至清理字节不变，暂存内容归一后全部匹配。产物路径以工作区为根：
+18 个本轮源码/协议输入的原始与 LF 归一摘要见 [来源清单](Trusted_Device_Discovery_Source_2026-10-12.json)。冻结至清理字节不变，暂存内容归一后全部匹配。下列产物路径以现稳定保存目录 `D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved` 为根；原来源与新位置逐文件映射见该目录 `migration-plan.json`，复制后摘要记录见 `migration-verified.json`：
 
 | 产物 | SHA256 |
 | --- | --- |
-| `android/app/build/outputs/apk/debug/app-debug.apk` | `61bf93e9cc107f7fbf984efa776736ce48a1061e3b7b3d6fdd7bab0c1264cf1f` |
-| `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` | `b43fc9775590f272b59d9781c0c3761982d3059f1c4c08a4e9e5dfb58d53e9a4` |
-| `.builds/trusted-device-discovery-20261012/cargo-target/debug/linkos.exe` | `ca2fad3d3589be2bfc803ebb9e9068c2033b05ee4b7d2dc22535fe54980ff83b` |
+| `outputs/android/LinkOS.apk` | `61bf93e9cc107f7fbf984efa776736ce48a1061e3b7b3d6fdd7bab0c1264cf1f` |
+| `outputs/android/LinkOS-test.apk` | `b43fc9775590f272b59d9781c0c3761982d3059f1c4c08a4e9e5dfb58d53e9a4` |
+| `outputs/windows/linkos.exe` | `ca2fad3d3589be2bfc803ebb9e9068c2033b05ee4b7d2dc22535fe54980ff83b` |
 
 ## 失败、恢复与清理
 

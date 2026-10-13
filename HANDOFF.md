@@ -1,5 +1,9 @@
 # Handoff
 
+## 原编号发现工作区已管理归档（2026-10-13）
+
+trusted-device-discovery旧checkout已由Codex管理归档，目录及Git worktree登记移除；必要产物/验收证据迁移到D盘稳定根并通过102项摘要核对，C盘可用空间观察增加约4.50 GiB。归档回执、恢复入口、保留目录和静态核对见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。仅维护文档，未改业务源码或新增功能验收，不推送。
+
 ## 旧构建缓存清理（2026-10-13）
 
 #282 删除 110 个 Cargo 中间缓存目录，逻辑大小约 57.136 GiB；1794 项保留产物/证据摘要全部一致，当轮 D 盘实际可用空间增加约 48.545 GiB。活动构建、日常 EXE 配套、共享工具及全部 17 个额外 worktree 保留。#286 后续申请已取消，第二批计划未执行；管理归档权限、未合入/未提交及活动依赖条件详见[清理记录](docs/verification/Cache_Cleanup_2026-10-13.md)。#288 仅文档核对与本地提交，不推送，无新增功能验收结论。
@@ -32,7 +36,7 @@
 
 最终第一阶段#234 core84、前端15、Rust5+73、双APK/lint0、隔离原生EXE、API36 B实际UDP/原绑定TLS/Room更名旧地址恢复1+宿主1及名称/系统仪器7通过；两端本机名称设置已实际预览，电脑中文长名/空错误/重开与身份字节保持通过。范围限定解耦复查通过。准确版本、失败历史、环境中断/恢复、来源、截图与限制集中见[本轮证据](docs/verification/Trusted_Device_Discovery_2026-10-12.md)；未部署普通EXE/真实手机，新版热点/物理网卡/OEM及显示矩阵按唯一[RD-045及继承项](docs/verification/Real_Device_Pending.md)待用户集中真机测试。
 
-自己EXE/AVD/宿主/reverse/端口及测试profile/task-cache已清理，B原信任/偏好6文件逐字节恢复；命令/日志/产物/私有备份留设计worktree的.builds/trusted-device-discovery-20261012，不提交生成物或私密数据。FIFO #236已将候选d2eb920精确快进main，18个被测输入LF归一后匹配；#237仅文档收尾。准确合入回执见本轮证据，不推送。后续集中测试前构建完整发行EXE及同签名APK、核对原身份/数据与真实serial，不用本轮调试EXE替换完整发行包。
+自己EXE/AVD/宿主/reverse/端口及测试profile/task-cache已清理，B原信任/偏好6文件逐字节恢复；命令/日志/产物/私有备份于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，102文件摘要一致，不提交生成物或私密数据。旧工作区的管理归档状态、稳定路径和回执见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。FIFO #236已将候选d2eb920精确快进main，18个被测输入LF归一后匹配；#237仅文档收尾。准确合入回执见本轮证据，不推送。后续集中测试前构建完整发行EXE及同签名APK、核对原身份/数据与真实serial，不用本轮调试EXE替换完整发行包。
 
 ## 集中真机局部验收与热点换网设计（2026-10-12）
 
