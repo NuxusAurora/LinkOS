@@ -3,14 +3,15 @@
 ## task: desktop-audio-api-20261013-01a13565
 - 负责人：当前共享耳机部署聊天
 - 开始：2026-10-13T06:34:00-07:00
-- 状态：API实现及第一阶段已提交，准备合入/部署和单项真机声音
+- 状态：自动静音修正第一阶段#295通过并清理，准备提交、同步main及单项真机复测
 - 正在做：扩展Windows本机API的共享耳机状态、设备枚举、配置、音量及精确会话停止；补齐缺少必要API时实施并记录的项目规则。
 - 为什么：用户明确要求用API自动化，缺少对应API时创建并写入md；完成后接续已授权RD-047联测。
-- 涉及范围：protocol/desktop-api-v1.json、local_api/desktop_control/main、相关Rust与Python客户端测试、scripts/desktop-api.py、AGENTS、维护指导、计划与交接/真机清单。
+- 涉及范围：protocol/desktop-api-v1.json、local_api/desktop_control/main、相关Rust与Python客户端测试、scripts/desktop-api.py、AGENTS、维护指导、计划与交接/真机清单；追加audio_bridge及原生共享音频静音租约。
 - 基线：main fa14d1368950339a20149e761dfd386974f85308；独立codex/desktop-audio-api。
 - 共享资源：FIFO、工具下载缓存；构建及APK/EXE输出隔离。普通旧API EXE暂留用，手机已c2417111；用户确认耳机连手机且两端已连同一Wi-Fi。
 - 独立缓存区：D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/task-cache
 - 解耦约定：HTTP只管有界认证/严格参数与分派；desktop_control单向调用现有Hub/原生枚举，Tauri复用同一适配。Hub独占方向/会话/配置/资源。阻塞枚举与停止不持Sessions锁，失败、超时及退出须回收所属子进程；旧id不能停止新共享。无新采集启动、自动系统确认、绑定/权限授予或默认设备改变。
+- 追加约定（真实反馈接手）：用户明确要求电脑发送时只在耳机播放、停止后恢复。静音限当前明确capture endpoint，由Windows Bridge拥有独立原生静音租约，不新增Hub/UI/HTTP可变状态。原生适配只改变mute位，先返回原值再执行静音，父进程管道关闭或退出自动恢复；启动失败、采集故障、停止与销毁均释放，尊重用户主动取消静音。播放方向不持静音租约；无蓝牙配对、默认设备、麦克风或音量更改。自动回归及实际WASAPI验证恢复/故障/父进程退出；听感单独验收。
 - 验证：#280有效RED，#281客户端3/前端15/build，最终#285 Rust5+88、API36真实TLS及五音频操作、发行c3ed026c EXE合作退出和清理通过；实现a3950d1。精确证据及调度/退出审查修正见docs/verification/Desktop_Audio_API_2026-10-13.md。真实AirPods继续第二阶段。
 - 协作提示：保留其他worktree，源码修改前释放#277已完成；完成本地提交和排队快进main，不推送。前轮部署证据集中D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565。
 

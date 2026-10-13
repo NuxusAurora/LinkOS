@@ -209,7 +209,7 @@ impl Hub {
                 active: None,
                 last: Snapshot {
                     phase: "idle".into(),
-                    detail: "在手机打开“共享耳机”选择耳机所在端".into(),
+                    detail: "未共享".into(),
                     ..Default::default()
                 },
                 playback: String::new(),
@@ -409,7 +409,7 @@ impl Hub {
                 a.acknowledged = sequence as i64;
                 a.deadline = Instant::now() + Duration::from_secs(3);
                 a.row.phase = "streaming".into();
-                a.row.detail = "电脑声音正在手机耳机中混播".into();
+                a.row.detail = "耳机播放中 · 电脑已静音".into();
                 Ok(())
             }
             _ => Err("声音消息方向无效".into()),

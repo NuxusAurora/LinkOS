@@ -209,7 +209,7 @@ Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手�
 
 手机聊天页“共享耳机”选择耳机连接电脑或手机，每次仅一个方向，换方向先停。电脑展开“共享耳机”→“音频设备”，明确选择接收耳机输出或要复制的电脑播放端；手机接收先连接耳机、刷新并选择实际设备。当前可信Wi-Fi连接后开始；手机发送每次系统音频/MediaProjection确认，收到远端声音与本地媒体混播，接收端提供独立音量，两端页面/手机常驻通知可停止。耳机消失、断连/撤销/超时/失败停止，不自动回退默认扬声器或重启共享。
 
-Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。两端发送是播放副本，发送端仍可能出声；不承诺任意App静音、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。
+Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。手机发送是播放副本，手机仍可能出声；电脑发送期间静音所选采集播放端，停止后恢复原静音位；不承诺任意App静音、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。
 
 源码：`protocol/audio-v1.json`；Android core `AudioShareController.kt`及app `audio/AudioShareActivity.kt`/`AudioShareService.kt`/`PlaybackCapture.kt`，组合入口LinkApplication/MainActivity；Windows `audio_share.rs`/`audio_bridge.rs`、`native-camera/shared_audio.h`及`audio-share.ts/css`，main/session注册。`build-media-bridge.ps1`产出独立`--share-devices/capture/play`模式，helper必须与被运行的EXE或测试EXE同级。
 
@@ -965,3 +965,5 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 手机连接耳机时 capture 为电脑音乐实际播放的 render 端；电脑连接耳机时 playback 为耳机 render 端。设备选择只在本进程保存，重启须重新配置；活跃会话先按当前 id 停止再换设备。音量为共享流 0–100，不是系统音量；过期 id 不会停止新会话。不提供 start/API 绕过手机系统确认。Windows 枚举失败/超时返回409，3秒内停止并回收 helper。源码维护入口：`local_api.rs`、`desktop_control.rs`、`audio_bridge.rs`；Tauri 在 `main.rs` 使用同一适配。
 
 按 FIFO 验证 `scripts/tests/desktop-api-client.test.py`、Cargo 全目标（不能仅 `--lib`，本机 API 测试在 main 二进制）、npm test/build、API36 既有真实 TLS/API 联通及隔离发行 EXE。真机听感、OEM 和实体设备异常单独记录 RD-047，构建和合成 PCM 不等于听感。
+
+共享耳机电脑发送静音入口：`windows/src-tauri/src/audio_bridge.rs` / `windows/native-camera/shared_mute.h`。仅共享开始持有租约，API configuration 不改变系统；POST `/v1/audio/stop` 精确停止同时释放租约。第一阶段使用已安装虚拟 render 端运行 `scripts/shared-audio-mute-check.py --helper <本轮隔离helper> --endpoint <精确id> --out <独立JSON>`，检查静音下合成PCM、原静音/音量恢复、冲突、用户取消及父程序异常退出；实际电脑到AirPods听感与停止后外放按RD-047复测。

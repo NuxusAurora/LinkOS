@@ -6,7 +6,7 @@
 
 耳机固定连接用户选择的一端；另一端通过既有可信认证Wi-Fi会话发送PCM媒体声音。每个共享会话只有一个方向，切换须先停止，接收声音与本地媒体混合，不请求独占设备、不修改默认设备、不管理蓝牙配对。手机入口选择“耳机连电脑/手机”；电脑配置明确输出端/采集端，两端及手机常驻通知可停止。接收音量独立可调。
 
-Android播放采集API自Android10可用，本App仍保持既有minSdk31。发送使用AudioPlaybackCapture、RECORD_AUDIO和每次MediaProjection系统确认，仅MEDIA/GAME/UNKNOWN；不采集麦克风/通话，不创建屏幕画面。拒绝采集的应用可能静音；共享音频是复制，发送端本地播放保留，不能承诺系统级重定向或静默其他应用。手机发送与既有投屏不能同时申请两个projection，明确提示先停止其中一个。接收端锁定用户选择的有线/USB/蓝牙耳机；设备消失停止，不回退扬声器。Windows采集明确选定的播放端WASAPI loopback，播放使用shared mode；该播放端全部应用声音都会被复制，不能像Android一样按usage过滤，设置页提示私人通话前停止共享。保护内容、独占应用及真实硬件延迟留第二阶段。
+Android播放采集API自Android10可用，本App仍保持既有minSdk31。发送使用AudioPlaybackCapture、RECORD_AUDIO和每次MediaProjection系统确认，仅MEDIA/GAME/UNKNOWN；不采集麦克风/通话，不创建屏幕画面。拒绝采集的应用可能静音；共享音频是复制，Android发送端本地播放保留，不能承诺系统级重定向或静默其他应用。手机发送与既有投屏不能同时申请两个projection，明确提示先停止其中一个。接收端锁定用户选择的有线/USB/蓝牙耳机；设备消失停止，不回退扬声器。Windows采集明确选定的播放端WASAPI loopback，播放使用shared mode；该播放端全部应用声音都会被复制，不能像Android一样按usage过滤，设置页提示私人通话前停止共享。保护内容、独占应用及真实硬件延迟留第二阶段。
 
 依据：[Android播放采集](https://developer.android.com/media/platform/av-capture)、[Android音频焦点](https://developer.android.com/media/optimize/audio-focus)、[Windows loopback](https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording)。用户明确要求媒体混播；Android接收不申请排他音频焦点，不设通信模式、不自动暂停本地播放器。
 
@@ -26,3 +26,11 @@ Android播放采集API自Android10可用，本App仍保持既有minSdk31。发�
 4. FIFO第一阶段：两端自动回归/构建/lint；官方API36真实AudioTrack/AudioRecord/系统授权撤回与服务清理仪器，模拟耳机不可作为实体耳机通过。Windows原生编译和隔离helper验证。实际UI预览须单独记录；无硬件声音试听不声称听感通过。
 5. 第一阶段清理释放后提交实现，登记唯一真机清单，更新维护指导/HANDOFF/RUNBOOK；候选含最新main且资格满足再另取main合入票快进，不推送。
 6. 第二阶段用户集中验收：真实耳机双向媒体混播、支持/拒绝采集应用、拔插/蓝牙音质及profile、后台/锁屏/OEM、切网/停止/延迟/无回声；不以构建或合成PCM代替。
+
+## 电脑发送端静音（2026-10-13 用户追加确认）
+
+用户实际听到 AirPods 声音，同时电脑外放，明确要求只在耳机播放、停止共享后恢复原状态。Windows capture Bridge 获取独立原生静音租约，只改变已选 capture render endpoint 的 mute 位，不修改默认播放端、系统音量或蓝牙。先读取原值，再静音；不能取得租约或静音失败则共享启动失败。正常停止、启动回滚、采集故障、断连与父程序退出释放租约；原本静音的设备保持静音。用户主动取消静音使租约失效并停止共享，不再次强制静音。
+
+适配入口 `audio_bridge.rs` → `native-camera/shared_mute.h`；原生子进程以 stdin EOF 识别父程序退出，命名 mutex 排除同端重复持有。强制结束静音子进程后的恢复由 Bridge 执行有界恢复；端点消失/驱动失效时只能报告失败，不承诺操作离线设备。Windows 端接口配置不触发静音，仍由已授权手机开始流程触发。五个既有音频 API 无需增加另一套共享状态；精确 stop 释放静音。
+
+合成音频、原值两种情况、并发冲突、取消静音、强制子进程故障和父程序退出回归：活动 FIFO 下运行 `scripts/shared-audio-mute-check.py --helper <本轮helper> --endpoint <虚拟render-id> --out <独立JSON>` 及 Rust 原生 Stream 仪器测试；实际 Realtek 静音下传输/耳机听感留第二阶段。Android 发送端静音行为不在本次新增实现中。

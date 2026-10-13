@@ -39,3 +39,29 @@
 ## 本轮先前共享耳机部署 #277
 
 此API工作前，用户已授权“开始”且选择耳机连手机。#277隔离全发行构建成功，Huawei PLA-AL10/API31 serial 3EV0225618004634 覆盖同签名 c2417111 APK，原安装时间、Room唯一电脑/Keystore及偏好保持；普通电脑部署 f3df672f EXE、上表helper/DLL，原DPAPI及信任字节保持。API当时无音频配置路由，用户要求补建，整票interrupted收尾，无音频共享发起/听感结论。私有回执、备份、APK/完整包及当时实际手机页面见 `D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565`。首次隔离profile路径断言失败后查明MSIX实际路径，再精确清理成功，回执已纠正；未把过早清理备注作为成功证据。
+
+## 第二阶段#287与电脑外放修正
+
+发行c3ed026c与配套helper/DLL已覆盖普通电脑，原身份/通道偏好保留；首次旧进程退出后CopyFile WinError32，经核对文件/状态未改变及精确旧进程已退出后一次恢复复制成功。原绑定同Wi-Fi恢复，手机选AirPods Max/耳机连手机并开始，API streaming id d69de684ac1bfc77517075255bb99298。两次五秒低幅660Hz提示音；用户报告“听到了，但是电脑也同时外放”，只证明此单向提示音到达。精确新API停止成功，采集/提示音helper均结束，#287按failed释放；追加要求电脑自动静音/结束恢复。原信任JSON的last_seen正常更新，须按固定身份/公钥/权限核对，不以文件全字节相等作真实连接验收。必要私有证据在 .builds/desktop-audio-api-20261013-01a13565。
+
+修正范围与解耦约定见workbook及Shared_Headphones计划新增小节，静音租约只由Windows平台Bridge管理；既有Audio Hub、UI/API共享边界不增加可变系统状态。未把原#285或#287声音到达自动算作静音通过。
+
+## 自动静音修正：第一阶段 #295
+
+被测运行输入摘要 `55d808fe7860f38b352019c8fa0bb5f5e903df378d01bb8018205080d0dfb236`，289文件含新header/检查脚本，规范同上，明细mute-source.json。#295实际取得active/ready/exit0后执行，结束前逐文件重新核对一致；所有操作启动器均检查精确owner/worktree的active票，不满足即退出。此前#289新管道fixture实际失败于Windows CRLF，清理释放后修复STATE/READY行末规范；#291等待状态下误调度Rust/native，马上清理、撤票，结果移入unqualified-291文件，**不作为验收证据**。#294未执行、撤回后精简空闲状态及加入无STATE超时回归，再申请#295。
+
+| 范围 | #295实际结果 |
+| --- | --- |
+| Rust自动 | lib5/bin89通过，8 ignored；STATE0/1、CRLF、EOF精确子进程回收、非法启动、无STATE超时通过 |
+| Windows虚拟WASAPI | 显式CABLE render；原mute false/true各自恢复，标量音量0.424138不变；静音时采得合成PCM peak241；并发租约拒绝、用户取消静音保留、父进程异常退出恢复通过 |
+| 原生Bridge | 实际play/capture，播放不静音、采集静音；强制采集子进程故障及强制guardian结束后Drop fallback恢复通过 |
+| 前端/发行 | npm15、TS/Vite通过；release构建成功，5项已有警告；真实隔离EXE五API、合作退出、清单/监听/profile清理、生产身份/信任保持通过 |
+| API36 B | 第三次同源运行Room/Keystore/TLS实际认证、双向消息回执、五音频API通过，host/instrument各exit0；原AVD数据库/偏好逐字节恢复 |
+
+API36初次runner读到上轮隔离host历史phone-api，误以为新连接已就绪，断言失败并force-stop仪器；第二次新host遇到遗留测试DB，25秒连接等待失败，finally清理测试DB。归档已结束的自有host状态后第三次成功，未修改产品/测试源码、未清空普通手机数据。前两次日志分别保留bridge-stale-295、bridge-timeout-295；测试专用Keystore alias在首轮强制结束时可能残留，未声称完整Keystore恢复。原AVD生产身份/信任不受此alias影响。清理检查脚本首次只因摘要字段名不一致失败，在所有清理断言完成后更正输出字段再通过。
+
+发行：EXE `e83d9ab7049b9de56004cb699e9e7b278b63d6a3f14a6c99c9a62a7423330abb`；helper `5006821b2b74e61bee8125c83cb5e56ce952c049efbf0e8f1b859ea3338aef64`；DLL仍为上表3efe94ea。同源Android APK未改变。必要产物delivery、mute-*-result.json/log、mute-virtual.json、mute-bridge-result.json、release-smoke.json、mute-stage1-cleanup.json及commands/mute-*.py保留稳定证据根；自有AVD及5582/5583、host TLS端口、API清单、隔离profile已实际清理，虚拟端恢复原mute/volume。
+
+限定解耦复查：**通过，本轮mute/UI文案diff及直接调用链**。Bridge独占capture进程、读取worker与MuteLease，按采集停止→worker join→lease释放顺序销毁；lease只调用native adapter，3秒有界握手/回收，启动失败也由Drop释放。原生endpoint mutex在还原后释放，stdin EOF适配父进程退出；HTTP/UI仍只复用Hub，没有新增静音状态副本或反向依赖。协议HTTP形状保持兼容，仅补充capture静音和停止恢复语义。范围证据为最终diff、现有Hub停止/断连清理调用方、管道及真实WASAPI故障回归，与音频验收分开判断。离线设备/驱动失败或同时强杀主进程和guardian不能保证即时恢复，保留系统限制。
+
+UI实际采用原有苹果风格层级/控件与可访问状态，仅保留标题、标签、操作及短状态，移除说明段落；ios-hig/widgetkit/activitykit适用原则与avoid-ai-design精简指导落实在audio-share.ts，未改变布局/动效。本轮没有Windows真实界面预览，不把build当作视觉通过。真实Realtek静音及AirPods听感留到用户已授权的第二阶段单项复测。

@@ -98,7 +98,7 @@
       "body": {
         "id": "32 lowercase hex characters from current audio snapshot"
       },
-      "result": "Audio snapshot after stopping only the matching session. A stale valid id is an idempotent no-op and cannot stop a newer session."
+      "result": "Audio snapshot after stopping only the matching session. A stale valid id is an idempotent no-op and cannot stop a newer session. Windows capture stop also releases the source mute lease and restores its original mute state."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",
@@ -114,5 +114,5 @@
     "431": "headers too large",
     "504": "operation timeout"
   },
-  "permissions": "No binding creation/revocation, permission changes, raw clipboard, private-key, arbitrary execution, capture-start or raw-media retrieval APIs. Audio API observes/configures/stops the existing authorized Audio Hub; sharing is started through the existing phone flow with applicable system consent. Chat uses existing unique authenticated peer validation. Do not expose descriptor/decrypted token in logs. Same-user code can invoke the authorized local commands."
+  "permissions": "No binding creation/revocation, permission changes, raw clipboard, private-key, arbitrary execution, capture-start or raw-media retrieval APIs. Audio API observes/configures/stops the existing authorized Audio Hub; sharing is started through the existing phone flow with applicable system consent. Chat uses existing unique authenticated peer validation. Do not expose descriptor/decrypted token in logs. Same-user code can invoke the authorized local commands. Authorized Windows capture flow temporarily mutes only its selected render endpoint; original mute state restored on stop/failure/parent exit. Configuration alone does not mute. No system default or volume change."
 }

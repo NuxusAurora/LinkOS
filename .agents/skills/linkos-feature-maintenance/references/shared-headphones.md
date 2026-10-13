@@ -31,3 +31,9 @@ Windowshelper启动读取READY有3秒上限，失败先kill/wait再join；线程
 ## 本机自动化入口（2026-10-13）
 
 电脑音频状态、在线 render 设备、playback/capture 选择、共享音量和按会话 id 停止均经 `desktop_control.rs` 同时服务 Tauri 与本机 HTTP API。五个路径及有界枚举维护见 `desktop-local-api.md` 和唯一契约 `protocol/desktop-api-v1.json`，客户端 `scripts/desktop-api.py`。手机端耳机已连接时，先枚举 Windows 当前播放端，用其精确 id 配置 capture；配置不会采集或改变系统默认。声音发起及系统确认沿用手机入口，实体听感仍待 RD-047；不以配置成功声称听感通过。
+
+## Windows capture 静音租约（2026-10-13追加）
+
+原“发送端可能本地出声”现在仅适用于Android；用户明确要求电脑发送只在耳机出声、结束恢复。`audio_bridge.rs` 独占 MuteLease 子进程，先获取 STATE 原mute值再发送 MUTE 并等待 READY，失败清理，capture Stream 销毁后以 stdin EOF 释放。`shared_mute.h` 持有 endpoint mutex 与 IAudioEndpointVolume，不依赖Hub/UI/网络；仅修改当前明确render端的mute位。原值true保持true，外部取消静音使租约结束、Hub健康检查停止，不重新静音。父程序强制退出也关闭管道；强制子进程终止时 Bridge 用已知原值有界恢复，不覆盖另一租约。默认设备、音量、蓝牙及Android采集不改。
+
+更新时检查 STATE→MUTE→READY 两阶段、防超时脱离线程、启动回滚、capture故障、断连/撤销/id停止/退出路径；不能先杀静音租约再声称析构已恢复。离线端点恢复可能失败，记录限制。原生测试 `scripts/shared-audio-mute-check.py`，Rust原生Stream故障测试；实际声卡的静音采集与用户听感分开确认。界面保持既有分组/语义标签/禁用状态，仅短状态“耳机播放中 · 电脑已静音”，去除介绍性段落，采集字段明确所有声音。准确证据集中Desktop_Audio_API_2026-10-13，第二阶段统一RD-047。

@@ -22,7 +22,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13用户授权双向可选/媒体，AirPods Max；第一阶段通过，真实耳机及部署待集中验收 |
+| 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13用户授权双向可选/媒体，AirPods Max；音频API已部署并听到；新增电脑发送静音/恢复待复验，准确证据见对应指导 |
 | 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
 | 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、独立电脑窗口、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | Huawei后台SocketException排查及手动应用启动管理恢复、32项私有诊断/#227–228证据见Screen_Background_Diagnostics_2026-10-11；770b9f0恢复/生命周期基线保持，完整实体矩阵继续RD-043；无输入/音频/录像 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |

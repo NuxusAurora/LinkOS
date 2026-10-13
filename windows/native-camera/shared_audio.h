@@ -16,8 +16,13 @@ inline std::string json(const std::wstring& s){std::string out;for(auto c:utf8(s
 inline WAVEFORMATEX format(){WAVEFORMATEX f{};f.wFormatTag=WAVE_FORMAT_PCM;f.nChannels=2;f.nSamplesPerSec=48000;f.wBitsPerSample=16;f.nBlockAlign=4;f.nAvgBytesPerSec=192000;return f;}
 inline int error(HRESULT hr){std::cerr<<"Audio HRESULT "<<std::hex<<hr<<std::endl;return 1;}
 inline bool write(const BYTE* bytes,UINT32 n){std::array<BYTE,4> size{static_cast<BYTE>(n>>24),static_cast<BYTE>(n>>16),static_cast<BYTE>(n>>8),static_cast<BYTE>(n)};return fwrite(size.data(),1,4,stdout)==4 && fwrite(bytes,1,n,stdout)==n && fflush(stdout)==0;}
+}
+#include "shared_mute.h"
+namespace shared_audio {
 inline int run(int argc,wchar_t** argv) {
     Apartment apartment;ComPtr<IMMDeviceEnumerator> devices;auto hr=CoCreateInstance(__uuidof(MMDeviceEnumerator),nullptr,CLSCTX_ALL,IID_PPV_ARGS(&devices));if(FAILED(hr))return error(hr);
+    const std::wstring mode=argv[1];
+    if(mode==L"--share-mute-lease" || mode==L"--share-mute-state" || mode==L"--share-mute-restore")return mute(argc,argv,devices.Get());
     if(std::wstring(argv[1])==L"--share-devices") {
         ComPtr<IMMDeviceCollection> list;hr=devices->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,&list);if(FAILED(hr))return error(hr);
         UINT count=0;list->GetCount(&count);std::cout<<"[";bool first=true;
