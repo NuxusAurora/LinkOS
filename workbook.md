@@ -1,5 +1,19 @@
 # Workbook
 
+## task: desktop-audio-api-20261013-01a13565
+- 负责人：当前共享耳机部署聊天
+- 开始：2026-10-13T06:34:00-07:00
+- 状态：API实现及第一阶段已提交，准备合入/部署和单项真机声音
+- 正在做：扩展Windows本机API的共享耳机状态、设备枚举、配置、音量及精确会话停止；补齐缺少必要API时实施并记录的项目规则。
+- 为什么：用户明确要求用API自动化，缺少对应API时创建并写入md；完成后接续已授权RD-047联测。
+- 涉及范围：protocol/desktop-api-v1.json、local_api/desktop_control/main、相关Rust与Python客户端测试、scripts/desktop-api.py、AGENTS、维护指导、计划与交接/真机清单。
+- 基线：main fa14d1368950339a20149e761dfd386974f85308；独立codex/desktop-audio-api。
+- 共享资源：FIFO、工具下载缓存；构建及APK/EXE输出隔离。普通旧API EXE暂留用，手机已c2417111；用户确认耳机连手机且两端已连同一Wi-Fi。
+- 独立缓存区：D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/task-cache
+- 解耦约定：HTTP只管有界认证/严格参数与分派；desktop_control单向调用现有Hub/原生枚举，Tauri复用同一适配。Hub独占方向/会话/配置/资源。阻塞枚举与停止不持Sessions锁，失败、超时及退出须回收所属子进程；旧id不能停止新共享。无新采集启动、自动系统确认、绑定/权限授予或默认设备改变。
+- 验证：#280有效RED，#281客户端3/前端15/build，最终#285 Rust5+88、API36真实TLS及五音频操作、发行c3ed026c EXE合作退出和清理通过；实现a3950d1。精确证据及调度/退出审查修正见docs/verification/Desktop_Audio_API_2026-10-13.md。真实AirPods继续第二阶段。
+- 协作提示：保留其他worktree，源码修改前释放#277已完成；完成本地提交和排队快进main，不推送。前轮部署证据集中D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565。
+
 2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
