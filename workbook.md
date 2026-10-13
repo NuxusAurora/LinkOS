@@ -3,24 +3,15 @@
 ## task: shared-headphones-01a13497
 - 负责人：当前共享耳机聊天，主代理
 - 开始：2026-10-13T00:00:00-07:00
-- 状态：主体已实施，准备第一阶段；用户选择双向可选、仅媒体声音混播，耳机AirPods Max（没有原生双源混播）。
+- 状态：第一阶段#273通过，正在同步最新main文档；用户选择双向可选、仅媒体声音混播，耳机AirPods Max（没有原生双源混播）。
 - 为什么：耳机固定连接一端，另一端经可信 Wi-Fi 转发，避免蓝牙连接抢夺。
 - 涉及范围：独立 codex/shared-headphones，main 基线3eeb3999810adb14ff20adc916a49cfa8dae1cd6；新增 audio-v1 契约、两端控制器/平台音频适配、共享耳机入口、回归及维护/运行/交接文档；不改通话、蓝牙配对及默认音频设备。
 - 共享资源：Git refs、测试FIFO；.tools及windows/node_modules以junction复用主线依赖，Gradle/cargo下载缓存共享，测试全部使用全局独占票；输出在本worktree。实际测试取得资格后使用官方API36模拟器及隔离Windows实例，不操作生产手机/耳机。
 - 独立缓存区：C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS/.builds/shared-headphones-20261013/task-cache；必要日志留同级，Rust/原生输出隔离在D:/tool/LinkOS/.builds/shared-headphones-20261013（C盘只剩约3.6GB，不使用其他任务target）。
-- 当前改动/影响：新增协议/两端控制器/平台适配/UI/适用回归及维护指导；尚未运行验证，不声称功能通过。方案只复制系统允许的媒体声音，保留发送端播放；平台/实体AirPods听感边界见计划。
+- 当前改动/影响：新增协议/两端控制器/平台适配/UI/适用回归及维护指导；核心88、Rust5+84、双APK/lint0与API36十二项通过；真实耳机听感及部署待集中验收。方案只复制系统允许的媒体声音，保留发送端播放；平台/实体AirPods听感边界见计划。
 - 协作提示：保留现有换网等任务记录与所有其他worktree；主线不直接开发、不推送。职责/清理/兼容与验收写入docs/plans/Shared_Headphones.md。
 
-## task: rediscovery-wifi-01a12f6e
-- 负责人：当前Wi-Fi与热点切换复测聊天
-- 开始：2026-10-12T05:35:00-07:00
-- 状态：后台发现出口修复第一阶段#261通过，独立codex/seamless-network-recovery，基线main dc895eb；即将提交/登记真机清单，再验证Huawei后台切网。
-- 为什么：用户要求Wi-Fi/热点切换自动恢复连接，并保持单一设备，实现无感连接体验。
-- 涉及范围：Android可信发现/安全通道错误分类/自动重连与直接生命周期调用链，先定位后台失败边界，再以回归驱动最小修复；电脑使用既有API观察，不使用Computer Use。保持生产原身份、公钥、权限、显式暂停与撤销语义，不改OEM/VPN/防火墙；约定见docs/plans/Seamless_Network_Recovery.md。
-- 共享资源：Huawei USB serial 3EV0225618004634、生产电脑53317/53318、真实WLAN/热点、蓝牙及桌面UI；每次实际操作持FIFO资格，保留身份/信任/权限。
-- 独立缓存区：本worktree .builds/seamless-network-recovery-20261012/task-cache；命令/必要诊断/构建证据留同根。API基线证据仍留desktop-local-api worktree，私有数据不提交。
-- 当前改动/影响：#249自动回归及#250 API36真实TLS/Keystore消息/单记录与发行EXE接口、重启身份/令牌和清理通过，源码摘要182ec669；测试profile/AVD/host/cache已清理。#247同网只读起点没有已认证连接、尚未切热点。生产为61bf93e APK/fe66c42f EXE及当前e1绑定；#253前台切网27–36秒、消息ack/两端1条，用户开启后台后热点110秒未认证，整票failed。原电脑通道已恢复，用户后台设置保留，自有观察器已结束；下一轮查清STA/热点并存和后台失败，不用Computer Use。证据集中docs/verification/Desktop_Local_API_2026-10-12.md。
-- 协作提示：测试可能暂时切换网络及连接通道；不重新绑定、不清数据、不修改防火墙，其他worktree保留。
+2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
 
 2026-10-12新版部署及手机旧重复电脑清理完成：#239完整发行构建/签名通过，#240普通两端覆盖及原数据保持，因物理Esc中断；#241/#243因USB不可用或掉线释放。#244通过实际产品界面仅移除离线旧c53070f1，保留与当前电脑公钥一致的e1b92a6f；冷重开后数据库与界面均一台电脑，自动恢复蓝牙认证，当前有效记录编号/公钥/名称/地址及电脑原手机信任/权限保持。用户表示没有重新绑定，新增记录创建过程未观察；不按名称/IP合并不同公钥。无业务代码修改，证据集中[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。自有测试资源与task-cache已清理，命令/产物/必要私有备份保留D:/tool/LinkOS/.builds/trusted-discovery-deploy-20261012-01a12f6e；普通应用留运行，其他worktree保留。本任务活动登记结束，#245仅文档静态核对及本地提交，不推送；RD-045完整Wi-Fi/热点、双向业务及RD-043矩阵继续待用户集中真机测试。
 

@@ -1,5 +1,9 @@
 # Handoff
 
+## 后台换网真机两轮通过（2026-10-13）
+
+#265已同签名覆盖Huawei API31的0f0e2289 APK并保持原绑定；用户开启后台胶囊导致夹具全偏好比较失败、WPS占53317导致电脑Wi-Fi启动失败均如实保留。用户授权结束精确WPS云进程后，#266手机Home/ChatService、STA/AP/VPN并存及电脑蓝牙关闭条件下两轮真实Wi-Fi/热点往返、新认证/TCP/专用消息与每段60秒稳定通过；手机发送方向也收到一次。恢复仍约19–35秒。原Keystore可用、DPAPI字节/两端唯一信任及权限保持，电脑原网络/通道恢复，普通新版留用，测试资源释放。详细版本、命令、失败与清理见[本轮证据](docs/verification/Background_Network_Retest_2026-10-13.md)。业务源码未改，第一阶段/限定解耦沿用#261，长时/锁屏/OEM/文件/投屏及视觉继续[RD-045/046及继承项](docs/verification/Real_Device_Pending.md)；不推送。
+
 ## 后台发现出口修复，第一阶段通过（2026-10-12）
 
 独立codex/seamless-network-recovery，基线dc895eb。#255/256实际发现查询绑定WIFI|VPN/tun0；已修复为非VPN物理Wi-Fi与并存热点各自IPv4查询。#258有效RED，#259 core84/双APK/lint0错误，#261官方API36 B平台5与原绑定UDP/Keystore/Room/TLS恢复/撤销1通过，限定解耦复查通过，清理完成。准确命令/摘要/失败夹具及限制见[证据](docs/verification/Seamless_Network_Recovery_2026-10-12.md)。手机新版未部署，真实后台复测仍待完成，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。电脑用本机API，不使用Computer Use，不推送。

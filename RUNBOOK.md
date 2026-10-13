@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 当前后台换网部署与复测（2026-10-13）
+
+Huawei API31已ADB同签名覆盖0f0e2289 APK，普通电脑仍fe66c42f API EXE。#266真实后台两轮Wi-Fi/个人热点往返及双向消息子范围通过，具体计时、版本/命令/证据与剩余边界集中[复测记录](docs/verification/Background_Network_Retest_2026-10-13.md)，状态只维护[真机清单](docs/verification/Real_Device_Pending.md)。电脑内嵌升级APK未重打包。复跑先FIFO，保持原绑定，手机开启后台胶囊与目标个人热点，电脑API临时关闭产品蓝牙后核对实际TCP/新认证/消息与60秒稳定，结束恢复原网络/通道。53317启动失败先只读核对端口所属，不能擅自结束无关程序；本轮用户明确授权结束占端口的WPS云服务。以下日期段落按各轮历史理解。
+
 ## 后台换网发现出口（2026-10-12）
 
 Android入口`pairing/TrustedDiscoveryRoutes.kt`/`TrustedDeviceClient.kt`，约束见[可信发现指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md)。先FIFO：core与双APK/lint后，在官方B明确`emulator-5582`、用户已解锁且AndroidWifi有IPv4时运行`TrustedDiscoveryNetworkTest`（5），再按`scripts/pairing-key-device-test.ps1`补齐隔离宿主动态TCP reverse执行`PairingKeyDeviceTest`。都不能替代Huawei并存STA/AP/VPN后台真机。命令、源码/产物SHA、失败/清理集中见[证据](docs/verification/Seamless_Network_Recovery_2026-10-12.md)。生产电脑操作用`scripts/desktop-api.py`；热点名称为用户确认的“末光的移动设备”，不使用Computer Use。
