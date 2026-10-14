@@ -1,5 +1,9 @@
 # Handoff
 
+## 连续音乐卡顿修复，第一阶段通过（2026-10-13）
+
+实现92e3fbb，原桌面音频工作区由聊天01a137cb恢复；#308真实虚拟WASAPI/Bridge/Hub在80ms延迟ACK下音频时长99.83%（旧43.93%）、静音/故障恢复、Rust5+89及隔离发行五API/退出清理通过，限定解耦复查通过。原生短分片组为40ms包，协议与四包窗口不变；EXE/Android源码未变，复用已验版本，配套新helper6bb5c493。准确版本、来源、遗留#307中断恢复、命令、证据与限制见[连续音乐记录](docs/verification/Shared_Audio_Continuity_2026-10-13.md)。原#304用户已确认耳机有声且电脑不外放，但音乐卡顿；本版音乐听感仍按[RD-047](docs/verification/Real_Device_Pending.md)复测。下一步排队合入、main合入后检测，再保留原绑定部署新helper。工作区/缓存待联测结束且无依赖后归档；不推送。
+
 ## 共享耳机本机 API 与电脑静音，第一阶段通过（2026-10-13）
 
 API实现a3950d1，静音修正3a3faea，独立codex/desktop-audio-api，基线fa14d136。五个音频接口与UI共用Hub；Windows采集Bridge持原生静音租约，停止/故障/父进程退出恢复原mute且不改音量/默认设备。#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、实际API36认证回执及五API、npm15/build和发行EXE合作退出通过；限定解耦复核通过。当前发行e83d9ab7 EXE/5006821b helper，手机同源c2417111；准备同步最新main及单项真机复测。#287用户已听到手机AirPods提示音，但电脑也外放，整票failed；新版本尚无听感结论。准确输入、产物、失败与清理集中[本轮证据](docs/verification/Desktop_Audio_API_2026-10-13.md)，声音/异常/视觉只维护[RD-047](docs/verification/Real_Device_Pending.md)。用户已授权耳机连手机、同Wi-Fi、只在耳机播放及停止恢复；接口不足需补建并写md。不推送；全部合入且无依赖后归档本设计工作区并回收独占缓存。

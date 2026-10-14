@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 共享耳机连续音乐修复（2026-10-13）
+
+Windows入口`windows/native-camera/shared_audio.h`：48k立体声PCM16短分片在采集适配层组为7680字节/40ms，四包确认窗口与协议不变。明确虚拟render端并取得FIFO后，原生构建使用`scripts/build-media-bridge.ps1 -OutputDirectory <独立输出>`；将同源helper放在Cargo测试EXE旁，设置`LINKOS_AUDIO_ENDPOINT`，执行`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml --bin linkos native_sender_continuity_with_delayed_ack -- --ignored --nocapture`，同时执行既有静音与原生Stream故障回归。比较连续音频时长，不能仅看峰值。准确命令/版本、#308结果与组合发行包在[连续音乐证据](docs/verification/Shared_Audio_Continuity_2026-10-13.md)，真实音乐听感只维护RD-047。EXE和手机输入未变时可保留已验EXE/APK，配套新helper后须做实际组合冒烟；本轮delivery目录为该记录的resume-01a137cb/delivery。
+
 ## 电脑 API 旧工作区归档及历史文件删除（2026-10-13）
 
 原 `desktop-local-api` checkout 已管理归档；曾保存的 182 个历史文件（343.28 MiB）已按用户要求全部删除，原 `.builds/desktop-local-api-20261012` 保存目录已不存在。原辅助命令、测试宿主、APK/EXE、调试符号及原始验收备份不可从该目录复用。当前入口仍是 main 的 `scripts/desktop-api.py` 与已提交维护/协议指导；后续按源码重新构建并取号验收。源码归档、摘要清单和删除回执见[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)，Git 归档不包含这些已删除的 ignored 原文件。日常程序继续使用主目录安装路径。
