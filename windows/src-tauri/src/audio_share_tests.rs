@@ -153,3 +153,60 @@ fn expiry_releases_and_no_automatic_restart() {
     let (_new, _) = h.attach("b".into(), "phone".into(), "手机".into(), true);
     assert!(!h.snapshot().active());
 }
+
+#[test]
+#[ignore = "Explicit virtual WASAPI endpoint; continuous synthetic PCM with 80ms ACK delay"]
+fn native_sender_continuity_with_delayed_ack() {
+    use std::collections::VecDeque;
+    use std::sync::atomic::AtomicBool;
+    let endpoint = std::env::var("LINKOS_AUDIO_ENDPOINT").expect("explicit virtual render endpoint");
+    let playback = audio_bridge::Bridge::start(&endpoint, false).unwrap();
+    let running = Arc::new(AtomicBool::new(true));
+    let flag = running.clone();
+    let producer = std::thread::spawn(move || {
+        let pcm: Vec<u8> = (0..1920).flat_map(|n| {
+            let sample = (600.0 * (n as f64 * 2.0 * std::f64::consts::PI * 660.0 / 48000.0).sin()) as i16;
+            let b = sample.to_le_bytes(); [b[0], b[1], b[0], b[1]]
+        }).collect();
+        while flag.load(Ordering::Acquire) {
+            playback.play(&pcm, 100).unwrap();
+            std::thread::sleep(Duration::from_millis(40));
+        }
+    });
+    let h = Arc::new(Hub::default());
+    h.configure(String::new(), endpoint).unwrap();
+    let (_guard, mut output) = h.attach("continuity".into(), "test-device".into(), "test".into(), true);
+    h.route("continuity", &start("phone")).unwrap();
+    output.try_recv().unwrap();
+    let began = Instant::now();
+    let mut pending = VecDeque::new();
+    let mut pcm_bytes = 0;
+    let mut peak = 0i16;
+    let mut lengths = BTreeMap::<usize, usize>::new();
+    while began.elapsed() < Duration::from_secs(7) {
+        while pending.front().is_some_and(|(deadline, _)| Instant::now() >= *deadline) {
+            let (_, sequence) = pending.pop_front().unwrap();
+            h.route("continuity", &serde_json::json!({"v":1,"type":"audio_ack","id":ID,"sequence":sequence}).to_string()).unwrap();
+        }
+        h.tick();
+        while let Ok(Message::Binary(b)) = output.try_recv() {
+            let p = decode(&b).unwrap();
+            pending.push_back((Instant::now() + Duration::from_millis(80), p.sequence));
+            if began.elapsed() >= Duration::from_secs(1) {
+                pcm_bytes += p.pcm.len();
+                *lengths.entry(p.pcm.len()).or_default() += 1;
+                for bytes in p.pcm.chunks_exact(2) { peak = peak.max(i16::from_le_bytes([bytes[0], bytes[1]]).saturating_abs()); }
+            }
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let elapsed = began.elapsed().as_secs_f64() - 1.0;
+    h.stop(ID).unwrap();
+    running.store(false, Ordering::Release);
+    producer.join().unwrap();
+    let seconds = pcm_bytes as f64 / 192000.0;
+    println!("CONTINUITY {}", serde_json::json!({"elapsedSeconds":elapsed,"pcmSeconds":seconds,"ratio":seconds/elapsed,"lengths":lengths,"peak":peak,"ackDelayMs":80}));
+    assert!(peak > 20, "actual loopback must contain synthetic signal");
+    assert!(seconds / elapsed >= 0.93, "lost continuous audio despite an ACK delay within the four 40ms packet budget");
+    assert!(seconds / elapsed <= 1.08, "capture must not duplicate audio");
+}

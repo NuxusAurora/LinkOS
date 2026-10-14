@@ -20,6 +20,8 @@
 
 Windowshelper启动读取READY有3秒上限，失败先kill/wait再join；线程仅写PCM队列不回调Hub锁，Hub持有io但worker不持有Hub/Arc，避免销毁死锁/引用环。原native麦克风单声道/虚拟输出行为不改变。
 
+连续音乐：Windows WASAPI短分片必须在`shared_audio.h`采集适配内组为7680字节/40ms再写IPC，保留跨分片余量（单个7680字节缓冲），包括静音数据。不能把常见1920字节/10ms原生片段直接作为网络包；四包窗口只剩40ms时，正常Wi-Fi确认延迟会丢弃大量PCM。线上decoder仍接受4–7680字节，协议字段、四包窗口、3秒期限及系统静音租约不变。更新时以真实虚拟WASAPI合成连续信号+80ms延迟ACK检验时长保留率，不只检验峰值；`audio_share_tests::native_sender_continuity_with_delayed_ack`需明确`LINKOS_AUDIO_ENDPOINT`和同目录helper。根因/前后证据见`docs/verification/Shared_Audio_Continuity_2026-10-13.md`，真实AirPods音乐听感单独复测。
+
 ## 验证
 
 按测试FIFO先取号：`scripts/dev.ps1 windows-check`、`android-check`、`android-test-build`；原生`build-media-bridge.ps1 -OutputDirectory <本任务输出>`，helper需与被测EXE同目录。两端协议共享vectors/packetVector；core AudioShareControllerTest、Rust audio_share_tests覆盖窗口、非法ACK、停止/过期/连接代际/跨会话/方向及资源释放。ART AudioShareDeviceTest读取私有files/audio-v1.json，实际48k立体声AudioTrack静音写入/释放、耳机过滤及断开入口生命周期。静音PCM不证明混播听感；模拟器没有实体AirPods不冒充耳机/蓝牙通过。

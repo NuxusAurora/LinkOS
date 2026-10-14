@@ -43,13 +43,26 @@ inline int run(int argc,wchar_t** argv) {
     if(capture) {
         ComPtr<IAudioCaptureClient> input;hr=client.value->GetService(IID_PPV_ARGS(&input));if(FAILED(hr))return error(hr);
         hr=client.value->Start();if(FAILED(hr))return error(hr);std::cout<<"READY\n"<<std::flush;
-        const std::array<BYTE,7680> silence{};
+        // WASAPI commonly returns 10ms fragments. The transport window is four
+        // packets: forwarding those fragments gave it only 40ms of audio and
+        // discarded most music while awaiting Wi-Fi ACKs. Assemble losslessly
+        // into 40ms PCM packets before crossing the bounded IPC/network queues.
+        std::array<BYTE,7680> pcm{};UINT32 used=0;
+        auto append=[&](const BYTE* bytes,UINT32 n) {
+            for(UINT32 offset=0;offset<n;) {
+                const UINT32 count=(std::min)(static_cast<UINT32>(pcm.size())-used,n-offset);
+                if(bytes)memcpy(pcm.data()+used,bytes+offset,count);else memset(pcm.data()+used,0,count);
+                used+=count;offset+=count;
+                if(used==pcm.size()){if(!write(pcm.data(),used))return false;used=0;}
+            }
+            return true;
+        };
         auto last=GetTickCount64();
         while(true) {
             UINT32 next=0;hr=input->GetNextPacketSize(&next);if(FAILED(hr))return error(hr);
-            if(!next){if(GetTickCount64()-last>=40){if(!write(silence.data(),7680))return 0;last=GetTickCount64();}Sleep(5);continue;}
+            if(!next){if(GetTickCount64()-last>=40){if(!append(nullptr,7680))return 0;last=GetTickCount64();}Sleep(5);continue;}
             BYTE* bytes=nullptr;UINT32 frames=0;DWORD packetFlags=0;hr=input->GetBuffer(&bytes,&frames,&packetFlags,nullptr,nullptr);if(FAILED(hr))return error(hr);
-            bool ok=true;for(UINT32 offset=0;offset<frames && ok;){const UINT32 count=std::min<UINT32>(1920,frames-offset);ok=write((packetFlags&AUDCLNT_BUFFERFLAGS_SILENT)?silence.data():bytes+offset*4,count*4);offset+=count;}
+            const bool ok=append((packetFlags&AUDCLNT_BUFFERFLAGS_SILENT)?nullptr:bytes,frames*4);
             input->ReleaseBuffer(frames);last=GetTickCount64();if(!ok)return 0;
         }
     }
