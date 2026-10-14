@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 共享耳机双向长时与后台真机测试（2026-10-13）
+
+当前分项以[RD-047](docs/verification/Real_Device_Pending.md)为准；#312实际命令、产物/设备摘要、三段时长、听感失败与受控锁屏补测集中[双向长时记录](docs/verification/Shared_Audio_Matrix_2026-10-13.md)。日常组合保持，最终共享已停止，普通应用留运行。复测先取新FIFO票、显式Huawei serial、保存原身份/配置和摘要；电脑控制使用`scripts/desktop-api.py`的音频API，测试旋律用既有helper明确render端；换方向先精确id停止，再配置和由手机开始。
+
+持续PCM供音须在独立播放线程，API/ADB状态读取不得阻塞供音。锁屏检查同时验证实际休眠与本地媒体播放，不能仅依据分段名称或计时；被唤醒或停媒时记录条件变化并另测。声音质量由真实听感确认，与同会话持续性分开判定，不从听感估计推导传输丢包率。观察器原始命令留本轮证据目录、绑定已结束#312，复跑须重新绑定新票，不能直接沿用旧资格。源码职责仍见[共享耳机维护](.agents/skills/linkos-feature-maintenance/references/shared-headphones.md)。
+
 ## 共享耳机连续音乐修复（2026-10-13）
 
 Windows入口`windows/native-camera/shared_audio.h`：48k立体声PCM16短分片在采集适配层组为7680字节/40ms，四包确认窗口与协议不变。明确虚拟render端并取得FIFO后，原生构建使用`scripts/build-media-bridge.ps1 -OutputDirectory <独立输出>`；将同源helper放在Cargo测试EXE旁，设置`LINKOS_AUDIO_ENDPOINT`，执行`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml --bin linkos native_sender_continuity_with_delayed_ack -- --ignored --nocapture`，同时执行既有静音与原生Stream故障回归。比较连续音频时长，不能仅看峰值。准确命令/版本、#308结果与组合发行包在[连续音乐证据](docs/verification/Shared_Audio_Continuity_2026-10-13.md)，真实音乐听感只维护RD-047。EXE和手机输入未变时可保留已验EXE/APK，配套新helper后须做实际组合冒烟；本轮delivery目录为该记录的resume-01a137cb/delivery。
