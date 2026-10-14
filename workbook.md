@@ -1,22 +1,8 @@
 # Workbook
 
-## task: desktop-audio-api-20261013-01a13565
-- 接手：2026-10-13T21:52:00-07:00，聊天01a137cb-f505-7452-86e0-02c2f7a29706按用户“开始”恢复原中断任务；旧聊天中断且相关应用/测试/模拟器进程均已结束，#307按interrupted关闭。保留全部未提交修复与原证据，不将旧green失败当通过。当前先复核连续音乐回归、静音租约及工具环境，再重新取号验证、提交/按队列合入、部署并接续真实音乐复测。
-- 接手独立缓存区：D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/resume-01a137cb/task-cache；必要命令/证据保留同级resume-01a137cb，原证据不覆盖。当前main410a767，解耦约定沿用下方连续音乐边界；不推送。
-- 负责人：当前共享耳机部署聊天
-- 开始：2026-10-13T06:34:00-07:00
-- 状态：连续音乐修复92e3fbb已提交，#308第一阶段通过并清理；登记真机清单及文档后排队合入、main合入后检测和真实音乐复测
-- 正在做：扩展Windows本机API的共享耳机状态、设备枚举、配置、音量及精确会话停止；补齐缺少必要API时实施并记录的项目规则。
-- 为什么：用户明确要求用API自动化，缺少对应API时创建并写入md；完成后接续已授权RD-047联测。
-- 涉及范围：protocol/desktop-api-v1.json、local_api/desktop_control/main、相关Rust与Python客户端测试、scripts/desktop-api.py、AGENTS、维护指导、计划与交接/真机清单；追加audio_bridge及原生共享音频静音租约。
-- 基线：main fa14d1368950339a20149e761dfd386974f85308；独立codex/desktop-audio-api。
-- 共享资源：FIFO、工具下载缓存；构建及APK/EXE输出隔离。普通旧API EXE暂留用，手机已c2417111；用户确认耳机连手机且两端已连同一Wi-Fi。
-- 独立缓存区：D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/task-cache
-- 解耦约定：HTTP只管有界认证/严格参数与分派；desktop_control单向调用现有Hub/原生枚举，Tauri复用同一适配。Hub独占方向/会话/配置/资源。阻塞枚举与停止不持Sessions锁，失败、超时及退出须回收所属子进程；旧id不能停止新共享。无新采集启动、自动系统确认、绑定/权限授予或默认设备改变。
-- 追加约定（真实反馈接手）：用户明确要求电脑发送时只在耳机播放、停止后恢复。静音限当前明确capture endpoint，由Windows Bridge拥有独立原生静音租约，不新增Hub/UI/HTTP可变状态。原生适配只改变mute位，先返回原值再执行静音，父进程管道关闭或退出自动恢复；启动失败、采集故障、停止与销毁均释放，尊重用户主动取消静音。播放方向不持静音租约；无蓝牙配对、默认设备、麦克风或音量更改。自动回归及实际WASAPI验证恢复/故障/父进程退出；听感单独验收。
-- 连续音乐接手约定：基线410a767；先测Windows原生PCM分片、Hub四包窗口与确认延迟，定位丢弃/缺帧。适配层拥有有界PCM组帧，Hub独占网络确认窗口；保留48k/立体声/PCM16、7680字节上限、四包与3秒超时，不把缓冲/确认状态放入UI或HTTP。新增连续合成声音及延迟ACK回归，不落盘用户音乐；必要修改范围限音频直接调用链，既有静音/停止/身份/系统音量保持。
-- 验证：API实现a3950d1，静音修正3a3faea；最终#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、API36真实TLS及五音频操作、前端15/build、发行EXE合作退出及清理通过。精确证据及失败/调度修正见docs/verification/Desktop_Audio_API_2026-10-13.md。#287耳机收到但电脑同时外放，新版真实AirPods继续第二阶段。
-- 协作提示：保留其他worktree，源码修改前释放#277已完成；完成本地提交和排队快进main，不推送。前轮部署证据集中D:/tool/LinkOS/.builds/shared-headphones-deploy-20261013-01a13565。
+## 已结束待管理归档：desktop-audio-api-20261013-01a13565
+
+2026-10-13由聊天01a137cb恢复旧中断任务：#307确认原聊天中断且无相关进程后释放；92e3fbb连续音频修复、#308第一阶段及限定解耦通过，#309候选bcdba53合入main且main实际原生连续性复验通过。#310已保留原绑定部署新helper，用户确认15秒旋律流畅且电脑无外放，准确停止/原静音与音量保持/手机服务及子进程清理通过。证据与剩余RD-047范围集中docs/verification/Shared_Audio_Continuity_2026-10-13.md。任务无活动测试、无待完成代码；普通23584在稳定日常路径留用。本任务约4.77GiB逻辑构建缓存及两处task-cache已核对删除，必要发行组合/原始日志/私有恢复备份保留D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565。当前C:/Users/jacky/.codex/worktrees/desktop-audio-api/LinkOS归属原聊天，attach_worktree返回“This worktree is owned by another task.”，未管理归档或手工删除；待原聊天管理归档或工具允许转接后清理。其他任务记录保持，不推送。
 
 2026-10-13 用户要求删除电脑API历史文件完成：#298撤回后依用户明确直接指令，原182项清单/字节/SHA256/无reparse及无占用核对通过，原D:/tool/LinkOS/.builds/desktop-local-api-20261012整个343.28 MiB目录已删除并核对不存在；D盘当轮可用空间观察增加343.63 MiB。主目录日常程序/源码、其他任务及Git归档保持；回执与当前恢复边界见docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md。#299仅文档收尾，无临时缓存，活动登记结束，本地提交，不推送。
 

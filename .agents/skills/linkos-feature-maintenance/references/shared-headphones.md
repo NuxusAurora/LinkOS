@@ -2,6 +2,8 @@
 
 2026-10-13用户授权两端可选、媒体混播，耳机型号AirPods Max。设计与平台依据见[计划](../../../../docs/plans/Shared_Headphones.md)。第一阶段通过，硬件混播与部署待集中真机验收；准确证据见[验证记录](../../../../docs/verification/Shared_Headphones_2026-10-13.md)。
 
+当前补充：连续组帧修复92e3fbb已合入并部署，#308原生连续性/静音故障/自动与发行API验证通过，#309在main实际复验通过；#310 Huawei API31/AirPods接手机的15秒原创旋律，用户确认流畅且电脑无外放，API准确停止与原静音/音量保持通过。普通EXE仍e83d9ab7、helper6bb5c493、手机c2417111；准确来源与限制见[连续音频证据](../../../../docs/verification/Shared_Audio_Continuity_2026-10-13.md)。其他媒体混播、另一方向、长时/后台/OEM和完整异常矩阵继续唯一RD-047待测，不扩展这次单项听感。
+
 ## 入口与职责
 
 - `protocol/audio-v1.json`包含严格控制及LPAU PCM帧、双端共享向量；无旧协议字段或自动启动握手，用户开始时才发送新契约，两端需升级。仅可信认证Wi-Fi；蓝牙会话明确失败。
