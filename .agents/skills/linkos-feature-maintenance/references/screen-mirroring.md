@@ -1,6 +1,6 @@
 # 手机屏幕投屏
 
-2026-10-16手机布局开发：ScreenActivity默认当前已认证电脑，多个可信目标通过“更换电脑”展开；MainActivity通过只读active快照提供跨页准确ID停止入口。PhoneHeader统一返回；系统MediaProjection确认、互斥、Activity owner、失败清理仍归原适配器/Controller。验证/限制集中导航指导及Phone_Device_Layout计划，尚未验收。
+2026-10-16手机布局：ScreenActivity默认当前已认证电脑，多个可信目标通过“更换电脑”展开；MainActivity通过只读active快照提供跨页准确ID停止入口。PhoneHeader统一返回；系统MediaProjection确认、互斥、Activity owner、失败清理仍归原适配器/Controller。验证/限制集中导航指导及Phone_Device_Layout计划，第一阶段通过，RD-049待真机验收。
 
 ## Huawei后台断开与私有诊断（2026-10-11）
 

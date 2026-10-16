@@ -63,3 +63,11 @@ visual.py实际捕获设备/设置/聊天/文件分段/剪贴板/通道/权限/�
 #339最终141输入摘要febee11d4bd39e25726ea4c7e2d967b6ac6275ccd969d042c5dae1b8fc30c513前后相同；core98同源复用#337（Gradle确认UP-TO-DATE），两APK/lint0错误/25警告通过，实际UI组合OK (24 tests)。proof为verification-339.json；reuse-337-in-339.json明确仅上述三份Android输入改变（新增仪器实际组合总数以runner24为准，不按注解文本计数）。UI/胶囊与业务边界静态复核通过，保留精确owner/服务取消，未增反向引用。
 
 最终交付APK ce1115319cc45dd907d89ca1ac20f9ea7be943b192462c89ec1470949b5c201e，仪器ea249385920b9e879cd54949049614e77422ac58db85c376aacfec7bb90304ac，artifacts/同名文件已更新为此最终版本，#337旧APK不再作为交付保留。最终device-final/settings-final亦来自该APK；其余相同PhoneLayout/ChatScreen/PhoneTheme视觉沿用#335，胶囊专项沿用主线#336。服务/reverse为空，AVD会话/Gradle结束且显式5580目标not found；仅短时emulator退出辅助进程按SDK延迟自行结束。没有新真机/系统媒体验收。
+
+## 本地合入、主线核对与归档
+
+#341取得active/ready后确认两checkout干净、目标main无运行占用，固定e89108dd199ff1ebf46375de18e5bd2621d09c72包含最新59ccd7748f58a2eac5f33ca86e85e71e87a5c18b；在D:/tool/LinkOS执行merge --ff-only，实际main准确指向候选并保持干净。布局提交462b3d8、主线整合0501982/aa63cb4及RD-049记录均包含，未推送。
+
+主线初次原始字节检查在android/gradlew.bat处退出1；编排未据该失败中断，#341释放note误写“141完全相同”，此处明确纠正。再次逐项核对确认140份输入原始字节相同，唯一bat对LF/CRLF作限定变换后重算得到#339原SHA，与.gitattributes的bat CRLF规则相符，脚本内容无差异；最终main-verification.json changed=[]/line_endings_only=[android/gradlew.bat]。主线校验是对实际main文件的静态核对，业务结果限定复用#339/#337，不声称额外运行main设备测试。
+
+管理工具已将C:/Users/jacky/.codex/worktrees/phone-device-layout/LinkOS保存为archived_worktree；附件、Git登记和磁盘目录移除均已核对。持久APK/报告/截图/验证JSON位于本任务D盘稳定根，命令副本在commands/（历史WORK路径需调整）。精确核对D盘task-cache无reparse后清理该目录及自己的bridge-host.exe副本，移除23389994字节（约22.31MiB）；C盘worktree构建目录由管理归档一并回收，本轮未另统计其大小。共享JDK/Gradle/Cargo和其他worktree未删除。清理回执cleanup.json，#343仅文档收尾。
