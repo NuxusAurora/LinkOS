@@ -42,6 +42,7 @@ mod trusted_discovery;
 mod device_name;
 mod protected_storage;
 mod desktop_control;
+mod desktop_operations;
 mod local_api;
 type Sessions = desktop_control::Sessions;
 struct LocalApi(std::sync::Mutex<Option<local_api::Server>>);
@@ -58,7 +59,7 @@ async fn screen_status(state:tauri::State<'_,Sessions>)->Result<screen::Snapshot
 #[tauri::command]
 async fn screen_frame(id:String,state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let row=state.lock().await.screen.snapshot(true);if row.id!=id{return Ok(screen::Snapshot{phase:"stopped".into(),detail:"本次投屏已结束".into(),..Default::default()})}Ok(row)}
 #[tauri::command]
-async fn screen_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let s=state.lock().await;if s.video.snapshot().id==id{s.video.stop(&id,"电脑已停止投屏");Ok(())}else{s.screen.stop(&id,"电脑已停止投屏")}}
+async fn screen_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_operations::stop_screen(&state,id).await}
 #[tauri::command]
 async fn screen_fullscreen(fullscreen:Option<bool>,window:tauri::WebviewWindow)->Result<(),String>{if !window.label().starts_with("screen-"){return Err("只支持投屏窗口".into())}window.set_fullscreen(fullscreen.unwrap_or(!window.is_fullscreen().map_err(|_|"无法读取窗口状态")?)).map_err(|_|"无法切换全屏".into())}
 
@@ -110,9 +111,7 @@ async fn chat_send(device:String,text:String,state:tauri::State<'_,Business>)->R
 async fn recent_files(app:tauri::AppHandle)->Result<local_files::Recent,String>{let roots=if let Some(root)=&app.state::<runtime_config::RuntimeConfig>().root {vec![root.join("fixtures")]}else{vec![app.path().desktop_dir(),app.path().document_dir(),app.path().download_dir()].into_iter().flatten().collect()};tauri::async_runtime::spawn_blocking(move||local_files::recent(roots)).await.map_err(|_|"近期文件检索失败".into())}
 #[tauri::command]
 async fn send_file_path(device:String,path:String,state:tauri::State<'_,Business>)->Result<(),String>{
-    let path=std::path::PathBuf::from(path);if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
-    let files=state.files.clone();if files.snapshot().tasks.iter().any(|t|t.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&t.phase.as_str())){return Err("该手机正在传输，请完成后再发送".into())}
-    files.request(&device,transfer::Input::Send(path))
+    desktop_operations::send_file(state.files.clone(),device,path.into()).await
 }
 
 #[tauri::command]
@@ -152,8 +151,7 @@ async fn choose_received_dir(state:tauri::State<'_,Business>)->Result<(),String>
 }
 #[tauri::command]
 async fn transfer_open_location(device:String,id:String,state:tauri::State<'_,Business>)->Result<(),String> {
-    let path=state.files.received_location(&device,&id)?;
-    tauri::async_runtime::spawn_blocking(move||local_files::reveal_received(&path)).await.map_err(|_|"打开文件位置失败")?
+    desktop_operations::reveal(state.files.clone(),device,id).await
 }
 #[tauri::command]
 async fn transfer_action(device:String,id:String,action:String,state:tauri::State<'_,Business>)->Result<(),String> {

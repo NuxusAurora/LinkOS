@@ -1107,3 +1107,8 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 
 
 2026-10-16 Wi-Fi历史外部构建路径更新：.builds/wifi-physical-address已清理，必要诊断EXE与原probe源码/锁/编译元信息位于.builds/old-worktree-release-20261016/wifi-physical-address-preserved/external-build，保留原相对路径；清单cache-cleanup-receipt.json。旧源码path导入仅作历史来源，复跑须按对应提交准备源码，不能直接使用已删除worktree路径。详见docs/verification/Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节。
+
+## 集中验收操作API（第一阶段#395通过，真机待继续）
+
+scripts/desktop-api.py新增files/peripherals/screen/clipboard相关path，准确method/body及边界以protocol/desktop-api-v1.json为准；API不能代替手机采集或特殊权限确认。文件发送test-instance限定自身fixtures；reveal只接受已完成收件device/id，不接受任意打开路径。
+

@@ -114,3 +114,11 @@
 - 范围：ignored构建输出、验收记录、HANDOFF/RUNBOOK/RD清单；不改业务源码、不推送。
 - 独立缓存区：D:/tool/LinkOS/.builds/main-dual-deploy-20261016
 - 协作提示：main基线1a344138b349835dc5a55ab70c0e8dfd638d08d5；保护其他记录、日常身份与共享工具。
+
+## task: acceptance-desktop-api-20261016
+- 状态：开发；基线main e4d1da7；原main-dual部署任务继续。
+- 目标：补集中真机验收所需本机API，文件/外设/投屏/剪贴板快照和既有命令；不扩展业务权限。
+- 范围：desktop_control、独立desktop_operations、local_api、相应Tauri复用、契约/客户端/指导与验收。
+- 解耦约定：HTTP只解析认证；独立operations克隆现有Hub后释放Sessions锁；慢I/O在blocking worker；只读快照去除媒体正文；原取消/销毁/授权及test-instance限制由原服务执行；不增加第二份状态。
+- 缓存：D:/tool/LinkOS/.builds/acceptance-desktop-api-20261016；构建复用已结束本任务main-dual独占target，不触碰其他任务。
+

@@ -83,3 +83,6 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。
 
 2026-10-01 拍照不写相册与完成提示淡出维护：phone-peripherals.md、files.md；已完成第一阶段，真实/OEM与原生观感见RD-041和Photo_Transfer_Fade_2026-10-01.md。
+
+2026-10-16集中真机验收缺失电脑操作API补建入口：references/desktop-local-api.md；desktop_operations.rs复用原文件/外设/投屏/剪贴板Hub，开发与验证状态见本轮交接。
+

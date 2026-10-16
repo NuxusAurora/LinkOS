@@ -125,6 +125,91 @@
         "text": "reply or empty"
       },
       "result": "request ID; observe status, no automatic retry"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/files",
+      "result": "Existing file Hub snapshot; paths and progress only."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files/send",
+      "body": {
+        "device": "64 lowercase hex trusted ID",
+        "path": "absolute local file; max4096 UTF8 bytes"
+      },
+      "result": "Queues existing transfer; test sources confined to instance fixtures."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files/action",
+      "body": {
+        "device": "trusted ID",
+        "id": "32 hex task ID",
+        "action": "accept/reject/cancel"
+      },
+      "result": "Existing transfer command."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files/reveal",
+      "body": {
+        "device": "trusted ID",
+        "id": "32 hex task ID"
+      },
+      "result": "Selects completed received file from Hub location; no path input or execution."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/peripherals",
+      "result": "Current requests and entries; preview pixel data removed."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/peripherals/request",
+      "body": {
+        "device": "trusted ID",
+        "op": "camera/microphone/photo/roots/list/fetch/stop",
+        "entry": "empty or32 hex capability/request ID",
+        "offset": "0..20000",
+        "audio": "optional existing bridge endpoint index"
+      },
+      "result": "Same Hub as UI; phone confirmation, read-only capabilities and Wi-Fi checks unchanged."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/peripherals/copy-photo",
+      "body": {
+        "id": "32 hex completed photo request ID"
+      },
+      "result": "Copies existing verified photo using current photo adapter."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/screen",
+      "result": "Video/legacy metadata; no frame data or capture start."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/screen/stop",
+      "body": {
+        "id": "32 hex current session ID"
+      },
+      "result": "Stops exact existing session, shared UI command."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/clipboard",
+      "result": "Current consent/readiness; no clipboard text."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/clipboard/configuration",
+      "body": {
+        "device": "trusted ID",
+        "enabled": true
+      },
+      "result": "Existing consent; no clipboard read/write or phone OTP enable."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",

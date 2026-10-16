@@ -48,6 +48,15 @@ impl Hub {
     }
     pub fn configuration_error(&self)->Option<String>{self.state.lock().unwrap().config_error.clone()}
     pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},tasks:s.tasks.values().cloned().collect(),detail:s.config_error.clone()} }
+    pub fn send_path(&self,device:&str,path:PathBuf)->Result<(),String> {
+        if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
+        if let Some(root)=&self.confined {
+            crate::runtime_config::reject_links(&path)?;
+            let fixtures=root.parent().ok_or("测试实例目录无效")?.join("fixtures").canonicalize().map_err(|_|"测试文件目录不存在")?;
+            if !path.canonicalize().map_err(|_|"测试文件不存在")?.starts_with(fixtures){return Err("测试发送只能使用当前实例fixtures目录".into())}
+        }
+        self.request(device,Input::Send(path))
+    }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;
         let task=s.tasks.values().find(|t|t.device_id==device && t.id==id && t.direction=="receive" && t.phase=="completed" && !t.location.is_empty()).ok_or("该文件尚未接收完成或记录已失效")?;

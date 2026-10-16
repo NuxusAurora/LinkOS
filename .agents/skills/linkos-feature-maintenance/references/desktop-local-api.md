@@ -19,3 +19,8 @@
 UI 与 HTTP 的五个音频操作均经过 `desktop_control` 调用原 `SessionService.audio` Hub，没有第二份配置/音量/会话状态。复制 Hub 后释放 Sessions 锁，阻塞工作由 spawn_blocking 执行；状态和设备选择仍由 Hub 持有，配置在运行进程内有效，活跃会话禁止换设备，旧 id 停止是 no-op。音频设备枚举由 `audio_bridge` 管理，3秒/64KiB/128设备限制，超时/超限/失败先 kill/wait 再 join；不切系统默认、不打开麦克风。HTTP 层仅认证、严格校验和派发。
 
 更新时检查 local_api 路由及拒绝测试、desktop_control/Tauri 共享调用、audio_bridge 枚举边界、客户端 CLI 和真实 socket 状态/实例/停止回归；FIFO 第一阶段另验证实际 API36 联通与发行 EXE 组合，真机声音/硬件仍按 RD-047。初始设备标识可为空以清除选择；选择已下线设备不立即启动资源，现有音频开始流程才核对其在线状态。证据待本轮验证完成记录。
+
+## 集中验收电脑操作API（2026-10-16，第一阶段#395通过，真机待继续）
+
+desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调用现有Hub；HTTP仍经local_api原loopback/DPAPI/严格body与超时，不增加第二状态。GET files/peripherals/screen/clipboard仅快照，外设preview清空、screen不取帧；POST文件send/action/reveal、外设request/copy-photo、screen stop及PUT clipboard configuration复用既有授权，手机确认与只读目录不变。reveal只按device/id从已完成收件记录解析，禁止请求路径；send复用Hub.send_path，test-instance来源仅自身fixtures且拒绝reparse。Tauri路径发送/定位/停止投屏复用同入口。契约desktop-api-v1与客户端选择同步。验证需路由未知/重复/长度/操作拒绝、实际socket认证、断连/错误ID/实例边界、API36双向文件与照片链路以及releaseEXE快照；真机结果按唯一RD清单，不能以接口可用代替硬件通过。
+

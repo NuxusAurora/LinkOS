@@ -43,7 +43,8 @@ class ParallelInstanceDeviceTest {
         try {
             withTimeout(5000) {controller.state.first {it.loaded}}
             withContext(Dispatchers.Main) {controller.pair(qr)}
-            withTimeout(25000) {controller.state.first {it.connectedId==target.serverId}}
+            try {withTimeout(25000) {controller.state.first {it.connectedId==target.serverId}}}
+            catch(e:TimeoutCancellationException){throw AssertionError("Parallel pairing state: ${controller.state.value.message}; busy=${controller.state.value.busy}; connected=${controller.state.value.connectedId!=null}",e)}
             try {withTimeout(10000){PairingClient().open(target.copy(serverId="a".repeat(64))).close()};fail("wrong pin accepted")} catch (_:SessionAuthenticationException) {}
             withContext(Dispatchers.Main) {chat.send("phone-$lane")}
             withTimeout(15000) {chat.state.first {it.messages.any {m->m.text=="phone-$lane" && m.status=="delivered"}}}

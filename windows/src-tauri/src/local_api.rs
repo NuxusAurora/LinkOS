@@ -120,7 +120,7 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
             if !crate::audio_share::valid_id(&stop.id) {return Err(400)}
             Ok(Command::AudioStop(stop))
         },
-        _=>Err(404),
+        _=>crate::desktop_operations::route(&request.method,&request.path,body).map(Command::Operations),
     }
 }
 async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler,mut cancel:watch::Receiver<bool>)->Result<(),()> {

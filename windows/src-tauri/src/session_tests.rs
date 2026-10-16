@@ -1,5 +1,23 @@
 use super::*;
 
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+#[ignore="API36 ParallelInstanceDeviceTest plus authenticated desktop operations API; isolated state only"]
+async fn android_operations_api_host(){
+    let root=bridge_root("operations-api-device");std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(root.join("received")).unwrap();std::fs::create_dir_all(root.join("fixtures")).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Operations API Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    let sessions=Arc::new(tokio::sync::Mutex::new(service));let state=sessions.clone();
+    let handler:crate::local_api::Handler=Arc::new(move|command|{let state=state.clone();Box::pin(async move{crate::desktop_control::execute(&state,command).await})});
+    let api=crate::local_api::Server::start(root.join("state"),handler).await.unwrap();
+    let result=timeout(Duration::from_secs(180),async{while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}}).await;
+    api.stop().await;sessions.lock().await.stop().await;
+    assert!(result.is_ok(),"operations API bridge timed out");assert!(!root.join("state/local-api.json").exists());
+}
+
 #[path="session_audio_tests.rs"]
 mod audio_transport_tests;
 
