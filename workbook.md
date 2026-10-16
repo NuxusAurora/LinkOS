@@ -1,5 +1,7 @@
 # Workbook
 
+2026-10-15 notification-sync-20261015收尾：实现bbc59ca与RD-048已本地保存，#322补齐第一阶段、#324文档同步核对、#325候选b5f4a8f快进main并核对309输入一致。通知worktree已由管理工具归档，磁盘/Git登记移除；独占Cargo/test-profile逻辑5433422729字节（约5.06GiB）已清理，四个产物SHA保持。准确证据、失败与限制集中docs/verification/Notifications_2026-10-15.md；未部署日常两端，RD-048待用户集中真机测试。#326仅文档收尾，活动登记结束，保留其他记录，不推送。
+
 2026-10-15 audio-user-acceptance-20261015收尾：用户自行实测确认共享耳机通过，RD-047本次间断问题关闭；已有92e3fbb在main，无新业务代码。#314限定文档静态核对与本地提交，起点ed88a26；反馈与证据边界集中docs/verification/Shared_Audio_Matrix_2026-10-13.md末节。未执行设备操作或新测试，无临时产物/缓存，活动登记结束，其他记录保持，不推送。
 
 2026-10-13 shared-audio-matrix-20261013-01a138d4测试收尾：#312两方向各受控15分钟及手机耳机完整锁屏补测，电脑到手机耳机子范围通过，手机到电脑耳机三个场景间断待定位复测，整票failed已清理释放。没有业务源码/安装/产物变更，原绑定/配置保持；两次精确停止、手机音频服务/音频子进程回收、独占task-cache路径已不存在，普通23584留用，无本轮worktree。原始命令/反馈/元数据保留D:/tool/LinkOS/.builds/shared-audio-matrix-20261013-01a138d4；结果与后续范围见docs/verification/Shared_Audio_Matrix_2026-10-13.md及唯一RD-047。#313仅文档静态核对、本地提交；本任务活动登记结束，其他记录保持，不推送。
@@ -71,14 +73,3 @@
 
 
 2026-10-15 worktree-closeout-01a14366收尾：#321清理历史摘要一致的14份投屏失败候选、abort旧整合merge，两工作区干净且HEAD保持；#323保存并收尾两处遗留workbook，核对三个未合入分支的历史占用原因及现需同步复验条件。集中见docs/verification/Worktree_Closeout_2026-10-15.md，持久证据artifacts/worktree-closeout-20261015-01a14366。通知同步未操作；无临时缓存/自有后台进程，活动登记结束，不推送。
-
-## task: notification-sync-20261015
-- 负责人：当前通知同步聊天
-- 状态：第一阶段通过、准备本地提交与main合入；#322补齐设置UI，#320业务/原生/TLS及#316Rust证据复用
-- 目标：Android 通知白名单同步到可信 Windows；关闭、回复及原生动作
-- 范围：notification-v1、独立两端通知模块、会话组合、UI、本机API、文档与验证
-- 基线：main a1bedd03bb3a959ff2e7688f5addb8421c48a728
-- 工作区：C:/Users/jacky/.codex/worktrees/notification-sync/LinkOS
-- 独立缓存区：D:/tool/LinkOS/.builds/notification-sync-20261015
-- 共享资源：本轮AVD/原生宿主/EXE/Vite已结束；持久产物和证据在独立目录，待合入及归档后清理中间缓存
-- 协作提示：保留其他工作区及记录，不推送

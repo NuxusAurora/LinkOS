@@ -59,3 +59,14 @@ EXE为debug验收产物，UI依赖本worktree Vite1420；没有构建新的完�
 ## 同步最新main
 
 实现bbc59ca、清单c12e91a之后，按`merge --no-commit --no-ff main`保留并合并main的两次清理文档提交（至0b69612）。HANDOFF/RUNBOOK/workbook三个顶部或追加区冲突逐项保留双方事实；其余清理记录原样进入。#324核对最终差异仅5个md，android/windows/protocol/scripts与c12e91a无差异、相对source-320仅已在#322通过的UI仪器变化，无残留冲突/空白错误，通过后提交合并结果 `e92fe22ba2180c4f4ae8fa2d8d34f0b8db65ebd2`。不重复运行未变化的业务测试，回执`main-sync-324.json`；RD-048继续绑定实现bbc59ca及该同源候选。
+
+
+## main合入与归档收尾
+
+#325将main从 `0b696120008dc9e705754209303030693fb0a771` 精确快进到固定候选 `b5f4a8f503a7bfa3396c565e1d54f862b4d2cc65`。在main实际checkout核对309个android/windows/protocol/scripts生产与测试输入，LF归一全部一致、Git干净，回执 `main-merge-325.json`。只复用对应源码的第一阶段证据，未增加真机结论，不推送。
+
+Codex管理归档已完成，附件类型为archived_worktree，原identityKey `C:\Users\jacky\.codex\worktrees\notification-sync\LinkOS`；磁盘目录与Git worktree登记均已移除，main及其他工作区保留，main的node_modules链接目标仍在。后续需要源码时可从main新建工作区或用归档附件恢复，历史临时脚本中的旧绝对路径须调整。
+
+必要四个产物及日志/摘要/截图保存在本证据根，清理前后完整SHA256一致。核对绝对路径限定在本任务根、无占用后，删除独占cargo-target 5418658732字节及localdata测试profile 14763997字节，合计约5.06GiB逻辑大小；回执 `cache-cleanup.json`。临时TLS宿主identity亦已删除，测试QR/手机报告/自装AVD应用/本轮进程已清理；共享Gradle/Cargo下载工具、正常用户身份/设备与其他缓存不动。
+
+#326只维护本记录、HANDOFF、RUNBOOK与自己的workbook条目，静态核对、本地提交，不扩展功能/视觉验收。RD-048仍待用户集中真机测试；没有自动部署或发送真实联系人消息。
