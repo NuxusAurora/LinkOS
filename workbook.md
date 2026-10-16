@@ -1,5 +1,12 @@
 # Workbook
 
+## task: archive-shared-headphones-20261016
+- 负责人：共享耳机所属聊天01a13497，主代理。
+- 状态：仅执行用户授权的旧worktree释放，历史开发/部署/测试待办由本次收尾替代；#363仅文档登记。
+- 目的/范围：核对C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS干净、main包含提交及无进程/票/其他任务依赖，保存ignored APK/前端产物/截图/日志/摘要，再经管理工具归档；不触碰日常两端，不推送。
+- 持久位置：D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved；迁移摘要/归档回执同父目录shared-headphones-*；原D:/tool/LinkOS/.builds/shared-headphones-20261013必要产物/回执保持。无临时缓存目录。
+- 协作：共享.tools与windows/node_modules junction只解除链接、不跟随目标；实际清理另取FIFO，main仅维护本任务必要记录/路径引用，不覆盖其他聊天条目。
+
 2026-10-16 phone-device-layout-20261016收尾：#341候选e89108d已快进main，main140原始输入一致、gradlew.bat仅换行差异；#339两APK/lint0/UI24、core98和真实TLS设备1+宿主1沿用#337，限定解耦通过。RD-049待真机，未部署/推送；准确失败/来源/合入见docs/verification/Phone_Device_Layout_2026-10-16.md。管理worktree及D盘task-cache/独占宿主副本已移除，APK/证据/commands保持。#343仅文档收尾，活动登记结束，其他记录保持。
 
 2026-10-15 notification-sync-20261015收尾：实现bbc59ca与RD-048已本地保存，#322补齐第一阶段、#324文档同步核对、#325候选b5f4a8f快进main并核对309输入一致。通知worktree已由管理工具归档，磁盘/Git登记移除；独占Cargo/test-profile逻辑5433422729字节（约5.06GiB）已清理，四个产物SHA保持。准确证据、失败与限制集中docs/verification/Notifications_2026-10-15.md；未部署日常两端，RD-048待用户集中真机测试。#326仅文档收尾，活动登记结束，保留其他记录，不推送。
