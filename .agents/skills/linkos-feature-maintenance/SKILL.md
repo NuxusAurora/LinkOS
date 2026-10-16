@@ -41,6 +41,9 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
 | 远控 | 后续功能 | 规格规划，未验收、未授权实施 |
 | Android 四边灵动岛、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；应用内共享边线、生命周期与验证入口见该指导和 InApp_Island_Ring verification |
+
+| 远控、通知镜像、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |
+| Android 四边灵动岛、扁平可见胶囊、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；2026-10-07约24dp黑底/44dp触区见Island_Slim，RD-046待集中验收；应用内入口见InApp_Island_Ring |
 | LinkOS 单实例锁与重复启动 | [单实例指导](references/single-instance.md) | Windows入口持有内核锁；Android已有singleTask；实测见 Island_Perimeter verification |
 | Wi-Fi/蓝牙独立开关、同时监听、双地址迁移与自动选路 | [双通道指导](references/transports.md) | 源码已接入；静态/构建与待用户后续联测见 Dual_Transport verification，旧互斥流程已替换 |
 

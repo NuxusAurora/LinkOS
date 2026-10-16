@@ -2,7 +2,11 @@
 
 ## 手机设备优先布局第一阶段通过（2026-10-16）
 
-用户批准“设备优先”；布局462b3d8、RD-049登记657c9c1，已整合main b3c2770。最终#337 core98/两APK/lint0、API36 UI23及实际TLS Camera2/50长名分页/SAF取消/旋转/HOME桥设备1+宿主1通过，限定解耦通过；同UI浅深/窄大字/横竖实际IME沿用#335并查看最终截图。待独立FIFO快进main；日常手机未覆盖，RD-049待集中真机验收。准确产物/失败/限制集中[布局证据](docs/verification/Phone_Device_Layout_2026-10-16.md)。
+用户批准“设备优先”；布局462b3d8、整合0501982，已含main59ccd77。最终#339两APK/lint0与API36 UI24通过；同源core98和实际TLS Camera2/50长名分页/SAF取消/旋转/HOME设备1+宿主1沿用#337，限定解耦通过。相同页面浅深/窄大字/横竖实际IME沿用#335，胶囊专项#336，查看最终截图。待独立FIFO快进main；日常手机未覆盖，RD-049待集中真机验收。准确产物/失败/限制集中[布局证据](docs/verification/Phone_Device_Layout_2026-10-16.md)。
+
+## 胶囊扁平化同步复验（2026-10-16）
+
+实现b211801，已同步main b3c2770；#336 core98/两APK/lint0、API36几何边线14/12组字号Bitmap、实际四边/44dp外缘触区展开及草稿保留通过，截图已查看，限定解耦通过。第二阶段RD-046后台胶囊子范围待集中真机测试。第一支#334已合入；详情及归档限制见[整合记录](docs/verification/Island_Slim_Integration_2026-10-16.md)。
 
 ## 功能隔离已同步复验，待本轮合入（2026-10-16）
 
@@ -143,6 +147,14 @@ main `f10f37d`、2026-10-07 APK/EXE，物理USB HUAWEI PLA-AL10 / Android12 API3
 失败与剩余范围只维护在[唯一清单本轮覆盖](docs/verification/Real_Device_Pending.md)：RD-038较大目录列表失败，疑似目录响应预算与4KiB发送限制冲突；RD-036–038在后台胶囊关闭时进入外设页断连。RD-035当前坐标手动取消/重开及真实UDP密码成功，但自动断言失败仍保留。照片未获手机确认/快门后正常等待超时，没有真实照片/系统粘贴证据；摄像头未注册，会议/音频/蓝牙及更多设备矩阵未测。
 
 用户“没地方开启”已通过直接打开华为所有文件访问页处理：开关实际已开，appops/Environment API确认；没有用ADB授予特殊权限。临时后台/共享开关恢复原关闭，原可信记录保留，当前电脑endpoint更新为有效LAN地址。自有EXE/Java/端口/reverse/测试夹具/缓存清理后#170 failed释放；#171仅文档静态维护和本地提交，不推送。完整命令、产物摘要、截图、失败复现和清理见[实机记录](docs/verification/Real_Device_ADB_2026-10-08.md)。下一步先独立worktree修复目录预算和内部页生命周期，按第一阶段复验后重新登记/真机复测。
+
+## 手机灵动岛更扁（2026-10-07）
+
+实现 `3f84c5d8c8a59efebb9654b96a6c0a7f4ec53279`，独立 `codex/island-slim` / `C:/Users/jacky/.codex/worktrees/island-slim/LinkOS`，基线main `f10f37d`。后台胶囊可见黑底/蓝边由44dp收至约24dp，按字形/字号适当增加，原11sp与44dp触区保留。activitykit/widgetkit/ios-hig-design/avoid-ai-design原则已实际应用，View→Android Drawable边界复查通过；状态、窗口几何、协议及应用内胶囊未改。
+
+第一阶段FIFO #168 passed：core61、API36几何/文字/边线14、12组字号/方向Bitmap、实际四边拖动/触区展开/收起草稿通过，lint0 errors / 18 warnings；输入前后85份源码摘要一致。已停止自己AVD/应用/Gradle并释放资格，临时缓存清理；实际软键盘显示/OEM/真实连接状态组合待第二阶段 [RD-046](docs/verification/Real_Device_Pending.md)。安装包在该worktree `artifacts/island-slim-20261007/LinkOS.apk`，命令、SHA及实际范围见 [专项记录](docs/verification/Island_Slim_2026-10-07.md)。实现后清单/记录另做文档提交，生成产物不提交。
+
+下一步：用户集中真机验收RD-046。main干净且未前进，但普通电脑程序PID9276在main目录运行，因此保留本设计分支/工作区；未合入/未推送。待该占用结束后重新核对main与候选，按独立合入FIFO快进；若main变化先同步并做第一阶段复验。
 
 ## 新版本构建交付（2026-10-07）
 

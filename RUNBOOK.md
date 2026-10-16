@@ -6,6 +6,10 @@
 
 源码MainActivity及ui/PhoneLayout.kt（含共享PhoneTheme）、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，证据docs/verification/Phone_Device_Layout_2026-10-16.md。最终#337 core98/两APK/lint0、API36 UI23及真实TLS外设设备1/宿主1通过，浅深/窄大字/横竖实际IME沿用同UI#335；产物/截图/日志D:/tool/LinkOS/.builds/phone-device-layout-20261016。复跑取FIFO，在所属worktree构建core/test APK/lint，运行ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest及PeripheralBridgeDeviceTest；后者先进入共享文件夹分区，再开SAF。真实动作/多电脑/媒体跨页停止/OEM只维护RD-049，不以空态或编译作通过。
 
+## 胶囊扁平化当前复跑入口（2026-10-16）
+
+当前绘制为24dp左右可见面/44dp触区，保留字体缩放、边线Drawable和原几何。复跑需先取号、隔离两APK并给专用AVD授悬浮测试权限；几何/边线14项及实际四边/草稿步骤与产物见[整合记录](docs/verification/Island_Slim_Integration_2026-10-16.md)。非焦点悬浮窗用dumpsys Window Frames定位，不把uiautomator未列出当作未显示。
+
 ## 功能隔离整合复跑（2026-10-16）
 
 当前目录信封4096字节/next分页；Android保持main500ms实例owner及采集所有权，Windows reader/writer与blocking worker分别拥有资源。历史65536/60000大页及250ms app策略已替换。详见[整合记录](docs/verification/Feature_Isolation_Integration_2026-10-16.md)。
@@ -790,11 +794,11 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-de
 
 ### 手机灵动岛四边布局
 
-最新方向见 `docs/plans/Island_Perimeter.md`；维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，结果 `docs/verification/Island_Perimeter_2026-09-28.md`。默认左边中点，左右文字逐字竖排、上下横排；厚44dp、长度随文本在64–128dp内适配，字体11sp。按住拖遍四边，向上到边顶切换顶部。旋转/IME重新计算，隐藏恢复保留本Service位置，重启回默认位置。
+最新方向见 `docs/plans/Island_Perimeter.md`；维护入口 `.agents/skills/linkos-feature-maintenance/references/island-overlay.md`，结果 `docs/verification/Island_Perimeter_2026-09-28.md`。默认左边中点，左右文字逐字竖排、上下横排；窗口/触区厚44dp、长度随文本在64–128dp内适配，字体11sp。2026-10-07可见黑底/蓝边改为约24dp，按字号/字形增加余量，入口 `LongEdgeIslandView.setCompactBackground`，实际范围见 `docs/verification/Island_Slim_2026-10-07.md`。按住拖遍四边，向上到边顶切换顶部。旋转/IME重新计算，隐藏恢复保留本Service位置，重启回默认位置。
 
 轻点展开后按钮为「＋ / 发送 / 收起 / 隐藏」；此时再双击胶囊打开软件聊天。正文按内容测量（最多296×260dp），空历史区隐藏；收起保存草稿/关闭IME，隐藏保留后台连接/草稿，通过通知「显示胶囊」恢复。短线带渐淡拖尾：等待3600ms一圈，连接中950ms；成功保留当前轨迹继续一圈闭合，停留150ms再1800ms淡出。
 
-FIFO内从所属worktree依次android-check → android-test-build → 显式 `adb -s emulator-5580 install -r` 两APK → `am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求OK(13 tests)。APK路径同下节，生成图在应用外部files/island-border-review，检查后清理。实际预览四边/IME/草稿/四动作/双击/隐藏恢复与旋转，不能用几何或构建代替。真机OEM/射频连接状态等按Real_Device_Pending本轮项等待集中验收。
+FIFO内从所属worktree依次android-check → android-test-build → 显式 `adb -s emulator-5580 install -r` 两APK → `am instrument -w -r -e class dev.linkos.app.dynamicisland.IslandGeometryDeviceTest,dev.linkos.app.chat.IslandBorderDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，要求OK(14 tests)。APK路径同下节，生成图在应用外部files/island-border-review和island-slim-review，检查后清理。实际预览四边/IME/草稿/四动作/双击/隐藏恢复与旋转，不能用几何或构建代替。真机OEM/射频连接状态等按Real_Device_Pending本轮项等待集中验收。
 
 ### LinkOS 单实例
 

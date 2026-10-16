@@ -24,6 +24,8 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 当前定位/窗口以 [四边灵动岛指导](island-overlay.md) 为准：默认左边，左右逐字竖排、上下横排，紧凑尺寸/四动作/展开双击/隐藏恢复/连续成功拖尾见Island_Perimeter计划与证据。服务/业务/偏好约束继续保留。下列旧尺寸、虚线和固定长边手势为历史实现描述，已由专项指导替代，不作为当前版本行为或验收。
 
+2026-10-07扁平呈现：ChatService.showPanel调用LongEdgeIslandView.setCompactBackground装配原ConnectionIslandDrawable；可见短轴约24dp，窗口/触区仍44dp，字号变化按字形增加厚度。不要把视觉尺寸写入Service状态或geometry，不重新生成动画Drawable；维护/第一阶段#168/真机RD-046见专项指导及Island_Slim_2026-10-07记录。
+
 - `LinkApplication.kt` / LinkRuntime 拥有 Room、Keystore、连接、文件、聊天、作用域和只读偏好/收件/后台状态；PairingViewModel 借用 Runtime，onCleared 不销毁连接。`linkos-chat/background-enabled` 默认 true，`backgroundEnabled` 表示用户偏好，`background` 单独表示前台服务实际运行；主界面开关和通知“停止连接”保存用户关闭选择，服务被系统销毁不篡改偏好。Activity 离开仅在没有实际后台服务且不处于选择器/授权期间时断开。
 - `chat/ChatService.kt` 拥有 connectedDevice 前台服务、常驻通知和 WindowManager TYPE_APPLICATION_OVERLAY。MainActivity 前台 `restoreBackground` 在默认开启且权限齐备时启动；首次缺悬浮权限调用系统授权，拒绝后该 Activity 不反复弹出，聊天页保留“授权并开启灵动岛”。附近设备、悬浮与 Android 13+ 通知权限走原生流程，通知拒绝仍可运行服务；待授权和已尝试状态保存到 savedInstanceState。MainActivity singleTask/onNewIntent 复用入口，避免浮窗反复创建 Activity。
 - `chat/ConnectionIslandDrawable.kt` 仅负责背景与蓝色边框：Service 将 PairingState.busy/connectedId 映射为 CONNECTING/CONNECTED/IDLE。连接中使用闭合圆角 Path + DashPathEffect 的 phase 沿轮廓移动；认证成功后实线停留 900ms、400ms 淡出外圈，胶囊入口保留。失败/断开立即清除外圈；消息刷新不重启动效，拖动/收起/展开复用原 Drawable，不重播成功。系统动画关闭时显示静止虚线/短暂实线，900ms 后直接清除；removePanel/onDestroy 取消 ValueAnimator 和定时回调。尺寸/蓝色/时序在该 Drawable，不能把视效写进 core 或修改认证状态。文本状态和 stateDescription 同步，收起标题至少 44dp 可点。

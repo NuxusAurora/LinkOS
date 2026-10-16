@@ -4,7 +4,7 @@
 
 ## 状态
 
-最终整合#337第一阶段通过，已包含main b3c2770运行内容；真机RD-049待集中验收。无日常应用覆盖或推送。
+最终整合#339第一阶段通过，已包含main59ccd77运行内容，准确复用范围见下；真机RD-049待集中验收。无日常应用覆盖或推送。
 
 ## 范围与解耦
 
@@ -55,3 +55,11 @@ visual.py实际捕获设备/设置/聊天/文件分段/剪贴板/通道/权限/�
 限定解耦复核通过：读最终相对main差异及直接调用方；保留新主线owner集合/精确释放，UI不迁移业务状态、权限确认或采集资源，设置回调单向、共享状态只读，媒体停止准确id。Main不订阅Bitmap帧，页面切换/销毁解除UI订阅；新增外设section不改变Service取消归属。必要的Activity→Runtime组合依赖保留；无新协议或循环引用。功能测试与此结构结论分开。
 
 清理：桥接reverse为空、应用服务为空、临时QR已移除，camera授权与存储app-op恢复，夹具目录/照片由仪器finally清理；宿主与Gradle结束、AVD kill后launcher稍延迟退出，随即确认会话结束且显式emulator-5580 get-state返回not found。#337释放时仅短时emulator退出辅助进程尚可见，无继续测试；实际退出已再次核实。
+
+## 胶囊主线整合（59ccd77，#339通过）
+
+合入前main前进到59ccd77：仅ChatService紧凑文字、LongEdgeIslandView字形/触区与两项几何仪器新增，以及对应文档。merge --no-commit --no-ff，三份文档保留双方新增段；无源码冲突。MainActivity、PeripheralActivity、Screen/Audio/Notification活动、PhoneLayout/ChatScreen/core/外设及Rust所有直接调用源码与#337逐项相同，外设桥背景关闭且不走胶囊绘制，可复用#337实际TLS证据；真实胶囊形状/四边触区同59ccd77 #336已验输入，复用该专项视觉，仍重建最终两APK并重跑含新增几何的完整UI组合。静态/实际预览保持阶段边界，不能把历史记录扩大为新实体机通过。
+
+#339最终141输入摘要febee11d4bd39e25726ea4c7e2d967b6ac6275ccd969d042c5dae1b8fc30c513前后相同；core98同源复用#337（Gradle确认UP-TO-DATE），两APK/lint0错误/25警告通过，实际UI组合OK (24 tests)。proof为verification-339.json；reuse-337-in-339.json明确仅上述三份Android输入改变（新增仪器实际组合总数以runner24为准，不按注解文本计数）。UI/胶囊与业务边界静态复核通过，保留精确owner/服务取消，未增反向引用。
+
+最终交付APK ce1115319cc45dd907d89ca1ac20f9ea7be943b192462c89ec1470949b5c201e，仪器ea249385920b9e879cd54949049614e77422ac58db85c376aacfec7bb90304ac，artifacts/同名文件已更新为此最终版本，#337旧APK不再作为交付保留。最终device-final/settings-final亦来自该APK；其余相同PhoneLayout/ChatScreen/PhoneTheme视觉沿用#335，胶囊专项沿用主线#336。服务/reverse为空，AVD会话/Gradle结束且显式5580目标not found；仅短时emulator退出辅助进程按SDK延迟自行结束。没有新真机/系统媒体验收。
