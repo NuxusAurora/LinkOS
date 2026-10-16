@@ -4,7 +4,7 @@
 
 手机入口调整为设备/聊天/设置；添加电脑和设备卡片进入既有绑定/详情，设备页提供图片/文件及协同入口；剪贴板/验证码、通知、自动接收、本机名称、通道、后台和权限在设置维护。外设/共享文件夹按section分区，投屏默认当前可信连接；跨页保留活跃媒体停止。尚未安装日常手机。
 
-源码MainActivity及ui/PhoneLayout.kt（含共享PhoneTheme）、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，证据docs/verification/Phone_Device_Layout_2026-10-16.md。最终#337 core98/两APK/lint0、API36 UI23及真实TLS外设设备1/宿主1通过，浅深/窄大字/横竖实际IME沿用同UI#335；产物/截图/日志D:/tool/LinkOS/.builds/phone-device-layout-20261016。复跑取FIFO，在所属worktree构建core/test APK/lint，运行ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest及PeripheralBridgeDeviceTest；后者先进入共享文件夹分区，再开SAF。真实动作/多电脑/媒体跨页停止/OEM只维护RD-049，不以空态或编译作通过。
+源码MainActivity及ui/PhoneLayout.kt（含共享PhoneTheme）、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，证据docs/verification/Phone_Device_Layout_2026-10-16.md。最终#339两APK/lint0/API36UI24通过，同源core98与实际TLS外设设备1/宿主1沿用#337，浅深/窄大字/横竖实际IME沿用同UI#335；产物/截图/日志D:/tool/LinkOS/.builds/phone-device-layout-20261016。复跑取FIFO，在所属worktree构建core/test APK/lint，运行ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest及PeripheralBridgeDeviceTest；后者先进入共享文件夹分区，再开SAF。真实动作/多电脑/媒体跨页停止/OEM只维护RD-049，不以空态或编译作通过。
 
 ## 胶囊扁平化当前复跑入口（2026-10-16）
 
