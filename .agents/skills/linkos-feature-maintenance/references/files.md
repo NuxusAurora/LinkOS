@@ -1,5 +1,7 @@
 # 双向文件与动态界面更新指导
 
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
+
 ## 接收完成弹层的文件位置入口（2026-10-07）
 
 - `windows/src/transfer.ts` 只在 receive/completed/location 非空时显示“打开文件位置”，支持点击、Tab/Enter及Alt+O。完成后8秒收起，鼠标停留或键盘焦点在弹层内时保留展开；点击标题可重新展开。44px按钮、明确文字及焦点描边沿用现有层级，减少动效仍走原规则。
@@ -29,7 +31,7 @@
 - 用户追加授权可信设备默认自动接收。`trust.rs` version=1 接受空权限/仅 files_auto_receive（自动）或仅 files_require_confirmation（关闭）；resume 保留，撤销删除。Android auto-receive 默认 true，可关闭后逐次确认。发送仍须本地点选或拖入；身份、长度/哈希、发布和不覆盖检查不变，详见 chat-bluetooth.md。
 - 收件设置 `transfer-settings.json` version=1，绝对目录、严格解析，原子写入；默认用户 Documents/LinkOS/Received。修改目录仅影响后续接收，已有任务保留创建时目录。
 - `.linkos-{id}.partial` 使用 create_new；64 KiB 同步写确保 abort 后关闭句柄；哈希与长度一致才 fsync、关闭、MoveFileExW（不允许替换）发布。同名后缀 `(n)`，Drop 尝试删除未完成文件。
-- live 锁与取消位保护写入/最终提交；撤销先关闭 live，断连 Guard 同样关闭。不要在 live 锁内取得 Hub/会话锁，以免与撤销形成锁逆序。进度 updated_at 是 Hub 序号，UI 选择最近状态而非最长耗时。
+- file_work 持有 I/O 与回滚对象；live 锁仅用于短检查和最终快照发布，不能保护磁盘操作。撤销先关闭 live，断连 Guard 同样关闭。锁顺序为 live → Hub，不能在 Hub 内等待 live，也不能在二者内取得会话锁。进度 updated_at 是 Hub 序号，UI 选择最近状态而非最长耗时。
 - 已知限制：强杀进程/掉电可能留下 .partial；当前不会自动删除用户目录里已有文件，后续恢复需明确本应用所有权。删除失败与磁盘满/权限拒绝的真实系统表现待测；不得把 Drop 的尝试清理描述成任何环境都保证成功。
 
 ## Android 引擎、SAF 与 MediaStore
@@ -39,9 +41,9 @@
 - 与聊天共享会话时，ChatProtocol.handles 必须经 SessionRouter.controlType 仅读严格信封/type，不得用 PairingProtocol.fields 提前验证文件 size/offset。2026-09-28 真机复现此错误导致 offer/ack 分派前断连；混合 offer/聊天/chunk/ack 回归和修复后双向附件已通过，入口/约束见 chat-bluetooth.md。只组合文件扩展的 USB 引擎测试不覆盖该组合边界。
 - `AndroidFileAccess.kt` SAF 输入仅用户选择的 Uri，流式哈希后二次打开发送，变化由最终校验拒绝。接收 MediaStore Download/LinkOS/Received，IS_PENDING=1；SHA 校验后 flush/fd.sync、关闭再发布。系统分配重名；取消/断连删除 pending。
 - 初始化清理仅本包、本目录、IS_PENDING=1；cleanAbandoned 与 create 同锁，首次创建前确保清理结束，不删除公开文件或其他应用数据。存储操作失败显示失败；保留正式信任数据。
-- 引擎工作在 IO；生命周期锁保护写入/最终发布与 disconnected 的先后，旧引擎通过 socket/engine 身份检查不能更新新会话。取消预先置位，哈希每块检查。清理先脱离引用再关闭流/abort，失败也不留下可复用的旧任务。
+- 引擎工作在 IO；生命周期锁只保护短状态/网络发布与 disconnected 的先后，存储 I/O 由 Engine 独占，旧引擎通过 socket/engine 身份检查不能更新新会话。取消预先置位，哈希每块检查。清理先脱离引用再关闭流/discard，保存期间取消也丢弃该任务迟到发布的记录，失败也不留下可复用的旧任务。
 - `PairingClient.kt` 有限帧 Channel；文本/二进制限长后交付。保留 Sprint 2 TLS pin、SAN、@Keep 与 Keystore 约束。OkHttp 回调前组帧，合法流式传输缓冲有界，不代表恶意服务端巨帧内存上限已加固。
-- `MainActivity.kt` OpenDocument 结果调用 fileAccess/控制器；选择器期间或后台 ChatService 活跃时保留会话，普通 onStop 断开；ViewModel 不拥有连接。收件列表/直接打开与后台清理见 chat-bluetooth.md，旋转、选择器与后台限制需真机验证。
+- `MainActivity.kt` OpenDocument 结果调用 fileAccess/控制器；选择器期间或后台 ChatService 活跃时保留会话，每个 Activity/采集服务/后台服务分别拥有会话，最后释放经短交接窗口关闭；ViewModel 不拥有连接。收件列表/直接打开与后台清理见 chat-bluetooth.md，旋转、选择器与后台限制需真机验证。
 
 ## UI 与动画
 

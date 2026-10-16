@@ -12,16 +12,16 @@ pub struct Progress {
     pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
     pub location:String,
 }
-#[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress> }
+#[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress>,pub detail:Option<String> }
 #[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
 pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
 struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool> }
-struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64 }
+struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64,config_error:Option<String> }
 pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress> }
 impl Hub {
     pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir,None)}
     pub fn confined(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir.clone(),Some(received_dir))}
-    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0 }) }
+    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0,config_error:None}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0 }) }
     pub fn subscribe(&self)->tokio::sync::broadcast::Receiver<Progress>{self.progress_tx.subscribe()}
     fn validate_directory(&self,path:&Path)->Result<(),String> {
         if let Some(root)=&self.confined {
@@ -31,29 +31,39 @@ impl Hub {
         } Ok(())
     }
     pub fn load(&self)->Result<(),String> {
-        if self.settings.exists() {
+        let result=self.read_settings();
+        let mut s=self.state.lock().map_err(|_|"传输状态不可用")?;
+        match &result {Ok(Some(path))=>s.received_dir=path.clone(),_=>{}}
+        s.config_error=result.as_ref().err().cloned();
+        result.map(|_|())
+    }
+    fn read_settings(&self)->Result<Option<PathBuf>,String>{
+        if self.settings.try_exists().map_err(|_|"收件设置无法读取")? {
             if std::fs::metadata(&self.settings).map_err(|_|"收件设置无法读取")?.len()>4096 { return Err("收件设置过大".into()); }
             let cfg:Settings=serde_json::from_slice(&std::fs::read(&self.settings).map_err(|_|"收件设置无法读取")?).map_err(|_|"收件设置损坏，请保留数据后处理")?;
             if cfg.version!=1 || !cfg.received_dir.is_absolute() {return Err("收件目录设置无效".into());}
             self.validate_directory(&cfg.received_dir)?;
-            self.state.lock().map_err(|_|"传输状态不可用")?.received_dir=cfg.received_dir;
-        } Ok(())
+            return Ok(Some(cfg.received_dir));
+        } Ok(None)
     }
-    pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:s.received_dir.to_string_lossy().into(),tasks:s.tasks.values().cloned().collect()} }
+    pub fn configuration_error(&self)->Option<String>{self.state.lock().unwrap().config_error.clone()}
+    pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},tasks:s.tasks.values().cloned().collect(),detail:s.config_error.clone()} }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;
         let task=s.tasks.values().find(|t|t.device_id==device && t.id==id && t.direction=="receive" && t.phase=="completed" && !t.location.is_empty()).ok_or("该文件尚未接收完成或记录已失效")?;
         Ok(PathBuf::from(&task.location))
     }
     pub fn directory(&self,path:PathBuf)->Result<(),String> {
+        if self.configuration_error().is_some(){self.read_settings()?;}
         self.validate_directory(&path)?;
         if !path.is_absolute() || !path.is_dir() {return Err("请选择有效收件文件夹".into());}
         if let Some(parent)=self.settings.parent() {std::fs::create_dir_all(parent).map_err(|_|"无法创建收件设置目录")?;}
         let cfg=Settings {version:1,received_dir:path.clone()};crate::trust::atomic_write(&self.settings,&serde_json::to_vec(&cfg).map_err(|_|"设置编码失败")?)?;
-        self.state.lock().map_err(|_|"传输状态不可用")?.received_dir=path;Ok(())
+        let mut s=self.state.lock().map_err(|_|"传输状态不可用")?;s.received_dir=path;s.config_error=None;Ok(())
     }
     pub fn request(&self,device:&str,input:Input)->Result<(),String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;
+        if matches!(&input,Input::Send(_) | Input::Accept(_)){if let Some(e)=&s.config_error{return Err(e.clone())}}
         let peers:Vec<_>=s.peers.values().filter(|p|p.device==device).collect();
         if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
         let peer=peers[0];
@@ -91,6 +101,16 @@ impl Drop for Guard {fn drop(&mut self) {
 } }
 struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64 }
 impl Drop for Receiving {fn drop(&mut self) {self.file.take(); let _=std::fs::remove_file(&self.temp);} }
+struct Published {path:PathBuf,keep:bool}
+impl Drop for Published {fn drop(&mut self){if !self.keep {let _=std::fs::remove_file(&self.path);}}}
+async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,action:impl FnOnce()->Result<T,String>+Send+'static)->Result<T,String>{
+    tokio::task::spawn_blocking(move||{
+        if !*live.lock().map_err(|_|"会话不可用")? || cancel.load(Ordering::Relaxed){return Err("传输已取消或连接关闭".into())}
+        let result=action()?;
+        if !*live.lock().map_err(|_|"会话不可用")? || cancel.load(Ordering::Relaxed){return Err("传输已取消或连接关闭".into())}
+        Ok(result)
+    }).await.map_err(|_|"文件工作任务失败")?
+}
 struct Sending {file:File,offset:u64,awaiting:u64,finished:bool}
 struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant}
 struct Engine {hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>}
@@ -176,11 +196,16 @@ impl Engine {
         } Ok(())
     }
     async fn accept(&mut self)->Result<(),String> {
+        if let Some(e)=self.hub.configuration_error(){return Err(e)}
         let a=self.active.as_ref().ok_or("请求已失效")?;let id=a.offer.id().to_string();
-        let dir=self.hub.state.lock().unwrap().received_dir.clone();self.hub.validate_directory(&dir)?;tokio::fs::create_dir_all(&dir).await.map_err(|_|"无法创建收件目录")?;
-        let temp=dir.join(format!(".linkos-{id}.partial"));
-        let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
-        self.active.as_mut().unwrap().receive=Some(Receiving {file:Some(file),temp,dir,hash:Sha256::new(),offset:0});
+        let dir=self.hub.state.lock().unwrap().received_dir.clone();let hub=self.hub.clone();let task_id=id.clone();
+        let receiving=file_work(self.live.clone(),self.cancel.clone(),move||{
+            hub.validate_directory(&dir)?;std::fs::create_dir_all(&dir).map_err(|_|"无法创建收件目录")?;
+            let temp=dir.join(format!(".linkos-{task_id}.partial"));
+            let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
+            Ok(Receiving{file:Some(file),temp,dir,hash:Sha256::new(),offset:0})
+        }).await?;
+        self.active.as_mut().unwrap().receive=Some(receiving);
         self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
         self.emit(Control::Accept {v:1,id}).await?;self.progress("transferring",0,"正在接收");Ok(())
     }
@@ -201,19 +226,33 @@ impl Engine {
         let (id,offset,payload)=protocol::decode(data)?;let a=self.active.as_mut().ok_or("未确认接收")?;
         let size=match a.offer {Control::Offer{size,..}=>size,_=>0};
         if a.offer.id()!=id {return Err("文件任务标识不匹配".into());}
-        let r=a.receive.as_mut().ok_or("未确认接收")?;
+        let mut r=a.receive.take().ok_or("未确认接收")?;
         if offset!=r.offset || offset+payload.len() as u64>size {return Err("文件分块偏移无效".into());}
-        {let live=self.live.lock().map_err(|_|"会话不可用")?;if !*live || self.cancel.load(Ordering::Relaxed) {return Err("传输已取消或连接关闭".into());}r.file.as_mut().ok_or("收件文件已关闭")?.write_all(payload).map_err(|_|"写入失败，请检查磁盘空间与权限")?;}
-        r.hash.update(payload);r.offset+=payload.len() as u64;let next=r.offset;a.deadline=Instant::now()+Duration::from_secs(30);
+        let bytes=payload.to_vec();
+        let r=file_work(self.live.clone(),self.cancel.clone(),move||{
+            r.file.as_mut().ok_or("收件文件已关闭")?.write_all(&bytes).map_err(|_|"写入失败，请检查磁盘空间与权限")?;
+            r.hash.update(&bytes);r.offset+=bytes.len() as u64;Ok(r)
+        }).await?;
+        let next=r.offset;self.active.as_mut().unwrap().receive=Some(r);self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
         self.progress("transferring",next,"正在接收");self.emit(Control::Ack{v:1,id:id.into(),offset:next}).await
     }
     async fn finish(&mut self)->Result<(),String> {
         let a=self.active.as_mut().ok_or("任务已失效")?;let (name,size,sha256)=match &a.offer {Control::Offer{name,size,sha256,..}=>(name.clone(),*size,sha256.clone()),_=>unreachable!()};let id=a.offer.id().to_string();
-        let r=a.receive.as_mut().ok_or("未确认接收")?;
+        let r=a.receive.as_ref().ok_or("未确认接收")?;
         if r.offset!=size || format!("{:x}",r.hash.clone().finalize())!=sha256 {self.fail("checksum","校验不一致，文件已丢弃").await;return Ok(());}
-        let final_path={let live=self.live.lock().map_err(|_|"会话不可用")?;if !*live || self.cancel.load(Ordering::Relaxed) {return Err("传输已取消或连接关闭".into());}r.file.as_mut().unwrap().sync_all().map_err(|_|"无法保存文件，请检查空间")?;r.file.take();commit(&r.temp,&r.dir,&name)?};
-        if let Some(row)=self.hub.state.lock().unwrap().tasks.get_mut(&self.session){row.location=final_path.to_string_lossy().into();}
-        self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
+        let mut r=a.receive.take().unwrap();
+        let mut published=file_work(self.live.clone(),self.cancel.clone(),move||{
+            r.file.as_mut().unwrap().sync_all().map_err(|_|"无法保存文件，请检查空间")?;r.file.take();
+            Ok(Published{path:commit(&r.temp,&r.dir,&name)?,keep:false})
+        }).await?;
+        {
+            let live=self.live.lock().map_err(|_|"会话不可用")?;
+            if !*live || self.cancel.load(Ordering::Relaxed){return Err("传输已取消或连接关闭".into())}
+            let final_path=&published.path;
+            if let Some(row)=self.hub.state.lock().unwrap().tasks.get_mut(&self.session){row.location=final_path.to_string_lossy().into();}
+            self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
+            published.keep=true;
+        }
         self.emit(Control::Complete{v:1,id}).await?;self.active=None;self.permit=None;Ok(())
     }
 }
@@ -257,6 +296,22 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         assert!(hub.received_location("phone","saved-id").is_err());
         task.direction="receive".into();task.location.clear();set(task);
         assert!(hub.received_location("phone","saved-id").is_err());
+    }
+    #[tokio::test]
+    async fn blocked_file_work_never_holds_teardown_lock_or_leaves_a_late_file(){
+        let dir=std::env::temp_dir().join(format!("linkos-late-file-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir(&dir).unwrap();
+        let path=dir.join("late.txt");let output=path.clone();
+        let live=Arc::new(Mutex::new(true));let cancel=Arc::new(AtomicBool::new(false));
+        let (entered,waiting)=tokio::sync::oneshot::channel();let (release,gate)=std::sync::mpsc::channel();
+        let current=live.clone();let task=tokio::spawn(file_work(current,cancel,move||{
+            entered.send(()).unwrap();gate.recv_timeout(Duration::from_secs(3)).unwrap();
+            std::fs::write(&output,b"late").unwrap();Ok(Published{path:output,keep:false})
+        }));
+        waiting.await.unwrap();
+        let detached=tokio::task::spawn_blocking(move||{*live.lock().unwrap()=false;});
+        let responsive=tokio::time::timeout(Duration::from_millis(500),detached).await.is_ok();
+        release.send(()).unwrap();assert!(task.await.unwrap().is_err());
+        assert!(responsive);assert!(!path.exists());std::fs::remove_dir(dir).unwrap();
     }
     #[test] fn directory_setting_persists_before_first_session() {
         let dir=std::env::temp_dir().join(format!("linkos-settings-{}",std::process::id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();

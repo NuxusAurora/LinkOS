@@ -1,11 +1,13 @@
 [package]
 name = "linkos"
-version = "0.1.0"
+version = "0.1.1"
 description = "LinkOS local device discovery"
 edition = "2021"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
+sha2 = "0.10"
+serde_json = "1"
 
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
@@ -29,7 +31,7 @@ zeroize = "1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Devices_Bluetooth", "Devices_Bluetooth_Advertisement", "Devices_Bluetooth_Rfcomm", "Devices_Radios", "Networking", "Networking_Sockets", "Foundation", "Foundation_Collections", "Storage_Streams", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Threading", "Win32_Security", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
+windows = { version = "0.62", features = ["UI_Notifications", "Data_Xml_Dom", "Devices_Bluetooth", "Devices_Bluetooth_Advertisement", "Devices_Bluetooth_Rfcomm", "Devices_Radios", "Networking", "Networking_Sockets", "Foundation", "Foundation_Collections", "Storage_Streams", "Win32_Security_Cryptography", "Win32_System_Memory", "Win32_System_DataExchange", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_System_Threading", "Win32_Security", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis"] }
 winreg = "0.55"
 
 [dev-dependencies]

@@ -1,5 +1,7 @@
 # Android 四边灵动岛维护
 
+2026-10-16同步main b3c2770后的实现b211801与#336证据见 docs/verification/Island_Slim_Integration_2026-10-16.md。24dp可见面与44dp触区分离、同一Drawable动画/状态归属保持；AVD四边及字号/交互已复验，真实IME/OEM与状态组合仍待RD-046。
+
 ## 应用内蓝圈（2026-09-28）
 
 应用内入口 `MainActivity.kt` 在TransferState idle时显示 `ui/TransferComponents.kt::ConnectionIsland`，其他状态保留TransferIsland详情；点击连接胶囊进入连接页。两者经 `ui/IslandSurface.kt` 共用 `chat/ConnectionIslandDrawable.kt` 的蓝色拖尾和成功闭合淡出。Activity仅组合只读快照；无传输等待/连接中/成功分别映射IDLE/CONNECTING/CONNECTED，活跃传输映射CONNECTING，完成映射CONNECTED，其余终态传null清除边线。业务状态机/权限/信任不随呈现改变。
@@ -29,6 +31,8 @@ IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化�
 
 ## 约束与更新步骤
 
+- 2026-10-07扁平胶囊：LongEdgeIslandView.setCompactBackground用DrawableWrapper保持原44dp窗口/触区，只将黑底及同一蓝边Drawable在短轴居中收至约24dp。厚度至少容纳实际字体高度/竖排最宽字形加8dp，字体放大自动增加；原11sp及其44dp窗口上限沿用。左右变窄、上下变矮；切边和标签变化只刷新包裹Drawable边界，不改变Service连接状态、窗口几何或动画时钟。不要直接将ChatService的background恢复为decoration，也不要把24dp误用成触区大小。专项证据见 `docs/verification/Island_Slim_2026-10-07.md`。
+
 - geometry不引用聊天/Service/UI，窗口层不拿Runtime/协议/信任；仅Service供应认证状态。视效或几何变化不修改协议/持久化信任。
 - 两窗只占真实矩形，NOT_TOUCH_MODAL保留外围点击；不用全屏透明窗、隐藏API、辅助功能或FLAG_LAYOUT_NO_LIMITS，不能替换系统状态栏。
 - 注册集合管理add/update/remove；首帧前isAttachedToWindow可能false，不能据此重复add/跳过移除。任意窗口失败回滚；销毁/隐藏清理动画、回调、显示/insets监听和两窗。
@@ -42,7 +46,7 @@ IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化�
 ## 验证入口
 
 串行Android构建→test APK构建→显式AVD安装→instrumentation，全部在FIFO资格内。
-`android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 11项覆盖四角连续拖动、四边向内展开/旋转/IME、密度/窄视口/窗口注册。
+`android/app/src/androidTest/java/dev/linkos/app/dynamicisland/IslandGeometryDeviceTest.kt` 12项覆盖四角连续拖动、四边向内展开/旋转/IME、密度/窄视口/窗口注册及4边×3字号实际Bitmap文字边界/44dp触区；与边线组合要求 `OK (14 tests)`。
 `chat/IslandBorderDeviceTest.kt` 2项覆盖加速、连续轨迹、重复状态、结束和双方向实际Bitmap；专用外部文件夹island-border-review保存图像，检查后清理。
 实际UI另核对四边/动作/双击/草稿/隐藏恢复/IME/旋转和截图，不把几何/编译当视觉通过。OEM手势/后台和真实连接转态留到Real_Device_Pending。
 

@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>LinkOS · 手机屏幕</title></head>
+<body><main class="screen-viewer">
+<header class="screen-toolbar"><div><h1>手机屏幕</h1><p id="screen-state" role="status" aria-live="polite">等待手机视频画面</p></div><div class="screen-actions"><button id="screen-fullscreen" type="button">全屏</button><button id="screen-stop" type="button">停止投屏</button></div></header>
+<div class="screen-stage"><canvas id="screen-video" aria-label="手机共享的屏幕画面" hidden></canvas><p id="screen-empty">在手机确认屏幕共享后，画面会显示在这里。</p></div>
+<footer>手机屏幕 · 仅显示画面</footer>
+</main><script type="module" src="/src/screen-video-viewer.ts"></script></body></html>

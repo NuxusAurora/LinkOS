@@ -150,7 +150,7 @@ class ChatService:Service() {
         headerGestures(title)
         root.addView(title);header=title
         val anchor=LongEdgeIslandView(this).apply {
-            background=decoration;label=panelTitle()
+            setCompactBackground(decoration);label=panelTitle()
             setOnClickListener{if(!expanded){expanded=true;renderPanel()}}
         }
         headerGestures(anchor,openOnDoubleTap=true)

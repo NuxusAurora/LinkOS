@@ -11,7 +11,7 @@ import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
 interface SelectedFile {val name:String;fun open():InputStream}
-interface PendingFile {val stream:OutputStream;fun commit():String;fun abort()}
+interface PendingFile {val stream:OutputStream;fun commit():String;fun abort();fun discard()=abort()}
 fun interface ReceiveDestination {fun create(name:String):PendingFile}
 data class TransferState(
     val connectedId:String?=null,val deviceName:String="",val id:String="",val name:String="",val direction:String="",val phase:String="idle",
@@ -30,7 +30,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         mutable.value=state.value.copy(connectedId=target.serverId,deviceName=target.name,detail="安全连接已就绪，选择文件发送")
         val next=Engine(connection);engine=next;worker=scope.launch(io) {next.run()}
     }
-    override suspend fun frame(frame:SessionFrame) {check(engine?.queue?.trySend(Input.Frame(frame))?.isSuccess==true) {"文件消息超过限制"}}
+    override suspend fun frame(frame:SessionFrame) {if(engine?.queue?.trySend(Input.Frame(frame))?.isSuccess!=true)throw TransportUnavailableException("文件通道暂时繁忙，请重新发送")}
     override fun disconnected(connection:SecureConnection)=synchronized(lifecycle) {
         if(socket!==connection)return
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
@@ -59,7 +59,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         fun cleanup() {
             val oldSource=source;val oldPending=pending
             source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;finished=false
-            try {oldSource?.close()} finally {oldPending?.abort()}
+            try {oldSource?.close()} finally {oldPending?.discard()}
         }
         fun end(phase:String,detail:String) {publish(phase,detail=detail);cleanup()}
         fun fail(code:String,detail:String) {offer?.let {runCatching {emit(FileControl("error",it.id,code=code))}};end("failed",detail)}
@@ -96,7 +96,10 @@ class TransferController(private val destination:ReceiveDestination,private val 
             }
         }
         fun accept() {
-            val o=offer!!;synchronized(lifecycle) {check(live() && !cancelled.get());pending=destination.create(o.name)};hash=MessageDigest.getInstance("SHA-256");deadline=nanos()+30_000_000_000
+            val o=offer!!;check(live() && !cancelled.get())
+            val created=destination.create(o.name)
+            pending=created;check(live() && !cancelled.get())
+            hash=MessageDigest.getInstance("SHA-256");deadline=nanos()+30_000_000_000
             emit(FileControl("accept",o.id));publish("transferring",0,"正在接收")
         }
         fun control(c:FileControl) {
@@ -124,14 +127,20 @@ class TransferController(private val destination:ReceiveDestination,private val 
         fun receive(chunk:TransferProtocol.Chunk) {
             val o=offer?:error("未确认接收");val file=pending?:error("未确认接收")
             require(chunk.id==o.id && chunk.offset==offset && offset+chunk.payload.size<=o.size) {"文件分块偏移无效"}
-            synchronized(lifecycle) {check(live() && !cancelled.get());file.stream.write(chunk.payload)};hash!!.update(chunk.payload);offset+=chunk.payload.size;deadline=nanos()+30_000_000_000
+            check(live() && !cancelled.get());file.stream.write(chunk.payload);check(live() && !cancelled.get());hash!!.update(chunk.payload);offset+=chunk.payload.size;deadline=nanos()+30_000_000_000
             publish("transferring",detail="正在接收");emit(FileControl("ack",o.id,offset=offset))
         }
         fun finish() {
             val o=offer!!;val file=pending?:error("未确认接收")
             if(offset!=o.size || hash!!.digest().joinToString("") {"%02x".format(it)}!=o.sha256) {fail("checksum","校验不一致，文件已丢弃");return}
-            publish("verifying",detail="正在保存文件…");val location=synchronized(lifecycle) {check(live() && !cancelled.get());file.commit().also {pending=null}}
-            publish("completed",o.size,"接收完成 · 校验一致",location);emit(FileControl("complete",o.id));cleanup()
+            publish("verifying",detail="正在保存文件…");check(live() && !cancelled.get());val location=file.commit()
+            // Storage belongs to this worker. Only the short publication is atomic
+            // with teardown; a commit that finishes after cancellation is discarded.
+            synchronized(lifecycle) {
+                check(live() && !cancelled.get())
+                publish("completed",o.size,"接收完成 · 校验一致",location);pending=null;emit(FileControl("complete",o.id))
+            }
+            cleanup()
         }
     }
 }

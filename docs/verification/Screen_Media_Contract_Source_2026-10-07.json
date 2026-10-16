@@ -1,0 +1,17 @@
+{
+  "implementation": "b00c50ae19ca496899f51655d02f7d4f2bfd7dfb",
+  "ticket": 150,
+  "sources": {
+    "protocol/screen-media-v1.json": "a5de1d2bb71ff1e941ec5d6aab78760236ee703a9cd943648281e5df9deba30c",
+    "windows/src-tauri/src/lib.rs": "bdaaa2e81e23cc82e4b1a3e4261855ca7a7fd4af5a41412ae0dfe09caf072874",
+    "windows/src-tauri/src/screen_media.rs": "172f5442c81526f04501baeadda99f9164042fe289341fdd3a24e2e9b3728eaa",
+    "windows/src-tauri/src/screen_media_tests.rs": "14215adf69f215f2347c228a1cc082b1d7f5f934b8479be7129e5917edb557c8",
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt": "682a5d528fff393b7408f66ca1d553da642136b0bb053507cf37ef4f38b4502a",
+    "android/core/src/test/kotlin/dev/linkos/core/ScreenMediaProtocolTest.kt": "7421916f978379ad870bd36490c2d64803b446d002da9c3093d9051016af936c",
+    "android/app/src/androidTest/java/dev/linkos/app/screen/ScreenMediaDeviceTest.kt": "22989275fc3b9aaf4437bb242ef4571b1878864845013c19b90d6051bae924cc"
+  },
+  "artifacts": {
+    "android/app/build/outputs/apk/debug/app-debug.apk": "24cf2a01b114cd8e27c8132d7c48bdebb1ca479d0fb24eb4f810321591b26ae9",
+    "android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk": "0c84f9e27bbcc2e7c3c2cfe105f3aae95ec6f0b7d86f9773749402a40aeed1b8"
+  }
+}

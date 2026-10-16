@@ -44,22 +44,22 @@ internal class BluetoothClient(private val context:Context) {
                     override val serverPublicKey get()=peer.copyOf()
                     override suspend fun receive()=(messages.receive() as? SessionFrame.Text)?.value?:error("认证需要文本消息")
                     override suspend fun receiveFrame()=messages.receive()
-                    override fun send(text:String) {check(outgoing.trySend(BluetoothFrames.Frame(1,text.toByteArray(Charsets.UTF_8).also {require(it.size<=4096)})).isSuccess) {"蓝牙发送队列已满"}}
-                    override fun sendBinary(bytes:ByteArray) {require(bytes.size in TransferProtocol.HEADER+1..BluetoothFrames.BINARY_LIMIT);check(outgoing.trySend(BluetoothFrames.Frame(2,bytes.copyOf())).isSuccess) {"蓝牙发送队列已满"}}
+                    override fun send(text:String) {if(outgoing.trySend(BluetoothFrames.Frame(1,SessionTextLimits.outgoing(text))).isFailure)throw TransportUnavailableException("蓝牙发送队列暂时繁忙")}
+                    override fun sendBinary(bytes:ByteArray) {require(bytes.size in TransferProtocol.HEADER+1..BluetoothFrames.BINARY_LIMIT);if(outgoing.trySend(BluetoothFrames.Frame(2,bytes.copyOf())).isFailure)throw TransportUnavailableException("蓝牙发送队列暂时繁忙")}
                     override fun close() {close(null)}
                 }
                 scope.launch {
                     try {for(frame in outgoing)BluetoothFrames.write(tls.output,frame)}
                     catch(error:Exception) {close(transportFailure(error))}
                 }
-                scope.launch {while(isActive) {delay(15000);if(outgoing.trySend(BluetoothFrames.Frame(9,byteArrayOf())).isFailure) {close(SessionProtocolException("蓝牙发送队列超过限制"));break}}}
+                scope.launch {while(isActive) {delay(15000);if(outgoing.trySend(BluetoothFrames.Frame(9,byteArrayOf())).isFailure) {close(TransportUnavailableException("蓝牙发送队列暂时繁忙"));break}}}
                 if(continuation.isActive)continuation.resume(connection) {_,value,_->value.close()} else {close();return@launch}
                 while(isActive) {
                     val frame=BluetoothFrames.read(tls.input)
                     when(frame.opcode) {
                         1 -> messages.send(SessionFrame.Text(BluetoothFrames.text(frame.bytes)))
                         2 -> {require(frame.bytes.size>TransferProtocol.HEADER);messages.send(SessionFrame.Binary(frame.bytes))}
-                        9 -> check(outgoing.trySend(BluetoothFrames.Frame(10,frame.bytes)).isSuccess)
+                        9 -> if(outgoing.trySend(BluetoothFrames.Frame(10,frame.bytes)).isFailure)throw TransportUnavailableException("蓝牙发送队列暂时繁忙")
                         8 -> {
                             val code=if(frame.bytes.size>=2) ((frame.bytes[0].toInt() and 255) shl 8) or (frame.bytes[1].toInt() and 255) else 1000
                             if(code in setOf(1002,1003,1007,1008,1009,1010)) throw SessionProtocolException("电脑拒绝了会话协议")

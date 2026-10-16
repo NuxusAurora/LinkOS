@@ -1,0 +1,209 @@
+{
+  "head": "d9d670779f0fde79e7b227908d81ec816612ae6b",
+  "implementation": "626852225c1dadf12d6ec0ff9816772c619d5f66",
+  "scope": {
+    "protocol/screen-media-v1.json": {
+      "head_sha256": "b1c1e1635ab589d24a617cf132b509e97592c0bc9c64425cfa72af95b2296200",
+      "disk_sha256": "6267de7f5dbe1d27c0cf5d740c8c322e99c6cb70460ed0ac0a5fdbd97278fddc",
+      "normalized_equal": true,
+      "disk_equals_186": false
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt": {
+      "head_sha256": "c6699ef6facaaf6ed285a8f17a3e3a55074a896ea1d4b3944f3071edd8fb0721",
+      "disk_sha256": "c6699ef6facaaf6ed285a8f17a3e3a55074a896ea1d4b3944f3071edd8fb0721",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenVideoAdaptation.kt": {
+      "head_sha256": "c296c1538e2c4279a9b1f6122484a5f97bfccf7ca9b11edadab8cdc8e787ad24",
+      "disk_sha256": "c296c1538e2c4279a9b1f6122484a5f97bfccf7ca9b11edadab8cdc8e787ad24",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenVideoController.kt": {
+      "head_sha256": "db1469b962460652b4ef53873f33fa71f7dcec87542e0b70e0ad6cddc84b1695",
+      "disk_sha256": "db1469b962460652b4ef53873f33fa71f7dcec87542e0b70e0ad6cddc84b1695",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenController.kt": {
+      "head_sha256": "7bbaac0db6593a2cad63ecf8023f09785c5973fb9eaa5b3abf5c8aad128c19ce",
+      "disk_sha256": "2a770fb2ff92c351a07fb89166a4c042a07dc6cb3a89855c85d114fcb6f4b1ee",
+      "normalized_equal": false,
+      "disk_equals_186": false
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/ChatController.kt": {
+      "head_sha256": "f3307dea3c70eb57119ffa8dc3eb5e20b18d78a30098c15bae4a2b860f645dd3",
+      "disk_sha256": "f3307dea3c70eb57119ffa8dc3eb5e20b18d78a30098c15bae4a2b860f645dd3",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/PairingController.kt": {
+      "head_sha256": "99048b50daf27ef1839fcf2f68be86c75437bc64cc2714645b7cc0ddb5702922",
+      "disk_sha256": "99048b50daf27ef1839fcf2f68be86c75437bc64cc2714645b7cc0ddb5702922",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/app/src/main/java/dev/linkos/app/LinkApplication.kt": {
+      "head_sha256": "71a789166b9fb54c21a64aedfc66be2389efef042d41ccadccb6416b9f13c2df",
+      "disk_sha256": "71a789166b9fb54c21a64aedfc66be2389efef042d41ccadccb6416b9f13c2df",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/app/src/main/java/dev/linkos/app/screen/ScreenActivity.kt": {
+      "head_sha256": "60219e83a607a6c4cb3906de72458f84ab09401a6ffa75ebecb3d236c2b7d99f",
+      "disk_sha256": "1195ca467ac639b59f69fb085771262c7dd5c079f67b73ef9c3247bd7750d90e",
+      "normalized_equal": true,
+      "disk_equals_186": false
+    },
+    "android/app/src/main/java/dev/linkos/app/screen/ScreenVideoCaptureService.kt": {
+      "head_sha256": "a8d91b6e0d8d1310c8e88ba8928b53cef76be74d28905e2e129b8539b389f736",
+      "disk_sha256": "a8d91b6e0d8d1310c8e88ba8928b53cef76be74d28905e2e129b8539b389f736",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/app/src/main/java/dev/linkos/app/screen/VideoConnection.kt": {
+      "head_sha256": "eb0fd1d1741bb3573912344f528482e66977e74aa13dc27f67a411b61935b0e4",
+      "disk_sha256": "eb0fd1d1741bb3573912344f528482e66977e74aa13dc27f67a411b61935b0e4",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/app/src/main/java/dev/linkos/app/pairing/PairingClient.kt": {
+      "head_sha256": "51b0bf3b41fdc18a8a075ad70bde961ffba4048c319431891f8eb2be73475b8a",
+      "disk_sha256": "51b0bf3b41fdc18a8a075ad70bde961ffba4048c319431891f8eb2be73475b8a",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "android/app/src/main/AndroidManifest.xml": {
+      "head_sha256": "06236f93847ad3c305d25cf3dd483d28d844489ad5f4a3c015cb7901e99c211a",
+      "disk_sha256": "06236f93847ad3c305d25cf3dd483d28d844489ad5f4a3c015cb7901e99c211a",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src-tauri/src/screen_media.rs": {
+      "head_sha256": "7f894ee5173bcaae750df0db3c6f6f4cd0428eecf775f7ba172fcba17ee6e6aa",
+      "disk_sha256": "7f894ee5173bcaae750df0db3c6f6f4cd0428eecf775f7ba172fcba17ee6e6aa",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src-tauri/src/screen_video.rs": {
+      "head_sha256": "72e0eab73c0cfcf1d1e6e30891854b472e57ee117f5a670e99e5154ec622cba7",
+      "disk_sha256": "72e0eab73c0cfcf1d1e6e30891854b472e57ee117f5a670e99e5154ec622cba7",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src-tauri/src/screen_video_window.rs": {
+      "head_sha256": "2249d95a7538f1b33e7f586ebe31c0b05a192fab57811cb1d269443d2667b503",
+      "disk_sha256": "2249d95a7538f1b33e7f586ebe31c0b05a192fab57811cb1d269443d2667b503",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src-tauri/src/session.rs": {
+      "head_sha256": "756c466b58d3754c033482b4f98418c6cc4547c0d4ecd026102e61be91a37e7d",
+      "disk_sha256": "756c466b58d3754c033482b4f98418c6cc4547c0d4ecd026102e61be91a37e7d",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src-tauri/src/main.rs": {
+      "head_sha256": "821c2e55edf5c84de103c148b66ab4a6a0980773974dcc8ccc71605bc2174770",
+      "disk_sha256": "c30a1e5e28776b5f77539c83e245ef3a41ca9248a9bd881805cf021f49ce4a30",
+      "normalized_equal": false,
+      "disk_equals_186": false
+    },
+    "windows/src-tauri/capabilities/default.json": {
+      "head_sha256": "714e6c71bafefd59808051ca20f18fc1bf7bc88a60506032a34e650850d31fa4",
+      "disk_sha256": "714e6c71bafefd59808051ca20f18fc1bf7bc88a60506032a34e650850d31fa4",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src/screen-video-player.mjs": {
+      "head_sha256": "3d8d12de397ad175dae6448bfd1ce62020fc980565b13f33249f91851340c42e",
+      "disk_sha256": "3d8d12de397ad175dae6448bfd1ce62020fc980565b13f33249f91851340c42e",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src/screen-video-viewer.ts": {
+      "head_sha256": "b50a8b21094c19233cd9605a80a8af202047a3745c8a1f9278d3923f7059fab7",
+      "disk_sha256": "b50a8b21094c19233cd9605a80a8af202047a3745c8a1f9278d3923f7059fab7",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src/screen.css": {
+      "head_sha256": "bd1a481b02809bfed05870ac810d6d9616ef06dfe4d42bce8d0a4cbd82b9aacd",
+      "disk_sha256": "bd1a481b02809bfed05870ac810d6d9616ef06dfe4d42bce8d0a4cbd82b9aacd",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/src/screen-video.css": {
+      "head_sha256": "588f02719f08a40c2744677af8beec7814bdf7e3ee9b3b7e95b76c5e0eecf361",
+      "disk_sha256": "588f02719f08a40c2744677af8beec7814bdf7e3ee9b3b7e95b76c5e0eecf361",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/screen-video.html": {
+      "head_sha256": "2afb2d009454a2bb1a4398297c9f3b4757ca54c8595dd72ba5e1490ea0784dd9",
+      "disk_sha256": "2afb2d009454a2bb1a4398297c9f3b4757ca54c8595dd72ba5e1490ea0784dd9",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    },
+    "windows/tests/screen-video-player.test.mjs": {
+      "head_sha256": "fd3a1c2faf1d69681e9589a77d96a345e8b58c8593ef6279d6677523388af8d0",
+      "disk_sha256": "2809e2ccea1713ef2f168eb0781ef538142c4a59fac4f5fb40ccb27f55c59b14",
+      "normalized_equal": true,
+      "disk_equals_186": false
+    },
+    "android/core/src/test/kotlin/dev/linkos/core/ScreenVideoControllerTest.kt": {
+      "head_sha256": "d25f0ce71981b1e15f54906028fa8536633fa21a682efa8bab2f6f5724f9b623",
+      "disk_sha256": "d25f0ce71981b1e15f54906028fa8536633fa21a682efa8bab2f6f5724f9b623",
+      "normalized_equal": true,
+      "disk_equals_186": true
+    }
+  },
+  "legacy_sha256": {
+    "android/app/src/androidTest/java/dev/linkos/app/screen/ScreenBridgeDeviceTest.kt": "49a6b7259d59773ab40486de75c1a16d5faa87cf40e7cb5ea285126c604fec35",
+    "android/app/src/main/java/dev/linkos/app/screen/ScreenCaptureService.kt": "9a0bd87a773022282ca5856907e4857700d565a7ee63a00ceb99d64e3b59f94e",
+    "android/core/src/main/kotlin/dev/linkos/core/ScreenController.kt": "2a770fb2ff92c351a07fb89166a4c042a07dc6cb3a89855c85d114fcb6f4b1ee",
+    "android/core/src/test/kotlin/dev/linkos/core/ScreenControllerTest.kt": "59e8dd316ae701752941a2cbf4c8c2449fc7d8e43e8ea4e0ebf3db2abac896c3",
+    "scripts/screen-device-test.mjs": "2016e1832eebb9b3faba4d6abc8489c4dcdf4fbc4b03e2aac54208fc0828c4b3",
+    "windows/src-tauri/src/main.rs": "c30a1e5e28776b5f77539c83e245ef3a41ca9248a9bd881805cf021f49ce4a30",
+    "windows/src-tauri/src/screen.rs": "966143ac81b9287020872f20b8dab558dfb6be30879fffc354c2a7d748d861b9",
+    "windows/src-tauri/src/screen_tests.rs": "687daf6e19f6d3bf3e039d7ea8697120cf4d7dbe60e8496392c87a09db3d0859",
+    "windows/src/screen-panel.ts": "5eee08863ff6bbd29bb4225f633b0aa45372d0d04933ac35b4c4bbe540d986bb",
+    "windows/src/screen-viewer.ts": "ba522a40a60eb599ce92c14633b2322c1719b216a40da9507ebf4029e808534e",
+    "windows/tests/screen-viewer.test.mjs": "9c01ac0689d2ea8d86e95d1de4c7769efb43c0feae8ee9ee7bf4a5542b0f75f6",
+    "android/app/src/androidTest/AndroidManifest.xml": "1c5a82e41f4df5c250cfe9b94b6aa249fc888f1313891e500835c003aaa7ecf6",
+    "android/app/src/androidTest/java/dev/linkos/app/screen/ScreenMotionActivity.java": "e81f7e23531950d720c509915c2bdb63936806078069575a77ff3e1da9c4bc7f",
+    "protocol/screen-v2.json": "65aebbd0f5c558b6fb7b7a8a3a969c183351868a284197ed607939b08716e606"
+  },
+  "legacy_changed": [],
+  "reviewed_at": "2026-10-11T05:36:38-07:00",
+  "base_main": "c82d5fff12d6cc574d45bbfbc0d38864c9720935",
+  "ticket": 201,
+  "verdict": "failed: retired recover rejection disposes current decoder",
+  "verification": {
+    "existing_player_tests": {
+      "chunk_id": "3d2d90",
+      "wall_time_seconds": 0.3429275,
+      "exit_code": 0,
+      "original_token_count": 160,
+      "output": "✔ AVC keyframes include configuration and local consumption does not gate the next frame (1.6125ms)\n✔ decode backlog and repeated/non-key start are rejected before decode (0.9639ms)\n✔ only one decoded frame is retained and late output after dispose is closed (0.2557ms)\n✔ decoded dimensions are checked against the negotiated config (0.188ms)\n✔ recovery retires old decoder callbacks and requires next config and IDR (0.3205ms)\n✔ an unsupported new config ends instead of requesting a retired generation (0.2256ms)\nℹ tests 6\nℹ suites 0\nℹ pass 6\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 80.3426\n"
+    },
+    "retired_recover_probe": {
+      "chunk_id": "aed5a3",
+      "wall_time_seconds": 0.2740398,
+      "exit_code": 0,
+      "original_token_count": 54,
+      "output": "{\"reproduced\":true,\"before\":{\"generation\":2,\"disposed\":false,\"decoder\":\"configured\"},\"after\":{\"generation\":3,\"disposed\":true,\"decoder\":\"closed\",\"errors\":[\"Error: retired generation 1 recover response rejected\"]}}\n"
+    },
+    "source_186_comparison": {
+      "files": 241,
+      "head_byte_equal": 237,
+      "remaining_4_disk_equals_186_and_normalized_equals_head": true
+    },
+    "artifacts_186_sha256": {
+      "LinkOS.apk": "e6c5bb22a76f29729a930ff04f29e7c094f80da044ab739e2acb424f56f920b8",
+      "LinkOS-test.apk": "d75fca0a57d515684d1a80814c3fd24caf23a89321da0b35f61557872f94314c",
+      "linkos.exe": "f250911dee1f8dbe7a1b3ed7ca0a0e66498f1a8a31495efd68fe09a4c3b33250"
+    }
+  }
+}

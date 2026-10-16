@@ -19,19 +19,36 @@ class PeripheralBridgeDeviceTest {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val runtime=(context.applicationContext as LinkApplication).runtime
+        val backgroundWasEnabled=runtime.backgroundEnabled.value
+        val permissionPrefs=context.getSharedPreferences("linkos-permission-setup",0)
+        val permissionWasOffered=permissionPrefs.getBoolean("offered",false)
+        suspend fun awaitStep(label:String,block:suspend ()->Unit){
+            try {withTimeout(10000){block()}}
+            catch(e:TimeoutCancellationException){throw AssertionError("$label: peripheral=${runtime.peripherals.state.value}; capture=${CaptureService.preview.value}; file=${runtime.files.state.value.phase}; connected=${runtime.controller.state.value.connectedId!=null}",e)}
+        }
         val input=java.io.File(context.filesDir,"peripheral-qr.json")
         check(input.exists()) {"Start android_peripheral_host and copy its QR to peripheral-qr.json"}
         val qr=input.readText();input.delete();val target=PairingProtocol.parseQr(qr,System.currentTimeMillis()/1000)
         withTimeout(5000){runtime.controller.state.first {it.loaded}}
+        check(android.os.Environment.isExternalStorageManager()) {"This isolated fixture requires shared-storage app-op; permission-denial tests run separately"}
+        val directory=java.io.File(android.os.Environment.getExternalStorageDirectory(),"LinkOS_Isolation_Test")
+        check(!directory.exists() && directory.mkdir())
+        repeat(50){java.io.File(directory,"file_${it}_"+"x".repeat(160)+".txt").writeText("isolation")}
         var createdPhotoName:String?=null
         try {
             assertTrue(runtime.controller.state.value.devices.isEmpty())
+            context.getSharedPreferences("linkos-permission-setup",0).edit().putBoolean("offered",true).commit()
+            withContext(Dispatchers.Main){runtime.stopBackground()}
+            context.startActivity(Intent(context,dev.linkos.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("chat",true))
+            instrumentation.uiAutomation.waitForIdle(500,3000)
             withContext(Dispatchers.Main){runtime.controller.pair(qr)}
             withTimeout(20000){runtime.controller.state.first {it.connectedId==target.serverId}}
             val request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}
             assertFalse("Remote request must not auto-capture",CaptureService.preview.value.camera)
             assertNull(CaptureService.preview.value.bitmap)
             context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            instrumentation.waitForIdleSync();delay(700)
+            assertEquals("MainActivity -> tools must preserve the session with chat background disabled",target.serverId,runtime.controller.state.value.connectedId)
             val ui=instrumentation.uiAutomation
             fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList()else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
             fun click(label:String){
@@ -40,22 +57,55 @@ class PeripheralBridgeDeviceTest {
                 error("Missing action: $label")
             }
             click("打开拍照界面")
+            delay(1000)
+            assertFalse("Internal screen must work with background capsule disabled",runtime.background.value)
+            assertEquals("Main -> peripheral must retain the authenticated session",target.serverId,runtime.controller.state.value.connectedId)
             withTimeout(20000){CaptureService.preview.first {it.camera && it.bitmap!=null}}
             assertTrue(runtime.peripherals.active(request.id))
+            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            delay(700)
+            assertEquals("Confirmed capture must own its session independently",target.serverId,runtime.controller.state.value.connectedId)
+            assertFalse(runtime.background.value)
+            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             ui.waitForIdle(500,3000);Thread.sleep(500)
             ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-emulator.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
             click("拍照并发送电脑")
             withTimeout(30000){runtime.files.state.first {it.direction=="send" && it.phase=="completed"}}
             createdPhotoName=runtime.files.state.value.name.also {check(it.endsWith("_${request.id.take(6)}.jpg"))}
-            withTimeout(10000){CaptureService.preview.first {!it.camera && !it.microphone}}
-            withTimeout(10000){runtime.peripherals.state.first {it.requests.none {r->r.id==request.id}}}
-            withTimeout(10000){runtime.peripherals.state.first {it.detail.contains("条目已失效")}}
+            awaitStep("camera stopped"){CaptureService.preview.first {!it.camera && !it.microphone}}
+            awaitStep("photo request cleared"){runtime.peripherals.state.first {it.requests.none {r->r.id==request.id}}}
+            awaitStep("forged capability rejected"){runtime.peripherals.state.first {it.detail.contains("条目已失效")}}
+            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+            ui.waitForIdle(500,3000);delay(1000)
+            assertEquals("Activity recreation must retain the session",target.serverId,runtime.controller.state.value.connectedId)
+            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
+            ui.waitForIdle(500,3000)
+            click("选择共享文件夹")
+            ui.waitForIdle(500,3000);delay(1000)
+            assertEquals("System folder picker must retain the session",target.serverId,runtime.controller.state.value.connectedId)
+            ui.executeShellCommand("input keyevent 4").close()
+            ui.waitForIdle(500,3000);delay(1000)
+            assertEquals("Cancelling the picker must retain the session",target.serverId,runtime.controller.state.value.connectedId)
+            click("返回 LinkOS")
+            delay(1000)
+            assertEquals("Returning from peripherals must retain the session",target.serverId,runtime.controller.state.value.connectedId)
+            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ui.waitForIdle(500,3000);delay(1000)
+            assertEquals(target.serverId,runtime.controller.state.value.connectedId)
+            // Leaving every LinkOS screen without the background service must close the session.
+            ui.executeShellCommand("input keyevent 3").close()
+            awaitStep("all pages left"){runtime.controller.state.first {it.connectedId==null}}
+            assertFalse(CaptureService.preview.value.camera);assertFalse(CaptureService.preview.value.microphone)
             withContext(Dispatchers.Main){runtime.controller.remove(target.serverId)}
-            withTimeout(10000){runtime.controller.state.first {it.devices.isEmpty() && it.connectedId==null}}
+            awaitStep("trust removed"){runtime.controller.state.first {it.devices.isEmpty() && it.connectedId==null}}
         } finally {
+            instrumentation.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
             context.stopService(Intent(context,CaptureService::class.java))
             withContext(Dispatchers.Main){if(runtime.controller.state.value.devices.any {it.deviceId==target.serverId})runtime.controller.remove(target.serverId)}
             createdPhotoName?.let {name->context.contentResolver.delete(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,android.provider.MediaStore.Images.Media.DISPLAY_NAME+"=?",arrayOf(name))}
+            withContext(Dispatchers.Main){runtime.setBackgroundEnabled(backgroundWasEnabled)}
+            permissionPrefs.edit().putBoolean("offered",permissionWasOffered).commit()
+            directory.deleteRecursively()
         }
     }
 }

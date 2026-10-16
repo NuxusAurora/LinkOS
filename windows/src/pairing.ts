@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 type Device = { device_id: string; device_name: string; connected: boolean; transport: string | null };
-type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; addresses: string[]; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; wifi_endpoint: string; bluetooth_endpoint: string; key_attempts_remaining: number | null };
+type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; addresses: string[]; device_name:string; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; wifi_endpoint: string; bluetooth_endpoint: string; key_attempts_remaining: number | null };
 type Qr = { svg: string; expires: number; key: string };
 
 export function mountPairing(host: HTMLElement, notify: (message: string) => void) {
@@ -11,7 +11,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     <div id="qr-panel" hidden><p id="qr-hint" role="status"></p><div class="key-pairing"><h3>手机输入 5 位数字密码</h3><div id="pairing-key" aria-label="绑定密钥"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
     <div class="t-acc" data-open="false"><button class="t-acc-head secondary" aria-expanded="false" aria-controls="connection-options">连接设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
     <div id="connection-options" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner">
-    <label for="computer-name">电脑名称</label><input id="computer-name" value="我的电脑" maxlength="64" autocomplete="off">
+    <label for="computer-name">电脑名称</label><input id="computer-name" value="我的电脑" maxlength="64" autocomplete="off"><button id="computer-name-save" class="secondary">保存名称</button>
     <label for="local-ip">Wi-Fi 地址</label><select id="local-ip" aria-label="电脑的局域网地址"></select>
     <div class="transport-options"><label><span>Wi-Fi</span><input id="wifi-enabled" type="checkbox" role="switch" aria-label="开启 Wi-Fi 连接服务"><small id="wifi-status">读取中</small></label><label><span>蓝牙</span><input id="bluetooth-enabled" type="checkbox" role="switch" aria-label="开启蓝牙连接服务"><small id="bluetooth-status">读取中</small></label></div>
     <p>蓝牙首次使用需在系统设置中配对。</p>
@@ -23,6 +23,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   let busy = false;
   let expiry = 0;
   let lastDevices = "";
+  let loadedName = false;
   const native = isTauri();
   function clearQr() { expiry = 0; qrImage.hidden = true; qrImage.removeAttribute("src"); el("pairing-key").replaceChildren(); el("qr-hint").textContent = ""; el("qr-panel").hidden = true; }
   function controls() {
@@ -31,12 +32,15 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     wifi.disabled = !native || busy || !snapshot || (!snapshot.wifi_running && !ip.value);
     bluetooth.disabled = !native || busy || !snapshot;
     el<HTMLButtonElement>("qr-create").disabled = !native || busy || !snapshot?.running;
+    el<HTMLButtonElement>("computer-name-save").disabled=!native || busy || !snapshot;
+    el<HTMLInputElement>("computer-name").disabled=!native || busy;
     el("qr-create").textContent = expiry ? "重新生成" : "添加手机";
     ip.disabled = busy || !snapshot || snapshot.wifi_running;
     host.querySelectorAll<HTMLButtonElement>("[data-revoke]").forEach(b => b.disabled = busy);
   }
   function render(value: SessionSnapshot) {
     snapshot = value;
+    if(!loadedName){el<HTMLInputElement>("computer-name").value=value.device_name;loadedName=true;}
     const addresses = value.addresses.join(",");
     if (ip.dataset.addresses !== addresses) {
       const selected = ip.value; ip.replaceChildren();
@@ -88,6 +92,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   el<HTMLInputElement>("wifi-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_session" : "stop_wifi_session", { ip: ip.value }));
   el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_bluetooth_session" : "stop_bluetooth_session"));
   el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
+  el("computer-name-save").addEventListener("click",()=>void command("set_device_name",{name:el<HTMLInputElement>("computer-name").value}));
   ip.addEventListener("change", controls);
   const timer = setInterval(() => {
     const remaining = expiry - Math.floor(Date.now()/1000);

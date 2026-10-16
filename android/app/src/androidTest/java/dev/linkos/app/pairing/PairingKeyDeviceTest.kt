@@ -54,11 +54,26 @@ class PairingKeyDeviceTest {
             catch(_: SessionAuthenticationException) {}
             try { withTimeout(8_000) { resolver.resolve(key,policy) }; fail("consumed code accepted") }
             catch(_: IllegalStateException) {}
-            val resumed = PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),PairingClient(context),scope,initialPolicy=policy)
+            // Consumed pairing code is no longer needed: recover a stale route by the original ID.
+            val discovery=TrustedDeviceClient(context,listOf(InetSocketAddress("10.0.2.2",info.getInt("discovery_port"))))
+            assertTrue(discovery.resolve("b".repeat(64)).isEmpty())
+            val pending=launch {discovery.resolve(saved.deviceId)};delay(25);withTimeout(1_000){pending.cancelAndJoin()}
+            val hints=discovery.resolve(saved.deviceId);assertTrue(hints.any {it.startsWith("wss://10.0.2.2:")})
+            val store=RoomComputerStore(db.computers())
+            store.rename(saved.deviceId,"工作电脑")
+            assertEquals(saved.copy(deviceName="工作电脑"),store.list().single())
+            try {store.rename(saved.deviceId," ");fail("blank name accepted")}catch(_:IllegalArgumentException){}
+            assertEquals("工作电脑",store.list().single().deviceName)
+            val stale=store.list().single().copy(endpoint="wss://192.0.2.9:53317/linkos")
+            store.save(stale)
+            val resumed = PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),PairingClient(context),scope,initialPolicy=policy,trustedResolver=discovery,deviceName={"自定义手机"})
             controller = resumed
             withTimeout(5_000) { resumed.state.first { it.loaded } }
-            withContext(Dispatchers.Main) { resumed.resume(saved) }
-            withTimeout(25_000) { resumed.state.first { it.connectedId == target.serverId } }
+            withContext(Dispatchers.Main) { resumed.resume(stale) }
+            val recovered=withTimeout(25_000) { resumed.state.first { it.connectedId == target.serverId } }
+            assertTrue(recovered.activeEndpoint.startsWith("wss://10.0.2.2:"))
+            val updated=RoomComputerStore(db.computers()).list().single()
+            assertEquals(saved.publicKey,updated.publicKey);assertEquals(saved.deviceId,updated.deviceId);assertEquals("工作电脑",updated.deviceName);assertEquals(recovered.activeEndpoint,updated.endpoint)
             withContext(Dispatchers.Main) { resumed.remove(target.serverId) }
             assertNull(withTimeout(10_000) { resumed.state.first { it.devices.isEmpty() } }.connectedId)
         } finally {

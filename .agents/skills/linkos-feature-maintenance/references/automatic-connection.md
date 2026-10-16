@@ -1,5 +1,7 @@
 # 自动连接与界面精简
 
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
+
 用户授权及解耦约定：`docs/plans/Simplify_Connection.md`。本轮删除独立附近发现功能；首次绑定仍扫码，系统蓝牙配对不是 LinkOS 信任。附近意指已保存通道可达，不宣称精确距离感知或实现了 mDNS。
 
 ## 状态与入口
@@ -24,3 +26,10 @@
 Windows设置修改运行 connection_settings 测试和原TLS/session回归，验证关闭设置重启不重开、启动错误真实可见，界面设置仍能恢复通道。两端构建/自动及API36导航草稿按FIFO；实体BLE/RFCOMM靠近/远离、厂商后台、换网、扫码和文件实际发送在唯一真机清单集中验收。
 
 技能实际应用：avoid-ai-design去掉模板化说明/标签；ios-hig-design采用系统字、语义色/操作区；widgetkit设备名与状态优先，详情按需展开；activitykit使用真实连接/暂停/失败状态，不用显示层定时器控制连接；transitions-dev沿用21-accordion的折叠与可访问性。证据见 `docs/verification/Simplify_Connection_2026-09-28.md`；未测项目不得凭构建扩展为通过。
+
+
+2026-10-12原绑定恢复在Wi-Fi开启时先查找固定编号的新路由，失败回退保存端点；空路由须退出busy后允许重试，身份/协议失败仍阻止自动重试。已连蓝牙不被抢占，显式暂停/通道关闭和取消继续有效。入口与7b915ca/#234证据见[可信设备指导](trusted-device-discovery.md)，RD-045真实切网/OEM待测；旧版仅缓存地址的说明作为基线。
+
+2026-10-12后续#253通过新本机API观察前台Wi-Fi/热点认证及消息，两端记录各1条；用户开启后台、Home+ChatService运行后切热点超过110秒未恢复，完整网络范围failed。STA/热点并存的发现接口选择是待验证缺口，尚非已确证唯一根因；后续修复需保留TLS/pin/签名/暂停/撤销及生命周期边界。准确部署、计时/异常/清理见[本轮记录](../../../../docs/verification/Desktop_Local_API_2026-10-12.md)，实时状态只维护RD-045/046。
+
+2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。

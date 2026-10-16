@@ -60,6 +60,7 @@ class CaptureService:Service() {
             check(checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED) {"系统权限未开启"}
             if(r.op=="microphone")audioId=id else cameraRequests.add(id)
             foreground()
+            runtime.captureStarted(this,true)
             if(r.op=="microphone")startAudio(id) else {ensureCamera();if(r.op=="photo" && mutable.value.camera)runtime.peripherals.status(id,"ready","摄像头已打开，手机可以拍照")}
         } catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"采集无法启动");stop(id)}
         return START_NOT_STICKY
@@ -191,6 +192,7 @@ class CaptureService:Service() {
     }
     override fun onDestroy(){
         destroyed.set(true)
+        runtime.captureStarted(this,false)
         cameraRequests.toList().forEach {runtime.peripherals.finish(it,"stopped","手机已停止摄像头")};audioId?.let {runtime.peripherals.finish(it,"stopped","手机已停止麦克风")}
         audioRunning.set(false);runCatching {record?.stop()};audioThread?.join(1000);record?.release();record=null;closeCamera();thread.quitSafely();mutable.value=CapturePreview(detail="采集已停止");super.onDestroy()
     }

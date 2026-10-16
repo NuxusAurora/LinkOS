@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "scope": "Current Windows user, loopback only. Independent from phone pairing and discovery protocols.",
+  "transport": {
+    "protocol": "HTTP/1.1",
+    "bind": "127.0.0.1",
+    "port": "dynamic",
+    "header_limit": 8192,
+    "body_limit": 16384,
+    "connections": 8,
+    "io_timeout_seconds": 3,
+    "operation_timeout_seconds": 30
+  },
+  "authentication": {
+    "header": "Authorization: Bearer <64 lowercase hex characters>",
+    "lifetime": "one process",
+    "descriptor": "local-api.json in application state directory",
+    "token_protection": "current-user Windows DPAPI",
+    "reject_origin": true,
+    "host": "127.0.0.1:<actual port>",
+    "cors": false
+  },
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/v1/status",
+      "result": "Existing session snapshot with public_key omitted from devices; connected/transport are authenticated backend state."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/chat",
+      "result": "Latest 200 existing chat entries across peers, in timestamp order, with acknowledgement state."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/channels/wifi",
+      "body": {
+        "enabled": true,
+        "ip": "optional local IPv4; omitted selects current local address"
+      },
+      "result": "Session snapshot"
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/channels/bluetooth",
+      "body": {
+        "enabled": true
+      },
+      "result": "Session snapshot; hardware remains forbidden for isolated test instances"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/connection/stop",
+      "body": {},
+      "result": "Stops and remembers both channels off, identical to desktop command"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat",
+      "body": {
+        "device": "existing authenticated device_id",
+        "text": "1–2048 UTF-8 bytes"
+      },
+      "result": {
+        "accepted": true
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/v1/audio/status",
+      "result": "Existing Audio Hub snapshot: id/name/anchor/phase/detail/playback/capture/volume. Does not start or resume sharing."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/audio/devices",
+      "result": "Active Windows render endpoints [{id,name}], including explicit WASAPI loopback sources. Native enumeration bounded to 3 seconds, 64 KiB, 128 devices."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/audio/configuration",
+      "body": {
+        "playback": "render endpoint id, or empty to clear",
+        "capture": "render endpoint id, or empty to clear"
+      },
+      "result": "Audio snapshot. Both fields required, each at most 1024 UTF-8 bytes. Busy session rejects with 409. Selection stays in memory; endpoint presence checked when existing phone flow starts sharing. No system default or microphone change."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/audio/volume",
+      "body": {
+        "value": "integer 0–100"
+      },
+      "result": "Audio snapshot. Existing per-share volume, not Windows system volume."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/audio/stop",
+      "body": {
+        "id": "32 lowercase hex characters from current audio snapshot"
+      },
+      "result": "Audio snapshot after stopping only the matching session. A stale valid id is an idempotent no-op and cannot stop a newer session. Windows capture stop also releases the source mute lease and restores its original mute state."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/notifications",
+      "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/notifications/configuration",
+      "body": {
+        "device": "trusted device ID",
+        "enabled": true
+      },
+      "result": "Accepted; same consent service as desktop UI"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/notifications/action",
+      "body": {
+        "device": "selected ID",
+        "id": "32 lowercase hex",
+        "revision": "32 lowercase hex",
+        "action": "advertised action ID or dismiss",
+        "text": "reply or empty"
+      },
+      "result": "request ID; observe status, no automatic retry"
+    }
+  ],
+  "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",
+  "responses": {
+    "200": "JSON result",
+    "400": "invalid request",
+    "401": "invalid token",
+    "403": "Origin/Host rejected",
+    "404": "unknown endpoint",
+    "408": "read timeout",
+    "409": "backend operation failed",
+    "413": "body too large",
+    "431": "headers too large",
+    "504": "operation timeout"
+  },
+  "permissions": "No binding creation/revocation, permission changes, raw clipboard, private-key, arbitrary execution, capture-start or raw-media retrieval APIs. Audio API observes/configures/stops the existing authorized Audio Hub; sharing is started through the existing phone flow with applicable system consent. Chat uses existing unique authenticated peer validation. Do not expose descriptor/decrypted token in logs. Same-user code can invoke the authorized local commands. Authorized Windows capture flow temporarily mutes only its selected render endpoint; original mute state restored on stop/failure/parent exit. Configuration alone does not mute. No system default or volume change."
+}

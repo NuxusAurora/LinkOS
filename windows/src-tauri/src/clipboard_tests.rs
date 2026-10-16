@@ -9,6 +9,15 @@ impl Access for Memory {
 }
 fn mode()->String{r#"{"v":1,"type":"clipboard_mode","enabled":"on"}"#.into()}
 fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,id:id.into(),text:text.into(),kind:"text".into()}).unwrap()}
+#[test] fn broken_optional_settings_disable_only_clipboard_and_preserve_file(){
+    let dir=std::env::temp_dir().join(format!("linkos-clipboard-broken-{}",sha2_id(&crate::session_protocol::random().unwrap())));
+    std::fs::create_dir(&dir).unwrap();let path=dir.join("clipboard-settings.json");std::fs::write(&path,b"{broken").unwrap();
+    let hub=Hub::open(dir.clone(),Arc::new(Memory::default())).expect("optional settings must not prevent app startup");
+    assert!(hub.snapshot().device.is_none());assert!(!hub.snapshot().ready);assert!(hub.snapshot().detail.contains("设置"));
+    assert!(hub.select(Some("a".repeat(64))).is_err());assert_eq!(std::fs::read(&path).unwrap(),b"{broken");
+    std::fs::remove_file(path).unwrap();hub.select(Some("a".repeat(64))).unwrap();assert!(hub.snapshot().device.is_some());
+    std::fs::remove_dir_all(dir).unwrap();
+}
 #[test] fn shared_contract(){
     let vectors:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/clipboard-v1.json")).unwrap();
     for v in vectors["vectors"]["valid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_ok(),"{v}")}

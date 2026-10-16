@@ -69,7 +69,13 @@ pub struct Hub {
     state: Mutex<State>,
     files: Arc<Files>,
     dir: PathBuf,
+    start_bridge: Arc<dyn Fn(&str, PathBuf, Option<u32>) -> Result<Bridge, String> + Send + Sync>,
+    retired:Mutex<Vec<std::thread::JoinHandle<()>>>,
+    starting:std::sync::atomic::AtomicUsize,
+    starts_finished:tokio::sync::Notify,
 }
+struct Starting<'a>(&'a Hub);
+impl Drop for Starting<'_>{fn drop(&mut self){if self.0.starting.fetch_sub(1,std::sync::atomic::Ordering::AcqRel)==1 {self.0.starts_finished.notify_waiters();}}}
 pub struct Guard {
     hub: Arc<Hub>,
     session: String,
@@ -109,6 +115,13 @@ enum Control {
 }
 impl Hub {
     pub fn new(dir: PathBuf, files: Arc<Files>) -> Arc<Self> {
+        Self::with_bridge_start(dir, files, Arc::new(|op, path, audio| match op {
+            "camera" => Bridge::camera(path),
+            "microphone" => Bridge::microphone(audio.ok_or("请选择虚拟音频输出设备")?),
+            _ => unreachable!(),
+        }))
+    }
+    fn with_bridge_start(dir: PathBuf, files: Arc<Files>, start_bridge: Arc<dyn Fn(&str, PathBuf, Option<u32>) -> Result<Bridge, String> + Send + Sync>) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
                 peers: BTreeMap::new(),
@@ -117,10 +130,27 @@ impl Hub {
             }),
             files,
             dir,
+            start_bridge,
+            retired:Mutex::new(Vec::new()),
+            starting:std::sync::atomic::AtomicUsize::new(0),
+            starts_finished:tokio::sync::Notify::new(),
         })
     }
     pub fn photo_access(&self, access: Arc<dyn PhotoAccess>) {
         self.state.lock().unwrap().photo = access;
+    }
+    fn retire(&self,bridge:Bridge){
+        let mut retired=self.retired.lock().unwrap();
+        retired.retain(|task|!task.is_finished());retired.push(bridge.retire());
+    }
+    pub async fn wait_retired(&self){
+        loop {
+            let finished=self.starts_finished.notified();tokio::pin!(finished);finished.as_mut().enable();
+            if self.starting.load(std::sync::atomic::Ordering::Acquire)==0 {break}
+            finished.await;
+        }
+        let retired=std::mem::take(&mut *self.retired.lock().unwrap());
+        let _=tokio::task::spawn_blocking(move||{for task in retired {let _=task.join();}}).await;
     }
     pub fn attach(
         self: &Arc<Self>,
@@ -147,6 +177,7 @@ impl Hub {
         )
     }
     fn detach(&self, session: &str) {
+        let mut retired=Vec::new();
         let mut s = self.state.lock().unwrap();
         s.peers.remove(session);
         for t in s.tasks.values_mut().filter(|t| t.session == session) {
@@ -160,9 +191,10 @@ impl Hub {
                     );
                 }
             }
-            t.bridge.take();
+            if let Some(bridge)=t.bridge.take(){retired.push(bridge)}
             t.row.preview.clear();
         }
+        drop(s);for bridge in retired {self.retire(bridge);}
     }
     pub fn revoke(&self, device: &str) {
         let ids: Vec<_> = self
@@ -230,19 +262,21 @@ impl Hub {
                 .get_mut(entry)
                 .filter(|t| t.row.device == device && t.session == session)
                 .ok_or("任务已失效")?;
-            t.bridge.take();
+            let bridge=t.bridge.take();
             t.row.preview.clear();
             t.row.phase = "stopped".into();
             t.row.detail = "电脑已停止".into();
-            send(
+            let result=send(
                 &output,
                 serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":entry}),
-            )?;
+            );
             if !t.row.transfer.is_empty() {
                 let _ = self
                     .files
                     .request(device, transfer::Input::Cancel(t.row.transfer.clone()));
             }
+            drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
+            result?;
             return Ok(entry.into());
         }
         if ["list", "fetch"].contains(&op) && !protocol::valid_id(entry) {
@@ -277,13 +311,6 @@ impl Hub {
             }
         }
         let id = protocol::random_id();
-        let bridge = match op {
-            "camera" => Some(Bridge::camera(
-                self.dir.join("camera").join(format!("{id}.jpg")),
-            )?),
-            "microphone" => Some(Bridge::microphone(audio.ok_or("请选择虚拟音频输出设备")?)?),
-            _ => None,
-        };
         let row = ResultRow {
             created_ms: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -305,29 +332,51 @@ impl Hub {
             id.clone(),
             Task {
                 row,
-                session,
+                session:session.clone(),
                 deadline: Instant::now()
                     + Duration::from_secs(if op == "photo" { 300 } else { 60 }),
                 last_seq: None,
                 last_time: 0,
                 last_frame: Instant::now(),
-                bridge,
+                bridge:None,
             },
         );
+        // Reserve the request while locked, then start the OS adapter independently.
+        // A stop/revoke during startup invalidates this reservation.
+        self.starting.fetch_add(1,std::sync::atomic::Ordering::AcqRel);
+        let _starting=Starting(self);
+        drop(s);
+        let started=match op {
+            "camera" | "microphone" => (self.start_bridge)(op,self.dir.join("camera").join(format!("{id}.jpg")),audio).map(Some),
+            _ => Ok(None),
+        };
+        let mut s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
+        if !s.peers.get(&session).is_some_and(|p|p.ready && p.device==device) || !s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)) {
+            drop(s);if let Ok(Some(bridge))=started {self.retire(bridge);}
+            return Err("请求已取消或连接关闭".into());
+        }
+        match started {
+            Ok(bridge)=>s.tasks.get_mut(&id).unwrap().bridge=bridge,
+            Err(error)=>{let t=s.tasks.get_mut(&id).unwrap();t.row.phase="failed".into();t.row.detail=error.clone();return Err(error)},
+        }
         if let Err(e) = send(
             &output,
             serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":op,"entry":entry,"offset":offset}),
         ) {
-            s.tasks.remove(&id);
+            let bridge=s.tasks.remove(&id).and_then(|t|t.bridge);drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Err(e);
         }
         Ok(id)
     }
     pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
-        if text.len() > 65536 {
+        let mut retired=None;
+        if text.len() > protocol::MAX_TEXT_BYTES {
             return Err("手机工具消息过长".into());
         }
         let control: Control = serde_json::from_str(text).map_err(|_| "手机工具消息格式错误")?;
+        if text.len()>crate::session_protocol::MAX_MESSAGE && !matches!(&control,Control::Listing {..}) {
+            return Err("手机工具控制消息过长".into());
+        }
         let mut s = self.state.lock().map_err(|_| "手机工具状态不可用")?;
         match control {
             Control::Hello { v, features } => {
@@ -386,7 +435,7 @@ impl Hub {
                     t.last_frame = Instant::now();
                 }
                 if !live(&phase) {
-                    t.bridge.take();
+                    retired=t.bridge.take();
                     t.row.preview.clear();
                 }
             }
@@ -542,6 +591,7 @@ impl Hub {
                 });
             }
         }
+        drop(s);if let Some(bridge)=retired {self.retire(bridge);}
         Ok(())
     }
     fn is_live(&self, session: &str, id: &str) -> bool {
@@ -581,12 +631,13 @@ impl Hub {
         {
             t.row.phase = "failed".into();
             t.row.detail = e;
-            t.bridge.take();
+            let bridge=t.bridge.take();
             t.row.preview.clear();
             let _ = send(
                 &output,
                 serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":p.id}),
             );
+            drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Ok(());
         }
         t.row.packets += 1;
@@ -596,6 +647,7 @@ impl Hub {
         Ok(())
     }
     pub fn tick(&self) {
+        let mut retired=Vec::new();
         let mut s = self.state.lock().unwrap();
         let peers = s
             .peers
@@ -610,7 +662,7 @@ impl Hub {
             {
                 t.row.phase = "failed".into();
                 t.row.detail = "手机请求或媒体输入超时，已停止".into();
-                t.bridge.take();
+                if let Some(bridge)=t.bridge.take(){retired.push(bridge)}
                 t.row.preview.clear();
                 if !t.row.transfer.is_empty() {
                     let _ = self.files.request(
@@ -626,6 +678,7 @@ impl Hub {
                 }
             }
         }
+        drop(s);for bridge in retired {self.retire(bridge);}
     }
     pub fn copy_photo(&self, id: &str) -> Result<(), String> {
         let (photo, path) = {
@@ -657,7 +710,8 @@ impl Hub {
             .get(id)
             .filter(|t| t.row.phase == "completed" && !t.row.location.is_empty())
             .ok_or("文件尚未接收完成")?;
-        media_bridge::open(Path::new(&t.row.location), folder)
+        let path=PathBuf::from(&t.row.location);drop(s);
+        media_bridge::open(&path, folder)
     }
 }
 fn live(phase: &str) -> bool {

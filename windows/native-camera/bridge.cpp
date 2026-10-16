@@ -11,11 +11,13 @@
 #include <fcntl.h>
 #include "source/VirtualCameraMediaSource.h"
 using Microsoft::WRL::ComPtr;
+#include "shared_audio.h"
 static int fail(HRESULT hr){std::cerr<<"HRESULT "<<std::hex<<hr<<std::endl;return 1;}
 static std::string utf8(const wchar_t* value){int n=WideCharToMultiByte(CP_UTF8,0,value,-1,nullptr,0,nullptr,nullptr);std::string s(n,'\0');WideCharToMultiByte(CP_UTF8,0,value,-1,s.data(),n,nullptr,nullptr);s.pop_back();return s;}
 static std::string escape(const std::string& value){std::string out;for(auto c:value){if(c=='"'||c=='\\')out+='\\';if(static_cast<unsigned char>(c)>=32)out+=c;}return out;}
 int wmain(int argc,wchar_t** argv){
     if(argc<2)return 2;
+    if(std::wstring(argv[1]).starts_with(L"--share-"))return shared_audio::run(argc,argv);
     CoInitializeEx(nullptr,COINIT_MULTITHREADED);MFStartup(MF_VERSION);
     _setmode(_fileno(stdin),_O_BINARY);
     std::wstring mode=argv[1];

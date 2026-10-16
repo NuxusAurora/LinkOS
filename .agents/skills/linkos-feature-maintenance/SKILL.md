@@ -5,6 +5,10 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-08外设目录响应与内部页面生命周期修复：完整4096字节文本帧、根层分页、页面owner及选择器/销毁清理见[外设与目录指导](references/phone-peripherals.md)。源码与证据以该指导及唯一真机清单为准，不能继续使用旧60000字节预算。
+
+会话所有权、慢 I/O、独立业务命令、可关闭背压与可选配置故障隔离见 [维护指导](references/feature-isolation.md)；对应 Android/Windows 生命周期和取消路径修改必须同时核对该指导。
+
 测试多实例与资源并发见 [维护指导](references/parallel-testing.md) 和 [设计计划](../../../docs/plans/Parallel_Test_Instances.md)：覆盖单实例锁、运行目录/WebView、监听端口、测试桥与队列 v2。共享队列迁移前继续 v1 全局 FIFO；验收状态见 HANDOFF。
 
 向同仓库 main 合入须另领共享 FIFO 合入票；等待冻结候选，取得资格后重查主线，以固定候选 SHA 快进并核对释放。需要同步/复验先释放再重新排队，操作与纯文档维护规则见 [main 合入取号](../linkos-test-queue/references/worktree-integration.md#main-合入取号)。
@@ -20,6 +24,9 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
+| 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
+| 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
+| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、独立电脑窗口、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | Huawei后台SocketException排查及手动应用启动管理恢复、32项私有诊断/#227–228证据见Screen_Background_Diagnostics_2026-10-11；770b9f0恢复/生命周期基线保持，完整实体矩阵继续RD-043；无输入/音频/录像 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |
@@ -30,8 +37,13 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 共享文本剪贴板、新短信验证码自动复制 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
-| 远控、通知镜像、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |
+| 手机应用升级：USB自动准备、配套APK与覆盖安装 | [应用升级指导](references/phone-app-update.md) | 6d5b797兼容Huawei API31包级安装记录；#221自动/AVD及限定解耦通过，#222已合入main，#223真实Huawei产品按钮升级/原数据信任摘要/启动和正常电脑部署通过；原绑定实际认证及RD-044异常/OEM矩阵待集中验收，证据USB_Update_API31_2026-10-11 |
+| 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
+| 远控 | 后续功能 | 规格规划，未验收、未授权实施 |
 | Android 四边灵动岛、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；应用内共享边线、生命周期与验证入口见该指导和 InApp_Island_Ring verification |
+
+| 远控、通知镜像、后续地址发现 | 后续功能 | 规格规划，未验收、未授权实施 |
+| Android 四边灵动岛、扁平可见胶囊、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；2026-10-07约24dp黑底/44dp触区见Island_Slim，RD-046待集中验收；应用内入口见InApp_Island_Ring |
 | LinkOS 单实例锁与重复启动 | [单实例指导](references/single-instance.md) | Windows入口持有内核锁；Android已有singleTask；实测见 Island_Perimeter verification |
 | Wi-Fi/蓝牙独立开关、同时监听、双地址迁移与自动选路 | [双通道指导](references/transports.md) | 源码已接入；静态/构建与待用户后续联测见 Dual_Transport verification，旧互斥流程已替换 |
 
@@ -64,3 +76,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 - 适用检查命令、关键正常/异常验收场景和输出位置。
 
 新增功能可以在 `references/` 新增聚焦的指导并从本索引链接。原功能变更优先更新现有小节，避免形成相互冲突的重复规则。
+
+
+2026-10-12固定身份换网发现与自定义名称见[可信设备指导](references/trusted-device-discovery.md)：协议、网络/取消、认证后选路、两端本机名称与手机可信显示名。实现7b915ca，第一阶段#234通过，真实热点/OEM及显示矩阵按RD-045集中验收；旧版手动地址/启动时IP说明仅作基线。
+
+2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。

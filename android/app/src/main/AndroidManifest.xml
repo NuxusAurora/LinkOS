@@ -10,16 +10,27 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent></queries>
+    <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
+        <service android:name=".notifications.PhoneNotificationListener" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
+        </service>
+        <activity android:name=".notifications.NotificationSettingsActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
         <service android:name=".chat.ChatService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".peripherals.CaptureService" android:exported="false" android:foregroundServiceType="camera|microphone" />
+        <service android:name=".screen.ScreenCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <service android:name=".audio.AudioShareService" android:exported="false" android:foregroundServiceType="mediaProjection|mediaPlayback" />
+        <activity android:name=".audio.AudioShareActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
+        <service android:name=".screen.ScreenVideoCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
+        <activity android:name=".screen.ScreenActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
         <activity android:name=".peripherals.PeripheralActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/Theme.LinkOS" />
         <receiver android:name=".clipboard.OtpSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
             <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>

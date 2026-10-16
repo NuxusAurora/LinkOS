@@ -1,5 +1,7 @@
 # Wi-Fi / 蓝牙双通道维护
 
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
+
 ## 自动排除虚拟网卡（2026-10-01）
 
 `windows/src-tauri/src/lan_addresses.rs` 独占IPv4枚举与网卡过滤，`session::addresses()`只调用它。Windows用if-addrs的IPv4 interface index查询GetIfEntry2，仅保留HardwareInterface位0、OperStatusUp、Type=6/71的物理以太网/Wi-Fi；排除虚拟、隧道、断开及回环/link-local/组播/广播/未指定地址。查询失败或缺失index拒绝该候选，不回退虚拟IP。不依赖名称或私网前缀；真实172网段仍允许。多物理接口按IPv4数值排序，不自动判断手机所在子网。
@@ -46,3 +48,10 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 4. 可在适用模拟器执行的迁移/分类 instrumentation 纳入第一阶段；安装两 APK 后用显式目标 adb -s <模拟器标识> shell am instrument -w -e class dev.linkos.app.pairing.TrustMigrationDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner，要求 OK (1 test)。临时 v1 DB→Room 2/双地址保存重启，不访问正式信任；真实手机升级/系统栈兼容继续留第二阶段，模拟器结果不代替。
    TransportFailureDeviceTest 同一 runner/class 参数入口，要求 OK (3 tests)，检查网络、嵌套证书和协议/UTF-8 分类，不执行真实连接。
 5. 真机矩阵步骤按 RUNBOOK“双通道”，待测状态统一维护 `docs/verification/Real_Device_Pending.md`；用户后续集中验收时取号逐项执行并登记。编译、自动、虚拟机、真机/视觉证据分别记录；同步本指导/索引及 HANDOFF 摘要，不推送。
+
+
+2026-10-12动态物理LAN监听/当前地址SAN及UDP53318可信编号路由提示见[可信设备指导](trusted-device-discovery.md)，实现7b915ca/#234第一阶段通过。测试实例额外10.0.2.2 SAN仅AVD使用，不能用于生产；设备身份仍为原公钥，IP只作为路由。RD-045真实热点/跨网卡/防火墙待测，旧版启动时固定IP说明作为基线。
+
+# 目录消息的出站上限
+
+普通认证、控制及手机目录响应的完整UTF-8信封均为4096字节；目录通过next偏移分页。Android `SessionTextLimits` 同时约束Wi-Fi与蓝牙出站，入站也保持原限制。修改须同步peripheral-v1、bluetooth-session-v1及两端边界回归，不能恢复历史65536/60000大页例外。2026-10-16整合证据见Feature_Isolation_Integration_2026-10-16；旧#143仅为历史。

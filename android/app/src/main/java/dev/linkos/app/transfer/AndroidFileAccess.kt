@@ -58,6 +58,7 @@ class AndroidFileAccess(private val context:Context,private val folder:String="D
                     return "$folder$savedName"
                 }
                 override fun abort() {try {closeStream()} finally {if(!completed) check(resolver.delete(uri,null,null)==1) {"未完成文件清理失败"}}}
+                override fun discard() {try {closeStream()} finally {check(resolver.delete(uri,null,null)==1) {"已取消收件清理失败"};completed=false}}
             }
         } catch(e:Exception) {resolver.delete(uri,null,null);throw e}
     }

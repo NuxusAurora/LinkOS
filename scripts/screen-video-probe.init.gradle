@@ -1,0 +1,7 @@
+// Opt-in test manifest. No production source set, permission, dependency or protocol changes.
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('android').sourceSets.getByName('androidTest')
+            .manifest.srcFile(p.file('src/videoProbe/AndroidManifest.xml'))
+    }
+}

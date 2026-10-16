@@ -1,0 +1,33 @@
+# 通知同步与快捷操作
+
+2026-10-15 用户授权通知同步、关闭、直接回复及原通知按钮。设计见 `docs/plans/Notifications.md`，验收以本轮证据及唯一真机清单为准，未验证不能标完成。
+
+## 入口与边界
+
+- `protocol/notification-v1.json`：严格4096字节平面JSON；字符串模式与yes/no；通知/版本/动作/请求均32位随机十六进制标识。三个动作槽，最多1024字节正文与回复；两端共享valid/invalid向量。
+- Android core `NotificationController.kt`：SessionExtension在主线程处理，`NotificationPort`可替换；显式双端mode、权限状态、操作请求幂等64项及20帧/秒。`LinkRuntime`只组合路由和生命周期；通知启用且监听实际就绪时保持自动会话，仍尊重原暂停/断连策略。
+- app `notifications/PhoneNotifications.kt`：独立偏好`linkos-notifications`、总开关默认关、逐应用白名单；系统NLS仅由BIND_NOTIFICATION_LISTENER_SERVICE绑定。处理原生发布/更新/撤销，8帧/秒合并泵、最多100条内存通知。监听中断/关闭/白名单改变立即清理。系统权限由用户手动确认，不能用已有短信权限替代。
+- `NotificationSettingsActivity.kt`：手机主页面「通知同步」，系统权限入口、状态、应用复选。使用Compose语义色/字体、safe drawing、48dp操作行和LazyColumn；不向浮球/胶囊追加设置。
+- Windows `notifications.rs`：Hub拥有单一手机选择、内存列表、准确版本命令、10秒待回执/600秒动作时效、实例目录原子偏好。`session.rs`只在认证和未撤权会话内分派，Guard按session精确清理。`notification_toast.rs`是独立Windows展示适配，转义XML，短横幅15秒过期；测试实例不注册/显示系统横幅。Windows自身横幅是短时系统展示，应用不写正文历史。
+- `windows/src/notifications.ts`/`.css`：独立「通知」导航，纯textContent，列表/回复/原按钮/关闭；不拼接通知HTML，不保留失效版本的回复草稿。应用内部按钮处理操作，系统横幅不携带凭据或动作参数。
+- Tauri命令与本机API调用同一Hub；GET `/v1/notifications`，PUT `/v1/notifications/configuration`，POST `/v1/notifications/action`；调用`scripts/desktop-api.py`，沿用loopback、DPAPI、限额和实例隔离。
+
+## 必须保持
+
+1. BLE/名称/IP不产生权限。双方都开启才发送；手机白名单与系统权限每次操作重新校验。旧客户端双方默认关闭不发送新契约。
+2. 本机保存PendingIntent，不通过协议接受/发送任意Intent、组件、包名指令。只支持原通知最多三个动作，直接回复必须单个自由文本RemoteInput；系统可能拒绝打开Activity或敏感操作，如实返回failed。
+3. 每次更新换revision，发布泵等待期间旧版先失效；操作前重新读取活动通知、比较签名、确认未撤销、未消费、未过期。锁屏返回locked，不绕过解锁/原应用确认。
+4. 同一revision最多执行一次，重复request复用原回执；请求冲突拒绝，不重试。`submitted`只表示PendingIntent提交，不能称消息送达；关闭通知同样只表示系统已收到关闭请求。
+5. 不转发LinkOS自身、分组汇总、secret、疑似OTP，不绕过Android敏感脱敏。无正文日志、离线补发或通知数据库；重连仅重新读取仍活动通知。
+6. 队列有界；溢出/发送失败不能继续保留可执行旧动作。撤权/断连/切换选择即时清列表和pending。旧Guard和回调只处理原session，不能破坏新连接。
+
+## 更新与验证
+
+先更新契约/共享向量，再改core/Hub、系统适配，最后组合/UI/API。协议与应用职责不倒置。通知测试必须与现有聊天/文件/剪贴板回归一同按FIFO执行；编译不代表实际监听或动作成功。
+
+- core `NotificationControllerTest` 与 Rust `notifications_tests`：严格向量、默认关闭、模式协商、权限、幂等冲突、旧连接/撤权、准确版本及限速。
+- 官方API36独立AVD：`NotificationDeviceTest`独立 notificationFixture APK（独立真实UID，测试后移除）实际NotificationManager/NLS/RemoteInput/PendingIntent验证发布/更新/撤销/回复/按钮/关闭/过滤/白名单；它的传输是隔离的适配夹具，不能称真实TLS双端集成。
+- 系统横幅、真实应用回复/动作、OEM后台/锁屏/敏感通知/蓝牙是独立验收范围，按实际证据列入真机清单。
+- 解耦复核检查core无Android/UI依赖，系统适配无UI依赖，UI/API共用Hub，断连/撤权与延迟泵取消归属清楚；不能以拆文件或测试通过替代此结论。
+
+- 构建原生夹具：`:notificationFixture:assembleDebug`，仅测试使用，不随产品打包。`scripts/notification-device-test.py --ticket N --owner OWNER --serial emulator-5582 --out <独立证据目录>`复用当前活动票；显式恢复原APK、监听授权和测试偏好，删除私有QR。调用方负责启动/关闭本票AVD，cargo构建环境使用独立CARGO_TARGET_DIR。

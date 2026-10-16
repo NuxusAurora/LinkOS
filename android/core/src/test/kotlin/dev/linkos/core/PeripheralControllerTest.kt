@@ -42,8 +42,35 @@ class PeripheralControllerTest {
     }
     @Test fun listingBudgetIncludesJsonEscapingAndRootLabelsStayWithinFrame(){
         fun rows(count:Int,name:String)=List(count){PeripheralEntry("a".repeat(32),name,true,0,"vnd.android.document/directory",0)}
-        assertTrue(PeripheralProtocol.listingFits(rows(32,"<".repeat(256))))
+        assertFalse(PeripheralProtocol.listingFits(rows(32,"<".repeat(256))))
         assertTrue(PeripheralProtocol.listingFits(rows(1,"<".repeat(1024))))
         assertFalse(PeripheralProtocol.listingFits(rows(50,"<".repeat(1024))))
+    }
+    @Test fun oversizedDirectoryReplyIsRejectedBeforeTransportSend()=runTest {
+        val c=PeripheralController(Access());val socket=Socket();c.connected(target,socket)
+        val id="b".repeat(32);c.frame(request(id,"roots"))
+        val rows=List(30){PeripheralEntry("a".repeat(32),"中文目录",true,0,"vnd.android.document/directory",0)}
+        assertTrue("Full listing must obey the 4096-byte text transport",runCatching {c.listing(id,rows,30)}.isFailure)
+        assertEquals("Oversized listing must not be emitted",1,socket.text.size)
+    }
+    @Test fun listingPagesPreserveEveryRootAndIncludeEnvelopeAndEscaping(){
+        val rows=List(48){PeripheralEntry("%032x".format(it),"中文\"\\".repeat(100),true,0,"vnd.android.document/directory",0)}
+        val received=mutableListOf<PeripheralEntry>();var offset=0;var pages=0
+        do {
+            val (page,next)=PeripheralProtocol.listingPage(rows,offset)
+            assertTrue(page.isNotEmpty());assertTrue(page.size<=50)
+            assertTrue(PeripheralProtocol.listingJson("a".repeat(32),page,next).toByteArray(Charsets.UTF_8).size<=4096)
+            received+=page;pages++
+            if(next==null)break
+            assertTrue(next>offset);offset=next
+        }while(true)
+        assertTrue(pages>1);assertEquals(rows,received)
+        assertTrue(PeripheralProtocol.listingPage(rows,48).first.isEmpty())
+        val vectors=JsonParser.parseString(javaClass.classLoader!!.getResource("peripheral-v1.json")!!.readText()).asJsonObject["vectors"].asJsonObject
+        vectors["listings"].asJsonArray.forEach {v->
+            val j=v.asJsonObject;val body=JsonParser.parseString(j["value"].asString).asJsonObject
+            val entries=com.google.gson.Gson().fromJson(body["entries"],Array<PeripheralEntry>::class.java).toList()
+            assertEquals(j["accepted"].asBoolean,PeripheralProtocol.listingFits(entries))
+        }
     }
 }
