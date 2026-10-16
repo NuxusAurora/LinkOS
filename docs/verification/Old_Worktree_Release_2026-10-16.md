@@ -166,3 +166,12 @@ owner `archive-phone-screen-20261016-01a12b01`，#372仅登记，#380执行保�
 两源目录合计216,921,051逻辑字节，扣除新保全副本为 **138,616,924字节，约132.2MiB净逻辑回收**；不是磁盘空闲空间前后差，不计少量回执/管理快照元数据开销。持久根内`preservation.json`列逐文件摘要与原路径，`external-files.json`为原外部238项清单，`junctions.json`、`archive-tools.json`及`verification.json`记录链接、管理附件与最终核对，commands保留实际命令。无临时缓存目录，原独占构建中间文件随管理归档释放，历史证据与共享工具保持。
 
 #386开始main为`e4951927966759a5e5e6092f4f949b35f5f337ac`，只追加本次事实及两份旧验证文档的路径映射，并移除本任务活动登记，保留其他聊天记录；文档在main实际提交静态核对，不执行新构建/功能测试、设备操作、日常两端替换、关机、重启或推送。唯一真机清单和历史验收结论不改；前文14项为首次盘点，本节只更新本聊天负责的2项。
+
+
+## Wi-Fi 独占构建缓存续清（2026-10-16）
+
+用户另明确要求清理本任务剩余独占构建缓存。#387仅登记、#388清理、#389文档收尾。原D:/tool/LinkOS/.builds/wifi-physical-address仅剩11文件共7650824字节，无junction/符号链接或来自该目录的运行进程，无活动依赖；main已包含原业务，不恢复旧开发/部署/关机待办。
+
+先将同源诊断linkos-lan-probe.exe、probe/Cargo.toml、Cargo.lock、src/main.rs与cargo-target/.rustc_info.json共5份257118字节，按原相对路径迁入.builds/old-worktree-release-20261016/wifi-physical-address-preserved/external-build。原源码仍保留当时path导入作为来源，不声称能在旧worktree删除后直接重编；复跑须以历史提交恢复来源或按最新main准备。调试符号PDB、depfile、锁与Cargo标记均为可再生缓存，未作为历史功能证据。
+
+SHA256逐项匹配后，仅对已核对绝对路径D:/tool/LinkOS/.builds/wifi-physical-address用原生PowerShell Remove-Item -LiteralPath -Recurse删除；清理后原目录不存在，新增5份与此前12份保留文件全部SHA复核通过。完整删除前文件清单、大小/哈希、迁移范围及成功回执见保留根cache-cleanup-receipt.json。净逻辑回收7393706字节，约7.05MiB（不含回执本身，不是磁盘空闲空间差测量）。前文外部目录保留是当时状态，现由本节更新。共享工具、日常客户端、原分支/归档快照及其他任务保持；无新功能测试/构建/部署/关机/推送。

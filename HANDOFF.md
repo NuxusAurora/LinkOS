@@ -739,3 +739,6 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 所属聊天已在FIFO #373管理归档island-slim，附件archived_worktree、原目录/Git登记移除，59ccd774分支/提交保留且已在main。80份历史原文件/87,188,663字节迁移并在归档前后SHA一致，稳定根为 `.builds/old-worktree-release-20261016/island-slim-preserved`；逐项回执、临时workbook登记匹配失败后保留在快照的异常，统一见 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)。#381仅文档静态核对和本地提交；RD-046与已有功能验收保持，无新构建/设备/部署/推送。
 
 2026-10-16所属聊天已管理归档feature-isolation旧worktree，磁盘/Git登记移除；历史产物与SHA迁移位置见 [旧worktree释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档feature-isolation2026-10-16)。main已包含b3c2770；既有整合证据和真机待测状态保持，本次没有业务/功能验收或部署变更。
+
+
+2026-10-16 Wi-Fi缓存续清：#388删除归档任务旧.builds/wifi-physical-address，新增5份必要诊断产物/源码/元信息迁至旧Wi-Fi保留根external-build，与原12份证据SHA均一致；净逻辑回收约7.05MiB。#389文档收尾，清单和引用集中docs/verification/Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节；无新测试/部署/关机/推送。

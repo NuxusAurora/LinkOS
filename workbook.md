@@ -105,8 +105,4 @@
 
 2026-10-16 archive-island-slim-20261016结束：#373已管理归档本聊天island-slim，附件/磁盘/Git登记核对通过；80原文件/87,188,663字节SHA一致保全至.builds/old-worktree-release-20261016/island-slim-preserved，分支59ccd774保留且main包含。临时登记移除断言失败而留入可恢复快照的异常已记录，主线本条为结束事实。#381仅文档静态核对/本地提交，无临时缓存、新业务/构建/功能或真机测试/部署/关机/推送；其他任务记录保持。清单及回执见docs/verification/Old_Worktree_Release_2026-10-16.md所属补充。
 
-## task: wifi-cache-cleanup-20261016
-- 状态：清理登记；用户要求回收已归档Wi-Fi任务剩余独占缓存。
-- 范围：仅D:/tool/LinkOS/.builds/wifi-physical-address；11文件，无junction/符号链接，无该目录可执行进程。
-- 保留：同源probe EXE、原Cargo.toml/lock/main.rs及编译器元信息逐项SHA迁至.builds/old-worktree-release-20261016/wifi-physical-address-preserved/external-build；此前12项历史证据全部保留。
-- 共享资源：FIFO；不操作共享缓存或日常客户端，不构建/测试/部署/关机/推送。PDB/depfile/锁及可再生缓存清理，命令和回执持久保存，无临时缓存。
+2026-10-16 wifi-cache-cleanup-20261016结束：#388已删除旧.builds/wifi-physical-address独占缓存，保留5份诊断产物/源码/元信息迁至旧Wi-Fi证据根external-build；新增5份及原12份SHA一致，净回收7393706字节。#389仅文档静态核对提交；回执cache-cleanup-receipt.json，详情见Old_Worktree_Release_2026-10-16.md，无临时缓存/自有进程/构建/测试/部署/关机/推送。

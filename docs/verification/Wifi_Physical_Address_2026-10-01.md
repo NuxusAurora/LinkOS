@@ -35,3 +35,6 @@ lan_addresses独占OS查询与纯过滤，session返回只读候选，connection
 ## 2026-10-16 归档更新
 
 旧设计worktree已由所属聊天按#361管理归档，目录/Git登记移除，main包含c82d5ff。12份旧dist/gen文件SHA一致迁至D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved（原相对路径保持，receipt.json）；外部D:/tool/LinkOS/.builds/wifi-physical-address诊断/构建目录保留。历史源码路径仅作来源，复跑以最新main另按授权准备；不恢复历史部署或关机任务。完整清理事实见Old_Worktree_Release_2026-10-16.md的wifi节，无新增功能验收。
+
+
+2026-10-16缓存续清更新：用户要求后，#388已清理原D:/tool/LinkOS/.builds/wifi-physical-address，诊断EXE、原probe源码/依赖锁及编译元信息迁至D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved/external-build，原相对路径保持；5份新增与原12份证据SHA一致。旧cargo run命令仅为当时证据，不能直接复跑已删除的源路径。删除清单/哈希在保留根cache-cleanup-receipt.json；详细事实集中Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节，不新增功能验收。

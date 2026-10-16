@@ -1100,3 +1100,6 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 旧island-slim工作区已管理归档。旧APK/截图/日志/Android报告可从 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved` 按原相对路径读取，例如 `artifacts/island-slim-20261007/LinkOS.apk`；这是历史产物，SHA保持。当前集成验证产物继续使用 `.builds/integrate-island-slim-20261016`。80文件清单、管理归档/磁盘/Git核对及临时登记异常集中在 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md) 与同父目录 `island-slim-receipt.json`；本轮无功能或真机验收变化。
 
 2026-10-16所属聊天已管理归档feature-isolation旧worktree，磁盘/Git登记移除；历史产物与SHA迁移位置见 [旧worktree释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档feature-isolation2026-10-16)。main已包含b3c2770；既有整合证据和真机待测状态保持，本次没有业务/功能验收或部署变更。
+
+
+2026-10-16 Wi-Fi历史外部构建路径更新：.builds/wifi-physical-address已清理，必要诊断EXE与原probe源码/锁/编译元信息位于.builds/old-worktree-release-20261016/wifi-physical-address-preserved/external-build，保留原相对路径；清单cache-cleanup-receipt.json。旧源码path导入仅作历史来源，复跑须按对应提交准备源码，不能直接使用已删除worktree路径。详见docs/verification/Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节。
