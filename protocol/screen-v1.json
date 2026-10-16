@@ -1,0 +1,74 @@
+{
+  "name": "LinkOS screen mirroring",
+  "version": 1,
+  "authorization": "Phone user consent, authenticated pinned TLS Wi-Fi, one target and one active stream. No remote input, audio, recording or Bluetooth media.",
+  "compatibility": "No unsolicited new control on connect; both ends must support screen-v1. Old desktop may disconnect when explicit screen_start is attempted.",
+  "controls": {
+    "phone": [
+      "screen_start",
+      "screen_stop"
+    ],
+    "desktop": [
+      "screen_state",
+      "screen_ack"
+    ],
+    "maxBytes": 4096,
+    "phases": [
+      "ready",
+      "failed",
+      "stopped"
+    ],
+    "id": "16 random bytes, lowercase hex, one use per authenticated session",
+    "flow": "At most one in-flight frame; next only after matching sequence ACK"
+  },
+  "media": {
+    "magic": "LPSC",
+    "headerBytes": 40,
+    "version": 1,
+    "kind": 1,
+    "reserved": "2 zero bytes",
+    "id": "16 bytes",
+    "sequence": "BE uint32 <=2^31-1, exact increment starting at zero",
+    "timeUs": "BE uint64 monotonic <=2^63-1",
+    "width": "BE uint16",
+    "height": "BE uint16",
+    "maxLongEdge": 1280,
+    "maxShortEdge": 720,
+    "payload": "independent JPEG matching header dimensions",
+    "payloadMaxBytes": 64000,
+    "maxFps": 8,
+    "staleAfterSeconds": 2,
+    "timeoutSeconds": 10,
+    "retention": "latest frame in memory only, erased on stop/revoke/disconnect"
+  },
+  "vectors": {
+    "validControls": [
+      "{\"v\":1,\"type\":\"screen_start\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":1,\"type\":\"screen_stop\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":1,\"type\":\"screen_state\",\"id\":\"00112233445566778899aabbccddeeff\",\"phase\":\"ready\",\"detail\":\"ready\"}",
+      "{\"v\":1,\"type\":\"screen_ack\",\"id\":\"00112233445566778899aabbccddeeff\",\"sequence\":0}"
+    ],
+    "invalidControls": [
+      "{\"v\":2,\"type\":\"screen_start\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":2,\"type\":\"screen_stop\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":2,\"type\":\"screen_state\",\"id\":\"00112233445566778899aabbccddeeff\",\"phase\":\"ready\",\"detail\":\"ready\"}",
+      "{\"v\":2,\"type\":\"screen_ack\",\"id\":\"00112233445566778899aabbccddeeff\",\"sequence\":0}",
+      "{\"v\":1,\"v\":1,\"type\":\"screen_start\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":1,\"type\":\"screen_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"extra\":true}",
+      "{\"v\":1,\"type\":\"screen_start\",\"id\":\"bad\"}",
+      "{\"v\":\"1\",\"type\":\"screen_start\",\"id\":\"00112233445566778899aabbccddeeff\"}",
+      "{\"v\":1,\"type\":\"screen_ack\",\"id\":\"00112233445566778899aabbccddeeff\",\"sequence\":-1}"
+    ],
+    "packets": [
+      {
+        "id": "00112233445566778899aabbccddeeff",
+        "sequence": 7,
+        "timeUs": 123456,
+        "width": 2,
+        "height": 3,
+        "payload": "ffd8ffd9",
+        "hex": "4c5053430101000000112233445566778899aabbccddeeff00000007000000000001e24000020003ffd8ffd9"
+      }
+    ]
+  }
+}

@@ -94,10 +94,10 @@ class PeripheralActivity:ComponentActivity() {
     }
     override fun onSaveInstanceState(outState:Bundle){outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();revision++}
-    override fun onStart(){super.onStart();started=true;runtime.activityStarted(this,true)}
+    override fun onStart(){super.onStart();started=true;runtime.foregroundStarted(this,true)}
     override fun onStop(){started=false;releaseIfStopped();super.onStop()}
-    override fun onDestroy(){runtime.activityStarted(this,false);super.onDestroy()}
-    private fun releaseIfStopped(){if(!started && permissionId==null && sharingPeer==null)runtime.activityStarted(this,false)}
+    override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}
+    private fun releaseIfStopped(){if(!started && permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false)}
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA

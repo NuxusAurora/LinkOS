@@ -29,7 +29,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                 try {
                     when(request.op) {
                         "roots","list" -> {
-                            val (rows,next)=if(request.op=="roots")folders.roots(peer) to null else folders.list(peer,request.entry,request.offset)
+                            val (rows,next)=if(request.op=="roots")PeripheralProtocol.listingPage(folders.roots(peer),request.offset) else folders.list(peer,request.entry,request.offset)
                             ensureActive();if(!controller.active(request.id))return@launch
                             controller.listing(request.id,rows,next)
                             controller.finish(request.id,"completed",if(rows.isEmpty())"没有可用条目，请在手机共享文件夹" else "目录已读取")

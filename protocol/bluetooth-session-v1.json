@@ -6,7 +6,7 @@
   "limits": {
     "tls_and_auth_seconds": 15,
     "text_bytes": 4096,
-    "peripheral_listing_bytes": 65536,
+    "peripheral_listing_bytes": 4096,
     "binary_bytes": 65576,
     "tls_record_bytes": 18432,
     "heartbeat_seconds": 15,
@@ -26,5 +26,5 @@
     ]
   },
   "routing_contract": "pairing-v1.json routing and optional alternate_endpoint; application switches do not toggle OS radios.",
-  "listing_contract": "Only authenticated phone-to-PC peripheral_listing may exceed text_bytes, up to peripheral_listing_bytes including the envelope; entries JSON <=60000 bytes and count <=50. All authentication, other controls and PC-to-phone text remain <=4096 bytes."
+  "listing_contract": "Authenticated directory pages, including the complete envelope, remain within the 4096-byte text limit. Large directories use next-offset pagination; other controls and authentication retain the same limit."
 }

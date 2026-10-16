@@ -3,6 +3,7 @@ use rcgen::{CertificateParams, KeyPair};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use std::{fs, path::Path, sync::Arc};
 use zeroize::Zeroizing;
+use crate::protected_storage::{protect, unprotect};
 
 pub struct Identity {
     pub id: String, pub config: Arc<rustls::ServerConfig>,
@@ -35,24 +36,3 @@ impl Identity {
         Ok(Self { id, config: Arc::new(config), #[cfg(test)] certificate: CertificateDer::from(cert.der().to_vec()) })
     }
 }
-
-#[cfg(windows)]
-fn dpapi(bytes: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
-    use windows::{core::PCWSTR, Win32::{Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN}, Foundation::{HLOCAL, LocalFree}}};
-    if bytes.len() > 16384 { return Err("身份文件过大".into()); }
-    let input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 };
-    let mut output = CRYPT_INTEGER_BLOB::default();
-    unsafe {
-        if encrypt { CryptProtectData(&input, PCWSTR::null(), None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut output) }
-        else { CryptUnprotectData(&input, None, None, None, None, CRYPTPROTECT_UI_FORBIDDEN, &mut output) }
-        .map_err(|_| "当前 Windows 用户无法保护或解密电脑身份")?;
-        let result = std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec();
-        std::ptr::write_bytes(output.pbData, 0, output.cbData as usize);
-        let _ = LocalFree(Some(HLOCAL(output.pbData.cast())));
-        Ok(result)
-    }
-}
-#[cfg(windows)] fn protect(bytes: &[u8]) -> Result<Vec<u8>, String> { dpapi(bytes, true) }
-#[cfg(windows)] fn unprotect(bytes: &[u8]) -> Result<Vec<u8>, String> { dpapi(bytes, false) }
-#[cfg(not(windows))] fn protect(_: &[u8]) -> Result<Vec<u8>, String> { Err("需要 Windows DPAPI".into()) }
-#[cfg(not(windows))] fn unprotect(_: &[u8]) -> Result<Vec<u8>, String> { Err("需要 Windows DPAPI".into()) }

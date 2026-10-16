@@ -370,7 +370,7 @@ impl Hub {
     }
     pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
         let mut retired=None;
-        if text.len() > protocol::LISTING_TEXT_BYTES {
+        if text.len() > protocol::MAX_TEXT_BYTES {
             return Err("手机工具消息过长".into());
         }
         let control: Control = serde_json::from_str(text).map_err(|_| "手机工具消息格式错误")?;

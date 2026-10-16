@@ -1,5 +1,217 @@
 # Handoff
 
+## 通知同步与快捷操作，第一阶段通过（2026-10-15）
+
+用户明确授权直接回复及原通知按钮；独立codex/notification-sync，基线a1bedd0。手机逐应用白名单/系统通知访问与双端开关，电脑通知列表/准确版本动作/回复/关闭及loopback API已实现。#322补齐手机设置UI，复用#320 core92/lint0/真实NLS与TLS三操作/隔离EXE API/前端宽窄预览及#316 Rust5+95，限定解耦复核通过；失败、队列误启动记录、源码/产物与清理集中[通知证据](docs/verification/Notifications_2026-10-15.md)。尚未构建完整发行组合或替换日常两端；真实应用/OEM/锁屏/横幅及深色大字只维护RD-048。实现bbc59ca、RD-048已提交；#325将候选b5f4a8f精确快进main，实际309个生产/测试输入与验证候选一致。管理worktree已归档、独占缓存约5.06GiB已清理，产物/证据保持；#326仅文档收尾，不推送。
+
+## 遗留工作区收尾（2026-10-15）
+
+#321已清理14份旧投屏失败候选并撤销screen-integration中断合并，两工作区干净、HEAD保持。共享耳机/Wi-Fi的两处遗留workbook事实集中保存并收尾；通知同步未操作。三个未合入分支当时因main普通程序占用搁置，现需同步最新main及复验，未擅自合入。详情与验证边界见[收尾记录](docs/verification/Worktree_Closeout_2026-10-15.md)；#323纯文档本地提交，不推送。
+
+## 旧耳机构建缓存清理（2026-10-15）
+
+FIFO #317 删除两批已结束耳机构建的 Cargo 中间目录，约3.10 GiB；124项保留文件SHA-256一致，日常发行组合、备份、证据及通知同步活动构建保留。详情见[清理补充](docs/verification/Cache_Cleanup_2026-10-13.md#2026-10-15-补充清理)。无功能或设备验收变动；#319仅文档收尾，不推送。
+
+## 共享耳机用户实测通过，记录收尾（2026-10-15）
+
+用户明确确认已自行测试通过并要求记录合并；RD-047本次共享耳机问题按用户验收通过关闭，取消此前间断诊断修复待办。实现92e3fbb已在main，无新业务代码待合入；#314仅文档维护、静态核对及本地提交，不推送。用户反馈原文、版本未重新核对及扩展矩阵限制集中见[专项补充](docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)，当前清单以[RD-047顶部](docs/verification/Real_Device_Pending.md)为准。下方#312失败及下一步描述是当时历史，不再表示当前待修复状态。
+
+## 共享耳机双向长时测试完成，电脑耳机方向待修复复测（2026-10-13）
+
+#312第二阶段已清理释放，整票failed：现有日常组合与原绑定保持；电脑声音到手机耳机的普通/Home/完整锁屏受控15分钟子范围及准确停止通过，手机声音到电脑耳机在三个场景均有听感间断。首次手机耳机名义锁屏被唤醒/停媒，未作完整通过，已另补完整5分钟；当前分项统一见[RD-047](docs/verification/Real_Device_Pending.md)，版本、反馈、命令与证据集中[专项记录](docs/verification/Shared_Audio_Matrix_2026-10-13.md)。普通PID23584留用，音频共享/服务/子进程及独占缓存已清理，本轮没有创建worktree。无业务代码改动，#313仅文档静态核对和本地提交，不推送。
+
+下一步在独立worktree定位手机采集/确认窗口→Windows有界播放队列→原生render的丢帧或欠载位置，先补仅元数据诊断再决定修复；当前没有测得传输丢包率，约1%听感不能作网络统计。修复按第一阶段再重开RD-047对应真机项；小时级、其他媒体/OEM/异常及完整视觉仍未覆盖。旧#310短旋律及第一阶段证据保留，不与本轮不同方向的失败混为同一结论。
+
+## 连续音频修复已部署，实体耳机旋律单项通过（2026-10-13）
+
+实现92e3fbb，#308第一阶段及限定解耦复查通过；#309已将候选bcdba53快进main，并在main实际源码上重跑原生连续性测试通过。#310已保留原绑定部署helper6bb5c493（EXE e83d9ab7、Huawei APK c2417111不变），用户对15秒原创测试旋律确认“流畅，电脑无外放”；API准确停止、原静音/音量保持、手机服务及音频子进程清理通过。普通PID23584在稳定日常路径留用。准确来源、失败历史、命令、合入与清理回执集中[连续音频记录](docs/verification/Shared_Audio_Continuity_2026-10-13.md)，未覆盖矩阵仅维护[RD-047](docs/verification/Real_Device_Pending.md)。本任务约4.77GiB逻辑构建缓存及临时缓存已清理，必要产物/证据保持；管理工具因worktree归属原聊天拒绝转接，工作区保留待原聊天归档或归属恢复。无未完成代码，不推送。
+
+## 共享耳机本机 API 与电脑静音，第一阶段通过（2026-10-13）
+
+API实现a3950d1，静音修正3a3faea，独立codex/desktop-audio-api，基线fa14d136。五个音频接口与UI共用Hub；Windows采集Bridge持原生静音租约，停止/故障/父进程退出恢复原mute且不改音量/默认设备。#295 Rust5+89、虚拟WASAPI静音PCM/恢复/故障、实际API36认证回执及五API、npm15/build和发行EXE合作退出通过；限定解耦复核通过。当前发行e83d9ab7 EXE/5006821b helper，手机同源c2417111；准备同步最新main及单项真机复测。#287用户已听到手机AirPods提示音，但电脑也外放，整票failed；新版本尚无听感结论。准确输入、产物、失败与清理集中[本轮证据](docs/verification/Desktop_Audio_API_2026-10-13.md)，声音/异常/视觉只维护[RD-047](docs/verification/Real_Device_Pending.md)。用户已授权耳机连手机、同Wi-Fi、只在耳机播放及停止恢复；接口不足需补建并写md。不推送；全部合入且无依赖后归档本设计工作区并回收独占缓存。
+
+## 电脑本机 API 旧工作区归档（2026-10-13）
+
+#293 完成 Codex 管理归档，旧目录和 Git worktree 登记已移除，C 盘可用空间当轮观察增加约 5.34 GiB。此前复制且核对的 182 个原文件（343.28 MiB）随后按用户明确“这些都删了”“直接删除，我给你授权”全部删除；`D:/tool/LinkOS/.builds/desktop-local-api-20261012` 已不存在。源码/Git 可恢复归档、主目录日常程序和其他任务保持；当时 APK/EXE/原始验收备份已不再保留，后续复验重新构建取号。当前状态、删除回执及恢复边界集中[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)。#299 仅文档收尾，本地提交，不推送。
+
+## 原编号发现工作区已管理归档（2026-10-13）
+
+trusted-device-discovery旧checkout已由Codex管理归档，目录及Git worktree登记移除；必要产物/验收证据迁移到D盘稳定根并通过102项摘要核对，C盘可用空间观察增加约4.50 GiB。归档回执、恢复入口、保留目录和静态核对见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。仅维护文档，未改业务源码或新增功能验收，不推送。
+
+## 旧构建缓存清理（2026-10-13）
+
+#282 删除 110 个 Cargo 中间缓存目录，逻辑大小约 57.136 GiB；1794 项保留产物/证据摘要全部一致，当轮 D 盘实际可用空间增加约 48.545 GiB。活动构建、日常 EXE 配套、共享工具及全部 17 个额外 worktree 保留。#286 后续申请已取消，第二批计划未执行；管理归档权限、未合入/未提交及活动依赖条件详见[清理记录](docs/verification/Cache_Cleanup_2026-10-13.md)。#288 仅文档核对与本地提交，不推送，无新增功能验收结论。
+
+## 双向可选共享耳机，第一阶段通过（2026-10-13）
+
+实现70449ce，独立codex/shared-headphones，基线3eeb399；同步最新main文档后a1a4f93，运行源码摘要保持，#274复验通过。耳机固定连手机或电脑，另一端经可信Wi-Fi发送立体声PCM并在耳机端混播，独立音量、两端/通知停止；不管理蓝牙配对/默认设备。#273 core88/Rust5+84/双APK/lint0/API36十二项通过，#270/#272适用原生链路、短PCM双向认证与实际界面证据复用，限定解耦复核通过。准确产物/源码、失败修复、清理与保留项集中[验证记录](docs/verification/Shared_Headphones_2026-10-13.md)，第二阶段只维护[RD-047](docs/verification/Real_Device_Pending.md)。当前未部署日常手机/电脑，真实AirPods混播、延迟/路由/后台及活动视觉待验收；发行EXE/配套helper及同签名APK须按本实现构建，版本未递增，不把旧同版升级包当新实现。Windows共享所选播放端全部应用声音、发送端仍可能出声，私人通话先停止。必要证据保留，自己的测试/AVD资源及缓存已清理；#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
+
+## 后台换网真机两轮通过（2026-10-13）
+
+#265已同签名覆盖Huawei API31的0f0e2289 APK并保持原绑定；用户开启后台胶囊导致夹具全偏好比较失败、WPS占53317导致电脑Wi-Fi启动失败均如实保留。用户授权结束精确WPS云进程后，#266手机Home/ChatService、STA/AP/VPN并存及电脑蓝牙关闭条件下两轮真实Wi-Fi/热点往返、新认证/TCP/专用消息与每段60秒稳定通过；手机发送方向也收到一次。恢复仍约19–35秒。原Keystore可用、DPAPI字节/两端唯一信任及权限保持，电脑原网络/通道恢复，普通新版留用，测试资源释放。详细版本、命令、失败与清理见[本轮证据](docs/verification/Background_Network_Retest_2026-10-13.md)。业务源码未改，第一阶段/限定解耦沿用#261，长时/锁屏/OEM/文件/投屏及视觉继续[RD-045/046及继承项](docs/verification/Real_Device_Pending.md)；不推送。
+
+## 后台发现出口修复，第一阶段通过（2026-10-12）
+
+独立codex/seamless-network-recovery，基线dc895eb。#255/256实际发现查询绑定WIFI|VPN/tun0；已修复为非VPN物理Wi-Fi与并存热点各自IPv4查询。#258有效RED，#259 core84/双APK/lint0错误，#261官方API36 B平台5与原绑定UDP/Keystore/Room/TLS恢复/撤销1通过，限定解耦复查通过，清理完成。准确命令/摘要/失败夹具及限制见[证据](docs/verification/Seamless_Network_Recovery_2026-10-12.md)。手机新版未部署，真实后台复测仍待完成，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。电脑用本机API，不使用Computer Use，不推送。
+
+## 电脑本机 API 已部署，后台切热点未恢复（2026-10-12）
+
+实现13c860c，用户要求电脑API替代Computer Use。#249/#250自动回归、API36真实TLS/Keystore及发行EXE第一阶段通过，限定解耦复核通过；#252将候选a91ba63精确快进main，#253 fe66c42f普通EXE/桥/DLL已部署，原DPAPI/信任公钥/权限及电脑通道偏好保持，手机仍61bf93e APK未重装。API和前台Wi-Fi/热点消息子范围通过，两端各1条，无新增重复；前台恢复约27–36秒。用户开启后台后Home+ChatService运行时切热点超过110秒未认证，整票failed，不能称无感通过。下一步独立worktree查清STA/热点并存与后台恢复，保留安全及暂停语义。准确版本、失败、计时限制与清理集中[证据](docs/verification/Desktop_Local_API_2026-10-12.md)，状态只维护[RD-045/046](docs/verification/Real_Device_Pending.md)。自有观察器/测试资源已结束，正常API电脑及用户后台服务留用、电脑原通道已恢复；#254仅文档收尾，不推送。
+
+## 换网新版已部署，手机旧重复电脑已清理（2026-10-12）
+
+#239完整发行构建/同签名校验通过，#240已将a8df6e9 EXE及61bf93e APK覆盖日常电脑/Huawei API31，原DPAPI、信任及手机原安装/数据保持。#240 Esc/#241及#243 USB中断历史保留。#244已在产品UI核对并删除未连接的旧c53070f1本机记录，保留当前e1b92a6f；Room/实际页面只剩1台电脑、冷启原Keystore蓝牙认证恢复，电脑原身份/手机信任权限及保留记录字段保持。用户反馈未重新绑定，旧/新身份的创建过程未确证，不按名称/IP自动合并公钥。准确版本、辅助核对失败/修正、视觉和清理证据集中见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)，唯一[RD-045及继承项](docs/verification/Real_Device_Pending.md)仍保留Wi-Fi/热点完整换网、双向业务、名称/显示和投屏未验收矩阵。无业务源码变更，task-cache已清理、活动登记结束、测试资源释放；普通新版留运行，#245只文档收尾，不推送。
+
+下方“未部署”等描述保留各轮当时状态；当前部署以上节为准。
+
+## 固定编号发现与自定义名称（2026-10-12）
+
+实现7b915ca，独立codex/trusted-device-discovery，基线main0263df5；原server_id/公钥保留，UDP53318提供当前地址候选，原TLS/SAN/签名/ready验证后才更新端点。Windows当前物理LAN监听/SAN随地址更新；两端连接设置可保存本机名称，手机可信电脑详情可改本地显示名。手机名下次认证同步，电脑名用于新绑定，不覆盖手机原可信显示名。
+
+最终第一阶段#234 core84、前端15、Rust5+73、双APK/lint0、隔离原生EXE、API36 B实际UDP/原绑定TLS/Room更名旧地址恢复1+宿主1及名称/系统仪器7通过；两端本机名称设置已实际预览，电脑中文长名/空错误/重开与身份字节保持通过。范围限定解耦复查通过。准确版本、失败历史、环境中断/恢复、来源、截图与限制集中见[本轮证据](docs/verification/Trusted_Device_Discovery_2026-10-12.md)；未部署普通EXE/真实手机，新版热点/物理网卡/OEM及显示矩阵按唯一[RD-045及继承项](docs/verification/Real_Device_Pending.md)待用户集中真机测试。
+
+自己EXE/AVD/宿主/reverse/端口及测试profile/task-cache已清理，B原信任/偏好6文件逐字节恢复；命令/日志/产物/私有备份于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，102文件摘要一致，不提交生成物或私密数据。旧工作区的管理归档状态、稳定路径和回执见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)。FIFO #236已将候选d2eb920精确快进main，18个被测输入LF归一后匹配；#237仅文档收尾。准确合入回执见本轮证据，不推送。后续集中测试前构建完整发行EXE及同签名APK、核对原身份/数据与真实serial，不用本轮调试EXE替换完整发行包。
+
+## 集中真机局部验收与热点换网设计（2026-10-12）
+
+#230已failed释放：原绑定Huawei API31/0.1.1诊断APK及普通6d5b797 EXE，在拔USB真实LAN混合使用653.49秒、Home与普通App后台各>60秒及电脑全屏通过；用户换个人热点后Wi-Fi无法恢复，改用蓝牙。停止与换网重叠，不能独立认定完整停止/释放，重授权/锁屏/外设等未继续。版本SHA、实际命令、采样间隙和遮挡限制集中见[验收记录](docs/verification/Real_Device_Acceptance_2026-10-12.md)，当前状态仅维护[RD-043/044与原未通过项](docs/verification/Real_Device_Pending.md)。自有观察进程exit0、缓存清理，普通程序/ADB/其他worktree保留，未改业务或部署，不推送。
+
+用户随后授权“按内置固定编号识别，换网络环境仍可核对并连接”，并追加自定义设备名称。该授权已在上节独立worktree实施；广播地址和名称不产生信任，原TLS pin/签名/授权不放宽。手机实际热点错误/保存端点尚未读取，不把旧IP推断当完整实机根因；原稳定性证据不覆盖新源码。
+
+## Huawei后台投屏断开排查（2026-10-11，配置已恢复）
+
+用户确认华为“应用启动管理”原为自动管理，改为手动管理后恢复。此前真实Wi-Fi投屏拔USB后台重复断开，SocketException先于采集回收，进程未死/电池白名单已放行。实现`5a478f0`仅保存32项私有诊断与可选Home/Settings回归，不改保活、协议或心跳；#227短视频26.52fps及后台各30秒通过，#228追加日志隐私/IO失败仪器2及构建/lint通过，范围限定解耦复查通过。观察器失败/旧ID不能阻断原释放；实际范围、失败与SHA集中见[本轮证据](docs/verification/Screen_Background_Diagnostics_2026-10-11.md)。
+
+Huawei现为0.1.1/code2同签名诊断APK，绑定数据保持；普通电脑未替换，用户已拔USB留正常使用。恢复后未由ADB计时；原绑定真实LAN认证/投屏子范围已补到RD-044，后台配置单项记录在RD-043，完整长时/硬件/OEM矩阵继续按[唯一清单](docs/verification/Real_Device_Pending.md)待用户集中真机测试。自己AVD/测试实例/reverse/仪器已结束，AVD原信任字节恢复；证据、命令、APK与私有回滚备份保留在D:/tool/LinkOS/.builds/screen-background-fix-20261011，task-cache清理后留回执。本地提交/主线合入回执保存同目录main-merge.json，不推送。
+
+## 两端0.1.1部署与USB升级API31修复（2026-10-11，已完成）
+
+按“下一步”推进两端0.1.1部署时，Huawei API31包级firstInstallTime触发原解析器安全拒绝。独立codex/usb-update-api31，基线main3ddb3f2，修复6d5b797：当前用户块优先，兼容首个用户块之前的包级记录，空/重复与跨用户借用拒绝。#220有效红灯、#221前端15/Rust70+5、完整release及API36 B实际旧包升级/原用户与数据/信任摘要通过，249输入字节不变，范围限定解耦复查通过；资源已清理释放。来源/产物、失败与清理更正集中见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。
+
+#222已将固定候选2a9b0be快进main并核对受测输入；#223部署修复EXE到固定普通路径，经产品“安装新版”将Huawei PLA-AL10升级为0.1.1/code2，同版不重复安装。原user/安装时间/数据目录、手机信任DB/WAL/SHM及电脑身份/信任摘要保持；用户重新连接解锁后手机启动通过。电脑正常环境PID21636响应，手机PID7979留运行，自有测试资源及两处task-cache已清理，#224仅文档收尾。唯一[RD-044](docs/verification/Real_Device_Pending.md)记录此次部分通过；连接页仍尝试Wi-Fi重连，原绑定/Keystore实际认证与硬件/异常矩阵待用户集中验收。其他worktree保持，不推送。以下为历史状态。
+
+## 下一版 USB 手机应用升级（2026-10-11，已合入main）
+
+独立codex/phone-app-update，基线main d6d73c20，实现932b7ca：0.1.1/code2完整EXE自带同签名APK及官方ADB，连接页检测唯一授权USB手机、自动传送、明确点击“安装新版”覆盖；绑定当前Android用户及原数据标识，拒绝同版/降级/目标变化，不改变旧v1连接协议。第一阶段最终#214通过并清理，前端15/Rust68+5/core78、构建/lint、实际API36 B旧包覆盖与数据/信任摘要及正常/720px UI预览通过。范围限定解耦复核通过，失败历史、实际证据及系统安装事务限制集中见[升级证据](docs/verification/Phone_App_Update_2026-10-11.md)。
+
+FIFO #215已将干净main从d6d73c20精确快进到固定候选98acdeaaa0cfe1292a984c67e9401ae2e41e0075（实现932b7ca、清单/证据文档98acdea）；#216仅文档收尾。合入核对246个输入字节一致，3个既有文件仅换行差异，归一后全部一致、运行Git diff为空；#215备注提前声称249个字节相同，已在本批证据和merge-main.json明确更正。清单[RD-044及继承硬件条目](docs/verification/Real_Device_Pending.md)待用户集中真机测试。没有互联网更新服务器、没有替换普通电脑或实体手机；原PID40800留运行。自己的测试实例/reverse/AVD/端口、手机marker/缓存、测试bundle缓存和task-cache已清理并核对，命令/日志/产物保留；工作登记已清理，不推送。以下为各轮历史状态。
+
+## 新版电脑程序已替换（2026-10-11）
+
+按用户“先只替换电脑”，固定 EXE 已替换为第一阶段 #205 验证的 770b9f0 产物；新版 PID40800 主窗口持续响应，正常用户 TEMP 启动，生产身份/绑定文件字节不变，旧三文件备份核对通过。手机安装取消，实体手机仍为历史无投屏 APK。#209 的电脑子范围通过，原票因取消手机子范围按 interrupted 关闭；#210 仅文档收尾。回执、SHA、恢复路径及限制见[替换记录](docs/verification/Screen_Deploy_2026-10-11.md)。自己的 task-cache 已清理，普通应用留运行，无新增真机功能/视觉结论，RD 状态保持，不推送。下文部署描述是各轮历史状态。
+
+## 投屏恢复修复与主线集成完成（2026-10-11）
+
+实现770b9f0：合并已提交视频投屏与最新main，修复旧恢复Promise迟到失败误停新decoder；保留目录分页/外设页owner机制，修正Runtime订阅前初始化并纳入活动投屏保活。第一阶段最终#205通过并清理释放后提交；前端15/宿主6/Rust57+5/core78、构建/lint，以及API36 B适用仪器10、实际视频完整短矩阵1和相机TLS/生命周期仪器1+宿主1通过。范围限定解耦复核通过，失败历史、来源/产物和视觉限制集中见[集成证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
+
+FIFO #206已将干净main从275380d97eb1da3fd81cbbc999c01bc2baee5e23精确快进至固定候选8b99971aff5de24af8047d2f87b2bdb6042b690b（实现770b9f0、清单/指导文档8b99971），被测运行源码diff为空；原普通EXE在ignored构建目录运行且不依赖主线源码，未覆盖产物或停止用户实例。#207仅文档收尾，不增加测试结论。task-cache已实际清理并核对不存在，命令/证据/产物及依赖目标保留，自己的测试进程/AVD/端口/reverse已结束。
+
+该集成轮未重新部署；后续电脑替换见上节，手机仍为下节的无投屏版本。新版及RD-036–038直接生命周期复测按[唯一清单](docs/verification/Real_Device_Pending.md)，RD-043仍待用户集中真机测试。旧投屏worktree14份未提交候选及screen-integration暂存工作前后摘要不变，不推送。以下带日期段落描述各轮历史状态。
+
+## EXE构建与手机安装（2026-10-11）
+
+按用户要求从当前main既有源码完成固定EXE/桥接器/DLL和Android APK构建，华为PLA-AL10覆盖安装Success、MainActivity启动ok，设备APK哈希与本次产物一致，数据目录保持。最终普通电脑PID9424窗口响应正常，手机应用留运行。产物、SHA、命令及范围见[交付记录](docs/verification/Build_Install_2026-10-11.md)；APK在artifacts/build-install-20261011/LinkOS.apk，电脑仍用既有固定release路径。
+
+#196因构建途中旧EXE重新启动锁定目标而失败，旧三文件保持完整；#198重试构建/安装通过。#199清理本次应用继承TEMP所占临时文件，重启到正常环境，缓存确认不存在，并更正#198过早报告清理完成的note。#200仅文档收尾，本地提交，不推送。190源码输入字节摘要前后一致；本轮没有新功能/视觉验收，RD-036–038继续待用户集中真机测试。
+
+## 手机APK安装（2026-10-11，先前单项安装）
+
+按用户单项要求，FIFO #193将2026-10-08目录预算/内部外设页修复APK覆盖安装到USB华为PLA-AL10，并启动MainActivity。安装Success、启动Status ok、设备base.apk SHA-256与原第一阶段产物一致；install -r保留应用数据目录。安装回执、路径及限制见[本次安装记录](docs/verification/Phone_APK_Install_2026-10-11.md)。手机应用留运行；没有功能或视觉验收、没有替换电脑EXE，唯一真机待测清单状态不变。#194仅文档收尾，本地提交，不推送。
+
+## 目录预算与内部外设页修复（2026-10-08）
+
+独立codex/peripheral-session-fixes，基线main333315c，实现69f887c：目录按完整JSON的4096字节分页，根层可继续加载；主页面/外设页面分别登记前台归属，后台胶囊关闭时切页和旋转保持会话，全部退后台后清理。
+
+第一阶段#190通过；同运行源码#189 core63、前端2、Rust41（4手动宿主忽略）、两APK/lint0、官方API36 AVD目录/导航7通过；#190实际Camera2/TLS照片及内部页/旋转/SAF取消/返回/Home仪器1+宿主1通过。首次桥等待10s超时未复现，已保留阶段诊断与失败记录。解耦复查通过，范围/保留项和命令见[专项证据](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。
+
+第二阶段只更新[RD-036–038待测版本](docs/verification/Real_Device_Pending.md)，待用户集中真机复测；旧#170失败证据保留。新APK及日志保留在设计worktree artifacts/peripheral-session-fixes，未更新真实手机或固定正式EXE；Windows需重建后验证根层“加载更多”，当前正式产物仍是2026-10-07版。第一阶段资源已清理释放，本地提交，不推送。
+
+FIFO #191已将干净无占用main从333315c精确快进至候选14b4dee（实现69f887c、待测/指导文档14b4dee）。189个受测输入中185个字节一致、4个仅CRLF/LF差异；归一换行后全部一致，Git源码diff为空，详见专项证据的合入核对。#192仅保存本次合入和workbook清理，无新增测试结论。专属任务脚本缓存已清理，命令副本/产物/日志留设计worktree，构建依赖目标保留供复跑；分支与worktree保留，不推送。
+
+## 集中真机验收（2026-10-08）
+
+main `f10f37d`、2026-10-07 APK/EXE，物理USB HUAWEI PLA-AL10 / Android12 API31。#170真机Android仪器28/29通过，密码自动取消断言失败；安全桥接与双向100MiB USB转发各Android1+Rust宿主1通过，哈希一致。普通实例真实LAN双向消息/小文件、正确五位密码绑定、专用文件只读下载/另存及旧会话能力拒绝部分通过。运行源码189文件前后一致，没有功能修改或新增第一阶段结果。
+
+失败与剩余范围只维护在[唯一清单本轮覆盖](docs/verification/Real_Device_Pending.md)：RD-038较大目录列表失败，疑似目录响应预算与4KiB发送限制冲突；RD-036–038在后台胶囊关闭时进入外设页断连。RD-035当前坐标手动取消/重开及真实UDP密码成功，但自动断言失败仍保留。照片未获手机确认/快门后正常等待超时，没有真实照片/系统粘贴证据；摄像头未注册，会议/音频/蓝牙及更多设备矩阵未测。
+
+用户“没地方开启”已通过直接打开华为所有文件访问页处理：开关实际已开，appops/Environment API确认；没有用ADB授予特殊权限。临时后台/共享开关恢复原关闭，原可信记录保留，当前电脑endpoint更新为有效LAN地址。自有EXE/Java/端口/reverse/测试夹具/缓存清理后#170 failed释放；#171仅文档静态维护和本地提交，不推送。完整命令、产物摘要、截图、失败复现和清理见[实机记录](docs/verification/Real_Device_ADB_2026-10-08.md)。下一步先独立worktree修复目录预算和内部页生命周期，按第一阶段复验后重新登记/真机复测。
+
+## 新版本构建交付（2026-10-07）
+
+已从干净 main `c82d5fff12d6cc574d45bbfbc0d38864c9720935` 构建 Windows 固定输出及 Android Debug APK，应用版本仍为 `0.1.0`。Windows 原生 DLL/桥接器、TypeScript/Vite、release 均成功；实际普通启动 PID15964、窗口句柄非零且响应正常。Android 首次因旧 C 盘增量缓存失败（#164），隔离本项目生成缓存后 #165 完整重建成功，lint 0 errors / 31 warnings / 3 hints，APK v2 签名校验通过。构建输入摘要前后一致，无功能源码或依赖修改。
+
+电脑程序为 `.builds/phone-peripherals/cargo-target/release/linkos.exe`；手机安装包为 `artifacts/new-version-20261007/LinkOS.apk`。本地回执、日志和最终普通启动记录保存于该 artifacts 目录，详细摘要及命令见 [本次构建记录](docs/verification/New_Version_2026-10-07.md)。本次缓存和自己的 Java 守护进程已清理，生成产物不提交；纯文档维护票 #166 更新交接和运行说明并本地提交，不推送。
+
+本轮只构建及核对启动/产物，未执行自动回归、模拟器、真机或视觉测试。原真机待测状态保留；后续用户集中验收继续按 [唯一清单](docs/verification/Real_Device_Pending.md) 取号执行，使用本次产物并记录实际版本。Wi-Fi 过滤实现 `1786c1f` 已在 main 中，本次 EXE 已包含；手机 LAN 连接仍按 RD-040 验收。
+
+## 视频第6步独立结构复查（2026-10-11）
+
+已完成主代理跨链复查，结论**未通过**：发现P2，`screen-video-player.mjs:72` 的旧recover Promise迟到失败会销毁已配置并接收首IDR的新代decoder。#201现有player回归6/6通过，纯fixture确认第2代被旧第1代失败清屏/停止，票以failed释放；职责/身份/有限预算的逐项证据和后续最小修复/两类回归见[复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。
+
+本轮只保存复查/交接文档，不修源码。第5步实现6268522及#179/#186证据、两端产物摘要已核对保留；[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、硬件编解码、实体端到端/LAN及OEM/温度仍待用户集中验收。下一步修复该代际归属、按FIFO验证并更新候选后重查；当前不能标记第6步通过。
+
+旧JPEG11修改/3未跟踪共14份摘要保持，仍因原第一阶段失败而未提交/交付。文档静态检查和本地提交按本轮范围完成；无本轮临时缓存或测试进程，未替换普通客户端、合入main或推送。下面第5步为历史功能通过状态。
+
+## 视频管线第5步长时与异常（2026-10-08，本步通过）
+
+本轮实现 **`626852225c1dadf12d6ec0ff9816772c619d5f66`**，版本登记见[RD-043](docs/verification/Real_Device_Pending.md)。纯Hub补持续慢消费压力恢复及IPC配置事件占槽背压；新增长时资源/延迟门槛和完整仪器矩阵，认证、系统授权与协议不变。
+
+**#186 passed**并清理释放：正式动态603.1276秒、16,071不同画面、平均**26.65fps**，每窗25.30–27.54；PC本地p95前/后23.5/25.3ms，资源增量及有界队列通过。全部质量档/回升、方向、decoder/拥塞、零AU20秒、保护黑屏、两端/OS窗口/通知停止、真实锁屏、重授权/断连通过。同源#179宿主2/前端11/Rust56+5/core76及构建/release；最终仪器APK/lint0错误20 warnings。细节/来源/范围限定解耦通过/视觉结果见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。
+
+第5步当时下一步为[视频计划](docs/plans/Screen_Video_Pipeline.md)第6步独立结构复查，当前复查结论见上方2026-10-11记录。[RD-043](docs/verification/Real_Device_Pending.md) Huawei同5GHz、实体端到端延迟、硬件加速、弱网/OEM/温度仍未验证。两端产物及持久证据在 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，保持设计分支。
+
+原JPEG候选/main.rs旧补丁14份摘要保持，未混入构建或提交；自己的EXE/仪器/reverse/AVD及端口已清理，AVD原通知/锁屏设置已恢复。临时构建副本/脚本/失败profile缓存已清理，APK/EXE、日志、XML、截图及摘要保留。以下步骤1–4为历史。
+
+## 视频管线第4步恢复与方向（2026-10-07，历史）
+
+最终 **`379db01a1f7a14bb01ffe5de55919d336b186fc0`**（包含主体798707a），同一 `codex/phone-screen-mirroring` worktree。认证消费反馈/有限质量滞回，队列满、decoder错误或拥塞解除后的积压突发退休旧依赖，新配置+首IDR恢复；旋转/尺寸/质量使用同次授权的同一VirtualDisplay resize/setSurface。恢复3次/10秒，等新配置5秒、每代首IDR5秒；心跳不延长首IDR截止。
+
+**#163 passed**：前端11/Rust54+5/core76、两APK/release/lint0错误20 warnings；API36 B真实仪器1、20秒不同绘制**26.37fps**，PC同端接收至绘制p95 **21.6ms**（非端到端）。方向gen1–3、decoder注入后gen4、真实650ms消费IPC使4Mbps降2Mbps、解除后突发恢复gen5、静态16秒、双端停止/清屏/新系统确认/断连通过。证据、摘要、失败修正、结构/技能复查及截图限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)。#162中间候选也通过，#157–161失败历史保留。
+
+下一步[视频计划](docs/plans/Screen_Video_Pipeline.md)**第5步**：至少10分钟、资源/延迟稳定、低档尺寸/FPS与回升、零AU心跳及完整异常矩阵；第6步最终独立结构及[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz真机。当前短时AVD/注入不证明硬件/实体LAN/OEM。最终两端产物在 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007`；旧第3步AVC开发候选不支持feedback，两端同步更新。
+
+原JPEG/v2候选11修改/3未跟踪和main.rs旧screen_frame补丁完整保留、未提交。继续本设计worktree，从只含本轮修改及已提交基线的索引副本构建，不能打包全部dirty源码。自己的AVD/EXE/reverse/端口及临时副本/脚本/失败profile备份已清理，证据/APK/EXE/既有cargo缓存保留。普通PID6744/首版产物保留，未安装真机、合入main或推送。本节为当前状态，以下步骤1–3与JPEG为历史。
+
+## 视频管线第3步正式媒体连接（2026-10-07，本步通过）
+
+完成：实现 `1c81389a99aa09ca2a09fda63d5611fa30f2f1c6`，同一投屏设计worktree。ScreenActivity默认走单次系统授权→Surface AVC→身份/当前控制绑定的独立WSS→有限二进制Channel→WebCodecs；手机不等视频逐帧网络ACK。四AU/4 MiB本地窗口及TCP背压、单残片500ms、真实静态心跳、停止清屏与平台销毁。FIFO #156通过并清理释放，干净源码前端9、Rust51+5/core73、两APK/lint0错误（20 warnings）；API36 B真实生命周期仪器1及20秒不同绘制 **27.48fps**、PC接收至绘制p95 **19.7ms**，不是端到端延迟。实际截图已看，源/产物摘要、命令、失败修正与边界复查见 [第3步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。
+
+未提交：原JPEG/v2候选11份修改/3份未跟踪文件仍完整保留，未通过性能门槛；本轮没有混入提交。main.rs旧screen_frame改动仍属于旧候选。最终验证从本轮Git索引导出干净副本，排除旧候选；不要把当前全部dirty源码构建算作干净交付。
+
+下一步：[视频计划](docs/plans/Screen_Video_Pipeline.md) **第4步**，拥堵统计/码率滞回、失效依赖清理及IDR恢复、方向/尺寸代际与同一VirtualDisplay适配。当前队列满/解码异常/方向改变会明确结束，需新系统授权；还未做自适应或方向连续切换。第5步再做10分钟与完整异常矩阵，第6步最终结构/真机。Huawei硬件、电脑实际硬件解码和实体LAN仍待验证；[RD-043](docs/verification/Real_Device_Pending.md)登记本次开发版本及后续验收条件，待用户集中真机测试。
+
+其他：持续产物/证据 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`；复用此独立cargo-target可减少后续构建。临时干净副本/观察脚本/测试备份已清理，截图/日志/摘要/APK/EXE保留。普通PID6744/首版EXE保留，没有替换运行程序、合入main或推送。本节为当前状态，以下第1–2步和JPEG描述保留为历史。
+
+## 视频管线第2步媒体契约（2026-10-07，通过）
+
+实现 `b00c50ae19ca496899f51655d02f7d4f2bfd7dfb`，同一投屏worktree；独立 screen-media-v1/AVC 契约、Rust纯库和Kotlin模块，不接入生产路由。当前连接代际/请求绑定，协商有限预算，SPS/PPS/方向代际、IDR/序号/PTS校验，单访问单元2 MiB/块60,000/500ms残片清理。FIFO #150 Rust5/core75/两APK/lint0错误（34 warnings）及API36 ART共享向量1通过，源码和旧JPEG候选摘要未变化。解耦复查通过，详见 [本步证据](docs/verification/Screen_Media_Contract_2026-10-07.md)。
+
+下一步为 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第3步：正式身份绑定的持续媒体连接、有限流控和二进制推送/WebCodecs显示；第4–6步再处理恢复/长时/真机。协议通过不代表正式H.264已接入；首版 [RD-043](docs/verification/Real_Device_Pending.md) 待测保持，补记前置证据。旧JPEG/v2候选因性能门槛未通过保持未提交，本步未改它们。普通PID6744/首版产物保留，未合入main、未替换、未推送。测试AVD/文件/Gradle清理并passed释放；持久证据 `.builds/screen-media-contract-20261007` 仅作协议仪器产物。
+
+## 视频管线第1步能力验证（2026-10-07，通过）
+
+实现 `80319dd`，同一投屏worktree；FIFO #149通过并清理释放。测试APK真实系统拒绝/授权、MediaProjection→MediaCodec Surface AVC→真实Tauri WebCodecs/RAF显示、时长停止及资源释放；解析回归4、测试APK构建成功。API36 B软件编码 `c2.android.avc.encoder`，576×1280/30fps/4Mbps/0B帧/1秒GOP，6秒动态不同绘制29.47fps；20秒598编码/解码帧、574不同绘制。PC本地接收至绘制p50/p95为15.1/29.6ms，不是端到端延迟。实际截图已看，详情及解耦复查见 [能力证据](docs/verification/Screen_Video_Capability_2026-10-07.md)。
+
+本轮仅提交隔离测试模块，正式客户端/生产协议/CSP未改；原JPEG未通过候选保留未提交，不混入本轮。原EXE/APK及普通PID6744保留；测试自身EXE/Node连接/reverse/B AVD/监听已清理。真机 [RD-043](docs/verification/Real_Device_Pending.md) 原首版实现不变，补记能力证据，继续待集中测试。电脑实际硬件解码、Huawei硬件/实体Wi-Fi、方向变化/异常恢复及10分钟尚未验收。
+
+下一步按 [视频计划](docs/plans/Screen_Video_Pipeline.md) 第2步稳定独立媒体版本/能力协商、codec配置/代际/关键帧/时间戳及有限重组，Rust/Kotlin共享有效与非法向量；之后第3步接入正式身份绑定的持续媒体通道。未合入main、未替换运行程序、未推送。下节“步骤1尚未实施”描述是此前状态，已由本节取代。
+
+## 投屏卡顿与厂商方案调研（2026-10-07，修复未通过）
+
+用户反馈 Mate70 Pro 同 Wi-Fi 动画/滑动不流畅，追加要求参考大厂方案。已核对微软 Miracast、华为官方排查资料、Android API 和 scrcpy 官方架构；后续采用 Surface 视频编码、有限队列和低延迟播放的方案见 [Screen_Video_Pipeline](docs/plans/Screen_Video_Pipeline.md)。H.264 尚未实现，华为硬件/实体 LAN 和桌面硬件解码均未验证。
+
+同一设计 worktree 中的未提交 JPEG/v2 候选：30fps 时隙、像素复用/条件 IPC。#146 B36 真实动态画面首版接收/不同图片加载6.63/5.65fps，候选13.23/13.31fps，未达18fps门槛。#147 TCP_NODELAY 单独试验无改善证据，已撤回；#148 Windows7/Rust45与release通过，测试APK因Gson编译依赖失败，未执行设备测试。清理释放后使用Android JSONObject修复测试报告，独立 assembleDebugAndroidTest成功，仅构建证据；诊断动态联调仍未执行。详见 [性能记录](docs/verification/Screen_Smooth_2026-10-07.md)。不提交未通过实现，不更新RD-043为新版本通过。
+
+所有测试票已结束，无自有AVD/测试监听；本轮隔离输出位于`D:/tool/LinkOS/.builds/phone-screen-smooth`。原首版客户端在`D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`运行（本轮核对PID6744），未覆盖产物、未安装物理手机、未合入main、未推送。下一步从视频方案步骤1验证真实编码→解码→显示能力，再稳定协议，不能继续把JPEG目标帧率当实际流畅度。
+
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+独立 `codex/phone-screen-mirroring`，实现 `624f814000415d2dd06a5b663da1153d42fb02af`，main 基线 `c82d5fff12d6cc574d45bbfbc0d38864c9720935`。手机选择可信电脑，每次系统确认后经 Wi-Fi 显示于独立电脑窗口；全屏、方向变化、两端停止和断连清屏。独立 screen 协议/控制器、MediaProjection 服务、接收Hub及窗口适配；只读快照、单次授权ID和一个在途帧，采集资源按ID关闭，停止前延迟UI响应丢弃。解耦复查通过；不增加音频、输入控制、录像或自动采集。
+
+#142 已 passed 并清理释放：前端5、Rust44/4手动桥忽略，复用同源 core66/lint0错误；API36 B 的真实系统拒绝/授权、MediaProjection→固定证书TLS→原生画面、横竖/全屏、电脑停止、重新授权、手机停止和断连仪器1通过，截图已查看。详细失败历史、源码/产物摘要和命令见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。唯一清单 [RD-043](docs/verification/Real_Device_Pending.md) 已登记；OEM/实体LAN/保护内容/通知及窗口关闭仍待用户集中验收。
+
+APK `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；EXE及同目录组件在该目录 `cargo-target/release/`。普通客户端 PID7744 在 main 固定输出运行，main干净且仍为基线；按占用规则保留设计分支，未合入 main、未替换正式程序、未安装物理手机、未推送。测试自身 EXE/reverse/二维码/报告/手机/AVD已清理，无测试监听；Windows仅残留零线程/零句柄的QEMU PID项，未动他人进程。
+
 ## 功能隔离修复（2026-10-07，第一阶段通过）
 
 独立 `codex/feature-isolation`，main基线c82d5ff。修复会话对聊天后台依赖、两端慢文件I/O阻塞、Windows总锁/外设启动与销毁/读写互卡、本地拥塞终止重连、可选配置损坏阻断启动，以及联调发现的合法大目录4KiB发送限制。维护入口 `references/feature-isolation.md`，计划与边界见Feature_Isolation.md。
@@ -12,7 +224,7 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。
 
-当前普通客户端PID9552从main下固定输出运行，保留设计分支；未合入main、未替换EXE、未改手机endpoint、未推送。后续main可用时按合入FIFO核对最新main并复验必要变化，部署新版后核对192监听；旧手机地址需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过。
+历史交付时普通客户端PID9552从main下固定输出运行，保留设计分支；当时未替换EXE或修改手机endpoint。2026-10-07已核对 main `c82d5ff` 包含实现 `1786c1f`，并完成上述新版构建；旧手机地址仍需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过，RD-040状态不变。
 
 ## 电脑固定输出替换（2026-10-01）
 

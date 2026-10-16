@@ -1,0 +1,7 @@
+// Explicit test-only motion scene. No production Activity or capture permission bypass.
+allprojects { p ->
+    p.plugins.withId('com.android.application') {
+        p.extensions.getByName('android').sourceSets.getByName('androidTest')
+            .manifest.srcFile(p.file('src/videoStream/AndroidManifest.xml'))
+    }
+}

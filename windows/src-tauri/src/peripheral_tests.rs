@@ -48,9 +48,9 @@ fn temp() -> PathBuf {
     std::env::temp_dir().join(format!("linkos-peripheral-{}", protocol::random_id()))
 }
 #[test]
-fn legal_large_listings_match_bluetooth_contract_and_route_on_both_channels() {
+fn oversized_listings_are_rejected_on_both_channels() {
     let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/bluetooth-session-v1.json")).unwrap();
-    assert_eq!(contract["limits"]["peripheral_listing_bytes"].as_u64().unwrap() as usize,protocol::LISTING_TEXT_BYTES);
+    assert_eq!(contract["limits"]["peripheral_listing_bytes"].as_u64().unwrap() as usize,protocol::MAX_TEXT_BYTES);
     assert_eq!(contract["limits"]["text_bytes"].as_u64().unwrap() as usize,crate::session_protocol::MAX_MESSAGE);
     let dir=temp();let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
     for (session,device,route) in [("wifi","d1","Wi-Fi"),("bt","d2","蓝牙")] {
@@ -58,8 +58,8 @@ fn legal_large_listings_match_bluetooth_contract_and_route_on_both_channels() {
         let id=h.request(device,"roots","",0,None).unwrap();
         let entries:Vec<_>=(0..50).map(|i|serde_json::json!({"id":format!("{i:032x}"),"name":format!("file_{i}_{}","x".repeat(160)),"directory":false,"size":9,"mime":"text/plain","modified":1})).collect();
         let text=serde_json::json!({"v":1,"type":"peripheral_listing","id":id,"entries":entries}).to_string();
-        assert!(text.len()>4096);h.route(session,&text).unwrap();
-        assert_eq!(h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap().entries.len(),50);
+        assert!(text.len()>4096);assert!(h.route(session,&text).is_err());
+        assert!(h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap().entries.is_empty());
     }
 }
 fn hello(h: &Arc<Hub>, session: &str) {
@@ -87,6 +87,19 @@ fn shared_media_vectors_and_rejections() {
         invalid[6] = 1;
         assert!(protocol::packet(&invalid).is_err());
         assert!(protocol::packet(&bytes[..35]).is_err());
+    }
+}
+#[test]
+fn shared_listing_vectors_obey_text_transport_budget() {
+    let j: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/peripheral-v1.json")).unwrap();
+    for vector in j["vectors"]["listings"].as_array().unwrap() {
+        let dir = temp();
+        let h = Hub::new(dir.clone(), Files::new(dir.clone(), dir.join("received")));
+        let (_guard, _output) = h.attach("s".into(), "d".into(), "Wi-Fi");
+        hello(&h, "s");
+        let id = h.request("d", "roots", "", 0, None).unwrap();
+        let text = vector["value"].as_str().unwrap().replace("00112233445566778899aabbccddeeff", &id);
+        assert_eq!(h.route("s", &text).is_ok(), vector["accepted"].as_bool().unwrap());
     }
 }
 #[tokio::test]

@@ -1,10 +1,265 @@
 # LinkOS 运行与验证
 
+## 通知同步与操作（2026-10-15）
+
+手机主页面「通知同步」开启总开关、手动授予系统通知访问并选择应用；Windows「通知」选择可信手机并开启。回复、原通知按钮与关闭只在通知仍有效且手机解锁时提交。设置默认关闭；操作未确认不自动重试。实现入口、契约、系统适配与测试见[通知维护指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)，设计见[Notifications](docs/plans/Notifications.md)。第一阶段已通过，准确票号/命令/产物/失败和视觉边界集中[通知证据](docs/verification/Notifications_2026-10-15.md)，真实应用/OEM/锁屏/系统横幅按RD-048待用户集中真机测试；未部署日常两端。 #325已合入main，原设计worktree已管理归档；复跑从当前main新建隔离工作区或恢复归档，并调整历史命令路径。保留产物/日志在 `D:/tool/LinkOS/.builds/notification-sync-20261015`，自己的Cargo目标及测试profile已删除；验收debug EXE需要当前工作区Vite1420，不替代完整发行组合。
+
+电脑操作优先使用 `scripts/desktop-api.py --path /v1/notifications`；配置 PUT `/v1/notifications/configuration` 用 device/enabled；操作 POST `/v1/notifications/action` 用 device/id/revision/action/text。必须从当前快照取准确标识；回执submitted仅指手机系统接受，不表示业务消息送达。沿用原DPAPI/loopback授权，不输出令牌或通知正文。
+
+2026-10-15旧投屏JPEG/v2失败候选及旧整合merge已清理，勿按历史workbook恢复它们用于构建；当前正式投屏以main为准。三个未合入分支的后续同步/复验条件及遗留文档收尾见[工作区收尾](docs/verification/Worktree_Closeout_2026-10-15.md)。
+
+2026-10-15 已回收旧耳机构建的中间缓存；顶层发行文件与备份保持，后续重新编译会重建缓存。路径、摘要和保留原因见[清理补充](docs/verification/Cache_Cleanup_2026-10-13.md#2026-10-15-补充清理)。
+
+## 共享耳机用户验收状态（2026-10-15）
+
+用户自行测试后明确确认通过；RD-047本次间断问题已按用户反馈关闭，已有实现在main，本轮仅文档收尾。反馈来源、未提供的新版本/时长明细和扩展矩阵边界集中见[专项补充](docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)。#312失败及下方复测说明保留历史；后续仅在新问题或明确扩展验收需求时另取测试票，不因旧失败自动启动修复或重测。
+
+## 共享耳机双向长时与后台真机测试（2026-10-13）
+
+当前分项以[RD-047](docs/verification/Real_Device_Pending.md)为准；#312实际命令、产物/设备摘要、三段时长、听感失败与受控锁屏补测集中[双向长时记录](docs/verification/Shared_Audio_Matrix_2026-10-13.md)。日常组合保持，最终共享已停止，普通应用留运行。复测先取新FIFO票、显式Huawei serial、保存原身份/配置和摘要；电脑控制使用`scripts/desktop-api.py`的音频API，测试旋律用既有helper明确render端；换方向先精确id停止，再配置和由手机开始。
+
+持续PCM供音须在独立播放线程，API/ADB状态读取不得阻塞供音。锁屏检查同时验证实际休眠与本地媒体播放，不能仅依据分段名称或计时；被唤醒或停媒时记录条件变化并另测。声音质量由真实听感确认，与同会话持续性分开判定，不从听感估计推导传输丢包率。观察器原始命令留本轮证据目录、绑定已结束#312，复跑须重新绑定新票，不能直接沿用旧资格。源码职责仍见[共享耳机维护](.agents/skills/linkos-feature-maintenance/references/shared-headphones.md)。
+
+## 共享耳机连续音乐修复（2026-10-13）
+
+Windows入口`windows/native-camera/shared_audio.h`：48k立体声PCM16短分片在采集适配层组为7680字节/40ms，四包确认窗口与协议不变。明确虚拟render端并取得FIFO后，原生构建使用`scripts/build-media-bridge.ps1 -OutputDirectory <独立输出>`；将同源helper放在Cargo测试EXE旁，设置`LINKOS_AUDIO_ENDPOINT`，执行`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml --bin linkos native_sender_continuity_with_delayed_ack -- --ignored --nocapture`，同时执行既有静音与原生Stream故障回归。比较连续音频时长，不能仅看峰值。准确命令/版本、#308结果与组合发行包在[连续音乐证据](docs/verification/Shared_Audio_Continuity_2026-10-13.md)，真实音乐听感只维护RD-047。EXE和手机输入未变时可保留已验EXE/APK，配套新helper后须做实际组合冒烟；本轮delivery目录为该记录的resume-01a137cb/delivery。
+
+当前普通电脑运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`（EXE e83d9ab7、helper6bb5c493），原绑定与连接偏好保持；Huawei APK仍同签名c2417111。电脑capture已通过API配置Realtek；手机“共享耳机→手机→开始共享”由用户发起，结束可用API按当前id停止。本轮#310旋律听感与停止子范围通过，分享现已停止；其他媒体/方向/后台矩阵见RD-047。构建target已清理，复验需重新构建并取号；稳定发行组合和原始证据保留上述delivery目录。原worktree归属旧聊天，管理归档拒绝转接，清理恢复条件见专项证据。
+
+## 电脑 API 旧工作区归档及历史文件删除（2026-10-13）
+
+原 `desktop-local-api` checkout 已管理归档；曾保存的 182 个历史文件（343.28 MiB）已按用户要求全部删除，原 `.builds/desktop-local-api-20261012` 保存目录已不存在。原辅助命令、测试宿主、APK/EXE、调试符号及原始验收备份不可从该目录复用。当前入口仍是 main 的 `scripts/desktop-api.py` 与已提交维护/协议指导；后续按源码重新构建并取号验收。源码归档、摘要清单和删除回执见[归档记录](docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md)，Git 归档不包含这些已删除的 ignored 原文件。日常程序继续使用主目录安装路径。
+
+## 当前后台换网部署与复测（2026-10-13）
+
+Huawei API31已ADB同签名覆盖0f0e2289 APK，普通电脑仍fe66c42f API EXE。#266真实后台两轮Wi-Fi/个人热点往返及双向消息子范围通过，具体计时、版本/命令/证据与剩余边界集中[复测记录](docs/verification/Background_Network_Retest_2026-10-13.md)，状态只维护[真机清单](docs/verification/Real_Device_Pending.md)。电脑内嵌升级APK未重打包。复跑先FIFO，保持原绑定，手机开启后台胶囊与目标个人热点，电脑API临时关闭产品蓝牙后核对实际TCP/新认证/消息与60秒稳定，结束恢复原网络/通道。53317启动失败先只读核对端口所属，不能擅自结束无关程序；本轮用户明确授权结束占端口的WPS云服务。以下日期段落按各轮历史理解。
+
+## 后台换网发现出口（2026-10-12）
+
+Android入口`pairing/TrustedDiscoveryRoutes.kt`/`TrustedDeviceClient.kt`，约束见[可信发现指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md)。先FIFO：core与双APK/lint后，在官方B明确`emulator-5582`、用户已解锁且AndroidWifi有IPv4时运行`TrustedDiscoveryNetworkTest`（5），再按`scripts/pairing-key-device-test.ps1`补齐隔离宿主动态TCP reverse执行`PairingKeyDeviceTest`。都不能替代Huawei并存STA/AP/VPN后台真机。命令、源码/产物SHA、失败/清理集中见[证据](docs/verification/Seamless_Network_Recovery_2026-10-12.md)。生产电脑操作用`scripts/desktop-api.py`；热点名称为用户确认的“末光的移动设备”，不使用Computer Use。
+
+电脑本机API第一阶段#249/#250通过，#253已部署fe66c42f普通EXE，手机生产代码未改：契约`protocol/desktop-api-v1.json`，入口`local_api.rs`/`desktop_control.rs`，调用`scripts/desktop-api.py`。普通启动在`%LOCALAPPDATA%/dev.linkos.desktop/local-api.json`发布动态地址/当前用户DPAPI加密令牌；测试实例在各自`state`发布。`rtk proxy python -B scripts/desktop-api.py`默认GET `/v1/status`；GET `/v1/chat`读取确认状态，PUT `/v1/channels/wifi`或`bluetooth`用JSON `enabled`控制通道，POST `/v1/chat`用`device`/`text`向既有可信设备发消息。Python调用`call(state_dir,method,path,body)`避免命令行JSON转义；客户端无代理/重定向/自动重试，令牌不打印。首版不提供配对、撤销、权限修改或采集。标准回归/平台桥/实际发行EXE验证方法见[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-local-api.md)，准确命令、摘要、失败及局限集中[验证记录](docs/verification/Desktop_Local_API_2026-10-12.md)。
+
+2026-10-12日常两端已覆盖完整换网发现发行包：电脑仍运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`，电脑该轮发行来源为API实现`13c860c`（其历史保存文件已按用户要求删除）；手机仍`.builds/trusted-discovery-deploy-20261012-01a12f6e/phone-package/LinkOS.apk`（61bf93e）；完整摘要、原身份/数据核对、#239–244及复测步骤见[部署诊断记录](docs/verification/Trusted_Discovery_Deploy_2026-10-12.md)。#244已通过产品UI移除手机旧c530记录、保留有效e1记录；冷启后Room/界面均1台电脑且蓝牙原认证恢复，电脑原身份/手机权限保持。后续#253前台切网消息/两端各1条通过，后台开启后切热点仍失败；完整无感恢复/小文件/OEM矩阵继续待修复复测，最新证据见[API及切网记录](docs/verification/Desktop_Local_API_2026-10-12.md)。再次重复时先取号比较每条记录与生产SPKI，不能按名称/IP合并不同公钥；离线移除旧电脑记录时不撤销当前电脑的有效手机绑定。下方历史段落中的“未部署/当前”仅指对应批次，当前真机状态统一见RD-045。
+
+## 原编号发现与自定义名称（2026-10-12）
+
+实现7b915ca，第一阶段#234通过，源码已按FIFO合入main，准确合入回执见下方验证文档；未替换日常客户端或实体手机。运行入口：手机“连接→连接设置→手机名称”，保存后下次认证同步到电脑；电脑“连接→连接设置→电脑名称”，保存用于新绑定；手机已绑定电脑“详情→设备名称”仅改本机显示名，保持原身份和权限。合法名称限制沿用1–64 UTF-8字节/无控制字符，错误输入提示缩短为单行。
+
+协议`protocol/trusted-discovery-v1.json`、Windows `trusted_discovery.rs`/`device_name.rs`/`session.rs`，Android `TrustedDeviceClient.kt`/`TrustedDiscoveryProtocol.kt`/`PairingController.kt`/`TrustDatabase.kt`及组合层`LinkApplication.kt`。职责、兼容、维护与取消路径见[专用指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md)。UDP53318是公开编号查询，回复源地址为候选，不携带名称/绑定凭据；TCP接受当前物理LAN地址并使用原DPAPI身份，认证成功才保存新地址。仅可达LAN/热点，不支持互联网中继；已连接蓝牙不会自动被Wi-Fi发现替换，投屏仍须Wi-Fi及每次系统确认。
+
+复跑先FIFO取号，再从最新main创建或复用可用设计worktree并隔离输出。标准npm/cargo/Gradle、`PairingKeyDeviceTest`与名称/认证/迁移仪器命令、实际来源与产物SHA集中见[验证文档](docs/verification/Trusted_Device_Discovery_2026-10-12.md)，不重复维护第二份。官方API36 B目标必须显式`emulator-5582`；2026-10-13原两APK、调试EXE、日志/截图/命令及私有回滚备份已迁移至`D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved`，产物分别位于`outputs/android/LinkOS.apk`、`outputs/android/LinkOS-test.apk`、`outputs/windows/linkos.exe`。旧worktree管理归档及恢复信息见[归档记录](docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md)；历史命令/JSON的旧路径仅记录当时环境，重跑须调整为当前可用工作区。测试EXE显式`--test-instance <独立id>`，仅loopback动态端口；10.0.2.2 SAN只用于AVD测试实例。发行/USB升级需按既有build-phone-update入口重新准备完整包；本轮debug EXE不能作为正式升级交付。
+
+真实Huawei热点、换网/跨物理网卡、旧IP回退、Wi-Fi关闭/蓝牙、停止/身份失败/OEM及名称显示矩阵统一[RD-045与继承项](docs/verification/Real_Device_Pending.md)待用户集中验收。首次部署保留原Keystore/DPAPI与信任，不以重绑或清数据绕过恢复验证；记录实际手机错误和网络条件，不将旧IP推断写成已经证实的真机根因。
+
+## 热点换网与最新真机结果（2026-10-12）
+
+集中#230确认Huawei诊断APK/原普通0.1.1 EXE的拔USB真实LAN混合使用>10分钟、Home/其他App各>60秒及全屏子范围；热点切换后Wi-Fi未恢复，票按failed释放。来源/摘要、范围与复测入口集中见[本轮记录](docs/verification/Real_Device_Acceptance_2026-10-12.md)，状态以[唯一真机清单](docs/verification/Real_Device_Pending.md)为准。精确fps/端到端延迟、独立停止释放、重新授权、锁屏及外设剩余场景未测。
+
+已有server_id是固定公钥SPKI摘要，IP是可变路由；此次真机仍用旧部署版，主要使用已保存端点与启动时监听。上节新版源码已加入按原编号发现与动态监听，尚未部署/复测此Huawei组合，不承诺当前日常版自动换网成功。更换网络后的复测先取号，保留原绑定并核对实际手机/电脑地址和认证状态；蓝牙不能用于只支持Wi-Fi的实时投屏。
+
+## Huawei切后台投屏断开（2026-10-11）
+
+本机用户将“设置→应用和服务→应用启动管理→LinkOS”从自动管理改为手动管理后恢复；允许后台运行，厂商启动管理与Android电池优化白名单分别检查。当前手机已同签名覆盖0.1.1/code2诊断APK，普通电脑未替换。诊断源/边界及后台30秒回归入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，实际首因顺序、#227/#228及当前产物SHA集中见[本轮记录](docs/verification/Screen_Background_Diagnostics_2026-10-11.md)。完整真机项目仍按RD-043集中验收。
+
+日志私有路径`files/screen-session-diagnostics.json`，最多32项、不含画面/身份/地址/异常原文；明确真实serial后只读`adb shell run-as dev.linkos.app cat`。常规停止、投影结束也会有清理事件，先看最早非主动关闭错误，不能把后续projection_stop或encoder发送失败当首因。系统设置由用户确认，保持每次投屏系统授权，不自动恢复采集。复跑先领FIFO，不重启ADB、清数据或操作他人设备。
+
+## USB升级API31兼容修复（2026-10-11）
+
+实现6d5b797，#221第一阶段通过，#222固定候选2a9b0be已快进main；兼容实际Huawei Android12包级firstInstallTime和API36用户块，当前用户优先，兼容包级只读首个用户块前，不读取其他用户的安装记录。源码入口/约束见[升级维护](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)，准确回归/完整EXE、部署和失败更正见[本轮证据](docs/verification/USB_Update_API31_2026-10-11.md)。构建来源为D:/tool/LinkOS/.builds/usb-update-api31-20261011/cargo-target/release，#223已部署三个release文件到固定D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release；EXE为76856e916490c39d7dc3eb90b089e527481309f7567625c057633a51da85a35b，普通PID21636正常环境响应。配套APK仍为D:/tool/LinkOS/.builds/phone-app-update-20261011/phone-package/LinkOS.apk，已通过产品按钮升级真实Huawei至0.1.1/code2并启动，原包数据和信任摘要保持。RD-044实际认证、硬件/异常/视觉矩阵继续待用户集中验收。
+
+复跑从codex/usb-update-api31所属worktree先取FIFO，运行commands/run.py check/release（命令副本在上述证据根保存）；CARGO_TARGET_DIR用独立cargo-target，LINKOS_PHONE_UPDATE_PACKAGE指向已核对的固定phone-package，已有CARGO_HOME/RUSTUP_HOME只读工具复用。实际升级回归沿用scripts/phone-update-device-test.mjs，明确ticket/owner、新EXE、旧APK和专用emulator-5582；调用方负责自有AVD启动/关闭，不能将该票当作实体USB成功。再次部署/真机操作另取票，保留生产身份与原数据；当前手机同版不会提供安装，不为重跑降级或清数据。原绑定连接页尚未显示已连接，后续持票核对当前LAN/电脑通道和原可信地址再做认证与收发验证。
+
+## USB 手机升级入口（0.1.1，初版实现与历史证据）
+
+连接页“手机应用升级”自动检查用户授权的唯一USB手机并传送配套APK，显示“安装新版”；点击后同签名覆盖dev.linkos.app，保留数据，拒绝同版/降级/目标或当前Android用户变化。首次在手机开启USB调试并信任电脑；系统确认由用户完成。配套APK随EXE提供，经USB传送，当前没有互联网更新服务器。旧v1连接协议保持，新功能不依赖旧APK实现新消息。状态、打包入口、资源与失败维护见[升级指导](.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。实现932b7ca、最终#214第一阶段及范围限定解耦复核通过，准确产物SHA、自动/AVD/UI范围与保留项见[本批证据](docs/verification/Phone_App_Update_2026-10-11.md)；真实USB/OEM/原绑定实际可用性按[RD-044](docs/verification/Real_Device_Pending.md)待用户集中测试。#214当时尚未部署，当前修复版两端部署见上节，RD-044只记录实际覆盖的子范围。
+
+完整发行构建必须准备同签名APK与官方ADB，并编译固化到EXE；在独立worktree、FIFO下运行：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-phone-update.ps1 -OutputDirectory D:/tool/LinkOS/.builds/phone-app-update-20261011 -ReferenceApkPath D:/tool/LinkOS/.builds/screen-recovery-fix-20261011/LinkOS.apk
+```
+
+该入口BuildOnly、隔离Cargo目标，不启动/替换普通EXE。仅windows-build且没有LINKOS_PHONE_UPDATE_PACKAGE时明确显示缺少配套包；不可宣称可升级。第一阶段实际UI/USB回归入口为`scripts/phone-update-device-test.mjs --ticket <实际票号> --owner <owner> --exe <隔离完整EXE> --old-apk <旧应用APK> --out <证据目录>`，显式专用emulator-5582，由调用方在同票启动/结束。实际测试实例默认禁用USB，只有明确`LINKOS_UPDATE_TEST_SERIAL=emulator-5582`才可测试；普通实例忽略该变量。该仪器仅在AVD准备/恢复旧APK夹具时使用-d，生产升级永不降级/卸载或清数据。
+
+#215已将固定候选98acdea快进到main，#216只维护合入交接，不扩大#214范围。合入后源码内容核对与换行差异见本批证据；源码合入不等于当前普通EXE/APK已替换。后续#222/#223修复合入及实体USB部署见顶部；再次部署或实机验证仍另取FIFO并保留生产身份与原数据。
+
+## 视频投屏恢复修复版本（2026-10-11，已合入main）
+
+源码实现770b9f0，包含当前main的目录分页与页面连接修复及已提交AVC投屏；#206将main快进到8b99971，#207仅交接文档。手机入口“聊天→屏幕投屏”，连接已绑定电脑后每次系统确认；电脑自动打开独立画面窗口，可全屏、停止，手机页面/通知也可停止。只读画面，无音频、触控回传或录像。源码/生命周期、更新步骤见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)，所有命令/来源/产物SHA与#205结果集中见[本轮证据](docs/verification/Screen_Recovery_Integration_2026-10-11.md)。
+
+已验证产物在`D:/tool/LinkOS/.builds/screen-recovery-fix-20261011`：LinkOS.apk、仅AVD用LinkOS-test.apk；电脑完整目录为cargo-target/release（linkos.exe旁保留桥接器/DLL）。后续 #209 已按用户选择**仅替换普通电脑 EXE** 到既有固定路径，新版 PID40800 窗口响应、生产身份/绑定字节不变；SHA、旧三文件备份及命令见[替换记录](docs/verification/Screen_Deploy_2026-10-11.md)。该时点实体手机未更新；当前两端0.1.1部署见顶部。以后安装/覆盖固定输出/运行冒烟另取FIFO，核对真实serial和两端摘要，保留生产绑定；不把仅源码快进当成用户设备已经更新。
+
+Runtime owner字段必须先于立即执行的StateFlow订阅初始化；ScreenActivity沿用owner入口，活动投屏纳入保活，无页面/后台服务/活动采集时500ms退出。目录仪器需要临时所有文件app-op allow，外设照片桥的空根夹具则要求恢复default且无SAF授权。专用B测试信任须为空或成功备份隔离并原字节恢复，不能清物理手机或他人绑定。#205是短时矩阵及自动回归通过；新版本10分钟/实体性能、OEM、权限与RD-036–038继续按[唯一清单](docs/verification/Real_Device_Pending.md)集中验收。
+
+## 先前构建与手机安装（2026-10-11，电脑已被上节替换）
+
+该轮交付EXE使用`D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`（后来已替换，准确当前摘要见上节）；Android APK为`D:/tool/LinkOS/artifacts/build-install-20261011/LinkOS.apk`，已覆盖安装USB华为PLA-AL10并启动，设备包哈希一致；该APK已被顶部0.1.1版本替换。该轮两端版本0.1.0，构建来源main49e9296（运行源码与任务起点6212b1f相同）。摘要、签名/lint、文件占用重试及临时目录清理见[历史交付记录](docs/verification/Build_Install_2026-10-11.md)。
+
+日常执行现有`rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build`及`android-build`，共享固定输出/安装前先FIFO取号，Windows清除继承的CARGO_TARGET_DIR。若使用任务专属TEMP，构建入口启动的普通客户端也会继承它；清理前核对本次实例，必要时从正常TEMP重启，使用删除错误及目录不存在核对实际清理。只停止核对过的目标实例，不批量结束WebView或其他应用。手机安装使用显式`adb -s 3EV0225618004634 install -r <本轮APK绝对路径>`。
+
+本次构建/签名、安装哈希和实际启动通过，没有新自动回归、虚拟机或真机功能/视觉结论。[唯一待测清单](docs/verification/Real_Device_Pending.md)继续保留RD-036–038等状态；下方带日期段落为原版本历史证据，不把2026-10-07旧产物用于本次安装核对。
+
+## 目录分页与内部页面生命周期修复（2026-10-08）
+
+源码实现69f887c；运行入口仍为聊天页“手机外设与共享文件夹”和电脑“打开手机文件夹”。目录及根层共用完整4096字节JSON预算，根层“加载更多”消费roots offset；无需开启后台胶囊才能在内部页面保持认证连接。前台owner在LinkApplication/MainActivity/PeripheralActivity管理，无页面/无后台服务500ms后关闭；选择器/权限流程按各自owner暂留，销毁必释放。
+
+源码入口、边界、更新步骤见[外设维护指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md#2026-10-08-目录帧预算与内部页会话)；具体命令、产物摘要及#189/#190范围见[验证记录](docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。先取测试票，再按所属worktree执行android-check/android-test-build与windows-check；SharedStorageDeviceTest在专用AVD临时allow所有文件app-op后运行并恢复，全部ADB显式emulator-5580。实际TLS桥使用隔离LINKOS_BRIDGE_OUTPUT、动态端口及同端口reverse，二维码不打印/提交。
+
+第一阶段core63/前端2/Rust41、目录/导航7及实际相机/TLS/生命周期1+宿主1通过，lint0错误18警告3提示；已查看手机外设空态/真实模拟器相机预览。Windows本轮只测试/构建前端及Rust测试程序，未构建或替换正式EXE，根层多页实际原生交互待真机集中验收。新APK位于C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk；2026-10-11已按用户要求通过FIFO #193覆盖安装到USB华为PLA-AL10并启动，安装包哈希一致，见[安装记录](docs/verification/Phone_APK_Install_2026-10-11.md)。下节2026-10-07归档产物及电脑EXE保持原版本。真实OEM/蓝牙/照片粘贴/权限异常按[RD-036–038](docs/verification/Real_Device_Pending.md)复测。
+
+## 最新真机验收与权限入口（2026-10-08）
+
+本轮物理USB目标`3EV0225618004634` / HUAWEI PLA-AL10 / Android12 API31，使用下节2026-10-07交付APK/EXE；main `f10f37d`运行输入未变。#170真机28/29仪器通过、密码自动取消失败；安全桥接/双向100MiB USB转发、普通实例真实LAN消息/小文件/五位密码及专用只读下载部分通过。较大目录列表和后台关闭进入外设页断连尚未通过，详见[实机命令/复现/清理](docs/verification/Real_Device_ADB_2026-10-08.md)。实时状态只维护[唯一清单](docs/verification/Real_Device_Pending.md)，不把局部通过或构建成功当作整批验收通过。
+
+桥接脚本当前必须显式`-Serial`，`-SkipBuild`仍启动Rust测试宿主；取得FIFO资格后执行：
+
+```powershell
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 3EV0225618004634 -SkipBuild
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 3EV0225618004634 -SkipBuild
+```
+
+这些使用动态ADB reverse；无reverse的实体LAN需普通客户端与真实手机另测，测试实例的loopback不能冒充LAN。当前电脑`wss://10.234.160.127:53317/linkos`，手机同身份详情已更新并实际可连；换网络后重新核对当前地址，不固化本轮IP。
+
+找不到“所有文件访问”时，从LinkOS“开启所需权限”或在持票时打开应用专属系统页：
+
+```powershell
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s 3EV0225618004634 shell am start -W -a android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION -d package:dev.linkos.app
+rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s 3EV0225618004634 shell cmd appops get dev.linkos.app MANAGE_EXTERNAL_STORAGE
+```
+
+本机华为页面实际开关已开、appops allow、应用Environment API确认；特殊权限由用户在系统页确认，不能仅用dumpsys manifest granted字段判定。权限已开但根列表仍失败时，保留错误和条目数量/响应预算证据，不重复请求同一权限。该电脑的共享开关原关闭，本轮临时开启后已恢复；权限开启不覆盖用户已关闭的每电脑共享偏好。当前后台关闭会使内部外设页断连，临时开启后台只能作为验收继续条件，不能算已修复。
+
+## 最新构建产物（2026-10-07）
+
+源码基线 main `c82d5ff`，应用版本 `0.1.0`。日常 Windows EXE 位于 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos.exe`，同目录的 `linkos-media-bridge.exe` 和 `LinkOSCameraSource.dll` 一并更新。Android Debug APK 为 `D:/tool/LinkOS/artifacts/new-version-20261007/LinkOS.apk`，标准构建输出仍为 `android/app/build/outputs/apk/debug/app-debug.apk`。摘要、构建/签名/lint结果及限制见 [本次构建记录](docs/verification/New_Version_2026-10-07.md)。
+
+继续从项目根目录按 FIFO 取得共享输出资格，执行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build` 及 `android-build`；Windows 日常交付清除 `CARGO_TARGET_DIR`，默认覆盖固定目录并启动，隔离测试则使用独立 target 和 `-BuildOnly`。`android-build` 编译核心测试类、APK并做lint，不执行核心测试。安装手机另按测试队列和显式设备目标执行。
+
+本次 Android 首次 DEX 构建报迁移前 C 盘根路径。确认自己的构建/守护进程停止后，持新构建票将 `android/.gradle/8.13`、`android/app/build`、`android/core/build` 的生成缓存隔离，再执行原 `android-build` 即成功。恢复仅涉及这些生成目录，不修改源码，不删除共享下载缓存或旧项目目录；隔离缓存验证后已清理。若再次出现同类错误，先检查日志中的根路径并重新取号，不能持失败票直接修复。构建成功不更新既有真机验收状态。
+
+## 视频第6步结构门槛（2026-10-11，当前）
+
+第6步跨链复查已执行但**未通过**，P2旧恢复失败回调缺少generation/epoch归属，会清掉新代decoder/画面。#201纯前端既有6项通过，deferred恢复Promise复现确认缺陷并以failed释放；复现fixture、26份入口摘要、身份/有限队列/取消逐项结果和后续修复验证要求集中在[结构复查记录](docs/verification/Screen_Video_Structure_2026-10-11.md)。本轮只有文档提交，无新实现/构建或设备验收；现有6268522候选及第5步功能证据继续有效，结构门槛须修复后另取FIFO复验。
+
+当前AVC入口/命令沿用下方第5步；修改player恢复时需在reset后的请求处捕获本次代际/epoch，新配置或退休后忽略旧失败，同时保持当前恢复失败会结束。补两种时序回归并保留consume/decoder/dispose回归，必要设备复验按既有隔离AVD/FIFO执行，通过后提交实现再更新[RD-043](docs/verification/Real_Device_Pending.md)。Huawei同5GHz、真实硬件和端到端/LAN仍待用户集中真机验收。本轮未预览视觉/动效，不替换普通客户端、合入main或推送。
+
+## 视频第5步长时与异常（2026-10-08，当前）
+
+本步第一阶段#186通过：603.1276秒动态不同26.65fps，每窗≥25.30，资源增量及本地p95门槛通过，完整异常仪器1通过。生产同源#179宿主2/前端11/Rust56+5/core76、TS/Vite/release/两APK；最终仪器APK/lint0错误20 warnings。详细版本/数值/摘要、失败与适用范围集中见[第5步记录](docs/verification/Screen_Video_Acceptance_2026-10-08.md)。本轮产物根 `D:/tool/LinkOS/.builds/screen-video-acceptance-20261008`，开发候选两端同步更新；投屏本身无需外设驱动/桥，完整外设包仍按既有产物要求。
+
+生产入口沿用下方正式AVC路径，新增约束在 `windows/src-tauri/src/screen_video.rs`：持续播放消费龄≥180ms连续2秒且上次恢复≥5秒，按原关键帧退休恢复；配置重置压力。subscriber四槽也包含配置事件，capacity同时检查槽/AU/字节。原恢复3次/10秒、配置及首IDR各5秒、500ms残片/15秒活性不变。维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+测试源码为androidTest `ScreenVideoBridgeDeviceTest.kt` / `ScreenVideoMotionActivity.java`；宿主 `scripts/screen-video-device-test.mjs`；统计、精确EXE及子进程资源、正常OS关窗口入口依次为 `scripts/lib/screen-video-acceptance.mjs`、`screen-video-resources.ps1`、`screen-video-close-window.py`，统计回归 `scripts/tests/screen-video-acceptance.test.mjs`。所有构建/测试按全局FIFO，干净HEAD副本加本轮修改，排除旧JPEG候选；构建命令与环境见上述记录，沿用 `scripts/screen-video-stream.init.gradle` 测试manifest。B5582 boot并安装本轮两APK后，从申请票对应设计worktree运行：
+
+```powershell
+rtk proxy node --test scripts/tests/screen-video-acceptance.test.mjs
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 600 --min-fps 24 --recovery true --acceptance true
+```
+
+`acceptance`要求≥600秒和recovery；每约30秒记录PC单调时间的接收/解码/绘制/不同画面、本地p95、队列，以及EXE+WebView资源和Android PSS；门槛、热身排除与增量预算见统计模块/专项记录。仪器motion期限seconds+120，其他阶段180秒。诊断用 `--smoke true --seconds 20`，只标记matrix smoke。
+
+矩阵包含原有授权/方向/decoder/650ms消费拥塞/双端停止/断连，加240ms持续消费完整质量阶梯/回升、真实still报告、20秒仅抑制AU但保留原认证WSS心跳、新配置后恢复、FLAG_SECURE实际flag/黑像素、精确本轮EXE窗口WM_CLOSE、真实通知PendingIntent、真实Keyguard锁屏及新系统确认。专用B应无其他信任、无安全PIN；测试临时授予通知并启用滑动锁屏，宿主保存并恢复原状态。仅测试APK反射自身media边界；不新增生产授权绕过。熄屏且锁屏disabled=true不能算锁屏通过。
+
+宿主结束清理自身仪器/EXE/reverse/QR/报告/信号并恢复设置；调用方关闭本票AVD，核对进程和5582/5583/9241监听消失才释放。失败绑定只在确认属于自己且成功备份后清理。全部ADB明确B，不重启ADB或操作真实手机。
+
+第5步后的第6步结构复查已执行，未通过项及修复入口见顶部；[RD-043](docs/verification/Real_Device_Pending.md)用户Huawei同5GHz集中真机仍待执行，硬件、实体端到端/LAN、OEM/温度待验。保持设计分支，不替换普通客户端、合入main或推送。下方步骤1–4命令/结果为历史。
+
+## 视频第4步拥塞、恢复与方向（2026-10-07，历史）
+
+当前候选 `379db01`（含798707a）。源码入口沿用下一节正式AVC，新增core `ScreenVideoAdaptation.kt`；controller拥有反馈/质量/代际/首IDR期限，service拥有同次授权的VirtualDisplay/codec Surface，Rust `screen_video.rs`管理有界恢复，窗口注册 `video_recover`，player退休旧decoder/帧，viewer清屏显示恢复。唯一 `protocol/screen-media-v1.json` 新增认证control上的 `video_feedback`，AVC两端同步更新，旧JPEG路径保留；维护见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+质量4/2/1Mbps、1280/720上限30fps，再1Mbps、960/540上限24fps，0.6Mbps、640/360上限15fps；每秒采样，2次不健康降一档、5秒保持、12次健康升一档。队列有界，不任意丢H.264依赖帧；错误/超时/接收突发触发新配置+首IDR，恢复3次/10秒，等新配置和每代首IDR各5秒。旋转/尺寸仅resize/setSurface同一VirtualDisplay，不以同次授权创建第二个display；超限结束，再次开始须新系统确认。
+
+FIFO下干净索引副本执行下一节npm/Rust/core/两APK/lint/release命令，同一 `scripts/screen-video-stream.init.gradle` 测试manifest；不得混入未通过JPEG候选。B5582/lane-b/CDP9241实际联调：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动全局票> --owner <owner> --lane b --exe <本轮隔离EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24 --recovery true
+```
+
+`--recovery true`追加方向/回转、一次真实decoder错误、650ms消费IPC请求延迟/降码率、解除后的突发恢复、静态16秒。正常路径仍含系统拒绝/允许、全屏/几何、两端停止、重授权和断连。Tauri invoke只读，宿主延迟实际fetch请求、保留payload/headers并验证数量；不改身份/许可或伪造帧。失败保留result/阶段状态；强停中断仪器finally时，下一票仅备份清理自有专用B失败绑定。结束关闭自己EXE/仪器/reverse/QR/阶段文件，调用方关闭本票AVD并确认进程/端口消失后释放。
+
+最终#163：前端11/Rust54+5/core76、两APK/release、lint0错误20 warnings；B仪器1、20秒不同26.37fps、方向/decoder/4Mbps降2Mbps/突发gen5恢复/静态/停止通过。纯回归验证首IDR不来即使心跳也5秒截止。完整环境、命令、源/产物摘要和限制见[第4步记录](docs/verification/Screen_Video_Recovery_2026-10-07.md)；产物 `D:/tool/LinkOS/.builds/screen-video-recovery-20261007/{LinkOS.apk,LinkOS-test.apk,linkos.exe}`。投屏本身无需桥/DLL，外设整包仍按既有三件产物要求核对。
+
+第4步当时为短时验收；第5步已扩展阶段期限、长期取样和完整矩阵，当前命令/状态见顶部。唯一RD-043仍待用户集中真机测试；以下第3步“方向/过载明确停止”为历史描述。
+
+## 视频第3步正式媒体推送（2026-10-07，本步通过）
+
+开发候选 `1c81389`：手机聊天页“屏幕投屏”→可信电脑→每次系统确认→独立电脑视频窗口。ScreenActivity现在调用core `ScreenVideoController.kt`，app `screen/ScreenVideoCaptureService.kt`拥有采集/Surface编码，`VideoConnection.kt`与`pairing/PairingClient.kt`复用可信挑战签名/TLS连接 `/linkos/media`。Windows `screen_video.rs`拥有有界媒体流，`session.rs`认证/路由、`screen_video_window.rs`及main.rs组合窗口/二进制Channel；`screen-video.html`、`src/screen-video-viewer.ts`/`screen-video-player.mjs`/`screen-video.css`显示。主页面只有状态摘要；协议仍是唯一 `protocol/screen-media-v1.json`，旧JPEG客户端路径保留。维护见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+在设计worktree按FIFO取号后，windows目录运行npm test/build；portable Cargo及独立target运行cargo test和 `cargo build --offline --release --bin linkos --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`。直接Cargo release必须显式custom-protocol，否则EXE访问开发URL；先完成前端build再编译。Android目录运行：
+
+```powershell
+rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon "-Pkotlin.compiler.execution.strategy=in-process" --console=plain -I ../scripts/screen-video-stream.init.gradle
+```
+
+init脚本只选择显式测试manifest `android/app/src/videoStream/AndroidManifest.xml`，仅测试APK声明独立Java动态Activity，不进入生产APK、不绕过系统授权。B boot_completed=1后显式 `adb -s emulator-5582` 安装两APK，再从设计worktree运行：
+
+```powershell
+rtk proxy node scripts/screen-video-device-test.mjs --ticket <活动票> --owner <owner> --lane b --exe <独立生产EXE> --python-libs <Pillow/zxingcpp目录> --out <独立证据目录> --seconds 20 --min-fps 24
+```
+
+宿主要求本worktree全局活动票及专用B空测试信任，复用test-instance的lane-b/CDP9241隔离；真实配对、取消/全屏系统授权、实际AVC/Channel/WebCodecs、动态像素变化、全屏/恢复几何、两端停止、再授权及断连。截图使用CDP viewport模式，不能仅凭默认surface截图缺少工具栏判定UI裁切；同时核对实际画面比例和DOM可见边界。结束宿主清理自身EXE/reverse/QR/阶段文件，调用方关闭自己启动的B并等待实际进程/监听消失，再释放票。
+
+本步#156前端9、同源#155 Rust51+5/core73/lint0错误及两APK，真实仪器1通过；20秒不同绘制27.48fps/本地p95 19.7ms。环境、命令、干净索引导出和全部摘要见 [本步证据](docs/verification/Screen_Video_Stream_2026-10-07.md)。产物根 `D:/tool/LinkOS/.builds/screen-video-stream-20261007`：LinkOS.apk、LinkOS-test.apk、cargo-target/release/linkos.exe。原dirty JPEG候选未混入这些产物。
+
+本版方向变化会停止，拥堵/decoder异常明确退出，重启须新系统授权；第4步处理适应/恢复/方向，第5–6步10分钟/最终结构/真机。此20秒验证不能替代实体Wi-Fi、硬件能力或长时稳定性。[RD-043](docs/verification/Real_Device_Pending.md)包含本次开发版本/摘要，仍待用户集中真机测试；普通EXE未替换。下节第1–2步及首版路径为历史，当前默认视频入口以上述源码为准。
+
+## 视频第2步媒体契约
+
+实现 `b00c50a`，独立 `protocol/screen-media-v1.json`、`android/core/src/main/kotlin/dev/linkos/core/ScreenMediaProtocol.kt`、`windows/src-tauri/src/screen_media.rs`（由纯库lib.rs导出）。正式采集/会话/UI未接入，旧JPEG候选仍未通过；第3步在现有投屏worktree接入。边界与修改步骤见 [投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+按FIFO取号，portable Cargo及独立CARGO_TARGET_DIR执行 `rtk proxy cargo test --manifest-path windows/src-tauri/Cargo.toml --lib`；Android目录用项目JDK/GRADLE_USER_HOME执行 `rtk proxy .\gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --console=plain`。同票B API36安装两APK，把唯一protocol JSON推入目标app `files/screen-media-v1.json`，运行 `ScreenMediaDeviceTest`；完整环境、命令和清理见 [专项记录](docs/verification/Screen_Media_Contract_2026-10-07.md)。向量改变时两端一起复验，不复制第二份永久向量。
+
+#150 Rust5/core75、两APK/lint0错误、ART向量1通过；持久输出 `D:/tool/LinkOS/.builds/screen-media-contract-20261007`。两APK含保留的未通过JPEG候选，只作协议仪器证据。硬件/LAN/10分钟及正式视频第3–6步未验证；RD-043补前置证据，不改首版待测版本。
+
+## 视频管线能力探针（2026-10-07，第1步已通过）
+
+测试模块 `80319dd`，#149实际API36 B软件Surface AVC→真实Tauri WebCodecs/RAF通过，动态不同画面29.47fps。完整命令/产物摘要/范围见 [能力记录](docs/verification/Screen_Video_Capability_2026-10-07.md)。正式投屏仍JPEG；下节的“硬件视频未实现”继续适用于正式功能，不能使用探针代替正式认证链路。
+
+源入口：`android/app/src/androidTest/java/dev/linkos/app/screen/VideoProbeActivity.java` / `VideoProbeService.java`；独立 `android/app/src/videoProbe/AndroidManifest.xml`；`scripts/screen-video-probe.init.gradle`；`scripts/screen-video-probe.mjs`、`scripts/lib/screen-video-probe.mjs` / `screen-video-webcodecs.mjs`；解析回归 `scripts/tests/screen-video-probe.test.mjs`。仅测试APK声明探针；不增加生产依赖/CSP或权限。适用于专用API36 B，非旧Android或真实手机安装入口。
+
+先按FIFO领全局独占票，在android目录显式编译 `rtk proxy ./gradlew.bat :app:assembleDebugAndroidTest --no-daemon '-Pkotlin.compiler.execution.strategy=in-process' --console=plain -I ../scripts/screen-video-probe.init.gradle`，复制 `android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk` 到任务独立输出；不要使用普通android-test-build覆盖此overlay后仍以旧摘要验收。Node回归 `rtk proxy node --test scripts/tests/screen-video-probe.test.mjs`。同票启动B、确认boot_completed=1、显式 `adb -s emulator-5582` 安装原首版APK及新测试APK后运行 `rtk proxy node scripts/screen-video-probe.mjs --ticket <活动票> --owner <owner> --exe <隔离EXE> --out <独立证据目录> --seconds 20`。
+
+脚本要求专用B/当前worktree活动全局票，CDP9241须空闲，EXE显式lane-b，临时媒体socket只绑定127.0.0.1且以本进程令牌限制；通过CDP提交有界实际编码字节而不放宽CSP。真实系统取消后必须无媒体连接，重新授权后测实际绘制像素变化；性能只记录，无正式24fps/10分钟通过声明。结束脚本清理测试包、socket/reverse/EXE/decoder；调用方关闭自己启动的B并确认5582/5583/9241监听消失后释放票。
+
+本次持久输出 `D:/tool/LinkOS/.builds/screen-video-capability-20261007`：测试APK、`run-149/result.json` / `webview-avc-motion.png`、构建/运行/AVD日志和source/artifact摘要。原首版EXE仍在`.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`，未覆盖。电脑真正硬件解码和Huawei/LAN仍待验证；第2步纯契约已通过，正式视频步骤3–6未实现，后续真机统一见RD-043。
+
+## 投屏滑动流畅性修复（2026-10-07，验证中）
+
+当前修复第一阶段未通过：JPEG/v2候选B36动态实测约13fps，未达18fps门槛，未提交实现/交付；原首版产物保持。官方方案调研与后续H.264实施/验收步骤见 [视频链路规划](docs/plans/Screen_Video_Pipeline.md)，硬件视频功能尚未实现。以下命令用于未提交JPEG候选的验证，不代表已发布功能。
+
+Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手机和电脑都需更新才能用v2，签名/信任和单次系统确认不变。入口仍为ScreenCaptureService/ScreenController、screen.rs、screen-viewer.ts；契约增加`protocol/screen-v2.json`，共享向量及时隙/版本/停止迟到响应回归。不含H264/音频/输入控制。
+
+本轮输出隔离于`D:/tool/LinkOS/.builds/phone-screen-smooth`；当前首版EXE不覆盖。按FIFO运行windows-check/android-check/android-test-build及独立release。桥脚本新增真实动态测试Activity（仅测试APK），旧APK/EXE基线显式`--min-fps 0`，新版默认`--min-fps 18`；`motion.json`记录接收/显示/不同画面速率。AVD转发不证明华为实体LAN性能，目标30fps不作为实测保证。记录见`docs/verification/Screen_Smooth_2026-10-07.md`。
+
+## 共享耳机（2026-10-13，第一阶段通过）
+
+维护：[共享耳机指导](.agents/skills/linkos-feature-maintenance/references/shared-headphones.md)；设计：[Shared_Headphones](docs/plans/Shared_Headphones.md)；来源/产物/证据：[本轮验证](docs/verification/Shared_Headphones_2026-10-13.md)。当前未部署日常安装，真机/听感/活动视觉统一[RD-047](docs/verification/Real_Device_Pending.md)。两端须含本实现；旧同版APK/内嵌包和旧EXE不支持新audio-v1功能，未来部署重新构建发行EXE/配套helper与同签名APK并保持原身份/信任。
+
+手机聊天页“共享耳机”选择耳机连接电脑或手机，每次仅一个方向，换方向先停。电脑展开“共享耳机”→“音频设备”，明确选择接收耳机输出或要复制的电脑播放端；手机接收先连接耳机、刷新并选择实际设备。当前可信Wi-Fi连接后开始；手机发送每次系统音频/MediaProjection确认，收到远端声音与本地媒体混播，接收端提供独立音量，两端页面/手机常驻通知可停止。耳机消失、断连/撤销/超时/失败停止，不自动回退默认扬声器或重启共享。
+
+Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。手机发送是播放副本，手机仍可能出声；电脑发送期间静音所选采集播放端，停止后恢复原静音位；不承诺任意App静音、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。
+
+源码：`protocol/audio-v1.json`；Android core `AudioShareController.kt`及app `audio/AudioShareActivity.kt`/`AudioShareService.kt`/`PlaybackCapture.kt`，组合入口LinkApplication/MainActivity；Windows `audio_share.rs`/`audio_bridge.rs`、`native-camera/shared_audio.h`及`audio-share.ts/css`，main/session注册。`build-media-bridge.ps1`产出独立`--share-devices/capture/play`模式，helper必须与被运行的EXE或测试EXE同级。
+
+测试先取得FIFO资格、冻结本轮源码：`scripts/dev.ps1 windows-check`/`android-check`/`android-test-build`及隔离原生编译；日志混合重定向时按验证记录直接调用Cargo并核对实际退出码/结果。API36 `AudioShareDeviceTest`读取本轮`audio-v1.json`至私有files，实际平台采集测试需在60秒内确认AVD系统对话框；debug-only CaptureProbe没有release入口。真实Android↔Windows认证最短PCM双向与停止：`rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/shared-headphones-device-test.ps1 -Serial emulator-5580 -HostTestBinary <本任务Rust测试EXE>`，脚本只创建/移除自己的动态reverse、使用隔离身份，核对instrumentation及host结果。实际WASAPI：`rtk proxy python -B scripts/shared-audio-native-check.py --helper <隔离helper> --endpoint <明确在线render-id>`，优先已安装的虚拟render端，核对PCM并清理helper；`native_stream_trait_play_capture_and_failure_release --ignored`另核对Rust Stream生命周期。以上合成/静音PCM不代替听感或实体耳机，当前结果和摘要以本轮验证记录为准。
+
+## 手机屏幕投屏（2026-10-07，第一阶段通过）
+
+首版入口：手机聊天页“屏幕投屏” -> 选择已绑定电脑（必要时连接） -> “开始投屏” -> 系统屏幕共享确认。只有当前 Wi-Fi 连接可开始；电脑自动打开独立手机画面窗口，可缩放/全屏/停止，关窗口也停止。手机页面和前台通知均可停止。两端需要支持本版。投屏页及授权/采集期间维持连接，无需启用聊天后台服务；结束后恢复原后台策略。
+
+本轮实现 `624f814000415d2dd06a5b663da1153d42fb02af`，隔离产物：`D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；电脑 `D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target/release/linkos.exe`（同目录保留桥接器/DLL，投屏本身无需注册摄像头或音频驱动）。#142 第一阶段通过，前端5/Rust44/core66/lint0错误及实际系统授权/画面/旋转/停止/重启/断连，见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。普通客户端仍运行，保留独立分支，未替换正式产物；真实手机/OEM及LAN按唯一清单RD-043集中验收。
+
+源码：`protocol/screen-v1.json`；Android core ScreenController、app screen/ScreenActivity/ScreenCaptureService；Windows screen.rs/screen_window.rs、src/screen-viewer.ts/screen-panel.ts、screen.html。职责、兼容、限制与更新步骤见 [维护指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。画面仅在内存，不录制；首版8fps上限、长边1280/短边720、JPEG每帧64000字节上限，复杂画面/网络拥堵降低质量或尺寸。音频/输入不包含。
+
+第一阶段从设计worktree按FIFO运行windows-check/android-check/android-test-build；隔离EXE指定`CARGO_TARGET_DIR=D:/tool/LinkOS/.builds/phone-screen-mirroring/cargo-target`并windows-build -BuildOnly。实际链路脚本：`rtk proxy node scripts/screen-device-test.mjs --ticket <票号> --owner <owner> --lane b --exe <本轮EXE> --python-libs <Pillow/zxingcpp库目录> --out D:/tool/LinkOS/.builds/phone-screen-mirroring/evidence`，专用B须已启动并明确`adb -s emulator-5582`安装两APK。真实系统授权/拒绝、MediaProjection、TLS、原生显示、旋转/两端停止/重启/断连及截图；结束清理脚本自身实例/reverse/QR，关闭本轮启动的B再释放。第二阶段按唯一真机清单由用户集中执行。
+
 ## Wi-Fi 自动选址排除虚拟网卡（2026-10-01）
 
 Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与连接状态，仅保留物理Wi-Fi/以太网IPv4；设置里不再提供Hyper-V/VPN等虚拟地址，保存的旧虚拟地址在启动时回退。无有效物理接口时报无可用地址，不默默启动虚拟网卡。保留合法172/10/192网段；多物理网卡仍可在连接设置选择，没有实现手机子网发现或运行时热换地址。
 
-验证在设计worktree按FIFO执行`cargo test --manifest-path windows/src-tauri/Cargo.toml`（便携CARGO_HOME/RUSTUP_HOME指向D:/tool/LinkOS/.tools，CARGO_TARGET_DIR独立）。#119 Rust40通过4忽略、前端构建与同源本机枚举成功，见docs/verification/Wifi_Physical_Address_2026-10-01.md。手机原地址不会自动更改，部署后按实际Wi-Fi endpoint更新手机详情并重试；RD-040待集中验收。当前修复仅设计分支提交，普通EXE尚未替换。
+验证在设计worktree按FIFO执行`cargo test --manifest-path windows/src-tauri/Cargo.toml`（便携CARGO_HOME/RUSTUP_HOME指向D:/tool/LinkOS/.tools，CARGO_TARGET_DIR独立）。#119 Rust40通过4忽略、前端构建与同源本机枚举成功，见docs/verification/Wifi_Physical_Address_2026-10-01.md。2026-10-07核对 main `c82d5ff` 已包含实现 `1786c1f`，本次固定 EXE 已重建。手机原地址不会自动更改，使用新版后按实际Wi-Fi endpoint更新手机详情并重试；RD-040待集中验收。
 
 ## 电脑构建覆盖旧版本（2026-10-01）
 
@@ -23,6 +278,8 @@ Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与
 本轮独立设计工作区 `C:/Users/jacky/.codex/worktrees/photo-folder-access/LinkOS`，第一阶段#103/104/105通过；安装产物 `artifacts/photo-folder-access-2026-10-01/LinkOS.apk`，SHA256 `e58e0ae2a6a2bac9ce02e4e94924f65c6a07064df25fc58347f6961be34b4874`。电脑业务代码/协议未变，现有外设EXE可配合；无需替换正在运行的电脑客户端。物理手机安装/测试先取号并显式选择真机serial，系统权限需要用户在手机确认；ADB当前无真机可用，本轮未安装真机。main因运行占用暂未合入；本轮产物不能用原main APK代替。
 
 ## 旧构建与测试样本清理（2026-10-01）
+
+2026-10-13 追加清理旧 Cargo 中间缓存，记录及保留条件见[当轮回执](docs/verification/Cache_Cleanup_2026-10-13.md)。现存顶层 EXE/DLL/APK 和原验收证据保持；被清理的 `.fingerprint/build/deps/examples/incremental` 需要下次构建重新生成，首次构建会较慢。活动构建根与共享工具缓存排除，不能整批删除 `.builds`，也不能跟随 worktree 的工具 junction 清理共享目录。原历史产物与测试结论仍以各轮记录为准。
 
 已删除旧 shared-clipboard target、island-clipboard APK、dual-transport 构建输出、discoverable EXE 和历史 100 MiB 传输样本；原验收日志、截图和摘要仍保留。历史命令引用的已删除产物需先按对应构建/测试脚本重新生成。清理明细见 ignored `artifacts/cleanup-20261001.json`。
 
@@ -325,7 +582,7 @@ rtk proxy "$env:LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s emulator-558
 
 新 AVD 首次进入 App 需按实际场景授予附近设备、通知和“显示在其他应用上层”权限。UI 冒烟核对启动无崩溃、权限失败可恢复、后台胶囊显示/展开/收起/拖动，并保存实际截图；上述 6 项仪器结果需出现 `OK (6 tests)`，同时检查 `INSTRUMENTATION_FAILED`、失败数与崩溃日志，不能只看 ADB 进程退出码。最新主线的 `dev.linkos.app.dynamicisland.IslandGeometryDeviceTest` 另含 8 项长边/IME/窗口回归，在已授权悬浮权限的 AVD 可追加到 class 列表，组合运行要求 `OK (14 tests)`；几何与注册回归不代替实际界面预览。
 
-模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。现有 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 没有目标参数，在模拟器和手机并存时不要直接运行；改用显式 `adb -s` 的同等步骤，或后续在独立任务中增加目标支持。
+模拟器通过 `10.0.2.2` 访问电脑回环地址；电脑 listener 必须实际可达。`adb reverse` 只转发应用测试所需端口，创建前核对现有映射，结束仅移除本票创建的映射，不批量 `--remove-all`。TCP/WSS 联调仍走真实认证及证书 pin，不能用模拟在线设备替代。当前 `sprint2-device-test.ps1` / `sprint3-device-test.ps1` 必须显式传 `-Serial`；模拟器和手机并存时只操作指定目标，等价 ADB 步骤同样显式 `-s`。默认 HostPort=0，由脚本读取实际动态端口并创建、清理自己的 reverse。
 
 | 场景 | 默认测试环境 / 通过标准 | 剩余要求 |
 | --- | --- | --- |
@@ -408,10 +665,10 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-build
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
 # 已连接并授权 USB 调试的手机：
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint2-device-test.ps1 -Serial 3EV0225618004634
 ```
 
-Windows check 包含 7 项 Rust 测试（其中真实 TLS 集成测试覆盖多个认证/撤销场景）和 2 项既有前端测试；另有 1 个手动设备主机测试默认忽略。Android core 共 16 项测试。设备脚本构建、安装测试 APK，通过 USB reverse 的 53317 验证真实 Android Keystore、Room 和固定身份 WSS，最终必须有 `OK (1 test)`；该测试不会读取或删除正式可信记录。输出位于忽略的 `artifacts/sprint2-device/`，临时 QR 与 reverse 在结束时清理。APK 可保留供重跑；正式 APK 不包含测试主机或 QR 注入入口。
+Windows check 包含 7 项 Rust 测试（其中真实 TLS 集成测试覆盖多个认证/撤销场景）和 2 项既有前端测试；另有 1 个手动设备主机测试默认忽略。Android core 共 16 项测试。设备脚本构建、安装测试 APK，通过 USB reverse 的动态端口验证真实 Android Keystore、Room 和固定身份 WSS，最终必须有 `OK (1 test)`；该测试不会读取或删除正式可信记录。输出位于忽略的 `artifacts/sprint2-device/<serial>/`，临时 QR 与 reverse 在结束时清理。APK 可保留供重跑；正式 APK 不包含测试主机或 QR 注入入口。上方 Serial 为本机物理设备示例，换设备时先核对并替换。
 
 `scripts/dev.ps1 android-test-build` 仅构建 `app-debug.apk` 和 `app-debug-androidTest.apk`；`device-host` 是设备脚本调用的独立测试主机。`scripts/generate-pairing-vectors.mjs` 会改写共享契约与公开向量，普通验证不要执行。Room schema 是版本化源契约，需提交；测试日志、设备截图、QR、DPAPI 和产物不提交。
 
@@ -469,7 +726,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 wi
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-check
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 android-test-build
 # 手机连上并已授权 USB 调试，桌面连接服务停止、53317 空闲后：
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sprint3-device-test.ps1 -Serial 3EV0225618004634
 ```
 
 本轮自动测试：Windows 前端 2/2、Rust 11 passed / 2 ignored；Android core 20/20，APK/lint 通过（0 errors / 17 warnings / 1 hint）；测试 APK 构建通过。两个 ignored 为需设备参与的测试主机。Windows 实际发布版已查看空态与页签；浏览器状态夹具核对等待、进度展开/收起、完成、错误与接收焦点。更多结果见 Sprint 3 验证文件。
@@ -724,6 +981,24 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
     rtk proxy node scripts/clipboard-device-test.mjs --ticket <实际票号> --owner <owner> --lane b --python-libs <Pillow与zxing-cpp目录>
 
 默认原生 EXE 为本 worktree windows/src-tauri/target/release/linkos.exe；启动器显式 --test-instance lane-b，隔离身份/状态/WebView/端口；结果/截图在 artifacts/shared-clipboard，不能提交二维码或产物。脚本清理自身EXE/reverse/临时QR；调用方关闭自己启动的 B，不关闭借用的 A。真机集中测试见唯一 Real_Device_Pending 清单，静态/构建/第一阶段/第二阶段分别报告。
+
+## 共享耳机本机 API
+
+长期补建规则见 `AGENTS.md`“电脑 API 维护规则”。调用客户端与当前用户 DPAPI 清单：`scripts/desktop-api.py`；请求契约集中 `protocol/desktop-api-v1.json`。普通实例默认 state 为 `%LOCALAPPDATA%/dev.linkos.desktop`，测试实例必须显式 `--state-dir` 指向自己的 state，不复制生产信任。
+
+```powershell
+rtk proxy python -B scripts/desktop-api.py --path /v1/audio/status
+rtk proxy python -B scripts/desktop-api.py --path /v1/audio/devices
+rtk proxy python -B scripts/desktop-api.py --method PUT --path /v1/audio/configuration --json '{"playback":"","capture":"枚举返回的精确设备id"}'
+rtk proxy python -B scripts/desktop-api.py --method PUT --path /v1/audio/volume --json '{"value":70}'
+rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop --json '{"id":"状态返回的32位小写十六进制id"}'
+```
+
+手机连接耳机时 capture 为电脑音乐实际播放的 render 端；电脑连接耳机时 playback 为耳机 render 端。设备选择只在本进程保存，重启须重新配置；活跃会话先按当前 id 停止再换设备。音量为共享流 0–100，不是系统音量；过期 id 不会停止新会话。不提供 start/API 绕过手机系统确认。Windows 枚举失败/超时返回409，3秒内停止并回收 helper。源码维护入口：`local_api.rs`、`desktop_control.rs`、`audio_bridge.rs`；Tauri 在 `main.rs` 使用同一适配。
+
+按 FIFO 验证 `scripts/tests/desktop-api-client.test.py`、Cargo 全目标（不能仅 `--lib`，本机 API 测试在 main 二进制）、npm test/build、API36 既有真实 TLS/API 联通及隔离发行 EXE。真机听感、OEM 和实体设备异常单独记录 RD-047，构建和合成 PCM 不等于听感。
+
+共享耳机电脑发送静音入口：`windows/src-tauri/src/audio_bridge.rs` / `windows/native-camera/shared_mute.h`。仅共享开始持有租约，API configuration 不改变系统；POST `/v1/audio/stop` 精确停止同时释放租约。第一阶段使用已安装虚拟 render 端运行 `scripts/shared-audio-mute-check.py --helper <本轮隔离helper> --endpoint <精确id> --out <独立JSON>`，检查静音下合成PCM、原静音/音量恢复、冲突、用户取消及父程序异常退出；实际电脑到AirPods听感与停止后外放按RD-047复测。
 
 ## 功能隔离修复（2026-10-07）
 

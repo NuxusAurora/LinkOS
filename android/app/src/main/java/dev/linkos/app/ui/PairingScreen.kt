@@ -22,7 +22,8 @@ import dev.linkos.core.*
 fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedComputer, String) -> Unit,
     onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit,
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
-    onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit) {
+    onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
+    ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->}) {
     var settings by rememberSaveable { mutableStateOf(false) }
     // Credentials stay out of saved state, preferences and trusted records.
     var keyDialog by remember { mutableStateOf(false) }
@@ -81,6 +82,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
         items(state.devices, key = { it.deviceId }) { device ->
             var details by rememberSaveable(device.deviceId) { mutableStateOf(false) }
             var address by rememberSaveable(device.endpoint) { mutableStateOf(device.endpoint) }
+            var name by rememberSaveable(device.deviceId,device.deviceName) {mutableStateOf(device.deviceName)}
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -92,6 +94,9 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                 }
                 if(details) {
                     Text("身份 ${device.deviceId.take(16)}", style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(name,{name=it},label={Text("设备名称")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.busy,
+                        isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"仅更改本机显示名称" else "请输入较短的单行名称")})
+                    TextButton(onClick={onRename(device.deviceId,name)},enabled=!state.busy && name!=device.deviceName && PairingProtocol.validName(name)){Text("保存名称")}
                     OutlinedTextField(address, { address = it }, label = { Text("连接地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                     if(device.alternateEndpoint.isNotEmpty()) Text(device.alternateEndpoint, style = MaterialTheme.typography.bodySmall)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -104,7 +109,11 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             }
         }
         if(settings) item {
+            var name by rememberSaveable(ownName){mutableStateOf(ownName)}
             Column {
+                OutlinedTextField(name,{name=it},label={Text("手机名称")},singleLine=true,modifier=Modifier.fillMaxWidth().semantics {contentDescription="手机名称输入"},enabled=!state.busy,
+                    isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"用于电脑端显示，下次连接时同步" else "请输入较短的单行名称")})
+                TextButton(onClick={onOwnName(name)},enabled=!state.busy && name!=ownName && PairingProtocol.validName(name)){Text("保存手机名称")}
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Wi-Fi", Modifier.weight(1f))
                     Switch(state.policy.wifi, { onTransports(it, state.policy.bluetooth) }, modifier = Modifier.semantics { contentDescription = "Wi-Fi 连接通道" })

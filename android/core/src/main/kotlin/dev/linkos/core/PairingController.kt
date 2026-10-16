@@ -5,7 +5,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 data class TrustedComputer(val deviceId: String, val deviceName: String, val publicKey: String, val endpoint: String, val lastSeen: Long, val alternateEndpoint: String = "")
-interface ComputerStore { suspend fun list(): List<TrustedComputer>; suspend fun save(device: TrustedComputer); suspend fun remove(id: String) }
+interface ComputerStore {
+    suspend fun list(): List<TrustedComputer>; suspend fun save(device: TrustedComputer); suspend fun remove(id: String)
+    suspend fun rename(id:String,name:String){save(list().first {it.deviceId==id}.copy(deviceName=name))}
+}
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
@@ -22,7 +25,7 @@ interface SessionExtension {
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false)
 
-class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
+class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"}, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
     val state = mutable.asStateFlow()
     private var generation = 0
@@ -41,7 +44,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             val snapshot = state.value
             if (automaticActive && !snapshot.automaticPaused && snapshot.loaded && !snapshot.busy && snapshot.connectedId == null && !removing) {
                 val eligible = snapshot.devices.sortedByDescending { it.lastSeen }.filter {
-                    it.deviceId !in automaticBlocked && snapshot.policy.candidates(PairingTarget(it.deviceName, it.deviceId, it.endpoint, alternateEndpoint = it.alternateEndpoint)).isNotEmpty()
+                    it.deviceId !in automaticBlocked && ((snapshot.policy.wifi && trustedResolver!=null) || snapshot.policy.candidates(PairingTarget(it.deviceName, it.deviceId, it.endpoint, alternateEndpoint = it.alternateEndpoint)).isNotEmpty())
                 }
                 if (eligible.isNotEmpty()) {
                     val device = eligible[automaticIndex % eligible.size]
@@ -132,13 +135,31 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private fun connect(target: PairingTarget) {
         closeConnection()
         val candidates = state.value.policy.candidates(target)
-        if (candidates.isEmpty()) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
+        if (candidates.isEmpty() && !(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null)) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
         activeTarget = target
         val current = generation
         mutable.value = state.value.copy(busy = true, message = "正在验证电脑身份…")
         job = scope.launch {
+          // Only already trusted identities are eligible. Discovery cannot grant trust or permissions.
+          val discovered = if(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null) {
+            try {
+                val values=withTimeout(2_500){trustedResolver.resolve(target.serverId)}
+                require(values.size<=8)
+                values.distinct().onEach { require(it.startsWith("wss://")); PairingProtocol.validateEndpoint(it) }
+            } catch(e:CancellationException) {if(e is TimeoutCancellationException) emptyList() else throw e}
+            catch(_:Exception){emptyList()}
+          } else emptyList()
+          ensureActive()
+          val routes=(discovered.map {target.copy(endpoint=it,alternateEndpoint="")}+candidates).distinctBy {it.endpoint}
+          if(routes.isEmpty()) {
+              if(generation==current) {
+                  activeTarget=null
+                  mutable.value=state.value.copy(busy=false,message="暂未找到电脑，等待网络恢复后重连")
+              }
+              return@launch
+          }
           var resumeTarget = target
-          for ((index, candidate) in candidates.withIndex()) {
+          for ((index, candidate) in routes.withIndex()) {
             val route = candidate.copy(token = resumeTarget.token, expires = resumeTarget.expires)
             var opened: SecureConnection? = null
             var credentialsSent = false
@@ -159,7 +180,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     require(challenge.keys == setOf("v","type","server_id","challenge") && challenge["v"] == "1" && challenge["type"] == "challenge" && challenge["server_id"] == target.serverId)
                     val nonce = challenge.getValue("challenge"); require(PairingProtocol.decode(nonce).size == 32)
                     if (route.token.isNotEmpty()) require(route.expires > now()) { "绑定凭据已过期" }
-                    val auth = AuthMessage(mode = if (route.token.isEmpty()) "resume" else "pair", public_key = PairingProtocol.b64(key), name = "我的手机", token = route.token)
+                    val name=deviceName();require(PairingProtocol.validName(name))
+                    val auth = AuthMessage(mode = if (route.token.isEmpty()) "resume" else "pair", public_key = PairingProtocol.b64(key), name = name, token = route.token)
                     val signature = withContext(cryptoDispatcher) { identity.sign(PairingProtocol.transcript(target.serverId, nonce, auth)) }
                     credentialsSent = true
                     socket.send(PairingProtocol.encode(auth.copy(signature = PairingProtocol.b64(signature))))
@@ -168,12 +190,12 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     require(PairingProtocol.decode(ready.getValue("session_id")).size == 32)
                 }
                 val old = devices.find { it.deviceId == target.serverId }
-                val addresses = TransportPolicy.endpoints(old?.endpoint ?: "", old?.alternateEndpoint ?: "", target.endpoint, target.alternateEndpoint)
-                store.save(TrustedComputer(target.serverId, target.name, PairingProtocol.b64(socket.serverPublicKey), addresses.first(), now(), addresses.getOrElse(1) { "" }))
+                val addresses = TransportPolicy.endpoints(old?.endpoint ?: "", old?.alternateEndpoint ?: "", target.endpoint, target.alternateEndpoint,route.endpoint)
+                store.save(TrustedComputer(target.serverId, old?.deviceName ?: target.name, PairingProtocol.b64(socket.serverPublicKey), addresses.first(), now(), addresses.getOrElse(1) { "" }))
                 val saved = checkedDevices()
                 ensureActive()
                 authenticated = true
-                resumeTarget = target.copy(token = "", expires = 0)
+                resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route,socket)
                 mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
@@ -206,7 +228,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 opened?.close()
                 if (generation == current) { connection = null; mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false) }
             }
-            if (!retry || generation != current || index == candidates.lastIndex) break
+            if (!retry || generation != current || index == routes.lastIndex) break
             message("当前通道不可用，正在尝试另一已开启通道；中断的文件需重新发送")
           }
           if (generation == current) activeTarget = null
@@ -247,4 +269,18 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     fun message(text: String) { mutable.value = state.value.copy(message = text) }
+    fun rename(id:String,name:String) {
+        if(!state.value.loaded || state.value.busy || removing) return
+        if(!PairingProtocol.validName(name)){message("请输入较短的单行设备名称");return}
+        mutable.value=state.value.copy(busy=true)
+        scope.launch {
+            try {
+                require(checkedDevices().any {it.deviceId==id})
+                store.rename(id,name)
+                mutable.value=state.value.copy(devices=checkedDevices(),message="设备名称已保存")
+            } catch(e:CancellationException){throw e}
+            catch(_:Exception){message("名称无法保存，请检查存储")}
+            finally {mutable.value=state.value.copy(busy=false)}
+        }
+    }
 }

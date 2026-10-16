@@ -1,0 +1,80 @@
+{
+  "implementation": "7b915caa4f36c04c62e09801f4509359250b17a1",
+  "baseline": "0263df5be3a3b11dc8d1aecf868a2718b6129f3c",
+  "ticket": 234,
+  "note": "Original bytes and LF-normalized bytes of the 18 modified source/protocol inputs; other inputs from baseline. No generated outputs or private identity.",
+  "files": {
+    "android/app/src/androidTest/java/dev/linkos/app/ui/DeviceNameDeviceTest.kt": {
+      "sha256": "536518c6b00737afa9db70a937a08af32115f91368aab6053dc916deab56a0b8",
+      "lf_sha256": "536518c6b00737afa9db70a937a08af32115f91368aab6053dc916deab56a0b8"
+    },
+    "android/app/src/main/java/dev/linkos/app/pairing/TrustedDeviceClient.kt": {
+      "sha256": "0beaf1344b271d2f4df8d5ea1c5ac7ab8cd02db5b35cd4c0f86e59b4de789f0a",
+      "lf_sha256": "0beaf1344b271d2f4df8d5ea1c5ac7ab8cd02db5b35cd4c0f86e59b4de789f0a"
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/TrustedDiscoveryProtocol.kt": {
+      "sha256": "f7a0f291ce00ce2bcb27ae12eb12bab3ed26bdf2543937d9c827d99794f4deb1",
+      "lf_sha256": "f7a0f291ce00ce2bcb27ae12eb12bab3ed26bdf2543937d9c827d99794f4deb1"
+    },
+    "android/core/src/test/kotlin/dev/linkos/core/TrustedDiscoveryTest.kt": {
+      "sha256": "a61c820ba3a6f7f6313b55563e8806972b47b605c4bc2ad8b5e30536e956854f",
+      "lf_sha256": "a61c820ba3a6f7f6313b55563e8806972b47b605c4bc2ad8b5e30536e956854f"
+    },
+    "protocol/trusted-discovery-v1.json": {
+      "sha256": "a87055e0fcac6aae146d6816847c792e58e2d4785a1fcf3e62191a65f3cb4966",
+      "lf_sha256": "975284d1795a1ffad7d1f6d914fda2fa2711289dd4e821b211a48a9e834dfd24"
+    },
+    "windows/src-tauri/src/device_name.rs": {
+      "sha256": "4539f8993b171bd3796aff451337ab5b7f271ed52460b72e7c07258b86527a8c",
+      "lf_sha256": "4539f8993b171bd3796aff451337ab5b7f271ed52460b72e7c07258b86527a8c"
+    },
+    "windows/src-tauri/src/trusted_discovery.rs": {
+      "sha256": "0a4a626e14d64cdb7901f9b1f37c85c3dfddff67fff6d0b0ba8f34f6cc5ea919",
+      "lf_sha256": "0a4a626e14d64cdb7901f9b1f37c85c3dfddff67fff6d0b0ba8f34f6cc5ea919"
+    },
+    "android/app/src/androidTest/java/dev/linkos/app/pairing/PairingKeyDeviceTest.kt": {
+      "sha256": "8eb5406dc5d80c2ff47925419c39769970d453b896f5754387bed9bef3a0d507",
+      "lf_sha256": "8eb5406dc5d80c2ff47925419c39769970d453b896f5754387bed9bef3a0d507"
+    },
+    "android/app/src/main/java/dev/linkos/app/LinkApplication.kt": {
+      "sha256": "b3bd030e19a174e05ada1564e832a7fbc21f4fd55e25131f0832e414a286ca3b",
+      "lf_sha256": "b3bd030e19a174e05ada1564e832a7fbc21f4fd55e25131f0832e414a286ca3b"
+    },
+    "android/app/src/main/java/dev/linkos/app/MainActivity.kt": {
+      "sha256": "587d2865aadf296384c7dc4269b074304ea039e9c36e516560e8c20c455f75cb",
+      "lf_sha256": "587d2865aadf296384c7dc4269b074304ea039e9c36e516560e8c20c455f75cb"
+    },
+    "android/app/src/main/java/dev/linkos/app/pairing/TrustDatabase.kt": {
+      "sha256": "2d2ad9f9c09d18f69e092262054cdcebf71f14e9347e68d6727bda95e5ebd3f9",
+      "lf_sha256": "2d2ad9f9c09d18f69e092262054cdcebf71f14e9347e68d6727bda95e5ebd3f9"
+    },
+    "android/app/src/main/java/dev/linkos/app/ui/PairingScreen.kt": {
+      "sha256": "7302e233b62dd1d76a7f4c25e5c87073f06ad97d1762f55e086120952edff85d",
+      "lf_sha256": "7302e233b62dd1d76a7f4c25e5c87073f06ad97d1762f55e086120952edff85d"
+    },
+    "android/core/src/main/kotlin/dev/linkos/core/PairingController.kt": {
+      "sha256": "c1d520b63b7cb4103f54f94ad72ac269a9261c2c09973ad412076e1501ea8b9c",
+      "lf_sha256": "c1d520b63b7cb4103f54f94ad72ac269a9261c2c09973ad412076e1501ea8b9c"
+    },
+    "android/core/src/test/kotlin/dev/linkos/core/PairingControllerTest.kt": {
+      "sha256": "c39654ec474310708db6f4fbe6c9831cae0278d988896329b3baf8564057d08e",
+      "lf_sha256": "c39654ec474310708db6f4fbe6c9831cae0278d988896329b3baf8564057d08e"
+    },
+    "windows/src-tauri/src/main.rs": {
+      "sha256": "ef5f3b30b2294526a4fdb4b67b08a3046053943121409a51b09b3e38298018d2",
+      "lf_sha256": "cc161a8967e707b3269be38065abeec25a9e65fdd0696b1a159f472516e5111c"
+    },
+    "windows/src-tauri/src/session.rs": {
+      "sha256": "a1caf69c3088b0ef8b233dfffa31e3e5334f98dd8f06120ddb7b55070abaf9aa",
+      "lf_sha256": "a1caf69c3088b0ef8b233dfffa31e3e5334f98dd8f06120ddb7b55070abaf9aa"
+    },
+    "windows/src-tauri/src/session_tests.rs": {
+      "sha256": "fbce6c33282477c9fbe4bb0d18668125f99221f42080181182144f9f8fa50bd4",
+      "lf_sha256": "86335b94b799bd29fa2d2d5acff39340297d0bb2e84c3949937f3164990ad9ec"
+    },
+    "windows/src/pairing.ts": {
+      "sha256": "0fe1c006e3e9985df11691d631d0bc22239d0132ae0d4266571045845e848005",
+      "lf_sha256": "0fe1c006e3e9985df11691d631d0bc22239d0132ae0d4266571045845e848005"
+    }
+  }
+}
