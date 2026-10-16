@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 当前两端版本暂不齐：等待USB（2026-10-16）
+
+main72fcb4c/实现94a6d87已合入、328输入核对通过。电脑delivery-417已更新/实际页面正常，普通PID29788、原配置保持；手机ADB缺失，未安装直接取景版，仍phone-package-407。USB恢复后另取真机票：`.builds/camera-preview-performance-20261016/retest-421/phone-check.py preflight`成功后才运行同目录`deploy.py phone`，目标明确3EV0225618004634；脚本使用phone-package-417，保留原数据。不要再次运行本轮已完成desktop覆盖（备份目录已存在）；原手机Wi-Fi暂显示离线，恢复后实际认证再验。#421中断原因与证据集中相机记录开头，禁止以旧手机结果关闭RD-051。
+
 ## 直接取景候选运行入口（2026-10-16）
 
 94a6d87第一阶段#418通过，下一真机版本用`.builds/camera-preview-performance-20261016/phone-package-417`及`delivery-417`（正式custom-protocol），10项摘要artifacts-418.json。CameraPreviewOutput负责原生输出与consumer lease，LocalCameraPreview处理平台方向和可见性；CaptureService保持原确认/照片/网络流。RD-051仍待用户确认实体取景连续性/实际快门，详见相机记录开头；没有合入/部署回执前不把候选写作当前日常版本。

@@ -1,5 +1,9 @@
 # Handoff
 
+## 已合入直接取景版，待USB完成手机更新（2026-10-16）
+
+#420已将72fcb4c快进main，实际328输入与#418一致。#421电脑delivery-417更新到普通PID29788，身份/绑定/配置保持，实际页面正常；但手机ADB列表为空，preflight失败、没有安装或清数据动作，手机仍上一轮phone-package-407，直接取景实体未测。已请求用户USB重连，恢复后新票先preflight成功再同签覆盖phone-package-417、核对Wi-Fi原绑定及取景连续性/快门。准确状态见[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)开头。保留worktree与证据供续测，无活动测试票，不推送。
+
 ## 直接取景候选已完成第一阶段（2026-10-16）
 
 实现94a6d87，基线f9b744a。#414用户明确按钮/滑动正常，仅取景不连贯；第三轮改直接Camera2/TextureView输出，原照片JPEG与网络媒体契约保持。#418最终328输入、输出/YUV7、扩展实际Camera2-TLS/采集中旋转/HOME隐藏返回/照片与目录全流程设备1宿主1、最终手机截图和正式电脑窗口/API通过；core98/lint同源415/417，限定解耦与主代理复查通过。RD-051仍失败待实体连续性复测，准确历史失败/产物/限制集中[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)。准备本地排队合入及保留原配置更新，不推送。
