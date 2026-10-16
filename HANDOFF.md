@@ -707,3 +707,6 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 下一步：RD-041待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。
 
 最终集成：c641c2e已包含main c82d5fff；#124 Rust40/前端构建/浏览器完成隐藏与任务恢复/API36拍照桥两端各1通过，资源清理。唯一清单冲突保留双方并将拍照条目改为RD-041。main普通EXE仍运行，保持独立设计分支；下一步在main可用时另领合入票快进固定候选，真机安装/观感按RD-041集中验收。验证详情见Photo_Transfer_Fade_2026-10-01.md。
+
+
+2026-10-16所属Wi-Fi旧工作区已按#361管理归档，附件/磁盘/Git登记核对完成；12份旧dist/gen SHA保留在.builds/old-worktree-release-20261016/wifi-physical-address-preserved，外部构建及共享依赖保持。#368仅文档收尾，无测试/部署/关机/推送；详情见docs/verification/Old_Worktree_Release_2026-10-16.md的wifi节。

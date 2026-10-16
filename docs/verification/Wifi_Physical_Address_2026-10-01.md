@@ -30,3 +30,8 @@
 lan_addresses独占OS查询与纯过滤，session返回只读候选，connection_settings继续原选择/保存流程；无UI反向依赖、协议变化或新共享可变状态。复查调用方restore_channels/start与快照地址列表，边界符合workbook约定。
 
 普通旧EXE仍运行，修复保留分支未合入/部署，未推送。运行中旧监听与手机保存地址不会热更新。无物理手机LAN聊天/文件、重启、换网或多网卡矩阵验收；第二阶段RD-040。某些Hyper-V外部桥接配置会将主机LAN本身呈现为虚拟接口，此版按用户要求排除，不保证该拓扑可用。非Windows兼容入口仅保留IPv4基础校验，不声称其他OS硬件过滤。
+
+
+## 2026-10-16 归档更新
+
+旧设计worktree已由所属聊天按#361管理归档，目录/Git登记移除，main包含c82d5ff。12份旧dist/gen文件SHA一致迁至D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved（原相对路径保持，receipt.json）；外部D:/tool/LinkOS/.builds/wifi-physical-address诊断/构建目录保留。历史源码路径仅作来源，复跑以最新main另按授权准备；不恢复历史部署或关机任务。完整清理事实见Old_Worktree_Release_2026-10-16.md的wifi节，无新增功能验收。

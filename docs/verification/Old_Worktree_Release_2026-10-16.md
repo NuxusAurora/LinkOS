@@ -42,3 +42,12 @@ main与运行输入保持，清理没有部署、推送或改动日常两端。�
 ## 所属聊天后续完成：seamless-network-recovery
 
 #364已由所属聊天管理归档，旧目录及Git worktree登记均移除，可恢复附件和原分支/提交保留。189份必要文件迁至`.builds/old-worktree-release-20261016/seamless-network-recovery-preserved`，复制前后及归档后SHA256一致；大型重复APK只在该保存根内部硬链接去重，独立内容约75.71MiB。原目录约252.36MiB，其他工作区/共享工具保持；本轮不构建、不操作设备、不继续历史待办。详情与回执见[所属归档记录](Seamless_Network_Recovery_Archive_2026-10-16.md)。此段仅更新该一个工作区，前文14个是#359结束时盘点，不代表当前剩余数量。
+
+
+## 所属聊天后续完成：wifi-physical-address
+
+登记#360、归档#361、文档#368。归档前工作区干净，HEAD c82d5fff12d6cc574d45bbfbc0d38864c9720935已被最新main包含；无目标目录运行进程或测试票依赖。管理工具archive_worktree返回queued后，list_artifacts已变archived_worktree，磁盘目录及Git worktree登记均已移除；分支/提交与可恢复快照保留。
+
+12份ignored前端dist/Tauri gen文件共382096字节迁至D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved，原相对路径保持，逐文件SHA256一致，清单receipt.json。原工作区不跟随链接2227109字节，扣除保留文件为1845013字节（约1.76MiB，非实际磁盘空间差测量）。仅解除windows/node_modules junction自身，共享目标D:/tool/LinkOS/windows/node_modules保持。D:/tool/LinkOS/.builds/wifi-physical-address外部历史诊断/构建目录保留，本次未扩大回收范围。
+
+无业务变更/新测试/部署/关机/推送，历史开发及关机待办由本次清理指令替代。前文14个为#359时盘点，此段只更新wifi一个工作区。旧Wi-Fi专项记录中的worktree来源路径现已归档，旧dist/gen按本保存根原相对路径定位，不当作最新安装包。

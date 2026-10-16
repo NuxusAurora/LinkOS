@@ -1074,3 +1074,6 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 第二阶段本批条目为Real_Device_Pending.md的RD-044–045，实现f5aaa6f；真实蓝牙/OEM/驱动及OS图片粘贴按该清单集中验收。代码已保存于codex/feature-isolation，主区普通客户端运行时不执行main合入。
 
 拍照只使用私有临时JPEG发送电脑，禁止写手机相册。传输完成提示停留2.5秒后1.2秒淡出：CaptureService.kt、ui/TransferComponents.kt、windows/src/transfer.ts及transfer.css。验收入口PeripheralBridgeDeviceTest和windows/tests/transfer-preview.html；证据docs/verification/Photo_Transfer_Fade_2026-10-01.md。
+
+
+2026-10-16：wifi-physical-address旧工作区已管理归档；旧dist/gen按原相对路径位于.builds/old-worktree-release-20261016/wifi-physical-address-preserved，receipt.json保存12份SHA；外部.builds/wifi-physical-address诊断/构建保持。复跑使用最新main与当次授权，历史worktree路径不再可用；清理事实集中docs/verification/Old_Worktree_Release_2026-10-16.md的wifi节，无新功能测试/部署。

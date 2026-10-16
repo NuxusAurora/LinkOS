@@ -98,12 +98,7 @@
 
 2026-10-16 old-worktree-release-20261016结束：#358普通pairing-key已移除，348证据SHA一致迁移，净回收1.71GiB；14管理worktree工具归属拒绝，保留1.33GiB未擅删。详情见docs/verification/Old_Worktree_Release_2026-10-16.md；#359文档收尾，活动登记关闭，无临时缓存/自有进程，不部署/推送。
 
-## task: wifi-archive-20261016
-- 状态：进行中；所属聊天只释放wifi-physical-address旧worktree，取消历史部署/关机待办。
-- 范围：管理归档、旧dist/gen保留；main已有c82d5ff全部历史，工作区干净；无业务改动/新测试/推送。
-- 共享资源：FIFO、目标管理worktree及其node_modules链接（目标保持）。
-- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved；只保存产物/清理回执，无临时缓存。
-- 依赖：已核对无目标路径进程/活动票；外部.builds/wifi-physical-address诊断和产物先保留不删除。
+2026-10-16 wifi-archive-20261016结束：#361管理归档已完成，附件archived_worktree、磁盘/Git登记移除；12文件382096字节SHA一致保留，稳定目录.builds/old-worktree-release-20261016/wifi-physical-address-preserved。外部诊断/构建和共享node_modules目标保持。#368仅文档收尾，不测试/部署/关机/推送；详情见Old_Worktree_Release_2026-10-16.md。
 
 ## task: usb-update-api31-archive-01a12e5c
 - 状态：仅归档本聊天usb-update-api31旧工作区；历史开发/部署/真机待办停止，不恢复。
