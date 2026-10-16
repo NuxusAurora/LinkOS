@@ -49,3 +49,9 @@ rtk proxy python -B D:/tool/LinkOS/.builds/screen-background-fix-20261011/comman
 通过：检查最终Android组合根、PairingClient关闭/取消/失败、Controller终态/旧ID与CaptureService回收，以及新增仪器/宿主选项调用链。平台诊断依赖由组合根注入，纯core没有Android/IO依赖；PairingClient没有screen依赖；观察器和私有IO失败均吞掉，原状态/释放路径保持。core回归证明旧ID不报告、当前失败即使观察器抛错仍关闭媒体/采集，仪器证明存储不可用不抛异常。诊断回调同步且仅离散事件写入；这一结构结论与AVD功能结果分别成立，不代表真实厂商功耗/调度验证。
 
 下一步集中真机按RD-043补测手动后台管理状态下Home/其他App至少60秒、长时及原矩阵；停止/撤权/断网后核对资源清理与必要的新系统确认。
+
+## 旧工作区归档补充（2026-10-16）
+
+用户本次仅授权旧工作区释放，替代本聊天未结束的历史开发/构建/部署/真机测试/关机待办。所属聊天按FIFO #369用管理工具归档上述screen-background-fix工作区，附件、磁盘和Git登记移除已核对，分支/提交与可恢复快照保留。完整事实及范围见[释放记录](Old_Worktree_Release_2026-10-16.md#所属聊天后续完成screen-background-fix)，不新增功能验收结论。
+
+两份APK、原日志/命令/rollback仍在本记录D盘稳定根；47项必要ignored文件保全且SHA一致，新增报告按原相对路径位于`worktree-preserved-20261016/`，清单/回执`worktree-archive-20261016.json`。历史commands/run.py等脚本的root及部分依赖指向旧工作区，仅保存当轮环境；以后明确需要复跑时从最新main准备可用隔离工作区并调整路径、重新取号，不直接执行旧路径或继续旧待办。本次没有启动该复跑。

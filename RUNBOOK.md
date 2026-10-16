@@ -6,6 +6,8 @@
 
 ## 旧worktree释放结果（2026-10-16）
 
+screen-background-fix已由所属聊天#369管理归档，保全产物/报告及路径集中见[本项释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天后续完成screen-background-fix)。原D盘APK/日志/rollback保持，新增报告在`.builds/screen-background-fix-20261011/worktree-preserved-20261016/`；历史命令的旧root仅作证据，以后明确复跑须调整为最新main的可用隔离工作区并重新取号。本次不执行旧测试或部署；下方14个是首次盘点历史。
+
 #358已移除普通pairing-key worktree并核对磁盘/Git登记；348份必要产物/证据迁移且SHA一致，扣除保留副本净释放约1.71GiB。14个管理worktree逐个被跨聊天归属拒绝，仍保留约1.33GiB（不含共享链接目标），须由所属聊天归档。Windows长路径残留已清理，分支/提交和共享工具保持。旧pairing-key产物路径现指向`.builds/old-worktree-release-20261016/pairing-key-preserved/`，原相对路径不变。完整回执与限制见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)；#359只文档收尾，未部署/推送。
 
 ## 三个旧分支已合入main并清理（2026-10-16）

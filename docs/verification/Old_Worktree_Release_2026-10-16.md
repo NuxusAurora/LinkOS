@@ -51,3 +51,11 @@ main与运行输入保持，清理没有部署、推送或改动日常两端。�
 12份ignored前端dist/Tauri gen文件共382096字节迁至D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved，原相对路径保持，逐文件SHA256一致，清单receipt.json。原工作区不跟随链接2227109字节，扣除保留文件为1845013字节（约1.76MiB，非实际磁盘空间差测量）。仅解除windows/node_modules junction自身，共享目标D:/tool/LinkOS/windows/node_modules保持。D:/tool/LinkOS/.builds/wifi-physical-address外部历史诊断/构建目录保留，本次未扩大回收范围。
 
 无业务变更/新测试/部署/关机/推送，历史开发及关机待办由本次清理指令替代。前文14个为#359时盘点，此段只更新wifi一个工作区。旧Wi-Fi专项记录中的worktree来源路径现已归档，旧dist/gen按本保存根原相对路径定位，不当作最新安装包。
+
+## 所属聊天后续完成：screen-background-fix
+
+FIFO #369在所属聊天核对并归档`C:/Users/jacky/.codex/worktrees/screen-background-fix/LinkOS`。最新main在取得资格时为b0bb92506ee21556208a7d78681635325c12cf90，已包含干净旧HEAD9e53f9c381f00d6fb34b5b37781757306c15680e及本轮业务提交；历史#229 main合入/实际源码核对证据保持。没有指向旧工作区的运行进程、活动测试依赖或链接；旧实例marker已标stopped，不据此操作任何当前设备/端口。
+
+47项ignored输出/报告共40064376字节完成保全：两份APK复用`D:/tool/LinkOS/.builds/screen-background-fix-20261011/LinkOS-network-diagnostics.apk`及`LinkOS-network-diagnostics-test.apk`的既有相同SHA副本，45份报告/输出元数据/历史已停止marker按原相对路径补存至同根`worktree-preserved-20261016/`，新增350118字节。47项及稳定根原有85个文件归档前后SHA256全部一致；原日志、命令和rollback私有备份保持。完整路径/字节/SHA及归档回执为同根`worktree-archive-20261016.json`、`worktree-archive-tool-20261016.json`。
+
+archive_worktree返回queued后，list_artifacts确认archived_worktree，磁盘目录及Git登记均已移除；分支codex/screen-background-fix与提交/可恢复快照保留。旧目录逻辑大小111071966字节（约105.93MiB），不把它当作磁盘空闲空间实测。未跟随或删除共享目标；主目录、日常两端和其他任务保持。本次只有文档/文件摘要/归档状态静态核对，无业务变更、构建、功能/真机测试、部署、关机或推送。前文14个是#359结束时历史盘点，此段只更新本工作区。
