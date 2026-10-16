@@ -69,3 +69,6 @@
 
 2026-10-15 cleanup-01a14366结束：#317已清理两批旧耳机Cargo中间缓存10目录/7237文件/3328388693字节，124项保留SHA一致；日常发行组合、备份、证据、共享工具、通知同步及全部worktree保持。脚本/计划/回执持久保存在artifacts/cleanup-20261015-01a14366，无临时缓存和自有进程。详情集中docs/verification/Cache_Cleanup_2026-10-13.md补充节；#319纯文档核对提交，不推送。其他任务记录保持，本任务无活动登记。
 
+
+2026-10-15 worktree-closeout-01a14366收尾：#321清理历史摘要一致的14份投屏失败候选、abort旧整合merge，两工作区干净且HEAD保持；#323保存并收尾两处遗留workbook，核对三个未合入分支的历史占用原因及现需同步复验条件。集中见docs/verification/Worktree_Closeout_2026-10-15.md，持久证据artifacts/worktree-closeout-20261015-01a14366。通知同步未操作；无临时缓存/自有后台进程，活动登记结束，不推送。
+
