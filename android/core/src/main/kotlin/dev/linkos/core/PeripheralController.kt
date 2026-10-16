@@ -23,7 +23,20 @@ interface PeripheralAccess {
 object PeripheralProtocol {
     const val HEADER=36
     const val MAX_PAYLOAD=64000
-    fun listingFits(entries:List<PeripheralEntry>)=Gson().toJson(entries).toByteArray().size<=60000
+    const val MAX_TEXT_BYTES=4096
+    fun listingJson(id:String,entries:List<PeripheralEntry>,next:Int?):String=JsonObject().apply {
+        addProperty("v",1);addProperty("type","peripheral_listing");addProperty("id",id)
+        add("entries",Gson().toJsonTree(entries));if(next!=null)addProperty("next",next)
+    }.toString()
+    // Reserve the largest continuation envelope, using exactly the serializer sent on the wire.
+    fun listingFits(entries:List<PeripheralEntry>)=entries.size<=50 && listingJson("0".repeat(32),entries,20000).toByteArray(Charsets.UTF_8).size<=MAX_TEXT_BYTES
+    fun listingPage(entries:List<PeripheralEntry>,offset:Int):Pair<List<PeripheralEntry>,Int?> {
+        require(offset in 0..20000)
+        val rows=mutableListOf<PeripheralEntry>();var index=offset
+        while(index<entries.size && listingFits(rows+entries[index]))rows+=entries[index++]
+        check(index>offset || index>=entries.size) {"单个目录条目超出会话限制"}
+        return rows to if(index<entries.size)index else null
+    }
     val operations=setOf("camera","microphone","photo","roots","list","fetch","stop")
     fun id()=ByteArray(16).also {SecureRandom().nextBytes(it)}.joinToString("") {"%02x".format(it)}
     fun validId(value:String)=value.matches(Regex("[0-9a-f]{32}"))
@@ -95,7 +108,7 @@ class PeripheralController(private val access:PeripheralAccess):SessionExtension
     private fun emit(j:JsonObject)=synchronized(lock) {check(j["id"]==null || requests.containsKey(j["id"].asString));socket?.send(j.toString())?:error("电脑已断开")}
     fun listing(id:String,entries:List<PeripheralEntry>,next:Int?) {
         require(PeripheralProtocol.listingFits(entries)) {"目录响应超出会话限制"}
-        emit(JsonObject().apply {addProperty("v",1);addProperty("type","peripheral_listing");addProperty("id",id);add("entries",Gson().toJsonTree(entries));if(next!=null)addProperty("next",next)})
+        emit(JsonParser.parseString(PeripheralProtocol.listingJson(id,entries,next)).asJsonObject)
     }
     fun delivery(id:String,transfer:String)=emit(JsonObject().apply {addProperty("v",1);addProperty("type","peripheral_delivery");addProperty("id",id);addProperty("transfer",transfer)})
     fun status(id:String,phase:String,detail:String)=synchronized(lock) {requests[id]?.let {statusLocked(it,phase,detail);publish(detail)}}

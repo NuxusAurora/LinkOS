@@ -1,0 +1,132 @@
+package dev.linkos.app.notifications
+
+import android.app.*
+import android.content.*
+import android.os.*
+import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
+import dev.linkos.app.LinkApplication
+import dev.linkos.core.*
+import kotlinx.coroutines.*
+
+/** Owned by LinkRuntime; Android system service is only an attached adapter. */
+class PhoneNotifications(private val app:Application):NotificationPort {
+    private val prefs=app.getSharedPreferences("linkos-notifications",0)
+    var service:PhoneNotificationListener?=null
+    lateinit var controller:NotificationController
+    fun enabled()=prefs.getBoolean("enabled",false)
+    fun allowed()=prefs.getStringSet("apps",emptySet())!!.toSet()
+    fun available()=app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(app,PhoneNotificationListener::class.java)) && service!=null
+    fun refresh(){
+        if(enabled() && service==null && app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(app,PhoneNotificationListener::class.java))){
+            runCatching {NotificationListenerService.requestRebind(ComponentName(app,PhoneNotificationListener::class.java))}
+        }
+        controller.configure(enabled(),available())
+    }
+    fun configure(enabled:Boolean,apps:Set<String>){
+        if(!prefs.edit().putBoolean("enabled",enabled).putStringSet("apps",apps).commit())error("通知设置无法保存")
+        reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
+    }
+    override fun reset(){service?.reset()}
+    override fun sync(){service?.sync()}
+    override fun act(command:NotificationControl)=service?.act(command)?:"disabled"
+    fun apps():List<Pair<String,String>>{
+        val pm=app.packageManager
+        val intents=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
+        val names=intents.associate {it.activityInfo.packageName to it.loadLabel(pm).toString()}.toMutableMap()
+        for(pkg in allowed())if(pkg !in names)names[pkg]=pkg
+        return names.filterKeys {it!=app.packageName}.map {it.key to it.value}.sortedBy {it.second.lowercase()}
+    }
+}
+class PhoneNotificationListener:NotificationListenerService(){
+    private val runtime get()=(application as LinkApplication).runtime
+    private val access get()=runtime.notificationAccess
+    private val controller get()=runtime.notifications
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private data class Entry(val key:String,val id:String,val revision:String,val signature:String,val actions:Map<String,Notification.Action>,val at:Long,var used:Boolean=false)
+    private val entries=linkedMapOf<String,Entry>()
+    private val pending=linkedMapOf<String,StatusBarNotification?>()
+    private var pump:Job?=null
+    override fun onListenerConnected(){access.service=this;access.refresh();if(controller.ready())sync()}
+    override fun onListenerDisconnected(){if(access.service===this){reset();access.service=null;access.refresh()}}
+    override fun onDestroy(){onListenerDisconnected();scope.cancel();super.onDestroy()}
+    fun reset(){pump?.cancel();pump=null;pending.clear();entries.clear();removed.clear()}
+    fun sync(){reset();if(!controller.ready())return;controller.publish(NotificationControl(type="notification_clear"));
+        runCatching {activeNotifications.orEmpty().filter {eligible(it)}.takeLast(100).forEach {queue(it.key,it)}}.onFailure {controller.failClosed()}}
+    override fun onNotificationPosted(sbn:StatusBarNotification){
+        if(!controller.ready())return
+        if(eligible(sbn))queue(sbn.key,sbn)else entries.remove(sbn.key)?.let {queueRemoval(sbn.key,it.id)}
+    }
+    override fun onNotificationRemoved(sbn:StatusBarNotification){
+        if(!controller.ready())return
+        entries.remove(sbn.key)?.let {queueRemoval(sbn.key,it.id)}
+    }
+    private fun queueRemoval(key:String,id:String){pending[key]=null;removed[key]=id;startPump()}
+    private val removed=linkedMapOf<String,String>()
+    private fun queue(key:String,sbn:StatusBarNotification){
+        // Invalidate the previous version before the throttled publication.
+        entries[key]?.used=true
+        if(pending.size>=100 && key !in pending){controller.failClosed();return}
+        pending[key]=sbn;startPump()
+    }
+    private fun startPump(){if(pump?.isActive==true)return;pump=scope.launch {
+        while(pending.isNotEmpty() && controller.ready()){
+            val key=pending.keys.first();val sbn=pending.remove(key)
+            removed.remove(key)?.let {controller.publish(NotificationControl(type="notification_remove",id=it))}
+            if(sbn!=null)publish(sbn)
+            delay(125)
+        }
+    }}
+    private fun clean(raw:CharSequence?,max:Int):String {
+        val s=raw?.toString().orEmpty().toByteArray().toString(Charsets.UTF_8).filterNot {it.isISOControl() && it!='\n' && it!='\t'}
+        val b=StringBuilder();for(cp in s.codePoints().toArray()){val part=String(Character.toChars(cp));if((b.toString()+part).toByteArray().size>max)break;b.append(part)};return b.toString()
+    }
+    private fun eligible(sbn:StatusBarNotification):Boolean{
+        val n=sbn.notification
+        if(sbn.user!=android.os.Process.myUserHandle() || sbn.packageName !in access.allowed() || sbn.packageName==packageName || n.visibility==Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return false
+        val content="${n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()}"
+        return OtpExtractor.extract(content)==null && !Regex("验证码|校验码|动态码|驗證碼|verification.?code|security.?code|one.time|\\botp\\b",RegexOption.IGNORE_CASE).containsMatchIn(content)
+    }
+    private fun signature(sbn:StatusBarNotification):String{
+        val n=sbn.notification
+        val raw="${sbn.postTime}|${n.`when`}|${n.flags}|${n.visibility}|${n.extras.getCharSequence(Notification.EXTRA_TITLE)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}|${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)}|${n.actions?.map {it.title.toString() to it.actionIntent.hashCode()}}"
+        return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}
+    }
+    private fun publish(sbn:StatusBarNotification){
+        if(!eligible(sbn)){entries.remove(sbn.key)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))};return}
+        if(entries.size>=100 && sbn.key !in entries){val oldest=entries.keys.first();entries.remove(oldest)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))}}
+        val n=sbn.notification;val old=entries[sbn.key];val id=old?.id?:NotificationProtocol.id();val revision=NotificationProtocol.id()
+        val actions=n.actions.orEmpty().filter {a->a.actionIntent!=null && clean(a.title,80).isNotBlank() && (a.remoteInputs.isNullOrEmpty() || a.remoteInputs.size==1 && a.remoteInputs[0].allowFreeFormInput)}.take(3)
+        val mapped=actions.associateBy {NotificationProtocol.id()};val rows=mapped.entries.toList()
+        fun aid(i:Int)=rows.getOrNull(i)?.key.orEmpty()
+        fun label(i:Int)=rows.getOrNull(i)?.value?.let {clean(it.title,80)}.orEmpty()
+        fun kind(i:Int)=rows.getOrNull(i)?.value?.let {if(it.remoteInputs.isNullOrEmpty())"button" else "reply"}.orEmpty()
+        val name=runCatching {packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName,0)).toString()}.getOrDefault(sbn.packageName)
+        val c=NotificationControl(type="notification_upsert",id=id,revision=revision,app=clean(name,128).ifBlank {"应用"},title=clean(n.extras.getCharSequence(Notification.EXTRA_TITLE),256),
+            text=clean(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT),1024),dismiss=if(sbn.isClearable)"yes" else "no",
+            a0=aid(0),l0=label(0),k0=kind(0),a1=aid(1),l1=label(1),k1=kind(1),a2=aid(2),l2=label(2),k2=kind(2))
+        entries[sbn.key]=Entry(sbn.key,id,revision,signature(sbn),mapped,SystemClock.elapsedRealtime())
+        if(!controller.publish(c))reset()
+    }
+    fun act(c:NotificationControl):String {
+        if(!controller.ready() || !access.available())return "disabled"
+        val entry=entries.values.find {it.id==c.id && it.revision==c.revision}?:return "expired"
+        if(entry.used || SystemClock.elapsedRealtime()-entry.at>=600000)return "expired"
+        val sbn=runCatching {getActiveNotifications(arrayOf(entry.key))?.singleOrNull()}.getOrNull()?:return "expired"
+        if(!eligible(sbn) || signature(sbn)!=entry.signature)return "expired"
+        if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return "locked"
+        if(c.action=="dismiss"){
+            if(!sbn.isClearable || !c.text.isNullOrEmpty())return "failed"
+            entry.used=true;cancelNotification(entry.key);return "dismissed"
+        }
+        val action=entry.actions[c.action]?:return "expired"
+        val input=action.remoteInputs.orEmpty();val intent=Intent()
+        if(input.isNotEmpty()){
+            if(input.size!=1 || !input[0].allowFreeFormInput || c.text.isNullOrBlank())return "failed"
+            RemoteInput.addResultsToIntent(input,intent,Bundle().apply {putCharSequence(input[0].resultKey,c.text)})
+            RemoteInput.setResultsSource(intent,RemoteInput.SOURCE_FREE_FORM_INPUT)
+        }else if(!c.text.isNullOrEmpty())return "failed"
+        entry.used=true
+        return try {action.actionIntent.send(this,0,intent);"submitted"}catch(_:PendingIntent.CanceledException){"expired"}catch(_:Exception){"failed"}
+    }
+}

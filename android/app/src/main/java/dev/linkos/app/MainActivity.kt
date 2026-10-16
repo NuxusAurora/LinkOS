@@ -49,9 +49,9 @@ class MainActivity : ComponentActivity() {
         pairing.runtime.setOtp(granted)
         pairing.controller.message(if(granted)"验证码自动复制已开启" else "短信权限未开启，验证码自动复制已关闭")
     }
-    private val nearbySettings=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && hasPermissions();pendingBackground=false;if(resume)setBackground(true)}
-    private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && Settings.canDrawOverlays(this);pendingBackground=false;if(resume)setBackground(true)else pairing.controller.message("灵动岛需要悬浮权限，可在聊天页授权并开启")}
-    private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value;pendingBackground=false;if(resume)startChatService()}
+    private val nearbySettings=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && hasPermissions();pendingBackground=false;releaseIfStopped();if(resume)setBackground(true)}
+    private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && Settings.canDrawOverlays(this);pendingBackground=false;releaseIfStopped();if(resume)setBackground(true)else pairing.controller.message("灵动岛需要悬浮权限，可在聊天页授权并开启")}
+    private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value;pendingBackground=false;releaseIfStopped();if(resume)startChatService()}
     private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument(),::sendSelected)
     private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelected)
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
@@ -61,8 +61,8 @@ class MainActivity : ComponentActivity() {
     private var requested = false
     private var foreground = false
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (hasPermissions()) { if(!pairing.state.value.automaticPaused)pairing.controller.allowAutomatic(); if(pendingBackground){pendingBackground=false;if(pairing.runtime.backgroundEnabled.value)setBackground(true)}else restoreBackground() }
-        else {pendingBackground=false;pairing.controller.message("蓝牙权限未开启，可在连接设置中授权")}
+        if (hasPermissions()) { if(!pairing.state.value.automaticPaused)pairing.controller.allowAutomatic(); if(pendingBackground){pendingBackground=false;releaseIfStopped();if(pairing.runtime.backgroundEnabled.value)setBackground(true)}else restoreBackground() }
+        else {pendingBackground=false;releaseIfStopped();pairing.controller.message("蓝牙权限未开启，可在连接设置中授权")}
     }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val pairingState by pairing.state.collectAsStateWithLifecycle()
+            val deviceName by pairing.runtime.deviceName.collectAsStateWithLifecycle()
             val transferState by pairing.files.state.collectAsStateWithLifecycle()
             val chatState by pairing.chat.state.collectAsStateWithLifecycle()
             val background by pairing.runtime.background.collectAsStateWithLifecycle()
@@ -105,8 +106,11 @@ class MainActivity : ComponentActivity() {
                     if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
                     else TransferIsland(transferState,onCancel=pairing.files::cancel)
                     if(tab==0)FlowRow {
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))}){Text("共享耳机")}
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))}){Text("屏幕投屏")}
                         TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
                         TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))}){Text("通知同步")}
                     }
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {
@@ -118,7 +122,7 @@ class MainActivity : ComponentActivity() {
                             onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey)
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename)
                         else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
@@ -141,11 +145,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         foreground = true
-        pairing.runtime.foregroundStarted(true)
+        pairing.runtime.foregroundStarted(this,true)
         permissionSetup.once()
         if(!permissionSetup.busy)restoreBackground()
     }
-    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground) pairing.runtime.foregroundStarted(false); super.onStop() }
+    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
+    override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
+    private fun releaseIfStopped(){if(!foreground && !pickingFile && !pendingBackground && !permissionSetup.busy)pairing.runtime.foregroundStarted(this,false)}
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
@@ -158,6 +164,7 @@ class MainActivity : ComponentActivity() {
     private fun sendSelected(uri:Uri?){
         pickingFile=false
         if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}
+        if(!foreground)pairing.runtime.foregroundStarted(this,false)
     }
     private fun pickFile(image:Boolean){
         if(pickingFile)return
@@ -177,13 +184,13 @@ class MainActivity : ComponentActivity() {
     }
     private fun setBackground(enabled:Boolean){
         pairing.runtime.setBackgroundEnabled(enabled)
-        if(!enabled){pendingBackground=false;pairing.runtime.stopBackground();return}
+        if(!enabled){pendingBackground=false;releaseIfStopped();pairing.runtime.stopBackground();return}
         backgroundPrompted=true
         pendingBackground=true
         if(!hasPermissions()){pendingBackground=true;requestScan();return}
         if(!Settings.canDrawOverlays(this)){pendingBackground=true;overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
         if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        else {pendingBackground=false;startChatService()}
+        else {pendingBackground=false;releaseIfStopped();startChatService()}
     }
     private fun restoreBackground(){
         if(permissionSetup.busy || !foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return

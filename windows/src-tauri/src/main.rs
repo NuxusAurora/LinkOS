@@ -12,47 +12,105 @@ mod transfer_protocol;
 mod transfer;
 mod chat;
 mod clipboard;
+mod notifications;
+mod notification_toast;
 mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
 mod media_bridge;
+mod screen;
+mod audio_bridge;
+mod audio_share;
+mod screen_window;
+mod screen_media;
+mod screen_video;
+mod screen_video_window;
 mod local_files;
 mod floating;
 mod rfcomm;
 mod runtime_config;
 mod runtime_status;
+mod phone_update;
+mod phone_update_bundle;
+mod phone_update_usb;
 #[cfg(windows)]
 mod single_instance;
 
 use tauri::Manager;
-type Sessions = tokio::sync::Mutex<session::SessionService>;
+mod trusted_discovery;
+mod device_name;
+mod protected_storage;
+mod desktop_control;
+mod local_api;
+type Sessions = desktop_control::Sessions;
+struct LocalApi(std::sync::Mutex<Option<local_api::Server>>);
 
 #[tauri::command]
-async fn peripheral_status(state:tauri::State<'_,Sessions>)->Result<peripherals::Snapshot,String>{Ok(state.lock().await.peripherals.snapshot())}
+fn phone_update_status(state:tauri::State<'_,phone_update::Updater>)->phone_update::Snapshot{state.snapshot()}
 #[tauri::command]
-async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Sessions>)->Result<String,String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
+fn phone_update_refresh(state:tauri::State<'_,phone_update::Updater>)->Result<(),String>{state.refresh()}
+#[tauri::command]
+fn phone_update_install(offer:u64,state:tauri::State<'_,phone_update::Updater>)->Result<(),String>{state.install(offer)}
+
+#[tauri::command]
+async fn screen_status(state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let s=state.lock().await;let video=s.video.snapshot();let legacy=s.screen.snapshot(false);if video.active() || (!legacy.active() && !video.id.is_empty()){return Ok(screen::Snapshot{id:video.id,name:video.name,phase:video.phase,detail:video.detail,width:video.width as u16,height:video.height as u16,..Default::default()})}Ok(legacy)}
+#[tauri::command]
+async fn screen_frame(id:String,state:tauri::State<'_,Sessions>)->Result<screen::Snapshot,String>{let row=state.lock().await.screen.snapshot(true);if row.id!=id{return Ok(screen::Snapshot{phase:"stopped".into(),detail:"本次投屏已结束".into(),..Default::default()})}Ok(row)}
+#[tauri::command]
+async fn screen_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let s=state.lock().await;if s.video.snapshot().id==id{s.video.stop(&id,"电脑已停止投屏");Ok(())}else{s.screen.stop(&id,"电脑已停止投屏")}}
+#[tauri::command]
+async fn screen_fullscreen(fullscreen:Option<bool>,window:tauri::WebviewWindow)->Result<(),String>{if !window.label().starts_with("screen-"){return Err("只支持投屏窗口".into())}window.set_fullscreen(fullscreen.unwrap_or(!window.is_fullscreen().map_err(|_|"无法读取窗口状态")?)).map_err(|_|"无法切换全屏".into())}
+
+struct Business {
+    files:std::sync::Arc<transfer::Hub>,
+    chat:std::sync::Arc<chat::Hub>,
+    clipboard:std::sync::Arc<clipboard::Hub>,
+    peripherals:std::sync::Arc<peripherals::Hub>,
+}
+
+#[tauri::command]
+async fn peripheral_status(state:tauri::State<'_,Business>)->Result<peripherals::Snapshot,String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"手机工具状态不可用".into())}
+#[tauri::command]
+async fn audio_status(state:tauri::State<'_,Sessions>)->Result<audio_share::Snapshot,String>{desktop_control::audio_status(&state).await}
+#[tauri::command]
+async fn audio_devices()->Result<Vec<audio_bridge::Device>,String>{desktop_control::audio_devices().await}
+#[tauri::command]
+async fn audio_configure(playback:String,capture:String,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_configure(&state,playback,capture).await.map(|_|())}
+#[tauri::command]
+async fn audio_volume(value:u8,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_volume(&state,value).await.map(|_|())}
+#[tauri::command]
+async fn audio_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{desktop_control::audio_stop(&state,id).await.map(|_|())}
+#[tauri::command]
+async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Business>)->Result<String,String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
 #[tauri::command]
 async fn peripheral_devices()->Result<media_bridge::Availability,String>{tauri::async_runtime::spawn_blocking(media_bridge::availability).await.map_err(|_|"系统外设检测失败".into())}
 #[tauri::command]
-async fn peripheral_open(id:String,folder:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.peripherals.open(&id,folder)}
+async fn peripheral_open(id:String,folder:bool,state:tauri::State<'_,Business>)->Result<(),String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.open(&id,folder)).await.map_err(|_|"打开文件失败")?}
 #[tauri::command]
-async fn peripheral_copy_photo(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.copy_photo(&id)).await.map_err(|_|"照片处理失败")?}
+async fn peripheral_copy_photo(id:String,state:tauri::State<'_,Business>)->Result<(),String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.copy_photo(&id)).await.map_err(|_|"照片处理失败")?}
 
 #[tauri::command]
-async fn clipboard_status(state:tauri::State<'_,Sessions>)->Result<clipboard::Snapshot,String>{Ok(state.lock().await.clipboard.snapshot())}
+async fn notification_status(state:tauri::State<'_,Sessions>)->Result<notifications::Snapshot,String>{Ok(state.lock().await.notifications.snapshot())}
+#[tauri::command]
+async fn notification_enable(device:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.notification_permission(device,enabled)}
+#[tauri::command]
+async fn notification_action(command:desktop_control::NotificationAction,state:tauri::State<'_,Sessions>)->Result<String,String>{desktop_control::notification_action(&state,command).await}
+
+#[tauri::command]
+async fn clipboard_status(state:tauri::State<'_,Business>)->Result<clipboard::Snapshot,String>{let hub=state.clipboard.clone();tauri::async_runtime::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"剪贴板状态不可用".into())}
 #[tauri::command]
 async fn clipboard_enable(device:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.clipboard_permission(device,enabled)}
 
 #[tauri::command]
-async fn chat_status(state:tauri::State<'_,Sessions>)->Result<Vec<chat::Entry>,String> {Ok(state.lock().await.chat.snapshot())}
+async fn chat_status(state:tauri::State<'_,Business>)->Result<Vec<chat::Entry>,String> {let hub=state.chat.clone();tauri::async_runtime::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"聊天状态不可用".into())}
 #[tauri::command]
-async fn chat_send(device:String,text:String,state:tauri::State<'_,Sessions>)->Result<(),String> {state.lock().await.chat.send(&device,text)}
+async fn chat_send(device:String,text:String,state:tauri::State<'_,Business>)->Result<(),String> {let hub=state.chat.clone();tauri::async_runtime::spawn_blocking(move||hub.send(&device,text)).await.map_err(|_|"聊天发送失败")?}
 #[tauri::command]
 async fn recent_files(app:tauri::AppHandle)->Result<local_files::Recent,String>{let roots=if let Some(root)=&app.state::<runtime_config::RuntimeConfig>().root {vec![root.join("fixtures")]}else{vec![app.path().desktop_dir(),app.path().document_dir(),app.path().download_dir()].into_iter().flatten().collect()};tauri::async_runtime::spawn_blocking(move||local_files::recent(roots)).await.map_err(|_|"近期文件检索失败".into())}
 #[tauri::command]
-async fn send_file_path(device:String,path:String,state:tauri::State<'_,Sessions>)->Result<(),String>{
+async fn send_file_path(device:String,path:String,state:tauri::State<'_,Business>)->Result<(),String>{
     let path=std::path::PathBuf::from(path);if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
-    let files=state.lock().await.files.clone();if files.snapshot().tasks.iter().any(|t|t.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&t.phase.as_str())){return Err("该手机正在传输，请完成后再发送".into())}
+    let files=state.files.clone();if files.snapshot().tasks.iter().any(|t|t.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&t.phase.as_str())){return Err("该手机正在传输，请完成后再发送".into())}
     files.request(&device,transfer::Input::Send(path))
 }
 
@@ -61,37 +119,39 @@ async fn session_status(state: tauri::State<'_, Sessions>,status:tauri::State<'_
     let snapshot=state.lock().await.snapshot();status.publish("ready",&snapshot.wifi_endpoint)?;Ok(snapshot)
 }
 #[tauri::command]
-async fn start_session(ip: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(true),None,Some(ip.clone()))?; service.start(ip).await }
+async fn start_session(ip: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::wifi(&state,true,Some(ip)).await }
 #[tauri::command]
-async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{let mut service=state.lock().await; service.remember_channels(None,Some(true),None)?; service.start_bluetooth().await}
+async fn start_bluetooth_session(state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{desktop_control::bluetooth(&state,true).await}
 #[tauri::command]
-async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(false),Some(false),None)?; Ok(service.stop().await) }
+async fn stop_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::stop(&state).await }
 #[tauri::command]
-async fn stop_wifi_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(Some(false),None,None)?; Ok(service.stop_wifi().await) }
+async fn stop_wifi_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::wifi(&state,false,None).await }
 #[tauri::command]
-async fn stop_bluetooth_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { let mut service=state.lock().await; service.remember_channels(None,Some(false),None)?; Ok(service.stop_bluetooth().await) }
+async fn stop_bluetooth_session(state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { desktop_control::bluetooth(&state,false).await }
 #[tauri::command]
 async fn pairing_qr(name: String, state: tauri::State<'_, Sessions>) -> Result<session::QrDisplay, String> { state.lock().await.qr(name) }
 #[tauri::command]
+async fn set_device_name(name:String,state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String>{state.lock().await.set_name(name)}
+#[tauri::command]
 async fn revoke_device(id: String, state: tauri::State<'_, Sessions>) -> Result<session::Snapshot, String> { state.lock().await.revoke(id) }
 #[tauri::command]
-async fn transfer_status(state:tauri::State<'_,Sessions>)->Result<transfer::Snapshot,String> {Ok(state.lock().await.files.snapshot())}
+async fn transfer_status(state:tauri::State<'_,Business>)->Result<transfer::Snapshot,String> {let hub=state.files.clone();tauri::async_runtime::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"传输状态不可用".into())}
 #[tauri::command]
 async fn file_auto_receive(id:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String> {state.lock().await.file_permission(id,enabled)}
 #[tauri::command]
-async fn send_file(window:tauri::WebviewWindow,device:String,state:tauri::State<'_,Sessions>)->Result<bool,String> {
-    let files=state.lock().await.files.clone();
+async fn send_file(window:tauri::WebviewWindow,device:String,state:tauri::State<'_,Business>)->Result<bool,String> {
+    let files=state.files.clone();
     let Some(file)=rfd::AsyncFileDialog::new().set_parent(&window).set_title("选择发送到手机的文件").pick_file().await else {return Ok(false)};
     if device.is_empty(){return Err("先连接并选择接收手机".into())}
     files.request(&device,transfer::Input::Send(file.path().to_path_buf()))?;Ok(true)
 }
 #[tauri::command]
-async fn choose_received_dir(state:tauri::State<'_,Sessions>)->Result<(),String> {
-    let files=state.lock().await.files.clone();let Some(folder)=rfd::AsyncFileDialog::new().set_title("选择 LinkOS 收件文件夹").pick_folder().await else {return Ok(())};files.directory(folder.path().to_path_buf())
+async fn choose_received_dir(state:tauri::State<'_,Business>)->Result<(),String> {
+    let files=state.files.clone();let Some(folder)=rfd::AsyncFileDialog::new().set_title("选择 LinkOS 收件文件夹").pick_folder().await else {return Ok(())};tauri::async_runtime::spawn_blocking(move||files.directory(folder.path().to_path_buf())).await.map_err(|_|"收件设置失败")?
 }
 #[tauri::command]
-async fn transfer_action(device:String,id:String,action:String,state:tauri::State<'_,Sessions>)->Result<(),String> {
-    let input=match action.as_str() {"accept"=>transfer::Input::Accept(id),"reject"=>transfer::Input::Reject(id),"cancel"=>transfer::Input::Cancel(id),_=>return Err("未知文件操作".into())};state.lock().await.files.request(&device,input)
+async fn transfer_action(device:String,id:String,action:String,state:tauri::State<'_,Business>)->Result<(),String> {
+    let input=match action.as_str() {"accept"=>transfer::Input::Accept(id),"reject"=>transfer::Input::Reject(id),"cancel"=>transfer::Input::Cancel(id),_=>return Err("未知文件操作".into())};state.files.request(&device,input)
 }
 
 fn main() {
@@ -124,13 +184,43 @@ fn main() {
             let mut service=if let Some(root)=&config.root {session::SessionService::isolated(root.join("state"),root.join("received"))}else{session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))};
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            service.notifications=notifications::Hub::open(clipboard_dir.clone()).map_err(std::io::Error::other)?;
             service.clipboard=clipboard::Hub::open(clipboard_dir,native.clone()).map_err(std::io::Error::other)?;
             service.peripherals.photo_access(native.clone());
             let peripherals=service.peripherals.clone();
+            let screen=service.screen.clone();
+            let audio=service.audio.clone();
+            tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
+            let video=service.video.clone();
+            if !config.testing() {
+                let hub=service.notifications.clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut presenter=notification_toast::Presenter::new();
+                    loop {tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                        if let Ok(p)=&mut presenter{if let Err(error)=p.sync(&hub.snapshot().items){hub.presentation_error(error);}}
+                        else{hub.presentation_error("系统通知不可用，请在 LinkOS 查看通知".into());}
+                    }
+                });
+            }
+            let screen_handle=app.handle().clone();
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
-            app.manage(Sessions::new(service));
+            app.manage(Business{files:service.files.clone(),chat:service.chat.clone(),clipboard:service.clipboard.clone(),peripherals:service.peripherals.clone()});
+                        let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
+            let api_sessions=sessions.clone();
+            let api_dir=if let Some(root)=&config.root{root.join("state")}else{app.path().app_local_data_dir()?};
+            let handler:local_api::Handler=std::sync::Arc::new(move|command|{
+                let sessions=api_sessions.clone();Box::pin(async move{desktop_control::execute(&sessions,command).await})
+            });
+            let api=match tauri::async_runtime::block_on(local_api::Server::start(api_dir,handler)){
+                Ok(api)=>Some(api),Err(error)=>{eprintln!("本机API未启动：{error}");None}
+            };
+            app.manage(LocalApi(std::sync::Mutex::new(api)));
+            app.manage(sessions);
+            let update_root=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            let testing=config.testing();
+            app.manage(phone_update::Updater::start(move|stop|Ok(Box::new(phone_update_usb::Usb::new(&update_root,stop,testing)?))));
             if let Some(root)=&config.root {
                 for window in &app.config().app.windows {
                     tauri::WebviewWindowBuilder::from_config(app,window)?.data_directory(root.join("webview")).build()?;
@@ -138,8 +228,12 @@ fn main() {
             }
             if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
             tauri::async_runtime::spawn(async move {
-                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;clipboard.tick();peripherals.tick();}
+                let mut shown=String::new();
+                let mut video_shown=String::new();
+                loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;screen.tick();video.tick();screen_window::sync(&screen_handle,&screen,&mut shown);screen_video_window::sync(&screen_handle,&video,&mut video_shown);}
             });
+            tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;let hub=clipboard.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
+            tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;let hub=peripherals.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             if !config.testing() {
                 let handle=app.handle().clone();
                 tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.restore_channels().await;});
@@ -160,13 +254,20 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
-            if let tauri::RunEvent::WindowEvent{label,event:tauri::WindowEvent::CloseRequested{api,..},..}=&event {api.prevent_close();if let Some(w)=app.get_webview_window(label){let _=w.hide();}}
+            if let tauri::RunEvent::WindowEvent{label,event:tauri::WindowEvent::CloseRequested{api,..},..}=&event {
+                if let Some(id)=label.strip_prefix("screen-"){let id=id.to_string();let handle=app.clone();tauri::async_runtime::spawn(async move {let _=handle.state::<Sessions>().lock().await.screen.stop(&id,"电脑已关闭投屏窗口");});}
+                else if let Some(id)=label.strip_prefix("video-"){let id=id.to_string();let handle=app.clone();tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.video.stop(&id,"电脑已关闭投屏窗口");});}
+                else {api.prevent_close();if let Some(w)=app.get_webview_window(label){let _=w.hide();}}
+            }
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                let api=app.state::<LocalApi>().0.lock().ok().and_then(|mut value|value.take());
+                if let Some(api)=api{tauri::async_runtime::block_on(api.stop());}
+                app.state::<phone_update::Updater>().shutdown();
                 tauri::async_runtime::block_on(async { app.state::<Sessions>().lock().await.stop().await; });
                 let _=app.state::<runtime_status::RuntimeStatus>().publish("stopped","");
             }

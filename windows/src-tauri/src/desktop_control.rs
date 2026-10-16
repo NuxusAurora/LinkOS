@@ -1,0 +1,103 @@
+//! Shared desktop commands. Transport and UI call the same service, never its storage.
+use crate::session::{SessionService, Snapshot};
+use serde::Deserialize;
+use serde_json::Value;
+use std::sync::Arc;
+pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
+
+#[derive(Debug)]
+pub enum Command { NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Channel { pub enabled: bool, pub ip: Option<String> }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChatMessage { pub device: String, pub text: String }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AudioConfiguration { pub playback: String, pub capture: String }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AudioVolume { pub value: u8 }
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AudioStop { pub id: String }
+
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationConfiguration {pub device:String,pub enabled:bool}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationAction {pub device:String,pub id:String,pub revision:String,pub action:String,pub text:String}
+pub async fn notification_action(state:&Sessions,c:NotificationAction)->Result<String,String>{state.lock().await.notifications.action(&c.device,&c.id,&c.revision,&c.action,c.text)}
+
+// Clone under the Sessions lock; native IO and Hub locking never hold that lock.
+pub async fn audio_status(state:&Sessions)->Result<crate::audio_share::Snapshot,String>{
+    let hub=state.lock().await.audio.clone();
+    tokio::task::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"声音状态读取失败".into())
+}
+pub async fn audio_devices()->Result<Vec<crate::audio_bridge::Device>,String>{
+    tokio::task::spawn_blocking(crate::audio_bridge::devices).await.map_err(|_|"声音设备读取失败")?
+}
+pub async fn audio_configure(state:&Sessions,playback:String,capture:String)->Result<crate::audio_share::Snapshot,String>{
+    let hub=state.lock().await.audio.clone();
+    tokio::task::spawn_blocking(move||{hub.configure(playback,capture)?;Ok(hub.snapshot())}).await.map_err(|_|"声音设备设置失败")?
+}
+pub async fn audio_volume(state:&Sessions,value:u8)->Result<crate::audio_share::Snapshot,String>{
+    let hub=state.lock().await.audio.clone();
+    tokio::task::spawn_blocking(move||{hub.volume(value)?;Ok(hub.snapshot())}).await.map_err(|_|"声音音量设置失败")?
+}
+pub async fn audio_stop(state:&Sessions,id:String)->Result<crate::audio_share::Snapshot,String>{
+    let hub=state.lock().await.audio.clone();
+    tokio::task::spawn_blocking(move||{hub.stop(&id)?;Ok(hub.snapshot())}).await.map_err(|_|"停止声音失败")?
+}
+
+pub async fn wifi(state:&Sessions, enabled:bool, ip:Option<String>)->Result<Snapshot,String> {
+    let mut service=state.lock().await;
+    if !enabled { service.remember_channels(Some(false),None,None)?; return Ok(service.stop_wifi().await); }
+    let current=service.snapshot();
+    if let Some(address)=&ip {if address!="127.0.0.1" && !current.addresses.contains(address){return Err("请选择本机局域网 IPv4 地址".into());}}
+    if current.wifi_running { return Ok(current); }
+    let address=ip.or_else(||current.addresses.first().cloned())
+        .ok_or("Wi-Fi 无可用地址")?;
+    service.remember_channels(Some(true),None,Some(address.clone()))?;
+    service.start(address).await
+}
+pub async fn bluetooth(state:&Sessions,enabled:bool)->Result<Snapshot,String> {
+    let mut service=state.lock().await;
+    if !enabled {service.remember_channels(None,Some(false),None)?;return Ok(service.stop_bluetooth().await);}
+    if service.snapshot().bluetooth_running{return Ok(service.snapshot());}
+    // start_bluetooth enforces the isolated-instance hardware restriction.
+    service.remember_channels(None,Some(true),None)?;
+    service.start_bluetooth().await
+}
+pub async fn stop(state:&Sessions)->Result<Snapshot,String> {
+    let mut service=state.lock().await;service.remember_channels(Some(false),Some(false),None)?;Ok(service.stop().await)
+}
+fn public_status(snapshot:Snapshot)->Result<Value,String> {
+    let mut value=serde_json::to_value(snapshot).map_err(|_|"连接状态编码失败")?;
+    if let Some(devices)=value["devices"].as_array_mut(){for device in devices {if let Some(object)=device.as_object_mut(){object.remove("public_key");}}}
+    Ok(value)
+}
+pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
+    match command {
+        Command::Status=>public_status(state.lock().await.snapshot()),
+        Command::Wifi(channel)=>public_status(wifi(state,channel.enabled,channel.ip).await?),
+        Command::Bluetooth(channel)=>{if channel.ip.is_some(){return Err("蓝牙通道不接受IP".into())};public_status(bluetooth(state,channel.enabled).await?)},
+        Command::Stop=>public_status(stop(state).await?),
+        Command::ChatStatus=>{
+            let mut rows=state.lock().await.chat.snapshot();rows.sort_by_key(|row|row.received_at);
+            let skip=rows.len().saturating_sub(200);
+            serde_json::to_value(&rows[skip..]).map_err(|_|"聊天状态编码失败".into())
+        },
+        Command::NotificationStatus=>serde_json::to_value(state.lock().await.notifications.snapshot()).map_err(|_|"通知状态编码失败".into()),
+        Command::NotificationConfigure(c)=>{state.lock().await.notification_permission(c.device,c.enabled)?;Ok(serde_json::json!({"accepted":true}))},
+        Command::NotificationAction(c)=>Ok(serde_json::json!({"request":notification_action(state,c).await?})),
+        Command::ChatSend(message)=>{state.lock().await.chat.send(&message.device,message.text)?;Ok(serde_json::json!({"accepted":true}))},
+        Command::AudioStatus=>serde_json::to_value(audio_status(state).await?).map_err(|_|"声音状态编码失败".into()),
+        Command::AudioDevices=>serde_json::to_value(audio_devices().await?).map_err(|_|"声音设备编码失败".into()),
+        Command::AudioConfigure(config)=>serde_json::to_value(audio_configure(state,config.playback,config.capture).await?).map_err(|_|"声音状态编码失败".into()),
+        Command::AudioVolume(volume)=>serde_json::to_value(audio_volume(state,volume.value).await?).map_err(|_|"声音状态编码失败".into()),
+        Command::AudioStop(stop)=>serde_json::to_value(audio_stop(state,stop.id).await?).map_err(|_|"声音状态编码失败".into()),
+    }
+}

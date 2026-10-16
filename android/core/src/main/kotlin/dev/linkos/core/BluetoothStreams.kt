@@ -32,8 +32,9 @@ object BluetoothFrames {
         .onMalformedInput(CodingErrorAction.REPORT).onUnmappableCharacter(CodingErrorAction.REPORT)
         .decode(ByteBuffer.wrap(bytes)).toString()
     fun write(output: OutputStream, frame: Frame, random: SecureRandom = SecureRandom()) {
-        val limit = when(frame.opcode) {1 -> 4096; 2 -> BINARY_LIMIT; 8,9,10 -> 125; else -> error("无效帧")}
+        val limit = when(frame.opcode) {1 -> SessionTextLimits.LISTING_BYTES; 2 -> BINARY_LIMIT; 8,9,10 -> 125; else -> error("无效帧")}
         require(frame.bytes.size <= limit)
+        if(frame.opcode==1)SessionTextLimits.outgoing(text(frame.bytes))
         output.write(128 or frame.opcode)
         when {
             frame.bytes.size < 126 -> output.write(128 or frame.bytes.size)

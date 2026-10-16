@@ -1,5 +1,22 @@
 # 手机外设、拍照与只读文件夹
 
+## 2026-10-11 投屏集成后的页面生命周期
+
+770b9f0保留下方main目录分页和Activity owner设计，加入ScreenActivity owner及活动JPEG/AVC保活。Runtime字段必须先于立即执行的StateFlow collector初始化；每次活跃条件变化取消旧500ms关闭任务，再按当前页面/ChatService/投屏active核对。全部owner/服务/投屏都结束才允许关闭，PairingController不依赖Activity。同时检查系统选择器/权限临时owner和onDestroy释放，不把页面前台当采集授权。
+
+最终#205 core78/目录导航等仪器10、实际Camera2/TLS照片与后台关闭的切页/旋转/SAF取消/返回/Home仪器1+宿主1通过，源码/命令/失败集中见`docs/verification/Screen_Recovery_Integration_2026-10-11.md`。SharedStorageDeviceTest要求临时allow所有文件权限；PeripheralBridgeDeviceTest空根前提要求default且无SAF授权，顺序运行时必须恢复，不能误将非空合法根认作产品缺陷。RD-036–038更新本版生命周期且保留原真机矩阵，仍待用户集中验收。
+
+## 2026-10-08 目录帧预算与内部页会话
+
+实现 `69f887c`，第一阶段最终 #190 通过，同运行源码的 core63/前端2/Rust41及目录/导航仪器7复用#189。实际 Camera2→固定TLS→照片校验与生命周期仪器1/宿主1通过；初次桥等待超时保留在[专项证据](../../../../docs/verification/Peripheral_Session_Fixes_2026-10-08.md)。RD-036–038按唯一清单等待集中真机复测。
+
+- `PeripheralProtocol.listingJson/listingFits`统一使用完整外层JSON的UTF-8预算4096，预留最大next字段；最多50项。PhoneFolders及SharedStorageFolders现有分页直接复用预算，不能恢复60000的entries-only估算或扩大WSS/RFCOMM帧上限。根目录由PhonePeripherals调用listingPage，roots请求也消费offset/next；Windows peripherals.ts的“加载更多”必须支持根层。Rust Hub使用相同文本上限，两端共享listings向量由generate-peripheral-vectors.py生成。
+- `LinkRuntime.foregroundStarted(owner,value)`拥有页面集合；MainActivity与PeripheralActivity在onStart登记，在onStop释放，系统选择器/权限流程保留各自页面，onDestroy始终移除旧对象。无页面且无ChatService时延迟500ms关闭，页面重建/新页面进入或后台服务启动取消旧关闭任务。PairingController仍只接收活跃布尔值，不依赖Activity；不能让任一页面停止覆盖其他页面，或强制开启悬浮胶囊才能使用外设。
+- 更新生命周期时同时核对MainActivity的文件选择、后台授权和PeripheralActivity的SAF/采集授权返回路径；系统选择器在Home/锁屏/OEM后台中的组合仍需第二阶段。页面是否前台不构成采集授权。
+- 回归入口：PeripheralControllerTest共享帧/分页；SharedStorageDeviceTest实际65文件全量分页；PeripheralBridgeDeviceTest在真实TLS桥下覆盖后台关闭、外设页面切换、旋转、SAF取消、返回及Home断连。仪器等待带阶段/状态诊断，首次无阶段超时尚未重现，不把随后通过当作该超时根因已修复。
+
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
+
 ## 2026-10-01 拍照等待与统一权限
 
 用户追加授权 LinkOS 所需全部权限、默认共享所有系统允许访问的共享存储目录。`PermissionSetup.kt` 首次启动串行申请相机、麦克风、附近设备、短信和通知，再打开所有文件访问/悬浮窗系统设置；拒绝可从“开启所需权限”重试。授予权限不自动开启采集或验证码功能，拍照仍由用户按快门。
@@ -43,4 +60,4 @@
 
 真机清单涵盖 Windows 11 虚拟摄像头安装/会议软件选择、signed 音频输出/回声/延迟、真实手机相机方向/占用/后台限制、照片图片/文件粘贴、多个授权目录/撤销/断连/大文件/电脑另存。源码变化重开受影响项。
 
-目录页同时限制 50 项与实际 JSON entries 的 UTF-8 60000 字节（包含转义）；超出时返回原提供器下一 offset，不丢条目。最多 32 个共享根目录的显示标签限 256 UTF-16 单元并避免拆分代理对，实际授权 URI 不变。核心 listing 再检查大小。远端仅显示 FolderFailure 的受控原因，平台异常和文件准备失败用通用说明，避免把 URI/系统路径带入状态。PeripheralControllerTest 覆盖转义预算。
+目录页同时限制50项与完整JSON帧UTF-8 4096字节（含外层和转义）；超出时返回原提供器下一offset，不丢条目。根目录也分页。最多32个SAF根目录的显示标签限256 UTF-16单元并避免拆分代理对，实际授权URI不变；系统共享卷另保留原16卷上限。核心listing再次检查大小。远端仅显示FolderFailure的受控原因，平台异常和文件准备失败使用通用说明，避免把URI/系统路径带入状态。PeripheralControllerTest覆盖转义、外层预算和根层连续分页。

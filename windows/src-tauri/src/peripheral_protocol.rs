@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub const HEADER: usize = 36;
 pub const MAX_PAYLOAD: usize = 64000;
+pub const MAX_TEXT_BYTES: usize = 4096;
 pub fn valid_id(id: &str) -> bool {
     id.len() == 32
         && id

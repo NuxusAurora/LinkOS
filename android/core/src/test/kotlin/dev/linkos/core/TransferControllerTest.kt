@@ -9,6 +9,47 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class TransferControllerTest {
+    @Test fun blockedStorageCannotBlockDisconnectOrPublishLate()=runBlocking {
+        for(stage in listOf("create","write","commit")) {
+            val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)
+            val detached=java.util.concurrent.CountDownLatch(1)
+            val aborted=java.util.concurrent.atomic.AtomicBoolean(false);val committed=java.util.concurrent.atomic.AtomicBoolean(false)
+            fun block(at:String) {if(at==stage){entered.countDown();check(release.await(5,java.util.concurrent.TimeUnit.SECONDS))}}
+            val sink=ReceiveDestination {
+                block("create")
+                object:PendingFile {
+                    override val stream=object:java.io.OutputStream(){override fun write(value:Int){block("write")};override fun write(bytes:ByteArray){block("write")}}
+                    override fun commit():String {block("commit");committed.set(true);return "saved"}
+                    override fun abort(){aborted.set(true);committed.set(false)}
+                }
+            }
+            val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO);val controller=TransferController(sink,scope)
+            val socket=Connection();val replacement=Connection();var disconnect:Thread?=null
+            try {
+                controller.connected(PairingTarget("PC","a".repeat(64),""),socket)
+                val data=if(stage=="write")byteArrayOf(1) else byteArrayOf()
+                val hash=java.security.MessageDigest.getInstance("SHA-256").digest(data).joinToString(""){"%02x".format(it)}
+                val id="d".repeat(32)
+                controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("offer",id,name="blocked.txt",size=data.size.toLong(),sha256=hash))))
+                withTimeout(2000){controller.state.first {it.phase=="offered"}};controller.accept()
+                if(stage!="create")withTimeout(2000){controller.state.first {it.phase=="transferring"}}
+                if(stage=="write")controller.frame(SessionFrame.Binary(TransferProtocol.chunk(id,0,data)))
+                if(stage=="commit")controller.frame(SessionFrame.Text(TransferProtocol.encode(FileControl("finish",id))))
+                assertTrue("Storage operation did not begin: $stage",entered.await(2,java.util.concurrent.TimeUnit.SECONDS))
+                disconnect=Thread {controller.disconnected(socket);detached.countDown()}.apply {start()}
+                assertTrue("Slow $stage blocked session teardown",detached.await(500,java.util.concurrent.TimeUnit.MILLISECONDS))
+                assertNull(controller.state.value.connectedId)
+                controller.connected(PairingTarget("New PC","b".repeat(64),""),replacement)
+                val replacementState=controller.state.value
+                release.countDown()
+                withTimeout(2000){while(!aborted.get())delay(10)}
+                assertFalse("A stale commit must be discarded",committed.get())
+                assertEquals("failed",controller.state.value.phase)
+                assertEquals("Old storage must not overwrite the new session",replacementState,controller.state.value)
+                assertTrue(replacement.outgoing.tryReceive().isFailure)
+            }finally {release.countDown();disconnect?.join(2000);controller.disconnected(socket);controller.disconnected(replacement);scope.cancel()}
+        }
+    }
     @Test fun deliveryIdIsReservedBeforeReadingAndPreparationFailureIsObservable()=runBlocking {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
         val controller=TransferController(Sink(),scope);val connection=Connection()

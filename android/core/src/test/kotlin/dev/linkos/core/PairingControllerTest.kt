@@ -37,6 +37,57 @@ class PairingControllerTest {
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
     }
+    @Test fun trustedLookupUpdatesRouteOnlyAfterReadyAndKeepsIdentityAndCustomName() = runTest {
+        val store=trustedStore();val original=store.data.single();val socket=Socket();var lookups=0
+        val newAddress="wss://192.168.43.93:53317/linkos"
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {assertEquals(serverId,target.serverId);assertEquals(newAddress,target.endpoint);return socket}
+        },backgroundScope,StandardTestDispatcher(testScheduler),trustedResolver=TrustedDeviceResolver {id->assertEquals(serverId,id);lookups++;listOf(newAddress)},deviceName={"我的华为"}) {100}
+        runCurrent();controller.rename(serverId,"工作站");runCurrent();controller.resume(controller.state.value.devices.single());socket.challenge();runCurrent()
+        assertEquals(1,lookups);assertEquals(original.endpoint,store.data.single().endpoint)
+        assertEquals("我的华为",PairingProtocol.fields(socket.sent.single())["name"])
+        socket.ready();runCurrent();assertEquals(serverId,controller.state.value.connectedId)
+        assertEquals(newAddress,store.data.single().endpoint);assertEquals(original.publicKey,store.data.single().publicKey);assertEquals("工作站",store.data.single().deviceName)
+        controller.disconnect()
+    }
+    @Test fun trustedLookupCannotBypassPinOrTriggerBluetoothFallbackOnIdentityFailure() = runTest {
+        val store=trustedStore();var attempts=0
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts++;throw SessionAuthenticationException("bad pin")}
+        },backgroundScope,StandardTestDispatcher(testScheduler),trustedResolver=TrustedDeviceResolver {listOf("wss://192.168.43.93:53317/linkos")}) {100}
+        runCurrent();controller.resume(store.data.single());runCurrent()
+        assertEquals(1,attempts);assertEquals("wss://127.0.0.1:53317/linkos",store.data.single().endpoint);assertNull(controller.state.value.connectedId)
+    }
+    @Test fun trustedLookupWithoutAnEnabledCachedRouteEndsBusyAndRetriesLater() = runTest {
+        for(mode in listOf("empty","failure","timeout")) {
+            var lookups=0;var opened=0;val store=trustedStore()
+            store.data[0]=store.data.single().copy(endpoint=bt)
+            val original=store.data.single()
+            val controller=PairingController(store,identity,object:PairingTransport {
+                override suspend fun open(target:PairingTarget):SecureConnection {opened++;error("no route")}
+            },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(true,false),trustedResolver=TrustedDeviceResolver {
+                lookups++
+                when(mode){"failure"->throw java.io.IOException("network away");"timeout"->delay(3000)}
+                emptyList()
+            }) {100}
+            controller.setAutomaticActive(true);runCurrent();advanceTimeBy(2501);runCurrent()
+            assertFalse(controller.state.value.busy);assertEquals(0,opened);assertEquals(original,store.data.single())
+            assertEquals(1,lookups);assertTrue(controller.state.value.message.contains("暂未找到"))
+            advanceTimeBy(5001);runCurrent();assertEquals(2,lookups)
+            controller.setAutomaticActive(false);assertFalse(controller.state.value.busy)
+        }
+    }
+    @Test fun trustedLookupCancellationAndDisabledWifiDoNotOpenDiscoveredSocket() = runTest {
+        for(disabled in listOf(false,true)) {
+            var lookups=0;var cancelled=false;var opened=0;val store=trustedStore()
+            val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection {opened++;throw TransportUnavailableException("away")}},
+                backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(!disabled,false),trustedResolver=TrustedDeviceResolver {
+                    lookups++;try {delay(1000);listOf("wss://192.168.43.93:53317/linkos")}finally {cancelled=true}
+                }) {100}
+            runCurrent();controller.resume(store.data.single());runCurrent();controller.disconnect();advanceTimeBy(2000);runCurrent()
+            assertEquals(if(disabled)0 else 1,lookups);assertEquals(!disabled,cancelled);assertEquals(0,opened);assertFalse(controller.state.value.busy)
+        }
+    }
     @Test fun keyPairingUsesOriginalReadyAndPersistenceBoundary() = runTest {
         for(failSave in listOf(false,true)) {
             val store=Store().apply { fail=failSave }; val socket=Socket(); var lookups=0

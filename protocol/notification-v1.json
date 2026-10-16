@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "scope": "Authenticated trusted session only; explicit per-app phone allowlist and one selected desktop peer. User-approved replies and original PendingIntent actions, never arbitrary intents.",
+  "limits": {
+    "frame_bytes": 4096,
+    "items": 100,
+    "actions": 3,
+    "frames_per_second": 20,
+    "reply_bytes": 1024,
+    "action_expiry_seconds": 600,
+    "ack_timeout_seconds": 10
+  },
+  "lifecycle": "Memory only; clear on disconnect, permission loss, off or allowlist change. New random revision per update; consume once; no automatic action retry. Submitted means Android accepted the PendingIntent, not delivery.",
+  "messages": {
+    "notification_mode": {
+      "v": 1,
+      "type": "notification_mode",
+      "enabled": "on"
+    },
+    "notification_clear": {
+      "v": 1,
+      "type": "notification_clear"
+    },
+    "notification_upsert": {
+      "v": 1,
+      "type": "notification_upsert",
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "revision": "cccccccccccccccccccccccccccccccc",
+      "app": "应用",
+      "title": "<script> & 通知",
+      "text": "消息",
+      "dismiss": "yes",
+      "a0": "dddddddddddddddddddddddddddddddd",
+      "l0": "回复",
+      "k0": "reply",
+      "a1": "",
+      "l1": "",
+      "k1": "",
+      "a2": "",
+      "l2": "",
+      "k2": ""
+    },
+    "notification_action": {
+      "v": 1,
+      "type": "notification_action",
+      "request": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "revision": "cccccccccccccccccccccccccccccccc",
+      "action": "dddddddddddddddddddddddddddddddd",
+      "text": "你好"
+    },
+    "notification_remove": {
+      "v": 1,
+      "type": "notification_remove",
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "notification_result": {
+      "v": 1,
+      "type": "notification_result",
+      "request": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "status": "submitted"
+    }
+  },
+  "vectors": {
+    "valid": [
+      "{\"v\":1,\"type\":\"notification_mode\",\"enabled\":\"on\"}",
+      "{\"v\":1,\"type\":\"notification_clear\"}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"消息\",\"dismiss\":\"yes\",\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"reply\",\"a1\":\"\",\"l1\":\"\",\"k1\":\"\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_action\",\"request\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"action\":\"dddddddddddddddddddddddddddddddd\",\"text\":\"你好\"}",
+      "{\"v\":1,\"type\":\"notification_remove\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "{\"v\":1,\"type\":\"notification_result\",\"request\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"status\":\"submitted\"}"
+    ],
+    "invalid": [
+      "{\"v\":2,\"type\":\"notification_mode\",\"enabled\":\"on\"}",
+      "{\"v\":1,\"type\":\"notification_mode\",\"enabled\":\"on\",\"extra\":\"x\"}",
+      "{\"v\":\"1\",\"type\":\"notification_mode\",\"enabled\":\"on\"}",
+      "{\"v\":1,\"type\":\"notification_mode\",\"enabled\":true}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"消息\",\"dismiss\":\"yes\",\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"reply\",\"a1\":\"\",\"l1\":\"\",\"k1\":\"\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中中\",\"dismiss\":\"yes\",\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"reply\",\"a1\":\"\",\"l1\":\"\",\"k1\":\"\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"消息\",\"dismiss\":\"yes\",\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"reply\",\"a1\":\"dddddddddddddddddddddddddddddddd\",\"l1\":\"x\",\"k1\":\"button\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"消息\",\"dismiss\":\"yes\",\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"launch\",\"a1\":\"\",\"l1\":\"\",\"k1\":\"\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_upsert\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"app\":\"应用\",\"title\":\"<script> & 通知\",\"text\":\"消息\",\"dismiss\":true,\"a0\":\"dddddddddddddddddddddddddddddddd\",\"l0\":\"回复\",\"k0\":\"reply\",\"a1\":\"\",\"l1\":\"\",\"k1\":\"\",\"a2\":\"\",\"l2\":\"\",\"k2\":\"\"}",
+      "{\"v\":1,\"type\":\"notification_action\",\"request\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"action\":\"dddddddddddddddddddddddddddddddd\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}",
+      "{\"v\":1,\"type\":\"notification_action\",\"request\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"id\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"revision\":\"cccccccccccccccccccccccccccccccc\",\"action\":\"open\",\"text\":\"你好\"}",
+      "{\"v\":1,\"v\":1,\"type\":\"notification_clear\"}"
+    ]
+  }
+}
