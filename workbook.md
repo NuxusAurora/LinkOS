@@ -104,3 +104,10 @@
 - 共享资源：FIFO、目标管理worktree及其node_modules链接（目标保持）。
 - 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved；只保存产物/清理回执，无临时缓存。
 - 依赖：已核对无目标路径进程/活动票；外部.builds/wifi-physical-address诊断和产物先保留不删除。
+
+## task: usb-update-api31-archive-01a12e5c
+- 状态：仅归档本聊天usb-update-api31旧工作区；历史开发/部署/真机待办停止，不恢复。
+- 目的与范围：保存旧ignored dist/gen/测试回执，核对main包含2a9b0be、无占用与链接依赖，再用管理工具归档；只维护必要清理文档，不构建/测试/部署/推送。
+- 共享资源：FIFO、C:/Users/jacky/.codex/worktrees/usb-update-api31/LinkOS；node_modules junction只解除自身，不动phone-app-update共享目标。
+- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31；现有USB升级产物/日志/备份继续保留D:/tool/LinkOS/.builds/usb-update-api31-20261011与usb-deploy-20261011-01a12e5c，无临时缓存。
+- 协作：登记票#365；清理与文档收尾另取FIFO，保留其他任务的条目/锁/工作区。
