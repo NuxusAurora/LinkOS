@@ -74,3 +74,7 @@
 2026-10-16整合a17d50a：拍照JPEG仅cacheDir临时保存，deliver原清理闭包在完成/取消/断连释放，不再插入图库。保留main页面owner、4096分页和捕获代际。#353实际API36 Camera2/TLS/无图库新增/临时清理/SAF和HOME通过；Windows图片UTF16/Shell及probe修复#348编译/回归/probe0，原生真实粘贴仍待RD-036–038。版本与稳定证据见Legacy_Three_Integration_2026-10-16.md。
 
 2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。
+
+## 拍照预览CPU优化（2026-10-16，第一阶段#401通过）
+
+#400原Huawei APK photo-only预览的LinkOS-camera线程持续约99-103%单核，主线程约4-10%；用户确认整机界面卡。CaptureService将YUV逐像素DirectByteBuffer访问替换为YuvPlanes适配器按行bulk get，保留row/pixel stride与buffer position/limit，NV21次序V/U不变；photo-only跳过无需发送的第二次JPEG编码，camera仍保留原payload预算和序号。旋转后只回收不再使用的中间decoded，仍被UI使用的位图不回收；代际失效时不发布新位图/网络帧。JPEG照片尺寸/质量/原始bytes、权限/请求确认/15秒超时和目录协议保持。第一阶段需YuvPlanesDeviceTest直接/只读/padded/interleaved/truncated向量、Camera2实际照片/原camera链路及core/lint；真机在相同photo-only条件重新采样并由用户确认整机流畅。基线证据位于main-dual-deploy-20261016/camera-threads-400等，不以累计gfxinfo或模拟器性能代替实体结论。

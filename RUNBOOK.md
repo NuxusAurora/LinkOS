@@ -1115,3 +1115,7 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 ## 集中验收操作API（第一阶段#395通过，真机待继续）
 
 scripts/desktop-api.py新增files/peripherals/screen/clipboard相关path，准确method/body及边界以protocol/desktop-api-v1.json为准；API不能代替手机采集或特殊权限确认。文件发送test-instance限定自身fixtures；reveal只接受已完成收件device/id，不接受任意打开路径。
+
+## 拍照预览CPU复验（开发中）
+
+API36先YuvPlanesDeviceTest及实际Camera2/TLS外设仪器；修复前基线#400为实体LinkOS-camera约99-103%单核。真机另取号，经用户打开photo-only预览，先核对当前App PID再top-H四次，记录前台/后台及UI反馈，按准确request id停止；不保存相机画面。保持原JPEG输出/图库无新增及临时文件清理。

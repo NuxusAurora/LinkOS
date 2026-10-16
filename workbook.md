@@ -121,3 +121,10 @@
 - 范围：desktop_control、独立desktop_operations、local_api、相应Tauri复用、契约/客户端/指导与验收。
 - 解耦约定：HTTP只解析认证；独立operations克隆现有Hub后释放Sessions锁；慢I/O在blocking worker；只读快照去除媒体正文；原取消/销毁/授权及test-instance限制由原服务执行；不增加第二份状态。
 - 缓存：D:/tool/LinkOS/.builds/acceptance-desktop-api-20261016；构建复用已结束本任务main-dual独占target，不触碰其他任务。
+
+## task: camera-preview-performance-20261016
+- 状态：开发；main基线51d28d5，原集中验收任务继续。
+- 证据：用户拍照整机卡顿；#400原APK取景线程99-103%单核，精确停止后退出。
+- 范围：CaptureService及相机平面拷贝小适配器/仪器测试、维护指导/交接/真机清单；不改协议/拍照尺寸/JPEG/权限/UI。
+- 解耦约定：纯YUV平面复制不依赖Activity/网络/控制器；CaptureService拥有预览位图/线程/流和失败清理，photo-only不编码网络预览，camera沿用原预算与序号；不可回收仍被UI使用的位图；保持原代际取消和timeout。
+- 缓存：D:/tool/LinkOS/.builds/camera-preview-performance-20261016；复用本任务main-dual构建target与工具，输出独立delivery；测试前冻结取号。

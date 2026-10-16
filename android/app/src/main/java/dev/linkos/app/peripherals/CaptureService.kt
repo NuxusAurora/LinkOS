@@ -93,19 +93,24 @@ class CaptureService:Service() {
             lastFrame=now
             try {
                 if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty())return@use
-                val nv21=ByteArray(image.width*image.height*3/2)
-                val y=image.planes[0];val u=image.planes[1];val v=image.planes[2]
-                for(row in 0 until image.height)for(col in 0 until image.width)nv21[row*image.width+col]=y.buffer.get(row*y.rowStride+col*y.pixelStride)
-                var index=image.width*image.height
-                for(row in 0 until image.height/2)for(col in 0 until image.width/2){nv21[index++]=v.buffer.get(row*v.rowStride+col*v.pixelStride);nv21[index++]=u.buffer.get(row*u.rowStride+col*u.pixelStride)}
+                fun plane(p:Image.Plane)=YuvPlanes.Plane(p.buffer,p.rowStride,p.pixelStride)
+                val nv21=YuvPlanes.nv21(image.width,image.height,plane(image.planes[0]),plane(image.planes[1]),plane(image.planes[2]))
                 val jpeg=ByteArrayOutputStream();YuvImage(nv21,ImageFormat.NV21,image.width,image.height,null).compressToJpeg(Rect(0,0,image.width,image.height),70,jpeg)
                 val raw=jpeg.toByteArray()
                 val decoded=BitmapFactory.decodeByteArray(raw,0,raw.size)?:return@use
                 val rotated=Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,Matrix().apply {postRotate(displayOrientation().toFloat())},true)
-                val output=ByteArrayOutputStream();var quality=65
-                do {output.reset();rotated.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=10}while(output.size()>PeripheralProtocol.MAX_PAYLOAD && quality>=15)
+                if(decoded!==rotated)decoded.recycle()
+                if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty()){rotated.recycle();return@use}
                 mutable.value=mutable.value.copy(bitmap=rotated,camera=true,detail="摄像头已就绪")
-                cameraRequests.toList().forEach {id->if(runtime.peripherals.current(id)?.op=="camera" && output.size()<=PeripheralProtocol.MAX_PAYLOAD){if(!runtime.peripherals.state.value.camera)runtime.peripherals.status(id,"streaming","摄像头正在使用");runtime.peripherals.media(id,1,output.toByteArray(),now)}}
+                val streaming=cameraRequests.toList().filter {runtime.peripherals.current(it)?.op=="camera"}
+                if(streaming.isNotEmpty()) {
+                    val output=ByteArrayOutputStream();var quality=65
+                    do {output.reset();rotated.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=10}while(output.size()>PeripheralProtocol.MAX_PAYLOAD && quality>=15)
+                    if(output.size()<=PeripheralProtocol.MAX_PAYLOAD && !destroyed.get() && generation==cameraGeneration.get()) {
+                        val bytes=output.toByteArray()
+                        streaming.forEach {id->if(runtime.peripherals.current(id)?.op=="camera"){if(!runtime.peripherals.state.value.camera)runtime.peripherals.status(id,"streaming","摄像头正在使用");runtime.peripherals.media(id,1,bytes,now)}}
+                    }
+                }
             } catch(e:Exception){main.post {if(generation==cameraGeneration.get())failCamera(e.message?:"摄像头帧处理失败")}}
         }} ,handler)}
         photo=ImageReader.newInstance(photoSize.width,photoSize.height,ImageFormat.JPEG,2).apply {setOnImageAvailableListener({reader->runCatching {reader.acquireLatestImage()}.getOrNull()?.use {image->
