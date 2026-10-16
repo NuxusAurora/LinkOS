@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-16 · 系统相机拍照第一阶段通过
+
+实现eb2384bbe872c91a64d6f253f73d5ba62283d22a，基线main98b1218。#431全屏大小/流畅用户确认通过，但取景与成片都模糊，对焦子项失败；两端428保原身份配置更新，照片已送达/图片剪贴板就绪、采集退出，用户随后要求系统相机。新photo入口使用SystemPhotoActivity/TakePicture及单文件FileProvider授权；Camera2实时camera/microphone保持。#434最终两APK/lint/设备10、系统相机取消重拍/90与0旋转/实际TLS照片和图库/临时清理（设备1宿主1）通过；core98及Camera2回归设备1宿主1同源#433。正式custom-protocol配套phone-package-434/delivery-434已保存；332输入source-434.json、artifacts-434.json和系统相机截图在.builds/system-camera-photo-20261016。OEM对焦、回传、相册和原配置仍待真机，不以模拟器代替。限定解耦和主代理复查通过，不推送。
+
 ## 全屏相机第一阶段通过（2026-10-16）
 
 全屏相机实现 f02228f62638c4883977a17a137519695c0d1b8a：第一阶段#428两APK/lint、8项设备测试、实际Camera2横竖屏全屏尺寸/旋转/HOME返回/拍照TLS与图库及临时清理（设备1/宿主1）通过；core98沿用同源#425，配套custom-protocol正式包已构建。428桌面页面检查因用户Esc停止，仅复用同源425页面证据。原生服务/协议/原JPEG与绑定配置不改；centerCrop仅本地取景，系统栏退出恢复。使用ios-hig-design/avoid-ai-design落实满屏画面、48dp操作与88dp快门，限定解耦及主代理复查通过。实体全屏视觉/流畅、横竖屏、快门/停止及系统栏待复验；原RD-051网络camera/麦克风矩阵仍待测。证据与摘要在.builds/camera-fullscreen-20261016（source-428.json329项、artifacts-428.json、portrait/landscape-428.png）；不推送。

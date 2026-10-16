@@ -1,5 +1,11 @@
 # Workbook
 
+## task: system-camera-photo-20261016
+- 状态：实现eb2384b已提交，第一阶段#434通过，准备合入及真机；基线main98b1218，独立codex/system-camera-photo。#431全屏大小/流畅用户通过，但取景/成片都模糊；改用系统相机应用拍照，实时camera/microphone不迁移。
+- 范围：独立SystemPhotoActivity/私有FileProvider、PeripheralActivity photo入口、回传与取消/断连/重建测试、指导与交接。缓存D:/tool/LinkOS/.builds/system-camera-photo-20261016。
+- 解耦约定：系统相机适配器只拥有该次请求/peer和唯一私有JPEG；PhonePeripherals继续拥有传输与最终清理；通过原active/request/peer验证接收结果，取消/断连/错误不发送。UI不持Camera2，不改媒体协议或流式采集。URI授权限单文件、结果后撤销，不开放共享目录/相册；OEM是否额外写图库需真机检查，不先作保证。系统相机期间显式持有原会话owner，退出释放。
+- 验证：先静态/构建、模拟器系统相机实际结果与取消/非法结果/旋转及原Camera2流回归，FIFO清理后提交；真机同签保配置并验对焦/全屏/快门回传。
+
 2026-10-16 phone-app-update及screen-recovery-fix所属归档完成：#372登记、#380保全/管理归档、#386仅文档收尾。两干净HEAD98acdea/c3786f2已在main；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均确认。122份必要文件逐项SHA一致，238份原D盘文件保持，4个共享junction仅解除自身；净逻辑回收约132.2MiB。稳定证据根D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，准确路径/回执集中docs/verification/Old_Worktree_Release_2026-10-16.md。本轮仅旧工作区释放，无临时缓存，不继续历史开发/构建/测试/部署/关机待办，不操作日常两端，不推送；本任务活动登记结束，其他条目保持。
 
 2026-10-16 screen-background-fix所属归档完成：FIFO #369核对干净9e53f9c已在最新main，47项保全文件及稳定根85项原文件归档前后SHA一致，Codex archived_worktree、磁盘目录和Git登记移除确认，分支/提交保持。APK/日志/rollback保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，新增45份报告/元数据350118字节位于worktree-preserved-20261016；回执与路径集中docs/verification/Old_Worktree_Release_2026-10-16.md。无临时缓存、业务修改或新构建/测试/设备/部署/关机/推送，不继续历史待办；活动登记结束，其他任务保持。
@@ -117,18 +123,3 @@
 
 acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保留，开发子任务结束；原集中验收继续。
 
-## task: camera-preview-performance-20261016
-- 状态：94a6d87已合入并完成#423实体取景/照片子项，代码修复单元结束。用户新增全屏设计用新worktree；此旧干净worktree核保全/依赖后可管理归档，证据稳定在D盘，原其他真机矩阵未关闭。
-- 证据：用户拍照整机卡顿；#400原APK取景线程99-103%单核，精确停止后退出。
-- 范围：CaptureService、YuvPlanes、独立预览绘制/方向几何和仪器测试、维护指导/交接/真机清单；不改协议/拍照尺寸/JPEG/权限/页面操作布局。
-- 解耦约定：纯YUV平面复制不依赖Activity/网络/控制器；CaptureService拥有预览位图/线程/流和失败清理，photo-only不编码网络预览，camera沿用原预算与序号；不可回收仍被UI使用的位图；保持原代际取消和timeout。
-- 缓存：D:/tool/LinkOS/.builds/camera-preview-performance-20261016；复用本任务main-dual构建target与工具，输出独立delivery；测试前冻结取号。
-- 第二轮解耦约定：服务继续拥有Camera2、位图与网络帧；快照增加本地显示方向，UI仅按只读快照绘制，位图变化只使预览重绘，不驱动整页状态。原camera网络方向与预算由服务维持，photo原JPEG不变；UI不会回收共享位图。对四个方向的适配/实际TLS拍照和camera流及旋转/停止复验。
-- 第三轮：#414 CPU18–21%、gfx77/2超时，用户明确按钮/滑动正常，剩余仅取景不连贯。基线mainf9b744a；新增CameraPreviewOutput系统适配器，服务拥有SurfaceTexture/Surface、UI只持显示lease，原bitmap回退保留，计划见docs/plans/Camera_Native_Preview.md。保持同一任务缓存，不占测试票开发，不推送。
-
-## task: camera-fullscreen-20261016
-- 状态：实现f02228f已提交，#428第一阶段通过；准备合入与实体更新，基线mainf929c7a28511792e1f163497c911702c30a53328；独立codex/camera-fullscreen worktree。
-- 目标：用户要求手机取景像相机一样全屏；直接预览已在#423实体确认流畅，此轮只改布局和本地显示填充。
-- 范围：独立CameraCaptureScreen、PeripheralActivity组合、LocalCameraPreview/CameraPreviewOutput的显示缩放、方向/仪器测试、维护/交接/RD清单；CaptureService/协议/照片JPEG/绑定/存储不改。
-- 解耦约定：服务继续拥有采集与资源，UI仅消费原快照/调用原快门停止；全屏系统栏在显示生命周期内隐藏并在退出还原；centerCrop仅改变屏幕取景，不改原照片或网络帧；stop/取消/旋转/后台的所有权保持。
-- 缓存：D:/tool/LinkOS/.builds/camera-fullscreen-20261016；Android独立worktree输出，Windows同源dist复用/显式custom-protocol，复用本聊天已结束main-dual独占Cargo target与主线工具。不推送。
