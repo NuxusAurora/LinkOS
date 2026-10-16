@@ -1,5 +1,7 @@
 # 双向文件与动态界面更新指导
 
+2026-10-16收件位置入口整合：实现7c85a80，main59ccd77；Tauri组合使用Business而非Sessions总锁，Hub路径策略与独立I/O/可选配置错误均保留。Windows COM/Shell项与主线通知WinRT项取并集；#340及宽窄/键盘证据见 docs/verification/Receive_Location_Integration_2026-10-16.md，原生Explorer/实体收件按RD-042。
+
 2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
 
 ## 接收完成弹层的文件位置入口（2026-10-07）

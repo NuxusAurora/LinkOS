@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 已完成收件的文件位置入口（2026-10-16）
+
+完成卡片“打开文件位置”或Alt+O/Enter只提交device/id，由Business.files读取原实际路径，再在blocking worker调用Shell；改默认收件目录不重定向旧任务。未完成/发送/无路径隐藏，移动删除明确报错。同步实现7c85a80，#340证据/运行入口与原生待测边界见[整合记录](docs/verification/Receive_Location_Integration_2026-10-16.md)。
+
 ## 胶囊扁平化当前复跑入口（2026-10-16）
 
 当前绘制为24dp左右可见面/44dp触区，保留字体缩放、边线Drawable和原几何。复跑需先取号、隔离两APK并给专用AVD授悬浮测试权限；几何/边线14项及实际四边/草稿步骤与产物见[整合记录](docs/verification/Island_Slim_Integration_2026-10-16.md)。非焦点悬浮窗用dumpsys Window Frames定位，不把uiautomator未列出当作未显示。
