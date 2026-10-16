@@ -1,0 +1,40 @@
+# 旧worktree释放（2026-10-16）
+
+用户明确要求释放上一轮检查出的15个旧worktree。开始main为253cf5b；#357仅登记，#358执行清理，#359仅文档收尾。读取project-workbook与worktree生命周期/队列规则，主代理独立执行。没有业务源码/协议/权限变更，无构建、设备或功能验收；此记录不扩展旧真机结果。
+
+## 已移除普通pairing-key
+
+管理工具确认 `The checkout exists but is not a managed worktree.`；路径 `D:/tool/LinkOS/.worktrees/pairing-key/New project 7` 是普通Git worktree。清理前干净，HEAD bb420aa0f8524c0371ad7869264e64eaaad4b0ac已是main祖先，历史#77验证及#78合入/行尾核对见Pairing_Key_2026-09-29；没有活动测试票或指向目录的运行进程。保持分支与Git提交，不删main。
+
+从旧目录迁移 artifacts、Android outputs/reports/core test-results及Windows dist到 `.builds/old-worktree-release-20261016/pairing-key-preserved/`，348文件/163,937,317字节，逐文件SHA256与原文件一致。包括历史截图/日志/回执/备份和APK；不把旧APK冒充最新main安装包。旧产物路径以后按此相对路径恢复，原Windows发行EXE的独立外部输出未删除。
+
+原目录不跟随链接计1,998,920,827字节；先解除4个.tools junction，仅移除链接自身，未删除指向的Cargo/Gradle/JDK/Rustup共享目标。`git worktree remove`无force完成Git登记移除，但Windows长路径使部分磁盘文件残留并退出1；确认登记已无目标/.git已不存在、目标绝对路径精确匹配、没有链接、main仍包含原HEAD和迁移哈希有效后，以extended-path删除普通残留目录。最终磁盘与Git登记均移除。
+
+扣除迁移副本，净逻辑回收 **1,834,983,510字节，约1.71GiB**；不是磁盘空闲空间前后差测量。原始清理回执和348文件摘要为 `.builds/old-worktree-release-20261016/pairing-key-receipt.json`，没有新建临时产物目录，持久证据按项目保留。
+
+## 未能归档的14个管理worktree
+
+逐个调用attach_worktree，全部返回 `This worktree is owned by another task.`。未接管成功，未调用普通Git删除绕过管理归属，也没有修改这些目录。全部git status干净；13个HEAD已进入main，screen-integration仅有35c9867工作登记提交未进入main，业务集成早已由screen-recovery-fix完成。只读盘点不代表所属聊天已释放依赖，后续由各自所属聊天核对并归档。
+
+| 工作区 | 当前不跟随共享链接的字节数 |
+| --- | --- |
+| desktop-audio-api | 3,457,342 |
+| feature-isolation | 174,477,333 |
+| island-slim | 151,784,176 |
+| peripheral-session-fixes | 153,626,511 |
+| phone-app-update | 106,792,353 |
+| phone-screen-mirroring | 113,865,958 |
+| receive-file-location | 3,879,341 |
+| screen-background-fix | 111,071,966 |
+| screen-integration | 107,955,801 |
+| screen-recovery-fix | 110,128,698 |
+| seamless-network-recovery | 264,618,348 |
+| shared-headphones | 122,528,809 |
+| usb-update-api31 | 3,013,226 |
+| wifi-physical-address | 2,227,109 |
+
+合计1,429,426,971字节，约1.33GiB；不包含junction指向的共享依赖。明细保存在 `.builds/old-worktree-release-20261016/managed-worktrees.json`。跨聊天拒绝是工具归属限制；没有自动批准拒绝或用户授权缺失，不通过改本地数据库或删Git元数据绕过。
+
+## 当前状态
+
+main与运行输入保持，清理没有部署、推送或改动日常两端。必要产物/历史证据保持，唯一真机待测清单未改。当前只剩14个管理worktree加main；本轮登记关闭。其余管理目录需要所属聊天继续归档，本轮未宣称已释放全部旧worktree。

@@ -83,9 +83,4 @@
 
 2026-10-16 legacy-three-integration-20261016结束：#354精确合入6f98c9e，main320输入匹配；#355回收约4.51GiB，管理worktree已归档。稳定产物和失败/清理回执见docs/verification/Legacy_Three_Integration_2026-10-16.md；#356仅文档收尾，真机清单待集中验收，未部署/推送；本任务活动登记关闭，其他记录保持。
 
-## task: old-worktree-release-20261016
-- 状态：进行中
-- 正在做：按用户释放要求核对15个旧worktree；14个管理工作区接管均被工具拒绝；普通pairing-key核对保存证据后移除。
-- 涉及范围：worktree登记/普通pairing-key目录、HANDOFF/RUNBOOK及专项清理记录；不改业务源码。
-- 独立缓存区：D:/tool/LinkOS/.builds/old-worktree-release-20261016（仅本轮持久清理证据/迁移产物）。
-- 协作提示：保留main、14管理目录、共享工具和依赖；不推送/部署。
+2026-10-16 old-worktree-release-20261016结束：#358普通pairing-key已移除，348证据SHA一致迁移，净回收1.71GiB；14管理worktree工具归属拒绝，保留1.33GiB未擅删。详情见docs/verification/Old_Worktree_Release_2026-10-16.md；#359文档收尾，活动登记关闭，无临时缓存/自有进程，不部署/推送。

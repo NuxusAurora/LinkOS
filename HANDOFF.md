@@ -1,5 +1,9 @@
 # Handoff
 
+## 旧worktree释放结果（2026-10-16）
+
+#358已移除普通pairing-key worktree并核对磁盘/Git登记；348份必要产物/证据迁移且SHA一致，扣除保留副本净释放约1.71GiB。14个管理worktree逐个被跨聊天归属拒绝，仍保留约1.33GiB（不含共享链接目标），须由所属聊天归档。Windows长路径残留已清理，分支/提交和共享工具保持。旧pairing-key产物路径现指向`.builds/old-worktree-release-20261016/pairing-key-preserved/`，原相对路径不变。完整回执与限制见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)；#359只文档收尾，未部署/推送。
+
 ## 三个旧分支已合入main并清理（2026-10-16）
 
 #354候选6f98c9e已快进main，实际320运行/测试输入匹配，三旧分支完整历史均包含。#355回收本轮约4.51GiB独占中间缓存，APK/日志/摘要/截图保留；本轮管理worktree已归档，磁盘/Git登记移除。#356只文档收尾，第一阶段证据与失败/视觉限制见[整合记录](docs/verification/Legacy_Three_Integration_2026-10-16.md)；第二阶段RD-036/037/038/041/042/046仍待用户集中真机测试。未部署/推送；其他旧worktree和历史证据保持。
