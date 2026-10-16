@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 最新main日常双端与复验入口（2026-10-16）
+
+日常组合已更新为main1a34413完整构建，普通EXE固定路径保持；Huawei同签同版覆盖且原绑定配置保持。准确APK/EXE/helper/DLL摘要、旧版备份、#390第一阶段及#391局部真机证据见[部署验收](docs/verification/Main_Dual_Deploy_2026-10-16.md)。输出根.builds/main-dual-deploy-20261016；不要拿旧版同版本号识别实际内容。继续集中验收先补必要本机API、验证并另取真机票，系统确认仍由用户操作。
+
 ## 手机升级与投屏恢复旧工作区释放（2026-10-16）
 
 phone-app-update与screen-recovery-fix两个旧checkout已管理归档；按旧工作区名称及原相对路径保全的APK/报告/测试回执位于`D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved/`。原发行组合、截图、日志、备份仍在各自`.builds/phone-app-update-20261011`与`.builds/screen-recovery-fix-20261011`，不是最新main交付包。历史命令中的C盘worktree路径已退役，未来复跑从当前main准备隔离环境并调整路径/重新取号；本次不触发复跑或部署。精确摘要、归档及恢复信息见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。

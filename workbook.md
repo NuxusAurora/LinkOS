@@ -106,3 +106,11 @@
 2026-10-16 archive-island-slim-20261016结束：#373已管理归档本聊天island-slim，附件/磁盘/Git登记核对通过；80原文件/87,188,663字节SHA一致保全至.builds/old-worktree-release-20261016/island-slim-preserved，分支59ccd774保留且main包含。临时登记移除断言失败而留入可恢复快照的异常已记录，主线本条为结束事实。#381仅文档静态核对/本地提交，无临时缓存、新业务/构建/功能或真机测试/部署/关机/推送；其他任务记录保持。清单及回执见docs/verification/Old_Worktree_Release_2026-10-16.md所属补充。
 
 2026-10-16 wifi-cache-cleanup-20261016结束：#388已删除旧.builds/wifi-physical-address独占缓存，保留5份诊断产物/源码/元信息迁至旧Wi-Fi证据根external-build；新增5份及原12份SHA一致，净回收7393706字节。#389仅文档静态核对提交；回执cache-cleanup-receipt.json，详情见Old_Worktree_Release_2026-10-16.md，无临时缓存/自有进程/构建/测试/部署/关机/推送。
+
+## task: main-dual-deploy-20261016
+- 负责人：当前双端构建与集中验收聊天
+- 状态：部署与局部验收已保存，继续独立worktree补必要电脑API
+- 目标：最新main同源双端构建，冒烟后保持原绑定配置覆盖两端，再集中真机验收。
+- 范围：ignored构建输出、验收记录、HANDOFF/RUNBOOK/RD清单；不改业务源码、不推送。
+- 独立缓存区：D:/tool/LinkOS/.builds/main-dual-deploy-20261016
+- 协作提示：main基线1a344138b349835dc5a55ab70c0e8dfd638d08d5；保护其他记录、日常身份与共享工具。

@@ -1,5 +1,9 @@
 # Handoff
 
+## 最新main双端已更新，集中验收继续（2026-10-16）
+
+基线1a34413，#390完整同源双端构建/core98/npm15/Rust5+107/API36UI24/真实TLS双向API桥及隔离releaseEXE通过；#391保留原绑定配置覆盖Huawei与普通电脑，原Wi-Fi认证/双向消息/手机到电脑3067字节哈希一致通过。完整集中验收未完成，#391 interrupted释放；需独立worktree补必要电脑API再继续。版本/首次环境失败/证据/备份及边界集中[本轮记录](docs/verification/Main_Dual_Deploy_2026-10-16.md)。普通新版留用，不推送。
+
 ## 手机升级与投屏恢复旧工作区已归档（2026-10-16）
 
 所属聊天#380已管理归档phone-app-update与screen-recovery-fix；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均已核对。必要ignored证据迁移并逐文件SHA确认，原D盘发行/日志/备份和共享工具保持；稳定位置及回执集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。#386仅文档收尾，无新功能验收、构建、设备操作、部署、关机或推送。
