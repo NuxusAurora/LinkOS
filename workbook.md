@@ -109,12 +109,6 @@
 
 2026-10-16 wifi-archive-20261016结束：#361管理归档已完成，附件archived_worktree、磁盘/Git登记移除；12文件382096字节SHA一致保留，稳定目录.builds/old-worktree-release-20261016/wifi-physical-address-preserved。外部诊断/构建和共享node_modules目标保持。#368仅文档收尾，不测试/部署/关机/推送；详情见Old_Worktree_Release_2026-10-16.md。
 
-## task: usb-update-api31-archive-01a12e5c
-- 状态：仅归档本聊天usb-update-api31旧工作区；历史开发/部署/真机待办停止，不恢复。
-- 目的与范围：保存旧ignored dist/gen/测试回执，核对main包含2a9b0be、无占用与链接依赖，再用管理工具归档；只维护必要清理文档，不构建/测试/部署/推送。
-- 共享资源：FIFO、C:/Users/jacky/.codex/worktrees/usb-update-api31/LinkOS；node_modules junction只解除自身，不动phone-app-update共享目标。
-- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31；现有USB升级产物/日志/备份继续保留D:/tool/LinkOS/.builds/usb-update-api31-20261011与usb-deploy-20261011-01a12e5c，无临时缓存。
-- 协作：登记票#365；清理与文档收尾另取FIFO，保留其他任务的条目/锁/工作区。
 
 ## task: peripheral-session-archive-20261016
 - 状态：登记后另取共享资源清理资格；开始/更新：2026-10-16T04:03:06.461649-07:00。
@@ -132,3 +126,5 @@
 
 
 2026-10-16 phone-screen-archive-20261016结束：FIFO #371已SHA保留66文件/40,724,319字节，管理归档phone-screen-mirroring；附件archived_worktree、磁盘/Git登记移除，分支/提交及共享工具保持。回收约70.8MB独占构建缓存，历史产物/回执稳定根见docs/verification/Old_Worktree_Release_2026-10-16.md补充节；无临时缓存/自有进程，不继续历史开发/测试/部署、不推送/关机。活动登记结束。
+
+2026-10-16 usb-update-api31所属旧工作区释放完成：#365登记6f52e35，#377管理归档后附件/磁盘/Git登记核对通过，干净旧HEAD2a9b0be已在main，分支/提交保持。20项ignored文件迁移至.builds/old-worktree-release-20261016/usb-update-api31/preserved并逐项SHA一致，原D盘两个证据根97文件摘要保持；共享junction只解除自身，无临时缓存。详见docs/verification/Old_Worktree_Release_2026-10-16.md的所属补充。仅本地清理文档提交，无业务/构建/测试/部署/关机/推送；本任务活动登记移除，其他任务条目保持。

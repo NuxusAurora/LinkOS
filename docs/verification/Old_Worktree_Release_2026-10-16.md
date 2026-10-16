@@ -70,3 +70,13 @@ archive_worktree返回queued后，list_artifacts确认archived_worktree，磁盘
 只解除旧工作区 `.tools` 和 `windows/node_modules` 两个junction自身，未跟随目标删除；主工作区共享工具/依赖的哨兵文件SHA仍一致。Codex `archive_worktree`返回queued后，确认本聊天附件成为`archived_worktree`（附件ID `01a14468-9d9d-73b2-984a-fe95cade044e`），原磁盘目录与Git worktree登记均移除，`codex/phone-screen-mirroring`分支仍指向原HEAD。原目录不跟随链接113,865,958字节，其中2,042份构建缓存70,771,366字节随管理归档回收；没有清理D盘现有投屏交付包/历史证据或共享工具。非磁盘空闲空间差测量。
 
 逐文件摘要、旧/新路径、共享链接及归档后核验集中在 `.builds/old-worktree-release-20261016/phone-screen-mirroring-receipt.json`。本节仅追加所属工作区释放事实；原14项跨聊天拒绝为当时历史状态，其他所属聊天归档结果分别记录。main只维护本节和workbook，不部署、不推送、不关机或重启。
+
+## 所属聊天后续完成：usb-update-api31
+
+登记票#365、本地登记提交6f52e35；#377取得共享清理及纯文档资格时，main为798528134eb340d05b57fdd5f7cbe9a19da76094。所属旧工作区C:/Users/jacky/.codex/worktrees/usb-update-api31/LinkOS干净，完整HEAD 2a9b0be868f1170b67261a2684f8ed8d00bf638e已是main祖先；原#221第一阶段及#222合入/实际输入核对证据保留。本次无指向该工作区的运行进程、活动测试票或其他工作区链接依赖；不继续历史开发、部署或真机待办。
+
+归档前把20个ignored文件共401410字节迁移到D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31/preserved/，按原相对路径保存windows/dist、windows/src-tauri/gen/schemas及artifacts/test-instances/lane-b.json；逐项复制前后与归档后SHA256一致。历史APK/EXE、截图、日志、命令及备份原已在D:/tool/LinkOS/.builds/usb-update-api31-20261011和usb-deploy-20261011-01a12e5c，原97个文件归档前后摘要全部一致，继续保留。历史命令中的旧C盘工作区是来源记录，不能直接当作现存运行入口。
+
+仅以原路径解除windows/node_modules junction自身，未跟随删除phone-app-update的共享目标，其哨兵摘要保持。archive_worktree返回queued后，list_artifacts确认archived_worktree（附件01a14472-b47f-72b0-bfd5-06436a782821），旧目录和Git worktree登记均已移除，codex/usb-update-api31分支仍指向原HEAD。旧目录不跟随链接3013226字节，扣除迁移文件后逻辑净额2611816字节（约2.49MiB，不计新增回执，非磁盘空闲空间实测）；未清理D盘交付组合或历史备份。
+
+逐文件SHA、链接及进程/队列核对、管理回执和归档后证据集中在上述稳定根preflight.json、managed-archive.json、archive-postcheck.json，复核脚本archive-check.py同目录保留，无一次性缓存。main本次仅维护清理文档，日常两端/共享工具/其他任务保持；无业务改动、新构建、功能或真机测试、部署、关机、重启或推送。前文14个是#359结束时历史盘点，此段只更新usb-update-api31一个工作区。

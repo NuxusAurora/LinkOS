@@ -1,5 +1,9 @@
 # Handoff
 
+## USB升级API31旧工作区已归档（2026-10-16）
+
+所属聊天#377管理归档usb-update-api31：干净旧HEAD2a9b0be已在最新main，附件已归档，磁盘/Git登记移除，分支和提交保留。20项ignored证据迁移、原D盘97项产物/备份SHA保持，共享junction仅解除自身。准确路径/回执见[旧工作区释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天后续完成usb-update-api31)。本次仅清理及文档，无构建/设备/部署/推送；历史未完成待办不续跑，其他任务保持。
+
 ## 后台换网旧工作区释放（2026-10-16）
 
 所属聊天在#364已完成管理归档，seamless-network-recovery旧目录（约252.36MiB）和Git登记移除，分支/提交及可恢复附件保留。189份必要文件复制前后及归档后SHA全部一致，D盘约75.71MiB独立内容，稳定根 `.builds/old-worktree-release-20261016/seamless-network-recovery-preserved` 保留原相对路径。恢复入口、去重/空间口径与回执集中[归档记录](docs/verification/Seamless_Network_Recovery_Archive_2026-10-16.md)。本轮仅文档/归档核对，不继续历史开发/部署/测试，不新增功能验收，不推送。

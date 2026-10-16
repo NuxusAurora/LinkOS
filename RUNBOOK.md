@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## USB升级API31旧工作区释放（2026-10-16）
+
+原codex/usb-update-api31 checkout已管理归档，分支/提交保留；旧ignored dist/gen和实例回执按原相对路径保存于D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31/preserved。原APK/EXE、截图、日志、命令与备份仍在D:/tool/LinkOS/.builds/usb-update-api31-20261011及usb-deploy-20261011-01a12e5c，97文件摘要保持。历史commands/run.py硬编码旧C盘工作区，后续复跑需按实际工作路径调整并重新取号；当前归档不触发复跑、部署或设备操作。详见[释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天后续完成usb-update-api31)。
+
 ## 后台换网历史证据位置（2026-10-16）
 
 原 seamless-network-recovery 工作区已管理归档，目录/Git登记移除。必要文件迁至 `.builds/old-worktree-release-20261016/seamless-network-recovery-preserved`，原相对路径保持，包括 `.builds/seamless-network-recovery-20261012`、`.builds/background-retest-20261013` 与 `android/*/build` 的产物/报告。189项摘要、恢复及命令路径调整见[本轮记录](docs/verification/Seamless_Network_Recovery_Archive_2026-10-16.md)；再次构建/测试从当前main或恢复源码执行并取新票，不直接执行旧辅助命令或替换日常安装。
