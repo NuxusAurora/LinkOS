@@ -10,7 +10,9 @@
 - 主窗全局收件确认/传输保持；投屏、音频及外设active时跨主导航可停止，取消仍调用准确会话ID或原CaptureService停止路径。后台悬浮胶囊视觉与行为不在本轮重做。
 - PeripheralActivity明确section=capture/folders，通知无extra默认capture；onNewIntent及旋转保留/切换分区，系统选择器owner逻辑保持。ScreenActivity默认当前可信连接，只有更换电脑展开候选。
 
-验证入口：ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest与受影响PeripheralBridgeDeviceTest，加core/APK/lint和API36实际浅深/横竖/IME/大字体预览。当前开发中，未有第一阶段或真机通过结论。
+验证入口：ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest与PeripheralBridgeDeviceTest（相机后先进入共享文件夹，再开SAF），加core/APK/lint与实际浅深/横竖/IME/大字体预览。#337最终整合core98/两APK/lint0、UI23及真实TLS Camera2/分页/SAF/HOME设备1/宿主1通过；同UI视觉#335与最终截图，限定解耦通过，证据Phone_Device_Layout_2026-10-16。PhoneTheme统一蓝色及容器；通知未就绪/后台偏好与运行分别显示。RD-049仍待用户集中真机测试，无日常部署。
+
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
 
 范围与解耦约定：[两个模块计划](../../../../docs/plans/Two_Modules.md)。用户已授权把旧四入口统一为两个主模块；不是合并协议或业务状态机。
 

@@ -346,10 +346,23 @@ async fn android_peripheral_host() {
         let row=loop {service.peripherals.tick();let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==photo).unwrap();if row.phase=="completed"{break row}assert!(!["failed","stopped"].contains(&row.phase.as_str()),"{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
         assert!(row.clipboard);assert!(std::path::Path::new(&row.location).exists());
         let roots=service.peripherals.request(&device,"roots","",0,None).unwrap();
-        loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==roots).unwrap();if row.phase=="completed"{assert!(row.entries.is_empty());break}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;}
+        let storage=loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==roots).unwrap();if row.phase=="completed"{break row.entries.into_iter().find(|e|e.name=="手机共享存储").expect("Fixture requires authorized shared storage")}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
+        let listing=service.peripherals.request(&device,"list",&storage.id,0,None).unwrap();
+        let folder=loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==listing).unwrap();if row.phase=="completed"{break row.entries.into_iter().find(|e|e.name=="LinkOS_Isolation_Test").expect("Missing isolated test directory")}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
+        let mut entries=Vec::new();let mut offset=0;let mut pages=0;
+        loop {
+            let listing=service.peripherals.request(&device,"list",&folder.id,offset,None).unwrap();
+            let row=loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==listing).unwrap();if row.phase=="completed"{break row}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
+            assert!(serde_json::to_vec(&row.entries).unwrap().len()<4096);
+            pages+=1;entries.extend(row.entries);
+            if let Some(next)=row.next {assert!(next>offset);offset=next;}else{break}
+        }
+        assert_eq!(entries.len(),50);assert!(pages>1);
+        assert!(entries.iter().all(|e|e.name.starts_with("file_") && e.size==9));
+        let listing_bytes=serde_json::to_vec(&entries).unwrap().len();assert!(listing_bytes>4096);
         let bad=service.peripherals.request(&device,"fetch",&"a".repeat(32),0,None).unwrap();
         loop{let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==bad).unwrap();if row.phase=="failed"{break}tokio::time::sleep(Duration::from_millis(50)).await;}
-        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"photo":row.location,"clipboard":"prepared-image callback only; OS clipboard pending real-device test","roots":"empty authorized set","forged_entry":"rejected"})).unwrap()).unwrap();
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"photo":row.location,"clipboard":"prepared-image callback only; OS clipboard pending real-device test","roots":"authorized shared storage","listing_entries":entries.len(),"listing_bytes":listing_bytes,"forged_entry":"rejected"})).unwrap()).unwrap();
         println!("ANDROID_PERIPHERAL_PHOTO_VERIFIED");
         while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
     }).await;
@@ -528,4 +541,59 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
         timeout(Duration::from_secs(5),async {while received.join(format!(".linkos-{id}.partial")).exists() {tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();assert!(!received.join("partial.bin").exists());
     }
     cancel.send(true).unwrap();task.await.unwrap();assert!(dir.starts_with(std::env::temp_dir()));assert!(dir.file_name().unwrap().to_string_lossy().starts_with("linkos-file-tls-"));std::fs::remove_dir_all(dir).unwrap();
+}
+#[tokio::test]
+async fn corrupt_optional_file_settings_do_not_block_session_or_chat() {
+    let dir=temp_dir("optional-config");
+    let path=dir.join("transfer-settings.json");std::fs::write(&path,b"{broken").unwrap();
+    let mut service=SessionService::isolated(dir.clone(),dir.join("received"));
+    service.start("127.0.0.1".into()).await.expect("file preferences must not prevent authenticated services");
+    assert!(service.snapshot().running);assert_eq!(std::fs::read(&path).unwrap(),b"{broken");
+    let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
+    service.qr("Config isolation".into()).unwrap();
+    let token=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.token.clone();
+    let port=service.snapshot().wifi_endpoint.split(':').nth(2).unwrap().split('/').next().unwrap().parse().unwrap();
+    let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+    let mut ws=connect(port,identity.certificate).await;authenticate(&mut ws,&key,&token).await;
+    assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    let device=service.snapshot().devices[0].device.device_id.clone();
+    service.chat.send(&device,"chat survives broken file settings".into()).unwrap();
+    assert!(timeout(Duration::from_secs(2),ws.next()).await.unwrap().unwrap().unwrap().into_text().unwrap().contains("chat survives"));
+    assert!(service.files.request(&device,crate::transfer::Input::Send(dir.join("file"))).is_err());
+    assert!(service.files.snapshot().detail.is_some());assert_eq!(std::fs::read(&path).unwrap(),b"{broken");
+    ws.close(None).await.ok();
+    service.stop().await;std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn untrusted_optional_clipboard_selection_is_disabled_even_when_save_fails(){
+    let dir=temp_dir("optional-clipboard-save");let path=dir.join("clipboard-settings.json");
+    std::fs::write(&path,serde_json::json!({"v":1,"device":"a".repeat(64)}).to_string()).unwrap();
+    let mut service=SessionService::isolated(dir.clone(),dir.join("received"));
+    service.clipboard=crate::clipboard::Hub::open(dir.clone(),Arc::new(crate::clipboard::Unavailable)).unwrap();
+    // Replace only this test's preference target to force an atomic-save failure.
+    std::fs::rename(&path,dir.join("preserved.json")).unwrap();std::fs::create_dir(&path).unwrap();
+    service.start("127.0.0.1".into()).await.expect("optional clipboard persistence must not prevent identity/auth startup");
+    assert!(service.snapshot().running);assert!(service.clipboard.snapshot().device.is_none());assert!(!service.clipboard.snapshot().ready);
+    assert!(service.clipboard.snapshot().detail.contains("保存"));assert!(service.shared.as_ref().unwrap().lock().unwrap().fault.is_none());
+    service.stop().await;drop(service);std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn blocked_writer_keeps_reader_and_revocation_responsive(){
+    let dir=temp_dir("blocked-writer");let mut service=SessionService::new(dir.clone());
+    let shared=service.shared_state().unwrap();let id="a".repeat(64);let t=ticket(&id,"bt://02:12:34:56:78:9A/linkos");let token=t.qr.token.clone();shared.lock().unwrap().ticket=Some(t);
+    let (client,server)=tokio::io::duplex(512);let state=shared.clone();let changes=service.changes.clone();
+    let task=tokio::spawn(async move{let ws=WebSocketStream::from_raw_socket(server,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;authenticated(ws,id,state,changes,"蓝牙").await});
+    let mut ws=WebSocketStream::from_raw_socket(client,tokio_tungstenite::tungstenite::protocol::Role::Client,None).await;
+    let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);authenticate(&mut ws,&key,&token).await;
+    assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    let device=shared.lock().unwrap().trust.list()[0].device_id.clone();
+    service.chat.send(&device,"x".repeat(2048)).unwrap(); // cannot fit; client intentionally stops reading
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"b".repeat(32),"text":"reader alive"}).to_string().into())).await.unwrap();
+    timeout(Duration::from_millis(700),async{while !service.chat.snapshot().iter().any(|row|row.text=="reader alive"){tokio::time::sleep(Duration::from_millis(10)).await}}).await.expect("write stall blocked the reader");
+    shared.lock().unwrap().revoke(&device).unwrap();service.changes.send_modify(|v|*v+=1);
+    timeout(Duration::from_millis(700),task).await.expect("write stall blocked revocation").unwrap().unwrap();
+    drop(ws);drop(service);drop(shared);std::fs::remove_dir_all(dir).unwrap();
 }

@@ -1,10 +1,14 @@
 # LinkOS 运行与验证
 
-## 手机设备优先布局（2026-10-16开发中）
+## 手机设备优先布局（2026-10-16第一阶段通过）
 
 手机入口调整为设备/聊天/设置；添加电脑和设备卡片进入既有绑定/详情，设备页提供图片/文件及协同入口；剪贴板/验证码、通知、自动接收、本机名称、通道、后台和权限在设置维护。外设/共享文件夹按section分区，投屏默认当前可信连接；跨页保留活跃媒体停止。尚未安装日常手机。
 
-源码MainActivity及ui/PhoneLayout.kt、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，当前证据docs/verification/Phone_Device_Layout_2026-10-16.md。FIFO下运行core/test APK/lint及API36的ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest，实际预览浅深/横竖/大字/IME；真机另登唯一清单。
+源码MainActivity及ui/PhoneLayout.kt（含共享PhoneTheme）、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，证据docs/verification/Phone_Device_Layout_2026-10-16.md。最终#337 core98/两APK/lint0、API36 UI23及真实TLS外设设备1/宿主1通过，浅深/窄大字/横竖实际IME沿用同UI#335；产物/截图/日志D:/tool/LinkOS/.builds/phone-device-layout-20261016。复跑取FIFO，在所属worktree构建core/test APK/lint，运行ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest及PeripheralBridgeDeviceTest；后者先进入共享文件夹分区，再开SAF。真实动作/多电脑/媒体跨页停止/OEM只维护RD-049，不以空态或编译作通过。
+
+## 功能隔离整合复跑（2026-10-16）
+
+当前目录信封4096字节/next分页；Android保持main500ms实例owner及采集所有权，Windows reader/writer与blocking worker分别拥有资源。历史65536/60000大页及250ms app策略已替换。详见[整合记录](docs/verification/Feature_Isolation_Integration_2026-10-16.md)。
 
 ## 通知同步与操作（2026-10-15）
 
@@ -1005,3 +1009,17 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 按 FIFO 验证 `scripts/tests/desktop-api-client.test.py`、Cargo 全目标（不能仅 `--lib`，本机 API 测试在 main 二进制）、npm test/build、API36 既有真实 TLS/API 联通及隔离发行 EXE。真机听感、OEM 和实体设备异常单独记录 RD-047，构建和合成 PCM 不等于听感。
 
 共享耳机电脑发送静音入口：`windows/src-tauri/src/audio_bridge.rs` / `windows/native-camera/shared_mute.h`。仅共享开始持有租约，API configuration 不改变系统；POST `/v1/audio/stop` 精确停止同时释放租约。第一阶段使用已安装虚拟 render 端运行 `scripts/shared-audio-mute-check.py --helper <本轮隔离helper> --endpoint <精确id> --out <独立JSON>`，检查静音下合成PCM、原静音/音量恢复、冲突、用户取消及父程序异常退出；实际电脑到AirPods听感与停止后外放按RD-047复测。
+
+## 功能隔离修复（2026-10-07）
+
+外设页面与已确认采集不依赖聊天胶囊开启；会话实例所有权入口 `SessionOwners.kt`、LinkRuntime、MainActivity、PeripheralActivity、CaptureService。文件 Engine 在独立 worker 执行存储与回滚；Windows Business 独立 Hub、外设异步启动/清理、网络独立读写及 15 秒写入超时。损坏 clipboard-settings.json / transfer-settings.json 保留原文件，只禁用对应功能，修复或移走原件后显式重设；身份/信任故障仍阻止会话。
+
+维护入口 `.agents/skills/linkos-feature-maintenance/references/feature-isolation.md`；计划 `docs/plans/Feature_Isolation.md`；命令与验收证据 `docs/verification/Feature_Isolation_2026-10-07.md`。按 FIFO 运行 core/Rust/前端、两端构建/lint，然后 API36 `android_peripheral_host` + `PeripheralBridgeDeviceTest` 验证后台关闭的页面跳转、采集后 HOME、实际照片 TLS/哈希及清理。源码/构建/模拟器与物理设备结果分别报告。
+
+### 功能隔离修复验收与产物（2026-10-07）
+
+专项证据：`docs/verification/Feature_Isolation_2026-10-07.md`；源码LF摘要：同目录Feature_Isolation_Source_2026-10-07.json。持久产物与日志：设计worktree `artifacts/feature-isolation-delivery-20261007`，LinkOS.apk、LinkOS-test.apk、linkos.exe及同目录桥接器/DLL。主区普通EXE未更新。
+
+复测先取号。按官方AVD入口显式emulator-5580启动/安装；清除测试应用数据后再grant CAMERA，桥接目录夹具需MANAGE_EXTERNAL_STORAGE测试app-op allow；权限拒绝由独立PeripheralDeviceTest覆盖。启动隔离Rust `session::tests::android_peripheral_host --ignored --nocapture`（LINKOS_BRIDGE_OUTPUT独立目录、LINKOS_BRIDGE_PORT=0），将其QR私下复制到手机files/peripheral-qr.json，使用实际动态端口reverse；运行PeripheralBridgeDeviceTest。须同时核对JUnit OK1和宿主OK1；写宿主done并等退出，恢复app-op default、移除本轮reverse、停止自己的AVD后释放。无UI按钮时先确认系统ANR/权限弹窗，不能据ADB退出码认定通过。
+
+第二阶段本批条目为Real_Device_Pending.md的RD-044–045，实现f5aaa6f；真实蓝牙/OEM/驱动及OS图片粘贴按该清单集中验收。代码已保存于codex/feature-isolation，主区普通客户端运行时不执行main合入。

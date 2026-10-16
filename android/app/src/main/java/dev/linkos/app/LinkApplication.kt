@@ -54,6 +54,7 @@ class LinkRuntime(val app:Application) {
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
     private val automaticMutable=MutableStateFlow(preferences.getBoolean("auto-receive",true));val automatic=automaticMutable.asStateFlow()
     private val foregroundOwners=mutableSetOf<Any>()
+    private val captureOwners=mutableSetOf<Any>()
     private val foreground get()=foregroundOwners.isNotEmpty()
     private var foregroundStop:Job?=null
     init {
@@ -66,7 +67,8 @@ class LinkRuntime(val app:Application) {
         scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
         scope.launch {notifications.state.map {it.enabled && it.available}.distinctUntilChanged().collect {refreshConnectionActivity()}}
     }
-    private fun connectionActivity()=foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available)
+    fun captureStarted(owner:Any,value:Boolean){if(value)captureOwners.add(owner)else captureOwners.remove(owner);refreshConnectionActivity()}
+    private fun connectionActivity()=captureOwners.isNotEmpty() || foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available)
     fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);refreshConnectionActivity()}
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){

@@ -27,16 +27,19 @@ class PeripheralActivity:ComponentActivity() {
     private val runtime get()=(application as LinkApplication).runtime
     private var permissionId:String?=null
     private var sharingPeer:String?=null
+    private var started=false
     private var message by mutableStateOf("")
     private var revision by mutableStateOf(0)
     private var section by mutableStateOf("capture")
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {granted->
         val id=permissionId;permissionId=null
         if(id!=null){if(granted)startCapture(id)else runtime.peripherals.finish(id,"failed","手机未授予采集权限")}
+        releaseIfStopped()
     }
     private val tree=registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) {uri->
         val peer=sharingPeer;sharingPeer=null
         if(uri!=null && peer!=null && runtime.peripherals.state.value.connectedId==peer)try {runtime.peripheralAccess.folders.share(peer,uri);message="已共享，可在电脑刷新文件夹";revision++}catch(e:Exception){message=e.message?:"文件夹授权失败"}
+        releaseIfStopped()
     }
     @OptIn(ExperimentalLayoutApi::class)
     override fun onCreate(savedInstanceState:Bundle?) {
@@ -98,10 +101,11 @@ class PeripheralActivity:ComponentActivity() {
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);section=intent.getStringExtra("section")?:"capture"}
     override fun onSaveInstanceState(outState:Bundle){outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
-    override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
-    override fun onStop(){if(permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false);super.onStop()}
-    override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}
     override fun onResume(){super.onResume();revision++}
+    override fun onStart(){super.onStart();started=true;runtime.foregroundStarted(this,true)}
+    override fun onStop(){started=false;releaseIfStopped();super.onStop()}
+    override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}
+    private fun releaseIfStopped(){if(!started && permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false)}
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA

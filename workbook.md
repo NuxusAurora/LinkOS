@@ -85,3 +85,12 @@
 
 
 2026-10-15 worktree-closeout-01a14366收尾：#321清理历史摘要一致的14份投屏失败候选、abort旧整合merge，两工作区干净且HEAD保持；#323保存并收尾两处遗留workbook，核对三个未合入分支的历史占用原因及现需同步复验条件。集中见docs/verification/Worktree_Closeout_2026-10-15.md，持久证据artifacts/worktree-closeout-20261015-01a14366。通知同步未操作；无临时缓存/自有后台进程，活动登记结束，不推送。
+
+
+当前没有活动任务。
+
+## task: sequential-integration-01a14366
+- 状态：feature-isolation实现0026831已完成第一阶段#330与限定解耦；保存真机清单后准备固定候选合入。另两支仍待顺序处理。
+- 范围：本分支与main交集，保留通知实现；不操作通知同步任务。
+- 缓存/证据：D:/tool/LinkOS/.builds/integrate-feature-isolation-20261016；FIFO后测试。
+- 解耦约定：保留main新增通知/发现/投屏/音频组合，隔离分支只调整会话owner、I/O与失败边界；不恢复过期大目录协议，采用main现行4096字节分页。

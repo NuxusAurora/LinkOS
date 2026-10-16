@@ -4,7 +4,7 @@
 
 ## 状态
 
-布局候选在旧基线完成#335的UI/core/构建第一阶段；待同步最新main并完成最终集成复验。无真机操作、日常应用覆盖或推送。
+最终整合#337第一阶段通过，已包含main b3c2770运行内容；真机RD-049待集中验收。无日常应用覆盖或推送。
 
 ## 范围与解耦
 
@@ -37,3 +37,21 @@ visual.py实际捕获设备/设置/聊天/文件分段/剪贴板/通道/权限/�
 限定解耦复核当前通过：纯UI快照/枚举回调→Main组合→既有Controller命令；CapturePreview只投影去重active布尔值；准确ID媒体停止与全局收件不受子页面销毁；协议/core/Runtime无本轮修改。预览示例未进入应用。真实活动媒体/接收/权限/OEM仍需第二阶段。
 
 测试中main前进到b3c2770（会话隔离集成），本候选尚未含该提交，先保存本轮提交再按规定merge --no-commit --no-ff并复验。重叠的Main/PeripheralActivity所有权释放及新的TLS分页夹具需保留，最终阶段追加真实PeripheralBridgeDeviceTest（分区需先进入共享文件夹），不复用旧基线为新树通过。
+
+## main同步
+
+布局实现462b3d8、RD-049记录657c9c1后merge --no-commit --no-ff main(b3c2770)。逐项解决：Main权限回调同时刷新UI与releaseIfStopped；Peripheral保留section/onNewIntent/重建以及main started/owner释放，移除重复旧生命周期函数；四份文档保留双方新增段落；合并后的外设仪器先进入“共享文件夹”分区再开SAF。主线其余协议/worker/信任/通知/媒体原样保留。
+
+追加复验使用main #330已构建的隔离Rust测试宿主副本bridge-host.exe（启动前逐项校验Rust输入与source-330；唯一peripheral_protocol尾空白规范化需核对rstrip）。宿主只输出本轮隔离目录/动态端口，使用AVD真实TLS/Camera2/长目录分页/伪能力拒绝/旋转/选择器取消/HOME；不触碰主线运行实例和真机。当前未运行，不提前声称通过。
+
+## 最终整合 #337（passed）
+
+141份Android输入摘要e0139746d2f01b41c84f7aafe80546976ed5ca06654db17d9d77f444fe4912d1，验证后逐项不变。core98全通过、两APK构建成功、lint0错误/25警告（保留既有警告，不等于零告警）；UI仪器23通过。实际TLS Camera2外设桥Android1项和Rust宿主1项通过：照片解码/文件校验、50长文件名多页、伪能力拒绝、内部页面/旋转/进入文件夹分区、SAF取消、返回主窗与最后HOME释放；源与回执见verification-337.json、build-337.log、instrumentation-337.log、bridge-device-337.log和bridge-host-337.log。
+
+宿主启动前首次严格原始字节比对因换行差异退出，未启动联测。随后53份Rust输入通过与#330摘要比较：6份仅LF/CRLF不同，peripheral_protocol另有已记录尾空行规范化；通过对当前内容施加这两种限定变换重新算出原SHA，未接受其他内容差异。宿主副本SHA256 edba018e4fe3fc124ed2c7096ad40fdfe0d1bc58ffdc96736621b75056b4fabc。Windows业务无本轮修改，复用#330相关自动回归；不是新的系统剪贴板/声音或Windows横幅验收。
+
+最终APK6da2de8ee28413444ed67c280230e475082ce3f487c83312ba4f435d22a362c7，仪器a83077e5ec757834f27a2181c620fec19e1e9ed1af0775862206c48d764b1f55，已保存artifacts/。最终device-final/settings-final实际查看；PhoneLayout/ChatScreen/PhoneTheme与#335一致，复用其浅深/窄大字/横竖真实IME证据，重叠生命周期另由本票实际联测覆盖。
+
+限定解耦复核通过：读最终相对main差异及直接调用方；保留新主线owner集合/精确释放，UI不迁移业务状态、权限确认或采集资源，设置回调单向、共享状态只读，媒体停止准确id。Main不订阅Bitmap帧，页面切换/销毁解除UI订阅；新增外设section不改变Service取消归属。必要的Activity→Runtime组合依赖保留；无新协议或循环引用。功能测试与此结构结论分开。
+
+清理：桥接reverse为空、应用服务为空、临时QR已移除，camera授权与存储app-op恢复，夹具目录/照片由仪器finally清理；宿主与Gradle结束、AVD kill后launcher稍延迟退出，随即确认会话结束且显式emulator-5580 get-state返回not found。#337释放时仅短时emulator退出辅助进程尚可见，无继续测试；实际退出已再次核实。

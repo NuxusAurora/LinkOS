@@ -1,8 +1,12 @@
 # Handoff
 
-## 手机设备优先布局开发（2026-10-16）
+## 手机设备优先布局第一阶段通过（2026-10-16）
 
-用户批准预览“设备优先”；独立codex/phone-device-layout，基线5cbe14a。三导航、真实设备卡片/快捷发送/协同、统一设置、消息文件分段及外设分区已开发；#335 core92/两APK/lint0、API36仪器23及浅深/窄大字/横竖实际IME通过，限定解耦复查通过。正在保存后同步新main b3c2770与最终集成复验；不表示已合入或部署。失败与证据集中Phone_Device_Layout_2026-10-16。
+用户批准“设备优先”；布局462b3d8、RD-049登记657c9c1，已整合main b3c2770。最终#337 core98/两APK/lint0、API36 UI23及实际TLS Camera2/50长名分页/SAF取消/旋转/HOME桥设备1+宿主1通过，限定解耦通过；同UI浅深/窄大字/横竖实际IME沿用#335并查看最终截图。待独立FIFO快进main；日常手机未覆盖，RD-049待集中真机验收。准确产物/失败/限制集中[布局证据](docs/verification/Phone_Device_Layout_2026-10-16.md)。
+
+## 功能隔离已同步复验，待本轮合入（2026-10-16）
+
+实现0026831，main基线5cbe14a；#330第一阶段及限定解耦通过，#328同源Android98/两APK/lint0，#330前端15/Rust5+103/设备7+实际TLS仪器1与宿主1通过。目录采用主线4096字节分页，保留通知/音频/投屏；第二阶段按唯一真机清单待集中验收。详见[整合记录](docs/verification/Feature_Isolation_Integration_2026-10-16.md)。
 
 ## 通知同步与快捷操作，第一阶段通过（2026-10-15）
 
@@ -215,6 +219,14 @@ main `f10f37d`、2026-10-07 APK/EXE，物理USB HUAWEI PLA-AL10 / Android12 API3
 #142 已 passed 并清理释放：前端5、Rust44/4手动桥忽略，复用同源 core66/lint0错误；API36 B 的真实系统拒绝/授权、MediaProjection→固定证书TLS→原生画面、横竖/全屏、电脑停止、重新授权、手机停止和断连仪器1通过，截图已查看。详细失败历史、源码/产物摘要和命令见 [专项记录](docs/verification/Screen_Mirroring_2026-10-07.md)。唯一清单 [RD-043](docs/verification/Real_Device_Pending.md) 已登记；OEM/实体LAN/保护内容/通知及窗口关闭仍待用户集中验收。
 
 APK `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；EXE及同目录组件在该目录 `cargo-target/release/`。普通客户端 PID7744 在 main 固定输出运行，main干净且仍为基线；按占用规则保留设计分支，未合入 main、未替换正式程序、未安装物理手机、未推送。测试自身 EXE/reverse/二维码/报告/手机/AVD已清理，无测试监听；Windows仅残留零线程/零句柄的QEMU PID项，未动他人进程。
+
+## 功能隔离修复（2026-10-07，第一阶段通过）
+
+独立 `codex/feature-isolation`，main基线c82d5ff。修复会话对聊天后台依赖、两端慢文件I/O阻塞、Windows总锁/外设启动与销毁/读写互卡、本地拥塞终止重连、可选配置损坏阻断启动，以及联调发现的合法大目录4KiB发送限制。维护入口 `references/feature-isolation.md`，计划与边界见Feature_Isolation.md。
+
+FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release成功；官方API36设备7、实际Camera2/TLS/照片/页面切换/HOME保活/50条14791字节目录与非法条目1、Rust宿主1通过。117源码摘要未变化；系统UI ANR修复环境后同源重跑，历史失败保留。详见 [专项证据](docs/verification/Feature_Isolation_2026-10-07.md)。测试资源已清理并passed释放，交付与证据保存在本worktree `artifacts/feature-isolation-delivery-20261007`。
+
+实现已提交 `f5aaa6f993a04cc08258b652ee00a0787aea7298`；第二阶段见唯一清单 [RD-044–045](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。主区main仍c82d5ff且干净，但普通EXE PID7744从固定输出运行，依占用规则保留分支；未合入、未替换普通EXE、未推送。后续main空闲时另取合入票，核对最新main和候选证据，必要时同步并复验。自己的测试临时缓存清理，持久交付目录保留。
 
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 

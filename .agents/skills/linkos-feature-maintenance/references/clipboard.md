@@ -1,5 +1,7 @@
 # 共享文本剪贴板与短信验证码维护
 
+2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
+
 用户于 2026-09-29 授权；计划 docs/plans/Shared_Clipboard.md。当前证据与未测边界以 docs/verification/Shared_Clipboard_2026-09-29.md 与唯一 Real_Device_Pending 清单为准。
 
 ## 入口与依赖边界
@@ -7,7 +9,7 @@
 - 契约 protocol/clipboard-v1.json，Rust clipboard.rs/clipboard_tests.rs，Kotlin core ClipboardController.kt/ClipboardControllerTest.kt。会话只作认证后分派；session.rs、LinkApplication 的 SessionRouter 接入。UI 无法获得正文/验证码快照。
 - Windows Hub 拥有单一共享手机选择、每会话 mode/ACK、事件摘要去重/限速、pending 10 秒上限和本地序号。Access 可替换；native_clipboard.rs 只处理 Win32 文本/原生内存。main.rs 传入窗口 HWND 并每 350ms 调用 tick；未开启或没有就绪手机时不读取正文。
 - Android core Controller 拥有协商、ACK 和摘要去重；ClipboardPort 可替换。app clipboard/AndroidClipboard.kt 处理系统 API 与焦点，OtpSmsReceiver.kt 处理受保护新短信广播；LinkRuntime 组合并保存显式开关，MainActivity 处理短信权限/窗口焦点/text/plain 分享。所有 Controller 调用在 Main dispatcher 串行；UI 只调用命令。
-- 设置在手机聊天设置和电脑聊天主窗口共享剪贴板设置中；浮球面板不新增设置。Compose 滚动对话框、语义标签与系统 Switch；桌面复用系统字体和颜色，44px 触控行、可访问展开按钮，200ms 网格展开与减少动画选项。
+- 手机设置现归设备页“同步”入口与设置页“共享剪贴板”，OTP/当前同步在该子页；PhoneLayout.kt只消费快照、回调原命令，主窗继续拥有权限/焦点。电脑聊天主窗口共享剪贴板设置不变；浮球面板不新增设置。Compose滚动子页/语义标签/系统Switch；桌面仍复用既有展开与减少动画。新版布局证据见Phone_Device_Layout_2026-10-16，实体/OEM限制仍按唯一清单。
 
 ## 关键约束
 

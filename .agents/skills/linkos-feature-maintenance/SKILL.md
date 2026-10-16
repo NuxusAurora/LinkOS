@@ -7,6 +7,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-08外设目录响应与内部页面生命周期修复：完整4096字节文本帧、根层分页、页面owner及选择器/销毁清理见[外设与目录指导](references/phone-peripherals.md)。源码与证据以该指导及唯一真机清单为准，不能继续使用旧60000字节预算。
 
+会话所有权、慢 I/O、独立业务命令、可关闭背压与可选配置故障隔离见 [维护指导](references/feature-isolation.md)；对应 Android/Windows 生命周期和取消路径修改必须同时核对该指导。
+
 测试多实例与资源并发见 [维护指导](references/parallel-testing.md) 和 [设计计划](../../../docs/plans/Parallel_Test_Instances.md)：覆盖单实例锁、运行目录/WebView、监听端口、测试桥与队列 v2。共享队列迁移前继续 v1 全局 FIFO；验收状态见 HANDOFF。
 
 向同仓库 main 合入须另领共享 FIFO 合入票；等待冻结候选，取得资格后重查主线，以固定候选 SHA 快进并核对释放。需要同步/复验先释放再重新排队，操作与纯文档维护规则见 [main 合入取号](../linkos-test-queue/references/worktree-integration.md#main-合入取号)。

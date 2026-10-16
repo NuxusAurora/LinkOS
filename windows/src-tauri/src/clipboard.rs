@@ -52,25 +52,30 @@ struct Peer {
     id:String,output:mpsc::Sender<Message>,enabled:bool,
     received:VecDeque<(String,String)>,pending:BTreeMap<String,Instant>,rate_at:Instant,rate:u32,
 }
-struct State {device:Option<String>,peers:BTreeMap<String,Peer>,sequence:u32,detail:String}
+struct State {device:Option<String>,peers:BTreeMap<String,Peer>,sequence:u32,detail:String,config_error:Option<String>}
 pub struct Hub {state:Mutex<State>,access:Arc<dyn Access>,path:Option<PathBuf>}
 #[derive(Serialize)] pub struct Snapshot {pub device:Option<String>,pub ready:bool,pub detail:String}
 pub struct Guard {hub:Arc<Hub>,session:String}
 impl Drop for Guard {fn drop(&mut self){if let Ok(mut s)=self.hub.state.lock(){s.peers.remove(&self.session);s.sequence=self.hub.access.sequence();s.detail="剪贴板连接已断开".into();}}}
 impl Hub {
     pub fn new(access:Arc<dyn Access>)->Arc<Self>{Arc::new(Self {
-        state:Mutex::new(State{device:None,peers:BTreeMap::new(),sequence:access.sequence(),detail:"共享剪贴板已关闭".into()}),access,path:None,
+        state:Mutex::new(State{device:None,peers:BTreeMap::new(),sequence:access.sequence(),detail:"共享剪贴板已关闭".into(),config_error:None}),access,path:None,
     })}
     pub fn open(dir:PathBuf,access:Arc<dyn Access>)->Result<Arc<Self>,String> {
         let path=dir.join("clipboard-settings.json");
-        let device=if path.exists(){
+        let loaded=Self::read_settings(&path);
+        let (device,config_error)=match loaded {Ok(device)=>(device,None),Err(e)=>(None,Some(e))};
+        Ok(Arc::new(Self{state:Mutex::new(State{device,config_error,peers:BTreeMap::new(),sequence:access.sequence(),detail:"连接后同步新复制的文本".into()}),access,path:Some(path)}))
+    }
+    fn read_settings(path:&std::path::Path)->Result<Option<String>,String>{
+        if path.try_exists().map_err(|_|"剪贴板设置无法读取")? {
+            if std::fs::metadata(path).map_err(|_|"剪贴板设置无法读取")?.len()>512{return Err("剪贴板设置无效；共享已关闭，请保留原件后修复设置".into())}
             let bytes=std::fs::read(&path).map_err(|_|"剪贴板设置无法读取")?;
             if bytes.len()>512{return Err("剪贴板设置无效".into())}
             let s:Settings=serde_json::from_slice(&bytes).map_err(|_|"剪贴板设置无效")?;
             if s.v!=1 || s.device.as_ref().is_some_and(|d|d.len()!=64 || !d.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b))){return Err("剪贴板设置无效".into())}
-            s.device
-        }else{None};
-        Ok(Arc::new(Self{state:Mutex::new(State{device,peers:BTreeMap::new(),sequence:access.sequence(),detail:"连接后同步新复制的文本".into()}),access,path:Some(path)}))
+            Ok(s.device)
+        }else{Ok(None)}
     }
     fn save(&self,device:&Option<String>)->Result<(),String>{
         let Some(path)=&self.path else{return Ok(())};
@@ -88,7 +93,9 @@ impl Hub {
     }
     pub fn select(&self,device:Option<String>)->Result<(),String>{
         let mut s=self.state.lock().map_err(|_|"剪贴板状态不可用")?;
+        if s.config_error.is_some(){if let Some(path)=&self.path {Self::read_settings(path)?;}}
         self.save(&device)?;
+        s.config_error=None;
         s.device=device;s.sequence=self.access.sequence();s.detail="连接后同步新复制的文本".into();
         let selected=s.device.clone();
         for p in s.peers.values_mut(){
@@ -101,7 +108,7 @@ impl Hub {
     }
     pub fn snapshot(&self)->Snapshot{
         let s=self.state.lock().unwrap();
-        Snapshot{device:s.device.clone(),ready:s.peers.values().any(|p|s.device.as_ref()==Some(&p.id) && p.enabled),detail:s.detail.clone()}
+        Snapshot{device:s.device.clone(),ready:s.config_error.is_none() && s.peers.values().any(|p|s.device.as_ref()==Some(&p.id) && p.enabled),detail:s.config_error.as_ref().map(|e|format!("共享剪贴板已关闭：{e}")).unwrap_or_else(||s.detail.clone())}
     }
     pub fn attach(self:&Arc<Self>,session:String,id:String)->(Guard,mpsc::Receiver<Message>){
         let (tx,rx)=mpsc::channel(32);let mut s=self.state.lock().unwrap();
@@ -178,6 +185,7 @@ impl Hub {
             s.device=None;result=self.save(&None);
         }
         s.sequence=self.access.sequence();s.detail="共享剪贴板已关闭".into();
+        if let Err(error)=&result {s.config_error=Some(error.clone());}
         result
     }
 }
