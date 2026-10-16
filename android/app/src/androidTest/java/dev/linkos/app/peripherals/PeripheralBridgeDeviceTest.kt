@@ -44,7 +44,7 @@ class PeripheralBridgeDeviceTest {
             instrumentation.uiAutomation.waitForIdle(500,3000)
             withContext(Dispatchers.Main){runtime.controller.pair(qr)}
             withTimeout(20000){runtime.controller.state.first {it.connectedId==target.serverId}}
-            val request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}
+            var request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}
             assertFalse("Remote request must not auto-capture",CaptureService.preview.value.camera)
             assertNull(CaptureService.preview.value.bitmap)
             context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -57,7 +57,30 @@ class PeripheralBridgeDeviceTest {
                 do {ui.waitForIdle(100,1000);if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache();var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;if(n!!.isEnabled && n.performAction(AccessibilityNodeInfo.ACTION_CLICK))return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
                 error("Unavailable action: $label; visible="+tree(ui.rootInActiveWindow).mapNotNull {it.text?.toString()}.take(30))
             }
-            click("打开拍照界面")
+            val systemPhoto=InstrumentationRegistry.getArguments().getString("systemPhoto")=="true"
+            if(systemPhoto) {
+                if(InstrumentationRegistry.getArguments().getString("cancelFirst")=="true") {
+                    val cancelled=request.id
+                    click("打开拍照界面");delay(1500)
+                    ui.executeShellCommand("input keyevent 4").close()
+                    request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo" && r.id!=cancelled}}}.requests.single {it.op=="photo"}
+                    assertTrue("Cancelled system photo must be removed",java.io.File(context.cacheDir,"system-photo").listFiles().orEmpty().isEmpty())
+                    assertEquals("Cancel must retain the original session",target.serverId,runtime.controller.state.value.connectedId)
+                }
+                click("打开拍照界面")
+                delay(1500)
+                ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+                ui.waitForIdle(500,3000);delay(500)
+                ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
+                ui.waitForIdle(500,3000);delay(500)
+                assertFalse("System camera must not open LinkOS Camera2",CaptureService.preview.value.camera)
+                assertEquals(target.serverId,runtime.controller.state.value.connectedId)
+                ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"system-camera-preview.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
+                ui.executeShellCommand("input keyevent 27").close()
+                click("Done")
+            } else {
+            // Preserve the original Camera2 lifecycle regression independently of the system-camera photo entry.
+            context.startForegroundService(Intent(context,CaptureService::class.java).putExtra("id",request.id))
             delay(1000)
             assertFalse("Internal screen must work with background capsule disabled",runtime.background.value)
             assertEquals("Main -> peripheral must retain the authenticated session",target.serverId,runtime.controller.state.value.connectedId)
@@ -104,6 +127,7 @@ class PeripheralBridgeDeviceTest {
             moreFrames(output.presentedFrames)
             ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-emulator.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
             click("拍照并发送电脑")
+            }
             withTimeout(30000){runtime.files.state.first {it.direction=="send" && it.phase=="completed"}}
             createdPhotoName=runtime.files.state.value.name.also {check(it.endsWith("_${request.id.take(6)}.jpg"))}
             awaitStep("camera stopped"){CaptureService.preview.first {!it.camera && !it.microphone}}
@@ -111,6 +135,7 @@ class PeripheralBridgeDeviceTest {
             awaitStep("forged capability rejected"){runtime.peripherals.state.first {it.detail.contains("条目已失效")}}
             context.contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.Images.Media._ID),android.provider.MediaStore.Images.Media.DISPLAY_NAME+"=?",arrayOf(createdPhotoName),null)!!.use {assertFalse("Captured photo must not be written to the gallery",it.moveToFirst())}
             assertFalse("Temporary captured JPEG must be cleaned after delivery",java.io.File(context.cacheDir,createdPhotoName!!).exists())
+            assertFalse("System camera private JPEG must be cleaned after delivery",java.io.File(java.io.File(context.cacheDir,"system-photo"),createdPhotoName!!).exists())
             context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             delay(5000);ui.waitForIdle(100,1000)
             if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache()

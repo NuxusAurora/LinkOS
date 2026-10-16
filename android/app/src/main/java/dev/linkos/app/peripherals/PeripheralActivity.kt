@@ -115,5 +115,8 @@ class PeripheralActivity:ComponentActivity() {
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
         if(checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED)startCapture(id)else{permissionId=id;permission.launch(name)}
     }
-    private fun startCapture(id:String) {if(runtime.peripherals.active(id))try {startForegroundService(Intent(this,CaptureService::class.java).putExtra("id",id))}catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"无法启动采集")}}
+    private fun startCapture(id:String) {if(runtime.peripherals.active(id))try {
+        if(runtime.peripherals.current(id)?.op=="photo")startActivity(Intent(this,SystemPhotoActivity::class.java).putExtra("id",id))
+        else startForegroundService(Intent(this,CaptureService::class.java).putExtra("id",id))
+    }catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"无法启动采集")}}
 }

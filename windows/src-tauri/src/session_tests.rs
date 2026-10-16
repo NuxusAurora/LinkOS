@@ -360,6 +360,10 @@ async fn android_peripheral_host() {
     crate::trust::atomic_write(&root.join("qr.json"),&qr).unwrap();println!("ANDROID_PERIPHERAL_READY");
     let result=timeout(Duration::from_secs(180),async {
         let device=loop{if let Some(d)=service.peripherals.snapshot().devices.first(){break d.clone()}tokio::time::sleep(Duration::from_millis(50)).await;};
+        if std::env::var("LINKOS_SYSTEM_PHOTO_CANCEL_FIRST").as_deref()==Ok("1") {
+            let cancelled=service.peripherals.request(&device,"photo","",0,None).unwrap();
+            loop {let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==cancelled).unwrap();if row.phase=="stopped"{break}assert_ne!(row.phase,"failed","{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;}
+        }
         let photo=service.peripherals.request(&device,"photo","",0,None).unwrap();
         let row=loop {service.peripherals.tick();let row=service.peripherals.snapshot().requests.into_iter().find(|r|r.id==photo).unwrap();if row.phase=="completed"{break row}assert!(!["failed","stopped"].contains(&row.phase.as_str()),"{}",row.detail);tokio::time::sleep(Duration::from_millis(50)).await;};
         assert!(row.clipboard);assert!(std::path::Path::new(&row.location).exists());
