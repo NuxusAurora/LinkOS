@@ -82,3 +82,10 @@
 2026-10-16 sequential-integration-01a14366结束：三支#334/#338/#345已合入并完成复验及限定解耦复核；#346独占缓存清理、证据保持。管理worktree因跨任务归属保留待所属聊天归档，非未合入开发。详情见docs/verification/Sequential_Branch_Integration_2026-10-16.md；#347仅文档收尾，不推送/部署，通知同步未操作；本任务活动登记结束。
 
 2026-10-16 legacy-three-integration-20261016结束：#354精确合入6f98c9e，main320输入匹配；#355回收约4.51GiB，管理worktree已归档。稳定产物和失败/清理回执见docs/verification/Legacy_Three_Integration_2026-10-16.md；#356仅文档收尾，真机清单待集中验收，未部署/推送；本任务活动登记关闭，其他记录保持。
+
+## task: old-worktree-release-20261016
+- 状态：进行中
+- 正在做：按用户释放要求核对15个旧worktree；14个管理工作区接管均被工具拒绝；普通pairing-key核对保存证据后移除。
+- 涉及范围：worktree登记/普通pairing-key目录、HANDOFF/RUNBOOK及专项清理记录；不改业务源码。
+- 独立缓存区：D:/tool/LinkOS/.builds/old-worktree-release-20261016（仅本轮持久清理证据/迁移产物）。
+- 协作提示：保留main、14管理目录、共享工具和依赖；不推送/部署。
