@@ -87,3 +87,5 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 2026-10-16集中真机验收缺失电脑操作API补建入口：references/desktop-local-api.md；desktop_operations.rs复用原文件/外设/投屏/剪贴板Hub，开发与验证状态见本轮交接。
 
 2026-10-16拍照时整机界面卡顿及YUV预览负载修订入口：references/phone-peripherals.md；CaptureService与独立YuvPlanes，第一阶段#401通过，实体性能待复测。
+
+2026-10-16取景连续性第三轮94a6d87：CameraPreviewOutput直接Camera2输出、显示lease/可见性/TextureView方向，手机按钮与滑动已获用户确认正常；第一阶段#418通过、真实连续性待RD-051。维护与准确证据仍集中references/phone-peripherals.md及Camera_Preview_Performance_2026-10-16，不能把native模拟器出帧当实体30fps通过。

@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 直接取景候选运行入口（2026-10-16）
+
+94a6d87第一阶段#418通过，下一真机版本用`.builds/camera-preview-performance-20261016/phone-package-417`及`delivery-417`（正式custom-protocol），10项摘要artifacts-418.json。CameraPreviewOutput负责原生输出与consumer lease，LocalCameraPreview处理平台方向和可见性；CaptureService保持原确认/照片/网络流。RD-051仍待用户确认实体取景连续性/实际快门，详见相机记录开头；没有合入/部署回执前不把候选写作当前日常版本。
+
 ## 当前有效日常组合（2026-10-16）
 
 main74403de，相机实现c3317d5；手机phone-package-407，电脑必须使用delivery-411（稳定根`.builds/camera-preview-performance-20261016`），**禁止部署delivery-407电脑包**。直接Cargo需`--features tauri/custom-protocol`，`--release`本身不保证正式页面；详情[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)。#412普通PID29104窗口/原绑定Wi-Fi与身份配置已核对，手机无采集；第二轮相机CPU与体感/快门仍待新真机票，电脑API启动不代替页面验收。

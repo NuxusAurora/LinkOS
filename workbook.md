@@ -124,3 +124,4 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 解耦约定：纯YUV平面复制不依赖Activity/网络/控制器；CaptureService拥有预览位图/线程/流和失败清理，photo-only不编码网络预览，camera沿用原预算与序号；不可回收仍被UI使用的位图；保持原代际取消和timeout。
 - 缓存：D:/tool/LinkOS/.builds/camera-preview-performance-20261016；复用本任务main-dual构建target与工具，输出独立delivery；测试前冻结取号。
 - 第二轮解耦约定：服务继续拥有Camera2、位图与网络帧；快照增加本地显示方向，UI仅按只读快照绘制，位图变化只使预览重绘，不驱动整页状态。原camera网络方向与预算由服务维持，photo原JPEG不变；UI不会回收共享位图。对四个方向的适配/实际TLS拍照和camera流及旋转/停止复验。
+- 第三轮：#414 CPU18–21%、gfx77/2超时，用户明确按钮/滑动正常，剩余仅取景不连贯。基线mainf9b744a；新增CameraPreviewOutput系统适配器，服务拥有SurfaceTexture/Surface、UI只持显示lease，原bitmap回退保留，计划见docs/plans/Camera_Native_Preview.md。保持同一任务缓存，不占测试票开发，不推送。

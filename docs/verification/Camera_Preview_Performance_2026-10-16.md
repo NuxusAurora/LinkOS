@@ -1,5 +1,19 @@
 # 拍照预览整机卡顿优化（2026-10-16）
 
+## 直接取景候选94a6d87（第一阶段#418通过，实体待复测）
+
+#414第二轮实体PID13611，camera单核20.6/18.5/19/17.5/21%，独立gfx77帧2超时、无慢位图上传，精确停止后无CaptureService。用户先说“改善明显，但仍有卡顿”，随后明确“取景画面不连贯，按钮和滑动正常”。因此整机交互已改善，剩余失败是取景连续性；不能继续把它描述为按钮/整机阻塞，亦不能用低CPU关闭此项。
+
+第三轮实现94a6d87，基线mainf9b744a，计划[直接取景](../plans/Camera_Native_Preview.md)。Camera2直接输出服务所有的SurfaceTexture，TextureView只借用显示lease，设备支持时请求30fps；photo-only repeating不加YUV target，故不再逐帧JPEG往返/Bitmap发布。网络camera仍用原15fps节流/LPAV/JPEG方向与预算；原照片JPEG分辨率/质量/手机快门/图库策略不变。没有可见取景consumer时从repeating移除本地target，photo-only暂停重复帧但保留确认的会话，camera网络仍可请求YUV。显示lease与服务owner均释放后才释放texture；TextureView不释放服务的consumer。直接三输出不支持时回退原bitmap路径，不声称该设备直接路径成功。
+
+第一阶段历史：#415编译通过，复查发现隐藏本地consumer可能阻塞网络，主动中断补可见性；#416输出lease/方向/YUV7、扩展实际Camera2/TLS通过，截图发现重复sensor rotation失败；按TextureView已处理sensor方向修正，仅补设备旋转与Fit，并监听180度Display变化。#417方向截图已正常、照片宿主通过，后续仪器目录导航performAction false导致设备整轮失败。#418只改仪器helper清缓存/有界重新观察，不改手机业务APK，目录导航及完整设备测试通过；该失败属于仪器观察/点击问题，平台内部具体原因未进一步证明，不泛称业务bug。
+
+#418最终source-418.json共328输入稳定；核心98同源#415、两APK/lint同源#417，设备输出lease可见性/四方向/YUV7通过。官方API36 B emulator-5582 headless/read-only实际Camera2/TLS设备1/宿主1通过：photo-only无CPU bitmap且实际TextureView更新至少3帧，采集中旋转90/0后仍更新、HOME移除本地target且保留texture、返回前台继续更新、真实快门/JPEG送达/图库无新增/临时清理和原目录/生命周期回归。camera-preview-418.png已查看：方向、Fit和原首屏快门布局正常；非实体30fps证据，不包含真实camera网络流/麦克风并用/OEM矩阵。
+
+当前候选完整产物是phone-package-417与delivery-417（此次已明确tauri/custom-protocol），仪器APK另存instrumentation-418.apk；artifacts-418.json记录10项文件大小与SHA。Windows业务/前端未改，复用已核实同源dist，仅重新嵌入新APK；实际独立camera-ui-418窗口已查看聊天页正常，API通过。自有PID33956/宿主/AVD/reverse均清理后释放#418，再提交实现。保留旧版产物证据，不能根据目录数字误认为这次417仍是此前错误407包。
+
+主代理限定复查/解耦通过：CameraPreviewOutput只依赖Android图形/Surface、无Compose/Activity/协议控制器；服务拥有采集资源、代际和失败，UI仅借consumer并报告可见性/显示失败；View事件仅投递到原相机handler，不承接业务权限；owner与lease幂等释放、有界失败回退，已确认拍照不因重配重复提交。UI继续采用已读HIG的Fit/安全边距/原主操作与avoid-ai-design inside-design-system最小修改。设备帧更新/几何/资源测试不代替实体连续性与全字号/读屏评分。
+
 ## 当前状态与桌面打包纠正
 
 当前main74403de（实现c3317d5）；#409合入后实际main326输入与#407一致。#410手机同签覆盖成功，原安装时间/inode、停止状态DB/WAL/SHM与shared_prefs保持，新APK SHA256 `2d830532cc13141601ad9ad7dd3b3de156a761e11f9d8b9cc3f81e87676b2bd9`。但用户截图发现电脑窗口ERR_CONNECTION_REFUSED：直接Cargo release未启用`tauri/custom-protocol`，Tauri仍加载开发地址127.0.0.1:1420。此前#401/#407桌面仅API冒烟，不能证明窗口可用，相关“完整组合可用”推断作废；#410失败，相机第二轮实体复验未执行。不是手机Wi-Fi或绑定丢失，未改防火墙/代理。
