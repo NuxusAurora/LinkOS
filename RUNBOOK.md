@@ -68,7 +68,7 @@ screen-background-fix已由所属聊天#369管理归档，保全产物/报告及
 
 Windows入口`windows/native-camera/shared_audio.h`：48k立体声PCM16短分片在采集适配层组为7680字节/40ms，四包确认窗口与协议不变。明确虚拟render端并取得FIFO后，原生构建使用`scripts/build-media-bridge.ps1 -OutputDirectory <独立输出>`；将同源helper放在Cargo测试EXE旁，设置`LINKOS_AUDIO_ENDPOINT`，执行`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml --bin linkos native_sender_continuity_with_delayed_ack -- --ignored --nocapture`，同时执行既有静音与原生Stream故障回归。比较连续音频时长，不能仅看峰值。准确命令/版本、#308结果与组合发行包在[连续音乐证据](docs/verification/Shared_Audio_Continuity_2026-10-13.md)，真实音乐听感只维护RD-047。EXE和手机输入未变时可保留已验EXE/APK，配套新helper后须做实际组合冒烟；本轮delivery目录为该记录的resume-01a137cb/delivery。
 
-当前普通电脑运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`（EXE e83d9ab7、helper6bb5c493），原绑定与连接偏好保持；Huawei APK仍同签名c2417111。电脑capture已通过API配置Realtek；手机“共享耳机→手机→开始共享”由用户发起，结束可用API按当前id停止。本轮#310旋律听感与停止子范围通过，分享现已停止；其他媒体/方向/后台矩阵见RD-047。构建target已清理，复验需重新构建并取号；稳定发行组合和原始证据保留上述delivery目录。原worktree归属旧聊天，管理归档拒绝转接，清理恢复条件见专项证据。
+当前普通电脑运行固定`.builds/phone-peripherals/cargo-target/release/linkos.exe`（EXE e83d9ab7、helper6bb5c493），原绑定与连接偏好保持；Huawei APK仍同签名c2417111。电脑capture已通过API配置Realtek；手机“共享耳机→手机→开始共享”由用户发起，结束可用API按当前id停止。本轮#310旋律听感与停止子范围通过，分享现已停止；其他媒体/方向/后台矩阵见RD-047。构建target已清理，复验需重新构建并取号；稳定发行组合和原始证据保留上述delivery目录。原desktop-audio-api worktree已于2026-10-16由所属聊天管理归档；旧windows/dist及src-tauri/gen文件现位于`D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/archived-worktree-files-20261016/`，保持原相对路径。既有发行组合/日志/私有备份未搬动；复跑需从当前main隔离工作区或恢复管理快照后按当前规则取号，不能直接沿用已删除的旧cwd。回执及恢复边界见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#desktop-audio-api-所属聊天归档完成2026-10-16)。
 
 ## 电脑 API 旧工作区归档及历史文件删除（2026-10-13）
 

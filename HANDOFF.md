@@ -1,5 +1,9 @@
 # Handoff
 
+## 电脑音频API旧工作区已归档（2026-10-16）
+
+所属聊天#376已管理归档desktop-audio-api，附件已转为archived_worktree，磁盘目录和Git登记均已移除；干净旧HEAD4940497已在main，原分支/提交与可恢复快照保留。19份ignored文件补存、268份既有稳定文件SHA复核一致，共享工具保持。保存路径及回执集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#desktop-audio-api-所属聊天归档完成2026-10-16)；#384仅文档收尾，没有新增功能验收、设备操作、部署或推送。
+
 ## 共享耳机旧工作区已归档（2026-10-16）
 
 所属聊天#375管理归档shared-headphones，附件已归档，旧磁盘目录/Git登记移除，干净808c40a在main、分支/提交保持。89份APK/报告/前端/截图/日志/摘要迁移后及归档后SHA一致；原D盘5项产物/回执保持，共享junction只解除自身，净逻辑回收约83.81MiB。新位置与回执见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#shared-headphones-所属聊天归档完成2026-10-16)，历史共享耳机证据已更新引用。#383仅文档收尾，不续跑历史开发/测试/部署/关机待办，不新增功能验收或推送。

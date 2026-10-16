@@ -125,3 +125,15 @@ archive_worktree返回queued后，确认本聊天附件为archived_worktree（01
 archive_worktree返回queued后，已核对本聊天附件转为archived_worktree（`01a14470-2110-7ba3-a0b5-166d9f290868`），指定磁盘目录和Git worktree登记均移除，分支/提交保持；未使用普通Git remove、手删管理目录/元数据或修改app数据库。保存根同级`shared-headphones-manifest.json`与`shared-headphones-receipt.json`为逐项摘要/回执，`shared-headphones-archive.py`保留实际命令。源码从本聊天归档附件恢复，ignored产物从保存根按原相对路径恢复；共享链接映射在回执中。
 
 #363只登记，#383只补写本任务事实/引用、清理自身workbook条目及静态核对后本地提交，文档开始main为`929c4476284f398691b7fcf6c636763c261a6946`。未修改业务/协议/权限或功能验收状态，没有构建、功能/真机测试、日常两端替换、设备操作、关机、重启或推送；无临时缓存，其他任务记录保持。
+
+## desktop-audio-api 所属聊天归档完成（2026-10-16）
+
+#362仅登记，#376取得active/ready及退出码0后执行本工作区收尾。归档前`C:/Users/jacky/.codex/worktrees/desktop-audio-api/LinkOS`干净，旧HEAD `49404971f1245e294c08e97d4eeba4d9780be05f`已为当时最新main `798528134eb340d05b57fdd5f7cbe9a19da76094`祖先，没有相关运行进程或其他测试票依赖。历史音频实现/验收已由main保存；本次授权替代本聊天历史开发、构建、部署、真机测试及关机待办，不继续执行它们。
+
+19份ignored Windows dist/gen文件共404,946字节，按原相对路径补存至`D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565/archived-worktree-files-20261016/`；迁移前后与归档后逐文件SHA256一致。该稳定根既有268份发行组合、APK、命令、日志、截图及私有恢复备份的SHA归档前后也全部一致；原`delivery`、`resume-01a137cb/delivery`等路径未搬动。旧生成文件和历史APK/EXE不作为最新main发行包。#376结束备注将既有文件数误写343，以本回执的268项清单及实际逐项核验为准，另有19份新迁移文件。
+
+先核实并只解除本工作区`.tools`与`windows/node_modules`两个符号链接自身，D盘main共享目标目录保持同一身份且仍存在。Codex `archive_worktree`返回queued后，`list_artifacts`确认本聊天附件变为`archived_worktree`（ID `01a14471-2487-7060-b40b-1b48916b9f61`）；磁盘旧目录及Git worktree登记均已移除，`codex/desktop-audio-api`仍指向原HEAD，可恢复快照保留。没有普通Git remove、手删管理元数据或app数据库操作。
+
+原目录不跟随链接计421文件/3,457,342字节；扣除迁移副本的逻辑差额为3,052,396字节（约2.91MiB），不是磁盘可用空间差测量，未计管理快照和新回执开销。原根与resume子目录的Cargo target/task-cache在本轮前已不存在，本轮没有再次将历史约4.77GiB回收量计作新增释放。完整文件SHA/路径、链接、占用核对及归档后回执为同稳定根`worktree-archive-20261016.json`，实际命令为`commands/archive-worktree-20261016.py`。
+
+#384只在main维护本节、HANDOFF/RUNBOOK引用及本任务workbook收尾，开始main为`db0e93616fccf2c3a851d7a68e66a6745875dd1b`，静态核对后本地提交；没有业务源码/协议/权限变更、构建、功能验收、设备操作、日常两端替换、关机、重启或推送。唯一真机清单未改，无临时缓存，其他聊天事实及登记保持。前文14项是#359时的历史盘点，本节仅更新desktop-audio-api一个工作区。
