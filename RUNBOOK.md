@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 功能隔离整合复跑（2026-10-16）
+
+当前目录信封4096字节/next分页；Android保持main500ms实例owner及采集所有权，Windows reader/writer与blocking worker分别拥有资源。历史65536/60000大页及250ms app策略已替换。详见[整合记录](docs/verification/Feature_Isolation_Integration_2026-10-16.md)。
+
 ## 通知同步与操作（2026-10-15）
 
 手机主页面「通知同步」开启总开关、手动授予系统通知访问并选择应用；Windows「通知」选择可信手机并开启。回复、原通知按钮与关闭只在通知仍有效且手机解锁时提交。设置默认关闭；操作未确认不自动重试。实现入口、契约、系统适配与测试见[通知维护指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)，设计见[Notifications](docs/plans/Notifications.md)。第一阶段已通过，准确票号/命令/产物/失败和视觉边界集中[通知证据](docs/verification/Notifications_2026-10-15.md)，真实应用/OEM/锁屏/系统横幅按RD-048待用户集中真机测试；未部署日常两端。 #325已合入main，原设计worktree已管理归档；复跑从当前main新建隔离工作区或恢复归档，并调整历史命令路径。保留产物/日志在 `D:/tool/LinkOS/.builds/notification-sync-20261015`，自己的Cargo目标及测试profile已删除；验收debug EXE需要当前工作区Vite1420，不替代完整发行组合。

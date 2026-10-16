@@ -1,5 +1,7 @@
 # 会话所有权与功能故障隔离
 
+2026-10-16整合基线main5cbe14a，实现0026831；当前运行时、分页、主线组合及#328/#330证据见 docs/verification/Feature_Isolation_Integration_2026-10-16.md。以下250ms SessionOwners和65536/60000单包描述仅为历史；当前app沿用main500ms owner集合并增加captureOwners，目录统一4096字节完整信封+next分页，禁止恢复大包例外。
+
 2026-10-07 用户授权修复审查发现的五类耦合。计划 `docs/plans/Feature_Isolation.md`；验收以 `docs/verification/Feature_Isolation_2026-10-07.md` 为准，源码存在不表示已通过。
 
 ## 入口和职责
