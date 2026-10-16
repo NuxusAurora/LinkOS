@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 相机第二轮复测入口（2026-10-16）
+
+最新候选c3317d5，LocalCameraPreview绘制阶段方向变换，PeripheralActivity去重元数据，CaptureService保持照片/网络方向和位图归属。第一阶段#407及实体#404失败/#405诊断见[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)；稳定产物`.builds/camera-preview-performance-20261016/{delivery-407,phone-package-407}`，不要混用原delivery/phone-package。RD-051失败待复测，实际部署/采样先取新真机票，手机每次确认由用户完成。
+
 ## 当前真机版本与相机性能待查（2026-10-16）
 
 普通电脑已更新为API实现baca94a/main631e822的完整组合，PID21816；手机保留本轮main-dual构建APK，摘要见其artifacts.json。#398已确认绑定配置及实际消息/文件/照片/目录子范围，拍照整机卡顿失败待诊断；原目录共享已恢复关闭、无活动采集。精确回执及恢复入口见[本轮补充](docs/verification/Main_Dual_Deploy_2026-10-16.md#398-后续真机与拍照卡顿反馈)，后续测试另取号，不复用已failed的#398资格。

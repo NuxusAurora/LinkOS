@@ -78,3 +78,5 @@
 ## 拍照预览CPU优化（2026-10-16，第一阶段#401通过）
 
 #400原Huawei APK photo-only预览的LinkOS-camera线程持续约99-103%单核，主线程约4-10%；用户确认整机界面卡。CaptureService将YUV逐像素DirectByteBuffer访问替换为YuvPlanes适配器按行bulk get，保留row/pixel stride与buffer position/limit，NV21次序V/U不变；photo-only跳过无需发送的第二次JPEG编码，camera仍保留原payload预算和序号。旋转后只回收不再使用的中间decoded，仍被UI使用的位图不回收；代际失效时不发布新位图/网络帧。JPEG照片尺寸/质量/原始bytes、权限/请求确认/15秒超时和目录协议保持。第一阶段需YuvPlanesDeviceTest直接/只读/padded/interleaved/truncated向量、Camera2实际照片/原camera链路及core/lint；真机在相同photo-only条件重新采样并由用户确认整机流畅。基线证据位于main-dual-deploy-20261016/camera-threads-400等，不以累计gfxinfo或模拟器性能代替实体结论。
+
+第二轮维护：#404实体CPU降至20–31%单核但用户仍卡，RD-051未通过；#405方法采样显示旋转/JPEG编码解码占相机线程约75%。LocalCameraPreview.kt仅消费原bitmap与rotation，方向变换放Canvas draw阶段；PeripheralActivity元数据map剔除bitmap/rotation并distinctUntilChanged，像素只触发预览draw。保持原Image intrinsic物理像素高度、360dp上限和Fit方向比例，避免快门被挤出首屏。CaptureService仅在实际camera流存在时生成原朝向网络JPEG，网络专用rotated在编码后回收，已发布decoded不得回收。验证PreviewDimensionsDeviceTest四方向/边界、YUV、真实Camera2/TLS照片及旋转停止和截图对照；实体CPU/界面帧和用户体验另验，不能以架构/采样代替修复通过。
