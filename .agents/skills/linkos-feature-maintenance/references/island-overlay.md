@@ -1,5 +1,7 @@
 # Android 四边灵动岛维护
 
+2026-10-16同步main b3c2770后的实现b211801与#336证据见 docs/verification/Island_Slim_Integration_2026-10-16.md。24dp可见面与44dp触区分离、同一Drawable动画/状态归属保持；AVD四边及字号/交互已复验，真实IME/OEM与状态组合仍待RD-046。
+
 ## 应用内蓝圈（2026-09-28）
 
 应用内入口 `MainActivity.kt` 在TransferState idle时显示 `ui/TransferComponents.kt::ConnectionIsland`，其他状态保留TransferIsland详情；点击连接胶囊进入连接页。两者经 `ui/IslandSurface.kt` 共用 `chat/ConnectionIslandDrawable.kt` 的蓝色拖尾和成功闭合淡出。Activity仅组合只读快照；无传输等待/连接中/成功分别映射IDLE/CONNECTING/CONNECTED，活跃传输映射CONNECTING，完成映射CONNECTED，其余终态传null清除边线。业务状态机/权限/信任不随呈现改变。

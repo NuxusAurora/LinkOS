@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 胶囊扁平化当前复跑入口（2026-10-16）
+
+当前绘制为24dp左右可见面/44dp触区，保留字体缩放、边线Drawable和原几何。复跑需先取号、隔离两APK并给专用AVD授悬浮测试权限；几何/边线14项及实际四边/草稿步骤与产物见[整合记录](docs/verification/Island_Slim_Integration_2026-10-16.md)。非焦点悬浮窗用dumpsys Window Frames定位，不把uiautomator未列出当作未显示。
+
 ## 功能隔离整合复跑（2026-10-16）
 
 当前目录信封4096字节/next分页；Android保持main500ms实例owner及采集所有权，Windows reader/writer与blocking worker分别拥有资源。历史65536/60000大页及250ms app策略已替换。详见[整合记录](docs/verification/Feature_Isolation_Integration_2026-10-16.md)。
