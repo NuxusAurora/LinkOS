@@ -7,8 +7,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.semantics.contentDescription
@@ -24,6 +28,9 @@ import kotlin.math.roundToInt
 /** No bitmap ownership here: the immutable snapshot is read only in the draw phase. */
 @Composable
 internal fun LocalCameraPreview() {
+    val outputs=remember {CaptureService.preview.map {it.output}.distinctUntilChanged()}
+    val output by outputs.collectAsStateWithLifecycle(null)
+    output?.let {DirectCameraPreview(it);return}
     val frames=CaptureService.preview.collectAsStateWithLifecycle()
     val dimensions=remember {CaptureService.preview.map {
         it.bitmap?.let {bitmap->PreviewDimensions(bitmap.width,bitmap.height,it.rotation)}
@@ -46,6 +53,49 @@ internal fun LocalCameraPreview() {
             }
         }
     }
+}
+
+@Composable
+private fun DirectCameraPreview(output:CameraPreviewOutput) {
+    val configuration=LocalConfiguration.current
+    val display=LocalView.current.display
+    val rotation=remember(output,configuration){output.rotation((display?.rotation?:0)*90)}
+    val shape=PreviewDimensions(output.width,output.height,rotation)
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val intrinsicHeight=with(LocalDensity.current){shape.displayHeight.toDp()}
+        val height=minOf(maxWidth/shape.aspectRatio,intrinsicHeight,360.dp)
+        key(output) {
+            AndroidView(factory={context->ViewfinderView(context,output,rotation)},modifier=Modifier.fillMaxWidth().height(height).semantics {contentDescription="实时摄像头预览"},onReset=null,onRelease={it.release()},update={it.refreshRotation()})
+        }
+    }
+}
+
+private class ViewfinderView(context:android.content.Context,private val output:CameraPreviewOutput,rotation:Int):android.view.TextureView(context),android.view.TextureView.SurfaceTextureListener {
+    private var lease:CameraPreviewOutput.ViewLease?=null
+    private var rotationDegrees=rotation
+    private val displays=context.getSystemService(android.hardware.display.DisplayManager::class.java)
+    private val displayListener=object:android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(id:Int){}
+        override fun onDisplayRemoved(id:Int){}
+        override fun onDisplayChanged(id:Int){if(display?.displayId==id)refreshRotation()}
+    }
+    init {
+        surfaceTextureListener=this
+        isOpaque=false
+        attachOutput()
+        addOnLayoutChangeListener {_,_,_,_,_,_,_,_,_->refreshRotation()}
+    }
+    private fun transformPreview(){if(width>0 && height>0)setTransform(output.transform(width,height,rotationDegrees))}
+    fun refreshRotation(){rotationDegrees=output.rotation((display?.rotation?:0)*90);transformPreview()}
+    private fun attachOutput(){runCatching {if(lease==null)lease=output.borrow();if(surfaceTexture!==output.texture)setSurfaceTexture(output.texture);lease?.visible(isAttachedToWindow && windowVisibility==VISIBLE)}.onFailure {output.displayFailed()}}
+    fun release(){lease?.close();lease=null}
+    override fun onAttachedToWindow(){super.onAttachedToWindow();displays.registerDisplayListener(displayListener,null);lease?.visible(windowVisibility==VISIBLE);refreshRotation()}
+    override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);lease?.visible(isAttachedToWindow && visibility==VISIBLE)}
+    override fun onDetachedFromWindow(){displays.unregisterDisplayListener(displayListener);lease?.visible(false);super.onDetachedFromWindow()}
+    override fun onSurfaceTextureAvailable(texture:android.graphics.SurfaceTexture,width:Int,height:Int){attachOutput();transformPreview()}
+    override fun onSurfaceTextureSizeChanged(texture:android.graphics.SurfaceTexture,width:Int,height:Int){transformPreview()}
+    override fun onSurfaceTextureDestroyed(texture:android.graphics.SurfaceTexture):Boolean {release();return false}
+    override fun onSurfaceTextureUpdated(texture:android.graphics.SurfaceTexture){output.presented()}
 }
 
 internal data class PreviewDimensions(val width:Int,val height:Int,val rotation:Int) {

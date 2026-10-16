@@ -54,21 +54,32 @@ class PeripheralBridgeDeviceTest {
             fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList()else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
             fun click(label:String){
                 val deadline=System.currentTimeMillis()+15000
-                do {ui.waitForIdle(100,1000);var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;check(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK));return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
-                error("Missing action: $label")
+                do {ui.waitForIdle(100,1000);if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache();var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;if(n!!.isEnabled && n.performAction(AccessibilityNodeInfo.ACTION_CLICK))return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
+                error("Unavailable action: $label; visible="+tree(ui.rootInActiveWindow).mapNotNull {it.text?.toString()}.take(30))
             }
             click("打开拍照界面")
             delay(1000)
             assertFalse("Internal screen must work with background capsule disabled",runtime.background.value)
             assertEquals("Main -> peripheral must retain the authenticated session",target.serverId,runtime.controller.state.value.connectedId)
-            withTimeout(20000){CaptureService.preview.first {it.camera && it.bitmap!=null}}
+            withTimeout(20000){CaptureService.preview.first {it.camera && it.output!=null}}
+            val output=CaptureService.preview.value.output!!
+            suspend fun moreFrames(after:Long) {withTimeout(15000){while(output.presentedFrames<after+3)delay(50)}}
+            moreFrames(0)
+            assertNull("Photo-only direct preview must not encode/decode CPU bitmaps",CaptureService.preview.value.bitmap)
+            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
+            ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
+            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
+            ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
             assertTrue(runtime.peripherals.active(request.id))
             ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             delay(700)
+            withTimeout(10000){while(output.hasView())delay(50)}
+            assertFalse("Service must retain the preview consumer across HOME",output.texture.isReleased)
             assertEquals("Confirmed capture must own its session independently",target.serverId,runtime.controller.state.value.connectedId)
             assertFalse(runtime.background.value)
             context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             ui.waitForIdle(500,3000);Thread.sleep(500)
+            moreFrames(output.presentedFrames)
             ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-emulator.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
             click("拍照并发送电脑")
             withTimeout(30000){runtime.files.state.first {it.direction=="send" && it.phase=="completed"}}
