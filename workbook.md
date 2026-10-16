@@ -8,7 +8,11 @@
 
 2026-10-13 shared-audio-matrix-20261013-01a138d4测试收尾：#312两方向各受控15分钟及手机耳机完整锁屏补测，电脑到手机耳机子范围通过，手机到电脑耳机三个场景间断待定位复测，整票failed已清理释放。没有业务源码/安装/产物变更，原绑定/配置保持；两次精确停止、手机音频服务/音频子进程回收、独占task-cache路径已不存在，普通23584留用，无本轮worktree。原始命令/反馈/元数据保留D:/tool/LinkOS/.builds/shared-audio-matrix-20261013-01a138d4；结果与后续范围见docs/verification/Shared_Audio_Matrix_2026-10-13.md及唯一RD-047。#313仅文档静态核对、本地提交；本任务活动登记结束，其他记录保持，不推送。
 
-## 已结束待管理归档：desktop-audio-api-20261013-01a13565
+## task: desktop-audio-api-archive-20261016-01a13565
+
+2026-10-16所属原聊天依用户授权仅执行旧工作区归档，替代本聊天历史开发/测试/部署待办。#362纯文档票登记，main已包含旧HEAD4940497及全部业务提交，旧工作区干净；下一票只核对进程/测试依赖、保存19份ignored文件约405KB及SHA，解除两处指向main共享工具的符号链接自身，再调用archive_worktree并核对附件/目录/Git登记。D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565原发行组合/日志/私有备份保留；独立记录沿用该目录，不新建临时缓存。不操作日常两端、不构建测试、不推送；结束后更新释放记录并关闭本登记，其他任务保持。
+
+### 既有收尾记录
 
 2026-10-13由聊天01a137cb恢复旧中断任务：#307确认原聊天中断且无相关进程后释放；92e3fbb连续音频修复、#308第一阶段及限定解耦通过，#309候选bcdba53合入main且main实际原生连续性复验通过。#310已保留原绑定部署新helper，用户确认15秒旋律流畅且电脑无外放，准确停止/原静音与音量保持/手机服务及子进程清理通过。证据与剩余RD-047范围集中docs/verification/Shared_Audio_Continuity_2026-10-13.md。任务无活动测试、无待完成代码；普通23584在稳定日常路径留用。本任务约4.77GiB逻辑构建缓存及两处task-cache已核对删除，必要发行组合/原始日志/私有恢复备份保留D:/tool/LinkOS/.builds/desktop-audio-api-20261013-01a13565。当前C:/Users/jacky/.codex/worktrees/desktop-audio-api/LinkOS归属原聊天，attach_worktree返回“This worktree is owned by another task.”，未管理归档或手工删除；待原聊天管理归档或工具允许转接后清理。其他任务记录保持，不推送。
 
