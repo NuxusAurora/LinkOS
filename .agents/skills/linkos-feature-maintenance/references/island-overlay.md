@@ -56,3 +56,5 @@ IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化�
 旧长边调查：#8显式坐标修复；#9旧摄像头方案与并发Gradle缺类调查；#11/#12修复首帧前重复注册，#13/#14修复局部IME反馈，#15旧48×190dp版本真机最终回归。历史证据保留在Island_Long_Edge文档，不作为本版通过。
 
 实际适用widgetkit紧凑/展开分工及尺寸触区、activitykit单一状态与连续成功/结束/减少动画、ios-hig-design层级/字体缩放/44dp动作、avoid-ai-design既有纯黑白/蓝线的密度调整；Apple API不进入Android。多系统/机型视觉与后台只能据各自实际证据报告。
+
+2026-10-16整合胶囊剪贴板：保留setCompactBackground和44dp触区；onWindowFocus只报告事件，Service负责一次读取/1200ms超时/ACK反馈，IslandWindowManager只切换compactFocusable与ALT_FOCUSABLE_IM并在dispose移除回调。#351实际轻点/焦点释放/草稿/拖动关闭通过，单API36竖屏截图已看；四边/IME/OEM仍RD-046。见Legacy_Three_Integration_2026-10-16。

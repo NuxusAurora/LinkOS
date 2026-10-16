@@ -35,3 +35,5 @@
 - 实际应用 avoid-ai-design、ios-hig-design 与 transitions-dev 到现有设置层级/触控尺寸/可访问折叠和 reduced motion；activitykit 适用状态原则落实为只读轻量状态、不含验证码、10秒 ACK 过期提示、关闭/断连终态更新。保留 Compose/Tauri，不使用 Apple 原生 API。
 - 胶囊单击的第一阶段命令：headless B 已就绪并授权 overlay 后，`node scripts/clipboard-device-test.mjs --ticket N --owner OWNER --lane b --island true --exe <已核对Windows同源EXE> --python-libs <Pillow/zxing-cpp目录>`。测试APK的 ClipboardSourceActivity 是独立 UID，IslandClipboardScenario 在真实认证连接后检查后台拒读/单击原生同步/焦点释放/重复及草稿/拖动/关闭门控；截图在设备 external files 的 island-*.png，拉至 artifacts/island-clipboard。组件/仪器成功与真实 OEM/IME/触控分别记证据。
 - 分析最终 diff：core/协议不导入 app/UI；NativeClipboard 不依赖业务；UI不含正文状态；Pairing只通过可选 SessionExtension，保留聊天/文件注册顺序与鉴权。
+
+2026-10-16整合d539259保留main新导航：共享设置在设置→共享剪贴板，ChatScreen不恢复旧弹窗；ChatService单击经真实焦点回调调用captureFromFocusedWindow，窗口层仅管理短焦点，隐藏/销毁清理回调和Job。#351实际固定证书TLS/独立UID/原生双向/单击/草稿/拖动/关闭/SMS通过；OEM/锁屏/IME和真实蓝牙待RD-036/046。当前组合及复跑见docs/verification/Legacy_Three_Integration_2026-10-16.md。
