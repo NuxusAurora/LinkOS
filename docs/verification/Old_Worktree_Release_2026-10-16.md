@@ -92,3 +92,16 @@ archive_worktree返回queued后，list_artifacts确认archived_worktree，磁盘
 旧checkout不跟随链接计153,626,511字节，外部原目标7,643,423字节；扣除原文件保留副本，净逻辑回收约74,167,034字节（70.73MiB，未计新清单/回执元数据），不是实测磁盘空闲差。只解除.tools与windows/node_modules两个junction自身，未遍历或删除共享目标；共享D盘工具和依赖仍在。Android中间缓存随管理归档回收，无新的临时缓存。
 
 本项原始保全清单preserved-manifest.json、管理附件回执archive-ui.json、归档回执archive-receipt.json及commands位于上述稳定根。历史文档旧工作区路径仅代表当时运行上下文；读取保留产物按稳定根对应原相对路径，原始日志/回执内容未改。日常两端、其他任务、业务源码、协议和真机待测状态保持；本轮只做归档及文档静态核对，本地提交，不构建/测试/部署/关机/重启/推送。
+
+
+## island-slim所属聊天归档完成（#373，文档#381）
+
+本聊天已按本次释放指令终止历史待办并完成管理归档。旧HEAD `59ccd7748f58a2eac5f33ca86e85e71e87a5c18b`、分支 `codex/island-slim` 保留且已被最新main包含；#338的主线324份输入核对及#336复验见Sequential_Branch_Integration与Island_Slim_Integration记录，本轮不新增功能验收。迁移时main为 `798528134eb340d05b57fdd5f7cbe9a19da76094`，文档维护时重查为 `ed69bf717ff03ecbcf464702a1d7a9f5bae101ee`。
+
+旧目录初始干净，无相关运行进程、活动测试或其他实际运行依赖，未发现junction/符号链接。80个必要原文件共87,188,663字节（约83.15MiB）迁移至 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved`，保持原相对目录结构，包含旧artifacts APK/截图/日志/摘要及Android outputs/reports/core test-results；复制前后和归档后逐文件SHA256一致。历史APK不是最新main安装包；既有D盘 `.builds/integrate-island-slim-20261016` 证据保持。逐项清单及回执在 `.builds/old-worktree-release-20261016/island-slim-receipt.json`。
+
+archive_worktree返回queued后，确认本聊天附件为archived_worktree（01a1446c-3f88-7283-bfb4-01a768fc9de7）、原C盘目录不存在、Git worktree登记移除。原中间缓存随管理归档回收，无新临时缓存；未删除分支、提交或共享工具，没有使用普通Git remove或手删管理元数据。
+
+收尾异常如实保留：归档前移除本任务临时workbook登记时，LF标记匹配断言失败且未执行写入；后续归档仍被调用。因此不能声称归档前完全干净，可恢复快照中保留本轮临时登记，业务源码无未保存改动。主线本段及workbook结束记录为当前收尾事实，不延续快照内旧任务状态。前文14个工作区是#359时历史盘点，本段仅更新island-slim。
+
+#373已清理释放，#381只追加本项清理事实和产物引用并静态核对、本地提交；未构建、功能/真机测试、部署、替换日常两端、关机、重启或推送。

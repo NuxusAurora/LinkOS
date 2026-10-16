@@ -1087,3 +1087,8 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 ## peripheral-session-fixes历史证据位置（2026-10-16）
 
 旧checkout已由所属聊天管理归档；原artifacts/peripheral-session-fixes/及Android报告/outputs、Windows dist/gen保持相对路径迁移至D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved。外部Rust探针保留在同根external-cargo-target，原独占target已移除；复跑须使用当前main及实际工作区，不依赖已归档checkout。102文件逐项SHA及附件/磁盘/Git核对见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#peripheral-session-fixes所属聊天归档完成379)，日常产物与RD状态未改。
+
+
+## island-slim历史证据与归档位置（2026-10-16）
+
+旧island-slim工作区已管理归档。旧APK/截图/日志/Android报告可从 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved` 按原相对路径读取，例如 `artifacts/island-slim-20261007/LinkOS.apk`；这是历史产物，SHA保持。当前集成验证产物继续使用 `.builds/integrate-island-slim-20261016`。80文件清单、管理归档/磁盘/Git核对及临时登记异常集中在 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md) 与同父目录 `island-slim-receipt.json`；本轮无功能或真机验收变化。

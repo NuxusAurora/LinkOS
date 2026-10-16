@@ -720,3 +720,8 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 ## peripheral-session-fixes旧工作区已归档（2026-10-16）
 
 所属聊天已按本次用户释放授权完成#379管理归档，附件archived_worktree、旧目录及Git登记移除均核对；09a1357及原分支保留。102项原产物/证据87,102,900字节SHA全部一致，保存于D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved（旧相对路径保持，外部探针在external-cargo-target）。两共享junction仅解除自身，独占原目标及中间缓存已回收。准确清单/回执、逻辑空间口径及历史路径映射集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#peripheral-session-fixes所属聊天归档完成379)。仅归档与文档核对，没有继续旧待办、操作日常两端或新增功能验收，不推送。
+
+
+## island-slim旧工作区归档收尾（2026-10-16）
+
+所属聊天已在FIFO #373管理归档island-slim，附件archived_worktree、原目录/Git登记移除，59ccd774分支/提交保留且已在main。80份历史原文件/87,188,663字节迁移并在归档前后SHA一致，稳定根为 `.builds/old-worktree-release-20261016/island-slim-preserved`；逐项回执、临时workbook登记匹配失败后保留在快照的异常，统一见 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)。#381仅文档静态核对和本地提交；RD-046与已有功能验收保持，无新构建/设备/部署/推送。

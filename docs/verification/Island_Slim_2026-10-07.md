@@ -32,3 +32,10 @@ ChatService仅改背景装配入口。静态解耦复查通过：View只依赖An
 第二阶段唯一条目为 [RD-046](Real_Device_Pending.md)，待用户集中真机测试。编号已核对所有现有worktree，保留其RD-041–045。
 
 main在交付前仍为基线且干净，但普通电脑客户端PID9276从main下固定输出运行。按项目占用规则保留独立分支/工作区，未申请合入票、未更新main或推送。关闭占用后核对最新main；若变化则在设计分支同步并复验，符合条件后另领main合入票快进固定候选。
+
+
+## 2026-10-16归档后的历史产物位置
+
+原 `C:/Users/jacky/.codex/worktrees/island-slim/LinkOS` 已由本聊天在FIFO #373管理归档，磁盘与Git登记移除，分支/提交保留。历史产物按原相对路径保全在 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved`；例如旧安装包现为 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved/artifacts/island-slim-20261007/LinkOS.apk`，SHA256保持上文值，Android outputs/reports与core test-results也按原路径保留。新集成版与#336/#338证据仍在 `.builds/integrate-island-slim-20261016`，未作为本轮部署。
+
+80份保留原文件的SHA清单、归档后三项核对及临时登记未移除的异常集中见 [所属聊天归档补充](Old_Worktree_Release_2026-10-16.md) 和 `.builds/old-worktree-release-20261016/island-slim-receipt.json`。旧命令中的worktree路径只代表历史运行上下文；本轮不改变RD-046验收状态。

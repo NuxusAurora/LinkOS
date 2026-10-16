@@ -123,3 +123,6 @@
 2026-10-16 phone-screen-archive-20261016结束：FIFO #371已SHA保留66文件/40,724,319字节，管理归档phone-screen-mirroring；附件archived_worktree、磁盘/Git登记移除，分支/提交及共享工具保持。回收约70.8MB独占构建缓存，历史产物/回执稳定根见docs/verification/Old_Worktree_Release_2026-10-16.md补充节；无临时缓存/自有进程，不继续历史开发/测试/部署、不推送/关机。活动登记结束。
 
 2026-10-16 usb-update-api31所属旧工作区释放完成：#365登记6f52e35，#377管理归档后附件/磁盘/Git登记核对通过，干净旧HEAD2a9b0be已在main，分支/提交保持。20项ignored文件迁移至.builds/old-worktree-release-20261016/usb-update-api31/preserved并逐项SHA一致，原D盘两个证据根97文件摘要保持；共享junction只解除自身，无临时缓存。详见docs/verification/Old_Worktree_Release_2026-10-16.md的所属补充。仅本地清理文档提交，无业务/构建/测试/部署/关机/推送；本任务活动登记移除，其他任务条目保持。
+
+
+2026-10-16 archive-island-slim-20261016结束：#373已管理归档本聊天island-slim，附件/磁盘/Git登记核对通过；80原文件/87,188,663字节SHA一致保全至.builds/old-worktree-release-20261016/island-slim-preserved，分支59ccd774保留且main包含。临时登记移除断言失败而留入可恢复快照的异常已记录，主线本条为结束事实。#381仅文档静态核对/本地提交，无临时缓存、新业务/构建/功能或真机测试/部署/关机/推送；其他任务记录保持。清单及回执见docs/verification/Old_Worktree_Release_2026-10-16.md所属补充。
