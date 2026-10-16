@@ -7,6 +7,18 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CameraPreviewOutputDeviceTest {
+    @Test fun fullscreenCropCoversPortraitAndLandscapeWithoutChangingPhotoSource() {
+        val output=CameraPreviewOutput(640,480,90,false)
+        try {
+            for(rotation in listOf(0,90,180,270))for((w,h) in listOf(300 to 650,650 to 300)) {
+                val bounds=android.graphics.RectF(0f,0f,w.toFloat(),h.toFloat())
+                output.transform(w,h,rotation,fill=true).mapRect(bounds)
+                assertTrue(bounds.left<=.001f && bounds.top<=.001f)
+                assertTrue(bounds.right>=w-.001f && bounds.bottom>=h-.001f)
+            }
+            assertEquals(640,output.width);assertEquals(480,output.height)
+        }finally {output.close()}
+    }
     @Test fun producerAndViewLeasesReleaseOnlyTheirOwnResources() {
         val output=CameraPreviewOutput(640,480,90,false)
         assertFalse(output.hasView())

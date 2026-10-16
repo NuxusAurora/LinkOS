@@ -38,11 +38,12 @@ class CameraPreviewOutput internal constructor(val width:Int,val height:Int,priv
     internal fun rotation(displayRotation:Int)=(sensorRotation+(if(front)displayRotation else -displayRotation)+360)%360
 
     /** TextureView already applies sensor rotation, then stretches. Apply only device rotation + Fit. */
-    internal fun transform(viewWidth:Int,viewHeight:Int,rotation:Int):Matrix {
+    internal fun transform(viewWidth:Int,viewHeight:Int,rotation:Int,fill:Boolean=false):Matrix {
         require(viewWidth>0 && viewHeight>0)
         val geometry=PreviewDimensions(width,height,rotation)
         val natural=PreviewDimensions(width,height,sensorRotation)
-        val scale=minOf(viewWidth.toFloat()/geometry.displayWidth,viewHeight.toFloat()/geometry.displayHeight)
+        val xScale=viewWidth.toFloat()/geometry.displayWidth;val yScale=viewHeight.toFloat()/geometry.displayHeight
+        val scale=if(fill)maxOf(xScale,yScale)else minOf(xScale,yScale)
         val stretch=Matrix().apply {setRectToRect(RectF(0f,0f,natural.displayWidth.toFloat(),natural.displayHeight.toFloat()),RectF(0f,0f,viewWidth.toFloat(),viewHeight.toFloat()),Matrix.ScaleToFit.FILL)}
         val inverse=Matrix();check(stretch.invert(inverse))
         val fit=Matrix().apply {setTranslate(-natural.displayWidth/2f,-natural.displayHeight/2f);postRotate((rotation-sensorRotation).toFloat());postScale(scale,scale);postTranslate(viewWidth/2f,viewHeight/2f)}

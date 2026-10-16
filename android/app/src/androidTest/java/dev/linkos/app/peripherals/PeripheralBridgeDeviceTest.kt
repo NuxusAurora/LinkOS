@@ -63,11 +63,33 @@ class PeripheralBridgeDeviceTest {
             assertEquals("Main -> peripheral must retain the authenticated session",target.serverId,runtime.controller.state.value.connectedId)
             withTimeout(20000){CaptureService.preview.first {it.camera && it.output!=null}}
             val output=CaptureService.preview.value.output!!
-            suspend fun moreFrames(after:Long) {withTimeout(15000){while(output.presentedFrames<after+3)delay(50)}}
+            suspend fun moreFrames(after:Long) {awaitStep("native frames after=$after presented=${output.presentedFrames}"){while(output.presentedFrames<after+3)delay(50)}}
             moreFrames(0)
+            suspend fun fullViewport() {
+                awaitStep("fullscreen viewport") {
+                    while(true) {
+                        if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache()
+                        val nodes=tree(ui.rootInActiveWindow)
+                        // Android's first immersive-mode education overlays the app on a fresh AVD.
+                        nodes.firstOrNull {it.packageName?.toString()=="com.android.systemui" && it.text?.toString()=="Got it"}?.let {button->
+                            var action=button
+                            while(!action.isClickable && action.parent!=null)action=action.parent
+                            action.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                        }
+                        val node=nodes.firstOrNull {it.contentDescription?.toString()=="实时摄像头预览"}
+                        val bounds=android.graphics.Rect();node?.getBoundsInScreen(bounds)
+                        val metrics=context.resources.displayMetrics
+                        if(bounds.width()>=metrics.widthPixels*.95f && bounds.height()>=metrics.heightPixels*.95f)break
+                        delay(100)
+                    }
+                }
+            }
+            fullViewport()
             assertNull("Photo-only direct preview must not encode/decode CPU bitmaps",CaptureService.preview.value.bitmap)
             ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
             ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
+            fullViewport()
+            ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-landscape.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
             ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
             ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
             assertTrue(runtime.peripherals.active(request.id))
@@ -119,6 +141,14 @@ class PeripheralBridgeDeviceTest {
             assertFalse(CaptureService.preview.value.camera);assertFalse(CaptureService.preview.value.microphone)
             withContext(Dispatchers.Main){runtime.controller.remove(target.serverId)}
             awaitStep("trust removed"){runtime.controller.state.first {it.devices.isEmpty() && it.connectedId==null}}
+        } catch(e:Throwable) {
+            val capture=CaptureService.preview.value
+            val nodes=mutableListOf<String>()
+            fun inspect(n:AccessibilityNodeInfo?) {if(n!=null){val bounds=android.graphics.Rect();n.getBoundsInScreen(bounds);nodes.add("${n.packageName} text=${n.text} desc=${n.contentDescription} $bounds");for(i in 0 until n.childCount)inspect(n.getChild(i))}}
+            inspect(instrumentation.uiAutomation.rootInActiveWindow)
+            java.io.File(context.getExternalFilesDir(null),"camera-failure.txt").writeText("$e\n$capture\npresented=${capture.output?.presentedFrames} visible=${capture.output?.hasView()}\n"+nodes.joinToString("\n"))
+            instrumentation.uiAutomation.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"camera-failure.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
+            throw e
         } finally {
             instrumentation.uiAutomation.setRotation(android.app.UiAutomation.ROTATION_UNFREEZE)
             context.stopService(Intent(context,CaptureService::class.java))

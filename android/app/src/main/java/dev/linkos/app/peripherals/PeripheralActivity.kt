@@ -52,6 +52,10 @@ class PeripheralActivity:ComponentActivity() {
             val preview by controls.collectAsStateWithLifecycle(CapturePreview())
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
+                    if(section!="folders" && preview.camera) {
+                        val photo=state.requests.firstOrNull {it.op=="photo"}
+                        CameraCaptureScreen(window,preview.photoBusy,preview.microphone,onBack=::finish,onStop={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))},onShutter=photo?.let {r->{startService(Intent(this@PeripheralActivity,CaptureService::class.java).putExtra("id",r.id).putExtra("shutter",true));Unit}})
+                    } else {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                         PhoneHeader(if(section=="folders")"共享文件夹" else "摄像头与麦克风",back=::finish)
                         TextButton(onClick={section=if(section=="folders")"capture" else "folders"}) {Text(if(section=="folders")"摄像头与麦克风" else "共享文件夹")}
@@ -59,7 +63,6 @@ class PeripheralActivity:ComponentActivity() {
                         Text(state.detail,style=MaterialTheme.typography.bodyMedium)
                         if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
                         if(section!="folders") {
-                        LocalCameraPreview()
                         if(preview.camera || preview.microphone) {
                             Text(listOfNotNull(if(preview.camera)"摄像头使用中" else null,if(preview.microphone)"麦克风使用中" else null).joinToString(" · "))
                             OutlinedButton(onClick={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))}){Text("停止全部采集")}
@@ -94,6 +97,7 @@ class PeripheralActivity:ComponentActivity() {
                             if(names.isNotEmpty())OutlinedButton(onClick={state.connectedId?.let {runtime.peripheralAccess.unshare(it)};revision++;message="共享已撤回"}){Text("撤回共享")}
                         }
                         }
+                    }
                     }
                 }
             }
