@@ -1,5 +1,7 @@
 # Huawei 后台 Wi-Fi / 热点复测
 
+2026-10-16：所属旧工作区释放，历史原文件已迁至上述稳定根，保持原相对路径；归档状态/清单及复跑限制见[归档记录](Seamless_Network_Recovery_Archive_2026-10-16.md)。本次没有重新执行功能测试。
+
 ## 版本与范围
 
 用户接续原 USB 待连接任务，明确允许调试、开启后台胶囊/个人热点，并授权结束占用 LinkOS 端口的 WPS 云服务。被测实现 `ce5fa553c363efccaa6edf518ef2c0ad9efb8b7e`，候选 `3eeb3999810adb14ff20adc916a49cfa8dae1cd6`，独立 `codex/seamless-network-recovery`。本轮没有修改业务源码、协议或 UI。
@@ -40,7 +42,7 @@ EXE 仍为 `D:/tool/LinkOS/.builds/phone-peripherals/cargo-target/release/linkos
 
 ## 证据、复跑与清理
 
-持久私有证据根：`C:/Users/jacky/.codex/worktrees/seamless-network-recovery/LinkOS/.builds/background-retest-20261013/evidence`。`summary.json` 集中记录断言；`*-observe.jsonl`、`*-result.json`、`*-tcp.json`、`*-context.json` 对应每段原始观测；`phone-*-receipt.json`、`signer.json`、`source-check.json` 记录安装、可信及源码核对。数据库、APK、原偏好和身份备份留该忽略目录，不提交。
+持久私有证据根：`D:/tool/LinkOS/.builds/old-worktree-release-20261016/seamless-network-recovery-preserved/.builds/background-retest-20261013/evidence`。`summary.json` 集中记录断言；`*-observe.jsonl`、`*-result.json`、`*-tcp.json`、`*-context.json` 对应每段原始观测；`phone-*-receipt.json`、`signer.json`、`source-check.json` 记录安装、可信及源码核对。数据库、APK、原偏好和身份备份留该忽略目录，不提交。
 
 辅助命令在同根 `commands/retest.py`。先 FIFO 取号并明确上述真机，核对原安装/产物后执行 prepare/start/install；再次运行不能覆盖既有证据目录或重新安装已经更新的同版 APK。功能复跑执行 setup、`observe <唯一标签> [原已保存SSID]`、context；每段要求实际认证、TCP、消息回执及60秒稳定，最后 restore/final。电脑产品 API 是唯一控制入口，不以修改数据库替代用户设置或认证。新运行应分配新证据目录与票号。
 

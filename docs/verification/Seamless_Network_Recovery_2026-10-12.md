@@ -1,5 +1,7 @@
 # Wi-Fi / 热点后台恢复
 
+2026-10-16：所属旧工作区释放，历史原文件已迁至上述稳定根，保持原相对路径；归档状态/清单及复跑限制见[归档记录](Seamless_Network_Recovery_Archive_2026-10-16.md)。本次没有重新执行功能测试。
+
 用户要求自动恢复、单一设备和电脑API，热点为“末光的移动设备”。独立codex/seamless-network-recovery，基线main dc895ebbe61cc27fcffef237f5b08c64c60a91d8。电脑保持13c860c/fe66c42f API，未使用Computer Use。第二阶段尚未验证，当前状态只维护RD-045/046。
 
 ## 根因及边界
@@ -10,7 +12,7 @@ TrustedDiscoveryRoutes.kt排除VPN，枚举物理WIFI Network及wlan/swlan/wifi/
 
 ## 第一阶段
 
-证据根：C:/Users/jacky/.codex/worktrees/seamless-network-recovery/LinkOS/.builds/seamless-network-recovery-20261012。辅助commands/build.ps1、device.py、snapshot.py不提交。
+证据根：D:/tool/LinkOS/.builds/old-worktree-release-20261016/seamless-network-recovery-preserved/.builds/seamless-network-recovery-20261012。辅助commands/build.ps1、device.py、snapshot.py不提交。
 
 - #258有效RED：行为保持的基线提取在官方API36 B/emulator-5582得到3个真实AssertionError，分别为VPN误选、STA/AP漏选、AP-only混入其他出口。
 - #259：从android执行`gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon -Pkotlin.compiler.execution.strategy=in-process --console=plain`。core84通过，双APK成功，lint0错误/21既有警告。

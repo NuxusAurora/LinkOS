@@ -38,3 +38,7 @@
 ## 当前状态
 
 main与运行输入保持，清理没有部署、推送或改动日常两端。必要产物/历史证据保持，唯一真机待测清单未改。当前只剩14个管理worktree加main；本轮登记关闭。其余管理目录需要所属聊天继续归档，本轮未宣称已释放全部旧worktree。
+
+## 所属聊天后续完成：seamless-network-recovery
+
+#364已由所属聊天管理归档，旧目录及Git worktree登记均移除，可恢复附件和原分支/提交保留。189份必要文件迁至`.builds/old-worktree-release-20261016/seamless-network-recovery-preserved`，复制前后及归档后SHA256一致；大型重复APK只在该保存根内部硬链接去重，独立内容约75.71MiB。原目录约252.36MiB，其他工作区/共享工具保持；本轮不构建、不操作设备、不继续历史待办。详情与回执见[所属归档记录](Seamless_Network_Recovery_Archive_2026-10-16.md)。此段仅更新该一个工作区，前文14个是#359结束时盘点，不代表当前剩余数量。

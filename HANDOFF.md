@@ -1,5 +1,9 @@
 # Handoff
 
+## 后台换网旧工作区释放（2026-10-16）
+
+所属聊天在#364已完成管理归档，seamless-network-recovery旧目录（约252.36MiB）和Git登记移除，分支/提交及可恢复附件保留。189份必要文件复制前后及归档后SHA全部一致，D盘约75.71MiB独立内容，稳定根 `.builds/old-worktree-release-20261016/seamless-network-recovery-preserved` 保留原相对路径。恢复入口、去重/空间口径与回执集中[归档记录](docs/verification/Seamless_Network_Recovery_Archive_2026-10-16.md)。本轮仅文档/归档核对，不继续历史开发/部署/测试，不新增功能验收，不推送。
+
 ## 旧worktree释放结果（2026-10-16）
 
 #358已移除普通pairing-key worktree并核对磁盘/Git登记；348份必要产物/证据迁移且SHA一致，扣除保留副本净释放约1.71GiB。14个管理worktree逐个被跨聊天归属拒绝，仍保留约1.33GiB（不含共享链接目标），须由所属聊天归档。Windows长路径残留已清理，分支/提交和共享工具保持。旧pairing-key产物路径现指向`.builds/old-worktree-release-20261016/pairing-key-preserved/`，原相对路径不变。完整回执与限制见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)；#359只文档收尾，未部署/推送。
