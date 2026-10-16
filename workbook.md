@@ -81,14 +81,4 @@
 
 2026-10-16 sequential-integration-01a14366结束：三支#334/#338/#345已合入并完成复验及限定解耦复核；#346独占缓存清理、证据保持。管理worktree因跨任务归属保留待所属聊天归档，非未合入开发。详情见docs/verification/Sequential_Branch_Integration_2026-10-16.md；#347仅文档收尾，不推送/部署，通知同步未操作；本任务活动登记结束。
 
-## task: legacy-three-integration-20261016
-- 负责人：当前聊天主代理
-- 状态：进行中
-- 正在做：将 desktop-media-receive、island-clipboard、photo-transfer-fade 保留历史整合到当前 main，复验后 FIFO 快进合入。
-- 为什么：用户明确要求三个旧分支并入主线。
-- 涉及范围：图片路径/原生相机安装，胶囊剪贴板焦点，传输终态UI；对应维护指导、HANDOFF、RUNBOOK、真机清单。
-- 独立缓存区：D:/tool/LinkOS/.builds/legacy-three-integration-20261016
-- 解耦约定：业务状态仍由现有服务拥有；系统剪贴板与Shell归适配层，UI只调用命令；临时焦点与淡出计时器由界面生命周期清理，保留main的owner/会话取消及通知/音频/投屏能力；不改协议或扩大权限。
-- 协作提示：main不直接开发；保留其他分支与证据；不推送或部署。
-
-旧photo-transfer-fade历史收尾见其专项验证文档；本轮以上方活动登记为准。
+2026-10-16 legacy-three-integration-20261016结束：#354精确合入6f98c9e，main320输入匹配；#355回收约4.51GiB，管理worktree已归档。稳定产物和失败/清理回执见docs/verification/Legacy_Three_Integration_2026-10-16.md；#356仅文档收尾，真机清单待集中验收，未部署/推送；本任务活动登记关闭，其他记录保持。

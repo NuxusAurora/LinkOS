@@ -28,3 +28,13 @@
 稳定根 `D:/tool/LinkOS/.builds/legacy-three-integration-20261016`：run.ps1、isolate.gradle、bridge.py、browser.cjs、source-*.json、各票日志、browser-result.json、island-351结果/截图、core-results、lint-results-debug.xml、delivery与artifact-manifest.json。最终320个跟踪运行/测试输入在source-final/source-353逐字节一致；主线合入后再核对main实际输入。脚本原票号仅作历史，复跑须新取票并调整当前工作区与输出路径。
 
 第一阶段通过；第二阶段RD-036/037/038/041/042/046受影响子范围待用户集中真机测试，旧验收不自动扩展到新组合。没有重装日常手机、替换普通EXE、安装驱动/重启/推送或发布；构建不是最新完整发行安装组合。管理worktree待main合入核验后归档，仅清理本轮独占中间缓存，保留旧任务工作区和证据。
+
+## main合入与清理回执
+
+#354将main从a60ecdb精确快进至 `6f98c9ed781e3e9e28f0d90d40cb56e0132785a6`；实际main的320个运行/测试输入与#353候选LF归一后一致，8份仅CRLF/LF差异，原始摘要逐项保留main-merge.json。三来源分支tip均是main祖先，main干净；最终#356只做文档收尾，不改变这些运行输入。
+
+#355先保存两APK、core XML/lint与原生组件/剪贴板联调debug EXE，再移除本轮6个独占中间目录，共4,843,007,249字节（约4.51GiB逻辑大小）；保留产物摘要未变。PowerShell最后的hashtable汇总报错发生在删除和回执保存之后，Python复算并逐目录复核不存在；未重跑删除。cleanup-receipt.json、artifact-manifest.json、delivery-manifest.json保留。qr-libs、Gradle/Android/Cargo缓存、测试桥身份已清理；共享工具和既有lane-b测试profile未删除，旧15个任务worktree未动。
+
+本轮管理worktree已归档，list_artifacts显示archived_worktree，Git登记和磁盘目录均已移除；归档前解除node_modules junction，主线共享依赖保持。脚本中的旧worktree和缓存路径只是历史，复跑需新建/恢复独立工作区、重新构建并重新取票；clipboard-debug-linkos.exe是#351调试后端证据，需对应源码开发前端服务，不是可替换日常客户端的完整发行包。当前main已经包含三个旧分支，剩余未合入的screen-integration只有登记文档35c9867，无业务代码。
+
+未执行真实手机/原生Shell粘贴及硬件矩阵；第二阶段按唯一清单待用户集中验收。没有推送、发布、部署或改日常两端。自有运行资源已结束，本任务workbook活动登记已关闭。
