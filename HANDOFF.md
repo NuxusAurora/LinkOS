@@ -1,5 +1,9 @@
 # Handoff
 
+## 全屏相机第一阶段通过（2026-10-16）
+
+全屏相机实现 f02228f62638c4883977a17a137519695c0d1b8a：第一阶段#428两APK/lint、8项设备测试、实际Camera2横竖屏全屏尺寸/旋转/HOME返回/拍照TLS与图库及临时清理（设备1/宿主1）通过；core98沿用同源#425，配套custom-protocol正式包已构建。428桌面页面检查因用户Esc停止，仅复用同源425页面证据。原生服务/协议/原JPEG与绑定配置不改；centerCrop仅本地取景，系统栏退出恢复。使用ios-hig-design/avoid-ai-design落实满屏画面、48dp操作与88dp快门，限定解耦及主代理复查通过。实体全屏视觉/流畅、横竖屏、快门/停止及系统栏待复验；原RD-051网络camera/麦克风矩阵仍待测。证据与摘要在.builds/camera-fullscreen-20261016（source-428.json329项、artifacts-428.json、portrait/landscape-428.png）；不推送。
+
 ## 直接取景实体通过，转全屏相机UI（2026-10-16）
 
 #423手机已同签覆盖native APK(cb6992…)，原数据/绑定配置保持，原Wi-Fi照片送达。相机线程稳定约1–1.5%单核、独立gfx约29.6绘制/秒，用户实际观察确认“画面已经流畅”；ADB快门实际JPEG/图片文件剪贴板格式/图库无新增/临时清理通过，采集退出。用户新要求相机式全屏，须独立设计worktree实现并重新验证；电脑当前delivery-417/PID29788、手机phone-package-417。RD-051网络camera/后台/麦克风等仍待测，详情[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)。不推送。

@@ -125,3 +125,10 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 缓存：D:/tool/LinkOS/.builds/camera-preview-performance-20261016；复用本任务main-dual构建target与工具，输出独立delivery；测试前冻结取号。
 - 第二轮解耦约定：服务继续拥有Camera2、位图与网络帧；快照增加本地显示方向，UI仅按只读快照绘制，位图变化只使预览重绘，不驱动整页状态。原camera网络方向与预算由服务维持，photo原JPEG不变；UI不会回收共享位图。对四个方向的适配/实际TLS拍照和camera流及旋转/停止复验。
 - 第三轮：#414 CPU18–21%、gfx77/2超时，用户明确按钮/滑动正常，剩余仅取景不连贯。基线mainf9b744a；新增CameraPreviewOutput系统适配器，服务拥有SurfaceTexture/Surface、UI只持显示lease，原bitmap回退保留，计划见docs/plans/Camera_Native_Preview.md。保持同一任务缓存，不占测试票开发，不推送。
+
+## task: camera-fullscreen-20261016
+- 状态：实现f02228f已提交，#428第一阶段通过；准备合入与实体更新，基线mainf929c7a28511792e1f163497c911702c30a53328；独立codex/camera-fullscreen worktree。
+- 目标：用户要求手机取景像相机一样全屏；直接预览已在#423实体确认流畅，此轮只改布局和本地显示填充。
+- 范围：独立CameraCaptureScreen、PeripheralActivity组合、LocalCameraPreview/CameraPreviewOutput的显示缩放、方向/仪器测试、维护/交接/RD清单；CaptureService/协议/照片JPEG/绑定/存储不改。
+- 解耦约定：服务继续拥有采集与资源，UI仅消费原快照/调用原快门停止；全屏系统栏在显示生命周期内隐藏并在退出还原；centerCrop仅改变屏幕取景，不改原照片或网络帧；stop/取消/旋转/后台的所有权保持。
+- 缓存：D:/tool/LinkOS/.builds/camera-fullscreen-20261016；Android独立worktree输出，Windows同源dist复用/显式custom-protocol，复用本聊天已结束main-dual独占Cargo target与主线工具。不推送。

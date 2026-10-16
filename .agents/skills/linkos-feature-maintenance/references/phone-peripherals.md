@@ -1,5 +1,11 @@
 # 手机外设、拍照与只读文件夹
 
+## 全屏相机维护（2026-10-16）
+
+全屏相机实现 f02228f62638c4883977a17a137519695c0d1b8a：第一阶段#428两APK/lint、8项设备测试、实际Camera2横竖屏全屏尺寸/旋转/HOME返回/拍照TLS与图库及临时清理（设备1/宿主1）通过；core98沿用同源#425，配套custom-protocol正式包已构建。428桌面页面检查因用户Esc停止，仅复用同源425页面证据。原生服务/协议/原JPEG与绑定配置不改；centerCrop仅本地取景，系统栏退出恢复。使用ios-hig-design/avoid-ai-design落实满屏画面、48dp操作与88dp快门，限定解耦及主代理复查通过。实体全屏视觉/流畅、横竖屏、快门/停止及系统栏待复验；原RD-051网络camera/麦克风矩阵仍待测。证据与摘要在.builds/camera-fullscreen-20261016（source-428.json329项、artifacts-428.json、portrait/landscape-428.png）；不推送。
+
+源码入口CameraCaptureScreen.kt只负责展示及原快门/停止回调；PeripheralActivity按capture与camera状态切换；LocalCameraPreview与CameraPreviewOutput仅控制显示裁切和native无障碍。不可另建Camera2会话、改变照片尺寸或网络帧预算。更新后测试8项、PeripheralBridgeDeviceTest横竖屏/返回/照片链路，并做实体视觉确认。
+
 2026-10-16手机设备优先布局：设备页分别传section=capture/folders到PeripheralActivity，同一适配器按分区呈现；通知无extra默认capture，onNewIntent回到请求分区，重建保留分区与原permissionId/sharingPeer。页面owner/SAF回调/采集和只读权限不迁移。更新时检查目录页出现新外设请求可转到确认页，两个分区停止/授权仍可达；验证与当前限制集中导航指导及Phone_Device_Layout计划。
 
 ## 2026-10-11 投屏集成后的页面生命周期
