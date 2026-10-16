@@ -11,12 +11,7 @@
 
 2026-10-16 seamless-network-recovery所属归档完成：#364核对干净3e00203已在main，189份必要产物/原日志/私有备份复制前后及归档后SHA256一致，稳定根D:/tool/LinkOS/.builds/old-worktree-release-20261016/seamless-network-recovery-preserved，重复APK仅保存根内部硬链接；原约252.36MiB目录及Git登记移除，Codex可恢复附件/分支保留，D盘独立内容约75.71MiB。回执/空间口径与恢复见docs/verification/Seamless_Network_Recovery_Archive_2026-10-16.md。无临时缓存，不触碰日常两端/其他任务，不继续旧开发/测试/关机；仅文档静态核对和本地提交，活动登记结束，不推送。
 
-## task: archive-shared-headphones-20261016
-- 负责人：共享耳机所属聊天01a13497，主代理。
-- 状态：仅执行用户授权的旧worktree释放，历史开发/部署/测试待办由本次收尾替代；#363仅文档登记。
-- 目的/范围：核对C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS干净、main包含提交及无进程/票/其他任务依赖，保存ignored APK/前端产物/截图/日志/摘要，再经管理工具归档；不触碰日常两端，不推送。
-- 持久位置：D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved；迁移摘要/归档回执同父目录shared-headphones-*；原D:/tool/LinkOS/.builds/shared-headphones-20261013必要产物/回执保持。无临时缓存目录。
-- 协作：共享.tools与windows/node_modules junction只解除链接、不跟随目标；实际清理另取FIFO，main仅维护本任务必要记录/路径引用，不覆盖其他聊天条目。
+2026-10-16 shared-headphones所属归档完成：#363登记、#375清理，干净808c40a已在main，无相关运行/测试依赖；89份必要文件41096583字节迁移至D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved，复制后及归档后SHA全部一致，原D盘5份产物/回执保持。管理附件已为archived_worktree，旧磁盘目录/Git登记移除，分支/提交保持；两个共享junction只解除自身，18份独占中间缓存6451430字节删除，净逻辑回收87883656字节。回执/恢复路径集中docs/verification/Old_Worktree_Release_2026-10-16.md及Shared_Headphones_2026-10-13.md；#383仅文档收尾，无新功能验收/构建/设备/部署/关机/推送，无临时缓存，活动登记结束，其他任务保持。
 
 2026-10-16 phone-device-layout-20261016收尾：#341候选e89108d已快进main，main140原始输入一致、gradlew.bat仅换行差异；#339两APK/lint0/UI24、core98和真实TLS设备1+宿主1沿用#337，限定解耦通过。RD-049待真机，未部署/推送；准确失败/来源/合入见docs/verification/Phone_Device_Layout_2026-10-16.md。管理worktree及D盘task-cache/独占宿主副本已移除，APK/证据/commands保持。#343仅文档收尾，活动登记结束，其他记录保持。
 
@@ -53,7 +48,7 @@
 - 当前改动/影响：57.136 GiB 逻辑缓存删除，1794 项保留摘要一致；17 个 worktree 未归档/删除，#286 取消。
 - 协作提示：保护其他任务/未合入或未保存工作。独立 Explorer 排查记录在 Codex maintenance 目录。
 
-2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，必要日志/截图/摘要/产物留本worktree .builds/shared-headphones-20261013及D:/tool/LinkOS/.builds/shared-headphones-20261013。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
+2026-10-13共享耳机第一阶段完成：独立codex/shared-headphones，基线3eeb399；实现70449ce，合并最新main文档后a1a4f93。#273/#274核心88、Rust5+84、双APK/lint与API36十二项通过；真实TLS双向短PCM、实际WASAPI虚拟端及native故障回收证据复用，限定解耦复查通过。两端未连接界面已实际预览，实体AirPods混播/听感/延迟/后台与活动状态视觉仍待唯一RD-047，未部署日常安装。自己仪器/host/helper/HTTP/AVD/reverse及task-cache已清理核对，原worktree必要日志/截图/摘要/产物于2026-10-16迁移至D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved下原相对路径，原D:/tool/LinkOS/.builds/shared-headphones-20261013必要产物保持。来源、失败历史、清理及限制见docs/verification/Shared_Headphones_2026-10-13.md；活动登记结束，#275已将固定候选808c40a精确快进main，合入回执及仅行尾差异核对见验证记录；#276仅文档收尾。不推送。
 
 2026-10-13 USB接续后台复测完成：#264中断资源核实关闭，#265同签名覆盖/原绑定安装保持，用户背景开关与WPS端口冲突导致失败如实保留；#266经明确授权处理精确WPS云进程后，两轮真实后台Wi-Fi/热点往返与双向消息、每段60秒稳定通过。原身份/公钥/权限及单记录保持，原电脑网络/通道恢复，普通应用留用；无测试进程/forward/reverse，task-cache未产生，命令/私有证据留本worktree .builds/background-retest-20261013。业务源码未改，证据与剩余范围见docs/verification/Background_Network_Retest_2026-10-13.md及唯一RD-045/046；本任务及接续的原rediscovery活动登记结束，文档本地提交，不推送。
 

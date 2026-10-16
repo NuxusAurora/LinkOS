@@ -279,6 +279,8 @@ Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手�
 
 ## 共享耳机（2026-10-13，第一阶段通过）
 
+2026-10-16归档补充：本节首次实现worktree已管理归档，旧APK/前端/报告保留于`D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved/`下原相对路径；原worktree `.builds/shared-headphones-20261013`截图/日志/摘要现位于上述保存根同相对路径。原D盘`shared-headphones-20261013/native`的EXE/DLL与main合入回执保持，已回收的中间target重跑时须重新构建。迁移/SHA清单见[验证归档补充](docs/verification/Shared_Headphones_2026-10-13.md#2026-10-16旧工作区归档与证据迁移)；本次不改变功能验收状态，当前状态仍以唯一RD清单及后续音频验收记录为准。
+
 维护：[共享耳机指导](.agents/skills/linkos-feature-maintenance/references/shared-headphones.md)；设计：[Shared_Headphones](docs/plans/Shared_Headphones.md)；来源/产物/证据：[本轮验证](docs/verification/Shared_Headphones_2026-10-13.md)。当前未部署日常安装，真机/听感/活动视觉统一[RD-047](docs/verification/Real_Device_Pending.md)。两端须含本实现；旧同版APK/内嵌包和旧EXE不支持新audio-v1功能，未来部署重新构建发行EXE/配套helper与同签名APK并保持原身份/信任。
 
 手机聊天页“共享耳机”选择耳机连接电脑或手机，每次仅一个方向，换方向先停。电脑展开“共享耳机”→“音频设备”，明确选择接收耳机输出或要复制的电脑播放端；手机接收先连接耳机、刷新并选择实际设备。当前可信Wi-Fi连接后开始；手机发送每次系统音频/MediaProjection确认，收到远端声音与本地媒体混播，接收端提供独立音量，两端页面/手机常驻通知可停止。耳机消失、断连/撤销/超时/失败停止，不自动回退默认扬声器或重启共享。

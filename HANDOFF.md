@@ -1,5 +1,9 @@
 # Handoff
 
+## 共享耳机旧工作区已归档（2026-10-16）
+
+所属聊天#375管理归档shared-headphones，附件已归档，旧磁盘目录/Git登记移除，干净808c40a在main、分支/提交保持。89份APK/报告/前端/截图/日志/摘要迁移后及归档后SHA一致；原D盘5项产物/回执保持，共享junction只解除自身，净逻辑回收约83.81MiB。新位置与回执见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#shared-headphones-所属聊天归档完成2026-10-16)，历史共享耳机证据已更新引用。#383仅文档收尾，不续跑历史开发/测试/部署/关机待办，不新增功能验收或推送。
+
 ## USB升级API31旧工作区已归档（2026-10-16）
 
 所属聊天#377管理归档usb-update-api31：干净旧HEAD2a9b0be已在最新main，附件已归档，磁盘/Git登记移除，分支和提交保留。20项ignored证据迁移、原D盘97项产物/备份SHA保持，共享junction仅解除自身。准确路径/回执见[旧工作区释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天后续完成usb-update-api31)。本次仅清理及文档，无构建/设备/部署/推送；历史未完成待办不续跑，其他任务保持。

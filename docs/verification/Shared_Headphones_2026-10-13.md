@@ -4,6 +4,18 @@
 
 ## 固定来源与产物
 
+### 2026-10-16旧工作区归档与证据迁移
+
+用户授权释放旧worktree，所属聊天#375重新核对干净HEAD `808c40a98d4e713803a8e599c513eccc359df0e2`已包含于当时最新main `798528134eb340d05b57fdd5f7cbe9a19da76094`，无相关运行进程/测试票或其他实际依赖后完成管理归档。附件为archived_worktree（`01a14470-2110-7ba3-a0b5-166d9f290868`），旧目录和Git worktree登记均移除，分支/提交保留；没有手删管理元数据。旧开发/构建/部署/真机/关机待办由本次收尾替代，本次不新增功能验收结论。
+
+89份必要原文件共41,096,583字节保存在`D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved/`，保持原相对路径，包含两APK、core.jar/测试与lint报告、前端dist和全部原.builds截图/日志/摘要/传输证据。复制前、复制后与归档后逐文件SHA256一致，下列两APK和helper历史摘要保持。以下旧worktree相对产物路径现均指向该保存根；旧C盘根只标识历史来源。ignored证据不能从Git归档恢复，须使用该保存目录；源码由本聊天归档附件恢复，必要时根据回执重建共享链接。旧产物不是当前main发行包。
+
+原D盘`D:/tool/LinkOS/.builds/shared-headphones-20261013`的三个EXE/DLL、compile.cmd及main-merge.json共5项保持SHA；仅清除13份原生obj/lib/exp及5份Cargo中间元数据，共6,451,430字节。原Rust测试EXE等中间target现已回收，重跑须重新构建。两处.tools/node_modules junction先仅解除链接，D盘共享目标保留。旧工作区不跟随链接计122,528,809字节，扣除迁移副本并计入独占中间文件，净逻辑回收87,883,656字节（约83.81MiB）；不是磁盘空闲空间差测量，未计新回执/管理快照的小额开销。
+
+逐项摘要、命令和回执位于保存根同级`shared-headphones-manifest.json`、`shared-headphones-archive.py`、`shared-headphones-receipt.json`。#383仅在main补记本次事实/引用并静态核对，文档基线`929c4476284f398691b7fcf6c636763c261a6946`；历史测试结论保留，后续真实音频结果以唯一RD-047及Shared_Audio_Matrix记录为准。未构建/功能测试、改设备、部署、关机、重启或推送，无新临时缓存。
+
+### 首次验证的历史来源（产物位置按上节映射）
+
 - worktree：`C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS`。运行源码集合`git ls-files -co --exclude-standard`下android/windows/protocol/scripts排序路径及逐文件SHA256的紧凑JSON摘要：`74d6d1d8d14d42bab1d89c53339a232ad53a6480eff828fcf09f01e21d43421b`。清单留`.builds/shared-headphones-20261013/source-digest.json`；#274合并后重新计算完全相同。本证据不把后续main源码变化自动视为已测。
 - app Debug APK：`android/app/build/outputs/apk/debug/app-debug.apk`，SHA256 `c2417111e7089a5dff5370c157681f36e148bea04e876bb1bc955593ab1ce1bb`；测试APK：`android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk`，SHA256 `d8939772f5171567ce075799a2840f6968a98de6a3e7e93a761eecd687854167`。
 - 原生helper：`D:/tool/LinkOS/.builds/shared-headphones-20261013/native/linkos-media-bridge.exe`，SHA256 `b0db3feaf56c453f592c3c3457f5c3439f0d31de87dc65158255961b52f4e47a`。Rust测试EXE在同任务`cargo-target/debug/deps`；helper复制到测试EXE同级，未覆盖生产release产物。

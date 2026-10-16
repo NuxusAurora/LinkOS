@@ -113,3 +113,15 @@ archive_worktree返回queued后，确认本聊天附件为archived_worktree（01
 - 仅解除本工作区 `windows/node_modules` junction自身；D盘共享目标及TypeScript package.json摘要保持。Codex `archive_worktree` 返回queued后，已确认附件为archived_worktree（ID `01a1446e-39ac-79b3-a456-447f49970d50`），磁盘目录与Git worktree登记均移除；原分支/提交保留，没有手删Git元数据或绕过管理。
 - 原目录不跟随共享链接为476文件/3,879,341字节；扣除保留原文件的逻辑差为 **3,376,118字节，约3.22MiB**，不是磁盘空闲空间差，且未扣除新回执/恢复说明的小额开销。既有D盘集成产物/备份与共享工具保持。
 - #382仅维护本文与原收件证据路径，main文档开始提交为 `da606feac1ec828a56b07f9c84a5e5648395de2b`；无业务源码、权限、协议、构建、功能验收、日常两端替换、关机/重启或推送，RD-042状态保持。其他聊天的清理事实与工作登记保留。
+
+## shared-headphones 所属聊天归档完成（2026-10-16）
+
+清理票#375，旧目录`C:/Users/jacky/.codex/worktrees/shared-headphones/LinkOS`初始干净，HEAD `808c40a98d4e713803a8e599c513eccc359df0e2`已是清理时最新main `798528134eb340d05b57fdd5f7cbe9a19da76094`的祖先。没有相关运行进程/Java、活动测试票或其他实际依赖；本轮仅旧工作区释放，历史开发/部署/测试/关机待办不续跑。
+
+89份必要原文件共41,096,583字节迁移到`D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved/`，保持原相对路径，包含两APK、core.jar/报告/测试结果、Windows dist及原.builds全部截图/日志/摘要/传输证据。复制前、复制后和归档后SHA256完全一致。原D盘`shared-headphones-20261013/native`的三个EXE/DLL、compile.cmd与main-merge.json共5项SHA保持；旧产物不作为当前main发行包。
+
+仅解除工作区内.tools及windows/node_modules两个junction自身，D盘共享目标保持；原D盘任务目录13份obj/lib/exp及5份Cargo中间元数据共6,451,430字节按核实绝对路径清除，无共享目标或他人缓存删除。旧工作区不跟随链接计122,528,809字节，扣除迁移副本并计上述独占缓存，净逻辑回收87,883,656字节（约83.81MiB），不是磁盘可用空间差测量，未计新回执/管理快照小额开销。
+
+archive_worktree返回queued后，已核对本聊天附件转为archived_worktree（`01a14470-2110-7ba3-a0b5-166d9f290868`），指定磁盘目录和Git worktree登记均移除，分支/提交保持；未使用普通Git remove、手删管理目录/元数据或修改app数据库。保存根同级`shared-headphones-manifest.json`与`shared-headphones-receipt.json`为逐项摘要/回执，`shared-headphones-archive.py`保留实际命令。源码从本聊天归档附件恢复，ignored产物从保存根按原相对路径恢复；共享链接映射在回执中。
+
+#363只登记，#383只补写本任务事实/引用、清理自身workbook条目及静态核对后本地提交，文档开始main为`929c4476284f398691b7fcf6c636763c261a6946`。未修改业务/协议/权限或功能验收状态，没有构建、功能/真机测试、日常两端替换、设备操作、关机、重启或推送；无临时缓存，其他任务记录保持。
