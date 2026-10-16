@@ -15,7 +15,7 @@ class ModuleNavigationDeviceTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val automation get() = instrumentation.uiAutomation
 
-    @Test fun twoDestinationsKeepDraftAndPreferencesAccessible() {
+    @Test fun threeDestinationsKeepDraftAndPreferencesAccessible() {
         launchChat()
         assertNotNull(node("连接设备"))
         assertTrue(nodes("互传").isEmpty())
@@ -24,23 +24,24 @@ class ModuleNavigationDeviceTest {
         assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "module draft 123")
         }))
-        click("连接")
+        openDevices()
         assertNotNull(node("扫码绑定"))
         assertNotNull(node("密钥绑定"))
         assertTrue(nodes("附近的电脑").isEmpty())
         assertTrue(nodes("自动连接").isEmpty())
-        click("连接设置")
+        click("设置")
+        click("连接方式")
         assertNotNull(node("Wi-Fi 连接通道"))
         assertNotNull(node("系统蓝牙设置"))
-        click("收起设置")
-        assertNotNull(node("连接设置"))
-        assertTrue(nodes("Wi-Fi 连接通道").isEmpty())
+        click("返回")
+        assertNotNull(node("本机名称"))
         click("聊天")
         assertEquals("module draft 123", messageInput().text?.toString())
         click("设置")
-        assertNotNull(node("后台灵动胶囊"))
         assertNotNull(node("可信设备自动接收"))
-        click("完成")
+        click("后台胶囊")
+        assertNotNull(node("后台灵动胶囊"))
+        click("聊天")
         messageInput().performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "")
         })
@@ -48,7 +49,7 @@ class ModuleNavigationDeviceTest {
 
     @Test fun backgroundChatIntentOpensUnifiedConversation() {
         launchChat()
-        click("连接")
+        openDevices()
         assertNotNull(node("扫码绑定"))
         launchChat()
         assertNotNull(node("消息输入"))
@@ -64,7 +65,7 @@ class ModuleNavigationDeviceTest {
         }
         try {
         launchChat()
-        click("连接")
+        openDevices()
         click("密钥绑定")
         assertNotNull(node("5 位数字密码"))
         fun roots(): List<AccessibilityNodeInfo> {
@@ -162,6 +163,8 @@ class ModuleNavigationDeviceTest {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("chat", true))
         assertNotNull(node("消息输入"))
     }
+
+    private fun openDevices() { click("设备");click("＋ 添加") }
 
     private fun tree(root: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> {
         if(root == null) return emptyList()

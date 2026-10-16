@@ -53,7 +53,7 @@ class PeripheralBridgeDeviceTest {
             fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList()else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
             fun click(label:String){
                 val deadline=System.currentTimeMillis()+15000
-                do {ui.waitForIdle(100,1000);var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;check(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK));return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
+                do {ui.waitForIdle(100,1000);var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;check(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK));return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
                 error("Missing action: $label")
             }
             click("打开拍照界面")
@@ -80,13 +80,14 @@ class PeripheralBridgeDeviceTest {
             assertEquals("Activity recreation must retain the session",target.serverId,runtime.controller.state.value.connectedId)
             ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
             ui.waitForIdle(500,3000)
+            click("共享文件夹")
             click("选择共享文件夹")
             ui.waitForIdle(500,3000);delay(1000)
             assertEquals("System folder picker must retain the session",target.serverId,runtime.controller.state.value.connectedId)
             ui.executeShellCommand("input keyevent 4").close()
             ui.waitForIdle(500,3000);delay(1000)
             assertEquals("Cancelling the picker must retain the session",target.serverId,runtime.controller.state.value.connectedId)
-            click("返回 LinkOS")
+            click("返回")
             delay(1000)
             assertEquals("Returning from peripherals must retain the session",target.serverId,runtime.controller.state.value.connectedId)
             context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

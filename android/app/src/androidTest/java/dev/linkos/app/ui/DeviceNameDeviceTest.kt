@@ -19,7 +19,7 @@ class DeviceNameDeviceTest {
     private fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null) emptyList() else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
     private fun find(label:String):AccessibilityNodeInfo {
         val deadline=System.currentTimeMillis()+8000
-        do {automation.waitForIdle(100,1000);tree(automation.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label}?.let {return it};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
+        do {automation.waitForIdle(100,1000);if(android.os.Build.VERSION.SDK_INT>=34)automation.clearCache();tree(automation.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label}?.let {return it};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
         error("Missing $label")
     }
     private fun click(label:String){var n:AccessibilityNodeInfo?=find(label);while(n!=null && !n.isClickable)n=n.parent;assertTrue(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))}
@@ -31,7 +31,7 @@ class DeviceNameDeviceTest {
         val before=runtime.controller.state.value.devices
         try {
             context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("chat",true))
-            find("消息输入");click("连接");click("连接设置")
+            find("消息输入");click("设置");click("本机名称")
             fun enter(value:String){
                 // Compose exposes the description as a child of the actual EditText.
                 // Find a fresh editable ancestor after each recomposition.
@@ -41,6 +41,9 @@ class DeviceNameDeviceTest {
                 assertTrue(input!!.isEnabled)
                 assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,value)}))
                 automation.waitForIdle(100,1000)
+                val until=System.currentTimeMillis()+5000
+                do {if(android.os.Build.VERSION.SDK_INT>=34)automation.clearCache();if(tree(automation.rootInActiveWindow).any{it.isEditable && it.text?.toString()==value})return;Thread.sleep(100)}while(System.currentTimeMillis()<until)
+                error("Name did not update to expected value")
             }
             enter(" ");assertFalse(find("保存手机名称").let {if(it.isClickable)it else it.parent}.isEnabled)
             enter("我的华为手机");click("保存手机名称")

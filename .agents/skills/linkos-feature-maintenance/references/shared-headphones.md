@@ -1,5 +1,7 @@
 # 共享耳机
 
+2026-10-16手机布局开发：设备页耳机入口复用AudioShareActivity，PhoneHeader统一返回，MainActivity以AudioShareState.active展示跨页停止并传准确id给原stop命令；音频方向/设备/系统确认及服务生命周期不改。布局验证与限制集中导航指导及Phone_Device_Layout计划；原声音证据不自动扩展为新版界面验收。
+
 2026-10-15用户自行实测确认通过，RD-047本次共享耳机间断问题关闭；实现92e3fbb已在main，本次没有源码修复或新增代理测试。后续不再仅凭下述#312旧失败启动诊断修复。反馈原文、未重新核对的版本/时长与未单独核实扩展矩阵见[专项补充](../../../../docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)，当前状态以唯一清单顶部为准；下方均保留各轮历史证据。
 
 2026-10-13用户授权两端可选、媒体混播，耳机型号AirPods Max。设计与平台依据见[计划](../../../../docs/plans/Shared_Headphones.md)。第一阶段通过且日常组合已部署；初版证据见[验证记录](../../../../docs/verification/Shared_Headphones_2026-10-13.md)，当前硬件分项以唯一RD-047及下述最新证据为准。

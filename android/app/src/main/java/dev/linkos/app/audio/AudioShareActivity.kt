@@ -10,7 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,13 +17,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.LinkApplication
+import dev.linkos.app.ui.PhoneHeader
+import dev.linkos.app.ui.PhoneTheme
 
 class AudioShareActivity:ComponentActivity() {
     private val runtime get()=(application as LinkApplication).runtime
@@ -48,12 +48,10 @@ class AudioShareActivity:ComponentActivity() {
             var headphone by rememberSaveable {mutableIntStateOf(selectedHeadphone)}
             var problem by remember {mutableStateOf("")}
             LaunchedEffect(row.id,row.active){if(row.active)anchor=row.anchor}
-            MaterialTheme(colorScheme=if(isSystemInDarkTheme())darkColorScheme(primary=Color(0xff8bc2ff))else lightColorScheme(primary=Color(0xff0066cc),background=Color.White,surface=Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
+            PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                        TextButton(onClick=::finish){Text("返回 LinkOS")}
-                        Text("共享耳机",style=MaterialTheme.typography.headlineMedium)
-                        Text("耳机保持连接一端，两边的媒体声音一起听。",style=MaterialTheme.typography.bodyLarge)
+                        PhoneHeader("共享耳机",back=::finish)
                         Text(if(row.peer==null)"先返回连接页，连接一台可信电脑。"else"电脑：${row.name}",style=MaterialTheme.typography.bodyMedium)
                         Text("耳机连接在哪里",style=MaterialTheme.typography.titleMedium)
                         listOf("computer" to "电脑","phone" to "手机").forEach {(value,label)->

@@ -1,5 +1,7 @@
 # 手机外设、拍照与只读文件夹
 
+2026-10-16手机设备优先布局开发：设备页分别传section=capture/folders到PeripheralActivity，同一适配器按分区呈现；通知无extra默认capture，onNewIntent回到请求分区，重建保留分区与原permissionId/sharingPeer。页面owner/SAF回调/采集和只读权限不迁移。更新时检查目录页出现新外设请求可转到确认页，两个分区停止/授权仍可达；验证与当前限制集中导航指导及Phone_Device_Layout计划。
+
 ## 2026-10-11 投屏集成后的页面生命周期
 
 770b9f0保留下方main目录分页和Activity owner设计，加入ScreenActivity owner及活动JPEG/AVC保活。Runtime字段必须先于立即执行的StateFlow collector初始化；每次活跃条件变化取消旧500ms关闭任务，再按当前页面/ChatService/投屏active核对。全部owner/服务/投屏都结束才允许关闭，PairingController不依赖Activity。同时检查系统选择器/权限临时owner和onDestroy释放，不把页面前台当采集授权。
