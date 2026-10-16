@@ -84,3 +84,10 @@
 2026-10-16 legacy-three-integration-20261016结束：#354精确合入6f98c9e，main320输入匹配；#355回收约4.51GiB，管理worktree已归档。稳定产物和失败/清理回执见docs/verification/Legacy_Three_Integration_2026-10-16.md；#356仅文档收尾，真机清单待集中验收，未部署/推送；本任务活动登记关闭，其他记录保持。
 
 2026-10-16 old-worktree-release-20261016结束：#358普通pairing-key已移除，348证据SHA一致迁移，净回收1.71GiB；14管理worktree工具归属拒绝，保留1.33GiB未擅删。详情见docs/verification/Old_Worktree_Release_2026-10-16.md；#359文档收尾，活动登记关闭，无临时缓存/自有进程，不部署/推送。
+
+## task: wifi-archive-20261016
+- 状态：进行中；所属聊天只释放wifi-physical-address旧worktree，取消历史部署/关机待办。
+- 范围：管理归档、旧dist/gen保留；main已有c82d5ff全部历史，工作区干净；无业务改动/新测试/推送。
+- 共享资源：FIFO、目标管理worktree及其node_modules链接（目标保持）。
+- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/wifi-physical-address-preserved；只保存产物/清理回执，无临时缓存。
+- 依赖：已核对无目标路径进程/活动票；外部.builds/wifi-physical-address诊断和产物先保留不删除。
