@@ -1,5 +1,7 @@
 # 目录文本预算与内部外设页生命周期
 
+2026-10-16归档补充：所属聊天已通过#379管理归档旧checkout；本文原artifacts、Android outputs/reports/test-results及Windows dist/gen现按原相对路径保存在D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved，外部Rust残留探针在同根external-cargo-target。102个原文件SHA保持，源码/原验证结果不变。本文命令与旧路径记录当时上下文；管理回执、恢复边界及当前读取位置见[释放记录](Old_Worktree_Release_2026-10-16.md#peripheral-session-fixes所属聊天归档完成379)。
+
 ## 版本与变更
 
 基线main `333315c8621201750a9dd4a3df0b46c2c008ac8b`，独立分支`codex/peripheral-session-fixes`，工作区`C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS`。实现`69f887cb14522b1a322f956c4fd7956895c20c0b`；仅修复#170复现的大目录失败与关闭后台胶囊时进入外设页断连。

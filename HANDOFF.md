@@ -716,3 +716,7 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 
 2026-10-16所属Wi-Fi旧工作区已按#361管理归档，附件/磁盘/Git登记核对完成；12份旧dist/gen SHA保留在.builds/old-worktree-release-20261016/wifi-physical-address-preserved，外部构建及共享依赖保持。#368仅文档收尾，无测试/部署/关机/推送；详情见docs/verification/Old_Worktree_Release_2026-10-16.md的wifi节。
+
+## peripheral-session-fixes旧工作区已归档（2026-10-16）
+
+所属聊天已按本次用户释放授权完成#379管理归档，附件archived_worktree、旧目录及Git登记移除均核对；09a1357及原分支保留。102项原产物/证据87,102,900字节SHA全部一致，保存于D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved（旧相对路径保持，外部探针在external-cargo-target）。两共享junction仅解除自身，独占原目标及中间缓存已回收。准确清单/回执、逻辑空间口径及历史路径映射集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#peripheral-session-fixes所属聊天归档完成379)。仅归档与文档核对，没有继续旧待办、操作日常两端或新增功能验收，不推送。

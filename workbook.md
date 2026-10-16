@@ -110,12 +110,7 @@
 2026-10-16 wifi-archive-20261016结束：#361管理归档已完成，附件archived_worktree、磁盘/Git登记移除；12文件382096字节SHA一致保留，稳定目录.builds/old-worktree-release-20261016/wifi-physical-address-preserved。外部诊断/构建和共享node_modules目标保持。#368仅文档收尾，不测试/部署/关机/推送；详情见Old_Worktree_Release_2026-10-16.md。
 
 
-## task: peripheral-session-archive-20261016
-- 状态：登记后另取共享资源清理资格；开始/更新：2026-10-16T04:03:06.461649-07:00。
-- 目的：按用户经原发起聊天授权，仅归档本聊天C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS；停止历史待办，不构建/测试/部署/关机/推送。
-- 范围：核对main包含09a1357、干净与无依赖；迁移APK/截图/日志/报告及外部8个探针文件，逐项SHA；只解除两共享junction自身，使用管理archive_worktree并核对附件/磁盘/Git。
-- 保留根：D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved；原相对路径保持，外部探针放external-cargo-target。无一次性缓存，commands/清单/回执持久保存于本根。
-- 文档：后续仅更新本条登记、HANDOFF/RUNBOOK及Old_Worktree_Release、Peripheral_Session_Fixes、Phone_APK_Install、Real_Device_Pending的本任务归档引用；其他聊天记录、业务与日常两端保持。
+2026-10-16 peripheral-session-archive-20261016已结束：#366登记、#379管理归档与静态文档收尾；102文件87,102,900字节逐项SHA保持，附件archived_worktree及旧磁盘/Git登记移除核对通过，原分支/提交和共享工具保留。稳定根.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved及清单/回执见docs/verification/Old_Worktree_Release_2026-10-16.md末尾本项；无临时缓存、业务/构建/测试/日常两端/关机/推送操作，其他任务登记保持。
 
 ## task: archive-feature-isolation-20261016-01a11591
 - 状态：旧工作区释放，用户替代历史开发/部署待办；仅归档本聊天feature-isolation。

@@ -80,3 +80,15 @@ archive_worktree返回queued后，list_artifacts确认archived_worktree，磁盘
 仅以原路径解除windows/node_modules junction自身，未跟随删除phone-app-update的共享目标，其哨兵摘要保持。archive_worktree返回queued后，list_artifacts确认archived_worktree（附件01a14472-b47f-72b0-bfd5-06436a782821），旧目录和Git worktree登记均已移除，codex/usb-update-api31分支仍指向原HEAD。旧目录不跟随链接3013226字节，扣除迁移文件后逻辑净额2611816字节（约2.49MiB，不计新增回执，非磁盘空闲空间实测）；未清理D盘交付组合或历史备份。
 
 逐文件SHA、链接及进程/队列核对、管理回执和归档后证据集中在上述稳定根preflight.json、managed-archive.json、archive-postcheck.json，复核脚本archive-check.py同目录保留，无一次性缓存。main本次仅维护清理文档，日常两端/共享工具/其他任务保持；无业务改动、新构建、功能或真机测试、部署、关机、重启或推送。前文14个是#359结束时历史盘点，此段只更新usb-update-api31一个工作区。
+
+## peripheral-session-fixes所属聊天归档完成（#379）
+
+所属聊天按用户本次释放授权收尾，替代未结束的旧待办。#366仅登记，本地提交67835bc；#379取得资格后重读最新main a87ba039a650e0f645e97780ca6dcecb7be22e95。旧checkout干净，HEAD09a1357262502e8f81c4dccf964781883d7185ca已是main祖先；无指向旧checkout或独占外部目标的运行进程，历史活动记录已结束，没有本任务测试/构建票或其他实际运行依赖。
+
+管理工具对本聊天附件归档返回queued；随后已核对附件类型为archived_worktree（01a14476-7a10-72d0-a2d0-15dee01919b5）、C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS磁盘目录不存在、Git worktree登记移除。原codex/peripheral-session-fixes分支及09a1357提交保留；不是手工删除Git元数据。
+
+102个原文件、87,102,900字节迁移到D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved，复制前后及归档后逐项SHA256全部一致。其中旧checkout94个文件保持原相对路径，包括artifacts/peripheral-session-fixes中的APK/仪器APK/截图/日志/命令/摘要、Android outputs/reports/test-results及Windows dist/gen；外部Rust目标剩余8个探针/调试符号及元数据保全在external-cargo-target，原.builds/peripheral-session-fixes/cargo-target确认移除。旧APK99a9464c、仪器包ea90953c均为历史测试产物，没有用于本次部署。
+
+旧checkout不跟随链接计153,626,511字节，外部原目标7,643,423字节；扣除原文件保留副本，净逻辑回收约74,167,034字节（70.73MiB，未计新清单/回执元数据），不是实测磁盘空闲差。只解除.tools与windows/node_modules两个junction自身，未遍历或删除共享目标；共享D盘工具和依赖仍在。Android中间缓存随管理归档回收，无新的临时缓存。
+
+本项原始保全清单preserved-manifest.json、管理附件回执archive-ui.json、归档回执archive-receipt.json及commands位于上述稳定根。历史文档旧工作区路径仅代表当时运行上下文；读取保留产物按稳定根对应原相对路径，原始日志/回执内容未改。日常两端、其他任务、业务源码、协议和真机待测状态保持；本轮只做归档及文档静态核对，本地提交，不构建/测试/部署/关机/重启/推送。

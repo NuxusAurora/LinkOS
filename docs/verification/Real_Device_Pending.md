@@ -214,7 +214,7 @@ Windows实现 `2508017`（独立 `codex/desktop-media-receive`）；固定EXE SH
 
 实现`69f887cb14522b1a322f956c4fd7956895c20c0b`，codex/peripheral-session-fixes，基线main333315c。第一阶段最终#190 passed，core63/前端2/Rust41/目录与导航7复用#189同运行源码；#190实际Camera2/TLS照片及关闭后台胶囊后的切页/旋转/SAF取消/返回/Home仪器1+宿主1通过。详见[本轮证据与限制](Peripheral_Session_Fixes_2026-10-08.md)。
 
-手机待测APK为`C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk`，SHA256 `99a9464c16409e9ce95f124845c955e810e40bc855c76911bcd6826098fdb3bb`。Windows源也包含根层翻页修复，须从本版或包含本实现的main重建正式EXE后集中验收；2026-10-07旧EXE未替换。取第二阶段票，显式核对真实手机serial/型号/OS并安装本版，原绑定保留；特殊权限仍由用户在系统界面确认。
+手机待测APK为`D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved/artifacts/peripheral-session-fixes/LinkOS.apk`，SHA256 `99a9464c16409e9ce95f124845c955e810e40bc855c76911bcd6826098fdb3bb`。Windows源也包含根层翻页修复，须从本版或包含本实现的main重建正式EXE后集中验收；2026-10-07旧EXE未替换。取第二阶段票，显式核对真实手机serial/型号/OS并安装本版，原绑定保留；特殊权限仍由用户在系统界面确认。
 
 | ID | 新版本受影响范围及复测步骤 | 通过标准与准备/用户操作 | 当前状态 |
 | --- | --- | --- | --- |

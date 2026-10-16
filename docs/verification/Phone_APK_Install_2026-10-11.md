@@ -1,9 +1,11 @@
 # 手机 APK 覆盖安装（2026-10-11）
 
+2026-10-16归档补充：原安装来源APK已保全到D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved/artifacts/peripheral-session-fixes/LinkOS.apk，原SHA256不变。旧checkout已管理归档；下列实际执行命令保留当时C盘路径，后续读取文件使用保全位置。详见[释放记录](Old_Worktree_Release_2026-10-16.md#peripheral-session-fixes所属聊天归档完成379)，本次没有重新安装或功能验收。
+
 用户要求“帮手机安装apk”。本轮只安装2026-10-08目录预算/内部外设页修复产物并核对启动。日期使用America/Los_Angeles；手机系统安装时间单独保留。
 
 - 主线起点：`09a1357262502e8f81c4dccf964781883d7185ca`；功能实现`69f887cb14522b1a322f956c4fd7956895c20c0b`。
-- APK：`C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS/artifacts/peripheral-session-fixes/LinkOS.apk`，37,815,907字节，包名`dev.linkos.app`，versionName`0.1.0`、versionCode`1`，minSdk31/targetSdk36。
+- APK：`D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved/artifacts/peripheral-session-fixes/LinkOS.apk`，37,815,907字节，包名`dev.linkos.app`，versionName`0.1.0`、versionCode`1`，minSdk31/targetSdk36。
 - SHA-256：`99a9464c16409e9ce95f124845c955e810e40bc855c76911bcd6826098fdb3bb`，与[第一阶段#189/#190证据](Peripheral_Session_Fixes_2026-10-08.md)一致。
 - 物理USB目标：HUAWEI PLA-AL10，serial`3EV0225618004634`。所有设备命令显式指定该serial。
 - FIFO **#193** active/ready后安装，passed释放仅代表安装与启动成功。**#194**仅维护文档、静态核对和本地提交，不增加测试结论。
