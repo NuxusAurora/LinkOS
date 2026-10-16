@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
-data class CapturePreview(val bitmap:Bitmap?=null,val camera:Boolean=false,val microphone:Boolean=false,val detail:String="尚未采集",val photoBusy:Boolean=false)
+data class CapturePreview(val bitmap:Bitmap?=null,val camera:Boolean=false,val microphone:Boolean=false,val detail:String="尚未采集",val photoBusy:Boolean=false,val rotation:Int=0)
 class CaptureService:Service() {
     companion object {
         private val mutable=MutableStateFlow(CapturePreview());val preview=mutable.asStateFlow()
@@ -98,18 +98,21 @@ class CaptureService:Service() {
                 val jpeg=ByteArrayOutputStream();YuvImage(nv21,ImageFormat.NV21,image.width,image.height,null).compressToJpeg(Rect(0,0,image.width,image.height),70,jpeg)
                 val raw=jpeg.toByteArray()
                 val decoded=BitmapFactory.decodeByteArray(raw,0,raw.size)?:return@use
-                val rotated=Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,Matrix().apply {postRotate(displayOrientation().toFloat())},true)
-                if(decoded!==rotated)decoded.recycle()
-                if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty()){rotated.recycle();return@use}
-                mutable.value=mutable.value.copy(bitmap=rotated,camera=true,detail="摄像头已就绪")
+                val rotation=displayOrientation()
+                if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty()){decoded.recycle();return@use}
+                mutable.value=mutable.value.copy(bitmap=decoded,rotation=rotation,camera=true,detail="摄像头已就绪")
                 val streaming=cameraRequests.toList().filter {runtime.peripherals.current(it)?.op=="camera"}
                 if(streaming.isNotEmpty()) {
+                    // Only the network JPEG needs rotated pixels. Local preview rotates at draw time.
+                    val rotated=Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,Matrix().apply {postRotate(rotation.toFloat())},true)
+                    try {
                     val output=ByteArrayOutputStream();var quality=65
                     do {output.reset();rotated.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=10}while(output.size()>PeripheralProtocol.MAX_PAYLOAD && quality>=15)
                     if(output.size()<=PeripheralProtocol.MAX_PAYLOAD && !destroyed.get() && generation==cameraGeneration.get()) {
                         val bytes=output.toByteArray()
                         streaming.forEach {id->if(runtime.peripherals.current(id)?.op=="camera"){if(!runtime.peripherals.state.value.camera)runtime.peripherals.status(id,"streaming","摄像头正在使用");runtime.peripherals.media(id,1,bytes,now)}}
                     }
+                    } finally {if(rotated!==decoded)rotated.recycle()}
                 }
             } catch(e:Exception){main.post {if(generation==cameraGeneration.get())failCamera(e.message?:"摄像头帧处理失败")}}
         }} ,handler)}

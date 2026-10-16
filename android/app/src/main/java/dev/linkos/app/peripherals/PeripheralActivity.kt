@@ -7,20 +7,19 @@ import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.LinkApplication
 import dev.linkos.app.ui.PhoneHeader
 import dev.linkos.app.ui.PhoneTheme
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class PeripheralActivity:ComponentActivity() {
     private val permissionSetup=dev.linkos.app.PermissionSetup(this)
@@ -49,7 +48,8 @@ class PeripheralActivity:ComponentActivity() {
         getSystemService(android.app.NotificationManager::class.java).cancel(7301)
         setContent {
             val state by runtime.peripherals.state.collectAsStateWithLifecycle()
-            val preview by CaptureService.preview.collectAsStateWithLifecycle()
+            val controls=remember {CaptureService.preview.map {it.copy(bitmap=null,rotation=0)}.distinctUntilChanged()}
+            val preview by controls.collectAsStateWithLifecycle(CapturePreview())
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -59,7 +59,7 @@ class PeripheralActivity:ComponentActivity() {
                         Text(state.detail,style=MaterialTheme.typography.bodyMedium)
                         if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
                         if(section!="folders") {
-                        preview.bitmap?.let {Image(it.asImageBitmap(),"实时摄像头预览",Modifier.fillMaxWidth().heightIn(max=360.dp),contentScale=ContentScale.Fit)}
+                        LocalCameraPreview()
                         if(preview.camera || preview.microphone) {
                             Text(listOfNotNull(if(preview.camera)"摄像头使用中" else null,if(preview.microphone)"麦克风使用中" else null).joinToString(" · "))
                             OutlinedButton(onClick={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))}){Text("停止全部采集")}
