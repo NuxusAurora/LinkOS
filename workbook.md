@@ -111,3 +111,10 @@
 - 共享资源：FIFO、C:/Users/jacky/.codex/worktrees/usb-update-api31/LinkOS；node_modules junction只解除自身，不动phone-app-update共享目标。
 - 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31；现有USB升级产物/日志/备份继续保留D:/tool/LinkOS/.builds/usb-update-api31-20261011与usb-deploy-20261011-01a12e5c，无临时缓存。
 - 协作：登记票#365；清理与文档收尾另取FIFO，保留其他任务的条目/锁/工作区。
+
+## task: peripheral-session-archive-20261016
+- 状态：登记后另取共享资源清理资格；开始/更新：2026-10-16T04:03:06.461649-07:00。
+- 目的：按用户经原发起聊天授权，仅归档本聊天C:/Users/jacky/.codex/worktrees/peripheral-session-fixes/LinkOS；停止历史待办，不构建/测试/部署/关机/推送。
+- 范围：核对main包含09a1357、干净与无依赖；迁移APK/截图/日志/报告及外部8个探针文件，逐项SHA；只解除两共享junction自身，使用管理archive_worktree并核对附件/磁盘/Git。
+- 保留根：D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved；原相对路径保持，外部探针放external-cargo-target。无一次性缓存，commands/清单/回执持久保存于本根。
+- 文档：后续仅更新本条登记、HANDOFF/RUNBOOK及Old_Worktree_Release、Peripheral_Session_Fixes、Phone_APK_Install、Real_Device_Pending的本任务归档引用；其他聊天记录、业务与日常两端保持。
