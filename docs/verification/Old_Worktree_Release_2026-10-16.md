@@ -59,3 +59,14 @@ FIFO #369在所属聊天核对并归档`C:/Users/jacky/.codex/worktrees/screen-b
 47项ignored输出/报告共40064376字节完成保全：两份APK复用`D:/tool/LinkOS/.builds/screen-background-fix-20261011/LinkOS-network-diagnostics.apk`及`LinkOS-network-diagnostics-test.apk`的既有相同SHA副本，45份报告/输出元数据/历史已停止marker按原相对路径补存至同根`worktree-preserved-20261016/`，新增350118字节。47项及稳定根原有85个文件归档前后SHA256全部一致；原日志、命令和rollback私有备份保持。完整路径/字节/SHA及归档回执为同根`worktree-archive-20261016.json`、`worktree-archive-tool-20261016.json`。
 
 archive_worktree返回queued后，list_artifacts确认archived_worktree，磁盘目录及Git登记均已移除；分支codex/screen-background-fix与提交/可恢复快照保留。旧目录逻辑大小111071966字节（约105.93MiB），不把它当作磁盘空闲空间实测。未跟随或删除共享目标；主目录、日常两端和其他任务保持。本次只有文档/文件摘要/归档状态静态核对，无业务变更、构建、功能/真机测试、部署、关机或推送。前文14个是#359结束时历史盘点，此段只更新本工作区。
+
+
+## 所属聊天补充：phone-screen-mirroring 已归档（FIFO #371）
+
+本次用户要求仅释放旧工作区，替代本聊天历史未完成的开发/构建/部署/真机待办。取得 #371 active/ready 后重查 main `0db8d2e80bd1783a5c76fb92adc9fe7f03a45863`，旧工作区干净，HEAD `98094d94f26a0d900aea1110bd17b70163f6812a` 已为 main 祖先；无运行进程或活动测试依赖。未继续旧开发、无业务改动/构建/设备或功能验收。
+
+归档前迁移 **66文件/40,724,319字节** 至 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-mirroring-preserved/`，保留原相对路径。包括两APK与输出元数据、manifest/lint/core测试报告及结果、core.jar、Windows dist/gen和历史lane-b回执。迁移前后及归档后逐项SHA256一致；该目录下APK为历史版本，不作为最新main发行包。凡历史记录引用旧worktree这些产物，以此稳定根加原相对路径查阅。
+
+只解除旧工作区 `.tools` 和 `windows/node_modules` 两个junction自身，未跟随目标删除；主工作区共享工具/依赖的哨兵文件SHA仍一致。Codex `archive_worktree`返回queued后，确认本聊天附件成为`archived_worktree`（附件ID `01a14468-9d9d-73b2-984a-fe95cade044e`），原磁盘目录与Git worktree登记均移除，`codex/phone-screen-mirroring`分支仍指向原HEAD。原目录不跟随链接113,865,958字节，其中2,042份构建缓存70,771,366字节随管理归档回收；没有清理D盘现有投屏交付包/历史证据或共享工具。非磁盘空闲空间差测量。
+
+逐文件摘要、旧/新路径、共享链接及归档后核验集中在 `.builds/old-worktree-release-20261016/phone-screen-mirroring-receipt.json`。本节仅追加所属工作区释放事实；原14项跨聊天拒绝为当时历史状态，其他所属聊天归档结果分别记录。main只维护本节和workbook，不部署、不推送、不关机或重启。

@@ -122,3 +122,6 @@
 - 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/feature-isolation-preserved；收据/脚本同父目录feature-isolation-*；无临时缓存。
 - 依赖：干净HEAD b3c2770已在main，无目标路径进程或本工作区活动测试；主区共享node_modules与既有集成证据保持。
 - 协作：#367纯文档登记，后续清理和文档收尾另取号；仅更新本任务事实与证据引用。
+
+
+2026-10-16 phone-screen-archive-20261016结束：FIFO #371已SHA保留66文件/40,724,319字节，管理归档phone-screen-mirroring；附件archived_worktree、磁盘/Git登记移除，分支/提交及共享工具保持。回收约70.8MB独占构建缓存，历史产物/回执稳定根见docs/verification/Old_Worktree_Release_2026-10-16.md补充节；无临时缓存/自有进程，不继续历史开发/测试/部署、不推送/关机。活动登记结束。
