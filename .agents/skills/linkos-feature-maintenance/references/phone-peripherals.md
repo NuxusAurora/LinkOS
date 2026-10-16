@@ -32,7 +32,7 @@
 
 `SharedStorageFolders.kt` 提供内部存储/挂载卷根目录，默认按可信电脑开放只读能力，与原 SAF 目录并存。所有文件权限撤回或电脑共享关闭时能力立即失效；撤回后保持关闭。断连清除随机 ID；每次访问核对电脑、权限和 canonical path，拒绝越界符号链接及系统保护目录；不传原始路径，不增加手机写回。`AndroidFileAccess.selected` 的 file URI 仅由本机目录/拍照缓存生成。
 
-`CaptureService.kt` 快门停止连续预览，完成后恢复；捕获中止和 15 秒 JPEG 超时按请求/相机代际处理，超时退出忙状态、关闭重建相机，电脑重新请求可重试。照片先写私有临时 JPEG，相册保存异常不再阻止发送；PhonePeripherals 在传输结束、取消、断连清理缓存。单个拍照超时不终止麦克风；已有摄像头请求重建预览。模拟器成功不能证明 Huawei HAL 通过。
+`CaptureService.kt` 快门停止连续预览，完成后恢复；捕获中止和 15 秒 JPEG 超时按请求/相机代际处理，超时退出忙状态、关闭重建相机，电脑重新请求可重试。2026-10-01用户要求不尝试保存手机相册：照片只写私有临时 JPEG，禁止相册插入/发布/媒体扫描；PhonePeripherals 在传输结束、取消、断连清理缓存。单个拍照超时不终止麦克风；已有摄像头请求重建预览。模拟器成功不能证明 Huawei HAL 通过。
 
 验证入口：PeripheralDeviceTest、实际 Camera2/TLS 的 PeripheralBridgeDeviceTest、SharedStorageDeviceTest（隔离 AVD app-op；跨电脑/撤权/能力失效/越界链接）。#103/104相机真实模拟器链路及#105目录边界通过；Android/media保留只读访问，data/obb仍拒绝。排队阶段已登记清理回调，未开始发送就取消/断连也清理缓存。专项记录见 docs/verification/Photo_Folder_Access_2026-10-01.md，物理/OEM和强制丢失JPEG超时尚未实测，源码超时检查不当作真机通过。
 

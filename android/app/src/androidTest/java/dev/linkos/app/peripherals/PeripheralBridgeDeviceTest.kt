@@ -5,6 +5,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.linkos.app.LinkApplication
+import dev.linkos.app.MainActivity
 import dev.linkos.core.PairingProtocol
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -75,6 +76,14 @@ class PeripheralBridgeDeviceTest {
             awaitStep("camera stopped"){CaptureService.preview.first {!it.camera && !it.microphone}}
             awaitStep("photo request cleared"){runtime.peripherals.state.first {it.requests.none {r->r.id==request.id}}}
             awaitStep("forged capability rejected"){runtime.peripherals.state.first {it.detail.contains("条目已失效")}}
+            context.contentResolver.query(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.Images.Media._ID),android.provider.MediaStore.Images.Media.DISPLAY_NAME+"=?",arrayOf(createdPhotoName),null)!!.use {assertFalse("Captured photo must not be written to the gallery",it.moveToFirst())}
+            assertFalse("Temporary captured JPEG must be cleaned after delivery",java.io.File(context.cacheDir,createdPhotoName!!).exists())
+            context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            delay(5000);ui.waitForIdle(100,1000)
+            if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache()
+            assertFalse("Completed transfer hint must disappear",tree(ui.rootInActiveWindow).any {it.text?.toString()=="传输完成"})
+            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            ui.waitForIdle(500,3000);delay(1000)
             ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
             ui.waitForIdle(500,3000);delay(1000)
             assertEquals("Activity recreation must retain the session",target.serverId,runtime.controller.state.value.connectedId)

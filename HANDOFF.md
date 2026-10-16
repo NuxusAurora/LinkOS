@@ -255,7 +255,7 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 ## Wi-Fi 自动排除虚拟IP（2026-10-01）
 
-独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-040待集中真机测试。
+独立codex/wifi-physical-address，基线main75b74ec，实现1786c1f。Windows通过GetIfEntry2硬件标志/Up状态/以太网或Wi-Fi类型过滤，旧保存虚拟地址自动回退到有效候选。FIFO #119前端构建成功、Rust40通过4手动桥接忽略；同源原生枚举仅192.168.43.93，排除Hyper-V172.24.144.1。解耦复查通过：系统过滤模块→session只读候选→原设置选择，无UI反向依赖或共享可变状态。详见docs/verification/Wifi_Physical_Address_2026-10-01.md；RD-041待集中真机测试。
 
 历史交付时普通客户端PID9552从main下固定输出运行，保留设计分支；当时未替换EXE或修改手机endpoint。2026-10-07已核对 main `c82d5ff` 包含实现 `1786c1f`，并完成上述新版构建；旧手机地址仍需详情更新或重新扫码原身份绑定。本机自动枚举成功不等于手机LAN连接通过，RD-040状态不变。
 
@@ -685,3 +685,9 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 - WSS/QR/信任及历史双向文件完成记录中的本机验收；聊天/后台悬浮/仅蓝牙等新增源码入口已实现、待联测，输入/通知镜像未实现。BLE 元数据不可信，0xFFFF 只用于内部开发测试。
 - 工具链、构建缓存、APK/EXE、诊断、截图不提交；图标 PNG/ICO 是必需的源资产，应随 SVG 提交。
 - 仅本地提交相关工作，不推送、不发布。
+
+## 拍照不写相册与完成提示淡出（2026-10-01）
+已完成：独立codex/photo-transfer-fade，基线75b74ec，实现14242ec；JPEG只用私有缓存发送，两端完成提示停留2.5秒后1.2秒淡出。#118Android61/构建lint、#120API36真实拍照桥及无相册/清理/提示消失、#121Windows淡出/恢复/失败与Rust36/前端2通过；初次失败及限制见docs/verification/Photo_Transfer_Fade_2026-10-01.md。
+下一步：RD-041待用户集中真机测试；APK在设计worktree的android/app/build/outputs/apk/debug/app-debug.apk，未安装真手机/替换正式EXE；所有测试票已关闭，不推送。
+
+最终集成：c641c2e已包含main c82d5fff；#124 Rust40/前端构建/浏览器完成隐藏与任务恢复/API36拍照桥两端各1通过，资源清理。唯一清单冲突保留双方并将拍照条目改为RD-041。main普通EXE仍运行，保持独立设计分支；下一步在main可用时另领合入票快进固定候选，真机安装/观感按RD-041集中验收。验证详情见Photo_Transfer_Fade_2026-10-01.md。

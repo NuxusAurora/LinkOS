@@ -51,9 +51,12 @@
 #island-location:focus-visible {outline:2px solid #b9d9ff;outline-offset:2px}
 button {transition:background 150ms ease,opacity 150ms ease,transform 150ms ease}button:active:enabled {transform:scale(.98)}
 @media (prefers-reduced-motion: reduce) {
+  .transfer-island {animation:none!important}
   .t-resize { transition: none !important; }
   .t-modal { transition: none !important; }
   .device-select,.device-avatar,.island-expanded,#island-progress::-webkit-progress-value,button {transition:none!important}
   .device-select:hover:enabled,.device-select:active:enabled,button:active:enabled {transform:none}
 }
+.transfer-island.is-fading {animation:transfer-complete-fade 1200ms ease-out forwards;pointer-events:none}
+@keyframes transfer-complete-fade {from {opacity:1} to {opacity:0}}
 @media(max-width:600px) {.transfer-heading {align-items:flex-start}.transfer-heading h1 {font-size:29px}.send-bar {flex-direction:column;align-items:stretch}.sidebar {display:flex;width:100%;padding:12px 20px;position:static;border-right:0;border-bottom:1px solid var(--line)}.sidebar-label,.sidebar-bottom {display:none}#app {flex-direction:column}.app-nav {display:flex;margin-top:12px}.app-nav button {flex:1}.airdrop-stage {min-height:200px}.file-device {width:calc(50% - 8px)} }

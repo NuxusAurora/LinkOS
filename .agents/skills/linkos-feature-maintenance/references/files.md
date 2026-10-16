@@ -65,3 +65,7 @@
 - 输出 artifacts/sprint3-device：视频、测试主机日志、benchmark.json、windows-memory.csv，均忽略；finally 移除专用 reverse/QR/私有测试文件与测试媒体，不重启 ADB。USB 成功不证明 Wi-Fi、SAF 手动操作或 Compose 外观，三者另行验收。
 - 交付同步 HANDOFF/RUNBOOK/验证文件，按实际证据列未测矩阵：100 MiB USB/Wi-Fi、手机预览/大字体/横屏、系统选择器、磁盘满、掉电残留、网络故障、更多设备。不得提前承诺网速或把构建描述成真机成功。
 - 本轮开始联测：USB 双向各 100 MiB 通过（在混合分派修复前）；修复后正式 Wi-Fi txt/PNG/手机回传与蓝牙双向 131073 字节（三块）通过，源/实收 SHA-256 一致，默认免确认。原广播方式蓝牙再次回传生成 `(1)` 且原/新哈希一致、图片同样重名另存；实际图片图库打开已验证。完整 evidence 与剩余项在 `docs/verification/Chat_Bluetooth_2026-09-28.md`，不将小文件结果扩展为蓝牙大文件吞吐保证。
+
+2026-10-01 完成提示：Android TransferIsland与Windows transfer.ts/transfer.css成功状态停留2500ms后淡出1200ms并移除；任务id/phase变化取消旧计时并重新显示，不更改引擎完成状态/文件记录。失败/取消/拒绝仅收起供查看。Windows移除后释放activity-space，淡出时inert，减少动态效果时立即移除；Compose遵循系统动画缩放。保持现有弹性宽度、信息层级和可访问按钮。验证真实Camera2桥的无相册/缓存清理/提示消失及Windows夹具完成→活动恢复，证据Photo_Transfer_Fade_2026-10-01。
+
+2026-10-16旧分支整合：完成发送停留2.5秒后1.2秒淡出；有收件位置的完成任务保留main的8秒入口窗口，hover/focus时不移走操作。新任务/终态变化和卸载取消旧计时器，减少动态效果直接隐藏；Android Compose按任务/阶段管理visible，终态不写业务状态。整合证据见Legacy_Three_Integration_2026-10-16。

@@ -9,7 +9,6 @@ import android.graphics.*
 import android.hardware.camera2.*
 import android.media.*
 import android.os.*
-import android.provider.MediaStore
 import android.util.Range
 import androidx.core.app.NotificationCompat
 import dev.linkos.app.LinkApplication
@@ -119,15 +118,7 @@ class CaptureService:Service() {
                 val name="LinkOS_${System.currentTimeMillis()}_${id.take(6)}.jpg"
                 val file=java.io.File(cacheDir,name)
                 try {file.outputStream().use {it.write(bytes)}}catch(e:Exception){file.delete();throw e}
-                // The OEM gallery provider must not gate delivery of the captured JPEG.
-                runCatching {
-                    val values=ContentValues().apply {put(MediaStore.Images.Media.DISPLAY_NAME,name);put(MediaStore.Images.Media.MIME_TYPE,"image/jpeg");put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/LinkOS");put(MediaStore.Images.Media.IS_PENDING,1)}
-                    val uri=contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:error("照片保存失败")
-                    try {
-                        contentResolver.openOutputStream(uri)?.use {it.write(bytes)}?:error("照片保存失败")
-                        check(contentResolver.update(uri,ContentValues().apply {put(MediaStore.Images.Media.IS_PENDING,0)},null,null)==1)
-                    }catch(e:Exception){contentResolver.delete(uri,null,null);throw e}
-                }.onFailure {android.util.Log.w("LinkOS-photo","相册保存失败，继续发送电脑")}
+                // Keep the JPEG only in private cache until delivery finishes; never write to the gallery.
                 main.post {try {runtime.peripheralAccess.deliver(id,runtime.fileAccess.selected(android.net.Uri.fromFile(file))){file.delete()};stop(id)}catch(e:Exception){file.delete();runtime.peripherals.finish(id,"failed",e.message?:"照片发送失败");stop(id)}}
             } catch(e:Exception){main.post {runtime.peripherals.finish(id,"failed",e.message?:"拍照失败");stop(id)}}
             mutable.value=mutable.value.copy(photoBusy=false)

@@ -1,6 +1,9 @@
 package dev.linkos.app.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -53,11 +56,17 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
 @Composable fun TransferIsland(state:TransferState,onCancel:()->Unit) {
     if(state.phase=="idle")return
     var expanded by remember(state.id) {mutableStateOf(true)}
-    LaunchedEffect(state.phase) {if(state.phase in setOf("completed","cancelled","rejected","failed")) {kotlinx.coroutines.delay(2500);expanded=false}}
+    var visible by remember(state.id) {mutableStateOf(true)}
+    LaunchedEffect(state.id,state.phase) {
+        visible=true
+        if(state.phase=="completed") {kotlinx.coroutines.delay(2500);visible=false}
+        else if(state.phase in setOf("cancelled","rejected","failed")) {kotlinx.coroutines.delay(2500);expanded=false}
+    }
     val ratio=if(state.size>0) (state.bytes.toFloat()/state.size).coerceIn(0f,1f) else if(state.phase=="completed") 1f else 0f
     val progress by animateFloatAsState(ratio,label="文件进度")
     val title=when(state.phase) {"preparing"->"准备发送";"waiting"->"等待接收";"offered"->"收到文件请求";"transferring"->if(state.direction=="send") "正在发送" else "正在接收";"verifying"->"正在校验";"completed"->"传输完成";"failed"->"传输未完成";"rejected"->"未接收";else->"已取消"}
     val phase = when { state.phase=="completed" -> IslandConnectionPhase.CONNECTED; state.active -> IslandConnectionPhase.CONNECTING; else -> null }
+    AnimatedVisibility(visible=visible,exit=fadeOut(tween(1200))) {
     IslandSurface(phase, Modifier.padding(horizontal=20.dp,vertical=10.dp).widthIn(max=520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
     Column(Modifier.fillMaxWidth()
         .animateContentSize(spring(dampingRatio=.82f,stiffness=400f)).clickable(role=Role.Button,onClickLabel=if(expanded) "收起传输详情" else "展开传输详情") {expanded=!expanded}.padding(horizontal=20.dp,vertical=14.dp).semantics {contentDescription="$title ${state.name}";stateDescription=if(expanded) "已展开" else "已收起"}) {
@@ -75,6 +84,8 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
         }
     }
     }
+}
+
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
