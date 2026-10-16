@@ -19,6 +19,13 @@
 
 2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
 
+<!-- 以下为旧分支当时记录；当前版本与状态以上方最新记录及本轮整合证据为准。 -->
+## 2026-10-01 Windows安装与系统路径修复
+
+`windows_paths.rs`统一Shell/CF_HDROP反斜线、本地与UNC verbatim路径，保留UTF-16；媒体桥用SHParseDisplayName/SHOpenFolderAndSelectItems打开父目录并选中真实收件文件，COM/PIDL按作用域清理。图片格式及哈希后复制/失败重试边界不变。注册后的probe必须在MFShutdown/CoUninitialize之前Reset IMFActivate，否则曾实测0xc0000005。install-camera.ps1用Start-Process -Wait -PassThru读取regsvr32退出码。系统组件已安装，signed VB-CABLE可枚举，真实手机音视频仍待RD-036。
+
+验证FIFO#116：Rust38、显式OS剪贴板1、前端2、原生/release；实际Explorer选中/文件粘贴哈希/Paint图片粘贴通过。新增ignored回归 `actual_system_photo_clipboard_and_file_location` 须独占桌面/剪贴板取号，会留下专属测试图供实际粘贴，不能默认加入并发回归。证据见 `docs/verification/Desktop_Media_Receive_2026-10-01.md`；RD-037只完成本机系统粘贴子范围，实体手机/完整目录仍待测。
+
 ## 2026-10-01 拍照等待与统一权限
 
 用户追加授权 LinkOS 所需全部权限、默认共享所有系统允许访问的共享存储目录。`PermissionSetup.kt` 首次启动串行申请相机、麦克风、附近设备、短信和通知，再打开所有文件访问/悬浮窗系统设置；拒绝可从“开启所需权限”重试。授予权限不自动开启采集或验证码功能，拍照仍由用户按快门。

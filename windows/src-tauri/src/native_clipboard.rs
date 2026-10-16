@@ -70,10 +70,11 @@ impl crate::peripherals::PhotoAccess for NativeClipboard {
         image
             .write_to(&mut png, image::ImageFormat::Png)
             .map_err(|_| "图片剪贴板编码失败")?;
-        let units = path
+        use std::os::windows::ffi::OsStrExt;
+        let shell_path = crate::windows_paths::shell_path(path);
+        let units = shell_path
             .as_os_str()
-            .to_string_lossy()
-            .encode_utf16()
+            .encode_wide()
             .chain([0, 0])
             .collect::<Vec<_>>();
         let mut drop = vec![0u8; 20];
@@ -174,6 +175,64 @@ mod photo_tests {
         std::fs::write(&path, b"invalid jpeg").unwrap();
         assert!(clipboard.prepare(&path).is_err());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    // Explicit desktop-exclusive acceptance: this writes the system clipboard
+    // and leaves a known image there for an actual Paint / Explorer paste.
+    #[test]
+    #[ignore = "requires exclusive desktop/clipboard test ticket"]
+    fn actual_system_photo_clipboard_and_file_location() {
+        use std::os::windows::ffi::OsStrExt;
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn CreateWindowExW(ex: u32, class: *const u16, title: *const u16, style: u32,
+                x: i32, y: i32, w: i32, h: i32, parent: isize, menu: isize,
+                instance: isize, param: *const std::ffi::c_void) -> isize;
+            fn DestroyWindow(window: isize) -> i32;
+        }
+        struct Owner(isize);
+        impl Drop for Owner {
+            fn drop(&mut self) { unsafe { DestroyWindow(self.0); } }
+        }
+        let class: Vec<u16> = "STATIC".encode_utf16().chain([0]).collect();
+        let owner = Owner(unsafe { CreateWindowExW(0, class.as_ptr(), class.as_ptr(), 0,
+            0, 0, 0, 0, 0, 0, 0, std::ptr::null()) });
+        assert_ne!(owner.0, 0);
+        let root = std::env::temp_dir().join("LinkOS-photo-shell-acceptance");
+        std::fs::create_dir_all(root.join("Received")).unwrap();
+        let mixed = root.join("Received/照片 1.png");
+        image::RgbImage::from_pixel(9, 7, image::Rgb([12, 45, 210])).save(&mixed).unwrap();
+        let clipboard = NativeClipboard::default();
+        clipboard.set_owner(owner.0);
+        clipboard.prepare(&mixed).unwrap().commit().unwrap();
+        unsafe {
+            OpenClipboard(Some(HWND(owner.0 as *mut _))).unwrap();
+            let _open = Open;
+            let handle = GetClipboardData(15).unwrap();
+            let mem = windows::Win32::Foundation::HGLOBAL(handle.0);
+            let ptr = GlobalLock(mem);
+            assert!(!ptr.is_null());
+            let bytes = std::slice::from_raw_parts(ptr.cast::<u8>(), GlobalSize(mem));
+            assert_eq!(&bytes[..4], &20u32.to_le_bytes());
+            assert_eq!(&bytes[16..20], &1u32.to_le_bytes());
+            let units: Vec<u16> = bytes[20..].chunks_exact(2)
+                .map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
+            let expected: Vec<u16> = crate::windows_paths::shell_path(&mixed)
+                .as_os_str().encode_wide().chain([0, 0]).collect();
+            assert_eq!(units, expected);
+            assert!(!units.contains(&(b'/' as u16)));
+            let _ = GlobalUnlock(mem);
+            let handle = GetClipboardData(8).unwrap();
+            let mem = windows::Win32::Foundation::HGLOBAL(handle.0);
+            let ptr = GlobalLock(mem);
+            let bytes = std::slice::from_raw_parts(ptr.cast::<u8>(), GlobalSize(mem));
+            assert_eq!(&bytes[4..8], &9i32.to_le_bytes());
+            assert_eq!(&bytes[8..12], &7i32.to_le_bytes());
+            assert_eq!(&bytes[40..43], &[210, 45, 12]);
+            let _ = GlobalUnlock(mem);
+        }
+        crate::media_bridge::open(&mixed, true).unwrap();
+        println!("SHELL_PHOTO_FIXTURE={}", mixed.display());
     }
 }
 impl crate::clipboard::Access for NativeClipboard {
