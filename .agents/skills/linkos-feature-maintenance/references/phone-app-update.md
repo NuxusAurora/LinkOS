@@ -1,5 +1,7 @@
 # USB 手机应用升级维护
 
+正式桌面打包：优先既有Tauri CLI构建入口；若隔离工作区仅复用已核实同源前端dist而直接Cargo构建，必须显式`--features tauri/custom-protocol`，否则即使`--release`仍可能加载devUrl（127.0.0.1:1420）。#410已真实复现，#411正确特性构建/#412普通窗口及原绑定Wi-Fi恢复；证据Camera_Preview_Performance_2026-10-16。配套APK签名/摘要及API启动之外，交付必须查看真实正式EXE窗口页面，不能把API可用当WebView页面加载成功。错误delivery-407桌面禁止复用，当前delivery-411与phone-package-407同源。
+
 2026-10-11部署发现Huawei Android12/API31将firstInstallTime放在包级，而#214 API36在当前用户块；原版安全拒绝“无法核对原安装记录”，未安装。修复6d5b797/#221第一阶段通过，证据见docs/verification/USB_Update_API31_2026-10-11.md；#222已合入main；#223真实Huawei产品按钮升级至0.1.1、原user/安装时间/inode及信任DB/WAL/SHM摘要和启动通过，普通修复EXE已部署。连接页仍尝试Wi-Fi重连，原绑定/Keystore实际认证和其余矩阵按RD-044待集中验收。更新parse_package时优先当前用户块的唯一非空安装时间，缺字段才使用首个User块之前的唯一非空包级字段；不能拿当前用户之前另一用户的字段兜底，也不能忽略所选范围空/重复。用户installed/inode、完整Phone目标核对及明确安装流程仍必需。新增supports_package_install_time_without_borrowing_other_users、rejects_ambiguous_or_empty_install_time_metadata覆盖实际Huawei格式和异常，不改UI/协议/Android包。
 
 本轮用户授权下一版本先USB自动准备及提供安装；设计与解耦约定见`docs/plans/Phone_App_Update.md`。实现932b7ca、最终#214第一阶段自动回归/实际AVD覆盖安装/数据标识与信任摘要/正常和720px UI及限定解耦复核通过，证据与失败历史集中见`docs/verification/Phone_App_Update_2026-10-11.md`；真实USB/Huawei OEM/生产绑定有效性按RD-044待用户集中测试。#214时点尚未部署，当前修复版两端部署见上述本轮证据。旧APK缺少升级接收器，禁止向旧v1发送新查询/认证字段；现有认证/聊天/文件协议不变，不读取生产信任或绕过系统权限。

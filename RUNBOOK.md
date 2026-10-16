@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 当前有效日常组合（2026-10-16）
+
+main74403de，相机实现c3317d5；手机phone-package-407，电脑必须使用delivery-411（稳定根`.builds/camera-preview-performance-20261016`），**禁止部署delivery-407电脑包**。直接Cargo需`--features tauri/custom-protocol`，`--release`本身不保证正式页面；详情[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)。#412普通PID29104窗口/原绑定Wi-Fi与身份配置已核对，手机无采集；第二轮相机CPU与体感/快门仍待新真机票，电脑API启动不代替页面验收。
+
 ## 相机第二轮复测入口（2026-10-16）
 
 最新候选c3317d5，LocalCameraPreview绘制阶段方向变换，PeripheralActivity去重元数据，CaptureService保持照片/网络方向和位图归属。第一阶段#407及实体#404失败/#405诊断见[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)；稳定产物`.builds/camera-preview-performance-20261016/{delivery-407,phone-package-407}`，不要混用原delivery/phone-package。RD-051失败待复测，实际部署/采样先取新真机票，手机每次确认由用户完成。

@@ -109,21 +109,16 @@
 
 ## task: main-dual-deploy-20261016
 - 负责人：当前双端构建与集中验收聊天
-- 状态：双端部署与API已完成，#398拍照整机卡顿待定位；其他集中项继续
+- 状态：main74403de；#412正式桌面窗口/原绑定Wi-Fi恢复，原配置保持；手机第二轮407待实体性能复测，其余集中项继续。
 - 目标：最新main同源双端构建，冒烟后保持原绑定配置覆盖两端，再集中真机验收。
 - 范围：ignored构建输出、验收记录、HANDOFF/RUNBOOK/RD清单；不改业务源码、不推送。
 - 独立缓存区：D:/tool/LinkOS/.builds/main-dual-deploy-20261016
 - 协作提示：main基线1a344138b349835dc5a55ab70c0e8dfd638d08d5；保护其他记录、日常身份与共享工具。
 
-## task: acceptance-desktop-api-20261016
-- 状态：实现baca94a/#395通过、#397已合入main；准备归档，本轮主任务继续相机卡顿诊断。
-- 目标：补集中真机验收所需本机API，文件/外设/投屏/剪贴板快照和既有命令；不扩展业务权限。
-- 范围：desktop_control、独立desktop_operations、local_api、相应Tauri复用、契约/客户端/指导与验收。
-- 解耦约定：HTTP只解析认证；独立operations克隆现有Hub后释放Sessions锁；慢I/O在blocking worker；只读快照去除媒体正文；原取消/销毁/授权及test-instance限制由原服务执行；不增加第二份状态。
-- 缓存：D:/tool/LinkOS/.builds/acceptance-desktop-api-20261016；构建复用已结束本任务main-dual独占target，不触碰其他任务。
+acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保留，开发子任务结束；原集中验收继续。
 
 ## task: camera-preview-performance-20261016
-- 状态：继续修复；当前main/分支7d75ddf。#404实体两轮20–31%单核，用户反馈改善仍卡，性能未通过；#405方法采样完成、采集已停止。
+- 状态：实现c3317d5已合入main74403de，#407相机模拟器复验通过；#411修正正式桌面打包/#412真实窗口恢复。等待第二轮实体取景性能复测；无活动采集。保留worktree供后续迭代。
 - 证据：用户拍照整机卡顿；#400原APK取景线程99-103%单核，精确停止后退出。
 - 范围：CaptureService、YuvPlanes、独立预览绘制/方向几何和仪器测试、维护指导/交接/真机清单；不改协议/拍照尺寸/JPEG/权限/页面操作布局。
 - 解耦约定：纯YUV平面复制不依赖Activity/网络/控制器；CaptureService拥有预览位图/线程/流和失败清理，photo-only不编码网络预览，camera沿用原预算与序号；不可回收仍被UI使用的位图；保持原代际取消和timeout。
