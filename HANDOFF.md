@@ -1,5 +1,9 @@
 # Handoff
 
+## 直接取景实体通过，转全屏相机UI（2026-10-16）
+
+#423手机已同签覆盖native APK(cb6992…)，原数据/绑定配置保持，原Wi-Fi照片送达。相机线程稳定约1–1.5%单核、独立gfx约29.6绘制/秒，用户实际观察确认“画面已经流畅”；ADB快门实际JPEG/图片文件剪贴板格式/图库无新增/临时清理通过，采集退出。用户新要求相机式全屏，须独立设计worktree实现并重新验证；电脑当前delivery-417/PID29788、手机phone-package-417。RD-051网络camera/后台/麦克风等仍待测，详情[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)。不推送。
+
 ## 已合入直接取景版，待USB完成手机更新（2026-10-16）
 
 #420已将72fcb4c快进main，实际328输入与#418一致。#421电脑delivery-417更新到普通PID29788，身份/绑定/配置保持，实际页面正常；但手机ADB列表为空，preflight失败、没有安装或清数据动作，手机仍上一轮phone-package-407，直接取景实体未测。已请求用户USB重连，恢复后新票先preflight成功再同签覆盖phone-package-417、核对Wi-Fi原绑定及取景连续性/快门。准确状态见[相机记录](docs/verification/Camera_Preview_Performance_2026-10-16.md)开头。保留worktree与证据供续测，无活动测试票，不推送。

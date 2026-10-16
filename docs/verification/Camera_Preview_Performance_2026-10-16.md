@@ -1,5 +1,15 @@
 # 拍照预览整机卡顿优化（2026-10-16）
 
+## #423实体直接取景和照片子项通过，新增全屏需求
+
+USB恢复后Huawei user0同签覆盖phone-package-417，APK SHA256 `cb6992e6eb3c2bd2f8680258b322ea43af43306c489a8da42e700e2a48991fa2`；安装前后firstInstallTime/inode与停止状态信任DB/WAL/SHM/shared_prefs保持，启动成功。覆盖脚本内部installed检查在启动前通过；手动重复installed检查放在启动之后因数据库正常变动断言失败，不作为数据迁移失败，不能在启动后继续要求DB字节一致。电脑保留delivery-417/PID29788，原绑定实际Wi-Fi请求/照片送达证明可用。
+
+用户要求代理操作应用内按钮，本轮ADB按真实LinkOS前台节点打开取景与快门；普通应用内确认不再反复要求用户代点，系统特殊权限仍由用户处理。直接取景PID27773，top-H相机3.5/1/1.5/1.5/1%单核；reset后的gfx约8.45秒250帧、4帧超时(1.60%)，无slow bitmap upload。该窗口约29.6次界面绘制/秒，不当传感器帧率测量。首轮用户没看到，随后自动再次打开并保持，用户实际观察后明确“画面已经流畅”，才登记连续性通过。
+
+随即ADB拍一张真实照片：电脑实际JPEG完整解码、CF_DIB/CF_HDROP及实际收件路径匹配，手机LinkOS owner MediaStore IDs前后不变、cache临时JPEG为空，dumpsys无CaptureService。照片原文件/摘要及格式证据见retest-421/photo-result-423.json、peripherals-photo-423-private.json；私有内容不提交。此轮快门由ADB执行，回执旧模板userConfirmedShutter已改为shutterByAdbInLinkOS，用户仅确认流畅度；未冒称真实外部软件粘贴验收。
+
+#423仅性能/照片子范围passed释放。用户另要求“手机画面太小，做成相机那样大小，全屏”，进入新UI设计；RD-051网络camera/后台/麦克风并用与原其他集中矩阵仍未通过。全屏改动后需重新验证取景/方向/快门/停止，不把本次旧小尺寸UI结果自动算新UI通过。
+
 ## 当前部署与恢复条件（#420/#421）
 
 #420已将固定候选72fcb4c7d1a0aed73f0c6cb320cf63ad0ab1da80快进main，实际main328输入与#418一致、工作区干净。#421更新前原Huawei serial 3EV0225618004634已不在ADB列表，`adb devices -l`为空；phone preflight未通过，后续签名校验因缺preflight备份即失败，无安装/卸载/清数据动作。手机仍上一轮phone-package-407（2d8305…），**尚未更新直接取景版**，不得将此刻体感当94a6d87验收。
