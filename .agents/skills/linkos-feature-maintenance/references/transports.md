@@ -54,4 +54,4 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 
 # 目录消息的出站上限
 
-普通认证/控制文本仍为 4096 字节。仅认证后的手机目录响应允许 65536 字节信封；Android `SessionTextLimits` 同时用于 Wi-Fi 与蓝牙出站，蓝牙入站电脑文本仍为 4096 字节。修改时同步 peripheral-v1 与 bluetooth-session-v1 契约以及两端回归，不能统一放宽认证上限。
+普通认证、控制及手机目录响应的完整UTF-8信封均为4096字节；目录通过next偏移分页。Android `SessionTextLimits` 同时约束Wi-Fi与蓝牙出站，入站也保持原限制。修改须同步peripheral-v1、bluetooth-session-v1及两端边界回归，不能恢复历史65536/60000大页例外。2026-10-16整合证据见Feature_Isolation_Integration_2026-10-16；旧#143仅为历史。
