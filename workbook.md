@@ -118,3 +118,10 @@
 - 范围：核对main包含09a1357、干净与无依赖；迁移APK/截图/日志/报告及外部8个探针文件，逐项SHA；只解除两共享junction自身，使用管理archive_worktree并核对附件/磁盘/Git。
 - 保留根：D:/tool/LinkOS/.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved；原相对路径保持，外部探针放external-cargo-target。无一次性缓存，commands/清单/回执持久保存于本根。
 - 文档：后续仅更新本条登记、HANDOFF/RUNBOOK及Old_Worktree_Release、Peripheral_Session_Fixes、Phone_APK_Install、Real_Device_Pending的本任务归档引用；其他聊天记录、业务与日常两端保持。
+
+## task: archive-feature-isolation-20261016-01a11591
+- 状态：旧工作区释放，用户替代历史开发/部署待办；仅归档本聊天feature-isolation。
+- 范围：C:/Users/jacky/.codex/worktrees/feature-isolation/LinkOS；必要ignored产物/证据SHA迁移、共享链接仅解除自身、管理归档；不改业务，不部署/测试/推送。
+- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/feature-isolation-preserved；收据/脚本同父目录feature-isolation-*；无临时缓存。
+- 依赖：干净HEAD b3c2770已在main，无目标路径进程或本工作区活动测试；主区共享node_modules与既有集成证据保持。
+- 协作：#367纯文档登记，后续清理和文档收尾另取号；仅更新本任务事实与证据引用。
