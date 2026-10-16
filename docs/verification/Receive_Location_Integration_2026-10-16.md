@@ -1,5 +1,7 @@
 # 收件位置快捷入口同步复验（2026-10-16）
 
+当前最终同步实现 `cf639907998ae3057257708ff311a07612c570ca`，已包含最新main `e89108dd199ff1ebf46375de18e5bd2621d09c72` 的手机设备布局；#342最终复验通过。下方#340及7c85a80为本轮第一次稳定候选历史。
+
 从最新main `59ccd7748f58a2eac5f33ca86e85e71e87a5c18b`（含本轮前两支）合并到receive-file-location；实现合并提交 `7c85a802f19ef9143f21e63a41bfeca5e51c83ef`。保留双方历史，未rebase/覆盖main。通知源码、契约、设置、原工作区和产物未操作。
 
 ## 冲突和边界
@@ -29,3 +31,13 @@
 feature-isolation已由#334固定候选b3c2770快进main；island-slim已由#338固定候选59ccd77快进main。主线分别核对324份输入，行尾差异和第一支末尾空行规范化见各稳定证据根main-merge回执。第二支主线核对仅2份checkout行尾转换，运行内容一致。
 
 两支worktree均干净；attach_worktree分别返回“This worktree is owned by another task.”，当前聊天没有管理归档附件。未绕过管理工具删除目录或Git元数据；待所属聊天管理归档/平台允许转接。它们不是未提交开发；新证据和当前APK/调试EXE已在稳定D盘。第三支合入后同样检查归档资格；本任务独占编译缓存待全部复用结束再回收，保留APK/EXE及证据。没有推送或部署。
+
+## 最新main同步与最终复验 #342
+
+#340释放、实现/文档提交后，main由其他任务前进至e89108d（手机布局，已含本轮前两支）。在原分支再次merge --no-commit --no-ff；只有HANDOFF/RUNBOOK/真机清单三份文档冲突，保留双方最新记录，无源码冲突。相对第一次候选Windows原始输入完全相同，Android/协议与最新main Git树相同；保留main既有通知设置页面组合，不作额外通知修改。
+
+重新取号#342后，前端15/tsc+Vite、Rust库5/主程序107（10专用忽略）、Edge实际组件全部场景再次通过。327份非Markdown输入前后SHA相同。调试EXE复用#340相同Windows输入的已验产物；本次没有变化的Windows功能不反复重建。
+
+对main已提交#339的source-339.json全部141份Android输入与当前候选逐项核对，原始SHA全部相同（0行尾例外）；检查verification-339.json，复用其core98、两APK、lint0错误/25警告、UI24及明确复用的#337实际TLS设备1/宿主1。该链路的会话/传输既有行为未被本分支新只读位置查询改变；Windows完整Rust回归另已重跑。相关证明保存在android-reuse-339.json与verification-342.json，不将外部任务的测试称为本聊天重新执行。没有追加虚拟机或真机操作。
+
+#342结束前浏览器/测试进程结束，临时profile清理；随后立即提交合并实现cf63990。本次复验候选包含新main，真机RD-042的当前版本以cf63990及最终文档候选为准，第一阶段/第二阶段范围不扩大。
