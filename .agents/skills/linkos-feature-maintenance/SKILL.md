@@ -36,7 +36,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 第一阶段虚拟机通过即提交并登记清单；第二阶段由用户统一验收，当前证据见 HANDOFF |
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
-| 共享文本剪贴板、新短信验证码自动复制 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
+| 共享文本剪贴板、新短信验证码自动复制、胶囊单击同步 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
 | 手机应用升级：USB自动准备、配套APK与覆盖安装 | [应用升级指导](references/phone-app-update.md) | 6d5b797兼容Huawei API31包级安装记录；#221自动/AVD及限定解耦通过，#222已合入main，#223真实Huawei产品按钮升级/原数据信任摘要/启动和正常电脑部署通过；原绑定实际认证及RD-044异常/OEM矩阵待集中验收，证据USB_Update_API31_2026-10-11 |
 | 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
 | 远控 | 后续功能 | 规格规划，未验收、未授权实施 |

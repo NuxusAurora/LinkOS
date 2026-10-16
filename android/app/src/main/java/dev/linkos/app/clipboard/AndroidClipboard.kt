@@ -26,9 +26,14 @@ class AndroidClipboard(context:Context):ClipboardPort {
     }
     fun focus(value:Boolean) {focused=value;if(value)capture()}
     fun capture() {
-        val controller=controller?:return
-        if(!focused || !controller.ready())return
-        read()?.let {controller.capture(it)}
+        captureFromFocusedWindow(focused)
+    }
+    /** One explicit overlay tap; the caller supplies the actual window focus callback.
+     * Does not grant a lasting read lease or alter the Activity's focus state. */
+    fun captureFromFocusedWindow(hasFocus:Boolean):Boolean {
+        val controller=controller?:return false
+        if(!hasFocus || !controller.ready())return false
+        return read()?.let {controller.capture(it)}?:false
     }
     fun read():String?=try {
         val clip=manager.primaryClip

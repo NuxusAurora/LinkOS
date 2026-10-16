@@ -48,15 +48,17 @@ class ClipboardDeviceTest {
         i.targetContext.startActivity(Intent(i.targetContext,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("chat",true))
         waitNode("消息输入")
         click(waitNode("设置"))
+        click(waitNode("共享剪贴板"))
         assertNotNull(waitNode("共享剪贴板"));assertNotNull(waitNode("短信验证码自动复制"))
         assertNotNull(waitNode("同步当前剪贴板"))
-        click(waitNode("完成"))
+        click(waitNode("返回"))
     }
     private fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList() else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
     private fun waitNode(label:String):AccessibilityNodeInfo {
         val deadline=System.currentTimeMillis()+15000
         while(System.currentTimeMillis()<deadline) {
             i.uiAutomation.waitForIdle(100,1000)
+            if(android.os.Build.VERSION.SDK_INT>=34)i.uiAutomation.clearCache()
             tree(i.uiAutomation.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label}?.let {return it}
             Thread.sleep(100)
         }

@@ -20,6 +20,7 @@ import dev.linkos.app.dynamicisland.ui.LongEdgeIslandView
 import dev.linkos.app.dynamicisland.ui.IslandContentView
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -41,6 +42,10 @@ class ChatService:Service() {
     private var content:IslandContentView?=null
     private var islandBackground:ConnectionIslandDrawable?=null
     private var connectionPhase=IslandConnectionPhase.IDLE
+    private var clipboardTapPending=false
+    private var clipboardFocusTimeout:Job?=null
+    private var clipboardFeedback:Job?=null
+    private var showingClipboardFeedback=false
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate(){super.onCreate();windows=getSystemService(WindowManager::class.java)
         val notifications=getSystemService(NotificationManager::class.java)
@@ -50,12 +55,12 @@ class ChatService:Service() {
         val show=PendingIntent.getService(this,3,Intent(this,ChatService::class.java).setAction("show"),PendingIntent.FLAG_IMMUTABLE)
         startForeground(30,NotificationCompat.Builder(this,"chat").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle("LinkOS 后台聊天").setContentText("点此打开聊天 · 可停止后台服务").setContentIntent(open).setOngoing(true).addAction(0,"显示胶囊",show).addAction(0,"停止连接",stop).build())
         runtime.backgroundStarted(true)
-        scope.launch {combine(runtime.controller.state,runtime.chat.state) {pairing,chat->pairing to chat}.collect {(pairing,state)->
+        scope.launch {combine(runtime.controller.state,runtime.chat.state,runtime.clipboard.state) {pairing,chat,clipboard->Triple(pairing,chat,clipboard)}.collect {(pairing,_,_)->
             val nextPhase=when {pairing.busy->IslandConnectionPhase.CONNECTING;pairing.connectedId!=null->IslandConnectionPhase.CONNECTED;else->IslandConnectionPhase.IDLE}
             if(nextPhase!=connectionPhase){connectionPhase=nextPhase;islandBackground?.setPhase(nextPhase)}
             header?.text=panelTitle()
             header?.stateDescription=panelTitle().removePrefix("L  ")
-            island?.label=panelTitle()
+            updateIslandLabel()
             updateHistory()
         }}
     }
@@ -70,6 +75,50 @@ class ChatService:Service() {
         val pairing=runtime.controller.state.value
         val last=runtime.chat.state.value.messages.lastOrNull {it.peerId==pairing.connectedId && !it.outgoing}
         return when {pairing.busy->"L  正在连接…";pairing.connectedId==null->"L  等待连接";last!=null->"L  ${last.text.take(20)}";else->"L  设备已连接"}
+    }
+    private fun updateIslandLabel(){
+        island?.label=if(showingClipboardFeedback)"L  ${runtime.clipboard.state.value.detail}" else panelTitle()
+        island?.contentDescription=if(!expanded && runtime.clipboard.ready())
+            "LinkOS 灵动岛，轻点同步新复制文本，无新文本时展开聊天，拖动可移至屏幕四边"
+            else "LinkOS 灵动岛，轻点展开聊天，展开后双击打开软件，拖动可移至屏幕四边"
+    }
+    private fun expandOrSyncClipboard(){
+        if(expanded || clipboardTapPending)return
+        if(!runtime.clipboard.ready()){expanded=true;renderPanel();return}
+        val anchor=island?:return
+        clipboardTapPending=true
+        clipboardFocusTimeout=scope.launch {
+            delay(1200)
+            if(clipboardTapPending){
+                cancelClipboardTap()
+                Toast.makeText(this@ChatService,"未取得窗口焦点，请再点一次灵动岛",Toast.LENGTH_SHORT).show()
+            }
+        }
+        islandWindows?.setCompactFocusable(true)
+        anchor.isFocusableInTouchMode=true
+        anchor.requestFocus()
+        anchor.post {if(clipboardTapPending && anchor.hasWindowFocus())completeClipboardTap()}
+    }
+    private fun completeClipboardTap(){
+        if(!clipboardTapPending)return
+        val sent=runCatching {runtime.clipboardAccess.captureFromFocusedWindow(island?.hasWindowFocus()==true)}.getOrDefault(false)
+        cancelClipboardTap()
+        if(sent){
+            clipboardFeedback?.cancel()
+            showingClipboardFeedback=true
+            updateIslandLabel()
+            clipboardFeedback=scope.launch {
+                // Only the protocol ACK may say "已同步"; keep the read window unfocused while waiting.
+                withTimeoutOrNull(11000){runtime.clipboard.state.first {it.detail!="剪贴板同步中"}}
+                delay(1800)
+                showingClipboardFeedback=false;updateIslandLabel()
+            }
+        } else {expanded=true;renderPanel()}
+    }
+    private fun cancelClipboardTap(){
+        clipboardTapPending=false
+        clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null
+        islandWindows?.setCompactFocusable(false)
     }
     private fun headerGestures(title:View, openOnDoubleTap:Boolean=false){
         val slop=ViewConfiguration.get(this).scaledTouchSlop
@@ -87,7 +136,7 @@ class ChatService:Service() {
                     val index=event.findPointerIndex(pointer)
                     if(index>=0){
                         val dx=event.getRawX(index)-originX;val dy=event.getRawY(index)-originY
-                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;lastTap=0;view.isPressed=false}
+                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;lastTap=0;view.isPressed=false;cancelClipboardTap()}
                         if(dragging){val x=dx.roundToInt();val y=dy.roundToInt();islandWindows?.moveBy(x-lastX,y-lastY);lastX=x;lastY=y}
                     }
                 }
@@ -116,6 +165,7 @@ class ChatService:Service() {
         }
     }
     private fun openChat(pickFile:Boolean=false,pickImage:Boolean=false){
+        cancelClipboardTap()
         collapsePanel()
         startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",pickFile).putExtra("pickImage",pickImage)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
@@ -151,7 +201,8 @@ class ChatService:Service() {
         root.addView(title);header=title
         val anchor=LongEdgeIslandView(this).apply {
             setCompactBackground(decoration);label=panelTitle()
-            setOnClickListener{if(!expanded){expanded=true;renderPanel()}}
+            onWindowFocus={focused->if(focused)completeClipboardTap() else if(clipboardTapPending)cancelClipboardTap()}
+            setOnClickListener{expandOrSyncClipboard()}
         }
         headerGestures(anchor,openOnDoubleTap=true)
         val container=IslandContentView(this).apply {addView(root)}
@@ -161,7 +212,7 @@ class ChatService:Service() {
         }
         islandWindows=manager
         manager.attach(anchor,container)
-        if(panel!=null){decoration.setPhase(connectionPhase);renderPanel()}
+        if(panel!=null){decoration.setPhase(connectionPhase);renderPanel();updateIslandLabel()}
     }
     private fun renderPanel(){
         val root=panel?:return;editor?.let {draft=it.text.toString()};editor=null;history=null;historyScroll=null
@@ -202,7 +253,7 @@ class ChatService:Service() {
         islandWindows?.setExpanded(expanded)
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
-    private fun removePanel(){editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
+    private fun removePanel(){clipboardTapPending=false;clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null;clipboardFeedback?.cancel();clipboardFeedback=null;showingClipboardFeedback=false;editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
     override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){

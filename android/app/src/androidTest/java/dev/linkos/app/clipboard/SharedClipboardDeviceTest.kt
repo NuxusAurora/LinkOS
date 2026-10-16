@@ -46,6 +46,8 @@ class SharedClipboardDeviceTest {
             withTimeout(10000){runtime.clipboard.state.first {it.detail=="已同步到电脑"}}
             phase("await_pc")
             withTimeout(30000){while(!clipboardEquals("desktop clipboard 文本"))delay(100)}
+            if(InstrumentationRegistry.getArguments().getString("island")=="true")
+                IslandClipboardScenario.verify(runtime,::phase)
             withContext(Dispatchers.Main){runtime.setOtp(true)}
             phase("await_sms")
             withTimeout(30000){while(!clipboardEquals("012345"))delay(100)}

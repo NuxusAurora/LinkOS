@@ -13,3 +13,5 @@
 回归：Windows RuntimeConfig/目录锁/两实例真实 TLS 状态隔离；queue check_queue.py 临时仓库并发/迁移/FIFO；实际两台 AVD + EXE 用 ParallelInstanceDeviceTest，每端 1 MiB 双向/文本/错误 pin，QR 来源于真实界面。任何 UI/剪贴板操作占 desktop-ui；真实蓝牙仍普通实例独占。验证结果以本轮 verification 为准，不以编译成功替代并发验收。
 
 集成自动连接main后：main.rs仅普通实例restore_channels，测试实例继续固定loopback策略；连接设置也留在实例state并检查重解析点。BLE广播运行入口已由main删除，不恢复旧Advertiser；RFCOMM测试拒绝仍由SessionService后端执行。最终复验#50及RD-031，见验证文档。
+
+2026-10-16 调试EXE联调：test-instance.py启动子进程时显式stdin/stdout/stderr=DEVNULL、CREATE_NO_WINDOW，避免控制台构建继承调用方捕获管道而让短命start命令等待整个EXE生命周期。就绪仍只依runtime.json及精确PID/摘要校验，stop仍按启动戳；不放宽实例资格。复验见Legacy_Three_Integration_2026-10-16。

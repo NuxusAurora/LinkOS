@@ -27,6 +27,7 @@ class LongEdgeIslandView(context: Context) : View(context) {
             onLabelSizeChanged?.invoke()
         }
     var onLabelSizeChanged: (() -> Unit)? = null
+    var onWindowFocus: ((Boolean) -> Unit)? = null
     var edge = IslandEdge.LEFT
         set(value) { if (field != value) { field = value; compactBackground?.refreshBounds(); invalidate() } }
 
@@ -81,6 +82,11 @@ class LongEdgeIslandView(context: Context) : View(context) {
         val compact = label.removePrefix("L  ")
         val glyphs = compact.codePoints().toArray().map { String(Character.toChars(it)) }
         return if (glyphs.size > capacity) glyphs.take(capacity - 1) + "…" else glyphs
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        onWindowFocus?.invoke(hasWindowFocus)
     }
 
     override fun onDraw(canvas: Canvas) {

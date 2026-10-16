@@ -154,7 +154,11 @@ def main():
     if execute(adb, "-s", serial, "get-state") != "device" or execute(adb, "-s", serial, "shell", "getprop", "sys.boot_completed") != "1":
         raise ValueError("Named AVD is not ready; start it under the same reservation first")
     exe = args.exe.resolve()
-    child = subprocess.Popen([str(exe), "--test-instance", instance], cwd=exe.parent)
+    # Debug console builds must not keep a caller's captured pipes open after
+    # this short-lived launcher exits. Readiness remains runtime.json-based.
+    child = subprocess.Popen([str(exe), "--test-instance", instance], cwd=exe.parent,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
     identity = process_identity(child.pid)
     lease = {"pid": child.pid, "process": identity, "ticket": args.ticket, "owner": args.owner, "serial": serial, "stopped": False}
     save(lease_path, lease)

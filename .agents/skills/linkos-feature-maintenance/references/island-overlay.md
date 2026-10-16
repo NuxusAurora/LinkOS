@@ -33,6 +33,9 @@ IslandBorderView作为底层装饰，不点击、不读屏；实际尺寸变化�
 
 - 2026-10-07扁平胶囊：LongEdgeIslandView.setCompactBackground用DrawableWrapper保持原44dp窗口/触区，只将黑底及同一蓝边Drawable在短轴居中收至约24dp。厚度至少容纳实际字体高度/竖排最宽字形加8dp，字体放大自动增加；原11sp及其44dp窗口上限沿用。左右变窄、上下变矮；切边和标签变化只刷新包裹Drawable边界，不改变Service连接状态、窗口几何或动画时钟。不要直接将ChatService的background恢复为decoration，也不要把24dp误用成触区大小。专项证据见 `docs/verification/Island_Slim_2026-10-07.md`。
 
+<!-- 旧分支历史记录，当前整合版本以本轮证据为准。 -->
+剪贴板单击共享：用户授权见 docs/plans/Island_Clipboard_Tap.md。IslandWindowManager.setCompactFocusable 仅改收起窗口焦点参数，FLAG_ALT_FOCUSABLE_IM 避免接管输入法；LongEdgeIslandView.onWindowFocus 仅回报实际焦点。ChatService 校验用户单击与共享就绪、调用系统剪贴板适配器一次后立即解除可焦点状态，1200ms/失焦/隐藏/停止清理。无新文本或共享关闭继续原聊天；窗口层不导入剪贴板/Runtime。同步中/ACK终态只显示安全摘要，沿用44dp触区、64–128dp长度与四边排字，不增加窗口或动画。测试/真机限制见 clipboard.md 与专项验证。
+
 - geometry不引用聊天/Service/UI，窗口层不拿Runtime/协议/信任；仅Service供应认证状态。视效或几何变化不修改协议/持久化信任。
 - 两窗只占真实矩形，NOT_TOUCH_MODAL保留外围点击；不用全屏透明窗、隐藏API、辅助功能或FLAG_LAYOUT_NO_LIMITS，不能替换系统状态栏。
 - 注册集合管理add/update/remove；首帧前isAttachedToWindow可能false，不能据此重复add/跳过移除。任意窗口失败回滚；销毁/隐藏清理动画、回调、显示/insets监听和两窗。
