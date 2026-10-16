@@ -66,3 +66,6 @@
 播放器独占decoder/epoch/恢复Promise；恢复失败只能操作所属epoch和generation，当前失败仍经原fail回调停止本request。Viewer只调用精确id命令，无协议/权限/预算变更。应用Runtime继续拥有前台Activity owner集合与500ms退出清理；ScreenActivity复用owner入口，采集active在系统授权/后台采集期间保留认证连接。系统适配不反向依赖UI；核对切页/旋转/停止/销毁和错误/迟到回调路径，回归及真实AVD集成分别验证。
 
 2026-10-12固定编号发现与自定义名称完成：实现7b915ca，基线0263df5，最终第一阶段#234 core84/前端15/Rust5+73/双APK与lint/实际API36 B原绑定恢复与名称7+桥1+宿主1及两端名称预览通过，范围限定解耦复核通过。失败与环境恢复/来源/产物/清理见docs/verification/Trusted_Device_Discovery_2026-10-12.md；唯一RD-045及继承项待用户集中真机测试。原AVD信任偏好6文件逐字节恢复，自己EXE/AVD/host/reverse/端口/profile及task-cache已实际清理；命令/日志/产物后于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，旧worktree管理归档见当轮记录；当时不替换普通客户端或手机、不推送。#236固定候选d2eb920已精确快进main、18受测输入核对匹配，#237仅文档收尾；回执保留证据根main-merge.json，当前无本任务活动登记。
+
+2026-10-15 cleanup-01a14366结束：#317已清理两批旧耳机Cargo中间缓存10目录/7237文件/3328388693字节，124项保留SHA一致；日常发行组合、备份、证据、共享工具、通知同步及全部worktree保持。脚本/计划/回执持久保存在artifacts/cleanup-20261015-01a14366，无临时缓存和自有进程。详情集中docs/verification/Cache_Cleanup_2026-10-13.md补充节；#319纯文档核对提交，不推送。其他任务记录保持，本任务无活动登记。
+
