@@ -1,34 +1,5 @@
 # Workbook
 
-## task: system-camera-photo-20261016
-- 状态：实现eb2384b已提交，第一阶段#434通过，准备合入及真机；基线main98b1218，独立codex/system-camera-photo。#431全屏大小/流畅用户通过，但取景/成片都模糊；改用系统相机应用拍照，实时camera/microphone不迁移。
-- 范围：独立SystemPhotoActivity/私有FileProvider、PeripheralActivity photo入口、回传与取消/断连/重建测试、指导与交接。缓存D:/tool/LinkOS/.builds/system-camera-photo-20261016。
-- 解耦约定：系统相机适配器只拥有该次请求/peer和唯一私有JPEG；PhonePeripherals继续拥有传输与最终清理；通过原active/request/peer验证接收结果，取消/断连/错误不发送。UI不持Camera2，不改媒体协议或流式采集。URI授权限单文件、结果后撤销，不开放共享目录/相册；OEM是否额外写图库需真机检查，不先作保证。系统相机期间显式持有原会话owner，退出释放。
-- 验证：先静态/构建、模拟器系统相机实际结果与取消/非法结果/旋转及原Camera2流回归，FIFO清理后提交；真机同签保配置并验对焦/全屏/快门回传。
-
-2026-10-16 phone-app-update及screen-recovery-fix所属归档完成：#372登记、#380保全/管理归档、#386仅文档收尾。两干净HEAD98acdea/c3786f2已在main；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均确认。122份必要文件逐项SHA一致，238份原D盘文件保持，4个共享junction仅解除自身；净逻辑回收约132.2MiB。稳定证据根D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，准确路径/回执集中docs/verification/Old_Worktree_Release_2026-10-16.md。本轮仅旧工作区释放，无临时缓存，不继续历史开发/构建/测试/部署/关机待办，不操作日常两端，不推送；本任务活动登记结束，其他条目保持。
-
-2026-10-16 screen-background-fix所属归档完成：FIFO #369核对干净9e53f9c已在最新main，47项保全文件及稳定根85项原文件归档前后SHA一致，Codex archived_worktree、磁盘目录和Git登记移除确认，分支/提交保持。APK/日志/rollback保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，新增45份报告/元数据350118字节位于worktree-preserved-20261016；回执与路径集中docs/verification/Old_Worktree_Release_2026-10-16.md。无临时缓存、业务修改或新构建/测试/设备/部署/关机/推送，不继续历史待办；活动登记结束，其他任务保持。
-
-2026-10-16 seamless-network-recovery所属归档完成：#364核对干净3e00203已在main，189份必要产物/原日志/私有备份复制前后及归档后SHA256一致，稳定根D:/tool/LinkOS/.builds/old-worktree-release-20261016/seamless-network-recovery-preserved，重复APK仅保存根内部硬链接；原约252.36MiB目录及Git登记移除，Codex可恢复附件/分支保留，D盘独立内容约75.71MiB。回执/空间口径与恢复见docs/verification/Seamless_Network_Recovery_Archive_2026-10-16.md。无临时缓存，不触碰日常两端/其他任务，不继续旧开发/测试/关机；仅文档静态核对和本地提交，活动登记结束，不推送。
-
-2026-10-16 shared-headphones所属归档完成：#363登记、#375清理，干净808c40a已在main，无相关运行/测试依赖；89份必要文件41096583字节迁移至D:/tool/LinkOS/.builds/old-worktree-release-20261016/shared-headphones-preserved，复制后及归档后SHA全部一致，原D盘5份产物/回执保持。管理附件已为archived_worktree，旧磁盘目录/Git登记移除，分支/提交保持；两个共享junction只解除自身，18份独占中间缓存6451430字节删除，净逻辑回收87883656字节。回执/恢复路径集中docs/verification/Old_Worktree_Release_2026-10-16.md及Shared_Headphones_2026-10-13.md；#383仅文档收尾，无新功能验收/构建/设备/部署/关机/推送，无临时缓存，活动登记结束，其他任务保持。
-
-2026-10-16 phone-device-layout-20261016收尾：#341候选e89108d已快进main，main140原始输入一致、gradlew.bat仅换行差异；#339两APK/lint0/UI24、core98和真实TLS设备1+宿主1沿用#337，限定解耦通过。RD-049待真机，未部署/推送；准确失败/来源/合入见docs/verification/Phone_Device_Layout_2026-10-16.md。管理worktree及D盘task-cache/独占宿主副本已移除，APK/证据/commands保持。#343仅文档收尾，活动登记结束，其他记录保持。
-
-2026-10-15 notification-sync-20261015收尾：实现bbc59ca与RD-048已本地保存，#322补齐第一阶段、#324文档同步核对、#325候选b5f4a8f快进main并核对309输入一致。通知worktree已由管理工具归档，磁盘/Git登记移除；独占Cargo/test-profile逻辑5433422729字节（约5.06GiB）已清理，四个产物SHA保持。准确证据、失败与限制集中docs/verification/Notifications_2026-10-15.md；未部署日常两端，RD-048待用户集中真机测试。#326仅文档收尾，活动登记结束，保留其他记录，不推送。
-
-2026-10-15 audio-user-acceptance-20261015收尾：用户自行实测确认共享耳机通过，RD-047本次间断问题关闭；已有92e3fbb在main，无新业务代码。#314限定文档静态核对与本地提交，起点ed88a26；反馈与证据边界集中docs/verification/Shared_Audio_Matrix_2026-10-13.md末节。未执行设备操作或新测试，无临时产物/缓存，活动登记结束，其他记录保持，不推送。
-
-2026-10-13 shared-audio-matrix-20261013-01a138d4测试收尾：#312两方向各受控15分钟及手机耳机完整锁屏补测，电脑到手机耳机子范围通过，手机到电脑耳机三个场景间断待定位复测，整票failed已清理释放。没有业务源码/安装/产物变更，原绑定/配置保持；两次精确停止、手机音频服务/音频子进程回收、独占task-cache路径已不存在，普通23584留用，无本轮worktree。原始命令/反馈/元数据保留D:/tool/LinkOS/.builds/shared-audio-matrix-20261013-01a138d4；结果与后续范围见docs/verification/Shared_Audio_Matrix_2026-10-13.md及唯一RD-047。#313仅文档静态核对、本地提交；本任务活动登记结束，其他记录保持，不推送。
-
-2026-10-16 desktop-audio-api所属聊天归档完成：#362登记、#376管理归档及文件摘要核验、#384仅文档收尾。旧HEAD4940497已在main，附件已archived_worktree，磁盘目录/Git登记移除，分支与可恢复快照保留；19份ignored文件补存至原D盘稳定根，268份既有产物/日志/私有备份SHA保持，共享链接只解除自身。原有独占构建缓存早已清理，本轮不继续历史开发/测试/部署/关机待办。准确路径、字节数、备注更正与回执见docs/verification/Old_Worktree_Release_2026-10-16.md的desktop-audio-api节；音频历史验收仍见Shared_Audio_Continuity及Shared_Audio_Matrix。无临时缓存，本任务登记结束，其他任务保持，本地提交，不推送。
-
-2026-10-13 用户要求删除电脑API历史文件完成：#298撤回后依用户明确直接指令，原182项清单/字节/SHA256/无reparse及无占用核对通过，原D:/tool/LinkOS/.builds/desktop-local-api-20261012整个343.28 MiB目录已删除并核对不存在；D盘当轮可用空间观察增加343.63 MiB。主目录日常程序/源码、其他任务及Git归档保持；回执与当前恢复边界见docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md。#299仅文档收尾，无临时缓存，活动登记结束，本地提交，不推送。
-
-2026-10-13 desktop-local-api旧工作区管理归档完成：a91ba63已在main，#293保存182个原文件（343.28 MiB）至D:/tool/LinkOS/.builds/desktop-local-api-20261012，复制前后及归档后SHA256全部一致。Codex可恢复归档附件、旧目录/Git登记移除已核对；C盘可用空间本次观察增加5.34 GiB，旧父目录只留0字节命名标记。生产PID12564及其他任务保持；无临时缓存、无业务源码/设备/功能验收变动。回执与恢复入口集中docs/verification/Worktree_Archive_Desktop_Local_API_2026-10-13.md，持久命令/清理回执在artifacts/worktree-archive-desktop-local-api-20261013。活动登记结束，文档本地提交，不推送。
-
-2026-10-13 trusted-device-discovery旧工作区管理归档完成：HEAD d2eb920已在main；#292纯文档票下保存102个原文件至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，复制后和归档后摘要全部一致，Codex归档附件及目录/Git登记移除核对通过，C盘可用空间观察增加约4.50 GiB。具体回执、恢复入口和父目录命名标记保留见docs/verification/Trusted_Device_Discovery_Archive_2026-10-13.md。业务源码/设备/生产运行状态不改，无临时缓存，保留其他任务登记；本任务活动条目已移除，本地文档提交，不推送。
 
 ## task: cleanup-01a13584
 - 负责人：当前清理聊天
