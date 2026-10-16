@@ -1,11 +1,6 @@
 # Workbook
 
-## task: archive-phone-screen-20261016-01a12b01
-- 负责人：phone-app-update / screen-recovery-fix所属聊天，主代理。
-- 状态：#372仅登记；本轮只释放旧工作区，替代历史开发/构建/部署/测试/关机待办。
-- 范围：C:/Users/jacky/.codex/worktrees/phone-app-update/LinkOS（98acdea）与screen-recovery-fix/LinkOS（c3786f2），均干净、完整HEAD在main，无指向工作区/旧输出的运行进程；实际清理另取FIFO。
-- 保留：D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，按旧工作区名称及原相对路径保存ignored APK/报告/测试回执；SHA、归档/链接回执和命令保留同根。无临时缓存目录。
-- 约束：共享.tools与windows/node_modules只解除junction本身，目标及既有D盘发行组合/截图/日志/备份保持；仅管理归档，不手删工作区/Git元数据，不操作日常两端，不新建worktree/分支/构建/测试，不推送。main只维护本任务必要事实，保留其他聊天记录。
+2026-10-16 phone-app-update及screen-recovery-fix所属归档完成：#372登记、#380保全/管理归档、#386仅文档收尾。两干净HEAD98acdea/c3786f2已在main；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均确认。122份必要文件逐项SHA一致，238份原D盘文件保持，4个共享junction仅解除自身；净逻辑回收约132.2MiB。稳定证据根D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，准确路径/回执集中docs/verification/Old_Worktree_Release_2026-10-16.md。本轮仅旧工作区释放，无临时缓存，不继续历史开发/构建/测试/部署/关机待办，不操作日常两端，不推送；本任务活动登记结束，其他条目保持。
 
 2026-10-16 screen-background-fix所属归档完成：FIFO #369核对干净9e53f9c已在最新main，47项保全文件及稳定根85项原文件归档前后SHA一致，Codex archived_worktree、磁盘目录和Git登记移除确认，分支/提交保持。APK/日志/rollback保留D:/tool/LinkOS/.builds/screen-background-fix-20261011，新增45份报告/元数据350118字节位于worktree-preserved-20261016；回执与路径集中docs/verification/Old_Worktree_Release_2026-10-16.md。无临时缓存、业务修改或新构建/测试/设备/部署/关机/推送，不继续历史待办；活动登记结束，其他任务保持。
 

@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 手机升级与投屏恢复旧工作区释放（2026-10-16）
+
+phone-app-update与screen-recovery-fix两个旧checkout已管理归档；按旧工作区名称及原相对路径保全的APK/报告/测试回执位于`D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved/`。原发行组合、截图、日志、备份仍在各自`.builds/phone-app-update-20261011`与`.builds/screen-recovery-fix-20261011`，不是最新main交付包。历史命令中的C盘worktree路径已退役，未来复跑从当前main准备隔离环境并调整路径/重新取号；本次不触发复跑或部署。精确摘要、归档及恢复信息见[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。
+
 ## USB升级API31旧工作区释放（2026-10-16）
 
 原codex/usb-update-api31 checkout已管理归档，分支/提交保留；旧ignored dist/gen和实例回执按原相对路径保存于D:/tool/LinkOS/.builds/old-worktree-release-20261016/usb-update-api31/preserved。原APK/EXE、截图、日志、命令与备份仍在D:/tool/LinkOS/.builds/usb-update-api31-20261011及usb-deploy-20261011-01a12e5c，97文件摘要保持。历史commands/run.py硬编码旧C盘工作区，后续复跑需按实际工作路径调整并重新取号；当前归档不触发复跑、部署或设备操作。详见[释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天后续完成usb-update-api31)。

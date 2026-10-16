@@ -1,5 +1,9 @@
 # Handoff
 
+## 手机升级与投屏恢复旧工作区已归档（2026-10-16）
+
+所属聊天#380已管理归档phone-app-update与screen-recovery-fix；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均已核对。必要ignored证据迁移并逐文件SHA确认，原D盘发行/日志/备份和共享工具保持；稳定位置及回执集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。#386仅文档收尾，无新功能验收、构建、设备操作、部署、关机或推送。
+
 ## 电脑音频API旧工作区已归档（2026-10-16）
 
 所属聊天#376已管理归档desktop-audio-api，附件已转为archived_worktree，磁盘目录和Git登记均已移除；干净旧HEAD4940497已在main，原分支/提交与可恢复快照保留。19份ignored文件补存、268份既有稳定文件SHA复核一致，共享工具保持。保存路径及回执集中[释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md#desktop-audio-api-所属聊天归档完成2026-10-16)；#384仅文档收尾，没有新增功能验收、设备操作、部署或推送。

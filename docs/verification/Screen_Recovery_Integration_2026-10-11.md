@@ -1,5 +1,7 @@
 # 投屏恢复修复与主线集成（2026-10-11）
 
+2026-10-16路径更新：历史`C:/Users/jacky/.codex/worktrees/screen-recovery-fix/LinkOS`已由所属聊天管理归档，原分支/提交保留。其ignored的artifacts、Android outputs/reports/core测试结果、Windows dist按原相对路径保全于`D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved/screen-recovery-fix/`；下文既有D盘发行组合及证据路径保持。摘要和归档回执见[释放记录](Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。此更新不增加旧版功能验收或部署结论，历史命令复跑需替换退役工作区路径并重新取号。
+
 实现提交 `770b9f079a1d3e929a7d913d445c9a77c5da5391`，分支 `codex/screen-recovery-fix`，worktree `C:/Users/jacky/.codex/worktrees/screen-recovery-fix/LinkOS`。从 main `275380d97eb1da3fd81cbbc999c01bc2baee5e23` 合并已提交投屏分支 `98094d94f26a0d900aea1110bd17b70163f6812a`，保留双方历史。没有搬入 phone-screen-mirroring 的14份未提交 JPEG/v2 候选，也没有修改 screen-integration 的暂存工作；前后 HEAD/status/diff 摘要一致。
 
 ## 修复及复查结论

@@ -149,3 +149,20 @@ archive_worktree返回queued后，已核对本聊天附件转为archived_worktre
 旧目录无跟随链接的逻辑大小 **174477333字节**；稳定证据迁移占用另列如上，不将该数当作净磁盘空闲增量。准确逐文件摘要/链接/时间/main回执为 .builds/old-worktree-release-20261016/feature-isolation-receipt.json，管理返回保存在同目录feature-isolation-archive-response.json，归档附件证据为feature-isolation-archived-artifact.json，脚本同目录。无一次性缓存；本任务workbook活动登记结束。只更新本任务证据路径和归档事实，其他任务/业务/真机状态/日常两端保持，不构建、不部署、不关机、不推送。
 
 #385仅文档收尾，起始main 4065819eb24ba7ac6e88f0b27a50ba2d599da521；限定六份文档的本任务事实/路径静态核对并本地提交。登记移除仅本任务六行，保留其他聊天追加的结案记录；没有改变验收结论。
+
+## 所属聊天已归档：phone-app-update与screen-recovery-fix（2026-10-16）
+
+owner `archive-phone-screen-20261016-01a12b01`，#372仅登记，#380执行保全及管理归档，#386仅文档收尾。归档时两树均干净，完整HEAD已在当时最新main `ed69bf717ff03ecbcf464702a1d7a9f5bae101ee`，无指向旧工作区/输出的运行进程或其他测试票依赖；本次指令替代历史开发、构建、部署、真机测试及关机待办，没有继续旧待办。
+
+| 工作区（均在C:/Users/jacky/.codex/worktrees下） | 保留分支/HEAD | 源文件逻辑字节（不跟随链接） | 新保全文件/字节 | 结果 |
+| --- | --- | --- | --- | --- |
+| phone-app-update/LinkOS | codex/phone-app-update / 98acdeaaa0cfe1292a984c67e9401ae2e41e0075 | 106,792,353 | 60 / 38,479,671 | 管理附件archived_worktree，目录及Git登记移除 |
+| screen-recovery-fix/LinkOS | codex/screen-recovery-fix / c3786f20c892798e663747a77b048726883d598c | 110,128,698 | 62 / 39,824,456 | 管理附件archived_worktree，目录及Git登记移除 |
+
+保全根为 **D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved/**，各工作区文件分别放在同名子目录，保持原相对路径。包括artifacts实例回执、Android app outputs/reports、core reports/test-results及Windows dist；122份文件复制前后及归档后逐文件SHA256一致，共78,304,127字节。原D盘`.builds/phone-app-update-20261011`与`.builds/screen-recovery-fix-20261011`发行组合、APK、截图、日志、备份及命令不搬动，238份文件归档前后SHA全部一致；这些历史产物不作为最新main安装组合。
+
+仅用`Directory.Delete(path,false)`解除4个`.tools`/`windows/node_modules` junction自身，未遍历删除目标；D盘main共享目录仍在。两次`archive_worktree`返回queued后，实际确认本聊天两个附件均为archived_worktree，磁盘目录和Git worktree登记均移除，可恢复快照及原分支/提交保留；没有普通Git remove、手删checkout/Git元数据或app数据库操作。
+
+两源目录合计216,921,051逻辑字节，扣除新保全副本为 **138,616,924字节，约132.2MiB净逻辑回收**；不是磁盘空闲空间前后差，不计少量回执/管理快照元数据开销。持久根内`preservation.json`列逐文件摘要与原路径，`external-files.json`为原外部238项清单，`junctions.json`、`archive-tools.json`及`verification.json`记录链接、管理附件与最终核对，commands保留实际命令。无临时缓存目录，原独占构建中间文件随管理归档释放，历史证据与共享工具保持。
+
+#386开始main为`e4951927966759a5e5e6092f4f949b35f5f337ac`，只追加本次事实及两份旧验证文档的路径映射，并移除本任务活动登记，保留其他聊天记录；文档在main实际提交静态核对，不执行新构建/功能测试、设备操作、日常两端替换、关机、重启或推送。唯一真机清单和历史验收结论不改；前文14项为首次盘点，本节只更新本聊天负责的2项。

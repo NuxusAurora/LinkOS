@@ -1,5 +1,7 @@
 # 0.1.1 USB 手机应用升级 · 第一阶段
 
+2026-10-16路径更新：历史`C:/Users/jacky/.codex/worktrees/phone-app-update/LinkOS`已由所属聊天管理归档，原分支/提交保留。其ignored的artifacts、Android outputs/reports/core测试结果、Windows dist按原相对路径保全于`D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved/phone-app-update/`；下文既有D盘发行组合及证据路径保持。摘要和归档回执见[释放记录](Old_Worktree_Release_2026-10-16.md#所属聊天已归档phone-app-update与screen-recovery-fix2026-10-16)。此更新不增加旧版功能验收或部署结论，历史命令复跑需替换退役工作区路径并重新取号。
+
 实现提交 `932b7caebc4993a04cfd3df73ac428dac66408df`；独立分支 codex/phone-app-update，工作区 C:/Users/jacky/.codex/worktrees/phone-app-update/LinkOS，main基线 `d6d73c20c0acff1e0b5f0f521bddc0c1997c6e7a`。用户要求下一版自动准备并提供安装、先USB；APK随完整EXE发布并通过USB传送，没有互联网更新服务器。设计与边界见[计划](../plans/Phone_App_Update.md)，更新入口见[维护指导](../../.agents/skills/linkos-feature-maintenance/references/phone-app-update.md)。未部署到普通电脑或实体手机。
 
 ## 已通过范围与证据
