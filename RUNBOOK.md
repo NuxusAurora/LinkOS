@@ -1075,7 +1075,7 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 
 ### 功能隔离修复验收与产物（2026-10-07）
 
-专项证据：`docs/verification/Feature_Isolation_2026-10-07.md`；源码LF摘要：同目录Feature_Isolation_Source_2026-10-07.json。持久产物与日志：设计worktree `artifacts/feature-isolation-delivery-20261007`，LinkOS.apk、LinkOS-test.apk、linkos.exe及同目录桥接器/DLL。主区普通EXE未更新。
+专项证据：`docs/verification/Feature_Isolation_2026-10-07.md`；源码LF摘要：同目录Feature_Isolation_Source_2026-10-07.json。持久产物与日志：主区历史证据目录 `.builds/old-worktree-release-20261016/feature-isolation-preserved/artifacts/feature-isolation-delivery-20261007`，LinkOS.apk、LinkOS-test.apk、linkos.exe及同目录桥接器/DLL。主区普通EXE未更新。
 
 复测先取号。按官方AVD入口显式emulator-5580启动/安装；清除测试应用数据后再grant CAMERA，桥接目录夹具需MANAGE_EXTERNAL_STORAGE测试app-op allow；权限拒绝由独立PeripheralDeviceTest覆盖。启动隔离Rust `session::tests::android_peripheral_host --ignored --nocapture`（LINKOS_BRIDGE_OUTPUT独立目录、LINKOS_BRIDGE_PORT=0），将其QR私下复制到手机files/peripheral-qr.json，使用实际动态端口reverse；运行PeripheralBridgeDeviceTest。须同时核对JUnit OK1和宿主OK1；写宿主done并等退出，恢复app-op default、移除本轮reverse、停止自己的AVD后释放。无UI按钮时先确认系统ANR/权限弹窗，不能据ADB退出码认定通过。
 
@@ -1094,3 +1094,5 @@ rtk proxy python -B scripts/desktop-api.py --method POST --path /v1/audio/stop -
 ## island-slim历史证据与归档位置（2026-10-16）
 
 旧island-slim工作区已管理归档。旧APK/截图/日志/Android报告可从 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/island-slim-preserved` 按原相对路径读取，例如 `artifacts/island-slim-20261007/LinkOS.apk`；这是历史产物，SHA保持。当前集成验证产物继续使用 `.builds/integrate-island-slim-20261016`。80文件清单、管理归档/磁盘/Git核对及临时登记异常集中在 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md) 与同父目录 `island-slim-receipt.json`；本轮无功能或真机验收变化。
+
+2026-10-16所属聊天已管理归档feature-isolation旧worktree，磁盘/Git登记移除；历史产物与SHA迁移位置见 [旧worktree释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档feature-isolation2026-10-16)。main已包含b3c2770；既有整合证据和真机待测状态保持，本次没有业务/功能验收或部署变更。

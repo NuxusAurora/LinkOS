@@ -25,7 +25,7 @@
 
 最终117个源码/协议文件原始SHA在测试前后完全一致；归一LF摘要见 `Feature_Isolation_Source_2026-10-07.json`，用于核对Git行尾规范化后同源。独立工具缓存使用主区便携Cargo/Gradle/JDK；产物全部在本worktree独立target/build，未使用其他任务的构建。
 
-持久交付与原始日志、测试XML、lint、源码摘要、Cargo.lock、JPEG、实际预览截图：`artifacts/feature-isolation-delivery-20261007/`。保存的verify.ps1是本次实际命令记录，其旧临时target位置已清理；复测按RUNBOOK重新分配独立缓存和测试票。截图camera-143.png已人工查看，确认Camera2预览及拍照动作可见；没有Windows原生外设/系统粘贴的视觉验收。
+持久交付与原始日志、测试XML、lint、源码摘要、Cargo.lock、JPEG、实际预览截图：`.builds/old-worktree-release-20261016/feature-isolation-preserved/artifacts/feature-isolation-delivery-20261007/`。保存的verify.ps1是本次实际命令记录，其旧临时target位置已清理；复测按RUNBOOK重新分配独立缓存和测试票。截图camera-143.png已人工查看，确认Camera2预览及拍照动作可见；没有Windows原生外设/系统粘贴的视觉验收。
 
 ## 未通过的历史尝试
 

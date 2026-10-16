@@ -101,12 +101,6 @@
 
 2026-10-16 peripheral-session-archive-20261016已结束：#366登记、#379管理归档与静态文档收尾；102文件87,102,900字节逐项SHA保持，附件archived_worktree及旧磁盘/Git登记移除核对通过，原分支/提交和共享工具保留。稳定根.builds/old-worktree-release-20261016/peripheral-session-fixes-preserved及清单/回执见docs/verification/Old_Worktree_Release_2026-10-16.md末尾本项；无临时缓存、业务/构建/测试/日常两端/关机/推送操作，其他任务登记保持。
 
-## task: archive-feature-isolation-20261016-01a11591
-- 状态：旧工作区释放，用户替代历史开发/部署待办；仅归档本聊天feature-isolation。
-- 范围：C:/Users/jacky/.codex/worktrees/feature-isolation/LinkOS；必要ignored产物/证据SHA迁移、共享链接仅解除自身、管理归档；不改业务，不部署/测试/推送。
-- 稳定证据：D:/tool/LinkOS/.builds/old-worktree-release-20261016/feature-isolation-preserved；收据/脚本同父目录feature-isolation-*；无临时缓存。
-- 依赖：干净HEAD b3c2770已在main，无目标路径进程或本工作区活动测试；主区共享node_modules与既有集成证据保持。
-- 协作：#367纯文档登记，后续清理和文档收尾另取号；仅更新本任务事实与证据引用。
 
 
 2026-10-16 phone-screen-archive-20261016结束：FIFO #371已SHA保留66文件/40,724,319字节，管理归档phone-screen-mirroring；附件archived_worktree、磁盘/Git登记移除，分支/提交及共享工具保持。回收约70.8MB独占构建缓存，历史产物/回执稳定根见docs/verification/Old_Worktree_Release_2026-10-16.md补充节；无临时缓存/自有进程，不继续历史开发/测试/部署、不推送/关机。活动登记结束。

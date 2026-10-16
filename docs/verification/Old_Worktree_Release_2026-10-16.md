@@ -137,3 +137,15 @@ archive_worktree返回queued后，已核对本聊天附件转为archived_worktre
 原目录不跟随链接计421文件/3,457,342字节；扣除迁移副本的逻辑差额为3,052,396字节（约2.91MiB），不是磁盘可用空间差测量，未计管理快照和新回执开销。原根与resume子目录的Cargo target/task-cache在本轮前已不存在，本轮没有再次将历史约4.77GiB回收量计作新增释放。完整文件SHA/路径、链接、占用核对及归档后回执为同稳定根`worktree-archive-20261016.json`，实际命令为`commands/archive-worktree-20261016.py`。
 
 #384只在main维护本节、HANDOFF/RUNBOOK引用及本任务workbook收尾，开始main为`db0e93616fccf2c3a851d7a68e66a6745875dd1b`，静态核对后本地提交；没有业务源码/协议/权限变更、构建、功能验收、设备操作、日常两端替换、关机、重启或推送。唯一真机清单未改，无临时缓存，其他聊天事实及登记保持。前文14项是#359时的历史盘点，本节仅更新desktop-audio-api一个工作区。
+
+## 所属聊天已归档：feature-isolation（2026-10-16）
+
+本聊天依用户旧工作区释放指令收尾，替代历史开发/部署待办。#367仅登记；清理FIFO #378，由本聊天管理附件归档 C:/Users/jacky/.codex/worktrees/feature-isolation/LinkOS。完整HEAD b3c27704d6ad834eadb19f12e51ef90c8ed2a509 已在归档时最新main；此前#334已合入并核对324个运行输入，证据见Sequential_Branch_Integration_2026-10-16.md/Feature_Isolation_Integration_2026-10-16.md。本次只做静态/资源检查，不新增功能验收。
+
+归档前确认干净、无源路径进程、本工作区无活动测试/依赖。迁移artifacts、Android outputs/reports/core test-results与reports、Windows dist/gen至 D:/tool/LinkOS/.builds/old-worktree-release-20261016/feature-isolation-preserved/，保持原相对路径：**120文件/95870941字节**，复制前后及归档后逐项SHA256完全一致；10月7日六个交付项与原artifact-hashes.json一致。旧APK/EXE是历史证据，不当作最新main安装组合；原始日志/verify.ps1里的路径保留原值以保留摘要，当前恢复位置以本节及更新后的引用为准。
+
+仅解除旧windows/node_modules junction自身，D:/tool/LinkOS/windows/node_modules目标保持。旧WIL缓存包与主区共享包SHA一致，主区工具不改；没有删除外部.builds/integrate-feature-isolation-20261016整合证据。管理工具归档后，附件为archived_worktree，磁盘目录与Git worktree登记均已移除，可恢复Git快照及codex/feature-isolation分支/提交保留；未手删checkout/Git元数据。
+
+旧目录无跟随链接的逻辑大小 **174477333字节**；稳定证据迁移占用另列如上，不将该数当作净磁盘空闲增量。准确逐文件摘要/链接/时间/main回执为 .builds/old-worktree-release-20261016/feature-isolation-receipt.json，管理返回保存在同目录feature-isolation-archive-response.json，归档附件证据为feature-isolation-archived-artifact.json，脚本同目录。无一次性缓存；本任务workbook活动登记结束。只更新本任务证据路径和归档事实，其他任务/业务/真机状态/日常两端保持，不构建、不部署、不关机、不推送。
+
+#385仅文档收尾，起始main 4065819eb24ba7ac6e88f0b27a50ba2d599da521；限定六份文档的本任务事实/路径静态核对并本地提交。登记移除仅本任务六行，保留其他聊天追加的结案记录；没有改变验收结论。

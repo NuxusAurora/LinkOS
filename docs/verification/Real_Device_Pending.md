@@ -614,7 +614,7 @@ RD-036–038受影响Android版本统一更新为本版，历史#97结果只覆�
 
 实现 **f5aaa6f993a04cc08258b652ee00a0787aea7298**，`codex/feature-isolation`，基线main c82d5ff。编号核对全仓库已存在worktree清单最大RD-043，沿用唯一清单追加RD-044–045；没有改其他设计的清单或合并其未提交源码。
 
-第一阶段FIFO #143已通过：core67/Rust48/前端2、两APK、lint0错误/30Warning/3Hint、独立原生/release；官方API36设备7及真实Camera2/TLS/哈希/后台关闭页面切换/HOME/50条14791字节目录/拒绝伪条目1、Rust宿主1通过，同源摘要与失败历史见 [专项证据](Feature_Isolation_2026-10-07.md)。第一阶段资源已清理释放；本版产物与SHA见专项证据及设计worktree `artifacts/feature-isolation-delivery-20261007`。
+第一阶段FIFO #143已通过：core67/Rust48/前端2、两APK、lint0错误/30Warning/3Hint、独立原生/release；官方API36设备7及真实Camera2/TLS/哈希/后台关闭页面切换/HOME/50条14791字节目录/拒绝伪条目1、Rust宿主1通过，同源摘要与失败历史见 [专项证据](Feature_Isolation_2026-10-07.md)。第一阶段资源已清理释放；本版产物与SHA见专项证据及主区历史证据目录 `.builds/old-worktree-release-20261016/feature-isolation-preserved/artifacts/feature-isolation-delivery-20261007`。
 
 旧RD-014/019/033–039等受会话、存储、剪贴板及外设路径影响的历史证据保留；集中测试按本实现追加版本记录，不用旧版本结果自动代表本版。APK/EXE仅保存，尚未替换普通客户端或安装实体手机；主线运行占用时保留设计分支。
 

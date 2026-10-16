@@ -273,7 +273,7 @@ APK `D:/tool/LinkOS/.builds/phone-screen-mirroring/LinkOS.apk`；EXE及同目录
 
 独立 `codex/feature-isolation`，main基线c82d5ff。修复会话对聊天后台依赖、两端慢文件I/O阻塞、Windows总锁/外设启动与销毁/读写互卡、本地拥塞终止重连、可选配置损坏阻断启动，以及联调发现的合法大目录4KiB发送限制。维护入口 `references/feature-isolation.md`，计划与边界见Feature_Isolation.md。
 
-FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release成功；官方API36设备7、实际Camera2/TLS/照片/页面切换/HOME保活/50条14791字节目录与非法条目1、Rust宿主1通过。117源码摘要未变化；系统UI ANR修复环境后同源重跑，历史失败保留。详见 [专项证据](docs/verification/Feature_Isolation_2026-10-07.md)。测试资源已清理并passed释放，交付与证据保存在本worktree `artifacts/feature-isolation-delivery-20261007`。
+FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release成功；官方API36设备7、实际Camera2/TLS/照片/页面切换/HOME保活/50条14791字节目录与非法条目1、Rust宿主1通过。117源码摘要未变化；系统UI ANR修复环境后同源重跑，历史失败保留。详见 [专项证据](docs/verification/Feature_Isolation_2026-10-07.md)。测试资源已清理并passed释放，交付与证据已迁入主区稳定目录 `.builds/old-worktree-release-20261016/feature-isolation-preserved/artifacts/feature-isolation-delivery-20261007`。
 
 实现已提交 `f5aaa6f993a04cc08258b652ee00a0787aea7298`；第二阶段见唯一清单 [RD-044–045](docs/verification/Real_Device_Pending.md)，待用户集中真机测试。主区main仍c82d5ff且干净，但普通EXE PID7744从固定输出运行，依占用规则保留分支；未合入、未替换普通EXE、未推送。后续main空闲时另取合入票，核对最新main和候选证据，必要时同步并复验。自己的测试临时缓存清理，持久交付目录保留。
 
@@ -733,3 +733,5 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 ## island-slim旧工作区归档收尾（2026-10-16）
 
 所属聊天已在FIFO #373管理归档island-slim，附件archived_worktree、原目录/Git登记移除，59ccd774分支/提交保留且已在main。80份历史原文件/87,188,663字节迁移并在归档前后SHA一致，稳定根为 `.builds/old-worktree-release-20261016/island-slim-preserved`；逐项回执、临时workbook登记匹配失败后保留在快照的异常，统一见 [释放记录](docs/verification/Old_Worktree_Release_2026-10-16.md)。#381仅文档静态核对和本地提交；RD-046与已有功能验收保持，无新构建/设备/部署/推送。
+
+2026-10-16所属聊天已管理归档feature-isolation旧worktree，磁盘/Git登记移除；历史产物与SHA迁移位置见 [旧worktree释放补充](docs/verification/Old_Worktree_Release_2026-10-16.md#所属聊天已归档feature-isolation2026-10-16)。main已包含b3c2770；既有整合证据和真机待测状态保持，本次没有业务/功能验收或部署变更。
