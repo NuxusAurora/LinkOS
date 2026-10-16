@@ -9,6 +9,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.viewModels
@@ -20,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import dev.linkos.app.pairing.PairingViewModel
 import dev.linkos.app.ui.PairingScreen
 import com.journeyapps.barcodescanner.ScanContract
@@ -30,12 +30,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.ui.TransferIsland
 import dev.linkos.app.ui.ConnectionIsland
 import dev.linkos.app.ui.ReceiveFileSheet
-import androidx.compose.foundation.isSystemInDarkTheme
 import dev.linkos.app.ui.ChatScreen
 import dev.linkos.app.transfer.ReceivedFile
 import dev.linkos.app.transfer.ImagePickerContract
 import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
+import dev.linkos.app.ui.*
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 class MainActivity : ComponentActivity() {
     private val permissionSetup=PermissionSetup(this){restoreBackground()}
@@ -45,7 +47,9 @@ class MainActivity : ComponentActivity() {
     private var pendingBackground=false
     private var backgroundPrompted=false
     private var chatRequest by mutableStateOf(0)
+    private var permissionRevision by mutableStateOf(0)
     private val smsPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {granted->
+        permissionRevision++
         pairing.runtime.setOtp(granted)
         pairing.controller.message(if(granted)"验证码自动复制已开启" else "短信权限未开启，验证码自动复制已关闭")
     }
@@ -61,8 +65,9 @@ class MainActivity : ComponentActivity() {
     private var requested = false
     private var foreground = false
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        permissionRevision++
         if (hasPermissions()) { if(!pairing.state.value.automaticPaused)pairing.controller.allowAutomatic(); if(pendingBackground){pendingBackground=false;if(pairing.runtime.backgroundEnabled.value)setBackground(true)}else restoreBackground() }
-        else {pendingBackground=false;pairing.controller.message("蓝牙权限未开启，可在连接设置中授权")}
+        else {pendingBackground=false;pairing.controller.message("蓝牙权限未开启，可在设置中授权")}
     }
 
     @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -85,36 +90,59 @@ class MainActivity : ComponentActivity() {
             val received by pairing.runtime.received.collectAsStateWithLifecycle()
             val clipboard by pairing.runtime.clipboard.state.collectAsStateWithLifecycle()
             val otp by pairing.runtime.otpEnabled.collectAsStateWithLifecycle()
+            val notifications by pairing.runtime.notifications.state.collectAsStateWithLifecycle()
+            val audio by pairing.runtime.audio.state.collectAsStateWithLifecycle()
+            val screen by pairing.runtime.screenVideo.state.collectAsStateWithLifecycle()
+            val legacyScreen by pairing.runtime.screen.state.collectAsStateWithLifecycle()
+            val captureFlow=androidx.compose.runtime.remember {dev.linkos.app.peripherals.CaptureService.preview.map {it.camera || it.microphone}.distinctUntilChanged()}
+            val captureActive by captureFlow.collectAsStateWithLifecycle(initialValue=false)
             var tab by rememberSaveable { mutableStateOf(0) }
+            var page by rememberSaveable { mutableStateOf<PhoneAction?>(null) }
             val pages = rememberSaveableStateHolder()
+            val smsGranted=androidx.compose.runtime.remember(permissionRevision){hasSmsPermission()}
+            val nearbyGranted=androidx.compose.runtime.remember(permissionRevision){hasPermissions()}
+            val permissionStates=androidx.compose.runtime.remember(permissionRevision,notifications.available){
+                mapOf(PhonePermission.Nearby to hasPermissions(),
+                    PhonePermission.Capture to (checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED && checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED),
+                    PhonePermission.Notifications to getSystemService(android.app.NotificationManager::class.java).isNotificationListenerAccessGranted(android.content.ComponentName(this@MainActivity,dev.linkos.app.notifications.PhoneNotificationListener::class.java)),
+                    PhonePermission.Storage to android.os.Environment.isExternalStorageManager(),
+                    PhonePermission.Overlay to Settings.canDrawOverlays(this@MainActivity),PhonePermission.Sms to hasSmsPermission())
+            }
+            val navigate:(PhoneAction)->Unit={action->
+                when(action) {
+                    PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
+                    PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))
+                    PhoneAction.Peripheral,PhoneAction.Folders->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Folders)"folders" else "capture"))
+                    PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))
+                    else->page=action
+                }
+            }
+            BackHandler(enabled=page!=null){page=null}
             androidx.compose.runtime.LaunchedEffect(chatRequest) {
                 if(intent.action==Intent.ACTION_SEND){
                     val shared=intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-                    intent.removeExtra(Intent.EXTRA_TEXT);intent.action=Intent.ACTION_MAIN;tab=0
+                    intent.removeExtra(Intent.EXTRA_TEXT);intent.action=Intent.ACTION_MAIN;tab=1;page=null
                     if(shared!=null && !pairing.runtime.clipboard.capture(shared))pairing.controller.message("未同步：请先连接设备并在两端开启共享剪贴板，文本最多 2048 字节")
                 }
-                if(intent.getBooleanExtra("chat",false)){tab=0;intent.removeExtra("chat")}
+                if(intent.getBooleanExtra("chat",false)){tab=1;page=null;intent.removeExtra("chat")}
                 val image=intent.getBooleanExtra("pickImage",false)
                 val file=intent.getBooleanExtra("pickFile",false)
                 intent.removeExtra("pickImage");intent.removeExtra("pickFile")
-                if(image || file)pickFile(image)
+                if(image || file){tab=1;page=null;pickFile(image)}
             }
-            val dark=isSystemInDarkTheme()
-            MaterialTheme(colorScheme = if(dark) darkColorScheme(primary=Color(0xff8bc2ff)) else lightColorScheme(primary = Color(0xff0066cc), background = Color.White, surface = Color.White,surfaceContainerLow=Color(0xfff5f5f7))) {
-                Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background,contentColor=MaterialTheme.colorScheme.onBackground) {
+            PhoneTheme {
+                Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow,contentColor=MaterialTheme.colorScheme.onBackground) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                    if(transferState.phase=="idle") ConnectionIsland(pairingState,onConnection={tab=1})
-                    else TransferIsland(transferState,onCancel=pairing.files::cancel)
-                    if(tab==0)FlowRow {
-                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))}){Text("共享耳机")}
-                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))}){Text("屏幕投屏")}
-                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
-                        TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
-                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))}){Text("通知同步")}
-                    }
+                    if(transferState.phase!="idle")TransferIsland(transferState,onCancel=pairing.files::cancel)
+                    if(screen.active)ActivePhoneOperation(when(screen.phase){"consent"->"等待投屏确认";"streaming"->"正在投屏 · ${screen.name}";else->"正在准备投屏"},{navigate(PhoneAction.Screen)},{pairing.runtime.screenVideo.stop(screen.id)})
+                    if(legacyScreen.active)ActivePhoneOperation(if(legacyScreen.phase=="consent")"等待投屏确认" else "正在投屏 · ${legacyScreen.name}",{navigate(PhoneAction.Screen)},{pairing.runtime.screen.stop(legacyScreen.id)})
+                    if(audio.active)ActivePhoneOperation(when(audio.phase){"consent"->"等待声音共享确认";"streaming"->"正在共享耳机";else->"正在准备共享耳机"},{navigate(PhoneAction.Audio)},{pairing.runtime.audio.stop(audio.id)})
+                    if(captureActive)ActivePhoneOperation("手机外设使用中",{navigate(PhoneAction.Peripheral)},{stopService(Intent(this@MainActivity,dev.linkos.app.peripherals.CaptureService::class.java))})
                     Box(Modifier.weight(1f)) {
-                        pages.SaveableStateProvider(tab) {
-                        if(tab==1) PairingScreen(pairingState, onScan = {
+                        pages.SaveableStateProvider("$tab/${page?.name.orEmpty()}") {
+                        if(page==PhoneAction.Devices || page==PhoneAction.Add) Column {
+                            PhoneHeader(if(page==PhoneAction.Add)"添加电脑" else "设备管理",back={page=null})
+                            PairingScreen(pairingState, onScan = {
                             scanWasPaused=pairing.state.value.automaticPaused
                             pairing.controller.disconnect()
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
@@ -122,17 +150,31 @@ class MainActivity : ComponentActivity() {
                             onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename)
-                        else ChatScreen(pairingState,chatState,received,backgroundEnabled,automatic,backgroundRunning=background,
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false)
+                        }
+                        else if(page!=null || tab==2) PhoneSettings(
+                            PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted),page,
+                            onAction={if(it==null)page=null else navigate(it)},
+                            onToggle={setting,enabled->when(setting){
+                                PhoneSetting.Clipboard->pairing.runtime.setClipboard(enabled)
+                                PhoneSetting.Otp->setOtp(enabled)
+                                PhoneSetting.Background->setBackground(enabled)
+                                PhoneSetting.Automatic->pairing.runtime.setAutomatic(enabled)
+                                PhoneSetting.Wifi->pairing.runtime.setTransports(enabled,pairingState.policy.bluetooth)
+                                PhoneSetting.Bluetooth->pairing.runtime.setTransports(pairingState.policy.wifi,enabled)
+                            }},
+                            onName=pairing.runtime::setDeviceName,onSync=pairing.runtime.clipboardAccess::capture,
+                            onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
+                            permissions=permissionStates,onPermission=::openPermissionSettings,onPermissions={permissionSetup.request()})
+                        else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile)
+                        else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
-                            onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,onBackground=::setBackground,onAutomatic=pairing.runtime::setAutomatic,
-                            onConnection={tab=1},transfer=transferState,
-                            clipboard=clipboard,otp=otp,hasSmsPermission=hasSmsPermission(),
-                            onClipboard=pairing.runtime::setClipboard,onOtp=::setOtp,onClipboardSync=pairing.runtime.clipboardAccess::capture)
+                            onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
+                            onConnection={page=PhoneAction.Devices},transfer=transferState)
                         }
                     }
                     if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {
-                        listOf("聊天","连接").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index},icon={Text(listOf("··","L")[index],style=MaterialTheme.typography.titleLarge)},label={Text(label)})}
+                        listOf("设备","聊天","设置").forEachIndexed {index,label -> NavigationBarItem(selected=tab==index,onClick={tab=index;page=null},icon={PhoneSymbol(listOf("device","chat","settings")[index])},label={Text(label)},colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.primary,selectedTextColor=MaterialTheme.colorScheme.primary,indicatorColor=MaterialTheme.colorScheme.primary.copy(alpha=.10f)))}
                     }
                 }
                 }
@@ -141,6 +183,20 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);chatRequest++}
+    override fun onResume(){super.onResume();permissionRevision++}
+    private fun openPermissionSettings(permission:PhonePermission) {
+        if(permission==PhonePermission.Nearby && !hasPermissions()){requestScan();return}
+        val fallback=Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:$packageName"))
+        val target=when(permission){
+            PhonePermission.Notifications->Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            PhonePermission.Storage->Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:$packageName"))
+            PhonePermission.Overlay->Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName"))
+            else->fallback
+        }
+        try{startActivity(target)}catch(_:android.content.ActivityNotFoundException){
+            try{startActivity(fallback)}catch(_:android.content.ActivityNotFoundException){android.widget.Toast.makeText(this,"暂时无法打开系统设置",android.widget.Toast.LENGTH_SHORT).show()}
+        }
+    }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);pairing.runtime.clipboardAccess.focus(hasFocus)}
     override fun onStart() {
         super.onStart()

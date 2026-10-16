@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.LinkApplication
+import dev.linkos.app.ui.PhoneHeader
+import dev.linkos.app.ui.PhoneTheme
 
 class PeripheralActivity:ComponentActivity() {
     private val permissionSetup=dev.linkos.app.PermissionSetup(this)
@@ -27,6 +29,7 @@ class PeripheralActivity:ComponentActivity() {
     private var sharingPeer:String?=null
     private var message by mutableStateOf("")
     private var revision by mutableStateOf(0)
+    private var section by mutableStateOf("capture")
     private val permission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {granted->
         val id=permissionId;permissionId=null
         if(id!=null){if(granted)startCapture(id)else runtime.peripherals.finish(id,"failed","手机未授予采集权限")}
@@ -39,17 +42,20 @@ class PeripheralActivity:ComponentActivity() {
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState)
         permissionId=savedInstanceState?.getString("permissionId");sharingPeer=savedInstanceState?.getString("sharingPeer")
+        section=savedInstanceState?.getString("section")?:intent.getStringExtra("section")?:"capture"
         getSystemService(android.app.NotificationManager::class.java).cancel(7301)
         setContent {
             val state by runtime.peripherals.state.collectAsStateWithLifecycle()
             val preview by CaptureService.preview.collectAsStateWithLifecycle()
-            MaterialTheme(colorScheme=if(androidx.compose.foundation.isSystemInDarkTheme())darkColorScheme()else lightColorScheme()) {
+            PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                        TextButton(onClick={finish()}){Text("返回 LinkOS")}
-                        Text("手机外设",style=MaterialTheme.typography.headlineMedium)
+                        PhoneHeader(if(section=="folders")"共享文件夹" else "摄像头与麦克风",back=::finish)
+                        TextButton(onClick={section=if(section=="folders")"capture" else "folders"}) {Text(if(section=="folders")"摄像头与麦克风" else "共享文件夹")}
                         Text(state.deviceName.ifEmpty {"尚未连接电脑"},style=MaterialTheme.typography.titleMedium)
                         Text(state.detail,style=MaterialTheme.typography.bodyMedium)
+                        if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
+                        if(section!="folders") {
                         preview.bitmap?.let {Image(it.asImageBitmap(),"实时摄像头预览",Modifier.fillMaxWidth().heightIn(max=360.dp),contentScale=ContentScale.Fit)}
                         if(preview.camera || preview.microphone) {
                             Text(listOfNotNull(if(preview.camera)"摄像头使用中" else null,if(preview.microphone)"麦克风使用中" else null).joinToString(" · "))
@@ -65,10 +71,10 @@ class PeripheralActivity:ComponentActivity() {
                             }
                             HorizontalDivider()
                         }
-                        Text("共享手机文件夹",style=MaterialTheme.typography.titleLarge)
-                        Text("仅允许这台电脑浏览和下载。电脑上的修改另存电脑，手机原件保留。")
+                        }
+                        if(section=="folders") {
+                        Text("仅供电脑读取",style=MaterialTheme.typography.bodySmall)
                         Text(if(android.os.Environment.isExternalStorageManager())"所有文件访问权限已开启" else "所有文件访问权限未开启",style=MaterialTheme.typography.bodyMedium)
-                        Text("默认共享系统允许访问的存储目录；Android/data 等系统保护目录除外。",style=MaterialTheme.typography.bodySmall)
                         TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
                         state.connectedId?.let {peer->
                             val all=remember(peer,revision){runtime.peripheralAccess.folders.allEnabled(peer)}
@@ -84,12 +90,14 @@ class PeripheralActivity:ComponentActivity() {
                             Button(enabled=state.connectedId!=null,onClick={sharingPeer=state.connectedId;tree.launch(null)}){Text("选择共享文件夹")}
                             if(names.isNotEmpty())OutlinedButton(onClick={state.connectedId?.let {runtime.peripheralAccess.unshare(it)};revision++;message="共享已撤回"}){Text("撤回共享")}
                         }
+                        }
                     }
                 }
             }
         }
     }
-    override fun onSaveInstanceState(outState:Bundle){outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
+    override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);section=intent.getStringExtra("section")?:"capture"}
+    override fun onSaveInstanceState(outState:Bundle){outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);super.onSaveInstanceState(outState)}
     override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
     override fun onStop(){if(permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false);super.onStop()}
     override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}

@@ -23,8 +23,14 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit,
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
-    ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->}) {
+    ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true) {
     var settings by rememberSaveable { mutableStateOf(false) }
+    var removing by remember {mutableStateOf<String?>(null)}
+    state.devices.firstOrNull{it.deviceId==removing}?.let {device->
+        AlertDialog(onDismissRequest={removing=null},title={Text("解除绑定")},text={Text(device.deviceName)},
+            confirmButton={TextButton(enabled=!state.busy,onClick={removing=null;onRemove(device.deviceId)}){Text("解除绑定",color=MaterialTheme.colorScheme.error)}},
+            dismissButton={TextButton(onClick={removing=null}){Text("取消")}})
+    }
     // Credentials stay out of saved state, preferences and trusted records.
     var keyDialog by remember { mutableStateOf(false) }
     var keyGeneration by remember { mutableIntStateOf(0) }
@@ -61,7 +67,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
         dismissButton = { TextButton(onClick = ::dismissKey) { Text(if(submitted && state.busy) "取消绑定" else "取消") } }
     )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
+        if(showConfiguration)item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("连接", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 TextButton(onClick = { settings = !settings }) { Text(if(settings) "收起设置" else "连接设置") }
@@ -102,13 +108,13 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         TextButton(onClick = { onConnect(device, address) }, enabled = !state.busy && (state.policy.wifi || state.policy.bluetooth)) { Text("重试连接") }
                         TextButton(onClick = { onBluetooth(device) }, enabled = !state.busy && state.policy.bluetooth) { Text("设置蓝牙地址") }
-                        TextButton(onClick = { onRemove(device.deviceId) }, enabled = !state.busy) { Text("解除绑定") }
+                        TextButton(onClick = { removing=device.deviceId }, enabled = !state.busy) { Text("解除绑定",color=MaterialTheme.colorScheme.error) }
                     }
                 }
                 HorizontalDivider(Modifier.padding(top = 12.dp))
             }
         }
-        if(settings) item {
+        if(settings && showConfiguration) item {
             var name by rememberSaveable(ownName){mutableStateOf(ownName)}
             Column {
                 OutlinedTextField(name,{name=it},label={Text("手机名称")},singleLine=true,modifier=Modifier.fillMaxWidth().semantics {contentDescription="手机名称输入"},enabled=!state.busy,

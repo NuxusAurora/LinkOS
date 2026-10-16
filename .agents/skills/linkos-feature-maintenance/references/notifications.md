@@ -7,7 +7,7 @@
 - `protocol/notification-v1.json`：严格4096字节平面JSON；字符串模式与yes/no；通知/版本/动作/请求均32位随机十六进制标识。三个动作槽，最多1024字节正文与回复；两端共享valid/invalid向量。
 - Android core `NotificationController.kt`：SessionExtension在主线程处理，`NotificationPort`可替换；显式双端mode、权限状态、操作请求幂等64项及20帧/秒。`LinkRuntime`只组合路由和生命周期；通知启用且监听实际就绪时保持自动会话，仍尊重原暂停/断连策略。
 - app `notifications/PhoneNotifications.kt`：独立偏好`linkos-notifications`、总开关默认关、逐应用白名单；系统NLS仅由BIND_NOTIFICATION_LISTENER_SERVICE绑定。处理原生发布/更新/撤销，8帧/秒合并泵、最多100条内存通知。监听中断/关闭/白名单改变立即清理。系统权限由用户手动确认，不能用已有短信权限替代。
-- `NotificationSettingsActivity.kt`：手机主页面「通知同步」，系统权限入口、状态、应用复选。使用Compose语义色/字体、safe drawing、48dp操作行和LazyColumn；不向浮球/胶囊追加设置。
+- `NotificationSettingsActivity.kt`：手机设备页同步分组和设置页均可进入「通知同步」，系统权限入口、状态、应用复选。PhoneHeader统一返回；Compose语义色/字体、safe drawing、48dp操作行和LazyColumn。导航重组不改通知开关/白名单/授权；不向浮球/胶囊追加设置。布局验证见导航指导与Phone_Device_Layout计划，当前开发中。
 - Windows `notifications.rs`：Hub拥有单一手机选择、内存列表、准确版本命令、10秒待回执/600秒动作时效、实例目录原子偏好。`session.rs`只在认证和未撤权会话内分派，Guard按session精确清理。`notification_toast.rs`是独立Windows展示适配，转义XML，短横幅15秒过期；测试实例不注册/显示系统横幅。Windows自身横幅是短时系统展示，应用不写正文历史。
 - `windows/src/notifications.ts`/`.css`：独立「通知」导航，纯textContent，列表/回复/原按钮/关闭；不拼接通知HTML，不保留失效版本的回复草稿。应用内部按钮处理操作，系统横幅不携带凭据或动作参数。
 - Tauri命令与本机API调用同一Hub；GET `/v1/notifications`，PUT `/v1/notifications/configuration`，POST `/v1/notifications/action`；调用`scripts/desktop-api.py`，沿用loopback、DPAPI、限额和实例隔离。

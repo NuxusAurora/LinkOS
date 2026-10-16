@@ -1,5 +1,17 @@
 # 聊天 / 连接导航维护
 
+## 2026-10-16 手机设备优先导航
+
+用户批准“设备优先”预览并授权实施；设计与解耦约定见 [手机布局计划](../../../../docs/plans/Phone_Device_Layout.md)。手机新入口为设备/聊天/设置，以下两个模块描述仅为旧版基线；Windows导航不在本轮范围。
+
+- MainActivity默认设备tab0，聊天tab1、设置tab2；PhoneAction只作页面及既有Activity分派，PhoneSetting只映射原Runtime命令。PhoneLayout.kt消费不可变快照，无Runtime/Controller依赖；chat/pickImage/pickFile与分享intent明确定位聊天。SaveableStateHolder按tab/page保存草稿和列表状态，根统一IME inset，输入时隐藏导航。
+- DeviceHome只显示真实绑定/已认证状态；图片/文件离线或传输活跃时禁用。添加/管理复用PairingScreen，showConfiguration=false收起旧全局配置；未绑定不创建虚假在线设备。二维码、五位密码、名称/地址编辑、暂停恢复及解绑仍归原Controller。
+- PhoneSettings统一本机名、剪贴板/OTP、通知入口、自动接收、通道、后台和权限。系统确认由Activity原适配器处理，权限返回刷新快照；开关不等于采集授权。消息/文件分段归ChatScreen，移除旧聊天全局偏好对话框。
+- 主窗全局收件确认/传输保持；投屏、音频及外设active时跨主导航可停止，取消仍调用准确会话ID或原CaptureService停止路径。后台悬浮胶囊视觉与行为不在本轮重做。
+- PeripheralActivity明确section=capture/folders，通知无extra默认capture；onNewIntent及旋转保留/切换分区，系统选择器owner逻辑保持。ScreenActivity默认当前可信连接，只有更换电脑展开候选。
+
+验证入口：ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest与受影响PeripheralBridgeDeviceTest，加core/APK/lint和API36实际浅深/横竖/IME/大字体预览。当前开发中，未有第一阶段或真机通过结论。
+
 范围与解耦约定：[两个模块计划](../../../../docs/plans/Two_Modules.md)。用户已授权把旧四入口统一为两个主模块；不是合并协议或业务状态机。
 
 ## 入口与边界

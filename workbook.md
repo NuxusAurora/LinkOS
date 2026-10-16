@@ -1,5 +1,17 @@
 # Workbook
 
+## task: phone-device-layout-20261016
+- 负责人：当前布局聊天；主代理执行
+- 开始：2026-10-16T00:00:00-07:00（日期按客户端；具体起始时分未记录）
+- 状态：实施中
+- 目标：落实用户选定设备优先布局；设备/聊天/设置导航与功能入口整理。
+- 范围：MainActivity、ui页面、外设页分区、投屏目标继承、仪器回归、对应计划/维护指导/HANDOFF/RUNBOOK。
+- 基线：main 5cbe14abaf03f40d5309b0a8c08c8d9b82d0873b；独立 codex/phone-device-layout。
+- 独立缓存区：D:/tool/LinkOS/.builds/phone-device-layout-20261016/task-cache；证据与APK存同任务根，Gradle输出在本worktree。
+- 共享资源：仅已有只读工具/依赖；设备/构建/测试须FIFO取号后启动；不动日常实例/真手机。
+- 当前动作：核对现有状态及命令，拆出只读快照页面；协议与业务服务不修改。
+- 协作提示：其他工作区及主线保持；原型示例数据不进入应用。
+
 2026-10-15 notification-sync-20261015收尾：实现bbc59ca与RD-048已本地保存，#322补齐第一阶段、#324文档同步核对、#325候选b5f4a8f快进main并核对309输入一致。通知worktree已由管理工具归档，磁盘/Git登记移除；独占Cargo/test-profile逻辑5433422729字节（约5.06GiB）已清理，四个产物SHA保持。准确证据、失败与限制集中docs/verification/Notifications_2026-10-15.md；未部署日常两端，RD-048待用户集中真机测试。#326仅文档收尾，活动登记结束，保留其他记录，不推送。
 
 2026-10-15 audio-user-acceptance-20261015收尾：用户自行实测确认共享耳机通过，RD-047本次间断问题关闭；已有92e3fbb在main，无新业务代码。#314限定文档静态核对与本地提交，起点ed88a26；反馈与证据边界集中docs/verification/Shared_Audio_Matrix_2026-10-13.md末节。未执行设备操作或新测试，无临时产物/缓存，活动登记结束，其他记录保持，不推送。

@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 手机设备优先布局（2026-10-16开发中）
+
+手机入口调整为设备/聊天/设置；添加电脑和设备卡片进入既有绑定/详情，设备页提供图片/文件及协同入口；剪贴板/验证码、通知、自动接收、本机名称、通道、后台和权限在设置维护。外设/共享文件夹按section分区，投屏默认当前可信连接；跨页保留活跃媒体停止。尚未安装日常手机。
+
+源码MainActivity及ui/PhoneLayout.kt、ChatScreen.kt、PairingScreen.kt，功能Activity继续拥有系统授权与清理。计划docs/plans/Phone_Device_Layout.md，维护references/modules.md，当前证据docs/verification/Phone_Device_Layout_2026-10-16.md。FIFO下运行core/test APK/lint及API36的ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、DeviceNameDeviceTest，实际预览浅深/横竖/大字/IME；真机另登唯一清单。
+
 ## 通知同步与操作（2026-10-15）
 
 手机主页面「通知同步」开启总开关、手动授予系统通知访问并选择应用；Windows「通知」选择可信手机并开启。回复、原通知按钮与关闭只在通知仍有效且手机解锁时提交。设置默认关闭；操作未确认不自动重试。实现入口、契约、系统适配与测试见[通知维护指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)，设计见[Notifications](docs/plans/Notifications.md)。第一阶段已通过，准确票号/命令/产物/失败和视觉边界集中[通知证据](docs/verification/Notifications_2026-10-15.md)，真实应用/OEM/锁屏/系统横幅按RD-048待用户集中真机测试；未部署日常两端。 #325已合入main，原设计worktree已管理归档；复跑从当前main新建隔离工作区或恢复归档，并调整历史命令路径。保留产物/日志在 `D:/tool/LinkOS/.builds/notification-sync-20261015`，自己的Cargo目标及测试profile已删除；验收debug EXE需要当前工作区Vite1420，不替代完整发行组合。

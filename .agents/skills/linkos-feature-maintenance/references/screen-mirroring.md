@@ -1,5 +1,7 @@
 # 手机屏幕投屏
 
+2026-10-16手机布局开发：ScreenActivity默认当前已认证电脑，多个可信目标通过“更换电脑”展开；MainActivity通过只读active快照提供跨页准确ID停止入口。PhoneHeader统一返回；系统MediaProjection确认、互斥、Activity owner、失败清理仍归原适配器/Controller。验证/限制集中导航指导及Phone_Device_Layout计划，尚未验收。
+
 ## Huawei后台断开与私有诊断（2026-10-11）
 
 用户在真实Huawei API31拔USB后Home/其他App约10秒断开，两条Wi-Fi SocketException先于采集服务回收；标准后台权限/电池白名单已放行。用户将华为应用启动“自动管理”改为“手动管理”后反馈恢复。先检查“设置→应用和服务→应用启动管理→LinkOS”，关闭自动管理并允许后台运行；电池优化白名单不能替代该厂商设置。特殊设置由用户确认，不能为保活卸载/禁用系统组件，或扩大为自动重新投屏。实际时长与范围见[排查证据](../../../../docs/verification/Screen_Background_Diagnostics_2026-10-11.md)，完整真机矩阵继续RD-043。
