@@ -72,3 +72,5 @@
 目录页同时限制50项与完整JSON帧UTF-8 4096字节（含外层和转义）；超出时返回原提供器下一offset，不丢条目。根目录也分页。最多32个SAF根目录的显示标签限256 UTF-16单元并避免拆分代理对，实际授权URI不变；系统共享卷另保留原16卷上限。核心listing再次检查大小。远端仅显示FolderFailure的受控原因，平台异常和文件准备失败使用通用说明，避免把URI/系统路径带入状态。PeripheralControllerTest覆盖转义、外层预算和根层连续分页。
 
 2026-10-16整合a17d50a：拍照JPEG仅cacheDir临时保存，deliver原清理闭包在完成/取消/断连释放，不再插入图库。保留main页面owner、4096分页和捕获代际。#353实际API36 Camera2/TLS/无图库新增/临时清理/SAF和HOME通过；Windows图片UTF16/Shell及probe修复#348编译/回归/probe0，原生真实粘贴仍待RD-036–038。版本与稳定证据见Legacy_Three_Integration_2026-10-16.md。
+
+2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。

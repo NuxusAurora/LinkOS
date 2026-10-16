@@ -137,3 +137,5 @@ viewer按33.333ms时隙扣除IPC耗时，`screen_frame(id,afterSequence)`/Hub.fr
 当前证据：前端5（含停止后延迟帧/错误及退出）、Rust44通过4手动桥忽略、core66、APK/lint0错误；B36实际授权/拒绝/MediaProjection/WSS/独立原生窗口/横竖/全屏/两端停止/重新授权/断连仪器1通过。实际窗口及手机画面截图已查看；未测试真实手机、真实LAN、保护应用、通知停止和OS窗口关闭，第二阶段覆盖。测试选择器须忽略系统按钮标签大小写、等 ActivityResult 终态和按钮启用，拒绝权限预授予或伪造在线设备。
 
 UI落实：ios-hig清晰层级/安全边距/48dp控件；widgetkit单状态/单动作/窄宽自适应；activitykit真实就绪/流式/结束及旧帧清除；avoid-ai-design沿用现有设计系统，以画面为中心、平色/系统字体/可见焦点。指定transitions-dev及design-md目录缺失，未声称使用；本轮无装饰动画。
+
+2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。

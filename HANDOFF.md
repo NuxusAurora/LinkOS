@@ -1,5 +1,9 @@
 # Handoff
 
+## 集中验收电脑API第一阶段通过（2026-10-16）
+
+实现baca94a，独立codex/acceptance-desktop-api，基线e4d1da7；#395新API实际TLS双向1MiB连续两轮、错误pin及releaseEXE快照/拒绝/实例限制通过，Rust5+110/release同源#394。限定解耦/主代理复查通过；原失败/超时原因限制及命令集中[本轮证据](docs/verification/Acceptance_Desktop_API_2026-10-16.md)。RD-050及关联旧项待真机，准备排队合入再继续原集中验收，不推送。
+
 ## 最新main双端已更新，集中验收继续（2026-10-16）
 
 基线1a34413，#390完整同源双端构建/core98/npm15/Rust5+107/API36UI24/真实TLS双向API桥及隔离releaseEXE通过；#391保留原绑定配置覆盖Huawei与普通电脑，原Wi-Fi认证/双向消息/手机到电脑3067字节哈希一致通过。完整集中验收未完成，#391 interrupted释放；需独立worktree补必要电脑API再继续。版本/首次环境失败/证据/备份及边界集中[本轮记录](docs/verification/Main_Dual_Deploy_2026-10-16.md)。普通新版留用，不推送。

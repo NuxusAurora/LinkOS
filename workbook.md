@@ -121,4 +121,3 @@
 - 范围：desktop_control、独立desktop_operations、local_api、相应Tauri复用、契约/客户端/指导与验收。
 - 解耦约定：HTTP只解析认证；独立operations克隆现有Hub后释放Sessions锁；慢I/O在blocking worker；只读快照去除媒体正文；原取消/销毁/授权及test-instance限制由原服务执行；不增加第二份状态。
 - 缓存：D:/tool/LinkOS/.builds/acceptance-desktop-api-20261016；构建复用已结束本任务main-dual独占target，不触碰其他任务。
-

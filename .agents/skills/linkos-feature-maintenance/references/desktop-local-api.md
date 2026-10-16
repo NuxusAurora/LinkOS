@@ -23,4 +23,3 @@ UI 与 HTTP 的五个音频操作均经过 `desktop_control` 调用原 `SessionS
 ## 集中验收电脑操作API（2026-10-16，第一阶段#395通过，真机待继续）
 
 desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调用现有Hub；HTTP仍经local_api原loopback/DPAPI/严格body与超时，不增加第二状态。GET files/peripherals/screen/clipboard仅快照，外设preview清空、screen不取帧；POST文件send/action/reveal、外设request/copy-photo、screen stop及PUT clipboard configuration复用既有授权，手机确认与只读目录不变。reveal只按device/id从已完成收件记录解析，禁止请求路径；send复用Hub.send_path，test-instance来源仅自身fixtures且拒绝reparse。Tauri路径发送/定位/停止投屏复用同入口。契约desktop-api-v1与客户端选择同步。验证需路由未知/重复/长度/操作拒绝、实际socket认证、断连/错误ID/实例边界、API36双向文件与照片链路以及releaseEXE快照；真机结果按唯一RD清单，不能以接口可用代替硬件通过。
-

@@ -69,3 +69,5 @@
 2026-10-01 完成提示：Android TransferIsland与Windows transfer.ts/transfer.css成功状态停留2500ms后淡出1200ms并移除；任务id/phase变化取消旧计时并重新显示，不更改引擎完成状态/文件记录。失败/取消/拒绝仅收起供查看。Windows移除后释放activity-space，淡出时inert，减少动态效果时立即移除；Compose遵循系统动画缩放。保持现有弹性宽度、信息层级和可访问按钮。验证真实Camera2桥的无相册/缓存清理/提示消失及Windows夹具完成→活动恢复，证据Photo_Transfer_Fade_2026-10-01。
 
 2026-10-16旧分支整合：完成发送停留2.5秒后1.2秒淡出；有收件位置的完成任务保留main的8秒入口窗口，hover/focus时不移走操作。新任务/终态变化和卸载取消旧计时器，减少动态效果直接隐藏；Android Compose按任务/阶段管理visible，终态不写业务状态。整合证据见Legacy_Three_Integration_2026-10-16。
+
+2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。

@@ -37,3 +37,5 @@
 - 分析最终 diff：core/协议不导入 app/UI；NativeClipboard 不依赖业务；UI不含正文状态；Pairing只通过可选 SessionExtension，保留聊天/文件注册顺序与鉴权。
 
 2026-10-16整合d539259保留main新导航：共享设置在设置→共享剪贴板，ChatScreen不恢复旧弹窗；ChatService单击经真实焦点回调调用captureFromFocusedWindow，窗口层仅管理短焦点，隐藏/销毁清理回调和Job。#351实际固定证书TLS/独立UID/原生双向/单击/草稿/拖动/关闭/SMS通过；OEM/锁屏/IME和真实蓝牙待RD-036/046。当前组合及复跑见docs/verification/Legacy_Three_Integration_2026-10-16.md。
+
+2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。
