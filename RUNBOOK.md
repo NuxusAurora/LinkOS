@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-2026-10-16收件位置最终整合版本cf63990已包含main e89108d手机布局；#342重新验证Windows/组件，Android与#339全部141输入相同。复跑与最新版本见[整合记录](docs/verification/Receive_Location_Integration_2026-10-16.md)，原生Explorer/实体手机仍按RD-042。
+三支已依次同步、复验并合入：#334 b3c2770、#338 59ccd77、#345 faab4b1；第一阶段通过，真机/原生验收仍按RD清单。#346回收约5.92GiB本轮独占中间缓存，161份保留证据SHA一致。三个干净且已合入的管理worktree因跨任务归属拒绝归档，仍保留；通知同步未操作，不推送或部署。当前产物路径、复跑限制及完整回执见[收尾记录](docs/verification/Sequential_Branch_Integration_2026-10-16.md)。
 
 ## 手机设备优先布局（2026-10-16第一阶段通过）
 
