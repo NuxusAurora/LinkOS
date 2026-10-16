@@ -1,5 +1,9 @@
 # Handoff
 
+## 集中真机局部通过，拍照整机卡顿待定位（2026-10-16）
+
+#397已将API候选631e822快进main并核对322输入；#398普通电脑PID21816更新且原身份配置保持，真实Wi-Fi双向文件/实际Explorer定位与缺失拒绝/照片JPEG及剪贴板格式与图库无新增/共享目录60文件4页和fetch通过，原共享关闭已恢复。用户确认拍照时整个手机界面卡，性能子项失败、整票failed清理释放；投屏/胶囊/通知等继续待测。证据与未确证负载假设集中[本轮补充](docs/verification/Main_Dual_Deploy_2026-10-16.md#398-后续真机与拍照卡顿反馈)。先在独立worktree定位相机负载，不能把送达当流畅，不推送。
+
 ## 集中验收电脑API第一阶段通过（2026-10-16）
 
 实现baca94a，独立codex/acceptance-desktop-api，基线e4d1da7；#395新API实际TLS双向1MiB连续两轮、错误pin及releaseEXE快照/拒绝/实例限制通过，Rust5+110/release同源#394。限定解耦/主代理复查通过；原失败/超时原因限制及命令集中[本轮证据](docs/verification/Acceptance_Desktop_API_2026-10-16.md)。RD-050及关联旧项待真机，准备排队合入再继续原集中验收，不推送。
