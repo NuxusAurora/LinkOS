@@ -1,5 +1,20 @@
 # 旧构建缓存清理（2026-10-13）
 
+## 2026-10-15 补充清理
+
+用户授权核对旧构建和备份，确认不影响当前任务和日常使用后直接清理。main基线a1bedd03bb3a959ff2e7688f5addb8421c48a728；#317等待通知同步#316结束后取得active/ready资格，清理脚本成功结束并释放；#319负责纯文档静态核对及本地提交，不推送。
+
+仅删除以下两个profile的`.fingerprint`、`build`、`deps`、`examples`、`incremental`，共10目录、7237文件、3328388693字节（约3.10 GiB）：
+
+- `.builds/shared-headphones-20261013/cargo-target/debug`
+- `.builds/shared-headphones-deploy-20261013-01a13565/release-package/cargo-target/release`
+
+这些是旧耳机任务已结束后的可再生编译中间缓存。删除前验证目标绝对路径位于本项目`.builds`且无重解析点；两批根目录中非删除文件及日常`.builds/phone-peripherals/cargo-target/release`文件共124项SHA-256前后全部一致，10个目标删除后不存在。D盘可用空间本轮观察增加3036590080字节（约2.83 GiB），不将并发磁盘变化视为精确物理回收量。持久脚本、逐路径计划、保留摘要、回执在`artifacts/cleanup-20261015-01a14366/`。
+
+保留通知同步活动构建、pairing-key的Cargo/Gradle工具缓存、日常EXE/DLL/helper、旧APK/EXE顶层交付、验收日志截图与备份。备份中含身份/回滚恢复材料及历史证据，未能确认无用途，不删除。所有worktree及其未提交源码保持；本轮未尝试跨聊天管理归档。旧共享耳机任务已结束依据workbook及Shared_Headphones/Shared_Audio_Continuity交接；队列与进程检查未发现目标目录被编译/测试使用。此前缓存清理记录的保留状态是历史，本节更新这两个目录的当前状态。
+
+本轮只验证清理及保留文件完整性，未启动或停止日常程序，未执行功能、第一阶段虚拟机、第二阶段真机或视觉测试，也未改变其验收结论。
+
 本记录仅描述缓存维护，不增加功能、虚拟机、真机或视觉验收结论。清理基线 main 为 `fa14d1368950339a20149e761dfd386974f85308`，主目录 `D:/tool/LinkOS`；用户授权清理旧构建和不用的文件。
 
 ## 已执行与核对
