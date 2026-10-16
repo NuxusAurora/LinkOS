@@ -55,3 +55,7 @@ EXE为debug验收产物，UI依赖本worktree Vite1420；没有构建新的完�
 测试脚本保存并恢复原安装与监听权限；各票原始回执见对应device目录。#322安装前目标与测试包都不存在，已卸载自装包；fixture未进入生产手机。自己的AVD、宿主、Vite、EXE及API已结束，临时QR和手机报告已删除，正常设备和其他工作区未操作。末次观察到短暂退出中的emulator.exe11464，随后复查已不存在。
 
 未执行真实手机/OEM/蓝牙/锁屏长时、真实第三方App回复/动作、正常Windows横幅/通知中心与深色大字完整矩阵。系统可能拦截敏感通知、后台Activity动作或回复；不能绕过限制。唯一待测项集中RD-048，不在交接重复维护。合入与缓存/worktree清理回执在本记录后续收尾补充。
+
+## 同步最新main
+
+实现bbc59ca、清单c12e91a之后，按`merge --no-commit --no-ff main`保留并合并main的两次清理文档提交（至0b69612）。HANDOFF/RUNBOOK/workbook三个顶部或追加区冲突逐项保留双方事实；其余清理记录原样进入。#324核对最终差异仅5个md，android/windows/protocol/scripts与c12e91a无差异、相对source-320仅已在#322通过的UI仪器变化，无残留冲突/空白错误，通过后提交合并结果 `e92fe22ba2180c4f4ae8fa2d8d34f0b8db65ebd2`。不重复运行未变化的业务测试，回执`main-sync-324.json`；RD-048继续绑定实现bbc59ca及该同源候选。
