@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 通知同步与操作（2026-10-15）
+
+手机主页面「通知同步」开启总开关、手动授予系统通知访问并选择应用；Windows「通知」选择可信手机并开启。回复、原通知按钮与关闭只在通知仍有效且手机解锁时提交。设置默认关闭；操作未确认不自动重试。实现入口、契约、系统适配与测试见[通知维护指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)，设计见[Notifications](docs/plans/Notifications.md)。第一阶段已通过，准确票号/命令/产物/失败和视觉边界集中[通知证据](docs/verification/Notifications_2026-10-15.md)，真实应用/OEM/锁屏/系统横幅按RD-048待用户集中真机测试；未部署日常两端。
+
+电脑操作优先使用 `scripts/desktop-api.py --path /v1/notifications`；配置 PUT `/v1/notifications/configuration` 用 device/enabled；操作 POST `/v1/notifications/action` 用 device/id/revision/action/text。必须从当前快照取准确标识；回执submitted仅指手机系统接受，不表示业务消息送达。沿用原DPAPI/loopback授权，不输出令牌或通知正文。
+
 ## 共享耳机用户验收状态（2026-10-15）
 
 用户自行测试后明确确认通过；RD-047本次间断问题已按用户反馈关闭，已有实现在main，本轮仅文档收尾。反馈来源、未提供的新版本/时长明细和扩展矩阵边界集中见[专项补充](docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)。#312失败及下方复测说明保留历史；后续仅在新问题或明确扩展验收需求时另取测试票，不因旧失败自动启动修复或重测。

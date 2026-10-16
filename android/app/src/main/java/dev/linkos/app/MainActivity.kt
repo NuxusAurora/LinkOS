@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))}){Text("屏幕投屏")}
                         TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java))}){Text("手机外设与共享文件夹")}
                         TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
+                        TextButton(onClick={startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))}){Text("通知同步")}
                     }
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider(tab) {

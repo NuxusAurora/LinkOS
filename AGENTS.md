@@ -10,6 +10,8 @@
 
 ## 项目基线
 
+- 2026-10-15 用户授权通知同步、电脑关闭通知、直接回复及原通知操作按钮；默认关闭、手机逐应用白名单与系统通知访问确认、可信会话内执行。设计见 `docs/plans/Notifications.md`，维护见 `references/notifications.md`（功能维护技能目录）；取代旧 Sprint 6 仅显示限制，不扩大为任意 Intent 或全手机远控。
+
 - 2026-10-07 用户授权手机选择一台已绑定可信电脑、通过 Wi-Fi 显示手机屏幕、每次系统确认及两端停止。首版不含鼠标/键盘控制、声音、录像、自动采集或蓝牙实时媒体。入口见 `docs/plans/Screen_Mirroring.md` 与功能维护的 `references/screen-mirroring.md`；不将该授权扩大为原 Sprint 5 远控。
 
 - 2026-10-01 用户追加授权 LinkOS 所需全部权限、默认向已绑定可信电脑只读开放系统允许访问的共享存储目录。Android特殊权限仍由用户在系统界面确认；保护目录/其他应用私有数据不开放，不增加手机写回或自动采集。维护入口：PermissionSetup.kt、SharedStorageFolders.kt及外设与目录指导；实测范围见Photo_Folder_Access_2026-10-01，真机RD-036–039待集中验收。

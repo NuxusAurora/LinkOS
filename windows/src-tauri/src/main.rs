@@ -12,6 +12,8 @@ mod transfer_protocol;
 mod transfer;
 mod chat;
 mod clipboard;
+mod notifications;
+mod notification_toast;
 mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
@@ -79,6 +81,13 @@ async fn peripheral_devices()->Result<media_bridge::Availability,String>{tauri::
 async fn peripheral_open(id:String,folder:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.peripherals.open(&id,folder)}
 #[tauri::command]
 async fn peripheral_copy_photo(id:String,state:tauri::State<'_,Sessions>)->Result<(),String>{let hub=state.lock().await.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.copy_photo(&id)).await.map_err(|_|"照片处理失败")?}
+
+#[tauri::command]
+async fn notification_status(state:tauri::State<'_,Sessions>)->Result<notifications::Snapshot,String>{Ok(state.lock().await.notifications.snapshot())}
+#[tauri::command]
+async fn notification_enable(device:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<(),String>{state.lock().await.notification_permission(device,enabled)}
+#[tauri::command]
+async fn notification_action(command:desktop_control::NotificationAction,state:tauri::State<'_,Sessions>)->Result<String,String>{desktop_control::notification_action(&state,command).await}
 
 #[tauri::command]
 async fn clipboard_status(state:tauri::State<'_,Sessions>)->Result<clipboard::Snapshot,String>{Ok(state.lock().await.clipboard.snapshot())}
@@ -168,6 +177,7 @@ fn main() {
             let mut service=if let Some(root)=&config.root {session::SessionService::isolated(root.join("state"),root.join("received"))}else{session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))};
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            service.notifications=notifications::Hub::open(clipboard_dir.clone()).map_err(std::io::Error::other)?;
             service.clipboard=clipboard::Hub::open(clipboard_dir,native.clone()).map_err(std::io::Error::other)?;
             service.peripherals.photo_access(native.clone());
             let peripherals=service.peripherals.clone();
@@ -175,6 +185,16 @@ fn main() {
             let audio=service.audio.clone();
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             let video=service.video.clone();
+            if !config.testing() {
+                let hub=service.notifications.clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut presenter=notification_toast::Presenter::new();
+                    loop {tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+                        if let Ok(p)=&mut presenter{if let Err(error)=p.sync(&hub.snapshot().items){hub.presentation_error(error);}}
+                        else{hub.presentation_error("系统通知不可用，请在 LinkOS 查看通知".into());}
+                    }
+                });
+            }
             let screen_handle=app.handle().clone();
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
@@ -224,7 +244,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

@@ -28,6 +28,7 @@ struct Shared {
     files: Arc<crate::transfer::Hub>,
     chat: Arc<crate::chat::Hub>,
     clipboard: Arc<crate::clipboard::Hub>,
+    notifications: Arc<crate::notifications::Hub>,
     peripherals: Arc<crate::peripherals::Hub>,
     screen: Arc<crate::screen::Hub>,
     video: Arc<crate::screen_video::Hub>,
@@ -78,13 +79,14 @@ impl Shared {
         self.files.close_device(id);
         self.chat.revoke(id);
         let clipboard_result=self.clipboard.revoke(id);
+        let notification_result=self.notifications.revoke(id);
         self.peripherals.revoke(id);
         self.audio.revoke(id);
         self.screen.revoke(id);
         self.video.revoke(id);
         self.ticket = None;
         self.sessions.retain(|_, device| device.id != id);
-        let result = self.trust.remove(id).and(clipboard_result);
+        let result = self.trust.remove(id).and(clipboard_result).and(notification_result);
         if let Err(e) = &result { self.fault = Some(e.clone()); }
         result
     }
@@ -112,6 +114,7 @@ pub struct SessionService {
     pub files: Arc<crate::transfer::Hub>,
     pub chat: Arc<crate::chat::Hub>,
     pub clipboard: Arc<crate::clipboard::Hub>,
+    pub notifications: Arc<crate::notifications::Hub>,
     pub peripherals: Arc<crate::peripherals::Hub>,
     pub screen: Arc<crate::screen::Hub>,
     pub video: Arc<crate::screen_video::Hub>,
@@ -131,7 +134,7 @@ impl SessionService {
     pub fn new(dir: PathBuf) -> Self { let received=dir.join("Received"); Self::with_received_dir(dir,received) }
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
         let files=crate::transfer::Hub::new(dir.clone(),received);
-        Self { audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
+        Self { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -205,7 +208,8 @@ impl SessionService {
         if self.clipboard.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){
             self.clipboard.select(None)?;
         }
-        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),audio:self.audio.clone(),slots:Arc::new(Semaphore::new(16))}));
+        if self.notifications.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){self.notifications.select(None)?;}
+        let shared=Arc::new(Mutex::new(Shared {trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),notifications:self.notifications.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),audio:self.audio.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
@@ -276,6 +280,11 @@ impl SessionService {
         let mut s=self.shared.as_ref().ok_or("请先开启服务")?.lock().map_err(|_|"状态不可用")?;
         if s.fault.is_some() {return Err("信任存储不可用".into());}
         s.trust.auto_receive(&id,enabled)?; s.files.auto_receive(&id,enabled); drop(s); Ok(self.snapshot())
+    }
+    pub fn notification_permission(&self,id:String,enabled:bool)->Result<(),String>{
+        let s=self.shared.as_ref().ok_or("请先开启连接")?.lock().map_err(|_|"状态不可用")?;
+        if s.fault.is_some() || !s.trust.contains(&id){return Err("设备未绑定或信任存储不可用".into())}
+        self.notifications.select(if enabled{Some(id)}else{None})
     }
     pub fn clipboard_permission(&self,id:String,enabled:bool)->Result<(),String>{
         let s=self.shared.as_ref().ok_or("请先开启连接")?.lock().map_err(|_|"状态不可用")?;
@@ -504,6 +513,8 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let (_files_guard,mut output)=files.attach(session_id.clone(),id.clone(),name,auto_receive);
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
+    let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
+    let (_notifications_guard,mut notifications_output)=notifications.attach(session_id.clone(),id.clone());
     let clipboard=shared.lock().map_err(|_|"状态不可用")?.clipboard.clone();
     let (_clipboard_guard,mut clipboard_output)=clipboard.attach(session_id.clone(),id.clone());
     let peripherals=shared.lock().map_err(|_|"状态不可用")?.peripherals.clone();
@@ -542,6 +553,11 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                 {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}}
                 ws.send(message).await.map_err(|_|"手机工具连接已断开")?;
             },
+            Some(message)=notifications_output.recv()=> {
+                {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}}
+                if !notifications.allows_output(&session_id,&message){continue}
+                timeout(Duration::from_secs(2),ws.send(message)).await.map_err(|_|"通知发送超时")?.map_err(|_|"通知连接已断开")?;
+            },
             Some(message)=clipboard_output.recv()=> {
                 {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some() || !s.sessions.contains_key(&session_id) {break;}}
                 if !clipboard.allows_output(&session_id,&message){continue}
@@ -574,6 +590,11 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
                         if crate::screen_video::handles(text){if screen.snapshot(false).active(){return Err("电脑已有JPEG投屏".into())}video.route(&session_id,text)?;continue;}
                         if crate::screen::handles(text){if video.snapshot().active(){return Err("电脑已有视频投屏".into())}screen.route(&session_id,text)?;continue;}
                         if crate::peripheral_protocol::handles(text){peripherals.route(&session_id,text)?;continue;}
+                        if crate::notifications::handles(text){
+                            let s=shared.lock().map_err(|_|"状态不可用")?;
+                            if s.fault.is_some() || !s.sessions.contains_key(&session_id){break}
+                            notifications.route(&session_id,text)?;continue;
+                        }
                         if crate::clipboard::handles(text) {
                             // Hold the authorization lock through the native write: revoke cannot race it.
                             let s=shared.lock().map_err(|_|"状态不可用")?;

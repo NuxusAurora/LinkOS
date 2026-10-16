@@ -158,7 +158,7 @@ fn ticket(id: &str, endpoint: &str) -> Ticket {
 fn token_is_single_use_and_store_survives_restart() {
     let dir = temp_dir("authorize"); let path = dir.join("trusted_devices.json");
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
-    let mut s = Shared { audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
+    let mut s = Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
     let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
     let token = s.ticket.as_ref().unwrap().qr.token.clone();
     let a = auth(&key,"server","challenge",&token); let id = protocol::fingerprint(&protocol::decode(&a.public_key).unwrap());
@@ -187,6 +187,29 @@ fn bridge_root(default:&str)->PathBuf {
     std::env::var_os("LINKOS_BRIDGE_OUTPUT").map(PathBuf::from).unwrap_or_else(||PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../artifacts").join(default))
 }
 fn bridge_port()->u16 {std::env::var("LINKOS_BRIDGE_PORT").map(|p|p.parse().expect("invalid bridge port")).unwrap_or(53317)}
+
+#[tokio::test]
+#[ignore="Official API36 + NotificationBridgeDeviceTest, under FIFO"]
+async fn android_notification_host(){
+    let root=bridge_root("notification-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("identity"),root.join("Received"));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Notification Test PC".into()).unwrap();
+    let mut qr={let s=service.shared.as_ref().unwrap().lock().unwrap();s.ticket.as_ref().unwrap().qr.clone()};
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    let result=timeout(Duration::from_secs(120),async{
+        let device=loop{let id=service.shared.as_ref().unwrap().lock().unwrap().trust.list().first().map(|d|d.device_id.clone());if let Some(id)=id{break id}tokio::time::sleep(Duration::from_millis(100)).await;};
+        service.notification_permission(device.clone(),true).unwrap();
+        for (title,kind,text) in [("TLS reply","reply","TLS reply received"),("TLS button","button",""),("TLS dismiss","dismiss","")]{
+            let item=loop{if let Some(item)=service.notifications.snapshot().items.into_iter().find(|i|i.title==title){break item}tokio::time::sleep(Duration::from_millis(50)).await;};
+            let action=if kind=="dismiss"{"dismiss".to_owned()}else{item.actions.iter().find(|a|a.kind==kind).unwrap().id.clone()};
+            service.notifications.action(&device,&item.id,&item.revision,&action,text.into()).unwrap();
+        }
+        loop{let snap=service.notifications.snapshot();if snap.items.is_empty() && snap.pending==0{break}tokio::time::sleep(Duration::from_millis(50)).await;}
+    }).await;
+    service.stop().await;assert!(result.is_ok(),"notification TLS fixture timed out");
+    crate::trust::atomic_write(&root.join("passed.json"),br#"{"tls":true,"reply":true,"button":true,"dismiss":true}"#).unwrap();
+}
 async fn connect(port: u16, cert: rustls::pki_types::CertificateDer<'static>) -> Client {
     let mut roots = rustls::RootCertStore::empty(); roots.add(cert).unwrap();
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
@@ -211,7 +234,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap(); let port = listener.local_addr().unwrap().port();
     let ticket = ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos")); let token = ticket.qr.token.clone();
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
-    let shared = Arc::new(Mutex::new(Shared { audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
+    let shared = Arc::new(Mutex::new(Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
     let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
@@ -399,7 +422,7 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
     let ticket=ticket(&identity.id,"bt://02:12:34:56:78:9A/linkos");let token=ticket.qr.token.clone();
     let files=crate::transfer::Hub::new(dir.clone(),received.clone());
-    let shared=Arc::new(Mutex::new(Shared{audio:Arc::new(crate::audio_share::Hub::default()),video:Arc::new(crate::screen_video::Hub::default()),screen:Arc::new(crate::screen::Hub::default()),peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)),slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
+    let shared=Arc::new(Mutex::new(Shared{notifications:crate::notifications::Hub::new(),audio:Arc::new(crate::audio_share::Hub::default()),video:Arc::new(crate::screen_video::Hub::default()),screen:Arc::new(crate::screen::Hub::default()),peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)),slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
     let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
     let task=tokio::spawn(async move {
         let stream=bluetooth_bootstrap(server,&shared_server).await.unwrap().unwrap();
@@ -472,7 +495,7 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     let dir=temp_dir("file-tls");let received=dir.join("Received");let files=Hub::new(dir.clone(),received.clone());
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();let port=listener.local_addr().unwrap().port();
     let ticket=ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos"));let token=ticket.qr.token.clone();
-    let shared=Arc::new(Mutex::new(Shared { audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
+    let shared=Arc::new(Mutex::new(Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
     let (cancel,receiver)=watch::channel(false);let changes=watch::channel(0).0;
     let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let mut ws=connect(port,identity.certificate).await;

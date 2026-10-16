@@ -66,3 +66,14 @@
 播放器独占decoder/epoch/恢复Promise；恢复失败只能操作所属epoch和generation，当前失败仍经原fail回调停止本request。Viewer只调用精确id命令，无协议/权限/预算变更。应用Runtime继续拥有前台Activity owner集合与500ms退出清理；ScreenActivity复用owner入口，采集active在系统授权/后台采集期间保留认证连接。系统适配不反向依赖UI；核对切页/旋转/停止/销毁和错误/迟到回调路径，回归及真实AVD集成分别验证。
 
 2026-10-12固定编号发现与自定义名称完成：实现7b915ca，基线0263df5，最终第一阶段#234 core84/前端15/Rust5+73/双APK与lint/实际API36 B原绑定恢复与名称7+桥1+宿主1及两端名称预览通过，范围限定解耦复核通过。失败与环境恢复/来源/产物/清理见docs/verification/Trusted_Device_Discovery_2026-10-12.md；唯一RD-045及继承项待用户集中真机测试。原AVD信任偏好6文件逐字节恢复，自己EXE/AVD/host/reverse/端口/profile及task-cache已实际清理；命令/日志/产物后于2026-10-13迁移至D:/tool/LinkOS/.builds/trusted-device-discovery-20261012-preserved，旧worktree管理归档见当轮记录；当时不替换普通客户端或手机、不推送。#236固定候选d2eb920已精确快进main、18受测输入核对匹配，#237仅文档收尾；回执保留证据根main-merge.json，当前无本任务活动登记。
+
+## task: notification-sync-20261015
+- 负责人：当前通知同步聊天
+- 状态：第一阶段通过、准备本地提交与main合入；#322补齐设置UI，#320业务/原生/TLS及#316Rust证据复用
+- 目标：Android 通知白名单同步到可信 Windows；关闭、回复及原生动作
+- 范围：notification-v1、独立两端通知模块、会话组合、UI、本机API、文档与验证
+- 基线：main a1bedd03bb3a959ff2e7688f5addb8421c48a728
+- 工作区：C:/Users/jacky/.codex/worktrees/notification-sync/LinkOS
+- 独立缓存区：D:/tool/LinkOS/.builds/notification-sync-20261015
+- 共享资源：本轮AVD/原生宿主/EXE/Vite已结束；持久产物和证据在独立目录，待合入及归档后清理中间缓存
+- 协作提示：保留其他工作区及记录，不推送

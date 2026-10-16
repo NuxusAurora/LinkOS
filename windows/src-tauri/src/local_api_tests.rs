@@ -17,6 +17,15 @@ async fn call(port:u16,token:&str,method:&str,path:&str,body:&str,extra:&str)->S
     let mut reply=Vec::new();timeout(Duration::from_secs(5),stream.read_to_end(&mut reply)).await.unwrap().unwrap();String::from_utf8(reply).unwrap()
 }
 fn json_body(reply:&str)->Value{serde_json::from_str(reply.split_once("\r\n\r\n").unwrap().1).unwrap()}
+
+#[test]
+fn notification_routes_are_explicit_and_strict(){
+    let request=|method:&str,path:&str,body:&str|parse_header(format!("{method} {path} HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",body.len()).as_bytes()).unwrap();
+    assert!(matches!(route(&request("GET","/v1/notifications",""),b""),Ok(Command::NotificationStatus)));
+    assert!(matches!(route(&request("PUT","/v1/notifications/configuration",r#"{"device":"phone","enabled":true}"#),br#"{"device":"phone","enabled":true}"#),Ok(Command::NotificationConfigure(_))));
+    for body in [r#"{"device":"p","enabled":"yes"}"#,r#"{"device":"p","enabled":true,"enabled":false}"#,r#"{"device":"p","enabled":true,"intent":"bad"}"#]{assert!(route(&request("PUT","/v1/notifications/configuration",body),body.as_bytes()).is_err());}
+    assert!(route(&request("POST","/v1/notifications/action",r#"{"device":"p","id":"x"}"#),br#"{"device":"p","id":"x"}"#).is_err());
+}
 fn handler(calls:Arc<AtomicUsize>)->Handler{Arc::new(move|_|{calls.fetch_add(1,Ordering::SeqCst);Box::pin(async{Ok(json!({"ok":true}))})})}
 
 #[test]

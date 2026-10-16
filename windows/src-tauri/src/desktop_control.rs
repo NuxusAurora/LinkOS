@@ -6,7 +6,7 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Channel { pub enabled: bool, pub ip: Option<String> }
@@ -22,6 +22,14 @@ pub struct AudioVolume { pub value: u8 }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AudioStop { pub id: String }
+
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationConfiguration {pub device:String,pub enabled:bool}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NotificationAction {pub device:String,pub id:String,pub revision:String,pub action:String,pub text:String}
+pub async fn notification_action(state:&Sessions,c:NotificationAction)->Result<String,String>{state.lock().await.notifications.action(&c.device,&c.id,&c.revision,&c.action,c.text)}
 
 // Clone under the Sessions lock; native IO and Hub locking never hold that lock.
 pub async fn audio_status(state:&Sessions)->Result<crate::audio_share::Snapshot,String>{
@@ -82,6 +90,9 @@ pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
             let skip=rows.len().saturating_sub(200);
             serde_json::to_value(&rows[skip..]).map_err(|_|"聊天状态编码失败".into())
         },
+        Command::NotificationStatus=>serde_json::to_value(state.lock().await.notifications.snapshot()).map_err(|_|"通知状态编码失败".into()),
+        Command::NotificationConfigure(c)=>{state.lock().await.notification_permission(c.device,c.enabled)?;Ok(serde_json::json!({"accepted":true}))},
+        Command::NotificationAction(c)=>Ok(serde_json::json!({"request":notification_action(state,c).await?})),
         Command::ChatSend(message)=>{state.lock().await.chat.send(&message.device,message.text)?;Ok(serde_json::json!({"accepted":true}))},
         Command::AudioStatus=>serde_json::to_value(audio_status(state).await?).map_err(|_|"声音状态编码失败".into()),
         Command::AudioDevices=>serde_json::to_value(audio_devices().await?).map_err(|_|"声音设备编码失败".into()),

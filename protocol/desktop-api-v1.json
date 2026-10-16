@@ -99,6 +99,32 @@
         "id": "32 lowercase hex characters from current audio snapshot"
       },
       "result": "Audio snapshot after stopping only the matching session. A stale valid id is an idempotent no-op and cannot stop a newer session. Windows capture stop also releases the source mute lease and restores its original mute state."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/notifications",
+      "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/notifications/configuration",
+      "body": {
+        "device": "trusted device ID",
+        "enabled": true
+      },
+      "result": "Accepted; same consent service as desktop UI"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/notifications/action",
+      "body": {
+        "device": "selected ID",
+        "id": "32 lowercase hex",
+        "revision": "32 lowercase hex",
+        "action": "advertised action ID or dismiss",
+        "text": "reply or empty"
+      },
+      "result": "request ID; observe status, no automatic retry"
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",
