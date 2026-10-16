@@ -105,3 +105,11 @@ archive_worktree返回queued后，确认本聊天附件为archived_worktree（01
 收尾异常如实保留：归档前移除本任务临时workbook登记时，LF标记匹配断言失败且未执行写入；后续归档仍被调用。因此不能声称归档前完全干净，可恢复快照中保留本轮临时登记，业务源码无未保存改动。主线本段及workbook结束记录为当前收尾事实，不延续快照内旧任务状态。前文14个工作区是#359时历史盘点，本段仅更新island-slim。
 
 #373已清理释放，#381只追加本项清理事实和产物引用并静态核对、本地提交；未构建、功能/真机测试、部署、替换日常两端、关机、重启或推送。
+
+## receive-file-location 所属聊天归档完成（2026-10-16）
+
+- 清理票 #374；归档前 HEAD `faab4b1910eb9a11de0de6b1dcd16462841f5cc9` 已是当时 main `798528134eb340d05b57fdd5f7cbe9a19da76094` 的祖先，工作区干净，无本任务运行/测试依赖；本次未继续历史开发、真机测试或部署待办。
+- 29份 ignored 原文件共 **503,223字节** 迁移到 `D:/tool/LinkOS/.builds/old-worktree-release-20261016/receive-file-location-preserved/`，原相对路径保持；包含历史截图/日志/脚本、windows/dist与生成schema。逐文件SHA256在复制后和归档后均一致。`RECOVERY.txt` 说明恢复映射，回执及摘要在同级 `receive-file-location-receipt.json`。旧产物仅作历史证据，不是当前main发行包。
+- 仅解除本工作区 `windows/node_modules` junction自身；D盘共享目标及TypeScript package.json摘要保持。Codex `archive_worktree` 返回queued后，已确认附件为archived_worktree（ID `01a1446e-39ac-79b3-a456-447f49970d50`），磁盘目录与Git worktree登记均移除；原分支/提交保留，没有手删Git元数据或绕过管理。
+- 原目录不跟随共享链接为476文件/3,879,341字节；扣除保留原文件的逻辑差为 **3,376,118字节，约3.22MiB**，不是磁盘空闲空间差，且未扣除新回执/恢复说明的小额开销。既有D盘集成产物/备份与共享工具保持。
+- #382仅维护本文与原收件证据路径，main文档开始提交为 `da606feac1ec828a56b07f9c84a5e5648395de2b`；无业务源码、权限、协议、构建、功能验收、日常两端替换、关机/重启或推送，RD-042状态保持。其他聊天的清理事实与工作登记保留。
