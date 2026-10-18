@@ -72,6 +72,16 @@ int wmain(int argc,wchar_t** argv){
             }
         }
         if(!gotSample)return 1;
+        const auto burstStart=GetTickCount64();
+        for(unsigned i=0;i<8;i++) {
+            check(mediaStream->RequestSample(nullptr));
+            wil::com_ptr_nothrow<IMFMediaEvent> event;
+            check(mediaStream->GetEvent(MF_EVENT_FLAG_NO_WAIT,&event));
+            MediaEventType kind;check(event->GetType(&kind));if(kind!=MEMediaSample)return 1;
+        }
+        const auto pacedMs=GetTickCount64()-burstStart;
+        std::cout<<"PACED_EIGHT_SAMPLES_MS "<<pacedMs<<std::endl;
+        if(pacedMs<200 || pacedMs>2000)return 1;
         check(source->Stop());
         mediaStream.reset();allocatorControl.reset();allocator.reset();
         std::cout<<"PASS actual source Start, stream events, RequestSample and Stop"<<std::endl;

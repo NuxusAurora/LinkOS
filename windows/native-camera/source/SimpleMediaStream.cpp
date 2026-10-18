@@ -203,6 +203,12 @@ namespace winrt::WindowsSample::implementation
             RETURN_HR_MSG(MF_E_INVALIDREQUEST, "Stream is not in running state, state:%d, selected: %d", m_streamState, m_bSelected);
         }
 
+        // A live source must not produce hundreds of duplicate frames when the
+        // consumer requests as fast as possible. The local wait is bounded to
+        // one 30-fps frame interval; it never waits for phone/network input.
+        const auto now=GetTickCount64();
+        if(m_nextSampleTick>now)Sleep(static_cast<DWORD>((std::min)(m_nextSampleTick-now,34ULL)));
+        m_nextSampleTick=GetTickCount64()+33;
         RETURN_IF_FAILED(m_spSampleAllocator->AllocateSample(&sample));
         RETURN_IF_FAILED(sample->GetBufferByIndex(0, &outputBuffer));
         RETURN_IF_FAILED(outputBuffer->QueryInterface(IID_PPV_ARGS(&buffer2D)));
@@ -454,6 +460,7 @@ namespace winrt::WindowsSample::implementation
 
         // Set stream state
         m_streamState = MF_STREAM_STATE_RUNNING;
+        m_nextSampleTick = 0;
 
         return S_OK;
     }

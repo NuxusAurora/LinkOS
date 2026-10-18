@@ -1,5 +1,9 @@
 # 手机外设、拍照与只读文件夹
 
+## 系统消费者与临时帧目录（2026-10-17追加）
+
+最终#456第一阶段通过，#450实体麦克风持续及实际CABLE信号子项通过，最终相机实体仍待复测。更新必须核对COM注册的ProgramFiles DLL，不能只替换应用旁DLL。此机FrameServer对私有AppData帧GetFileAttributesEx返回80070003；同组件ProgramData受控图正常。media_bridge.rs的CameraDirectory由Bridge持有，SHGetKnownFolderPath取得ProgramData，每次随机128位目录且create_dir拒绝已有路径，首次写图前保护DACL为当前用户/SYSTEM/管理员F及LOCAL_SERVICE RX；失败/停止只回收自身jpg/pending/空目录，身份/信任不迁移。SimpleMediaStream每次拉帧最多等待34ms，避免数百fps重复解码。修改后先实际注册系统消费者回归camera_frames_reach_system_consumer_and_clean_up（LINKOS_FFMPEG、相邻匹配helper、先取号），要求至少8非黑帧及临时目录删除，再做真实手机/HOME/双采集/停止。临时ETW已移除，完整失败/摘要见恢复记录；不把空黑帧或进程退出0作通过。
+
 ## 实时输出恢复修订（第一阶段通过，2026-10-17）
 
 media-output-recovery基线fe16623：#446失败回归确认音频200ms消费者停顿就触发四包队列Full，native实际source Start进入后死锁。修订在media_bridge.rs保留四包有界队列、淘汰最旧待播PCM并计数，真正单次系统写入停滞2秒仍失败，退出清队列并唤醒worker。peripherals快照累积audio_dropped_packets供复测检查，既非播放ACK也非音质通过；桌面API只增加该诊断字段，媒体协议和权限不变。摄像头在source初始化时将只读帧路径传入stream，Start不回调GetSourceAttributes重入源锁；verify.cpp实际Start/RequestSample/Stop并用IMF2DBuffer读取二维内容，不依赖平面GetCurrentLength。第一阶段#449通过，复用同源#447 Rust119及#448 API36预热10/真实TLS设备1宿主1；正式特性EXE隔离API启停通过。实体持续音视频/丢弃率、系统虚拟摄像头消费者仍待复测，不关闭RD-051。计划docs/plans/Media_Output_Recovery.md，证据docs/verification/Media_Output_Recovery_2026-10-17.md。

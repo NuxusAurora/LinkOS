@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 2026-10-17 · 媒体恢复最终候选与注册位置
+
+最终候选在`.builds/media-output-recovery-20261017-01a14d31/delivery-final3`，准确摘要artifacts-final3.json，#456第一阶段通过；最终实体复测继续。更新三文件还必须通过scripts/install-camera.ps1更新注册表实际指向的ProgramFiles DLL并核对SHA，旁置DLL不能代表系统在用版本。Bridge自动建立每次采集独立、受限DACL的ProgramData临时帧目录，失败/停止删除自身jpg/pending/空目录，不手动放宽AppData权限。真正系统消费者回归：匹配helper置于测试EXE旁、注册匹配DLL、明确LINKOS_FFMPEG后运行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；先领Windows队列，要求非黑帧和清理，退出0或可枚举不足以通过。完整阶段/命令见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。
+
 ## 2026-10-17 · 媒体输出恢复候选
 
 第一阶段#449通过的候选完整三文件保存在`D:/tool/LinkOS/.builds/media-output-recovery-20261017-01a14d31/delivery`，摘要`artifacts.json`，手机复用同源phone-package-434。GET /v1/peripherals的audio_dropped_packets用于观察四包有界实时队列淘汰，不能当播放成功。原生验证现在必须调用实际source Start/RequestSample/Stop并读取IMF2DBuffer二维数据；不能据平面GetTotalLength=0断言空帧。命令、失败历史、清理与后续实体入口见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)，当前尚未部署。

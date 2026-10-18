@@ -61,6 +61,7 @@ namespace winrt::WindowsSample::implementation
         wil::com_ptr_nothrow<IMFVideoSampleAllocator> m_spSampleAllocator;
         wistd::unique_ptr<SimpleFrameGenerator> m_spFrameGenerator;
         std::wstring m_framePath;
+        ULONGLONG m_nextSampleTick = 0;
         wil::com_ptr_nothrow<IMFMediaType> m_spMediaType;
 
         bool m_bIsShutdown = false;

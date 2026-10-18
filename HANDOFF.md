@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-17 · 媒体系统消费者追加修复
+
+#450麦克风前台60/HOME60/双采集30秒及CABLE Output实际信号通过，12908包淘汰10；相机另发现实际注册DLL遗漏和FrameServer无法读取AppData路径。已补Bridge持有的受限随机ProgramData临时帧目录/回收及原生有界节流，临时ETW已移除。#456最终Rust119、真正Bridge→注册系统摄像头8个非黑帧/目录清理、正式EXE隔离API通过；同源原生#455、Android#448复用。候选delivery-final3，最终真机画面待继续。准确证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)；main既有workbook改动保留，分支尚未合入，不推送。
+
 ## 2026-10-17 · 实时媒体输出恢复第一阶段通过
 
 独立codex/media-output-recovery，基线fe16623；音频四包队列改为有界实时淘汰/计数及持续系统写入超时，摄像头初始化传帧路径移除Start反向源锁回调。#449原生实际Start/二维帧/Stop与黑屏及正式EXE隔离API通过；同源Rust119 #447、API36预热10/实际TLS Camera2设备1宿主1 #448。失败历史、测试口径纠正、摘要与限定解耦结论集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。当前未部署，真机持续性/系统消费者待本轮继续；photo和RD-047保持，不推送。

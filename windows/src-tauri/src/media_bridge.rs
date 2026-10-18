@@ -103,6 +103,7 @@ fn read_ready(mut stdout: impl Read) -> Vec<u8> {
     result
 }
 fn bounded_output(c:&mut Command)->Result<std::process::Output,String>{
+    #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x08000000); }
     let mut child=c.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_|"系统外设检查无法启动")?;
     let stdout=child.stdout.take().ok_or("系统外设检查输出不可用")?;
     let reader=std::thread::spawn(move||{let mut bytes=Vec::new();let _=stdout.take(65537).read_to_end(&mut bytes);bytes});
@@ -152,35 +153,58 @@ pub fn availability() -> Availability {
 pub struct Bridge {
     child: Child,
     frame: Option<PathBuf>,
+    frame_directory: Option<CameraDirectory>,
     audio: Option<Arc<AudioQueue>>,
     camera: Option<mpsc::SyncSender<Vec<u8>>>,
     writer: Option<std::thread::JoinHandle<()>>,
     fault: Arc<Mutex<Option<String>>>,
+}
+// Frame Server cannot resolve this app's private user-profile namespace. Keep
+// only transient camera bytes in a fresh common-data directory, with a protected
+// DACL; identity, trust and every other app file stay in the private state dir.
+struct CameraDirectory(PathBuf);
+impl CameraDirectory {
+    fn create() -> Result<Self, String> {
+        use windows::Win32::{System::Com::CoTaskMemFree, UI::Shell::{SHGetKnownFolderPath,FOLDERID_ProgramData,KF_FLAG_DEFAULT}};
+        let root = unsafe {
+            let value=SHGetKnownFolderPath(&FOLDERID_ProgramData,KF_FLAG_DEFAULT,None).map_err(|_|"系统摄像头临时目录不可用")?;
+            let root=value.to_string();
+            CoTaskMemFree(Some(value.0.cast()));
+            PathBuf::from(root.map_err(|_|"系统摄像头临时目录无效")?)
+        };
+        let path=root.join(format!("LinkOS-Camera-{}",crate::session_protocol::random()?));
+        // create_dir (not create_dir_all) rejects pre-existing/reparse targets.
+        std::fs::create_dir(&path).map_err(|_|"无法创建系统摄像头临时目录")?;
+        let dir=Self(path);
+        let system=PathBuf::from(std::env::var_os("SystemRoot").ok_or("Windows 系统目录不可用")?).join("System32");
+        let identity=bounded_output(Command::new(system.join("whoami.exe")).args(["/user","/fo","csv","/nh"]))?;
+        if !identity.status.success(){return Err("无法确认摄像头目录所有者".into());}
+        let text=String::from_utf8_lossy(&identity.stdout);
+        let sid=text.split('"').find(|part|part.starts_with("S-1-") && part[2..].bytes().all(|c|c.is_ascii_digit() || c==b'-'))
+            .ok_or("无法确认摄像头目录所有者")?;
+        let owner=format!("*{sid}:(OI)(CI)F");
+        let secured=bounded_output(Command::new(system.join("icacls.exe"))
+            .arg(&dir.0).args(["/inheritance:r","/grant:r",&owner,"*S-1-5-18:(OI)(CI)F","*S-1-5-32-544:(OI)(CI)F","*S-1-5-19:(OI)(CI)RX"]))?;
+        if !secured.status.success(){return Err("系统摄像头临时目录授权失败".into());}
+        Ok(dir)
+    }
+}
+impl Drop for CameraDirectory {
+    fn drop(&mut self) {
+        for name in ["frame.jpg","frame.pending"] {let _=std::fs::remove_file(self.0.join(name));}
+        let _=std::fs::remove_dir(&self.0);
+    }
 }
 impl Bridge {
     pub fn camera(path: PathBuf) -> Result<Self, String> {
         if !path.is_absolute() {
             return Err("摄像头帧目录无效".into());
         }
-        if let Some(parent) = path.parent() {
-            std::fs::create_dir_all(parent).map_err(|_| "摄像头目录不可用")?;
-        }
-        #[cfg(windows)]
-        if let Some(parent) = path.parent() {
-            use std::os::windows::process::CommandExt;
-            let ok = bounded_output(Command::new("icacls.exe")
-                .creation_flags(0x08000000)
-                .arg(parent)
-                .args(["/grant", "*S-1-5-19:(OI)(CI)RX"])
-                .stdout(Stdio::null())
-                .stderr(Stdio::null()))
-                .map_err(|_| "摄像头帧目录授权失败")?;
-            if !ok.status.success() {
-                return Err("摄像头帧目录无法向 Windows Camera Frame Server 提供只读访问".into());
-            }
-        }
-        let _ = std::fs::remove_file(&path);
-        Self::start(command().arg("--camera").arg(&path), Some(path), false)
+        let directory=CameraDirectory::create()?;
+        let path=directory.0.join("frame.jpg");
+        let mut bridge=Self::start(command().arg("--camera").arg(&path), Some(path), false)?;
+        bridge.frame_directory=Some(directory);
+        Ok(bridge)
     }
     pub fn microphone(device: u32) -> Result<Self, String> {
         if !availability().audio.iter().any(|d| d.id == device) {
@@ -211,6 +235,7 @@ impl Bridge {
         let mut bridge = Self {
             child,
             frame,
+            frame_directory: None,
             audio: None,
             camera: None,
             writer: None,
@@ -373,6 +398,41 @@ fn select_file(path: &Path) -> Result<(), String> {
 mod tests {
     use super::{read_ready, AudioQueue, Bridge, AUDIO_WRITE_TIMEOUT};
     use std::{process::Command, time::{Duration, Instant}, sync::{mpsc, Arc}};
+    #[test]
+    #[ignore = "requires the matching registered camera DLL, adjacent native helper and LINKOS_FFMPEG; hold the Windows test queue"]
+    fn camera_frames_reach_system_consumer_and_clean_up() {
+        use std::process::Stdio;
+        use std::os::windows::process::CommandExt;
+        let ffmpeg=std::env::var_os("LINKOS_FFMPEG").expect("explicit FFmpeg path");
+        let mut bridge=Bridge::camera(std::env::temp_dir().join("unused-camera-state.jpg")).unwrap();
+        let path=bridge.frame.clone().unwrap();
+        let directory=path.parent().unwrap().to_path_buf();
+        println!("isolated camera directory {}",directory.display());
+        let mut jpeg=Vec::new();
+        image::codecs::jpeg::JpegEncoder::new(&mut jpeg).encode(&[210,100,60].repeat(480*640),480,640,image::ExtendedColorType::Rgb8).unwrap();
+        let devices=Command::new(&ffmpeg).creation_flags(0x08000000).args(["-hide_banner","-list_devices","true","-f","dshow","-i","dummy"]).output().unwrap();
+        let names=String::from_utf8_lossy(&devices.stderr);
+        let name=names.lines().find(|line|line.contains("LinkOS Phone Camera") && line.contains("(video)"))
+            .and_then(|line|line.split('"').nth(1)).expect("registered LinkOS camera");
+        let mut consumer=Command::new(ffmpeg).creation_flags(0x08000000)
+            .args(["-hide_banner","-nostdin","-f","dshow","-i",&format!("video={name}"),"-frames:v","8","-vf","signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG","-f","null","-"])
+            .stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
+        let deadline=Instant::now()+Duration::from_secs(15);
+        let mut timed_out=false;
+        loop {
+            if consumer.try_wait().unwrap().is_some(){break;}
+            if Instant::now()>=deadline {timed_out=true;consumer.kill().unwrap();break;}
+            bridge.push(1,&jpeg).unwrap();
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        let result=consumer.wait_with_output().unwrap();
+        let output=String::from_utf8_lossy(&result.stderr);
+        let levels:Vec<f64>=output.lines().filter_map(|line|line.split("lavfi.signalstats.YAVG=").nth(1)?.parse().ok()).collect();
+        assert!(!timed_out && result.status.success(),"{output}");
+        assert!(levels.len()>=8 && levels.iter().all(|value|*value>50.0),"{output}");
+        drop(bridge);
+        assert!(!path.exists() && !directory.exists(),"capture stop must remove its own transient frame and directory");
+    }
     #[test]
     fn audio_burst_survives_a_brief_consumer_pause() {
         let mut helper = Command::new("powershell.exe");

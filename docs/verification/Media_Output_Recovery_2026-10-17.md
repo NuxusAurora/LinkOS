@@ -2,7 +2,7 @@
 
 ## 状态与版本
 
-独立工作区 `C:/Users/jacky/.codex/worktrees/media-output-recovery/LinkOS`，分支 `codex/media-output-recovery`，基线 `fe1662320221faf13be59db864e24b00d49fa50c`。用户要求修复#444麦克风输出阻塞，再排查摄像头读帧超时，并在修复后复测。当前**第一阶段#449通过；尚未部署或完成第二阶段**。
+独立工作区 `C:/Users/jacky/.codex/worktrees/media-output-recovery/LinkOS`，分支 `codex/media-output-recovery`，基线 `fe1662320221faf13be59db864e24b00d49fa50c`。用户要求修复#444麦克风输出阻塞，再排查摄像头读帧超时，并在修复后复测。当前**最终第一阶段#456通过；#450麦克风子范围通过；追加摄像头路径修复待最终真机复测**。
 
 必要源码、构建/测试日志、SHA与原始回执稳定保存在 `D:/tool/LinkOS/.builds/media-output-recovery-20261017-01a14d31`：`source-red/green/final.json`、`artifacts.json`、`first-stage-summary.json`、`delivery/`、原生回归和AVD日志。秘密、测试身份与QR不提交。Android源码逐项匹配434，复用已验证的phone-package-434及instrumentation-434，不重新安装日常手机或变更手机权限。
 
@@ -34,3 +34,18 @@
 第一阶段后先提交本轮实现，再在唯一RD清单登记实现SHA。然后另取第二阶段票，保存原电脑身份/信任/偏好及旧三文件，部署`delivery/`完整EXE/helper/DLL，原手机434不变。验证前台/后台持续麦克风、audio_dropped_packets与Windows虚拟录音端实际电平；系统虚拟摄像头持续读取非陈旧真实手机帧，补双采集、停止/取消/断连及资源回收。当前未据源码或第一阶段关闭RD-051。
 
 main既有未提交workbook七行来自其他任务，保留且不纳入本任务。合入仍须满足干净main/最新候选/共享FIFO条件；不推送。
+
+## #450–456 真实消费者发现与追加修复（取代上节旧下一步）
+
+- #450麦克风前台60秒、HOME60秒、双采集30秒持续，最终12908包、淘汰10包（约0.077%）；CABLE Output实际10秒峰值−2.88dB、RMS−20.81dB、463050样本。用户已发声，仅统计电平。电脑精确停止camera后microphone继续，手机停止全部采集后无服务/helper。相机0帧/I/O error，整票failed，不能据FFmpeg退出0通过。
+- #451查明注册表COM路径是ProgramFiles副本，仍为旧SHA dab0198f…；先前遗漏更新。FrameServer首样本看门狗0xc00d4e24。MFTrace自动提权后没有有效消费者回执，不算通过；诊断结束。
+- #452备份后通过既有install-camera.ps1更新实际注册DLL，匹配8ea738d3…；超时消除，但10秒2859样本全部YAVG16，手机实时JPEG均值约125，仍failed。麦克风请求在相机预览页未确认而超时，未算双采集通过。
+- #453临时、显式启用的独立ETW仅记录帧路径/读取阶段：FrameServer对实际持续存在的AppData帧路径GetFileAttributesExW返回80070003。自有ETW/采集/消费者清理后释放票；临时诊断补丁仅保存在ignored证据，已从最终源码移除。
+- #454独立原生测试把受控JPEG放在自有ProgramData目录，补LOCAL_SERVICE RX，同一消费者得到813非黑样本/YAVG77.875。测试图不算手机验收；helper/设备/测试目录全部清理。
+- 最终CameraDirectory由Bridge持有：SHGetKnownFolderPath定位ProgramData，每次128位随机目录，create_dir拒绝既有路径；任何图像写入前移除继承DACL，仅当前用户/SYSTEM/管理员可写、LOCAL_SERVICE只读。失败或Drop只删除自己的frame.jpg、frame.pending及空目录，不扫描或放宽私有目录。原身份/信任位置不变，实例按采集随机目录隔离。RequestSample增加最多34ms本地节流，避免数百fps重复解码；停止最多等待一个本地帧间隔，不等待网络。
+- #455 Rust119和原生Start/460800字节二维帧/黑屏/8样本375ms通过；新增真实系统回归发现SID筛选误含前缀S，启动前拒绝且空目录回收，整票failed。关闭票后修正。
+- #456 Rust lib5/bin114通过，13硬件项默认忽略；显式运行新增camera_frames_reach_system_consumer_and_clean_up，真正Bridge→受限随机ProgramData→注册FrameServer→FFmpeg至少8个非黑样本→目录删除通过。原生源码与#455相同；正式custom-protocol release及media-output-456独立认证API/loopback/空设备/停止连接/合作退出0通过。Android未改，复用#448 API36，不重建或重装手机。
+
+最终候选delivery-final3/与artifacts-final3.json，源码source-final3.json、阶段摘要first-stage-final3-summary.json。提交追加实现、更新RD后，另取实体票保原配置部署；必须核对注册位置DLL，不能只更新EXE旁副本。
+
+追加限定解耦通过：临时公共目录/清理由Windows Bridge拥有，不回写UI或手机；可见目录只有短时授权帧，服务只有RX。原生节流限定单流、单帧间隔，不引入全局计时器/后台任务或反向源回调。目录、会话控制与音频队列各自保有资源责任。真实听感、长时锁屏/撤权和完整厂商矩阵仍未覆盖。
