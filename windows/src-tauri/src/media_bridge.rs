@@ -198,6 +198,38 @@ impl Drop for CameraDirectory {
         let _=std::fs::remove_dir(&self.0);
     }
 }
+// Unlike durable application stores, a live frame is replaced while Frame
+// Server may still hold a shared-delete read handle. Legacy MoveFileEx rejects
+// that case with ERROR_ACCESS_DENIED. POSIX rename preserves the old snapshot
+// for existing readers and atomically publishes the complete new snapshot.
+fn publish_camera_frame(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    use std::os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle};
+    use windows::Win32::{Foundation::HANDLE, Storage::FileSystem::{SetFileInformationByHandle, FileRenameInfoEx}};
+    #[repr(C)]
+    struct RenameInfo {
+        flags: u32,
+        root: HANDLE,
+        length: u32,
+        name: [u16; 1024],
+    }
+    let publish = || -> std::io::Result<()> {
+        let name: Vec<u16> = path.as_os_str().encode_wide().collect();
+        if name.len() > 1024 { return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "camera frame path too long")); }
+        let mut file = std::fs::OpenOptions::new().write(true).create(true).truncate(true)
+            .access_mode(0x40000000 | 0x00010000) // GENERIC_WRITE | DELETE
+            .open(path.with_extension("pending"))?;
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        let mut info = RenameInfo { flags: 3, root: HANDLE::default(), length: (name.len()*2) as u32, name: [0;1024] };
+        info.name[..name.len()].copy_from_slice(&name);
+        // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS.
+        unsafe { SetFileInformationByHandle(HANDLE(file.as_raw_handle()), FileRenameInfoEx,
+            (&info as *const RenameInfo).cast(), (std::mem::offset_of!(RenameInfo,name)+name.len()*2) as u32) }
+            .map_err(std::io::Error::from)?;
+        Ok(())
+    };
+    publish().map_err(|error| format!("摄像头帧发布失败：{error}"))
+}
 impl Bridge {
     pub fn camera(path: PathBuf) -> Result<Self, String> {
         if !path.is_absolute() {
@@ -267,7 +299,7 @@ impl Bridge {
             bridge.camera=Some(tx);
             bridge.writer=Some(std::thread::spawn(move||{
                 while let Ok(bytes)=rx.recv() {
-                    if let Err(error)=crate::trust::atomic_write(&path,&bytes){*fault.lock().unwrap()=Some(error);break;}
+                    if let Err(error)=publish_camera_frame(&path,&bytes){*fault.lock().unwrap()=Some(error);break;}
                 }
             }));
         }
@@ -402,6 +434,22 @@ mod tests {
     use super::{read_ready, AudioQueue, Bridge, AUDIO_WRITE_TIMEOUT};
     use std::{process::Command, time::{Duration, Instant}, sync::{mpsc, Arc}};
     #[test]
+    fn camera_publication_preserves_open_reader_snapshot() {
+        use std::{io::Read, os::windows::fs::OpenOptionsExt};
+        let mut nonce=[0u8;16];getrandom::fill(&mut nonce).unwrap();
+        let folder=std::env::temp_dir().join(format!("linkos-frame-{:032x}",u128::from_le_bytes(nonce)));
+        std::fs::create_dir(&folder).unwrap();
+        let path=folder.join("frame.jpg");
+        super::publish_camera_frame(&path,b"old-complete-frame").unwrap();
+        let mut reader=std::fs::OpenOptions::new().read(true).share_mode(7).open(&path).unwrap();
+        for _ in 0..100 { super::publish_camera_frame(&path,b"new-complete-frame").unwrap(); }
+        let mut old=Vec::new();reader.read_to_end(&mut old).unwrap();
+        assert_eq!(old,b"old-complete-frame");
+        assert_eq!(std::fs::read(&path).unwrap(),b"new-complete-frame");
+        assert!(!path.with_extension("pending").exists());
+        drop(reader);std::fs::remove_file(path).unwrap();std::fs::remove_dir(folder).unwrap();
+    }
+    #[test]
     #[ignore = "requires the matching registered camera DLL, adjacent native helper and LINKOS_FFMPEG; hold the Windows test queue"]
     fn camera_frames_reach_system_consumer_and_clean_up() {
         use std::process::Stdio;
@@ -422,7 +470,7 @@ mod tests {
         let name=names.lines().find(|line|line.contains("LinkOS Phone Camera") && line.contains("(video)"))
             .and_then(|line|line.split('"').nth(1)).expect("registered LinkOS camera");
         let mut consumer=Command::new(ffmpeg).creation_flags(0x08000000)
-            .args(["-hide_banner","-nostdin","-f","dshow","-i",&format!("video={name}"),"-t","10","-vf","signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG","-f","null","-"])
+            .args(["-hide_banner","-nostdin","-nostats","-f","dshow","-i",&format!("video={name}"),"-t","120","-vf","signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG","-f","null","-"])
             .stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
         let mut stderr=consumer.stderr.take().unwrap();
         let reader=std::thread::spawn(move || {
@@ -431,7 +479,7 @@ mod tests {
             stderr.by_ref().take(1024*1024).read_to_end(&mut bytes).unwrap();
             bytes
         });
-        let deadline=Instant::now()+Duration::from_secs(25);
+        let deadline=Instant::now()+Duration::from_secs(140);
         let mut timed_out=false;
         loop {
             if consumer.try_wait().unwrap().is_some(){break;}
@@ -444,7 +492,7 @@ mod tests {
         let output=String::from_utf8_lossy(&bytes);
         let levels:Vec<f64>=output.lines().filter_map(|line|line.split("lavfi.signalstats.YAVG=").nth(1)?.parse().ok()).collect();
         assert!(!timed_out && result.status.success(),"{output}");
-        assert!(levels.len()>=150 && levels.iter().all(|value|*value>50.0) && !output.contains("Error during demuxing"),"{output}");
+        assert!(levels.len()>=1800 && levels.iter().all(|value|*value>50.0) && !output.contains("Error during demuxing"),"{output}");
         drop(bridge);
         assert!(!path.exists() && !directory.exists(),"capture stop must remove its own transient frame and directory");
     }

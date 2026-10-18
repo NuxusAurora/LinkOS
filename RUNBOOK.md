@@ -1,3 +1,5 @@
+2026-10-17 长时复测：#462熄屏约81秒相机替换失败；#464证明旧MoveFileEx在共享删除读句柄下仍报5。私有摄像头publisher改FileRenameInfoEx POSIX原子替换；#465 Rust120项及真实系统相机120秒回归、正式构建通过，30分钟和音质待复测。详见docs/verification/Media_Lock_Audio_2026-10-17.md；不改身份/权限/原434手机包。
+
 # LinkOS 运行与验证
 
 ## 2026-10-17 · 当前媒体修复与验证入口

@@ -7,8 +7,8 @@
 - media_bridge.rs的AudioQueue保留四包预算，满时淘汰最旧PCM并累计audio_dropped_packets；共享reader不等待系统I/O，单次写入达2秒仍失败，close清空/唤醒并复用helper回收。字段只读经Hub快照到API，不是播放ACK。
 - SimpleMediaSource初始化传只读帧路径；SimpleMediaStream启动禁止持锁回调源GetSourceAttributes，避免重入源锁。RequestSample本地节流最多请求34ms睡眠（非硬实时保证），不等待网络或创建全局计时器。
 - CameraDirectory由Bridge拥有，SHGetKnownFolderPath取ProgramData，每次16字节CSPRNG的32hex目录，create_dir拒绝既有路径；首次写图前保护DACL，仅当前用户/SYSTEM/管理员F和LOCAL_SERVICE RX。启动失败/停止只删除所属frame.jpg/frame.pending/空目录，不扫描、迁移或放宽私有身份/信任目录。
-- SimpleFrameGenerator用CreateFileW共享READ/WRITE/DELETE，读取最多2MiB完整快照并关闭句柄后WIC解码，防止阻碍producer原子替换。缺失/陈旧2秒/错误仍黑屏；禁止恢复不含删除共享的SHCreateStreamOnFileEx。系统注册ProgramFiles DLL必须与候选匹配，旁置DLL不是实际消费者证据。
-- 改动后先FIFO：Rust回归、原生真正Start/RequestSample/IMF2DBuffer内容/Stop/黑屏/节流，再注册匹配DLL、将helper置于测试EXE旁、明确LINKOS_FFMPEG，执行camera_frames_reach_system_consumer_and_clean_up（ignored显式运行）。要求连续10秒非黑且无demux I/O错误、停止清理，不以退出0/枚举/短窗口替代。测试stderr并发有界drain。
+- SimpleFrameGenerator用CreateFileW共享READ/WRITE/DELETE，读取最多2MiB完整快照并关闭句柄后WIC解码，配合publisher的FileRenameInfoEx POSIX替换；仅共享删除不足以保证旧MoveFileEx替换成功。缺失/陈旧2秒/错误仍黑屏；禁止恢复不含删除共享的SHCreateStreamOnFileEx。系统注册ProgramFiles DLL必须与候选匹配，旁置DLL不是实际消费者证据。
+- 改动后先FIFO：Rust回归、原生真正Start/RequestSample/IMF2DBuffer内容/Stop/黑屏/节流，再注册匹配DLL、将helper置于测试EXE旁、明确LINKOS_FFMPEG，执行camera_frames_reach_system_consumer_and_clean_up（ignored显式运行）。要求连续120秒非黑且无demux I/O错误、停止清理，不以退出0/枚举/短窗口替代。测试stderr并发有界drain。
 - 实体#460前台/HOME各30秒双采集、系统相机各10秒约23fps变化、mic7371包0淘汰和实际CABLE信号、精确停止/取消/断连/清理通过；用户发声证据另见#450。媒体协议、确认/系统权限、默认设备和原434手机包不改，长时/撤权/主观视觉听感仍待集中。
 
 ## 历史：2026-10-17 · 实时音视频实体复测与维护限制
@@ -114,3 +114,6 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 #400原Huawei APK photo-only预览的LinkOS-camera线程持续约99-103%单核，主线程约4-10%；用户确认整机界面卡。CaptureService将YUV逐像素DirectByteBuffer访问替换为YuvPlanes适配器按行bulk get，保留row/pixel stride与buffer position/limit，NV21次序V/U不变；photo-only跳过无需发送的第二次JPEG编码，camera仍保留原payload预算和序号。旋转后只回收不再使用的中间decoded，仍被UI使用的位图不回收；代际失效时不发布新位图/网络帧。JPEG照片尺寸/质量/原始bytes、权限/请求确认/15秒超时和目录协议保持。第一阶段需YuvPlanesDeviceTest直接/只读/padded/interleaved/truncated向量、Camera2实际照片/原camera链路及core/lint；真机在相同photo-only条件重新采样并由用户确认整机流畅。基线证据位于main-dual-deploy-20261016/camera-threads-400等，不以累计gfxinfo或模拟器性能代替实体结论。
 
 第二轮维护：#404实体CPU降至20–31%单核但用户仍卡，RD-051未通过；#405方法采样显示旋转/JPEG编码解码占相机线程约75%。LocalCameraPreview.kt仅消费原bitmap与rotation，方向变换放Canvas draw阶段；PeripheralActivity元数据map剔除bitmap/rotation并distinctUntilChanged，像素只触发预览draw。保持原Image intrinsic物理像素高度、360dp上限和Fit方向比例，避免快门被挤出首屏。CaptureService仅在实际camera流存在时生成原朝向网络JPEG，网络专用rotated在编码后回收，已发布decoded不得回收。验证PreviewDimensionsDeviceTest四方向/边界、YUV、真实Camera2/TLS照片及旋转停止和截图对照；实体CPU/界面帧和用户体验另验，不能以架构/采样代替修复通过。
+
+2026-10-17 长时复测：#462熄屏约81秒相机替换失败；#464证明旧MoveFileEx在共享删除读句柄下仍报5。私有摄像头publisher改FileRenameInfoEx POSIX原子替换；#465 Rust120项及真实系统相机120秒回归、正式构建通过，30分钟和音质待复测。详见docs/verification/Media_Lock_Audio_2026-10-17.md；不改身份/权限/原434手机包。
+
