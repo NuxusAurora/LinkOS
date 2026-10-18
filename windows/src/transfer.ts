@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import {createPeerContext} from "./peer-context.mjs";
 
 type Device = {device_id:string;device_name:string;connected:boolean;permissions:string[]};
 type Task = {id:string;device_id:string;device_name:string;name:string;direction:string;phase:string;size:number;bytes:number;elapsed_ms:number;updated_at:number;detail:string;location:string};
@@ -7,9 +8,9 @@ const active = (t:Task) => ["preparing","waiting","offered","transferring","veri
 const size = (b:number) => b>=1048576 ? `${(b/1048576).toFixed(1)} MB` : b>=1024 ? `${(b/1024).toFixed(1)} KB` : `${b} B`;
 const phone = `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="25" y="11" width="30" height="58" rx="8"/><path d="M34 18h12M36 62h8"/></svg>`;
 
-export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
+export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?:ReturnType<typeof createPeerContext>) {
   host.innerHTML=`<div class="transfer-section-title"><h2>接收设置</h2><span id="file-device-count">已绑定设备</span></div><div id="file-devices" class="receive-policies"></div>
-    <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="choose-folder" class="secondary">更改</button></div>
+    <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="open-folder" class="secondary">打开文件夹</button><button id="choose-folder" class="secondary">更改</button></div>
     <h3>文件记录</h3><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">单个文件最大 2 GiB。关闭自动接收后，每次询问。</p>`;
   const island=document.createElement("aside");island.className="transfer-island t-resize";island.hidden=true;island.dataset.expanded="true";
   island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-location" class="island-cancel" hidden aria-keyshortcuts="Alt+O" title="打开文件位置（Alt+O）">打开文件位置</button><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
@@ -22,14 +23,16 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   const el=<T extends HTMLElement>(id:string) => document.getElementById(id) as T;
   let devices:Device[]=[];let tasks:Task[]=[];let deviceKey="";let historyKey="";let busy=false;let focused:Task|undefined;let offered:Task|undefined;let terminalKey="";let collapse:ReturnType<typeof setTimeout>|undefined;let closeTimer:ReturnType<typeof setTimeout>|undefined;
   const native=isTauri();
+  let latestFiles:Files={received_dir:"",tasks:[]};
   let dismiss:ReturnType<typeof setTimeout>|undefined;let dismissedKey="";
   function expand(value:boolean) {island.dataset.expanded=String(value);island.querySelector("button")!.setAttribute("aria-expanded",String(value));}
   island.querySelector("button")!.addEventListener("click",()=>expand(island.dataset.expanded!=="true"));
   function closeModal() {modal.classList.remove("is-open");modal.classList.add("is-closing");clearTimeout(closeTimer);const ms=matchMedia("(prefers-reduced-motion: reduce)").matches?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--modal-close-dur"))||150;closeTimer=setTimeout(()=>{modal.close();modal.classList.remove("is-closing");},ms);}
-  function controls() {el<HTMLButtonElement>("choose-folder").disabled=!native||busy;el<HTMLButtonElement>("island-location").disabled=!native||busy;host.querySelectorAll<HTMLInputElement>(".auto-receive input").forEach(input=>input.disabled=!native||busy);}
+  function controls() {el<HTMLButtonElement>("choose-folder").disabled=!native||busy;el<HTMLButtonElement>("open-folder").disabled=!native||busy||!latestFiles.received_dir;el<HTMLButtonElement>("island-location").disabled=!native||busy;host.querySelectorAll<HTMLInputElement>(".auto-receive input").forEach(input=>input.disabled=!native||busy);host.querySelectorAll<HTMLButtonElement>(".history-action").forEach(b=>b.disabled=!native||busy);}
   async function command(name:string,args?:Record<string,unknown>) {if(busy)return;busy=true;controls();try {await invoke(name,args);}catch(e) {notify(String(e));}finally {busy=false;controls();await refresh();}}
   async function decision(action:string) {if(!offered)return;const task=offered;await command("transfer_action",{device:task.device_id,id:task.id,action});}
   el("choose-folder").onclick=()=>void command("choose_received_dir");
+  el("open-folder").onclick=()=>void command("open_received_dir");
   el("receive-accept").onclick=()=>void decision("accept");el("receive-reject").onclick=()=>void decision("reject");
   modal.addEventListener("cancel",e=>{e.preventDefault();void decision("reject");});
   el("island-cancel").onclick=()=>{if(focused)void command("transfer_action",{device:focused.device_id,id:focused.id,action:"cancel"});};
@@ -40,25 +43,27 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
   };
   window.addEventListener("keydown",locationShortcut);
   function render(nextDevices:Device[],files:Files) {
-    devices=nextDevices;tasks=files.tasks;
-    const key=JSON.stringify(devices);
+    devices=nextDevices;tasks=files.tasks;latestFiles=files;
+    const selected=context?.snapshot().selected;
+    const shownDevices=selected===undefined?devices:devices.filter(d=>d.device_id===selected);
+    const key=JSON.stringify(shownDevices);
     if(key!==deviceKey) {
       deviceKey=key;const list=el("file-devices");list.replaceChildren();
-      for(const d of devices) {
+      for(const d of shownDevices) {
         const wrapper=document.createElement("div");wrapper.className="receive-policy";
         const name=document.createElement("strong");name.textContent=d.device_name;
         const auto=document.createElement("label");auto.className="auto-receive";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=!d.permissions.includes("files_require_confirmation");checkbox.disabled=busy;
         checkbox.onchange=()=>void command("file_auto_receive",{id:d.device_id,enabled:checkbox.checked});auto.append(checkbox,document.createTextNode("自动接收此手机"));wrapper.append(name,auto);list.append(wrapper);
       }
     }
-    if(!devices.length)el("file-devices").textContent="绑定手机后可设置自动接收。";
-    el("file-device-count").textContent=`${devices.filter(d=>d.connected).length} 台已连接`;
+    if(!shownDevices.length)el("file-devices").textContent="绑定手机后可设置自动接收。";
+    el("file-device-count").textContent=selected===undefined?`${devices.filter(d=>d.connected).length} 台已连接`:shownDevices[0]?.device_name??"尚未选择手机";
     el("received-path").textContent=files.received_dir;
     focused=tasks.filter(t=>t.id).sort((a,b)=>Number(active(b))-Number(active(a)) || b.updated_at-a.updated_at)[0];
     if(focused) {
       const t=focused;const stateKey=t.id+t.phase;if(stateKey!==terminalKey)dismissedKey="";island.hidden=stateKey===dismissedKey;
       el("island-title").textContent=({preparing:"准备发送",waiting:"等待接收",offered:"收到文件请求",transferring:t.direction==="send"?"正在发送":"正在接收",verifying:"正在校验",completed:"传输完成",failed:"传输未完成",cancelled:"已取消",rejected:"未接收"} as Record<string,string>)[t.phase]??t.phase;
-      el("island-file").textContent=t.name;el("island-detail").textContent=t.detail;const percent=t.size?Math.min(100,Math.floor(t.bytes/t.size*100)):t.phase==="completed"?100:0;
+      el("island-file").textContent=t.name;el("island-detail").textContent=`${t.device_name} · ${t.detail}`;const percent=t.size?Math.min(100,Math.floor(t.bytes/t.size*100)):t.phase==="completed"?100:0;
       el("island-percent").textContent=t.phase==="completed"?"✓":["transferring","verifying"].includes(t.phase)?`${percent}%`:"";
       el<HTMLProgressElement>("island-progress").value=percent;el("island-bytes").textContent=`${size(t.bytes)} / ${size(t.size)}`;el("island-time").textContent=`${(t.elapsed_ms/1000).toFixed(1)} 秒`;
       el("island-cancel").hidden=!active(t)||t.phase==="offered";
@@ -83,11 +88,14 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void) {
       el("receive-title").textContent="接收文件";el("receive-from").textContent=`${offer.device_name} 想与你分享一个文件`;el("receive-name").textContent=offer.name;el("receive-size").textContent=size(offer.size);el("receive-location").textContent=`保存到 ${files.received_dir}`;
       offered=offer;if(!modal.open) {clearTimeout(closeTimer);modal.classList.remove("is-closing");modal.showModal();void modal.offsetWidth;modal.classList.add("is-open");}
     } else if(modal.open && !modal.classList.contains("is-closing")) {offered=undefined;closeModal();}
-    const history=tasks.filter(t=>t.id&&!active(t));const h=JSON.stringify(history);if(h!==historyKey) {historyKey=h;const list=el("file-history");list.replaceChildren();if(!history.length)list.textContent="还没有文件记录";for(const t of history) {const row=document.createElement("div");row.className="transfer-history-row";const title=document.createElement("strong");title.textContent=t.name;const detail=document.createElement("small");detail.textContent=`${t.direction==="send"?"发送到":"来自"} ${t.device_name} · ${t.detail} · ${size(t.size)} · ${(t.elapsed_ms/1000).toFixed(1)} 秒`;row.append(title,detail);list.append(row);}}
+    const history=tasks.filter(t=>t.id&&!active(t)&&(selected===undefined||t.device_id===selected));const h=JSON.stringify(history);if(h!==historyKey) {historyKey=h;const list=el("file-history");list.replaceChildren();if(!history.length)list.textContent="还没有文件记录";for(const t of history) {const row=document.createElement("div");row.className="transfer-history-row";const title=document.createElement("strong");title.textContent=t.name;const detail=document.createElement("small");detail.textContent=`${t.direction==="send"?"发送到":"来自"} ${t.device_name} · ${t.detail} · ${size(t.size)} · ${(t.elapsed_ms/1000).toFixed(1)} 秒`;row.append(title,detail);
+      if(t.direction==="receive" && t.phase==="completed" && t.location){const actions=document.createElement("div");actions.className="history-actions";for(const [label,name]of [["打开文件","transfer_open_file"],["所在文件夹","transfer_open_location"]]){const button=document.createElement("button");button.className="secondary history-action";button.textContent=label;button.onclick=()=>void command(name,{device:t.device_id,id:t.id});actions.append(button);}row.append(actions);}
+      list.append(row);}}
     controls();
   }
   async function refresh() {if(!native)return;try {const [session,files]=await Promise.all([invoke<{devices:Device[]}>("session_status"),invoke<Files>("transfer_status")]);render(session.devices,files);}catch {devices=[];controls();el("file-device-count").textContent="状态读取失败";}}
   if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定手机后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
+  const unsubscribe=context?.subscribe(()=>{deviceKey="";historyKey="";render(devices,latestFiles);});
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);
-  window.addEventListener("beforeunload",()=>{window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);},{once:true});
+  window.addEventListener("beforeunload",()=>{window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);unsubscribe?.();},{once:true});
 }

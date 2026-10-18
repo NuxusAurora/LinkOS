@@ -26,7 +26,7 @@ class ModuleNavigationDeviceTest {
         }))
         openDevices()
         assertNotNull(node("扫码绑定"))
-        assertNotNull(node("密钥绑定"))
+        assertNotNull(node("输入配对码"))
         assertTrue(nodes("附近的电脑").isEmpty())
         assertTrue(nodes("自动连接").isEmpty())
         click("设置")
@@ -66,8 +66,8 @@ class ModuleNavigationDeviceTest {
         try {
         launchChat()
         openDevices()
-        click("密钥绑定")
-        assertNotNull(node("5 位数字密码"))
+        click("输入配对码")
+        assertNotNull(node("5 位配对码"))
         fun roots(): List<AccessibilityNodeInfo> {
             // Dialog window IDs can be reused; never assert against cached nodes from the closed dialog.
             if(android.os.Build.VERSION.SDK_INT >= 34) automation.clearCache()
@@ -88,7 +88,7 @@ class ModuleNavigationDeviceTest {
         fun input(): AccessibilityNodeInfo {
             val until = System.currentTimeMillis() + 5000
             do {
-                roots().firstOrNull { root -> tree(root).any { it.text?.toString() == "5 位数字密码" } }?.let { root ->
+                roots().firstOrNull { root -> tree(root).any { it.text?.toString() == "5 位配对码" } }?.let { root ->
                     tree(root).singleOrNull { it.isEditable }?.let { return it }
                 }
                 automation.waitForIdle(100, 1000)
@@ -111,7 +111,7 @@ class ModuleNavigationDeviceTest {
                 automation.waitForIdle(100, 1000)
                 val current = roots()
                 val shown = current.any { root ->
-                    tree(root).any { it.text?.toString() == "5 位数字密码" }
+                    tree(root).any { it.text?.toString() == "5 位配对码" }
                 }
                 if(!shown && current.any { root -> tree(root).any { it.text?.toString() == "扫码绑定" } }) return
                 Thread.sleep(100)
@@ -151,7 +151,7 @@ class ModuleNavigationDeviceTest {
             bitmap.recycle()
         }
         cancelDialog()
-        click("密钥绑定")
+        click("输入配对码")
         expectValue("")
         println("KEY_UI: cancelled draft cleared")
         cancelDialog()

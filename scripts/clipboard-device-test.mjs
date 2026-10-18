@@ -122,7 +122,7 @@ try {
   await new Promise(done=>instrumentation.exitCode===null?instrumentation.once("exit",done):done());
   writeFileSync(resolve(out,"instrumentation.txt"),logs);
   if(!logs.includes("OK (1 test)"))throw Error("Instrumentation failed; inspect local log");
-  await evaluate("document.querySelector('.clipboard-settings-toggle').click()");
+  await evaluate("document.querySelector('[data-view=devices]').click()");
   await sleep(300); // Inspect the expanded panel after its 200ms transition.
   await screenshot("windows-wide.png");
   await command("Emulation.setDeviceMetricsOverride",{width:360,height:700,deviceScaleFactor:1,mobile:false});

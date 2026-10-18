@@ -1,23 +1,28 @@
 import { invoke } from "@tauri-apps/api/core";
+import {createPeerContext} from "./peer-context.mjs";
 type Action={id:string;label:string;kind:string};
 type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean};
 type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
-export function mountNotifications(root:HTMLElement,notice:(text:string)=>void){
+export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>){
   const native="__TAURI_INTERNALS__" in window;
   root.innerHTML=`<h1>通知</h1><div class="notification-settings"><label>手机<select aria-label="同步通知的手机"></select></label><label class="notification-toggle"><input type="checkbox">同步通知</label></div><p class="notification-status" role="status" aria-live="polite">通知同步已关闭</p><div class="notification-list"></div>`;
   const select=root.querySelector("select")!;const toggle=root.querySelector<HTMLInputElement>("input")!;
   const status=root.querySelector<HTMLElement>(".notification-status")!;const list=root.querySelector<HTMLElement>(".notification-list")!;
+  if(context)select.closest("label")!.hidden=true;
   const drafts=new Map<string,string>();let snapshot:Snapshot={device:null,ready:false,detail:"通知同步已关闭",items:[],pending:0};let signature="";let loading=false;
   function node<K extends keyof HTMLElementTagNameMap>(tag:K,text:string){const e=document.createElement(tag);e.textContent=text;return e}
   async function act(item:Item,action:string,text=""){
-    if(!snapshot.device)return;const device=snapshot.device;
+    if(!snapshot.device || (context && context.snapshot().selected!==snapshot.device))return;const device=snapshot.device;
     try{await invoke("notification_action",{command:{device,id:item.id,revision:item.revision,action,text}});notice("操作已发送，等待手机确认");await refresh()}catch(e){notice(String(e))}
   }
   function render(){
-    const next=JSON.stringify([snapshot.device,snapshot.ready,snapshot.items]);if(next===signature)return;signature=next;
+    const selected=context?.snapshot().selected??select.value;
+    const matches=!context||selected===snapshot.device;
+    const next=JSON.stringify([selected,snapshot.device,snapshot.ready,snapshot.items]);if(next===signature)return;signature=next;
     const focus=document.activeElement instanceof HTMLTextAreaElement?document.activeElement.dataset.key:undefined;
     const start=document.activeElement instanceof HTMLTextAreaElement?document.activeElement.selectionStart:0;
     list.replaceChildren();
+    if(!matches){list.append(node("p","当前手机未开启通知同步"));return;}
     const keys=new Set(snapshot.items.map(i=>i.id+i.revision));for(const key of drafts.keys())if(!keys.has(key))drafts.delete(key);
     if(!snapshot.items.length){list.append(node("p",snapshot.ready?"暂无通知":"连接手机并开启通知同步"));return}
     for(const item of snapshot.items){
@@ -42,14 +47,15 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void){
     if(!native||loading)return;loading=true;
     try{
       const [value,session]=await Promise.all([invoke<Snapshot>("notification_status"),invoke<{devices:{device_id:string;device_name:string}[]}>("session_status")]);snapshot=value;
-      const chosen=snapshot.device||select.value;const options=session.devices.map(d=>[d.device_id,d.device_name]);
+      const chosen=context?context.snapshot().selected:snapshot.device||select.value;const options=session.devices.map(d=>[d.device_id,d.device_name]);
       if(JSON.stringify(options)!==select.dataset.options){select.replaceChildren();for(const [id,name]of options){const option=node("option",name);option.value=id;select.append(option)}select.dataset.options=JSON.stringify(options)}
       if(Array.from(select.options).some(o=>o.value===chosen))select.value=chosen;
-      toggle.checked=snapshot.device!==null;toggle.disabled=!select.value;select.disabled=toggle.checked;
-      status.textContent=snapshot.ready?snapshot.detail:(snapshot.device?"等待手机开启通知同步":"通知同步已关闭");render();
+      toggle.checked=Boolean(chosen)&&snapshot.device===chosen;toggle.disabled=!chosen;select.disabled=toggle.checked;
+      status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";render();
     }catch(e){status.textContent=String(e)}finally{loading=false}
   }
-  toggle.onchange=async()=>{const enabled=toggle.checked;toggle.disabled=true;try{await invoke("notification_enable",{device:select.value,enabled});await refresh()}catch(e){notice(String(e));await refresh()}};
-  if(native){void refresh();const timer=setInterval(()=>void refresh(),750);window.addEventListener("beforeunload",()=>clearInterval(timer),{once:true})}
+  const unsubscribe=context?.subscribe(state=>{toggle.checked=Boolean(state.selected)&&snapshot.device===state.selected;toggle.disabled=!state.selected;status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";signature="";render();void refresh();});
+  toggle.onchange=async()=>{const enabled=toggle.checked,device=context?.snapshot().selected??select.value;toggle.disabled=true;try{await invoke("notification_enable",{device,enabled});await refresh()}catch(e){notice(String(e));await refresh()}};
+  if(native){void refresh();const timer=setInterval(()=>void refresh(),750);window.addEventListener("beforeunload",()=>{clearInterval(timer);unsubscribe?.();},{once:true})}
   else{select.disabled=true;toggle.disabled=true;status.textContent="未连接 · 界面预览";render()}
 }

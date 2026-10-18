@@ -15,7 +15,7 @@ const N: &str = "03d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292
 pub fn normalize(value:&str)->Result<String,String> {
     if value.len()>16 {return Err("密码格式无效".into());}
     let key=value.trim_matches(' ');
-    if key.len()!=5 || !key.bytes().all(|c|c.is_ascii_digit()) {return Err("请输入电脑显示的 5 位数字密码".into());}
+    if key.len()!=5 || !key.bytes().all(|c|c.is_ascii_digit()) {return Err("请输入电脑显示的 5 位配对码".into());}
     Ok(key.into())
 }
 pub fn generate()->Result<String,String> {
@@ -88,7 +88,7 @@ pub fn message_nonce(text:&str)->Result<(bool,String),String> {
     if text.len()>LIMIT {return Err("查找消息过大".into());}
     if let Ok(r)=serde_json::from_str::<Start>(text) {if r.v==1 && r.r#type=="key_start" && protocol::decode(&r.nonce)?.len()==32 {wire_point(&r.element)?;return Ok((true,r.nonce));}}
     if let Ok(r)=serde_json::from_str::<Finish>(text) {if r.v==1 && r.r#type=="key_finish" && protocol::decode(&r.nonce)?.len()==32 && protocol::decode(&r.proof)?.len()==32 {return Ok((false,r.nonce));}}
-    Err("无效密钥查找".into())
+    Err("无效配对码查找".into())
 }
 pub fn begin(code:&str,text:&str)->Result<Exchange,String> {
     message_nonce(text)?;let r:Start=serde_json::from_str(text).map_err(|_|"无效查找")?;
@@ -104,8 +104,8 @@ fn begin_scalar(code:&str,text:&str,r:&Start,y:Scalar)->Result<Exchange,String> 
 }
 impl Exchange {
     pub fn finish(&self,text:&str,qr:&PairingQr)->Result<String,String> {
-        let r:Finish=serde_json::from_str(text).map_err(|_|"密钥确认无效")?;
-        if r.v!=1 || r.r#type!="key_finish" || r.nonce!=self.nonce {return Err("密钥确认无效".into());}
+        let r:Finish=serde_json::from_str(text).map_err(|_|"配对码确认无效")?;
+        if r.v!=1 || r.r#type!="key_finish" || r.nonce!=self.nonce {return Err("配对码确认无效".into());}
         let proof=protocol::decode(&r.proof)?;
         hmac::verify(&hmac::Key::new(hmac::HMAC_SHA256,&self.keys.client_key),&self.keys.transcript,&proof).map_err(|_|"密码不匹配")?;
         let mut iv=[0u8;12];getrandom::fill(&mut iv).map_err(|_|"安全随机数不可用")?;

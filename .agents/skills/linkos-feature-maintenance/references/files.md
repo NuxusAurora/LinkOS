@@ -1,5 +1,7 @@
 # 双向文件与动态界面更新指导
 
+2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
+
 当前整合版本cf63990已同步main e89108d；#342重新验证Windows，Android输入与main#339精确相同。以下7c85a80/#340为第一轮记录；当前步骤/证据与限制以Receive_Location_Integration_2026-10-16为准。
 
 2026-10-16收件位置入口整合：实现7c85a80，main59ccd77；Tauri组合使用Business而非Sessions总锁，Hub路径策略与独立I/O/可选配置错误均保留。Windows COM/Shell项与主线通知WinRT项取并集；#340及宽窄/键盘证据见 docs/verification/Receive_Location_Integration_2026-10-16.md，原生Explorer/实体收件按RD-042。

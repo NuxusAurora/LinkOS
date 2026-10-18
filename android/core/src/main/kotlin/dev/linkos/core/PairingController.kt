@@ -91,8 +91,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
     fun pairKey(input: String) {
         if (!state.value.loaded || removing || state.value.busy) return
-        val key = try { PairingKeyProtocol.normalize(input) } catch (_: Exception) { message("请输入电脑显示的 5 位数字密码"); return }
-        val resolver = keyResolver ?: run { message("此版本不支持密钥绑定"); return }
+        val key = try { PairingKeyProtocol.normalize(input) } catch (_: Exception) { message("请输入电脑显示的 5 位配对码"); return }
+        val resolver = keyResolver ?: run { message("此版本不支持配对码绑定"); return }
         val policy = state.value.policy
         if(!policy.wifi && !policy.bluetooth) { message("请先开启 Wi-Fi 或蓝牙通道"); return }
         disconnect()
@@ -108,10 +108,10 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 allowAutomatic()
                 connect(target)
             } catch (_: TimeoutCancellationException) {
-                if(current == generation) message("未找到电脑，请检查密钥有效期、同一 Wi-Fi 或系统蓝牙配对")
+                if(current == generation) message("未找到电脑，请检查配对码有效期、同一 Wi-Fi 或系统蓝牙配对")
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) {
-                if(current == generation) message("密钥错误、已过期或电脑不可达；请重新生成并检查 Wi-Fi / 蓝牙")
+                if(current == generation) message("配对码错误、已过期或电脑不可达；请重新生成并检查 Wi-Fi / 蓝牙")
             } finally {
                 if(current == generation) { lookupJob = null; mutable.value = state.value.copy(busy = false, keySearching = false) }
             }
@@ -133,9 +133,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (previous == policy) return
         val target = activeTarget
         mutable.value = state.value.copy(policy = policy)
-        if(state.value.keySearching) {closeConnection(); message("密钥查找已取消；请重新输入密钥"); return}
+        if(state.value.keySearching) {closeConnection(); message("配对码查找已取消；请重新输入配对码"); return}
         if (state.value.busy && target?.token?.isNotEmpty() == true) {
-            closeConnection(); message("绑定已取消；请重新扫码或输入密钥"); return
+            closeConnection(); message("绑定已取消；请重新扫码或输入配对码"); return
         }
         // Explicit settings changes cancel pending work before selecting a new route.
         if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)

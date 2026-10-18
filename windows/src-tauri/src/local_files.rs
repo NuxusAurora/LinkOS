@@ -30,6 +30,15 @@ pub fn reveal_received(path:&Path)->Result<(),String> {
         SHOpenFolderAndSelectItems(item.0,None,0).map_err(|_|"无法打开文件位置，请从收件文件夹查找".into())
     }
 }
+pub fn open_received(path:&Path)->Result<(),String> {
+    if !path.is_absolute() || !path.is_file(){return Err("接收的文件已被移动或删除".into());}
+    // Reuse the existing system adapter, including its executable/shortcut guard.
+    crate::media_bridge::open(path,false)
+}
+pub fn open_received_folder(path:&Path)->Result<(),String> {
+    if !path.is_absolute() || !path.is_dir(){return Err("收件文件夹不存在，请先接收文件或选择文件夹".into());}
+    crate::media_bridge::open(path,false)
+}
 pub fn recent(roots:Vec<PathBuf>)->Recent {
     let mut stack=roots.iter().cloned().map(|p|(p,0)).collect::<Vec<_>>();let mut files=vec![];let mut scanned=0;let mut truncated=false;
     while let Some((dir,depth))=stack.pop(){
@@ -50,6 +59,10 @@ pub fn recent(roots:Vec<PathBuf>)->Recent {
         let dir=std::env::temp_dir();
         assert!(super::reveal_received(&dir).is_err());
         assert!(super::reveal_received(&dir.join(format!("linkos-missing-{}.txt",std::process::id()))).is_err());
+        assert!(super::open_received(std::path::Path::new("relative.txt")).is_err());
+        assert!(super::open_received(&dir).is_err());
+        assert!(super::open_received_folder(std::path::Path::new("relative")).is_err());
+        assert!(super::open_received_folder(&dir.join(format!("linkos-missing-dir-{}",std::process::id()))).is_err());
     }
     #[test]fn latest_files(){
         let dir=std::env::temp_dir().join(format!("linkos-recent-{}",std::process::id()));std::fs::create_dir_all(dir.join("folder")).unwrap();

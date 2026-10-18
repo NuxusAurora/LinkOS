@@ -7,6 +7,8 @@ fn operation_routes_reject_ambiguous_or_unbounded_commands(){
         ("/v1/files/send",json!({"device":device,"path":"C:\\test.txt"})),
         ("/v1/files/action",json!({"device":device,"id":id,"action":"accept"})),
         ("/v1/files/reveal",json!({"device":device,"id":id})),
+        ("/v1/files/open",json!({"device":device,"id":id})),
+        ("/v1/files/folder",json!({})),
         ("/v1/peripherals/request",json!({"device":device,"op":"photo","entry":"","offset":0})),
         ("/v1/peripherals/copy-photo",json!({"id":id})),
         ("/v1/screen/stop",json!({"id":id})),
@@ -16,6 +18,9 @@ fn operation_routes_reject_ambiguous_or_unbounded_commands(){
         ("/v1/files/send",json!({"device":device,"path":"C:\\a\n.txt"})),
         ("/v1/files/send",json!({"device":"any","path":"C:\\a.txt"})),
         ("/v1/files/reveal",json!({"device":device,"id":id,"path":"C:\\arbitrary"})),
+        ("/v1/files/open",json!({"device":device,"id":id,"path":"C:\\arbitrary"})),
+        ("/v1/files/open",json!({"device":"any","id":id})),
+        ("/v1/files/folder",json!({"path":"C:\\arbitrary"})),
         ("/v1/files/action",json!({"device":device,"id":id,"action":"execute"})),
         ("/v1/peripherals/request",json!({"device":device,"op":"intent","entry":"","offset":0})),
         ("/v1/peripherals/request",json!({"device":device,"op":"list","entry":"","offset":0})),
@@ -36,7 +41,8 @@ async fn snapshots_and_commands_use_existing_hubs_without_granting_trust(){
     assert_eq!(execute(&state,Command::Peripherals).await.unwrap()["requests"],json!([]));
     assert!(execute(&state,Command::Screen).await.unwrap()["legacy"]["preview"].as_str().unwrap().is_empty());
     assert!(execute(&state,Command::PeripheralRequest(PeripheralRequest{device:device.clone(),op:"photo".into(),entry:String::new(),offset:0,audio:None})).await.is_err());
-    assert!(execute(&state,Command::Reveal(Task{device:device.clone(),id})).await.is_err());
+    assert!(execute(&state,Command::Reveal(Task{device:device.clone(),id:id.clone()})).await.is_err());
+    assert!(execute(&state,Command::Open(Task{device:device.clone(),id})).await.is_err());
     assert!(execute(&state,Command::ClipboardConfigure(Configuration{device,enabled:true})).await.is_err());
     assert_eq!(serde_json::to_value(state.lock().await.snapshot()).unwrap()["devices"],json!([]));
     drop(state);std::fs::remove_dir_all(root).unwrap();

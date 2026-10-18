@@ -1,10 +1,11 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import {createPeerContext} from "./peer-context.mjs";
 type Device={device_id:string;device_name:string;connected:boolean;transport?:string|null};
 type Message={id:string;peer_id:string;text:string;outgoing:boolean;status:string;received_at:number};
 type FileEntry={name:string;path:string;directory:boolean;size:number;modified:number};
 type Task={id:string;device_id:string;name:string;phase:string;bytes:number;size:number;direction:string;updated_at:number};
 const active=(t:Task)=>["preparing","waiting","offered","transferring","verifying"].includes(t.phase);
-export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false,onMessages?:(messages:Message[])=>void,onConnection?:()=>void){
+export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false,onMessages?:(messages:Message[])=>void,onConnection?:()=>void,context?:ReturnType<typeof createPeerContext>){
   host.classList.add("chat-window");
   host.innerHTML=`<header class="chat-header"><div><h2>聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
     <div class="chat-messages" role="log" aria-label="聊天记录"></div><div class="chat-file-status" aria-live="polite"></div>
@@ -16,38 +17,23 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     const connect=document.createElement("button");connect.className="secondary chat-connect";connect.textContent="连接设备";
     connect.onclick=()=>onConnection?.();el(".chat-header").append(connect);
     el(".chat-file-status").hidden=true;
-    const settings=document.createElement("section");
-    settings.className="clipboard-settings";
-    settings.innerHTML='<button type="button" class="secondary clipboard-settings-toggle" aria-expanded="false">共享剪贴板设置 <span aria-hidden="true">⌄</span></button><div class="clipboard-settings-panel"><div class="clipboard-settings-inner"><label><input type="checkbox" class="clipboard-enabled"> 与此手机共享剪贴板</label><p class="clipboard-detail" role="status">请先连接手机</p><small>双方开启后同步文本。手机后台复制后，返回 LinkOS 或分享到 LinkOS；验证码在手机设置中开启。</small></div></div>';
-    el(".chat-peer-label").after(settings);
-    const toggle=settings.querySelector<HTMLButtonElement>(".clipboard-settings-toggle")!;
-    toggle.onclick=()=>{const open=toggle.getAttribute("aria-expanded")!=="true";toggle.setAttribute("aria-expanded",String(open));settings.dataset.open=String(open)};
-    settings.querySelector<HTMLInputElement>(".clipboard-enabled")!.onchange=async e=>{
-      const input=e.currentTarget as HTMLInputElement;input.disabled=true;
-      await action("clipboard_enable",{device:selected,enabled:input.checked});
-      await refreshClipboard();
-    };
   }
   let devices:Device[]=[];let selected="";let messages:Message[]=[];let messageKey="";let deviceKey="";let tasks:Task[]=[];let uploading=false;let picking=false;
+  const drafts=new Map<string,string>();
   const native=isTauri();
-  async function refreshClipboard(){
-    if(compact)return;
-    const input=el<HTMLInputElement>(".clipboard-enabled");
-    input.disabled=!native || !selected;
-    if(!native){el(".clipboard-detail").textContent="未连接 · 界面预览";return}
-    try{
-      const state=await invoke<{device:string|null;ready:boolean;detail:string}>("clipboard_status");
-      input.checked=state.device===selected;
-      el(".clipboard-detail").textContent=input.checked?state.detail:"共享剪贴板已关闭";
-    }catch{input.checked=false;input.disabled=true;el(".clipboard-detail").textContent="剪贴板状态不可用"}
+  function changeRecipient(value:string){
+    if(value===selected)return;
+    const input=el<HTMLTextAreaElement>(".chat-draft");drafts.set(selected,input.value);selected=value;input.value=drafts.get(value)??"";
+    messageKey="";renderMessages();controls();
   }
+  const unsubscribe=context?.subscribe(state=>changeRecipient(state.selected));
   function notice(text:string){el(".chat-notice").textContent=text;notify(text)}
   async function action(command:string,args?:Record<string,unknown>){try{return await invoke(command,args)}catch(e){notice(String(e));return undefined}}
   function controls(){const online=devices.some(d=>d.device_id===selected && d.connected);el<HTMLButtonElement>(".chat-send").disabled=!native||!online||!el<HTMLTextAreaElement>(".chat-draft").value.trim();el<HTMLButtonElement>(".chat-attach").disabled=!native;el<HTMLButtonElement>(".system-picker").disabled=!native||picking||uploading;}
   const draft=el<HTMLTextAreaElement>(".chat-draft");draft.addEventListener("input",controls);
-  el(".chat-compose").addEventListener("submit",async e=>{e.preventDefault();const text=draft.value;if(!text.trim())return;if(new TextEncoder().encode(text).length>2048){notice("消息最多 2048 字节");return}try{await invoke("chat_send",{device:selected,text});draft.value="";controls();await refresh()}catch(e){notice(String(e))}});
+  el(".chat-compose").addEventListener("submit",async e=>{e.preventDefault();const text=draft.value,recipient=selected;if(!text.trim())return;if(new TextEncoder().encode(text).length>2048){notice("消息最多 2048 字节");return}try{await invoke("chat_send",{device:recipient,text});if(selected===recipient && draft.value===text)draft.value="";if(drafts.get(recipient)===text)drafts.delete(recipient);controls();await refresh()}catch(e){notice(String(e))}});
   draft.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();el<HTMLFormElement>(".chat-compose").requestSubmit()}});
-  el<HTMLSelectElement>(".chat-peer").onchange=()=>{selected=el<HTMLSelectElement>(".chat-peer").value;messageKey="";renderMessages();controls();void refreshClipboard()};
+  el<HTMLSelectElement>(".chat-peer").onchange=()=>{const next=el<HTMLSelectElement>(".chat-peer").value;if(context)context.select(next);else changeRecipient(next);};
   if(!compact)el(".show-ball").onclick=()=>void action("show_chat_ball");
   function renderMessages(){const shown=messages.filter(m=>m.peer_id===selected);const key=JSON.stringify(shown);if(key===messageKey)return;messageKey=key;
     const log=el(".chat-messages");const nearBottom=log.scrollTop+log.clientHeight>=log.scrollHeight-80;log.replaceChildren();
@@ -57,12 +43,13 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   async function refresh(){if(!native)return;try{
     const [session,rows,files]=await Promise.all([invoke<{devices:Device[];endpoint:string}>("session_status"),invoke<Message[]>("chat_status"),invoke<{tasks:Task[]}>("transfer_status")]);
     devices=session.devices;messages=rows;tasks=files.tasks;
-    el(".chat-peer-label").hidden=devices.length===0;
-    if(!devices.some(d=>d.device_id===selected))selected=devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"";
+    el(".chat-peer-label").hidden=Boolean(context)||devices.length===0;
+    if(context){context.update(devices);changeRecipient(context.snapshot().selected);}
+    else if(!devices.some(d=>d.device_id===selected))changeRecipient(devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"");
     const key=JSON.stringify(devices)+selected;if(key!==deviceKey){deviceKey=key;const select=el<HTMLSelectElement>(".chat-peer");select.replaceChildren();for(const d of devices){const o=document.createElement("option");o.value=d.device_id;o.textContent=d.device_name+(d.connected?" · 已连接":" · 离线");select.append(o)}select.value=selected;}
     const peer=devices.find(d=>d.device_id===selected && d.connected);
     el(".chat-connection").textContent=peer?`已连接 · ${peer.transport ?? "读取通道中"}`:"等待手机连接";
-    renderMessages();onMessages?.(messages);controls();await refreshClipboard();
+    renderMessages();onMessages?.(messages);controls();
     const box=el(".chat-file-status");box.replaceChildren();const task=tasks.filter(t=>t.device_id===selected&&t.id).sort((a,b)=>a.updated_at-b.updated_at).at(-1);if(task){const title=document.createElement("span");title.textContent=`${task.name} · ${active(task)?Math.floor(task.bytes/Math.max(task.size,1)*100)+"%":({completed:"已完成",failed:"未完成",cancelled:"已取消",rejected:"未接收"}[task.phase]??task.phase)}`;box.append(title);if(active(task)){const cancel=document.createElement("button");cancel.className="secondary";cancel.textContent="取消";cancel.onclick=()=>void action("transfer_action",{device:selected,id:task.id,action:"cancel"});box.append(cancel)}}
   }catch(e){el(".chat-connection").textContent="连接状态不可用";devices=[];controls()}}
   async function sendPath(path:string){if(!devices.some(d=>d.device_id===selected&&d.connected)){notice("先连接并选择接收手机");return}if(tasks.some(t=>t.device_id===selected&&active(t))){notice("当前文件传输结束后再发送");return}try{await invoke("send_file_path",{device:selected,path});el(".attachment-panel").hidden=true;notice("正在发送文件");await refresh()}catch(e){notice(String(e))}}
@@ -89,6 +76,6 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     }notice("拖入的文件已全部发送完成");return true}catch(e){notice(String(e));return false}finally{uploading=false;await refresh()}
   }
   if(!native){el(".chat-connection").textContent="未连接 · 界面预览";el(".chat-peer-label").hidden=true;}
-  controls();void refresh();void refreshClipboard();const timer=setInterval(()=>void refresh(),500);window.addEventListener("beforeunload",()=>clearInterval(timer),{once:true});
+  controls();void refresh();const timer=setInterval(()=>void refresh(),500);window.addEventListener("beforeunload",()=>{clearInterval(timer);unsubscribe?.();},{once:true});
   return {dropped,refresh};
 }

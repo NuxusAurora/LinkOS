@@ -41,11 +41,16 @@ class PhoneNotifications(private val app:Application):NotificationPort {
         reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
     }
     fun setAllowed(pkg:String,value:Boolean){
+        setAllowed(setOf(pkg),value)
+    }
+    /** One atomic preference write and one resync for the visible selection. */
+    fun setAllowed(packages:Set<String>,value:Boolean){
+        if(packages.isEmpty())return
         if(prefs.getBoolean("all-apps",false)){
             val excluded=prefs.getStringSet("excluded",emptySet())!!.toSet()
-            check(prefs.edit().putStringSet("excluded",if(value)excluded-pkg else excluded+pkg).commit()) {"通知设置无法保存"}
+            check(prefs.edit().putStringSet("excluded",if(value)excluded-packages else excluded+packages).commit()) {"通知设置无法保存"}
             reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
-        }else configure(enabled(),if(value)allowed()+pkg else allowed()-pkg)
+        }else configure(enabled(),if(value)allowed()+packages else allowed()-packages)
     }
     override fun reset(){service?.reset()}
     override fun sync(){service?.sync()}

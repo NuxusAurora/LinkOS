@@ -24,7 +24,7 @@ object PairingKeyProtocol {
     private val n = curve.curve.decodePoint(hex("03d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49"))
     private fun hex(text: String) = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     fun normalize(value: String): String = value.trim(' ').also {
-        require(value.length <= 16 && it.length == 5 && it.all { c -> c in '0'..'9' }) { "请输入电脑显示的 5 位数字密码" }
+        require(value.length <= 16 && it.length == 5 && it.all { c -> c in '0'..'9' }) { "请输入电脑显示的 5 位配对码" }
     }
     fun nonce(): String = PairingProtocol.b64(ByteArray(32).also { SecureRandom().nextBytes(it) })
     private fun randomScalar(): BigInteger {

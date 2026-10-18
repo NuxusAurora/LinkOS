@@ -97,9 +97,15 @@ data class PhonePreferences(
 }
 
 private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开启" else if(!state.available)"待授权" else "已开启"
+internal fun clipboardLabel(state:ClipboardState)=when {
+    !state.enabled->"未开启"
+    !state.connected->"等待连接"
+    !state.peerEnabled->"等待电脑开启"
+    else->"已就绪"
+}
 
 @Composable fun DeviceHome(state:PairingState,transfer:TransferState,clipboard:ClipboardState,notifications:NotificationState,
-    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit) {
+    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={}) {
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备",action={TextButton(onClick={onAction(PhoneAction.Add)}){Text("＋ 添加")}})
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=20.dp)) {
@@ -111,11 +117,12 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
                         PhoneSymbol("device",Modifier.size(42.dp))
                         Column(Modifier.weight(1f)) {
                             Text(target?.deviceName?:"添加电脑",style=MaterialTheme.typography.titleLarge)
-                            Text(when{state.busy->"正在连接…";connected!=null->"已连接 · "+if(state.activeEndpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi";target==null->"扫码或输入五位密码";state.automaticPaused->"连接已暂停";else->"未连接"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(when{state.busy->"正在连接…";connected!=null->"已连接 · "+if(state.activeEndpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi";target==null->"扫码或输入五位配对码";state.automaticPaused->"连接已暂停";else->"未连接"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("›",color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
+                if(target!=null && connected==null)TextButton(onClick={onReconnect(target)},enabled=!state.busy,modifier=Modifier.padding(horizontal=12.dp)){Text(if(state.busy)"正在连接…" else "重新连接")}
                 Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片")}
                     FilledTonalButton(onClick={onPick(false)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发文件")}
@@ -136,7 +143,7 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
             }
             PhoneSection("同步")
             PhoneGroup {
-                PhoneRow("共享剪贴板",if(clipboard.enabled)"已开启" else "未开启","clipboard"){onAction(PhoneAction.Clipboard)}
+                PhoneRow("共享剪贴板",clipboardLabel(clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
             }
@@ -147,7 +154,7 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
 @Composable fun PhoneSettings(preferences:PhonePreferences,page:PhoneAction?,onAction:(PhoneAction?)->Unit,
     onToggle:(PhoneSetting,Boolean)->Unit,onName:(String)->Unit,onSync:()->Unit,
     onNearby:()->Unit,onBluetoothSettings:()->Unit,permissions:Map<PhonePermission,Boolean>,
-    onPermission:(PhonePermission)->Unit,onPermissions:()->Unit) {
+    onPermission:(PhonePermission)->Unit) {
     val p=preferences
     val title=when(page){PhoneAction.Clipboard->"共享剪贴板";PhoneAction.Connection->"连接方式";PhoneAction.Background->"后台胶囊";PhoneAction.Name->"本机名称";PhoneAction.Permissions->"系统权限";else->"设置"}
     Column(Modifier.fillMaxSize()) {
@@ -157,10 +164,10 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
                 PhoneAction.Clipboard->{
                     PhoneGroup {PhoneToggle("共享剪贴板",p.clipboard.enabled){onToggle(PhoneSetting.Clipboard,it)}}
                     Text(p.clipboard.detail,Modifier.padding(vertical=12.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button(onClick=onSync,enabled=p.clipboard.enabled && p.clipboard.connected,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("同步当前剪贴板")}
+                    Button(onClick=onSync,enabled=p.clipboard.enabled && p.clipboard.connected && p.clipboard.peerEnabled,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("同步当前剪贴板")}
                     PhoneSection("验证码")
                     PhoneGroup {PhoneToggle("短信验证码自动复制",p.otp && p.smsPermission,p.clipboard.enabled){onToggle(PhoneSetting.Otp,it)}}
-                    Text("手机复制后返回 LinkOS，或分享到 LinkOS。",Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if(p.backgroundRunning)"复制后轻点后台胶囊同步，或返回 LinkOS。" else "复制后返回 LinkOS，或分享到 LinkOS。",Modifier.padding(top=12.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 PhoneAction.Connection->PhoneGroup {
                     PhoneToggle("Wi-Fi 连接通道",p.wifi){onToggle(PhoneSetting.Wifi,it)}
@@ -183,13 +190,12 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
                             PhoneRow(permission.label,if(permissions[permission]==true)"已允许" else "未允许"){onPermission(permission)}
                         }
                     }
-                    TextButton(onClick=onPermissions){Text("开启所需权限")}
                 }
                 else->{
                     PhoneGroup {PhoneRow("本机名称",p.name,"phone"){onAction(PhoneAction.Name)}}
                     PhoneSection("同步与接收")
                     PhoneGroup {
-                        PhoneRow("共享剪贴板",if(p.clipboard.enabled)"已开启" else "未开启","clipboard"){onAction(PhoneAction.Clipboard)}
+                        PhoneRow("共享剪贴板",clipboardLabel(p.clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
                         PhoneRow("通知同步",notificationLabel(p.notifications),"bell"){onAction(PhoneAction.Notifications)}
                         PhoneToggle("可信设备自动接收",p.automatic){onToggle(PhoneSetting.Automatic,it)}
                     }

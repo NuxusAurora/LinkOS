@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 体验简化开发入口（2026-10-18）
+
+电脑入口为设备/聊天/通知/设置，顶部当前手机用于聊天/外设/通知/文件与剪贴板呈现。手机权限按功能请求，设置→系统权限可逐项处理；配对统一“配对码”，地址在连接故障排查，离线卡片直接重新连接。收件历史保留打开文件/所在文件夹，通知页可搜索/仅看已开启/批量操作当前结果。入口、边界与更新步骤见[体验简化指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，本轮命令/证据及实体限制集中[验证记录](docs/verification/UX_Simplification_2026-10-18.md)。
+
+复跑先FIFO并冻结输入。运行npm test/build、cargo test --offline、Android core:test/两APK/lint；在清洁独立官方API36、明确emulator-5580先执行UXSettingsDeviceTest的firstScreen，再执行该类其余两项与PhoneLayoutDeviceTest、ModuleNavigationDeviceTest、NotificationSettingsDeviceTest。禁止在已授权日常手机执行“未授权”断言或清应用数据。浏览器ux-preview夹具只验证呈现与双目标请求隔离；另以custom-protocol正式前端、显式--test-instance启动检查真实空态/API，隔离输出/状态/WebView，结束精确stop-request清理。
+
+文件API新增POST /v1/files/open（device/id）及POST /v1/files/folder（空对象），使用desktop-api.py原认证，不传任意路径。开发版未安装或发布；当前日常安装仍按下一节0.2.0记录，正式后续版本必须递增版本与Android code并重新打包同源载荷。
+
 ## 当前日常两端：0.2.0/code3（2026-10-18）
 
 #479已安装#473正式NSIS/同签APK并核对真实版本、数据保留、系统DLL及原绑定Wi-Fi连接；不再以原.builds/phone-peripherals旧日常EXE作为当前版本。Windows逻辑路径 `C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`，普通PID31904；本次打包Codex运行环境的实际进程路径为 `C:/Users/jacky/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/LinkOS/linkos.exe`。手机HUAWEI PLA-AL10/API31为0.2.0/code3。复跑先新取FIFO并重核当前PID/明确手机serial，不能沿用旧票/旧进程号覆盖安装。

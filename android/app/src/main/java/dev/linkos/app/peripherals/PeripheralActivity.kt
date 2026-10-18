@@ -61,6 +61,7 @@ class PeripheralActivity:ComponentActivity() {
                         TextButton(onClick={section=if(section=="folders")"capture" else "folders"}) {Text(if(section=="folders")"摄像头与麦克风" else "共享文件夹")}
                         Text(state.deviceName.ifEmpty {"尚未连接电脑"},style=MaterialTheme.typography.titleMedium)
                         Text(state.detail,style=MaterialTheme.typography.bodyMedium)
+                        if(section!="folders" && state.requests.isEmpty())Text("在电脑 LinkOS → 设备 → 手机工具中，选择拍照、摄像头或麦克风。",style=MaterialTheme.typography.bodySmall)
                         if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
                         if(section!="folders") {
                         if(preview.camera || preview.microphone) {
@@ -81,7 +82,7 @@ class PeripheralActivity:ComponentActivity() {
                         if(section=="folders") {
                         Text("仅供电脑读取",style=MaterialTheme.typography.bodySmall)
                         Text(if(android.os.Environment.isExternalStorageManager())"所有文件访问权限已开启" else "所有文件访问权限未开启",style=MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick={permissionSetup.request()}){Text("开启所需权限")}
+                        if(!android.os.Environment.isExternalStorageManager())TextButton(onClick={permissionSetup.requestStorage()}){Text("允许文件访问")}
                         state.connectedId?.let {peer->
                             val all=remember(peer,revision){runtime.peripheralAccess.folders.allEnabled(peer)}
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {

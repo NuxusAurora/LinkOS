@@ -33,7 +33,7 @@ internal class PairingKeyClient(
             val found = bluetooth(normalized)
             if(found != null) return found
         }
-        error("未找到密钥对应的电脑")
+        error("未找到配对码对应的电脑")
     }
     private suspend fun wifi(key: String): PairingTarget? =
         socketIo({ DatagramSocket() }) { socket ->
@@ -129,7 +129,7 @@ internal class PairingKeyClient(
         val line = java.io.ByteArrayOutputStream()
         while(line.size() <= PairingKeyProtocol.LIMIT) {
             val b = input.read()
-            check(b >= 0) { "电脑未响应密钥查找" }
+            check(b >= 0) { "电脑未响应配对码查找" }
             if(b == 10) return BluetoothFrames.text(line.toByteArray())
             line.write(b)
         }

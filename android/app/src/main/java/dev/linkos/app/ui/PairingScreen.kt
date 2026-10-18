@@ -46,15 +46,15 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     }
     if(keyDialog) AlertDialog(
         onDismissRequest = ::dismissKey,
-        title = { Text("密钥绑定") },
+        title = { Text("输入配对码") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("输入电脑“添加手机”显示的密钥。两端需在同一 Wi-Fi；使用蓝牙需先在系统中配对。")
-                OutlinedTextField(key, { if(it.length <= 5 && it.all { c -> c in '0'..'9' }) key = it }, label = { Text("5 位数字密码") },
+                Text("输入电脑“添加手机”显示的配对码。两端需在同一 Wi-Fi；使用蓝牙需先在系统中配对。")
+                OutlinedTextField(key, { if(it.length <= 5 && it.all { c -> c in '0'..'9' }) key = it }, label = { Text("5 位配对码") },
                     supportingText = { Text("120 秒内有效，包含开头的 0") },
                     singleLine = true, enabled = !state.busy,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.NumberPassword),
-                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "电脑绑定密钥" })
+                    modifier = Modifier.fillMaxWidth().semantics { contentDescription = "电脑配对码" })
                 if(submitted) Text(state.message, style = MaterialTheme.typography.bodyMedium)
             }
         },
@@ -78,7 +78,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                 Text(state.message, style = MaterialTheme.typography.bodyMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onScan, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
-                OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("密钥绑定") }
+                OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("输入配对码") }
                 if(state.devices.isNotEmpty()) TextButton(onClick = if(state.automaticPaused) onAutomatic else onDisconnect) {
                     Text(if(state.automaticPaused) "恢复自动连接" else "暂停连接")
                 }
@@ -87,6 +87,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
         if(state.devices.isEmpty()) item { Text("未绑定电脑", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(state.devices, key = { it.deviceId }) { device ->
             var details by rememberSaveable(device.deviceId) { mutableStateOf(false) }
+            var troubleshooting by rememberSaveable(device.deviceId) { mutableStateOf(false) }
             var address by rememberSaveable(device.endpoint) { mutableStateOf(device.endpoint) }
             var name by rememberSaveable(device.deviceId,device.deviceName) {mutableStateOf(device.deviceName)}
             Column(Modifier.fillMaxWidth()) {
@@ -96,18 +97,24 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                         Text(if(state.connectedId == device.deviceId) "已连接 · " + if(state.activeEndpoint.startsWith("bt://")) "蓝牙" else "Wi-Fi" else "未连接",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    if(state.connectedId!=device.deviceId)TextButton(onClick={onConnect(device,device.endpoint)},enabled=!state.busy && (state.policy.wifi || state.policy.bluetooth)){Text("重新连接")}
                     TextButton(onClick = { details = !details }, modifier = Modifier.semantics { contentDescription = "${device.deviceName} 设备详情" }) { Text(if(details) "收起" else "详情") }
                 }
                 if(details) {
-                    Text("身份 ${device.deviceId.take(16)}", style = MaterialTheme.typography.bodySmall)
                     OutlinedTextField(name,{name=it},label={Text("设备名称")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.busy,
                         isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"仅更改本机显示名称" else "请输入较短的单行名称")})
                     TextButton(onClick={onRename(device.deviceId,name)},enabled=!state.busy && name!=device.deviceName && PairingProtocol.validName(name)){Text("保存名称")}
-                    OutlinedTextField(address, { address = it }, label = { Text("连接地址") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    if(device.alternateEndpoint.isNotEmpty()) Text(device.alternateEndpoint, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick={troubleshooting=!troubleshooting}){Text(if(troubleshooting)"收起故障排查" else "连接故障排查")}
+                    if(troubleshooting) {
+                        Text("身份 ${device.deviceId.take(16)}",style=MaterialTheme.typography.bodySmall)
+                        OutlinedTextField(address,{address=it},label={Text("连接地址")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                        if(device.alternateEndpoint.isNotEmpty())Text(device.alternateEndpoint,style=MaterialTheme.typography.bodySmall)
+                        FlowRow(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick={onConnect(device,address)},enabled=!state.busy && (state.policy.wifi || state.policy.bluetooth)){Text("使用此地址连接")}
+                            TextButton(onClick={onBluetooth(device)},enabled=!state.busy && state.policy.bluetooth){Text("选择已配对的蓝牙电脑")}
+                        }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TextButton(onClick = { onConnect(device, address) }, enabled = !state.busy && (state.policy.wifi || state.policy.bluetooth)) { Text("重试连接") }
-                        TextButton(onClick = { onBluetooth(device) }, enabled = !state.busy && state.policy.bluetooth) { Text("设置蓝牙地址") }
                         TextButton(onClick = { removing=device.deviceId }, enabled = !state.busy) { Text("解除绑定",color=MaterialTheme.colorScheme.error) }
                     }
                 }

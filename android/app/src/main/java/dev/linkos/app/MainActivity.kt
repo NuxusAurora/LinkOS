@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 class MainActivity : ComponentActivity() {
-    private val permissionSetup=PermissionSetup(this){restoreBackground()}
+    private val permissionSetup=PermissionSetup(this){permissionRevision++;releaseIfStopped();restoreBackground()}
     private val pairing: PairingViewModel by viewModels()
     private var scanWasPaused=false
     private var pickingFile=false
@@ -162,12 +162,13 @@ class MainActivity : ComponentActivity() {
                                 PhoneSetting.Background->setBackground(enabled)
                                 PhoneSetting.Automatic->pairing.runtime.setAutomatic(enabled)
                                 PhoneSetting.Wifi->pairing.runtime.setTransports(enabled,pairingState.policy.bluetooth)
-                                PhoneSetting.Bluetooth->pairing.runtime.setTransports(pairingState.policy.wifi,enabled)
+                                PhoneSetting.Bluetooth->{pairing.runtime.setTransports(pairingState.policy.wifi,enabled);if(enabled && !hasPermissions())requestScan()}
                             }},
                             onName=pairing.runtime::setDeviceName,onSync=pairing.runtime.clipboardAccess::capture,
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
-                            permissions=permissionStates,onPermission=::openPermissionSettings,onPermissions={permissionSetup.request()})
-                        else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile)
+                            permissions=permissionStates,onPermission=::openPermissionSettings)
+                        else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
+                            onReconnect={pairing.controller.resume(it,it.endpoint)})
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
@@ -187,6 +188,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume(){super.onResume();permissionRevision++}
     private fun openPermissionSettings(permission:PhonePermission) {
         if(permission==PhonePermission.Nearby && !hasPermissions()){requestScan();return}
+        when(permission){
+            PhonePermission.Capture->{if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){permissionSetup.requestCapture();return}}
+            PhonePermission.Sms->{if(!hasSmsPermission()){permissionSetup.requestSms();return}}
+            PhonePermission.Storage->{if(!android.os.Environment.isExternalStorageManager()){permissionSetup.requestStorage();return}}
+            PhonePermission.Overlay->{if(!Settings.canDrawOverlays(this)){permissionSetup.requestOverlay();return}}
+            else->Unit
+        }
         val fallback=Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:$packageName"))
         val target=when(permission){
             PhonePermission.Notifications->Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -203,8 +211,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         foreground = true
         pairing.runtime.foregroundStarted(this,true)
-        permissionSetup.once()
-        if(!permissionSetup.busy)restoreBackground()
+        restoreBackground()
     }
     override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
     override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
@@ -251,7 +258,11 @@ class MainActivity : ComponentActivity() {
     }
     private fun restoreBackground(){
         if(permissionSetup.busy || !foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return
-        if(Settings.canDrawOverlays(this) || !backgroundPrompted)setBackground(true)
+        // Restoring the app must not launch a permission cascade. Explicitly enabling
+        // the capsule still uses setBackground() and its individual system requests.
+        if(pairing.state.value.devices.isEmpty() || !Settings.canDrawOverlays(this))return
+        if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
+        setBackground(true)
     }
     private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}
     private fun openReceived(file:ReceivedFile){

@@ -20,7 +20,7 @@ class PhoneLayoutDeviceTest {
         click("设备")
         assertNotNull(find("发图片"));assertNotNull(find("发文件"))
         // No test device is inserted into the product. Offline send remains disabled.
-        if(find("未绑定电脑",false)!=null || find("扫码或输入五位密码",false)!=null) {
+        if(find("未绑定电脑",false)!=null || find("扫码或输入五位配对码",false)!=null) {
             assertFalse(clickable("发文件")!!.isEnabled)
         }
         for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "同步到可信电脑")) {

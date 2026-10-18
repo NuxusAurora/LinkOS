@@ -27,6 +27,8 @@ class NotificationSettingsDeviceTest {
             java.io.File(context.filesDir,"notification-settings.png").outputStream().use {bitmap.compress(Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
             assertTrue("Notification settings title missing",contains(ins.uiAutomation.rootInActiveWindow,"通知同步"))
             assertTrue("Notification access control missing",contains(ins.uiAutomation.rootInActiveWindow,"通知访问权限"))
+            assertTrue("Application search missing",contains(ins.uiAutomation.rootInActiveWindow,"搜索应用"))
+            assertTrue("Enabled-only filter missing",contains(ins.uiAutomation.rootInActiveWindow,"仅看已开启"))
         }finally{ins.runOnMainSync {activity.finish()}}
     }
 }

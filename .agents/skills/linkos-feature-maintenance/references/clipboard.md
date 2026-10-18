@@ -1,5 +1,7 @@
 # 共享文本剪贴板与短信验证码维护
 
+2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
+
 2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
 
 用户于 2026-09-29 授权；计划 docs/plans/Shared_Clipboard.md。当前证据与未测边界以 docs/verification/Shared_Clipboard_2026-09-29.md 与唯一 Real_Device_Pending 清单为准。

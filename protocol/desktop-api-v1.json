@@ -21,8 +21,19 @@
     "cors": false
   },
   "endpoints": [
-    {"method":"GET","path":"/v1/update","result":"Independent desktop updater snapshot: enabled, phase, version, detail. Test instances are disabled and never check/download/install."},
-    {"method":"PUT","path":"/v1/update/configuration","body":{"enabled":"boolean"},"result":"Persist automatic update choice for current Windows user; no URL, arbitrary payload or forced-install argument. Signed HTTPS package installs only after business idle and hidden/minimized main window."},
+    {
+      "method": "GET",
+      "path": "/v1/update",
+      "result": "Independent desktop updater snapshot: enabled, phase, version, detail. Test instances are disabled and never check/download/install."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/update/configuration",
+      "body": {
+        "enabled": "boolean"
+      },
+      "result": "Persist automatic update choice for current Windows user; no URL, arbitrary payload or forced-install argument. Signed HTTPS package installs only after business idle and hidden/minimized main window."
+    },
     {
       "method": "GET",
       "path": "/v1/status",
@@ -160,6 +171,21 @@
         "id": "32 hex task ID"
       },
       "result": "Selects completed received file from Hub location; no path input or execution."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files/open",
+      "body": {
+        "device": "64 lowercase hex trusted ID",
+        "id": "32 lowercase hex completed received task ID"
+      },
+      "result": "Open the completed received file through its system association. No arbitrary path. Executables/scripts/shortcuts use the existing reveal-only guard; no remote execution."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/files/folder",
+      "body": {},
+      "result": "Open only the configured local receive folder. No caller-supplied path; reject unavailable or missing directories."
     },
     {
       "method": "GET",
