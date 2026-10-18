@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 当前日常两端：0.2.0/code3（2026-10-18）
+
+#479已安装#473正式NSIS/同签APK并核对真实版本、数据保留、系统DLL及原绑定Wi-Fi连接；不再以原.builds/phone-peripherals旧日常EXE作为当前版本。Windows逻辑路径 `C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`，普通PID31904；本次打包Codex运行环境的实际进程路径为 `C:/Users/jacky/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/LinkOS/linkos.exe`。手机HUAWEI PLA-AL10/API31为0.2.0/code3。复跑先新取FIFO并重核当前PID/明确手机serial，不能沿用旧票/旧进程号覆盖安装。
+
+安装回执、NSIS与裸EXE三个字节类型标记差异、路径重定向/登录启动未测、原子代理实时手机复查及Windows物理Esc中断范围集中在[本轮记录](docs/verification/UI_Review_0.2.0_2026-10-18.md)。手机设备页已恢复，Windows留在连接页，两端保留运行。未做新的音视频/通知操作或完整自动更新验收；继续按Real_Device_Pending的RD-052–055子项状态执行。
+
 ## 自动体验与 Aurora 更新（0.2.0/code3）
 
 第一阶段#473、main合入#474/#476通过，发布工具#475九项回归通过。首次发布404并回滚后，用户明确同意恢复一次，09:27:55Z已发布0.2.0/code3并通过双端HTTPS清单校验；下载入口为[nuxusaurora.cn](https://nuxusaurora.cn/#tools)。准确结果/失败/回执/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)，维护入口为[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。交付在D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；本轮未替换日常客户端或操作真实手机。实体和下一版本安装按RD-052–055待测。

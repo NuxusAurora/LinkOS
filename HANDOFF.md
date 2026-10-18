@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-18 · 双端0.2.0已安装，原子代理界面复查部分完成
+
+#479已用#473正式NSIS/同签APK将日常两端更新至0.2.0/code3，系统摄像头DLL匹配；安装前后数据/信任保留、实际版本及原绑定Wi-Fi认证连接通过。手机主要入口已由同一子代理实时只读复查，Windows仅完成连接及更新可见范围，工具收到物理Escape后停止，整票interrupted；不能称两端全项完成。当前普通PID31904，逻辑安装目录LocalAppData/LinkOS、实际Codex路径重定向及未验证的登录启动边界，见[本轮记录](docs/verification/UI_Review_0.2.0_2026-10-18.md)。证据保留.builds/ui-review-020-20261018-01a14e6b，临时APK/远端XML清理，两端留运行；RD-054/055仅更新所测子项，其余仍待集中。未改运行源码、未推送。
+
 ## 2026-10-18 · 自动体验0.2.0已合入并发布Aurora
 
 实现9a4bb97（0.2.0/code3），#473通过并登记[RD-052–055](docs/verification/Real_Device_Pending.md)，#474/#476快进main并实际核对输入/载荷通过；发布工具1f2fa86/#475九项回归通过。首次发布404并精确回滚；用户明确允许恢复一次后09:27:55Z部署成功，双端HTTPS清单通过，下载位于[nuxusaurora.cn](https://nuxusaurora.cn/#tools)。准确证据/失败/解耦/发布回执集中[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)；稳定证据及release-473在D:/tool/LinkOS/.builds/automatic-experience-01a14e05。自有测试资源/缓存及依赖junction清理，管理worktree归档结果见同根cleanup-final.json；共享依赖、日常PID31604与真实手机保持，未推送Git。旧版首次须安装0.2.0，系统通知访问/手机声音/安装确认仍保留；实体和下一版本安装待集中。
