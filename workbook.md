@@ -127,8 +127,8 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 负责人：当前体验自动化聊天（主代理）
 - 开始：2026-10-18（America/Los_Angeles）
 - 更新：2026-10-18（America/Los_Angeles）
-- 状态：#473第一阶段通过并已清理，准备提交与发布；实体待集中
-- 正在做：提交0.2.0/code3、登记真机清单、FIFO合入main及Aurora独立更新渠道发布。
+- 状态：实现及RD-052–055已提交，#474已合入main；首次服务器发布校验404并回滚，停止自动重试
+- 正在做：核对服务器回滚，修复发布工具的重载就绪检查与显式恢复入口；新外部发布须用户确认重试。
 - 为什么：用户要求减少手动操作，并发布到 Aurora 自动更新；已确认“共享二级”指共享耳机，Aurora 为 nuxusaurora.cn，连接方法在现有 Aurora 项目。
 - 涉及范围：预计 Android audio/notifications/LinkRuntime、core 配对与策略、Windows 音频/通知/更新器、协议/打包发布脚本及受影响维护指导、HANDOFF/RUNBOOK/验收记录。
 - 工作区：C:/Users/jacky/.codex/worktrees/automatic-experience/LinkOS；分支 codex/automatic-experience；基线 0015accd050cf7671643ec770a996dfbf5649e41。

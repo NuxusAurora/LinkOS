@@ -2,7 +2,7 @@
 
 ## 自动体验与 Aurora 更新（0.2.0/code3）
 
-设计及当前边界见[自动体验计划](docs/plans/Automatic_Experience.md)；维护、源码和验证入口集中[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。第一阶段#473通过，准确结果/同源复用/失败定位/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)。最终候选为D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；正式两端仍使用下文已部署组合，本轮未替换日常客户端或操作真实手机。实体和下一版本自动安装仍待测，尚未发布。
+第一阶段#473、main合入#474通过；准确结果/同源复用/失败/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)，维护入口为[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。交付在D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；本轮未替换日常客户端或操作真实手机。首次服务器发布清单校验404并已核对回滚，公开渠道尚未上线；发布工具#475九项修复回归通过，恢复同字节暂存须用户明确确认重试。实体和下一版本安装仍按RD-052–055待测。
 
 候选构建：先在设计worktree以隔离CARGO_TARGET_DIR构建两APK和原生组件，再运行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -ApkPath <同源app-debug.apk> -ReferenceApkPath <已验证同签名APK> -NativeDirectory <本轮native> -OutputDirectory <全新候选目录>`。脚本生成完整per-user NSIS/.sig、配套phone-package和delivery；更新签名私钥只从用户受限目录读取，不放入候选或日志。所有自动/设备/安装验收仍先FIFO取号。
 
@@ -11,6 +11,8 @@
 发布：第一阶段通过并提交/登记后，`scripts/package-release.py --candidate <候选根> --output <全新上传目录> --commit <实现完整SHA> --verification <passing回执>`核对签名版本及两端载荷SHA。沿用Aurora已有SSH密钥/known_hosts，上传唯一 `/home/ubuntu/linkos-release-<标识>/`，以 `sudo -n python3 <该目录>/publish-linkos.py <该目录>`发布；部署脚本复用aurora-release锁、独立LinkOS目录、原子清单及下载页，失败保留回执，不自动重试。禁止用Aurora客户端更新脚本发布LinkOS，禁止覆盖Aurora版本目录或操作账号/网关。
 
 旧版首次需手动安装0.2.0；Windows安装后登记当前用户后台启动，后续新版本仅在主窗收起且连续空闲时安装。Android自动检查/下载后仍由系统确认安装。更新默认保留安装目录外状态；普通卸载时用户可显式选择删除应用数据，未实测路径不得声称已验证。
+
+失败恢复：先只读核对七个回滚目标及暂存载荷，保留原manifest字节（包括pub_date）、签名包和上传/备份回执；只更新已验证发布工具与package-sha256。用户明确同意后才以新唯一上传目录执行 `sudo -n python3 <新上传目录>/publish-linkos.py <新上传目录> --resume-staged`；该开关不能覆盖不同字节或已发布版本。就绪等待只重读清单最多20秒，不重新部署；再次失败立即停止。
 
 ## 2026-10-18 · 已合入媒体修复的当前入口
 

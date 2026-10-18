@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-18 · 自动体验第一阶段通过，准备 Aurora 发布
+## 2026-10-18 · 自动体验已合入，Aurora首次发布回滚
 
-实现9a4bb97（0.2.0/code3），用户确认共享耳机、nuxusaurora.cn及全部普通应用通知。#473最终API36实际TLS通知/设置/音频平台、签名篡改拒绝及隔离EXE/API/界面通过；同源core106、Rust124及前端15通过，限定解耦自查通过。失败、精确源码和限制集中[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)，实体/下一版安装登记唯一清单[RD-052–055](docs/verification/Real_Device_Pending.md)。测试资源清理、原日常PID31604和真实手机保持；尚未发布或推送。证据及最终release-473在D:/tool/LinkOS/.builds/automatic-experience-01a14e05，更新私钥在用户受限ACL目录，不入仓库或包。首次须安装0.2.0才具备后续更新渠道；系统通知访问/手机采集/安装确认保留。
+实现9a4bb97（0.2.0/code3），#473通过并登记[RD-052–055](docs/verification/Real_Device_Pending.md)，#474已快进main且实际353输入/六组件摘要核对通过。首次Aurora发布在nginx重载后立即校验清单404，已回滚；只读逐字节核对原配置/网页/清单保持，未自动重试。发布工具修复1f2fa86及#475九项离线契约通过，应用包未变，恢复发布须用户明确确认。准确证据/失败/解耦集中[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)；证据及release-473在D:/tool/LinkOS/.builds/automatic-experience-01a14e05。原日常PID31604及真实手机保持，未推送。首次须安装0.2.0才具备后续更新渠道；实体/系统确认/下一版本安装待集中。
 
 ## 2026-10-18 · 媒体输出修复已合入main
 

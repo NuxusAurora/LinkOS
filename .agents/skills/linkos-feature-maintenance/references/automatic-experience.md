@@ -24,6 +24,8 @@ Android `AutomaticAudioPolicy` 是纯事件策略；`AutomaticAudio`组合AudioD
 - `scripts/build-release.ps1` 接受同源APK/参考APK/native/新独立输出，用现有同签名打包器嵌入APK/官方ADB，原生资源暂存worktree内相对路径，避免跨盘资源解析；构建完整per-user NSIS并签名。私钥只在用户受限ACL目录，公钥随配置；不提交/打印/上传私钥。自动升级默认保留安装目录外业务状态；普通卸载器允许用户明确选择删除应用数据。摄像头系统组件注册仍需要管理员系统确认；本轮不改相机协议。
 - `scripts/package-release.py` 只接受同实现提交的passing回执与精确载荷SHA；生成两端清单、固定文件与校验清单。`scripts/server/publish-linkos.py` 使用现有 `/var/lock/aurora-release.lock`，拒绝重用版本/错误摘要/其他产品路径，独立 `/opt/linkos-updates/`，备份并原子切清单，仅增加静态nginx片段和下载页LinkOS条目。错误回退配置/清单/页面；不改Aurora客户端、账号/网关，也不自动重试上传/部署。
 
+2026-10-18首次发布重载后立即读清单404并精确回滚，尚未上线。发布工具1f2fa86/#475增加最多20秒精确清单只读就绪等待及显式 `--resume-staged`：只有用户明确允许失败恢复，且暂存文件集合/每个字节摘要完全匹配才可复用，绝不覆盖已发布版本。恢复包保留原manifest字节和pub_date，只替换已测工具及校验表；错误详情、回滚证据与当前发布状态见专项记录。
+
 ## 验证入口与限制
 
 FIFO冻结后执行两端完整自动回归、AppUpdateOffer/AutomaticAudioPolicy/NotificationController、Rust自动选择/环境/旧端/停止/签名包篡改拒绝、Python发布校验；实际API36的AutomaticDefaultsDeviceTest、NotificationDeviceTest/Bridge、UpdateSettingsDeviceTest及适用音频平台无声测试。设备脚本 `notification-device-test.py` 会保存原APK/NLS/设置并恢复，输出实际新设置截图；设备目标必须显式。
