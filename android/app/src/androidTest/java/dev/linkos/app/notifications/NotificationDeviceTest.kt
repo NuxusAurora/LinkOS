@@ -31,7 +31,7 @@ class NotificationDeviceTest {
     }
     private fun main(block:()->Unit)=ins.runOnMainSync(block)
     @Test fun realListenerReplyButtonUpdateDismissAndConsent(){
-        val access=runtime.notificationAccess;val original=access.allowed();val enabled=access.enabled();val socket=Socket();val received=LinkedBlockingQueue<String>()
+        val access=runtime.notificationAccess;val prefs=app.getSharedPreferences("linkos-notifications",0);val original=prefs.all.toMap();val socket=Socket();val received=LinkedBlockingQueue<String>()
         val receiver=object:BroadcastReceiver(){override fun onReceive(c:Context,i:Intent){received.offer(i.getStringExtra("value").orEmpty())}}
         context.registerReceiver(receiver,IntentFilter("dev.linkos.test.NOTIFICATION_RESULT"),Context.RECEIVER_EXPORTED)
         fun fixtureCommand(command:String,title:String="",text:String="Fixture body"){context.sendBroadcast(Intent().setComponent(ComponentName(fixture,"$fixture.FixtureCommand")).putExtra("command",command).putExtra("title",title).putExtra("text",text))}
@@ -55,6 +55,6 @@ class NotificationDeviceTest {
             fixtureCommand("post","Code filtered","Your code is 123456");Thread.sleep(500);assertTrue(socket.sent.none {it.type=="notification_upsert"})
             post("Consent notice");val fourth=socket.next("notification_upsert");main {access.configure(true,emptySet())};socket.next("notification_clear");assertEquals("expired",act(fourth,fourth.a0!!,"No consent").status)
             main {access.configure(false,emptySet())};assertEquals("disabled",act(fourth,fourth.a0!!,"Disabled").status)
-        } finally {fixtureCommand("cancel");context.unregisterReceiver(receiver);main {runtime.notifications.disconnected(socket);access.configure(enabled,original)}}
+        } finally {fixtureCommand("cancel");context.unregisterReceiver(receiver);main {runtime.notifications.disconnected(socket);val edit=prefs.edit().clear();original.forEach {(key,value)->when(value){is Boolean->edit.putBoolean(key,value);is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet())}};check(edit.commit());access.refresh()}}
     }
 }

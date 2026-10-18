@@ -2,6 +2,7 @@
   "version": 1,
   "transport": {
     "path": "/linkos",
+    "optional_experience_header": "X-LinkOS-Experience: 1; new Wi-Fi control client requests and new server echoes in pinned TLS WebSocket upgrade only; enables audio_environment after authentication; absent/old/Bluetooth/media connections get no new audio frames; does not grant trust or bypass policy",
     "tls": "1.3",
     "cipher": "TLS_AES_256_GCM_SHA384",
     "max_message_bytes": 4096,

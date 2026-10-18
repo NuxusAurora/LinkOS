@@ -21,6 +21,8 @@
     "cors": false
   },
   "endpoints": [
+    {"method":"GET","path":"/v1/update","result":"Independent desktop updater snapshot: enabled, phase, version, detail. Test instances are disabled and never check/download/install."},
+    {"method":"PUT","path":"/v1/update/configuration","body":{"enabled":"boolean"},"result":"Persist automatic update choice for current Windows user; no URL, arbitrary payload or forced-install argument. Signed HTTPS package installs only after business idle and hidden/minimized main window."},
     {
       "method": "GET",
       "path": "/v1/status",

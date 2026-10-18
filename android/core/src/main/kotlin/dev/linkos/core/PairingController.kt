@@ -1,6 +1,7 @@
 package dev.linkos.core
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
@@ -12,6 +13,7 @@ interface ComputerStore {
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
+    val experienceV1:Boolean get()=false
     val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()
     suspend fun receiveFrame():SessionFrame = SessionFrame.Text(receive())
     fun sendBinary(bytes:ByteArray) {error("此连接不支持文件传输")}
@@ -38,9 +40,11 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private var automaticActive = false
     private val automaticBlocked = mutableSetOf<String>()
     private var automaticIndex = 0
-    init { scope.launch { try { mutable.value = state.value.copy(devices = checkedDevices(), loaded = true, message = "等待设备连接") } catch (_: Exception) { mutable.value = state.value.copy(message = "信任数据库无法读取；已停止连接，请保留数据后处理") } } }
+    private val automaticWake=Channel<Unit>(Channel.CONFLATED)
+    init { scope.launch { try { mutable.value = state.value.copy(devices = checkedDevices(), loaded = true, message = "等待设备连接");automaticWake.trySend(Unit) } catch (_: Exception) { mutable.value = state.value.copy(message = "信任数据库无法读取；已停止连接，请保留数据后处理") } } }
     init { scope.launch {
         while (isActive) {
+            automaticWake.tryReceive()
             val snapshot = state.value
             if (automaticActive && !snapshot.automaticPaused && snapshot.loaded && !snapshot.busy && snapshot.connectedId == null && !removing) {
                 val eligible = snapshot.devices.sortedByDescending { it.lastSeen }.filter {
@@ -53,17 +57,22 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     job?.join()
                 }
             }
-            delay(5_000)
+            withTimeoutOrNull(5_000){automaticWake.receive()}
         }
     } }
     fun setAutomaticActive(active: Boolean) {
+        val changed=automaticActive!=active
         automaticActive = active
+        if(active && changed)automaticWake.trySend(Unit)
         if (!active && (connection != null || job?.isActive == true || lookupJob?.isActive == true)) closeConnection()
     }
     fun allowAutomatic() {
         automaticBlocked.clear()
         mutable.value = state.value.copy(automaticPaused = false, message = "等待设备连接")
+        automaticWake.trySend(Unit)
     }
+    /** Availability is only a scheduling hint; never clears pause/authentication blocks. */
+    fun networkAvailable(){automaticWake.trySend(Unit)}
     private suspend fun checkedDevices(): List<TrustedComputer> = store.list().also { devices ->
         require(devices.size <= 64 && devices.map { it.deviceId }.distinct().size == devices.size)
         devices.forEach { d ->

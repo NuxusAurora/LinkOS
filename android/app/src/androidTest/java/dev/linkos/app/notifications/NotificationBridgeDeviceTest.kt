@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
 class NotificationBridgeDeviceTest {
     @Test fun realPinnedTlsListenerReplyButtonAndDismiss()=runBlocking {
         val ins=InstrumentationRegistry.getInstrumentation();val app=ins.targetContext.applicationContext as LinkApplication;val runtime=app.runtime
-        val context=app;val fixture="dev.linkos.notificationfixture";val access=runtime.notificationAccess;val saved=access.allowed();val enabled=access.enabled()
+        val context=app;val fixture="dev.linkos.notificationfixture";val access=runtime.notificationAccess;val prefs=app.getSharedPreferences("linkos-notifications",0);val saved=prefs.all.toMap()
         val file=java.io.File(app.filesDir,"notification-bridge.json");val qr=file.readText();val target=PairingProtocol.parseQr(qr,System.currentTimeMillis()/1000);file.delete()
         val db=Room.databaseBuilder(app,TrustDatabase::class.java,"notification-test.db").openHelperFactory(PreserveTrustOnCorruption()).build()
         val alias="linkos.notification.instrumentation.${System.nanoTime()}";val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main)
@@ -43,7 +43,7 @@ class NotificationBridgeDeviceTest {
             post("TLS dismiss");assertEquals("dismissed",withContext(Dispatchers.IO){received.poll(12,TimeUnit.SECONDS)})
         }finally{
             fixtureCommand("cancel");context.unregisterReceiver(receiver)
-            withContext(Dispatchers.Main){controller.disconnect();access.configure(enabled,saved)}
+            withContext(Dispatchers.Main){controller.disconnect();val edit=prefs.edit().clear();saved.forEach {(key,value)->when(value){is Boolean->edit.putBoolean(key,value);is Set<*>->edit.putStringSet(key,value.filterIsInstance<String>().toSet())}};check(edit.commit());access.refresh()}
             scope.cancel();db.close();app.deleteDatabase("notification-test.db");KeyStore.getInstance("AndroidKeyStore").apply {load(null);deleteEntry(alias)}
         }
     }

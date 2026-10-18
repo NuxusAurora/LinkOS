@@ -26,10 +26,14 @@ inline int run(int argc,wchar_t** argv) {
     if(std::wstring(argv[1])==L"--share-devices") {
         ComPtr<IMMDeviceCollection> list;hr=devices->EnumAudioEndpoints(eRender,DEVICE_STATE_ACTIVE,&list);if(FAILED(hr))return error(hr);
         UINT count=0;list->GetCount(&count);std::cout<<"[";bool first=true;
+        ComPtr<IMMDevice> defaultDevice;LPWSTR defaultId=nullptr;
+        if(SUCCEEDED(devices->GetDefaultAudioEndpoint(eRender,eMultimedia,&defaultDevice)))defaultDevice->GetId(&defaultId);
         for(UINT i=0;i<count;i++) {ComPtr<IMMDevice> device;ComPtr<IPropertyStore> props;LPWSTR id=nullptr;PROPVARIANT label;PropVariantInit(&label);
-            if(SUCCEEDED(list->Item(i,&device)) && SUCCEEDED(device->GetId(&id)) && SUCCEEDED(device->OpenPropertyStore(STGM_READ,&props)) && SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName,&label)) && label.vt==VT_LPWSTR){if(!first)std::cout<<",";first=false;std::cout<<"{\"id\":\""<<json(id)<<"\",\"name\":\""<<json(label.pwszVal)<<"\"}";}
+            if(SUCCEEDED(list->Item(i,&device)) && SUCCEEDED(device->GetId(&id)) && SUCCEEDED(device->OpenPropertyStore(STGM_READ,&props)) && SUCCEEDED(props->GetValue(PKEY_Device_FriendlyName,&label)) && label.vt==VT_LPWSTR){
+                PROPVARIANT form;PropVariantInit(&form);const bool headset=SUCCEEDED(props->GetValue(PKEY_AudioEndpoint_FormFactor,&form)) && form.vt==VT_UI4 && (form.ulVal==Headphones || form.ulVal==Headset);
+                if(!first)std::cout<<",";first=false;std::cout<<"{\"id\":\""<<json(id)<<"\",\"name\":\""<<json(label.pwszVal)<<"\",\"headphones\":"<<(headset?"true":"false")<<",\"default\":"<<((defaultId && wcscmp(defaultId,id)==0)?"true":"false")<<"}";PropVariantClear(&form);}
             CoTaskMemFree(id);PropVariantClear(&label);
-        }std::cout<<"]\n";return 0;
+        }CoTaskMemFree(defaultId);std::cout<<"]\n";return 0;
     }
     if(argc!=3 || (std::wstring(argv[1])!=L"--share-capture" && std::wstring(argv[1])!=L"--share-play"))return 2;
     const bool capture=std::wstring(argv[1])==L"--share-capture";

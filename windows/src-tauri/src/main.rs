@@ -158,9 +158,13 @@ async fn transfer_action(device:String,id:String,action:String,state:tauri::Stat
     let input=match action.as_str() {"accept"=>transfer::Input::Accept(id),"reject"=>transfer::Input::Reject(id),"cancel"=>transfer::Input::Cancel(id),_=>return Err("未知文件操作".into())};state.files.request(&device,input)
 }
 
+mod desktop_update;
+mod startup;
+#[tauri::command]fn desktop_update_status(state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->desktop_update::Snapshot{state.snapshot()}
+#[tauri::command]fn desktop_update_configure(enabled:bool,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<desktop_update::Snapshot,String>{state.configure(enabled)}
 fn main() {
     let local=std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_default();
-    let config=runtime_config::RuntimeConfig::parse(std::env::args().skip(1),&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    let config=runtime_config::RuntimeConfig::parse(std::env::args().skip(1).filter(|arg|arg!="--background"),&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
     // Hold the OS handle for the complete app lifetime, including hidden/tray mode.
     // This happens before any identity, listener, tray or window is created.
     #[cfg(windows)]
@@ -181,6 +185,7 @@ fn main() {
         }
     }
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(config)
         .manage(status)
         .setup(|app| {
@@ -188,12 +193,15 @@ fn main() {
             let mut service=if let Some(root)=&config.root {session::SessionService::isolated(root.join("state"),root.join("received"))}else{session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))};
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            if let Err(error)=service.audio.load_settings(&clipboard_dir){eprintln!("声音设置未恢复：{error}");}
             service.notifications=notifications::Hub::open(clipboard_dir.clone()).map_err(std::io::Error::other)?;
             service.clipboard=clipboard::Hub::open(clipboard_dir,native.clone()).map_err(std::io::Error::other)?;
             service.peripherals.photo_access(native.clone());
             let peripherals=service.peripherals.clone();
             let screen=service.screen.clone();
             let audio=service.audio.clone();
+            let audio_environment=audio.clone();
+            tauri::async_runtime::spawn(async move {loop {let hub=audio_environment.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.refresh_environment()).await;tokio::time::sleep(std::time::Duration::from_secs(2)).await;}});
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             let video=service.video.clone();
             if !config.testing() {
@@ -214,13 +222,19 @@ fn main() {
                         let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
             let api_sessions=sessions.clone();
             let api_dir=if let Some(root)=&config.root{root.join("state")}else{app.path().app_local_data_dir()?};
+            let updates=if config.testing(){desktop_update::Updates::disabled("测试实例不检查或安装更新")}else{desktop_update::Updates::open(&api_dir).unwrap_or_else(|_|desktop_update::Updates::disabled("更新设置不可用"))};
+            app.manage(updates.clone());let api_updates=updates.clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
-                let sessions=api_sessions.clone();Box::pin(async move{desktop_control::execute(&sessions,command).await})
+                let sessions=api_sessions.clone();let updates=api_updates.clone();Box::pin(async move{match command{
+                    desktop_control::Command::UpdateStatus=>serde_json::to_value(updates.snapshot()).map_err(|_|"更新状态编码失败".into()),
+                    desktop_control::Command::UpdateConfigure(c)=>serde_json::to_value(updates.configure(c.enabled)?).map_err(|_|"更新状态编码失败".into()),
+                    command=>{if updates.snapshot().phase=="installing"{return Err("正在安装新版，请稍后重连".into())}desktop_control::execute(&sessions,command).await}}})
             });
             let api=match tauri::async_runtime::block_on(local_api::Server::start(api_dir,handler)){
                 Ok(api)=>Some(api),Err(error)=>{eprintln!("本机API未启动：{error}");None}
             };
             app.manage(LocalApi(std::sync::Mutex::new(api)));
+            if !config.testing(){updates.start(app.handle().clone(),sessions.clone());}
             app.manage(sessions);
             let update_root=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
             let testing=config.testing();
@@ -243,6 +257,7 @@ fn main() {
                 tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.restore_channels().await;});
             }
             floating::create(app)?;
+            if !config.testing(){startup::register();if std::env::args().any(|arg|arg=="--background"){if let Some(window)=app.get_webview_window("main"){let _=window.hide();}}}
             app.state::<runtime_status::RuntimeStatus>().publish("ready",&endpoint).map_err(std::io::Error::other)?;
             if config.testing() {
                 let handle=app.handle().clone();
@@ -258,7 +273,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![desktop_update_status,desktop_update_configure,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

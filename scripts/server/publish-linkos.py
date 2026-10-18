@@ -1,0 +1,82 @@
+"""Publish only an immutable LinkOS release using Aurora's existing release lock."""
+import base64, datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys
+
+def sha(path):
+    digest=hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda:stream.read(65536),b''):digest.update(block)
+    return digest.hexdigest()
+def atomic(path,data):
+    pending=path.with_name(path.name+'.linkos-pending');pending.write_bytes(data);pending.chmod(0o644);os.replace(pending,path)
+def validate(root):
+    hashes=json.loads((root/'package-sha256.json').read_text())
+    if set(hashes)!={p.name for p in root.iterdir() if p.is_file() and p.name!='package-sha256.json'}:raise ValueError('Unexpected upload files')
+    for name,digest in hashes.items():
+        if pathlib.PurePath(name).name!=name or not re.fullmatch('[a-f0-9]{64}',digest) or sha(root/name)!=digest:raise ValueError('Upload checksum mismatch')
+    release=json.loads((root/'release.json').read_text());version=release['version'];code=release['version_code']
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version) or type(code)!=int or code<1 or not re.fullmatch('[a-f0-9]{40}',release['source_commit']):raise ValueError('Invalid release identity')
+    name=f'LinkOS-{version}-setup.exe'
+    expected={name,'LinkOS.apk','release.json','windows-latest.json','android-latest.json','publish-linkos.py','linkos-updates.conf'}
+    if set(hashes)!=expected or release['installer']!=name:raise ValueError('Invalid release files')
+    win=json.loads((root/'windows-latest.json').read_text());android=json.loads((root/'android-latest.json').read_text())
+    entry=win['platforms']['windows-x86_64']
+    if win['version']!=version or entry['url']!=f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}' or android!={'package':'dev.linkos.app','version':version,'version_code':code,'size':(root/'LinkOS.apk').stat().st_size,'sha256':sha(root/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}:raise ValueError('Invalid update manifests')
+    comment=base64.b64decode(entry['signature'],validate=True).decode()
+    if not any(line.endswith('\tversion:'+version) for line in comment.splitlines()):raise ValueError('Signed version missing')
+    return release
+def publish(root):
+    import fcntl
+    release=validate(root);version=release['version'];code=release['version_code'];name=release['installer']
+    lock=open('/var/lock/aurora-release.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    base=pathlib.Path('/opt/linkos-updates');win=base/'windows'/version;android=base/'android'/str(code)
+    if win.exists() or android.exists():raise ValueError('Published versions are immutable')
+    current=base/'windows/latest.json'
+    if current.exists() and tuple(map(int,json.loads(current.read_text())['version'].split('.')))>=tuple(map(int,version.split('.'))):raise ValueError('Version must increase')
+    old_android=base/'android/latest.json'
+    if old_android.exists() and json.loads(old_android.read_text())['version_code']>=code:raise ValueError('Android version code must increase')
+    web=pathlib.Path('/var/www/nuxus-homepage/cn-current').resolve(strict=True)
+    shared=pathlib.Path('/etc/nginx/snippets/aurora-public-updates.conf');snippet=pathlib.Path('/etc/nginx/snippets/linkos-updates.conf')
+    targets=[shared,snippet,base/'windows/latest.json',base/'android/latest.json',web/'portal/tools-view.js',web/'portal/app.js',web/'index.html']
+    backup=pathlib.Path('/var/backups/nuxus-homepage')/('linkos-'+version+'-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'));backup.mkdir(mode=0o700)
+    originals={p:p.read_bytes() if p.exists() else None for p in targets}
+    for index,(path,data) in enumerate(originals.items()):
+        if data is not None:(backup/f'{index}-{path.name}').write_bytes(data)
+    (backup/'paths.json').write_text(json.dumps([str(p) for p in targets]))
+    try:
+        win.mkdir(parents=True);android.mkdir(parents=True)
+        for source,target in [(root/name,win/name),(root/'LinkOS.apk',android/'LinkOS.apk'),(root/'windows-latest.json',win/'latest.json'),(root/'android-latest.json',android/'latest.json')]:shutil.copyfile(source,target);target.chmod(0o644)
+        atomic(snippet,(root/'linkos-updates.conf').read_bytes())
+        include=b'include /etc/nginx/snippets/linkos-updates.conf;\n'
+        if include not in shared.read_bytes():atomic(shared,include+shared.read_bytes())
+        subprocess.run(['nginx','-t'],check=True)
+        atomic(base/'windows/latest.json',(root/'windows-latest.json').read_bytes());atomic(base/'android/latest.json',(root/'android-latest.json').read_bytes())
+        tools=(web/'portal/tools-view.js').read_text()
+        row=f'<article class="aurora-tool" id="linkos-download"><div class="aurora-tool-copy"><h3>LinkOS</h3><p>手机与电脑互联</p><span>{version}</span></div><div class="aurora-tool-action"><a class="button primary" href="/updates/linkos/windows/{version}/{name}" download>下载 Windows 版</a><a class="button subtle" href="/updates/linkos/android/{code}/LinkOS.apk" download>下载 Android 版</a><small>Windows x64 · Android 12+</small></div></article>'
+        if 'id="linkos-download"' in tools:tools,count=re.subn(r'<article class="aurora-tool" id="linkos-download">.*?</article>',lambda _:row,tools,count=1,flags=re.S);assert count==1
+        else:
+            if tools.count('</section>`;')!=1:raise ValueError('Homepage structure changed')
+            tools=tools.replace('</section>`;',row+'</section>`;',1)
+        atomic(web/'portal/tools-view.js',tools.encode())
+        app=(web/'portal/app.js').read_text();app,count=re.subn(r"(['\"])\./tools-view\.js(?:\?[^'\"]*)?\1",lambda m:m.group(1)+'./tools-view.js?v=linkos-'+version+m.group(1),app,count=1)
+        if count!=1:raise ValueError('Homepage tools import changed')
+        atomic(web/'portal/app.js',app.encode())
+        index=(web/'index.html').read_text();index,count=re.subn(r'portal/app\.js(?:\?[^"\s]*)?',lambda _:f'portal/app.js?v=linkos-{version}',index,count=1)
+        if count!=1:raise ValueError('Homepage entry changed')
+        atomic(web/'index.html',index.encode())
+        subprocess.run(['systemctl','reload','nginx'],check=True)
+        for platform in ['windows','android']:
+            result=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','20','--resolve','nuxusaurora.cn:443:127.0.0.1',f'https://nuxusaurora.cn/updates/linkos/{platform}/latest.json'],check=True,capture_output=True)
+            if json.loads(result.stdout)!=json.loads((root/f'{platform}-latest.json').read_text()):raise ValueError('Published manifest differs')
+        receipt={'status':'published',**release,'backup':str(backup),'windows':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}','android':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk','page':'https://nuxusaurora.cn/#tools'}
+        (backup/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));print(json.dumps(receipt,ensure_ascii=False))
+    except BaseException:
+        for path,data in originals.items():
+            if data is None:path.unlink(missing_ok=True)
+            else:atomic(path,data)
+        subprocess.run(['nginx','-t'],check=True);subprocess.run(['systemctl','reload','nginx'],check=True)
+        raise
+if __name__=='__main__':
+    if len(sys.argv)!=2 or os.geteuid()!=0:raise SystemExit('Usage: sudo python3 publish-linkos.py <exact-upload-directory>')
+    source=pathlib.Path(sys.argv[1]).resolve(strict=True)
+    if source.parent!=pathlib.Path('/home/ubuntu') or not re.fullmatch(r'linkos-release-[A-Za-z0-9-]+',source.name):raise SystemExit('Unexpected upload directory')
+    publish(source)

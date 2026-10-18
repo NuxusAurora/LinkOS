@@ -10,6 +10,8 @@
 
 ## 项目基线
 
+- 2026-10-18 用户追加授权共享耳机自动检测、全部普通应用通知默认同步、已绑定可信设备自动重连及 nuxusaurora.cn 发布/更新。取代通知默认关闭/逐应用白名单的旧默认值，保留敏感通知过滤、单应用关闭和全部系统确认；靠近按可信设备重新可达处理。设计与边界见 `docs/plans/Automatic_Experience.md`，维护入口为 `references/automatic-experience.md`，实体和下一版本安装按唯一真机清单验收。
+
 - 2026-10-15 用户授权通知同步、电脑关闭通知、直接回复及原通知操作按钮；默认关闭、手机逐应用白名单与系统通知访问确认、可信会话内执行。设计见 `docs/plans/Notifications.md`，维护见 `references/notifications.md`（功能维护技能目录）；取代旧 Sprint 6 仅显示限制，不扩大为任意 Intent 或全手机远控。
 
 - 2026-10-07 用户授权手机选择一台已绑定可信电脑、通过 Wi-Fi 显示手机屏幕、每次系统确认及两端停止。首版不含鼠标/键盘控制、声音、录像、自动采集或蓝牙实时媒体。入口见 `docs/plans/Screen_Mirroring.md` 与功能维护的 `references/screen-mirroring.md`；不将该授权扩大为原 Sprint 5 远控。

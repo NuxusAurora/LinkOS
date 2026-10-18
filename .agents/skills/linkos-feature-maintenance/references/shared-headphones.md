@@ -1,5 +1,7 @@
 # 共享耳机
 
+2026-10-18授权自动检测和开启：0.2.0的真实endpoint枚举、能力协商、自动策略/系统确认与持久设置见[自动体验指导](automatic-experience.md)。下述历史显式发起规则由该轮授权按相应范围更新；本轮听感与靠近/后台证据尚未完成。
+
 2026-10-16手机布局：设备页耳机入口复用AudioShareActivity，PhoneHeader统一返回，MainActivity以AudioShareState.active展示跨页停止并传准确id给原stop命令；音频方向/设备/系统确认及服务生命周期不改。布局验证与限制集中导航指导及Phone_Device_Layout计划；原声音证据不自动扩展为新版界面验收。
 
 2026-10-15用户自行实测确认通过，RD-047本次共享耳机间断问题关闭；实现92e3fbb已在main，本次没有源码修复或新增代理测试。后续不再仅凭下述#312旧失败启动诊断修复。反馈原文、未重新核对的版本/时长与未单独核实扩展矩阵见[专项补充](../../../../docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)，当前状态以唯一清单顶部为准；下方均保留各轮历史证据。
@@ -12,7 +14,7 @@
 
 ## 入口与职责
 
-- `protocol/audio-v1.json`包含严格控制及LPAU PCM帧、双端共享向量；无旧协议字段或自动启动握手，用户开始时才发送新契约，两端需升级。仅可信认证Wi-Fi；蓝牙会话明确失败。
+- `protocol/audio-v1.json`包含严格控制、LPAU PCM帧及双端向量；0.2.0新增协商后的audio_environment，未协商旧端不发。自动接收仅真实耳机/可用端点事件；手机采集仍每次系统确认。仅可信认证Wi-Fi；蓝牙会话明确失败。
 - Android core `AudioShareController.kt`独立拥有方向/随机ID/ACK窗口/超时，只读StateFlow；`LinkApplication.kt`一次注册router、tick和活跃连接条件。core不依赖投屏/外设/Compose。
 - app `audio/AudioShareService.kt`拥有`PlaybackCapture.kt`单次AudioRecord/MediaProjection适配器、耳机AudioTrack、设备回调/有界缓冲；`AudioShareActivity.kt`权限/耳机方向及音量；MainActivity聊天入口。新service非导出，FGS mediaProjection/mediaPlayback类型；不申请排他focus、不改通信模式、不采集麦克风/通话。通知停止Intent以随机会话id作identifier，不用FLAG_UPDATE_CURRENT覆盖另一代token。
 - Windows `audio_share.rs`Hub管理认证会话、唯一方向、endpoint配置/音量/ACK/期限/状态，平台通过Access/Stream替换；`audio_bridge.rs`管理原生子进程、启动超时和有界PCM管道；`native-camera/shared_audio.h`WASAPI shared render/loopback，复用`linkos-media-bridge.exe`独立`--share-*`模式，无摄像头注册、默认设备或蓝牙操作。

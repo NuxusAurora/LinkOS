@@ -66,8 +66,9 @@ class ChatService:Service() {
     }
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.action=="stop"){runtime.controller.disconnect();runtime.setBackgroundEnabled(false);stopSelf();return START_NOT_STICKY}
+        if(!runtime.backgroundEnabled.value){stopSelf();return START_NOT_STICKY}
         if(panel==null && Settings.canDrawOverlays(this))showPanel()
-        return START_NOT_STICKY
+        return START_STICKY
     }
     private fun dp(value:Int)=(value*resources.displayMetrics.density).toInt()
     private fun text(value:String,size:Float=14f)=TextView(this).apply {text=value;setTextColor(Color.WHITE);textSize=size;setPadding(dp(12),dp(10),dp(12),dp(10))}

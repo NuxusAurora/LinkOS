@@ -57,13 +57,16 @@ class LinkRuntime(val app:Application) {
     private val captureOwners=mutableSetOf<Any>()
     private val foreground get()=foregroundOwners.isNotEmpty()
     private var foregroundStop:Job?=null
+    val appUpdates=dev.linkos.app.update.AppUpdates(app,scope)
+    private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller)
+    val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
     init {
         clipboardAccess.connect(clipboard)
         scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();screen.expire();screenVideo.expire()}}
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
         scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
-        scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
-        scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
+        scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
+        scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
         scope.launch {notifications.state.map {it.enabled && it.available}.distinctUntilChanged().collect {refreshConnectionActivity()}}
     }

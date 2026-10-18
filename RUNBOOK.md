@@ -1,5 +1,17 @@
 # LinkOS 运行与验证
 
+## 自动体验与 Aurora 更新（0.2.0/code3）
+
+设计及当前边界见[自动体验计划](docs/plans/Automatic_Experience.md)；维护、源码和验证入口集中[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。第一阶段#473通过，准确结果/同源复用/失败定位/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)。最终候选为D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；正式两端仍使用下文已部署组合，本轮未替换日常客户端或操作真实手机。实体和下一版本自动安装仍待测，尚未发布。
+
+候选构建：先在设计worktree以隔离CARGO_TARGET_DIR构建两APK和原生组件，再运行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -ApkPath <同源app-debug.apk> -ReferenceApkPath <已验证同签名APK> -NativeDirectory <本轮native> -OutputDirectory <全新候选目录>`。脚本生成完整per-user NSIS/.sig、配套phone-package和delivery；更新签名私钥只从用户受限目录读取，不放入候选或日志。所有自动/设备/安装验收仍先FIFO取号。
+
+电脑连接页“电脑应用更新”及GET `/v1/update` / PUT `/v1/update/configuration`仅管理自动开关和状态；API无任意URL/强制安装入口。手机设置→应用更新提供自动开关、检查及系统安装入口。Android通知访问、手机声音采集和安装确认由系统处理；保留总开关、应用排除及暂停。新能力只在协商过的可信会话自动启用；开发/测试EXE不登记开机启动，测试实例不检查或安装网络更新。
+
+发布：第一阶段通过并提交/登记后，`scripts/package-release.py --candidate <候选根> --output <全新上传目录> --commit <实现完整SHA> --verification <passing回执>`核对签名版本及两端载荷SHA。沿用Aurora已有SSH密钥/known_hosts，上传唯一 `/home/ubuntu/linkos-release-<标识>/`，以 `sudo -n python3 <该目录>/publish-linkos.py <该目录>`发布；部署脚本复用aurora-release锁、独立LinkOS目录、原子清单及下载页，失败保留回执，不自动重试。禁止用Aurora客户端更新脚本发布LinkOS，禁止覆盖Aurora版本目录或操作账号/网关。
+
+旧版首次需手动安装0.2.0；Windows安装后登记当前用户后台启动，后续新版本仅在主窗收起且连续空闲时安装。Android自动检查/下载后仍由系统确认安装。更新默认保留安装目录外状态；普通卸载时用户可显式选择删除应用数据，未实测路径不得声称已验证。
+
 ## 2026-10-18 · 已合入媒体修复的当前入口
 
 #469已将候选8d08c957快进main；本轮仅Git和文档收尾，无重新构建、安装或采集。稳定电脑交付为`D:/tool/LinkOS/.builds/media-lock-audio-20261017-01a14d31/delivery-posix`，准确输入/组件摘要为同根`source-posix.json`与`artifacts-posix.json`，手机保持原434。#465及#467的长时/听感结果和限制见[长时验收](docs/verification/Media_Lock_Audio_2026-10-17.md)，合入及main实际核对见[本轮记录](docs/verification/Media_Output_Merge_2026-10-18.md)。实际普通进程核对仍为PID31604；未来操作重新确认PID，不能沿用旧PID19488或旧final5作为当前版本。系统回归连续观察要求已扩展到120秒，真实PIN锁/深度Doze/撤权及延迟等继续RD-051。

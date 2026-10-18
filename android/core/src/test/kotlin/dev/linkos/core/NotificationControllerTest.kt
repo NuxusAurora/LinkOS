@@ -14,6 +14,12 @@ class NotificationControllerTest {
     private fun frame(c:NotificationControl)=SessionFrame.Text(NotificationProtocol.encode(c))
     private val mode=NotificationControl(type="notification_mode",enabled="on")
     private val command=NotificationControl(type="notification_action",request="a".repeat(32),id="b".repeat(32),revision="c".repeat(32),action="d".repeat(32),text="回复")
+    @Test fun automaticDefaultsWaitForNewCapabilityOrLegacyOptIn()=runTest{
+        val p=Port();val c=NotificationController(p);val old=Socket();c.configure(true,true,requireExperience=true);c.connected(target,old);assertTrue(old.sent.isEmpty());assertFalse(c.ready())
+        c.frame(frame(mode));assertTrue(c.ready());assertEquals("on",NotificationProtocol.parse(old.sent.last()).enabled)
+        c.disconnected(old);val current=object:SecureConnection{override val experienceV1=true;override val serverPublicKey=byteArrayOf();val sent=mutableListOf<String>();override suspend fun receive()="";override fun send(text:String){sent+=text};override fun close(){}}
+        c.connected(target,current);assertEquals("on",NotificationProtocol.parse(current.sent.single()).enabled)
+    }
     @Test fun sharedVectors(){val vectors=JsonParser.parseString(javaClass.classLoader!!.getResource("notification-v1.json")!!.readText()).asJsonObject["vectors"].asJsonObject
         vectors["valid"].asJsonArray.forEach {NotificationProtocol.parse(it.asString)}
         vectors["invalid"].asJsonArray.forEach {assertTrue(it.asString,runCatching {NotificationProtocol.parse(it.asString)}.isFailure)}

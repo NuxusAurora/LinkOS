@@ -1,6 +1,7 @@
 //! Single-direction authenticated media sharing; platform resources behind Access.
 use crate::audio_bridge;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest,Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex},
@@ -41,6 +42,8 @@ pub enum Control {
     },
     #[serde(rename = "audio_ack")]
     Ack { v: u8, id: String, sequence: u32 },
+    #[serde(rename="audio_environment")]
+    Environment {v:u8,id:String,headphones:String,capture:String},
 }
 pub fn parse(text: &str) -> Result<Control, String> {
     if text.len() > 4096 {
@@ -51,12 +54,13 @@ pub fn parse(text: &str) -> Result<Control, String> {
         Control::Start { v, id, .. }
         | Control::Stop { v, id }
         | Control::State { v, id, .. }
-        | Control::Ack { v, id, .. } => (*v, id),
+        | Control::Ack { v, id, .. } | Control::Environment {v,id,..} => (*v, id),
     };
     if v != 1 || !valid_id(id) {
         return Err("声音消息版本或标识无效".into());
     }
     match &c {
+        Control::Environment{headphones,capture,..} if !["yes","no"].contains(&headphones.as_str()) || !["yes","no"].contains(&capture.as_str())=>return Err("声音设备状态无效".into()),
         Control::Start { anchor, .. } if !["phone", "computer"].contains(&anchor.as_str()) => {
             return Err("声音方向无效".into())
         }
@@ -128,9 +132,11 @@ impl Stream for audio_bridge::Bridge {
 }
 pub trait Access: Send + Sync {
     fn start(&self, endpoint: &str, capture: bool) -> Result<Box<dyn Stream>, String>;
+    fn devices(&self)->Result<Vec<audio_bridge::Device>,String>{Ok(Vec::new())}
 }
 struct Native;
 impl Access for Native {
+    fn devices(&self)->Result<Vec<audio_bridge::Device>,String>{audio_bridge::devices()}
     fn start(&self, endpoint: &str, capture: bool) -> Result<Box<dyn Stream>, String> {
         Ok(Box::new(audio_bridge::Bridge::start(endpoint, capture)?))
     }
@@ -157,6 +163,8 @@ struct Peer {
     wifi: bool,
     output: mpsc::Sender<Message>,
     seen: BTreeSet<String>,
+    automatic:bool,
+    environment:String,
 }
 struct Active {
     session: String,
@@ -174,6 +182,9 @@ struct State {
     playback: String,
     capture: String,
     volume: u8,
+    devices:Vec<audio_bridge::Device>,
+    settings:Option<std::path::PathBuf>,
+    configuration_failed:bool,
 }
 pub struct Hub {
     state: Mutex<State>,
@@ -215,6 +226,7 @@ impl Hub {
                 playback: String::new(),
                 capture: String::new(),
                 volume: 70,
+                devices:Vec::new(),settings:None,configuration_failed:false,
             }),
         }
     }
@@ -225,6 +237,9 @@ impl Hub {
         name: String,
         wifi: bool,
     ) -> (Guard, mpsc::Receiver<Message>) {
+        self.attach_experience(session,device,name,wifi,false)
+    }
+    pub fn attach_experience(self:&Arc<Self>,session:String,device:String,name:String,wifi:bool,automatic:bool)->(Guard,mpsc::Receiver<Message>){
         let (tx, rx) = mpsc::channel(16);
         self.state.lock().unwrap().peers.insert(
             session.clone(),
@@ -234,6 +249,7 @@ impl Hub {
                 wifi,
                 output: tx,
                 seen: BTreeSet::new(),
+                automatic:automatic && wifi,environment:String::new(),
             },
         );
         (
@@ -287,8 +303,9 @@ impl Hub {
             .as_ref()
             .map(|a| a.row.clone())
             .unwrap_or_else(|| s.last.clone());
-        row.playback = s.playback.clone();
-        row.capture = s.capture.clone();
+        let(playback,capture)=Self::endpoints(&s);
+        row.playback = playback;
+        row.capture = capture;
         row.volume = s.volume;
         row
     }
@@ -300,9 +317,33 @@ impl Hub {
         if playback.len() > 1024 || capture.len() > 1024 {
             return Err("设备标识无效".into());
         }
+        if let Some(path)=&s.settings{crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;crate::trust::atomic_write(path,&serde_json::to_vec(&serde_json::json!({"v":1,"playback":playback,"capture":capture})).map_err(|_|"声音设置编码失败")?)?;}
         s.playback = playback;
         s.capture = capture;
+        s.configuration_failed=false;
         Ok(())
+    }
+    pub fn load_settings(&self,dir:&std::path::Path)->Result<(),String>{
+        #[derive(Deserialize)]#[serde(deny_unknown_fields)]struct Settings{v:u8,playback:String,capture:String}
+        let path=dir.join("audio-settings.json");{let mut s=self.state.lock().map_err(|_|"声音状态不可用")?;s.settings=Some(path.clone());s.configuration_failed=true;}crate::runtime_config::reject_links(&path)?;
+        let saved=if path.exists(){let bytes=std::fs::read(&path).map_err(|_|"声音设置无法读取")?;if bytes.len()>4096{return Err("声音设置无效".into())}let saved:Settings=serde_json::from_slice(&bytes).map_err(|_|"声音设置无效")?;if saved.v!=1 || saved.playback.len()>1024 || saved.capture.len()>1024{return Err("声音设置无效".into())}Some(saved)}else{None};
+        let mut s=self.state.lock().map_err(|_|"声音状态不可用")?;if let Some(saved)=saved{s.playback=saved.playback;s.capture=saved.capture;}s.configuration_failed=false;Ok(())
+    }
+    fn endpoints(s:&State)->(String,String){
+        if s.configuration_failed{return(String::new(),String::new())}
+        let playback=if s.playback.is_empty(){s.devices.iter().find(|d|d.headphones && d.default).or_else(||s.devices.iter().find(|d|d.headphones)).map(|d|d.id.clone()).unwrap_or_default()}else{s.playback.clone()};
+        let capture=if s.capture.is_empty(){s.devices.iter().find(|d|d.default).map(|d|d.id.clone()).unwrap_or_default()}else{s.capture.clone()};(playback,capture)
+    }
+    pub fn refresh_environment(&self){
+        let devices=self.access.devices().unwrap_or_default();let mut s=self.state.lock().unwrap();s.devices=devices;
+        let(playback,capture)=Self::endpoints(&s);
+        let headphones=s.devices.iter().any(|d|d.id==playback && d.headphones);
+        let can_capture=s.devices.iter().any(|d|d.id==capture);
+        // An auto-selected route changing cannot leak a previous stream to another output.
+        if let Some(a)=&s.active{let endpoint=if a.row.anchor=="phone"{&capture}else{&playback};let selected=if a.row.anchor=="phone"{&a.row.capture}else{&a.row.playback};if selected!=endpoint || !s.devices.iter().any(|d|&d.id==selected){Self::end(&mut s,"stopped","声音设备已变化",true);}}
+        for(session,peer)in &mut s.peers{if !peer.automatic{continue}let digest=Sha256::digest(format!("{session}|{playback}|{capture}|{headphones}|{can_capture}").as_bytes());let id:String=digest[..16].iter().map(|b|format!("{b:02x}")).collect();
+            if peer.environment!=id{let message=Message::Text(serde_json::json!({"v":1,"type":"audio_environment","id":id,"headphones":if headphones{"yes"}else{"no"},"capture":if can_capture{"yes"}else{"no"}}).to_string().into());if peer.output.try_send(message).is_ok(){peer.environment=id;}}
+        }
     }
     pub fn volume(&self, value: u8) -> Result<(), String> {
         if value > 100 {
@@ -345,10 +386,11 @@ impl Hub {
                 if p.seen.len() >= 512 || !p.seen.insert(id.clone()) {
                     return Err("声音请求重复或过多".into());
                 }
+                let(playback,capture)=Self::endpoints(&s);
                 let endpoint = if anchor == "phone" {
-                    s.capture.clone()
+                    capture.clone()
                 } else {
-                    s.playback.clone()
+                    playback.clone()
                 };
                 let io = match self.access.start(&endpoint, anchor == "phone") {
                     Ok(io) => io,
@@ -374,6 +416,7 @@ impl Hub {
                         anchor,
                         phase: "ready".into(),
                         detail: "等待声音".into(),
+                        playback,capture,
                         ..Default::default()
                     },
                     io,

@@ -1,4 +1,10 @@
 use super::*;
+#[test]fn automatic_selection_and_explicit_off_survive_reopen(){
+    let dir=std::env::temp_dir().join(format!("linkos-notification-defaults-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+    let h=Hub::open(dir.clone()).unwrap();let(g,mut rx)=h.attach_experience("first".into(),"a".repeat(64),true);assert!(matches!(rx.try_recv(),Ok(Message::Text(t)) if t.contains("\"on\"")));
+    let(_second,mut other)=h.attach("second".into(),"b".repeat(64));assert!(other.try_recv().is_err());assert_eq!(h.snapshot().device,Some("a".repeat(64)));
+    h.select(None).unwrap();drop(g);drop(h);let reopened=Hub::open(dir.clone()).unwrap();let(_g,mut rx)=reopened.attach("new".into(),"a".repeat(64));assert!(rx.try_recv().is_err());assert!(reopened.snapshot().device.is_none());std::fs::remove_dir_all(dir).unwrap();
+}
 fn mode()->String{serde_json::to_string(&Control::Mode{v:1,enabled:"on".into()}).unwrap()}
 fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32),app:"App".into(),title:"<script>".into(),text:"通知".into(),dismiss:"yes".into(),a0:"d".repeat(32),l0:"回复".into(),k0:"reply".into(),a1:String::new(),l1:String::new(),k1:String::new(),a2:String::new(),l2:String::new(),k2:String::new()}}
 fn raw(c:&Control)->String{serde_json::to_string(c).unwrap()}

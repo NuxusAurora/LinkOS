@@ -32,7 +32,9 @@ class PairingClient(private val app: android.content.Context? = null, private va
         val locallyClosing=AtomicBoolean(false)
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
-        val socket = client.newWebSocket(Request.Builder().url(target.endpoint + if(video) "/media" else "").build(), object : WebSocketListener() {
+        val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
+        if(!video)request.header("X-LinkOS-Experience","1")
+        val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 try {
                     val handshake = response.handshake ?: error("没有 TLS 握手")
@@ -40,6 +42,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                     peer = (handshake.peerCertificates.first() as X509Certificate).publicKey.encoded
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
+                        override val experienceV1 = !video && response.header("X-LinkOS-Experience")=="1"
                         override val queuedBytes get() = webSocket.queueSize()
                         override val serverPublicKey get() = peer.copyOf()
                         override suspend fun receive() = (messages.receive() as? SessionFrame.Text)?.value ?: error("认证需要文本消息")

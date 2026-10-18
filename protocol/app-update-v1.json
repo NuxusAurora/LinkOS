@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "origin": "https://nuxusaurora.cn",
+  "windows": {
+    "manifest": "/updates/linkos/windows/latest.json",
+    "format": "Tauri v2 static manifest, windows-x86_64 platform",
+    "signature": "Pinned minisign public key from tauri.conf.json; signed trusted-comment version must equal manifest version; only strictly newer versions; HTTPS; per-user NSIS",
+    "install": "Auto enabled by default; wait for hidden/minimized main window and 30 consecutive idle seconds, with no active transfer/capture/audio/phone upgrade or pending chat/notification action; stop listeners before installation; preserve business state outside install directory"
+  },
+  "android": {
+    "manifest": "/updates/linkos/android/latest.json",
+    "keys": ["package", "version", "version_code", "size", "sha256", "url"],
+    "package": "dev.linkos.app",
+    "version_code": "integer 1..2147483647; strictly newer than installed",
+    "version": "numeric major.minor.patch; must match APK versionName",
+    "size": "integer 1..209715200; exact streamed size",
+    "sha256": "64 lowercase hexadecimal; exact APK content",
+    "url": "https://nuxusaurora.cn/updates/linkos/android/<version_code>/LinkOS.apk; no redirects",
+    "signature": "APK package, versionCode, versionName and complete current-signer set must match expected values; nonempty original signer set; system installer remains the final verifier",
+    "install": "Automatic check/download; notification and in-app update entry; unknown-source and install confirmation are performed by Android, never bypassed"
+  },
+  "android_vectors": [
+    {"valid":true,"text":"{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk\"}"},
+    {"valid":false,"text":"{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://evil.example/LinkOS.apk\"}"}
+  ]
+}

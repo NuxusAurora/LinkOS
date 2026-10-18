@@ -147,9 +147,12 @@ class PairingControllerTest {
         },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
         controller.setAutomaticActive(true); runCurrent(); controller.disconnect()
         controller.setAutomaticActive(false); controller.setAutomaticActive(true)
+        controller.networkAvailable()
         advanceTimeBy(20000); runCurrent(); assertEquals(1,attempts)
         assertTrue(controller.state.value.automaticPaused)
-        controller.allowAutomatic(); advanceTimeBy(5001); runCurrent(); assertEquals(2,attempts)
+        controller.allowAutomatic();runCurrent();assertEquals(2,attempts)
+        advanceTimeBy(4999);runCurrent();assertEquals(2,attempts)
+        advanceTimeBy(2);runCurrent();assertEquals(3,attempts)
     }
     @Test fun automaticAuthenticationFailureRequiresExplicitRetry() = runTest {
         var attempts=0

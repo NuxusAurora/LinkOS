@@ -12,20 +12,40 @@ import kotlinx.coroutines.*
 /** Owned by LinkRuntime; Android system service is only an attached adapter. */
 class PhoneNotifications(private val app:Application):NotificationPort {
     private val prefs=app.getSharedPreferences("linkos-notifications",0)
+    private var defaultsReady=true
+    init {
+        // Adopt the user's new defaults once. Later explicit choices survive upgrades/reconnects.
+        if(!prefs.getBoolean("automatic-defaults-v1",false)) {
+            defaultsReady=prefs.edit().putBoolean("automatic-defaults-v1",true).putBoolean("enabled",true)
+                .putBoolean("all-apps",true).putStringSet("excluded",emptySet()).commit()
+        }
+    }
     var service:PhoneNotificationListener?=null
     lateinit var controller:NotificationController
-    fun enabled()=prefs.getBoolean("enabled",false)
-    fun allowed()=prefs.getStringSet("apps",emptySet())!!.toSet()
+    fun enabled()=defaultsReady && prefs.getBoolean("enabled",false)
+    fun isAllowed(pkg:String)=if(prefs.getBoolean("all-apps",false))pkg !in prefs.getStringSet("excluded",emptySet())!! else pkg in prefs.getStringSet("apps",emptySet())!!
+    fun allowed()=if(prefs.getBoolean("all-apps",false))apps().map {it.first}.filter {isAllowed(it)}.toSet() else prefs.getStringSet("apps",emptySet())!!.toSet()
     fun available()=app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(app,PhoneNotificationListener::class.java)) && service!=null
     fun refresh(){
         if(enabled() && service==null && app.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(app,PhoneNotificationListener::class.java))){
             runCatching {NotificationListenerService.requestRebind(ComponentName(app,PhoneNotificationListener::class.java))}
         }
-        controller.configure(enabled(),available())
+        controller.configure(enabled(),available(),requireExperience=true)
     }
     fun configure(enabled:Boolean,apps:Set<String>){
-        if(!prefs.edit().putBoolean("enabled",enabled).putStringSet("apps",apps).commit())error("通知设置无法保存")
+        if(!prefs.edit().putBoolean("enabled",enabled).putBoolean("all-apps",false).putStringSet("apps",apps).commit())error("通知设置无法保存")
         reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
+    }
+    fun setEnabled(value:Boolean){
+        check(prefs.edit().putBoolean("enabled",value).commit()) {"通知设置无法保存"}
+        reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
+    }
+    fun setAllowed(pkg:String,value:Boolean){
+        if(prefs.getBoolean("all-apps",false)){
+            val excluded=prefs.getStringSet("excluded",emptySet())!!.toSet()
+            check(prefs.edit().putStringSet("excluded",if(value)excluded-pkg else excluded+pkg).commit()) {"通知设置无法保存"}
+            reset();controller.publish(NotificationControl(type="notification_clear"));refresh();if(controller.ready())sync()
+        }else configure(enabled(),if(value)allowed()+pkg else allowed()-pkg)
     }
     override fun reset(){service?.reset()}
     override fun sync(){service?.sync()}
@@ -34,7 +54,11 @@ class PhoneNotifications(private val app:Application):NotificationPort {
         val pm=app.packageManager
         val intents=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
         val names=intents.associate {it.activityInfo.packageName to it.loadLabel(pm).toString()}.toMutableMap()
-        for(pkg in allowed())if(pkg !in names)names[pkg]=pkg
+        // Enumerating the UI must not call allowed(): all-app mode derives allowed()
+        // from this list. Read only persisted exceptions and currently active packages.
+        val active=runCatching {service?.activeNotifications.orEmpty().map {it.packageName}}.getOrDefault(emptyList())
+        val known=prefs.getStringSet("apps",emptySet())!!.toSet()+prefs.getStringSet("excluded",emptySet())!!.toSet()+active
+        for(pkg in known)if(pkg !in names)names[pkg]=runCatching {pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString()}.getOrDefault(pkg)
         return names.filterKeys {it!=app.packageName}.map {it.key to it.value}.sortedBy {it.second.lowercase()}
     }
 }
@@ -83,7 +107,7 @@ class PhoneNotificationListener:NotificationListenerService(){
     }
     private fun eligible(sbn:StatusBarNotification):Boolean{
         val n=sbn.notification
-        if(sbn.user!=android.os.Process.myUserHandle() || sbn.packageName !in access.allowed() || sbn.packageName==packageName || n.visibility==Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return false
+        if(sbn.user!=android.os.Process.myUserHandle() || !access.isAllowed(sbn.packageName) || sbn.packageName==packageName || n.visibility==Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return false
         val content="${n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()}"
         return OtpExtractor.extract(content)==null && !Regex("验证码|校验码|动态码|驗證碼|verification.?code|security.?code|one.time|\\botp\\b",RegexOption.IGNORE_CASE).containsMatchIn(content)
     }

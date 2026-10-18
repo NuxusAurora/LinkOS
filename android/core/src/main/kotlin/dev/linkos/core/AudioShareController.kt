@@ -10,10 +10,10 @@ import java.io.StringReader
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 
-data class AudioShareState(val peer:String?=null,val name:String="",val wifi:Boolean=false,val id:String="",val anchor:String="computer",val phase:String="idle",val detail:String="选择耳机所在端后开始",val volume:Int=70) {
+data class AudioShareState(val peer:String?=null,val name:String="",val wifi:Boolean=false,val id:String="",val anchor:String="computer",val phase:String="idle",val detail:String="选择耳机所在端后开始",val volume:Int=70,val automatic:Boolean=false,val route:String="",val computerHeadphones:Boolean=false,val computerCapture:Boolean=false) {
     val active get()=phase in setOf("consent","starting","ready","streaming")
 }
-data class AudioControl(val type:String,val id:String,val anchor:String="",val phase:String="",val detail:String="",val sequence:Int=-1)
+data class AudioControl(val type:String,val id:String,val anchor:String="",val phase:String="",val detail:String="",val sequence:Int=-1,val headphones:String="",val capture:String="")
 data class AudioPacket(val id:String,val sequence:Int,val pcm:ByteArray)
 object AudioShareProtocol {
     const val HEADER=28
@@ -27,16 +27,17 @@ object AudioShareProtocol {
         JsonReader(StringReader(text)).use {r->
             r.strictness=Strictness.STRICT;r.beginObject()
             while(r.hasNext()) {
-                val k=r.nextName();require(k in setOf("v","type","id","anchor","phase","detail","sequence") && k !in f)
+                val k=r.nextName();require(k in setOf("v","type","id","anchor","phase","detail","sequence","headphones","capture") && k !in f)
                 val numeric=k in setOf("v","sequence");require(r.peek()==if(numeric)JsonToken.NUMBER else JsonToken.STRING)
                 val value=r.nextString();if(numeric)require(value.matches(Regex("0|[1-9][0-9]*")) && value.toIntOrNull()!=null)
                 f[k]=value
             };r.endObject();require(r.peek()==JsonToken.END_DOCUMENT)
         }
         val type=f["type"]?:error("缺少声音消息类型")
-        val keys=when(type){"audio_start"->setOf("v","type","id","anchor");"audio_stop"->setOf("v","type","id");"audio_state"->setOf("v","type","id","phase","detail");"audio_ack"->setOf("v","type","id","sequence");else->error("声音消息类型无效")}
+        val keys=when(type){"audio_environment"->setOf("v","type","id","headphones","capture");"audio_start"->setOf("v","type","id","anchor");"audio_stop"->setOf("v","type","id");"audio_state"->setOf("v","type","id","phase","detail");"audio_ack"->setOf("v","type","id","sequence");else->error("声音消息类型无效")}
         require(f.keys==keys && f["v"]=="1" && validId(f["id"]?:""))
-        val c=AudioControl(type,f.getValue("id"),f["anchor"]?:"",f["phase"]?:"",f["detail"]?:"",f["sequence"]?.toInt()?:-1)
+        val c=AudioControl(type,f.getValue("id"),f["anchor"]?:"",f["phase"]?:"",f["detail"]?:"",f["sequence"]?.toInt()?:-1,f["headphones"]?:"",f["capture"]?:"")
+        if(type=="audio_environment")require(c.headphones in setOf("yes","no") && c.capture in setOf("yes","no"))
         if(type=="audio_start")require(c.anchor in setOf("phone","computer"))
         if(type=="audio_state")require(c.phase in setOf("ready","failed","stopped") && c.detail.toByteArray(Charsets.UTF_8).size<=600)
         return c
@@ -61,7 +62,7 @@ object AudioShareProtocol {
 class AudioShareController(private val close:(String)->Unit,private val play:(String,ByteArray)->Unit,private val now:()->Long={System.nanoTime()/1_000_000}):SessionExtension {
     private val lock=Any();private val mutable=MutableStateFlow(AudioShareState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null;private var sent=0;private var acknowledged=-1;private var received=-1;private var deadline=0L
-    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let {disconnected(it)};socket=connection;mutable.value=AudioShareState(target.serverId,target.name,target.endpoint.startsWith("wss://"))}
+    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let {disconnected(it)};socket=connection;mutable.value=AudioShareState(target.serverId,target.name,target.endpoint.startsWith("wss://"),automatic=connection.experienceV1)}
     fun prepare(anchor:String):String=synchronized(lock) {
         val s=state.value;check(socket!=null && s.wifi && !s.active && anchor in setOf("phone","computer")){"请先通过 Wi-Fi 连接电脑并停止旧共享"}
         val id=AudioShareProtocol.newId();sent=0;acknowledged=-1;received=-1;deadline=now()+10000
@@ -89,7 +90,9 @@ class AudioShareController(private val close:(String)->Unit,private val play:(St
             socket!!.send(AudioShareProtocol.control("audio_ack",p.id,sequence=p.sequence))
             if(s.phase!="streaming")mutable.value=s.copy(phase="streaming",detail="电脑声音正在手机耳机中混播")
         } else {
-            val c=AudioShareProtocol.parse((frame as SessionFrame.Text).value);require(c.type in setOf("audio_state","audio_ack","audio_stop"))
+            val c=AudioShareProtocol.parse((frame as SessionFrame.Text).value)
+            if(c.type=="audio_environment") {require(s.automatic && s.wifi);mutable.value=s.copy(route=c.id,computerHeadphones=c.headphones=="yes",computerCapture=c.capture=="yes");return@synchronized}
+            require(c.type in setOf("audio_state","audio_ack","audio_stop"))
             if(c.id!=s.id || !s.active)return@synchronized
             when(c.type) {
                 "audio_stop"->end(c.id,"stopped","电脑已停止声音共享",false)

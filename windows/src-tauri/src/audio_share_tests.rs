@@ -1,6 +1,19 @@
 use super::*;
 use std::sync::atomic::{AtomicUsize, Ordering};
 const ID: &str = "000102030405060708090a0b0c0d0e0f";
+struct EnvironmentAccess{devices:Mutex<Vec<audio_bridge::Device>>,dropped:Arc<AtomicUsize>}
+impl Access for EnvironmentAccess{
+    fn devices(&self)->Result<Vec<audio_bridge::Device>,String>{Ok(self.devices.lock().unwrap().clone())}
+    fn start(&self,endpoint:&str,capture:bool)->Result<Box<dyn Stream>,String>{FakeAccess{dropped:self.dropped.clone()}.start(endpoint,capture)}
+}
+#[test]fn opted_in_environment_real_route_selection_and_device_loss(){
+    let access=Arc::new(EnvironmentAccess{devices:Mutex::new(vec![audio_bridge::Device{id:"headset".into(),name:"Headset".into(),headphones:true,default:false},audio_bridge::Device{id:"render".into(),name:"Render".into(),headphones:false,default:true}]),dropped:Arc::new(AtomicUsize::new(0))});
+    let hub=Arc::new(Hub::new(access.clone()));let(_old,mut legacy)=hub.attach("legacy".into(),"p".into(),"Phone".into(),true);let(_new,mut current)=hub.attach_experience("current".into(),"p2".into(),"Phone".into(),true,true);
+    hub.refresh_environment();assert!(legacy.try_recv().is_err());let Message::Text(text)=current.try_recv().unwrap()else{panic!("text environment")};assert!(matches!(parse(&text),Ok(Control::Environment{headphones,capture,..}) if headphones=="yes" && capture=="yes"));
+    hub.route("current",&format!(r#"{{"v":1,"type":"audio_start","id":"{ID}","anchor":"phone"}}"#)).unwrap();assert_eq!(hub.snapshot().capture,"render");assert!(hub.snapshot().active());
+    access.devices.lock().unwrap().retain(|d|d.id!="render");hub.refresh_environment();assert_eq!(hub.snapshot().phase,"stopped");assert_eq!(access.dropped.load(Ordering::SeqCst),1);
+    assert!(hub.route("current",&text).is_err());
+}
 struct FakeAccess {
     dropped: Arc<AtomicUsize>,
 }

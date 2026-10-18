@@ -13,6 +13,8 @@ use std::{
 pub struct Device {
     pub id: String,
     pub name: String,
+    #[serde(default)]pub headphones:bool,
+    #[serde(default)]pub default:bool,
 }
 fn command() -> Command {
     let mut c = Command::new(

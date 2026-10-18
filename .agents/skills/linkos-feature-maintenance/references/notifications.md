@@ -1,12 +1,14 @@
 # 通知同步与快捷操作
 
+2026-10-18授权自动开启及全部普通应用：新版一次默认迁移、逐应用排除、旧端能力保护与Windows自动选择见[自动体验指导](automatic-experience.md)。本轮0.2.0/code3开发中，不能复用下述旧版证据宣称自动化已验收。
+
 2026-10-15 用户授权通知同步、关闭、直接回复及原通知按钮。设计见 `docs/plans/Notifications.md`，验收以本轮证据及唯一真机清单为准，未验证不能标完成。
 
 ## 入口与边界
 
 - `protocol/notification-v1.json`：严格4096字节平面JSON；字符串模式与yes/no；通知/版本/动作/请求均32位随机十六进制标识。三个动作槽，最多1024字节正文与回复；两端共享valid/invalid向量。
 - Android core `NotificationController.kt`：SessionExtension在主线程处理，`NotificationPort`可替换；显式双端mode、权限状态、操作请求幂等64项及20帧/秒。`LinkRuntime`只组合路由和生命周期；通知启用且监听实际就绪时保持自动会话，仍尊重原暂停/断连策略。
-- app `notifications/PhoneNotifications.kt`：独立偏好`linkos-notifications`、总开关默认关、逐应用白名单；系统NLS仅由BIND_NOTIFICATION_LISTENER_SERVICE绑定。处理原生发布/更新/撤销，8帧/秒合并泵、最多100条内存通知。监听中断/关闭/白名单改变立即清理。系统权限由用户手动确认，不能用已有短信权限替代。
+- app `notifications/PhoneNotifications.kt`：独立偏好`linkos-notifications`，0.2.0按最新授权一次迁移至开启/全部普通应用，之后保留总开关与逐应用排除；明确configure仍支持测试/旧白名单。系统NLS仅由BIND_NOTIFICATION_LISTENER_SERVICE绑定。处理原生发布/更新/撤销，8帧/秒合并泵、最多100条内存通知。监听中断/关闭/选择改变立即清理。系统权限由用户手动确认，不能用已有短信权限替代。
 - `NotificationSettingsActivity.kt`：手机设备页同步分组和设置页均可进入「通知同步」，系统权限入口、状态、应用复选。PhoneHeader统一返回；Compose语义色/字体、safe drawing、48dp操作行和LazyColumn。导航重组不改通知开关/白名单/授权；不向浮球/胶囊追加设置。第一阶段与真机状态见导航指导和Phone_Device_Layout证据；RD-049待真机验收。
 - Windows `notifications.rs`：Hub拥有单一手机选择、内存列表、准确版本命令、10秒待回执/600秒动作时效、实例目录原子偏好。`session.rs`只在认证和未撤权会话内分派，Guard按session精确清理。`notification_toast.rs`是独立Windows展示适配，转义XML，短横幅15秒过期；测试实例不注册/显示系统横幅。Windows自身横幅是短时系统展示，应用不写正文历史。
 - `windows/src/notifications.ts`/`.css`：独立「通知」导航，纯textContent，列表/回复/原按钮/关闭；不拼接通知HTML，不保留失效版本的回复草稿。应用内部按钮处理操作，系统横幅不携带凭据或动作参数。
@@ -14,7 +16,7 @@
 
 ## 必须保持
 
-1. BLE/名称/IP不产生权限。双方都开启才发送；手机白名单与系统权限每次操作重新校验。旧客户端双方默认关闭不发送新契约。
+1. BLE/名称/IP不产生权限。双方都开启才发送；手机应用选择与系统权限每次操作重新校验。自动默认只在协商能力或收到旧端明确notification_mode后发送，避免给不支持通知的旧端发新契约。
 2. 本机保存PendingIntent，不通过协议接受/发送任意Intent、组件、包名指令。只支持原通知最多三个动作，直接回复必须单个自由文本RemoteInput；系统可能拒绝打开Activity或敏感操作，如实返回failed。
 3. 每次更新换revision，发布泵等待期间旧版先失效；操作前重新读取活动通知、比较签名、确认未撤销、未消费、未过期。锁屏返回locked，不绕过解锁/原应用确认。
 4. 同一revision最多执行一次，重复request复用原回执；请求冲突拒绝，不重试。`submitted`只表示PendingIntent提交，不能称消息送达；关闭通知同样只表示系统已收到关闭请求。

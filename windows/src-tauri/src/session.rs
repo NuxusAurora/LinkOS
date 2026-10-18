@@ -451,20 +451,23 @@ async fn media_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>
 }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
-    let (ws,media_path)=timeout(Duration::from_secs(15),async {
+    let (ws,media_path,automatic_audio)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
         let mut media_path=false;
-        let ws = accept_hdr_async_with_config(stream, |req: &Request, response: Response| -> Result<Response, ErrorResponse> {
+        let mut automatic_audio=false;
+        let ws = accept_hdr_async_with_config(stream, |req: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
             let path=req.uri().path_and_query().map(|p| p.as_str());media_path=path==Some("/linkos/media");
             if !matches!(path,Some("/linkos")|Some("/linkos/media")) || req.headers().contains_key("origin") {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(Some("Forbidden".into())).unwrap());
             }
+            automatic_audio=!media_path && req.headers().get("x-linkos-experience").is_some_and(|v|v=="1");
+            if automatic_audio{response.headers_mut().insert("x-linkos-experience","1".parse().unwrap());}
             Ok(response)
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
-        Ok::<_,String>((ws,media_path))
+        Ok::<_,String>((ws,media_path,automatic_audio))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {media_authenticated(ws,server_id,shared,changes).await} else {authenticated(ws,server_id,shared,changes,"Wi-Fi").await}
+    if media_path {media_authenticated(ws,server_id,shared,changes).await} else {authenticated_experience(ws,server_id,shared,changes,"Wi-Fi",automatic_audio).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Networking::Sockets::StreamSocket>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -485,7 +488,10 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Netwo
         }
     }}tasks.abort_all();while tasks.join_next().await.is_some(){}
 }
-async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str)->Result<(),String>{
+async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str)->Result<(),String>{
+    authenticated_experience(ws,server_id,shared,changes,transport,false).await
+}
+async fn authenticated_experience<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
     let (ended,finished)=watch::channel(false);
     let (id,session_id,previous)=timeout(Duration::from_secs(15),async{
@@ -521,7 +527,7 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
     let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
-    let (_notifications_guard,mut notifications_output)=notifications.attach(session_id.clone(),id.clone());
+    let (_notifications_guard,mut notifications_output)=notifications.attach_experience(session_id.clone(),id.clone(),automatic_audio);
     let clipboard=shared.lock().map_err(|_|"状态不可用")?.clipboard.clone();
     let (_clipboard_guard,mut clipboard_output)=clipboard.attach(session_id.clone(),id.clone());
     let peripherals=shared.lock().map_err(|_|"状态不可用")?.peripherals.clone();
@@ -534,7 +540,7 @@ async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut w
     let (_video_guard,mut video_output)=video.attach(session_id.clone(),id.clone(),name,transport=="Wi-Fi");
     let audio=shared.lock().map_err(|_|"状态不可用")?.audio.clone();
     let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
-    let (_audio_guard,mut audio_output)=audio.attach(session_id.clone(),id.clone(),name,transport=="Wi-Fi");
+    let (_audio_guard,mut audio_output)=audio.attach_experience(session_id.clone(),id.clone(),name,transport=="Wi-Fi",automatic_audio);
     timeout(Duration::from_secs(15),ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into()))).await.map_err(|_|"写入超时")?.map_err(|_| "连接中断")?;
     let (mut sink,mut reader)=ws.split();
     let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);

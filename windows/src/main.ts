@@ -12,6 +12,7 @@ import { mountScreen } from "./screen-panel";
 import { mountAudioShare } from "./audio-share";
 import "./screen.css";
 import { mountPhoneUpdate } from "./phone-update";
+import { mountDesktopUpdate } from "./desktop-update";
 import "./phone-update.css";
 
 const root = document.querySelector<HTMLDivElement>("#app")!;
@@ -39,6 +40,7 @@ root.innerHTML = `
     <h1>连接</h1>
     <section id="pairing" class="pairing" aria-label="绑定与安全连接"></section>
     <div id="phone-update"></div>
+    <div id="desktop-update"></div>
     </section>
   </main>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
@@ -53,6 +55,7 @@ function toast(message: string) {
 }
 mountPairing(el("#pairing"), toast);
 mountPhoneUpdate(el("#phone-update"), toast);
+mountDesktopUpdate(el("#desktop-update"), toast);
 function navigate(view:string) {
   for(const id of ["conversation","connection","notifications"]) el(`#${id}`).hidden=id!==view;
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{b.classList.toggle("nav-current",b.dataset.view===view);b.setAttribute("aria-current",b.dataset.view===view?"page":"false");});

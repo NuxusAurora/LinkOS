@@ -9,8 +9,8 @@ use std::{
     time::Duration,
 };
 
-pub const VERSION_CODE: u64 = 2;
-pub const VERSION_NAME: &str = "0.1.1";
+pub const VERSION_CODE: u64 = 3;
+pub const VERSION_NAME: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Phone {
     pub serial: String,
@@ -375,8 +375,8 @@ mod tests {
         fn install(&mut self, p: &Phone) -> Result<Phone, String> {
             self.installs += 1;
             let mut after = p.clone();
-            after.version_code = 2;
-            after.version_name = "0.1.1".into();
+            after.version_code = VERSION_CODE;
+            after.version_name = VERSION_NAME.into();
             if self.changed_data {
                 after.data_inode = "43".into();
             }
@@ -429,7 +429,7 @@ mod tests {
     }
     #[test]
     fn newer_and_same_versions_never_prepare_or_install() {
-        for code in [2, 3] {
+        for code in [VERSION_CODE, VERSION_CODE+1] {
             let mut b = fake();
             b.phone.as_mut().unwrap().version_code = code;
             let mut e = Engine::default();

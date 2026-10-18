@@ -6,7 +6,8 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { UpdateStatus,UpdateConfigure(UpdateConfiguration),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+#[derive(Debug,Deserialize)]#[serde(deny_unknown_fields)]pub struct UpdateConfiguration{pub enabled:bool}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Channel { pub enabled: bool, pub ip: Option<String> }
@@ -81,6 +82,7 @@ fn public_status(snapshot:Snapshot)->Result<Value,String> {
 }
 pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
     match command {
+        Command::UpdateStatus|Command::UpdateConfigure(_)=>Err("更新服务未附加".into()),
         Command::Operations(c)=>crate::desktop_operations::execute(state,c).await,
         Command::Status=>public_status(state.lock().await.snapshot()),
         Command::Wifi(channel)=>public_status(wifi(state,channel.enabled,channel.ip).await?),

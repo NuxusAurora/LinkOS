@@ -24,6 +24,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
+| 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
 | 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
 | 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、独立电脑窗口、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | Huawei后台SocketException排查及手动应用启动管理恢复、32项私有诊断/#227–228证据见Screen_Background_Diagnostics_2026-10-11；770b9f0恢复/生命周期基线保持，完整实体矩阵继续RD-043；无输入/音频/录像 |

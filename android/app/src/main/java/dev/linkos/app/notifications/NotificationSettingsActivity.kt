@@ -28,16 +28,16 @@ class NotificationSettingsActivity:ComponentActivity(){
         var selected by remember {mutableStateOf(runtime.notificationAccess.allowed())}
         var error by remember {mutableStateOf("")}
         val apps=remember {runtime.notificationAccess.apps()}
-        fun save(enabled:Boolean,packages:Set<String>){runCatching {runtime.notificationAccess.configure(enabled,packages);selected=packages;error=""}.onFailure {error="通知设置无法保存"}}
+        fun save(action:()->Unit){runCatching {action();selected=runtime.notificationAccess.allowed();error=""}.onFailure {error="通知设置无法保存"}}
         PhoneTheme {
             Surface(Modifier.fillMaxSize()){
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     item {PhoneHeader("通知同步",back=::finish)}
-                    item {Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("同步到可信电脑",Modifier.weight(1f));Switch(state.enabled,{save(it,selected)},modifier=Modifier.semantics {contentDescription="通知同步"})}}
+                    item {Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("同步到可信电脑",Modifier.weight(1f));Switch(state.enabled,{enabled->save {runtime.notificationAccess.setEnabled(enabled)}},modifier=Modifier.semantics {contentDescription="通知同步"})}}
                     item {Text(state.detail,style=MaterialTheme.typography.bodyMedium);TextButton(onClick={startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("通知访问权限")}}
                     if(error.isNotEmpty())item{Text(error,color=MaterialTheme.colorScheme.error)}
                     item {Text("允许的应用",style=MaterialTheme.typography.titleMedium)}
-                    items(apps,key={it.first}){(pkg,name)->Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(name,Modifier.weight(1f));Checkbox(pkg in selected,{checked->save(state.enabled,if(checked)selected+pkg else selected-pkg)},modifier=Modifier.semantics {contentDescription=name})}}
+                    items(apps,key={it.first}){(pkg,name)->Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text(name,Modifier.weight(1f));Checkbox(pkg in selected,{checked->save {runtime.notificationAccess.setAllowed(pkg,checked)}},modifier=Modifier.semantics {contentDescription=name})}}
                     if(apps.isEmpty())item{Text("没有可选择的应用")}
                     item{Spacer(Modifier.height(20.dp))}
                 }

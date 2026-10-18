@@ -41,36 +41,46 @@ pub fn handles(raw:&str)->bool{serde_json::from_str::<serde_json::Value>(raw).ok
 #[derive(Clone,Serialize)] pub struct Item {pub id:String,pub revision:String,pub app:String,pub title:String,pub text:String,pub dismiss:bool,pub actions:Vec<Action>,pub used:bool,#[serde(skip)] at:Instant}
 struct Peer {device:String,output:mpsc::Sender<Message>,enabled:bool,items:BTreeMap<String,Item>,rate:usize,at:Instant}
 struct Pending {session:String,id:String,revision:String,at:Instant}
-struct State {device:Option<String>,peers:BTreeMap<String,Peer>,pending:BTreeMap<String,Pending>,detail:String}
+struct State {device:Option<String>,automatic:bool,peers:BTreeMap<String,Peer>,pending:BTreeMap<String,Pending>,detail:String}
 pub struct Hub {state:Mutex<State>,path:Option<PathBuf>}
 #[derive(Serialize)]pub struct Snapshot {pub device:Option<String>,pub ready:bool,pub detail:String,pub items:Vec<Item>,pub pending:usize}
 pub struct Guard {hub:Arc<Hub>,session:String}
 impl Drop for Guard {fn drop(&mut self){if let Ok(mut s)=self.hub.state.lock(){s.peers.remove(&self.session);s.pending.retain(|_,p|p.session!=self.session);s.detail="通知连接已断开".into();}}}
-#[derive(Serialize,Deserialize)]#[serde(deny_unknown_fields)]struct Settings{v:u8,device:Option<String>}
+fn default_automatic()->bool{true}
+#[derive(Serialize,Deserialize)]#[serde(deny_unknown_fields)]struct Settings{v:u8,device:Option<String>,#[serde(default="default_automatic")]automatic:bool}
 impl Hub {
-    pub fn new()->Arc<Self>{Arc::new(Self{path:None,state:Mutex::new(State{device:None,peers:BTreeMap::new(),pending:BTreeMap::new(),detail:"通知同步已关闭".into()})})}
+    pub fn new()->Arc<Self>{Arc::new(Self{path:None,state:Mutex::new(State{device:None,automatic:false,peers:BTreeMap::new(),pending:BTreeMap::new(),detail:"通知同步已关闭".into()})})}
     pub fn open(dir:PathBuf)->Result<Arc<Self>,String>{
         let path=dir.join("notification-settings.json");crate::runtime_config::reject_links(&path)?;
-        let device=if path.exists(){let bytes=std::fs::read(&path).map_err(|_|"通知设置无法读取")?;if bytes.len()>512{return Err("通知设置无效".into())}
+        let settings=if path.exists(){let bytes=std::fs::read(&path).map_err(|_|"通知设置无法读取")?;if bytes.len()>512{return Err("通知设置无效".into())}
             let settings:Settings=serde_json::from_slice(&bytes).map_err(|_|"通知设置无效")?;
-            if settings.v!=1 || settings.device.as_ref().is_some_and(|d|d.len()!=64 || !d.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b))){return Err("通知设置无效".into())}settings.device}else{None};
-        let mut hub=Self::new();let h=Arc::get_mut(&mut hub).unwrap();h.path=Some(path);h.state.get_mut().unwrap().device=device;Ok(hub)
+            if settings.v!=1 || settings.device.as_ref().is_some_and(|d|d.len()!=64 || !d.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b))){return Err("通知设置无效".into())}settings}else{Settings{v:1,device:None,automatic:true}};
+        let mut hub=Self::new();let h=Arc::get_mut(&mut hub).unwrap();h.path=Some(path);let state=h.state.get_mut().unwrap();state.device=settings.device;state.automatic=settings.automatic;if state.automatic{state.detail="等待可信手机连接".into();}Ok(hub)
     }
     pub fn select(&self,device:Option<String>)->Result<(),String>{
         let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;
-        if let Some(path)=&self.path{crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;crate::trust::atomic_write(path,&serde_json::to_vec(&Settings{v:1,device:device.clone()}).map_err(|_|"设置编码失败")?)?;}
-        s.device=device;s.pending.clear();s.detail="等待手机开启通知同步".into();let selected=s.device.clone();
+        if let Some(path)=&self.path{crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;crate::trust::atomic_write(path,&serde_json::to_vec(&Settings{v:1,device:device.clone(),automatic:false}).map_err(|_|"设置编码失败")?)?;}
+        s.device=device;s.automatic=false;s.pending.clear();s.detail="等待手机开启通知同步".into();let selected=s.device.clone();
         for p in s.peers.values_mut(){p.items.clear();if p.enabled || selected.as_ref()==Some(&p.device){let _=p.output.try_send(Control::Mode{v:1,enabled:if selected.as_ref()==Some(&p.device){"on"}else{"off"}.into()}.message()?);}}
         Ok(())
     }
     pub fn attach(self:&Arc<Self>,session:String,device:String)->(Guard,mpsc::Receiver<Message>){
+        self.attach_experience(session,device,false)
+    }
+    pub fn attach_experience(self:&Arc<Self>,session:String,device:String,experience:bool)->(Guard,mpsc::Receiver<Message>){
         let (tx,rx)=mpsc::channel(32);let mut s=self.state.lock().unwrap();
-        if s.device.as_ref()==Some(&device){let _=tx.try_send(Control::Mode{v:1,enabled:"on".into()}.message().unwrap());}
+        if s.automatic && experience && (s.device.is_none() || !s.peers.values().any(|p|Some(&p.device)==s.device.as_ref())) {
+            s.device=Some(device.clone());s.pending.clear();s.detail="等待手机通知权限".into();
+            for p in s.peers.values_mut(){p.items.clear();let _=p.output.try_send(Control::Mode{v:1,enabled:"off".into()}.message().unwrap());}
+        }
+        if s.device.as_ref()==Some(&device) && (!s.automatic || experience){let _=tx.try_send(Control::Mode{v:1,enabled:"on".into()}.message().unwrap());}
         s.peers.insert(session.clone(),Peer{device,output:tx,enabled:false,items:BTreeMap::new(),rate:0,at:Instant::now()});
         (Guard{hub:self.clone(),session},rx)
     }
     pub fn route(&self,session:&str,raw:&str)->Result<(),String>{
-        let c=Control::parse(raw)?;let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;let selected=s.device.clone();
+        let c=Control::parse(raw)?;let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;
+        if s.automatic && s.device.is_none() && matches!(&c,Control::Mode{enabled,..} if enabled=="on"){if let Some(p)=s.peers.get(session){s.device=Some(p.device.clone());}}
+        let selected=s.device.clone();
         let p=s.peers.get_mut(session).ok_or("未认证的通知")?;
         if p.at.elapsed()>=Duration::from_secs(1){p.at=Instant::now();p.rate=0}p.rate+=1;if p.rate>20{return Err("通知过于频繁".into())}
         match c {

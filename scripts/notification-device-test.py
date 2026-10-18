@@ -36,9 +36,13 @@ def main():
         call('shell','cmd','notification','allow_listener',component)
         call('shell','am','start','-W','-n','dev.linkos.app/.MainActivity')
         time.sleep(2)
-        for cls,name in [('dev.linkos.app.notifications.NotificationDeviceTest','adapter')]:
+        for cls,name,count in [('dev.linkos.app.notifications.NotificationDeviceTest','adapter',1),('dev.linkos.app.notifications.AutomaticDefaultsDeviceTest','automatic-defaults',2),('dev.linkos.app.update.UpdateSettingsDeviceTest','automatic-settings',1)]:
             result=call('shell','am','instrument','-w','-r','-e','class',cls,'dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner')
-            (out/(name+'.txt')).write_text(result,encoding='utf-8');assert 'OK (1 test)' in result,result
+            (out/(name+'.txt')).write_text(result,encoding='utf-8');assert f'OK ({count} test' in result and 'FAILURES' not in result,result[:2500]
+            if name=='automatic-settings':
+                for image in ['automatic-update-settings.png','automatic-audio-settings.png']:
+                    png=subprocess.run([adb,'-s',serial,'exec-out','run-as','dev.linkos.app','cat','files/'+image],capture_output=True,check=True).stdout
+                    (out/image).write_bytes(png);call('shell','run-as','dev.linkos.app','rm','-f','files/'+image)
         for name in ['qr.json','passed.json']:(bridge/name).unlink(missing_ok=True)
         env=os.environ.copy();env['LINKOS_BRIDGE_OUTPUT']=str(bridge)
         log=(out/'tls-host.log').open('w',encoding='utf-8')
@@ -49,7 +53,7 @@ def main():
         call('push',str(bridge/'qr.json'),'/data/local/tmp/notification-bridge.json')
         call('shell','run-as','dev.linkos.app','cp','/data/local/tmp/notification-bridge.json','files/notification-bridge.json')
         result=call('shell','am','instrument','-w','-r','-e','class','dev.linkos.app.notifications.NotificationBridgeDeviceTest','dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner')
-        (out/'tls-device.txt').write_text(result,encoding='utf-8');assert 'OK (1 test)' in result,result
+        (out/'tls-device.txt').write_text(result,encoding='utf-8');assert 'OK (1 test)' in result,result[:2500]
         assert host.wait(timeout=20)==0 and (bridge/'passed.json').exists(),'TLS host failed'
         print('Android native adapter and authenticated TLS notification actions: passed')
         # Real native settings page preview, no synthetic online device.
@@ -67,7 +71,9 @@ def main():
         (bridge/'qr.json').unlink(missing_ok=True)
         if component not in original_listeners:call('shell','cmd','notification','disallow_listener',component,check=False)
         for package in ['dev.linkos.notificationfixture','dev.linkos.app.test','dev.linkos.app']:
-            if package in backups:call('install','-r','-t',str(backups[package]))
+            # This script accepts only dedicated AVDs. Restore its verified pre-test
+            # debug APK across version bumps, preserving data; never use -d on phones.
+            if package in backups:call('install','-r','-d','-t',str(backups[package]))
             else:call('uninstall',package,check=False)
         (out/'cleanup.json').write_text(json.dumps({'host_stopped':host is None or host.poll() is not None,'restored_packages':list(backups),'listener_restored':True}),encoding='utf-8')
 if __name__=='__main__':

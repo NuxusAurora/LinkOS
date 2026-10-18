@@ -20,8 +20,8 @@ fn main() {
         let data: serde_json::Value =
             serde_json::from_slice(&bytes).expect("phone update package JSON");
         assert_eq!(data["package"], "dev.linkos.app");
-        assert_eq!(data["version_code"], 2);
-        assert_eq!(data["version_name"], "0.1.1");
+        assert_eq!(data["version_code"], 3);
+        assert_eq!(data["version_name"], env::var("CARGO_PKG_VERSION").unwrap());
         generated = format!(
             "pub const BUNDLE_ID:&str={:?};\npub const ASSETS:&[Asset]=&[\n",
             sha(&bytes)

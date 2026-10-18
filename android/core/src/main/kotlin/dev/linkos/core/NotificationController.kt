@@ -52,10 +52,13 @@ data class NotificationState(val enabled:Boolean=false,val available:Boolean=fal
 class NotificationController(private val port:NotificationPort,private val now:()->Long=System::currentTimeMillis):SessionExtension {
     private val mutable=MutableStateFlow(NotificationState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null
+    private var requiresExperience=false
+    private var peerSpoke=false
     private var rateAt=0L;private var rate=0
     private val results=linkedMapOf<String,Pair<NotificationControl,String>>()
-    fun ready()=state.value.enabled && state.value.available && state.value.connected && state.value.peerEnabled
-    fun configure(enabled:Boolean,available:Boolean){
+    fun ready()=state.value.enabled && state.value.available && state.value.connected && state.value.peerEnabled && (!requiresExperience || peerSpoke || socket?.experienceV1==true)
+    fun configure(enabled:Boolean,available:Boolean,requireExperience:Boolean=false){
+        requiresExperience=requireExperience
         val before=ready();val old=state.value;mutable.value=old.copy(enabled=enabled,available=available)
         if(old.enabled==enabled && old.available==available)return
         results.clear();port.reset()
@@ -63,12 +66,12 @@ class NotificationController(private val port:NotificationPort,private val now:(
         describe();if(!before && ready())port.sync()
     }
     override fun connected(target:PairingTarget,connection:SecureConnection){
-        socket=connection;results.clear();port.reset();rateAt=now();rate=0
+        socket=connection;peerSpoke=false;results.clear();port.reset();rateAt=now();rate=0
         mutable.value=state.value.copy(connected=true,peerEnabled=false)
         if(state.value.enabled)send(NotificationControl(type="notification_mode",enabled=if(state.value.available)"on" else "off"));describe()
     }
     override fun disconnected(connection:SecureConnection){if(socket!==connection)return;socket=null;port.reset();results.clear();mutable.value=state.value.copy(connected=false,peerEnabled=false);describe()}
-    private fun send(c:NotificationControl):Boolean{ return try{socket?.send(NotificationProtocol.encode(c))?:return false;true}catch(_:Exception){
+    private fun send(c:NotificationControl):Boolean{if(requiresExperience && !peerSpoke && socket?.experienceV1!=true)return false; return try{socket?.send(NotificationProtocol.encode(c))?:return false;true}catch(_:Exception){
         socket?.close();socket=null;port.reset();mutable.value=state.value.copy(connected=false,peerEnabled=false,detail="通知连接已中断");false
     }}
     fun publish(c:NotificationControl):Boolean=ready() && send(c)
@@ -77,7 +80,7 @@ class NotificationController(private val port:NotificationPort,private val now:(
         val c=NotificationProtocol.parse((frame as SessionFrame.Text).value)
         if(now()-rateAt>=1000){rateAt=now();rate=0};require(++rate<=20){"通知操作过于频繁"}
         when(c.type){
-            "notification_mode"->{val before=ready();val changed=state.value.peerEnabled!=(c.enabled=="on");mutable.value=state.value.copy(peerEnabled=c.enabled=="on")
+            "notification_mode"->{val before=ready();peerSpoke=true;val changed=state.value.peerEnabled!=(c.enabled=="on");mutable.value=state.value.copy(peerEnabled=c.enabled=="on")
                 if(changed){results.clear();port.reset();send(NotificationControl(type="notification_mode",enabled=if(state.value.enabled && state.value.available)"on" else "off"))}
                 describe();if(!before && ready())port.sync()}
             "notification_action"->{

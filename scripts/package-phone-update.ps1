@@ -20,7 +20,10 @@ function ToolText([string]$tool,[string[]]$toolArgs) {
 $aapt = Join-Path $BuildToolsPath 'aapt.exe'
 $signer = Join-Path $BuildToolsPath 'apksigner.bat'
 $badging = ToolText $aapt @('dump','badging',$ApkPath)
-if ($badging -notmatch "package: name='dev.linkos.app' versionCode='2' versionName='0.1.1'" -or $badging -notmatch "sdkVersion:'31'") { throw 'Unexpected phone APK package/version/minSdk' }
+$phoneBuild = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../android/app/build.gradle.kts') -Raw
+if ($phoneBuild -notmatch 'versionCode\s*=\s*(\d+)') { throw 'Phone version code unavailable' }; $versionCode = [long]$Matches[1]
+if ($phoneBuild -notmatch 'versionName\s*=\s*"(\d+\.\d+\.\d+)"') { throw 'Phone version name unavailable' }; $versionName = $Matches[1]
+if ($badging -notmatch "package: name='dev.linkos.app' versionCode='$versionCode' versionName='$([regex]::Escape($versionName))'" -or $badging -notmatch "sdkVersion:'31'") { throw 'Unexpected phone APK package/version/minSdk' }
 if ((Get-Item -LiteralPath $ApkPath).Length -gt 200MB) { throw 'Phone APK exceeds release budget' }
 function CertHash([string]$apk) {
     $result = ToolText $signer @('verify','--print-certs',$apk)
@@ -42,6 +45,6 @@ foreach ($name in @('LinkOS.apk','adb.exe','AdbWinApi.dll','AdbWinUsbApi.dll','N
     $path = Join-Path $output $name
     $files[$name] = @{sha256=(HashFile $path);size=(Get-Item -LiteralPath $path).Length}
 }
-$manifest = [ordered]@{format=1;package='dev.linkos.app';version_code=2;version_name='0.1.1';min_sdk=31;certificate_sha256=$certificate;files=$files}
+$manifest = [ordered]@{format=1;package='dev.linkos.app';version_code=$versionCode;version_name=$versionName;min_sdk=31;certificate_sha256=$certificate;files=$files}
 [IO.File]::WriteAllText((Join-Path $output 'manifest.json'),($manifest | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
-Write-Output "Verified phone update package: $output; version 0.1.1/code2; signing identity preserved"
+Write-Output "Verified phone update package: $output; version $versionName/code$versionCode; signing identity preserved"

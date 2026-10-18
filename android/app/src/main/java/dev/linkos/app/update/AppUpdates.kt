@@ -1,0 +1,72 @@
+package dev.linkos.app.update
+
+import android.app.*
+import android.content.*
+import android.content.pm.PackageManager
+import androidx.core.app.NotificationCompat
+import androidx.core.content.FileProvider
+import dev.linkos.app.R
+import dev.linkos.core.AppUpdateOffer
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+
+data class UpdateState(val enabled:Boolean=true,val phase:String="idle",val detail:String="等待检查更新",val version:String="",val ready:Boolean=false)
+
+/** Network and package validation only. Android's installer owns installation consent and replacement. */
+class AppUpdates(private val app:Application,scope:CoroutineScope){
+    private val prefs=app.getSharedPreferences("linkos-updates",0)
+    private val mutable=MutableStateFlow(UpdateState(enabled=prefs.getBoolean("enabled",true)))
+    val state=mutable.asStateFlow()
+    private val busy=AtomicBoolean(false)
+    private val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).connectTimeout(10,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(10,TimeUnit.MINUTES).build()
+    @Volatile private var offer:AppUpdateOffer?=null
+    private val root get()=File(app.cacheDir,"updates").apply {check(mkdirs() || isDirectory)}
+    init {scope.launch {withContext(Dispatchers.IO){runCatching {val code=installed().longVersionCode;root.listFiles().orEmpty().forEach {file->val match=Regex("LinkOS-([0-9]+)\\.(apk|partial)").matchEntire(file.name);if(match!=null && match.groupValues[1].toLongOrNull()?.let {it<=code}==true && file.canonicalFile.parentFile==root.canonicalFile)file.delete()}}};delay(15_000);while(isActive){if(state.value.enabled)checkForUpdate();delay(6*60*60*1000L)}}}
+    fun setEnabled(value:Boolean){check(prefs.edit().putBoolean("enabled",value).commit());mutable.value=state.value.copy(enabled=value);if(!value)app.getSystemService(NotificationManager::class.java).cancel(7601)}
+    suspend fun checkForUpdate(manual:Boolean=false)=withContext(Dispatchers.IO){
+        if(!busy.compareAndSet(false,true))return@withContext
+        try{
+            mutable.value=state.value.copy(phase="checking",detail="正在检查新版")
+            val next=client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/latest.json").build()).execute().use {r->check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val count=input.read(buffer);if(count<0)break;check(output.size()+count<=16384);output.write(buffer,0,count)};AppUpdateOffer.parse(output.toString("UTF-8"))}}
+            if(next.code<=installed().longVersionCode){offer=null;mutable.value=state.value.copy(phase="current",detail="已是最新版本",version=installed().versionName.orEmpty(),ready=false);return@withContext}
+            val file=File(root,"LinkOS-${next.code}.apk")
+            if(!runCatching {verify(file,next)}.getOrDefault(false)){
+                mutable.value=state.value.copy(phase="downloading",detail="正在下载新版",version=next.version,ready=false)
+                val partial=File(root,"LinkOS-${next.code}.partial")
+                try{client.newCall(Request.Builder().url(next.url).build()).execute().use {r->
+                    check(r.isSuccessful);val body=checkNotNull(r.body);check(body.contentLength()==-1L || body.contentLength()==next.size)
+                    body.byteStream().use {input->partial.outputStream().use {output->val bytes=ByteArray(65536);var total=0L;while(true){if(!state.value.enabled && !manual)error("自动更新已关闭");val count=input.read(bytes);if(count<0)break;total+=count;check(total<=next.size);output.write(bytes,0,count)};check(total==next.size)}}
+                };check(verify(partial,next));check(!file.exists() || file.delete());check(partial.renameTo(file))}finally{partial.delete()}
+            }
+            offer=next;mutable.value=state.value.copy(phase="ready",detail="新版已就绪，等待系统安装确认",version=next.version,ready=true)
+            announce(next)
+        }catch(_:Exception){mutable.value=state.value.copy(phase=if(!state.value.enabled && !manual)"disabled"else"failed",detail=if(!state.value.enabled && !manual)"自动更新已关闭"else"暂时无法更新，保留当前版本")}
+        finally{busy.set(false)}
+    }
+    @Suppress("DEPRECATION")private fun installed()=app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
+    @Suppress("DEPRECATION")private fun verify(file:File,expected:AppUpdateOffer):Boolean{
+        if(!file.isFile || file.length()!=expected.size)return false
+        val digest=MessageDigest.getInstance("SHA-256");file.inputStream().use {input->val bytes=ByteArray(65536);while(true){val n=input.read(bytes);if(n<0)break;digest.update(bytes,0,n)}}
+        if(digest.digest().joinToString(""){"%02x".format(it)}!=expected.sha)return false
+        val archive=app.packageManager.getPackageArchiveInfo(file.absolutePath,PackageManager.GET_SIGNING_CERTIFICATES)?:return false
+        val current=installed()
+        val original=current.signingInfo?.apkContentsSigners?.map {it.toCharsString()}?.toSet().orEmpty()
+        return expected.accepts(archive.packageName,archive.longVersionCode,archive.versionName,archive.signingInfo?.apkContentsSigners?.map {it.toCharsString()}?.toSet().orEmpty(),current.longVersionCode,original)
+    }
+    suspend fun installer():Intent=withContext(Dispatchers.IO){
+        val expected=checkNotNull(offer);val file=File(root,"LinkOS-${expected.code}.apk");check(verify(file,expected))
+        Intent(Intent.ACTION_VIEW).setDataAndType(FileProvider.getUriForFile(app,"${app.packageName}.update",file),"application/vnd.android.package-archive").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    private fun announce(next:AppUpdateOffer){
+        val manager=app.getSystemService(NotificationManager::class.java);manager.createNotificationChannel(NotificationChannel("linkos-update","应用更新",NotificationManager.IMPORTANCE_DEFAULT))
+        val intent=Intent(app,AppUpdateActivity::class.java).setIdentifier("${next.code}:${next.sha}").putExtra("install",true)
+        val open=PendingIntent.getActivity(app,7601,intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        runCatching {manager.notify(7601,NotificationCompat.Builder(app,"linkos-update").setSmallIcon(R.drawable.ic_linkos).setContentTitle("LinkOS ${next.version}").setContentText("新版已下载，点此安装").setContentIntent(open).setAutoCancel(true).build())}
+    }
+}
