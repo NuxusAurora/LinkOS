@@ -1,5 +1,5 @@
 """Publish only an immutable LinkOS release using Aurora's existing release lock."""
-import base64, datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys
+import argparse, base64, datetime, hashlib, json, os, pathlib, re, shutil, subprocess, sys, time
 
 def sha(path):
     digest=hashlib.sha256()
@@ -24,16 +24,38 @@ def validate(root):
     comment=base64.b64decode(entry['signature'],validate=True).decode()
     if not any(line.endswith('\tversion:'+version) for line in comment.splitlines()):raise ValueError('Signed version missing')
     return release
-def publish(root):
+def check_staged(directory,expected,resume):
+    if not directory.exists():return False
+    if not resume:raise ValueError('Published versions are immutable; explicit staged recovery required')
+    if directory.is_symlink() or {p.name for p in directory.iterdir()}!=set(expected):raise ValueError('Staged release contains unexpected files')
+    for name,source in expected.items():
+        target=directory/name
+        if target.is_symlink() or not target.is_file() or sha(target)!=sha(source):raise ValueError('Staged release differs; never overwrite it')
+    return True
+def wait_manifest(url,expected,timeout=20):
+    # Reload signals are asynchronous. This retries reads only, never deployment.
+    deadline=time.monotonic()+timeout;detail=''
+    while True:
+        result=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','5','--resolve','nuxusaurora.cn:443:127.0.0.1',url],capture_output=True)
+        if result.returncode==0:
+            try:
+                if json.loads(result.stdout)==expected:return
+            except (ValueError,UnicodeError):pass
+        detail=result.stderr.decode('utf-8',errors='replace')[-512:]
+        if time.monotonic()>=deadline:raise RuntimeError('Published manifest not ready: '+url+' '+detail)
+        time.sleep(.25)
+def publish(root,resume_staged=False):
     import fcntl
     release=validate(root);version=release['version'];code=release['version_code'];name=release['installer']
     lock=open('/var/lock/aurora-release.lock','a');fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     base=pathlib.Path('/opt/linkos-updates');win=base/'windows'/version;android=base/'android'/str(code)
-    if win.exists() or android.exists():raise ValueError('Published versions are immutable')
     current=base/'windows/latest.json'
     if current.exists() and tuple(map(int,json.loads(current.read_text())['version'].split('.')))>=tuple(map(int,version.split('.'))):raise ValueError('Version must increase')
     old_android=base/'android/latest.json'
     if old_android.exists() and json.loads(old_android.read_text())['version_code']>=code:raise ValueError('Android version code must increase')
+    win_files={name:root/name,'latest.json':root/'windows-latest.json'}
+    android_files={'LinkOS.apk':root/'LinkOS.apk','latest.json':root/'android-latest.json'}
+    win_staged=check_staged(win,win_files,resume_staged);android_staged=check_staged(android,android_files,resume_staged)
     web=pathlib.Path('/var/www/nuxus-homepage/cn-current').resolve(strict=True)
     shared=pathlib.Path('/etc/nginx/snippets/aurora-public-updates.conf');snippet=pathlib.Path('/etc/nginx/snippets/linkos-updates.conf')
     targets=[shared,snippet,base/'windows/latest.json',base/'android/latest.json',web/'portal/tools-view.js',web/'portal/app.js',web/'index.html']
@@ -43,8 +65,11 @@ def publish(root):
         if data is not None:(backup/f'{index}-{path.name}').write_bytes(data)
     (backup/'paths.json').write_text(json.dumps([str(p) for p in targets]))
     try:
-        win.mkdir(parents=True);android.mkdir(parents=True)
-        for source,target in [(root/name,win/name),(root/'LinkOS.apk',android/'LinkOS.apk'),(root/'windows-latest.json',win/'latest.json'),(root/'android-latest.json',android/'latest.json')]:shutil.copyfile(source,target);target.chmod(0o644)
+        for directory,files,staged in [(win,win_files,win_staged),(android,android_files,android_staged)]:
+            if not staged:
+                directory.mkdir(parents=True)
+                for filename,source in files.items():
+                    target=directory/filename;shutil.copyfile(source,target);target.chmod(0o644)
         atomic(snippet,(root/'linkos-updates.conf').read_bytes())
         include=b'include /etc/nginx/snippets/linkos-updates.conf;\n'
         if include not in shared.read_bytes():atomic(shared,include+shared.read_bytes())
@@ -65,8 +90,7 @@ def publish(root):
         atomic(web/'index.html',index.encode())
         subprocess.run(['systemctl','reload','nginx'],check=True)
         for platform in ['windows','android']:
-            result=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','20','--resolve','nuxusaurora.cn:443:127.0.0.1',f'https://nuxusaurora.cn/updates/linkos/{platform}/latest.json'],check=True,capture_output=True)
-            if json.loads(result.stdout)!=json.loads((root/f'{platform}-latest.json').read_text()):raise ValueError('Published manifest differs')
+            wait_manifest(f'https://nuxusaurora.cn/updates/linkos/{platform}/latest.json',json.loads((root/f'{platform}-latest.json').read_text()))
         receipt={'status':'published',**release,'backup':str(backup),'windows':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}','android':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk','page':'https://nuxusaurora.cn/#tools'}
         (backup/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));print(json.dumps(receipt,ensure_ascii=False))
     except BaseException:
@@ -76,7 +100,9 @@ def publish(root):
         subprocess.run(['nginx','-t'],check=True);subprocess.run(['systemctl','reload','nginx'],check=True)
         raise
 if __name__=='__main__':
-    if len(sys.argv)!=2 or os.geteuid()!=0:raise SystemExit('Usage: sudo python3 publish-linkos.py <exact-upload-directory>')
-    source=pathlib.Path(sys.argv[1]).resolve(strict=True)
+    parser=argparse.ArgumentParser();parser.add_argument('directory',type=pathlib.Path);parser.add_argument('--resume-staged',action='store_true',help='Explicit operator-authorized recovery; accepts only identical staged bytes')
+    args=parser.parse_args()
+    if os.geteuid()!=0:raise SystemExit('Requires sudo')
+    source=args.directory.resolve(strict=True)
     if source.parent!=pathlib.Path('/home/ubuntu') or not re.fullmatch(r'linkos-release-[A-Za-z0-9-]+',source.name):raise SystemExit('Unexpected upload directory')
-    publish(source)
+    publish(source,args.resume_staged)

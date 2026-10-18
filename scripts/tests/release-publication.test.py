@@ -1,5 +1,7 @@
 """Offline publication contract checks; never connects to the release server."""
 import base64, importlib.util, json, pathlib, tempfile, unittest
+from unittest.mock import patch
+from subprocess import CompletedProcess
 
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('publisher',ROOT/'scripts/server/publish-linkos.py')
@@ -28,5 +30,24 @@ class PublicationTest(unittest.TestCase):
         self.android['version_code']=4;self.write('android-latest.json',self.android);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
     def test_unexpected_upload_file_rejected(self):
         (self.root/'unexpected.exe').write_bytes(b'other');self.assertRaises(ValueError,publisher.validate,self.root)
+    def test_reload_readiness_waits_for_exact_manifest_without_redeploying(self):
+        replies=[CompletedProcess([],22,b'',b'HTTP 404'),CompletedProcess([],0,b'{"version":"old"}',b''),CompletedProcess([],0,json.dumps(self.win).encode(),b'')]
+        with patch.object(publisher.subprocess,'run',side_effect=replies) as run,patch.object(publisher.time,'sleep'):
+            publisher.wait_manifest('https://nuxusaurora.cn/updates/linkos/windows/latest.json',self.win)
+        self.assertEqual(run.call_count,3)
+        self.assertTrue(all(call.args[0][0]=='curl' for call in run.call_args_list))
+    def test_readiness_failure_is_bounded_and_reports_endpoint(self):
+        reply=CompletedProcess([],22,b'',b'HTTP 404')
+        with patch.object(publisher.subprocess,'run',return_value=reply),patch.object(publisher.time,'sleep'),patch.object(publisher.time,'monotonic',side_effect=[0,0,1]):
+            with self.assertRaisesRegex(RuntimeError,'windows/latest.json.*HTTP 404'):
+                publisher.wait_manifest('https://nuxusaurora.cn/updates/linkos/windows/latest.json',self.win,timeout=.5)
+    def test_staged_recovery_requires_explicit_flag_and_identical_bytes(self):
+        staged=self.root/'staged';staged.mkdir();source=self.root/'LinkOS.apk';target=staged/'LinkOS.apk';target.write_bytes(source.read_bytes());before=target.stat().st_mtime_ns
+        self.assertRaises(ValueError,publisher.check_staged,staged,{'LinkOS.apk':source},False)
+        self.assertTrue(publisher.check_staged(staged,{'LinkOS.apk':source},True));self.assertEqual(target.stat().st_mtime_ns,before)
+        target.write_bytes(b'tampered');self.assertRaises(ValueError,publisher.check_staged,staged,{'LinkOS.apk':source},True);self.assertEqual(target.read_bytes(),b'tampered')
+    def test_staged_recovery_rejects_unexpected_files(self):
+        staged=self.root/'staged';staged.mkdir();(staged/'unexpected').write_bytes(b'keep')
+        self.assertRaises(ValueError,publisher.check_staged,staged,{'LinkOS.apk':self.root/'LinkOS.apk'},True)
 
 if __name__=='__main__':unittest.main()
