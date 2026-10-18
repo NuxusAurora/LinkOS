@@ -18,6 +18,8 @@ Android `AutomaticAudioPolicy` 是纯事件策略；`AutomaticAudio`组合AudioD
 
 ## 更新与发布
 
+0.2.1/code4完整包与差分扩展见[差分维护](package-delta.md)及protocol/package-delta-v1.json；原六字段Android清单和Tauri清单兼容0.2.0，差分元数据分离，当前状态以本轮证据为准。下方0.2.0/code3属于首次发布基线，后续不可复用版本路径。
+
 - 唯一契约 `protocol/app-update-v1.json`；版本0.2.0、Android code3，USB配套仍原Updater/签名与数据保留校验。升级版本同时维护Android、Cargo/lock、tauri、package/lock、phone_update常量、build.rs；package-phone-update从Gradle读取版本，禁止沿用旧SHA。
 - Windows `desktop_update.rs` 独立状态/偏好，通过Tauri v2 updater检查HTTPS。requireSignedVersion=true、拒绝降级、固定下载域和LinkOS路径；签名通过才安装。下载后等待主窗收起/最小化及连续30秒无文件/采集/音频/USB升级/待回执消息动作，再停listener并交给per-user NSIS。失败保留当前程序；安装启动失败恢复原通道。测试实例显式禁用，不访问发布网络或安装。GET `/v1/update`、PUT `/v1/update/configuration`及Tauri命令使用同一Updates状态；API不接受URL或任意安装参数。
 - Android `AppUpdateOffer` 严格16KiB元数据、固定url、上限200MiB、SHA/包/版本/完整原签名集；`AppUpdates`流式下载和私有cache/FileProvider，系统安装器拥有最终确认。新版权限与安装必须在Android界面确认，不能宣称静默安装。设置页 `AppUpdateActivity` 保留自动开关、检查和安装；下载/网络失败不改身份数据，已安装旧缓存按固定文件名清理。

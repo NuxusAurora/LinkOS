@@ -1,12 +1,12 @@
 """Package an already validated, signed LinkOS release without touching production."""
-import argparse, base64, hashlib, json, pathlib, re, shutil, subprocess
+import argparse, base64, hashlib, importlib.util, json, pathlib, re, shutil, subprocess
 from datetime import datetime, timezone
 
 def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
-def package(candidate,output,commit,verification):
+def package(candidate,output,commit,verification,base_candidate=None):
     if not re.fullmatch(r'[0-9a-f]{40}',commit):raise ValueError('Exact source commit required')
     receipt=json.loads(verification.read_text('utf-8'))
     if receipt.get('first_stage')!='passed' or receipt.get('implementation_commit')!=commit:raise ValueError('Passing evidence for this implementation is required')
@@ -22,9 +22,20 @@ def package(candidate,output,commit,verification):
         if receipt.get('artifacts',{}).get(path.name)!=sha(path):raise ValueError('Validated artifact differs: '+path.name)
     output.mkdir(parents=True,exist_ok=False)
     name=f'LinkOS-{version}-setup.exe';shutil.copyfile(installer,output/name);shutil.copyfile(candidate/'phone-package/LinkOS.apk',output/'LinkOS.apk')
-    win={'version':version,'notes':'共享耳机、通知同步、可信连接与自动更新','pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}'}}}
+    win={'version':version,'notes':'按功能授权、设备导航与双端差分更新','pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}'}}}
     android={'package':'dev.linkos.app','version':version,'version_code':code,'size':(output/'LinkOS.apk').stat().st_size,'sha256':sha(output/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}
     release={'version':version,'version_code':code,'source_commit':commit,'installer':name,'first_stage_ticket':receipt['ticket']}
+    if base_candidate is not None:
+        base=json.loads((base_candidate/'phone-package/manifest.json').read_text('utf-8'));previous=base['version_name']
+        if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',previous) or tuple(map(int,previous.split('.')))>=tuple(map(int,version.split('.'))) or base['version_code']>=code:raise ValueError('Delta base must be older')
+        spec=importlib.util.spec_from_file_location('delta_package',root/'scripts/delta-package.py');delta=importlib.util.module_from_spec(spec);spec.loader.exec_module(delta)
+        for platform,source,target in [('windows',base_candidate/f'LinkOS_{previous}_x64-setup.exe',installer),('android',base_candidate/'phone-package/LinkOS.apk',candidate/'phone-package/LinkOS.apk')]:
+            patch=output/f'{platform}-from-{previous}.ldp';metadata=delta.generate(source,target,patch,previous,version)
+            if receipt.get('artifacts',{}).get(patch.name)!=sha(patch):raise ValueError('Validated delta differs: '+patch.name)
+            rebuilt=output/f'{platform}-rebuild-check';delta.apply(source,patch,rebuilt,metadata)
+            if sha(rebuilt)!=sha(target):raise ValueError('Delta reconstruction differs')
+            rebuilt.unlink();(output/f'{platform}-delta.json').write_text(json.dumps(metadata,indent=2)+'\n','utf-8')
+        release['delta_base_version']=previous
     for filename,value in [('windows-latest.json',win),('android-latest.json',android),('release.json',release)]:
         (output/filename).write_text(json.dumps(value,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     for filename in ['publish-linkos.py','linkos-updates.conf']:
@@ -34,5 +45,5 @@ def package(candidate,output,commit,verification):
     return release
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--candidate',type=pathlib.Path,required=True);p.add_argument('--output',type=pathlib.Path,required=True);p.add_argument('--commit',required=True);p.add_argument('--verification',type=pathlib.Path,required=True)
-    a=p.parse_args();print(json.dumps(package(a.candidate,a.output,a.commit,a.verification),ensure_ascii=False))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--candidate',type=pathlib.Path,required=True);p.add_argument('--output',type=pathlib.Path,required=True);p.add_argument('--commit',required=True);p.add_argument('--verification',type=pathlib.Path,required=True);p.add_argument('--base-candidate',type=pathlib.Path)
+    a=p.parse_args();print(json.dumps(package(a.candidate,a.output,a.commit,a.verification,a.base_candidate),ensure_ascii=False))

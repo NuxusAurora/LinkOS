@@ -30,6 +30,17 @@ class PublicationTest(unittest.TestCase):
         self.android['version_code']=4;self.write('android-latest.json',self.android);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
     def test_unexpected_upload_file_rejected(self):
         (self.root/'unexpected.exe').write_bytes(b'other');self.assertRaises(ValueError,publisher.validate,self.root)
+    def delta_files(self):
+        self.release['delta_base_version']='0.1.0';self.write('release.json',self.release)
+        for platform,target in [('windows',self.root/self.release['installer']),('android',self.root/'LinkOS.apk')]:
+            patch=self.root/f'{platform}-from-0.1.0.ldp';patch.write_bytes(b'bounded delta fixture')
+            self.write(f'{platform}-delta.json',dict(format='linkos-copy-v1',base_version='0.1.0',target_version='0.2.0',base_size=100,base_sha256='a'*64,target_size=target.stat().st_size,target_sha256=publisher.sha(target),patch_size=patch.stat().st_size,patch_sha256=publisher.sha(patch)))
+        self.hashes()
+    def test_both_deltas_keep_legacy_manifests_unchanged(self):
+        before=(self.root/'android-latest.json').read_bytes();self.delta_files();self.assertEqual(publisher.validate(self.root),self.release);self.assertEqual((self.root/'android-latest.json').read_bytes(),before)
+    def test_delta_target_and_complete_file_set_are_required(self):
+        self.delta_files();metadata=json.loads((self.root/'windows-delta.json').read_text());metadata['target_sha256']='b'*64;self.write('windows-delta.json',metadata);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
+        self.delta_files();(self.root/'android-from-0.1.0.ldp').unlink();self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
     def test_reload_readiness_waits_for_exact_manifest_without_redeploying(self):
         replies=[CompletedProcess([],22,b'',b'HTTP 404'),CompletedProcess([],0,b'{"version":"old"}',b''),CompletedProcess([],0,json.dumps(self.win).encode(),b'')]
         with patch.object(publisher.subprocess,'run',side_effect=replies) as run,patch.object(publisher.time,'sleep'):

@@ -1,0 +1,19 @@
+# 双端完整包与差分更新
+
+2026-10-18用户授权完整打包、差分、手机/电脑均可更新并发布Aurora。版本0.2.1/code4，状态以本轮HANDOFF/验证记录及唯一真机清单为准；0.2.0已发布字节不可重用或覆盖。
+
+## 责任与入口
+
+唯一二进制/元数据约定protocol/package-delta-v1.json。scripts/delta-package.py生成有界gzip COPY/DATA差分，Android core/BinaryDelta.kt与Windows update_delta.rs只做转换，不网络、不安装、不修改原件。元数据九字段严格类型/大小/版本/SHA；校验base/patch/header/output大小和SHA、最多131072操作，拒绝越界、截断及尾随输出；输出上限350MiB，Android完整包仍200MiB。
+
+Android AppUpdates先读原六字段latest.json，再尝试目标code目录delta.json及固定from-<base-version>.ldp。只有已安装sourceDir/version/SHA对应、差分更小时尝试；失败清私有partial回退一次完整下载。最终仍校验包名/严格升code与versionName/完整原签名集合，然后FileProvider交系统安装器确认。旧0.2.0严格解析器不能接收新增字段，禁止向旧清单加入delta。
+
+Windows desktop_update保留Tauri清单/固定域/签名和空闲门槛。单独获取目标version目录delta.json；基线为状态目录update-cache/current-installer.exe，NSIS POSTINSTALL将自身复制为可选缓存，失败不阻塞安装，缺失/损坏走完整包。不得拿运行EXE当NSIS基线、直接patch安装目录或跳过Tauri Update.verify及install的签名/可信版本验证。差分只影响下载阶段，不改业务空闲/停止/恢复/用户关闭自动更新。测试实例仍禁用网络更新。
+
+scripts/package-release.py --base-candidate <已验证旧正式候选>生成完整包和双端差分，逐字节重建核对；passing回执必须绑定当前实现及完整包/两个patch SHA。上传平铺windows/android-from-<base>.ldp和各自-delta.json；服务端只放到该产品不可变版本目录from-<base>.ldp/delta.json。脚本校验固定完整集合、hash、target与元数据，沿用aurora-release锁、七目标精确回滚/就绪等待，不更改其他产品工具或路由，不自动重试失败发布。
+
+## 后续维护
+
+升级同时改Gradle code/name、package/lock、Cargo/lock、tauri、phone_update常量、build.rs。旧完整NSIS/APK基线须与已发布SHA一致；不能因patch存在声称节省流量，真实大小写入证据，客户端仅选更小匹配patch。旧0.2.0首次通过兼容完整包升级后才有差分解析器；本次发布0.2.0→0.2.1 patch本身不能证明旧客户端已使用它。
+
+FIFO冻结后跑Python差分/发布契约、Kotlin核心和Rust交叉向量/错误基线/截断/边界；构建两APK/lint与签名完整NSIS。实际两个候选逐字节重建，Rust final delta+minisign篡改拒绝、API36 PackageDeltaDeviceTest检查真实APK包/版本/原签名集合，以及UpdateSettingsDeviceTest和隔离EXE/API。真实NSIS安装/缓存落盘与后续网络差分、Android系统安装/拒绝/中断/OEM仍第二阶段，不能把重建成功说成更新已安装。

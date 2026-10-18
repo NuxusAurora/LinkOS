@@ -7,6 +7,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.FileProvider
 import dev.linkos.app.R
 import dev.linkos.core.AppUpdateOffer
+import dev.linkos.core.BinaryDelta
+import dev.linkos.core.DeltaOffer
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import okhttp3.OkHttpClient
@@ -39,7 +41,7 @@ class AppUpdates(private val app:Application,scope:CoroutineScope){
             if(!runCatching {verify(file,next)}.getOrDefault(false)){
                 mutable.value=state.value.copy(phase="downloading",detail="正在下载新版",version=next.version,ready=false)
                 val partial=File(root,"LinkOS-${next.code}.partial")
-                try{client.newCall(Request.Builder().url(next.url).build()).execute().use {r->
+                try{if(!tryDelta(next,partial,manual))client.newCall(Request.Builder().url(next.url).build()).execute().use {r->
                     check(r.isSuccessful);val body=checkNotNull(r.body);check(body.contentLength()==-1L || body.contentLength()==next.size)
                     body.byteStream().use {input->partial.outputStream().use {output->val bytes=ByteArray(65536);var total=0L;while(true){if(!state.value.enabled && !manual)error("自动更新已关闭");val count=input.read(bytes);if(count<0)break;total+=count;check(total<=next.size);output.write(bytes,0,count)};check(total==next.size)}}
                 };check(verify(partial,next));check(!file.exists() || file.delete());check(partial.renameTo(file))}finally{partial.delete()}
@@ -48,6 +50,21 @@ class AppUpdates(private val app:Application,scope:CoroutineScope){
             announce(next)
         }catch(_:Exception){mutable.value=state.value.copy(phase=if(!state.value.enabled && !manual)"disabled"else"failed",detail=if(!state.value.enabled && !manual)"自动更新已关闭"else"暂时无法更新，保留当前版本")}
         finally{busy.set(false)}
+    }
+    private fun tryDelta(next:AppUpdateOffer,output:File,manual:Boolean):Boolean {
+        val patch=File(root,"delta.partial")
+        return try {
+            check(!output.exists() || output.delete())
+            val info=client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/delta.json").build()).execute().use {r->
+                check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val bytes=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val n=input.read(buffer);if(n<0)break;check(bytes.size()+n<=16384);bytes.write(buffer,0,n)};DeltaOffer.parse(bytes.toString("UTF-8"))}
+            }
+            check(info.matches(installed().versionName.orEmpty(),next.version,next.size,next.sha))
+            val base=File(app.applicationInfo.sourceDir);check(base.isFile && base.length()==info.baseSize && BinaryDelta.sha(base)==info.baseSha)
+            client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/from-${info.baseVersion}.ldp").build()).execute().use {r->
+                check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->patch.outputStream().use {out->val buffer=ByteArray(65536);var total=0L;while(true){check(state.value.enabled || manual);val n=input.read(buffer);if(n<0)break;total+=n;check(total<=info.patchSize);out.write(buffer,0,n)};check(total==info.patchSize)}}
+            }
+            check(state.value.enabled || manual);BinaryDelta.apply(base,patch,output,info);check(verify(output,next));true
+        }catch(error:Exception){output.delete();if(error is CancellationException || (!state.value.enabled && !manual))throw error;false}finally{patch.delete()}
     }
     @Suppress("DEPRECATION")private fun installed()=app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)
     @Suppress("DEPRECATION")private fun verify(file:File,expected:AppUpdateOffer):Boolean{

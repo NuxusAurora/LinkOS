@@ -17,12 +17,24 @@ def validate(root):
     if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version) or type(code)!=int or code<1 or not re.fullmatch('[a-f0-9]{40}',release['source_commit']):raise ValueError('Invalid release identity')
     name=f'LinkOS-{version}-setup.exe'
     expected={name,'LinkOS.apk','release.json','windows-latest.json','android-latest.json','publish-linkos.py','linkos-updates.conf'}
+    previous=release.get('delta_base_version')
+    if previous is not None:
+        if not isinstance(previous,str) or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',previous) or tuple(map(int,previous.split('.')))>=tuple(map(int,version.split('.'))):raise ValueError('Invalid delta base')
+        expected|={f'{p}-from-{previous}.ldp' for p in ['windows','android']}|{'windows-delta.json','android-delta.json'}
     if set(hashes)!=expected or release['installer']!=name:raise ValueError('Invalid release files')
     win=json.loads((root/'windows-latest.json').read_text());android=json.loads((root/'android-latest.json').read_text())
     entry=win['platforms']['windows-x86_64']
     if win['version']!=version or entry['url']!=f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}' or android!={'package':'dev.linkos.app','version':version,'version_code':code,'size':(root/'LinkOS.apk').stat().st_size,'sha256':sha(root/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}:raise ValueError('Invalid update manifests')
     comment=base64.b64decode(entry['signature'],validate=True).decode()
     if not any(line.endswith('\tversion:'+version) for line in comment.splitlines()):raise ValueError('Signed version missing')
+    if previous is not None:
+        for platform,target in [('windows',root/name),('android',root/'LinkOS.apk')]:
+            patch=root/f'{platform}-from-{previous}.ldp';info=root/f'{platform}-delta.json'
+            if info.stat().st_size>16384:raise ValueError('Delta metadata too large')
+            metadata=json.loads(info.read_text());keys={'format','base_version','target_version','base_size','base_sha256','target_size','target_sha256','patch_size','patch_sha256'}
+            if set(metadata)!=keys or metadata['format']!='linkos-copy-v1' or metadata['base_version']!=previous or metadata['target_version']!=version:raise ValueError('Invalid delta identity')
+            if any(type(metadata[k])!=int or not 0<metadata[k]<=350*1024*1024 for k in ['base_size','target_size','patch_size']) or any(not isinstance(metadata[k],str) or not re.fullmatch('[a-f0-9]{64}',metadata[k]) for k in ['base_sha256','target_sha256','patch_sha256']):raise ValueError('Invalid delta bounds')
+            if metadata['patch_size']!=patch.stat().st_size or metadata['patch_sha256']!=sha(patch) or metadata['target_size']!=target.stat().st_size or metadata['target_sha256']!=sha(target):raise ValueError('Invalid delta payload')
     return release
 def check_staged(directory,expected,resume):
     if not directory.exists():return False
@@ -55,6 +67,10 @@ def publish(root,resume_staged=False):
     if old_android.exists() and json.loads(old_android.read_text())['version_code']>=code:raise ValueError('Android version code must increase')
     win_files={name:root/name,'latest.json':root/'windows-latest.json'}
     android_files={'LinkOS.apk':root/'LinkOS.apk','latest.json':root/'android-latest.json'}
+    previous=release.get('delta_base_version')
+    if previous is not None:
+        for platform,files in [('windows',win_files),('android',android_files)]:
+            files['delta.json']=root/f'{platform}-delta.json';files[f'from-{previous}.ldp']=root/f'{platform}-from-{previous}.ldp'
     win_staged=check_staged(win,win_files,resume_staged);android_staged=check_staged(android,android_files,resume_staged)
     web=pathlib.Path('/var/www/nuxus-homepage/cn-current').resolve(strict=True)
     shared=pathlib.Path('/etc/nginx/snippets/aurora-public-updates.conf');snippet=pathlib.Path('/etc/nginx/snippets/linkos-updates.conf')

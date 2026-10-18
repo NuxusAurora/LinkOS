@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-18 · 0.2.1/code4完整包与双端差分通过第一阶段
+
+用户明确授权EXE/APK、完整包/差分及Aurora发布。独立codex/dual-platform-delta，#485自查关闭自动时回退门槛后修正，最终#486：Rust125/core107/两APK/lint/完整签名NSIS、实际双端重建/签名、API36两项和隔离EXE通过；前端18/Python5+11同源复用，368输入不变，限定解耦通过。证据、旧端首次完整升级、电脑差分节省有限及实体限制集中[本轮记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)，稳定根.builds/release-021-20261018-01a14e6b。准备本地提交/唯一真机登记/FIFO合入与一次发布，尚未覆盖日常或发布本版，不推送。
+
 ## 2026-10-18 · 体验简化已合入main
 
 实现a41f875；主代理落实用户列出的八项繁琐点与新版三项疑点。#481发现窄屏折行/旧术语后清理修正，最终#482：前端18/Rust124/core106/两APK/lint/Vite、API36九项仪器、双目标呈现夹具和真实隔离EXE/API通过；限定解耦通过。#483固定候选3306d59快进main，实际361输入核对（8文件仅换行、Git blob一致）及29产物SHA保持。[本轮记录](docs/verification/UX_Simplification_2026-10-18.md)集中证据/失败/清理，稳定根.builds/ux-simplification-20261018-01a14e6b；实体待[RD-056–058](docs/verification/Real_Device_Pending.md)。自有测试资源、编译/AVD/profile缓存和两个依赖junction已清理，管理worktree已归档；日常0.2.0保持，未发布或推送，后续正式包须递增版本/code。

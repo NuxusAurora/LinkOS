@@ -1,0 +1,35 @@
+# 0.2.1 双端完整包、差分与 Aurora 发布
+
+用户本轮明确授权EXE/APK发布Aurora、完整打包与差分、两端均可更新。主代理在codex/dual-platform-delta实施，基线main3ffde12bc51900db830872a302ee4ffdbefeaea7；版本0.2.1 / Android code4。未委派代码，不替换日常两端、不推送Git。边界见[计划](../plans/Dual_Platform_Delta.md)和[维护指导](../../.agents/skills/linkos-feature-maintenance/references/package-delta.md)。
+
+稳定证据根D:/tool/LinkOS/.builds/release-021-20261018-01a14e6b；精确命令/环境在run.py、各模式JSON/log及外部操作脚本，368项输入在source-frozen.json。当前正式0.2.0两端清单与远端/本地两基线SHA一致，publication-baseline.json；不使用本地未发布的UX开发APK作旧基线。
+
+## 实现与兼容
+
+完整签名NSIS（含同签手机APK、官方ADB和原生组件）及APK继续原清单。新九字段delta.json仅置于各自目标版本不可变目录，旧Android严格六字段latest.json不加字段。差分协议linkos-copy-v1用gzip COPY/DATA，只重建私有候选，不patch运行程序/用户数据；先核对base/patch/header/target大小和SHA，最多131072操作/350MiB，Android最终APK仍200MiB。
+
+手机基线为已安装sourceDir，重建后仍检查包/版本/完整原签名集并由系统安装器确认。电脑使用可选完整NSIS缓存，安装器POSTINSTALL复制自身到LocalAppData/dev.linkos.desktop/update-cache/current-installer.exe；缓存缺失/错误或差分非更小即完整包。重建结果仍经过Tauri pinned key、可信版本和安装校验，保留主窗收起/连续空闲30秒及业务门槛。差分失败只回退一次完整下载；关闭自动/取消后不因差分失败继续全量下载。
+
+0.2.0没有新解析器，首次升级走兼容完整包；0.2.1支持后续匹配且更小的差分。当前0.2.0→0.2.1差分已生成并作为真实重建验证，不代表旧版已通过差分安装。NSIS本身压缩导致电脑差分与完整包接近，准确大小以最终candidate-checked.json为准，不能宣传与手机相同的节省比例。
+
+## 第一阶段证据与失败
+
+- #485：前端18、Python差分5/发布11、Rust5+120（15手动项忽略）、core107、两APK/lint、签名NSIS、实际双端差分逐字节重建和minisign篡改拒绝通过。API36首轮APK仪器因shell创建外部夹具目录为shell归属而EACCES，记录vm-instrument-fixture-permission-failure.log；仅纠正独立官方AVD夹具目录UID归属，并恢复adbd普通模式后，相同源码两项仪器通过，无需授予应用存储权限。更新设置截图已查看。自查需补关闭自动更新后的回退门槛，清理后failed释放，再修整重排；旧报告/产物元数据保留phase-485。
+- #486：最终只变更AppUpdates.kt和desktop_update.rs关闭/取消门槛；reused-evidence.json核对其余366输入与#485相同，前端/Python/协议证据复用。Rust125、core107、两APK/lint/TypeScript/Vite、完整签名NSIS、实际两端包重建、NSIS签名可信版本/篡改拒绝各1、API36两项及真实隔离EXE ux-486通过；自有AVD/native/构建及监听清理后passed释放。关闭门槛按直接调用链静态复核，真实取消/关闭矩阵留第二阶段。最终368输入原样，产物/报告摘要在artifacts.json与final-input-proof.json；证据清单初次因Windows分隔符键名失败，修正本地记录路径后完整核对，不涉及产品或测试源码。
+
+| 最终包 | 完整字节 | 差分字节 | 说明 |
+| --- | ---: | ---: | --- |
+| Windows NSIS | 17617457 | 17573353 | 只减少44104字节，约0.25%；保留紧凑完整包，不宣传大幅节省 |
+| Android APK | 38824220 | 785659 | 差分约完整包2.02%；实际重建并核对包/原签名集合 |
+
+官方LinkOS_API36/API36 x86_64，明确emulator-5580，独立data/cache/key；不操作物理serial。PackageDeltaDeviceTest用正式0.2.0APK和当前实际patch重建，核对原签名集合/版本与SHA，错误target拒绝清候选；UpdateSettingsDeviceTest实际打开更新/耳机设置且未连接不启动音频。它们不等于系统安装已执行。原生helper/DLL复用#473未改源码交付，构建时逐字节复制，不注册新驱动。
+
+## 限定解耦审查
+
+纯转换模块不导入Android/业务控制器/UI或网络；更新协调器拥有下载/私有partial/缓存选择，原PM/Tauri保留最后验证与安装。安装器只拥有可选基线缓存，损坏不影响业务状态；无用户数据/信任迁移。发布工具只扩展LinkOS固定文件集及既有不可变目录/锁/精确回滚，无其他产品/网关依赖。按直接调用链审查通过；保留原Windows空闲组合层读取Sessions和USB升级快照，未审查全仓库历史耦合。
+
+## 实体、main及发布边界
+
+真实NSIS安装/缓存落盘和下一版网络差分、Android系统安装确认/未知来源/中断/拒绝/OEM、原身份/信任与后台行为仍须唯一真机清单登记。签名与逐字节重建不冒充安装通过。
+
+后续清理、实现提交、真机条目、固定SHA main合入、精确包回执和一次Aurora部署结果在本节收尾记录；发布失败保留目录/回执并停止，不自动重试。公开0.2.0路径及其他Aurora客户端/网关不覆盖。

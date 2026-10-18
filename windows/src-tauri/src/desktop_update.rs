@@ -40,7 +40,13 @@ impl Updates{
         if !allowed_download(update.download_url.as_str()){return Err("更新地址无效".into())}
         self.state.lock().unwrap().version=update.version.clone();
         self.status("downloading","正在下载新版");
-        let bytes=update.download(|_,_|{},||{}).await.map_err(|_|"下载或签名校验失败")?;
+        let bytes=match self.delta(&update).await {
+            Some(bytes)=>bytes,
+            None=>{
+                if !self.snapshot().enabled{self.status("disabled","自动更新已关闭");return Ok(())}
+                update.download(|_,_|{},||{}).await.map_err(|_|"下载或签名校验失败")?
+            },
+        };
         self.status("waiting_idle","新版已就绪，空闲时自动安装");
         let mut idle=IdleGate::default();
         loop{
@@ -59,6 +65,28 @@ impl Updates{
         if update.install(bytes).is_err(){sessions.lock().await.restore_channels().await;return Err("新版安装未启动，已保留当前版本".into())}
         app.restart();
     }
+    async fn delta(&self,update:&tauri_plugin_updater::Update)->Option<Vec<u8>>{
+        use crate::update_delta::{self,Offer};
+        if !update_delta::version(&update.version){return None}
+        let cache=self.path.as_ref()?.parent()?.join("update-cache/current-installer.exe");
+        crate::runtime_config::reject_links(&cache).ok()?;
+        let size=std::fs::metadata(&cache).ok()?.len();if size==0 || size>update_delta::MAX{return None}
+        let client=reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(180)).build().ok()?;
+        let root=format!("https://nuxusaurora.cn/updates/linkos/windows/{}",update.version);
+        let metadata=bounded_download(&client,&format!("{root}/delta.json"),16384).await.ok()?;
+        let offer:Offer=serde_json::from_slice(&metadata).ok()?;
+        if !offer.valid() || offer.base_version!=env!("CARGO_PKG_VERSION") || offer.target_version!=update.version || offer.patch_size>=offer.target_size || offer.base_size!=size{return None}
+        let base=std::fs::read(cache).ok()?;if update_delta::sha(&base)!=offer.base_sha256{return None}
+        let patch=bounded_download(&client,&format!("{root}/from-{}.ldp",offer.base_version),offer.patch_size).await.ok()?;
+        let bytes=update_delta::apply(&base,&patch,&offer).ok()?;
+        // Reconstructed bytes pass the same pinned key AND signed version as full downloads.
+        update.verify(&bytes).ok()?;Some(bytes)
+    }
+}
+async fn bounded_download(client:&reqwest::Client,url:&str,limit:u64)->Result<Vec<u8>,String>{
+    let mut response=client.get(url).send().await.map_err(|_|"下载失败")?;
+    if !response.status().is_success() || response.content_length().is_some_and(|n|n>limit){return Err("下载大小无效".into())}
+    let mut bytes=vec![];while let Some(chunk)=response.chunk().await.map_err(|_|"下载中断")?{if chunk.len() as u64>limit-bytes.len() as u64{return Err("下载超出限制".into())}bytes.extend_from_slice(&chunk)}Ok(bytes)
 }
 fn business_busy(s:&crate::session::SessionService)->bool{
     s.audio.snapshot().active() || s.screen.snapshot(false).active() || s.video.snapshot().active()

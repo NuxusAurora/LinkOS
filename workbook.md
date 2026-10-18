@@ -1,5 +1,14 @@
 # Workbook
 
+## task: release-021-20261018-01a14e6b
+- 负责人：本聊天主代理；不委派代码
+- 状态：用户授权双端完整包、差分更新及Aurora发布
+- 工作区：C:/Users/jacky/.codex/worktrees/ux-release-021/LinkOS，codex/dual-platform-delta；基线main3ffde12bc51900db830872a302ee4ffdbefeaea7
+- 范围：0.2.1/code4元数据、双端有界差分重建/完整回退、打包/发布契约及回归、维护指导/HANDOFF/RUNBOOK/真机清单；保留0.2.0清单兼容，不更改信任/采集确认。
+- 独立缓存与持久证据：D:/tool/LinkOS/.builds/release-021-20261018-01a14e6b；只复用共享只读工具/依赖及已验证原生组件，不覆盖日常两端。
+- 发布：完整签名NSIS与同签APK、双端差分均验证后使用Aurora现有锁/固定目录一次部署；失败保存回执停止，不自动重试；不推送Git、不自动安装日常设备。
+- 协作：共享FIFO测试/合入分别取号，冻结候选；0.2.0客户端首次使用兼容完整包，新版支持后续差分。
+
 2026-10-18 ux-simplification-20261018-01a14e6b收尾：实现a41f875，第一阶段最终#482通过，实体待RD-056–058；#483固定候选3306d59快进main，实际361输入/29产物摘要与静态核对通过。独占测试/编译/AVD/profile缓存和两个自有依赖链接清理，共享目标保持；管理worktree归档，磁盘及Git登记移除，持久产物/日志/截图/摘要在.builds/ux-simplification-20261018-01a14e6b。证据、#481修整历史及限制见docs/verification/UX_Simplification_2026-10-18.md；#484仅文档收尾。无日常安装/发布/推送，活动登记结束，其他记录保持。
 
 2026-10-16 phone-app-update及screen-recovery-fix所属归档完成：#372登记、#380保全/管理归档、#386仅文档收尾。两干净HEAD98acdea/c3786f2已在main；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均确认。122份必要文件逐项SHA一致，238份原D盘文件保持，4个共享junction仅解除自身；净逻辑回收约132.2MiB。稳定证据根D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，准确路径/回执集中docs/verification/Old_Worktree_Release_2026-10-16.md。本轮仅旧工作区释放，无临时缓存，不继续历史开发/构建/测试/部署/关机待办，不操作日常两端，不推送；本任务活动登记结束，其他条目保持。

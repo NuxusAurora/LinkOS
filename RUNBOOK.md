@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 0.2.1 完整包与差分入口
+
+维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；本轮版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前日常安装按下方0.2.0记录，不因服务器新包而自动声称已安装。
+
+版本同步Gradle、package/lock、Cargo/lock、tauri、phone_update常量/build.rs。FIFO冻结后按原流程构建完整同签候选，并以已发布旧NSIS/APK生成差分；Python差分/发布契约、Rust/Kotlin交叉向量/拒绝、真实双端包逐字节重建/签名、API36 PackageDeltaDeviceTest/UpdateSettingsDeviceTest及隔离正式EXE都须验证。fixture放所属模拟器应用目录并保持应用UID归属，不为读取测试夹具授予产品额外存储权限。
+
+清理通过并提交/登记后，`scripts/package-release.py --candidate <新正式候选> --base-candidate <已核对发布SHA的旧正式候选> --output <全新上传目录> --commit <实现完整SHA> --verification <passing回执>`绑定完整NSIS/APK及两个patch摘要。新增各平台delta.json和from-<base-version>.ldp；原Tauri及Android六字段latest.json保持兼容。沿用既有SSH/发布锁与独立LinkOS脚本，一次部署失败即停止，不用Aurora客户端发布入口发布LinkOS。
+
+手机以安装sourceDir重建并保留系统确认；电脑仅用SHA一致的完整NSIS可选缓存，重建后仍Tauri签名/可信版本/空闲安装。0.2.0首次升级使用完整包，新版才支持后续匹配更小的差分。完整包始终保留，差分未节省/基线缺失/校验失败时回退；关闭自动更新/取消不得引出新的完整下载。
+
 ## 体验简化开发入口（2026-10-18）
 
 电脑入口为设备/聊天/通知/设置，顶部当前手机用于聊天/外设/通知/文件与剪贴板呈现。手机权限按功能请求，设置→系统权限可逐项处理；配对统一“配对码”，地址在连接故障排查，离线卡片直接重新连接。收件历史保留打开文件/所在文件夹，通知页可搜索/仅看已开启/批量操作当前结果。入口、边界与更新步骤见[体验简化指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，本轮命令/证据及实体限制集中[验证记录](docs/verification/UX_Simplification_2026-10-18.md)。

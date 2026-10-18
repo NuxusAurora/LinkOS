@@ -167,6 +167,7 @@ async fn transfer_action(device:String,id:String,action:String,state:tauri::Stat
 }
 
 mod desktop_update;
+mod update_delta;
 mod startup;
 #[tauri::command]fn desktop_update_status(state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->desktop_update::Snapshot{state.snapshot()}
 #[tauri::command]fn desktop_update_configure(enabled:bool,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<desktop_update::Snapshot,String>{state.configure(enabled)}

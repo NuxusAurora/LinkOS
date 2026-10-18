@@ -1,6 +1,6 @@
 [package]
 name = "linkos"
-version = "0.2.0"
+version = "0.2.1"
 description = "LinkOS local device discovery"
 edition = "2021"
 
@@ -12,6 +12,8 @@ serde_json = "1"
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-updater = "2"
+flate2 = "1"
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 serde = { version = "1", features = ["derive"] }
 getrandom = "0.3"
 serde_json = "1"
