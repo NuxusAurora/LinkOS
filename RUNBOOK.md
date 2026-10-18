@@ -2,7 +2,7 @@
 
 ## 0.2.1 完整包与差分入口
 
-维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；本轮版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前日常安装按下方0.2.0记录，不因服务器新包而自动声称已安装。
+维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；本轮版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前公开渠道为0.2.1/code4，完整EXE/APK与双端差分已发布，#491公网元数据和下载状态/长度通过。本轮未安装日常两端，下方0.2.0为上次实测安装记录，后续操作前重新核对实际版本。
 
 版本同步Gradle、package/lock、Cargo/lock、tauri、phone_update常量/build.rs。FIFO冻结后按原流程构建完整同签候选，并以已发布旧NSIS/APK生成差分；Python差分/发布契约、Rust/Kotlin交叉向量/拒绝、真实双端包逐字节重建/签名、API36 PackageDeltaDeviceTest/UpdateSettingsDeviceTest及隔离正式EXE都须验证。fixture放所属模拟器应用目录并保持应用UID归属，不为读取测试夹具授予产品额外存储权限。
 
@@ -18,7 +18,7 @@
 
 复跑先FIFO并冻结输入。运行npm test/build、cargo test --offline、Android core:test/两APK/lint；在清洁独立官方API36、明确emulator-5580先执行UXSettingsDeviceTest的firstScreen，再执行该类其余两项与PhoneLayoutDeviceTest、ModuleNavigationDeviceTest、NotificationSettingsDeviceTest。禁止在已授权日常手机执行“未授权”断言或清应用数据。浏览器ux-preview夹具只验证呈现与双目标请求隔离；另以custom-protocol正式前端、显式--test-instance启动检查真实空态/API，隔离输出/状态/WebView，结束精确stop-request清理。
 
-文件API新增POST /v1/files/open（device/id）及POST /v1/files/folder（空对象），使用desktop-api.py原认证，不传任意路径。开发版未安装或发布；当前日常安装仍按下一节0.2.0记录，正式后续版本必须递增版本与Android code并重新打包同源载荷。
+文件API新增POST /v1/files/open（device/id）及POST /v1/files/folder（空对象），使用desktop-api.py原认证，不传任意路径。该实现已包含于上述0.2.1/code4公开包，本轮未安装日常两端；下一节0.2.0为上次实测记录。后续正式版本继续递增版本与Android code并重新打包同源载荷。
 
 ## 当前日常两端：0.2.0/code3（2026-10-18）
 

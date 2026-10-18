@@ -2,7 +2,7 @@
 
 用户本轮明确授权EXE/APK发布Aurora、完整打包与差分、两端均可更新。主代理在codex/dual-platform-delta实施，基线main3ffde12bc51900db830872a302ee4ffdbefeaea7；版本0.2.1 / Android code4。未委派代码，不替换日常两端、不推送Git。边界见[计划](../plans/Dual_Platform_Delta.md)和[维护指导](../../.agents/skills/linkos-feature-maintenance/references/package-delta.md)。
 
-稳定证据根D:/tool/LinkOS/.builds/release-021-20261018-01a14e6b；精确命令/环境在run.py、各模式JSON/log及外部操作脚本，368项输入在source-frozen.json。当前正式0.2.0两端清单与远端/本地两基线SHA一致，publication-baseline.json；不使用本地未发布的UX开发APK作旧基线。
+稳定证据根D:/tool/LinkOS/.builds/release-021-20261018-01a14e6b；精确命令/环境在run.py、各模式JSON/log及外部操作脚本，368项应用阶段输入在source-app-486.json，最终工具阶段370项在source-frozen.json。发布前正式0.2.0两端清单与远端/本地两基线SHA一致，publication-baseline.json；不使用本地未发布的UX开发APK作旧基线。
 
 ## 实现与兼容
 
@@ -43,3 +43,16 @@
 **更正#488备注**：补充公网检查在delta.json返回404后，finish仍被调用并误写“差分JSON/四HEAD通过”。该记录不准确，票库历史保留，本节和后续修复票记录纠正；实际两个完整包HEAD200/长度匹配，两个差分JSON404，差分公网交付尚未通过。根因为nginx旧白名单只有完整EXE/APK，未包含新文件名，不是重建或签名问题。后续只补静态入口与发布后置检查，应用/已发布版本文件不重建、不覆盖。
 
 #489离线修复验证通过：实际nginx规则六路径映射/拒绝、发布必须检查两delta JSON和两patch HEAD、错误状态/大小/有界失败5项，加既有发布11/差分5共21项。小修复包静态validate、AST及旧配置前缀/指纹检查通过；370最终工具输入，只有两server文件改变及两个新server/test入口，Android/Windows运行源码/协议和43产物保持#486；route-tools-489.json。窄范围解耦复核只涉及静态下载/发布后置检查，不改变更新客户端、清单或安装包。此时只验证工具，线上修复须另票取得资格；不重跑原版本发布。
+
+## 最终公网交付与收尾
+
+#490将固定工具候选2dde072d5e813780af8ee52b1836766f74deaa05快进main，实际370输入/43产物一致，11文件仅换行且Git blob相同；main-routes-490.json。#491单独执行受约束的nginx配置修复，2026-10-18T13:31:50Z回执status=routes_repaired、published_packages_unchanged=true，备份/var/backups/nuxus-homepage/linkos-routes-0.2.1-20261018133150；route-repair-receipt.json。只补差分下载白名单，原六不可变载荷及两latest字节保持，未重复发布或覆盖0.2.1。
+
+修复后独立公网检查禁重定向，两delta.json与本地精确元数据一致、两个完整包和两个patch HEAD均200且长度匹配；published-assets.json。当前下载入口为[工具页](https://nuxusaurora.cn/#tools)：
+
+- Windows：[完整安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.1/LinkOS-0.2.1-setup.exe)、[0.2.0→0.2.1差分](https://nuxusaurora.cn/updates/linkos/windows/0.2.1/from-0.2.0.ldp)。
+- Android：[完整APK](https://nuxusaurora.cn/updates/linkos/android/4/LinkOS.apk)、[0.2.0→0.2.1差分](https://nuxusaurora.cn/updates/linkos/android/4/from-0.2.0.ldp)。
+
+上述完整/差分生成、跨语言重建、签名与模拟器证据不代替真实系统安装。0.2.0首次升级走完整包，支持差分的0.2.1须等待后续更高已验证版本才能验收真实网络差分安装。RD-059–060仍待用户集中真机测试；未替换日常安装、未操作真实手机、未推送Git。
+
+自有Cargo/Gradle/AVD/profile及重复未交付候选清理，两个自有依赖junction仅解除自身，共享目标保持；cleanup-cache.json。管理worktree已归档，C:/Users/jacky/.codex/worktrees/ux-release-021/LinkOS磁盘目录及Git登记均已移除，分支/提交保留。release-final、checked-deltas、verified-tests、原upload-0.2.1与独立route-repair包、全部必要日志/截图/回执保留稳定根；清理后43项保留产物逐项SHA核对。#492限定五份文档静态核对与本地收尾提交，不执行新测试、部署、安装或推送；最终SHA、输入/产物核对和归档结果记cleanup-final.json。#488过早通过备注的更正及#491最终通过事实均保留。
