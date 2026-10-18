@@ -1,4 +1,4 @@
-2026-10-17 长时复测：#462熄屏约81秒相机替换失败；#464证明旧MoveFileEx在共享删除读句柄下仍报5。私有摄像头publisher改FileRenameInfoEx POSIX原子替换；#465 Rust120项及真实系统相机120秒回归、正式构建通过，30分钟和音质待复测。详见docs/verification/Media_Lock_Audio_2026-10-17.md；不改身份/权限/原434手机包。
+2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。main仍fe16623有他人workbook未提交，保留独立分支待干净主线FIFO合入，不推送。
 
 # Handoff
 

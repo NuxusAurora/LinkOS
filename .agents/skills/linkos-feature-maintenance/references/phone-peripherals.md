@@ -115,5 +115,5 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 
 第二轮维护：#404实体CPU降至20–31%单核但用户仍卡，RD-051未通过；#405方法采样显示旋转/JPEG编码解码占相机线程约75%。LocalCameraPreview.kt仅消费原bitmap与rotation，方向变换放Canvas draw阶段；PeripheralActivity元数据map剔除bitmap/rotation并distinctUntilChanged，像素只触发预览draw。保持原Image intrinsic物理像素高度、360dp上限和Fit方向比例，避免快门被挤出首屏。CaptureService仅在实际camera流存在时生成原朝向网络JPEG，网络专用rotated在编码后回收，已发布decoded不得回收。验证PreviewDimensionsDeviceTest四方向/边界、YUV、真实Camera2/TLS照片及旋转停止和截图对照；实体CPU/界面帧和用户体验另验，不能以架构/采样代替修复通过。
 
-2026-10-17 长时复测：#462熄屏约81秒相机替换失败；#464证明旧MoveFileEx在共享删除读句柄下仍报5。私有摄像头publisher改FileRenameInfoEx POSIX原子替换；#465 Rust120项及真实系统相机120秒回归、正式构建通过，30分钟和音质待复测。详见docs/verification/Media_Lock_Audio_2026-10-17.md；不改身份/权限/原434手机包。
+2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。main仍fe16623有他人workbook未提交，保留独立分支待干净主线FIFO合入，不推送。
 
