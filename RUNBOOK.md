@@ -2,7 +2,7 @@
 
 ## 0.2.1 完整包与差分入口
 
-维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；本轮版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前公开渠道为0.2.1/code4，完整EXE/APK与双端差分已发布，#491公网元数据和下载状态/长度通过。本轮未安装日常两端，下方0.2.0为上次实测安装记录，后续操作前重新核对实际版本。
+维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前公开渠道为0.2.1/code4，完整EXE/APK与双端差分已发布，#491公网元数据和下载状态/长度通过。随后#494仅电脑实际自动升级0.2.1、原持久状态和完整NSIS缓存通过；手机仍0.2.0，详见下方当前日常记录。
 
 版本同步Gradle、package/lock、Cargo/lock、tauri、phone_update常量/build.rs。FIFO冻结后按原流程构建完整同签候选，并以已发布旧NSIS/APK生成差分；Python差分/发布契约、Rust/Kotlin交叉向量/拒绝、真实双端包逐字节重建/签名、API36 PackageDeltaDeviceTest/UpdateSettingsDeviceTest及隔离正式EXE都须验证。fixture放所属模拟器应用目录并保持应用UID归属，不为读取测试夹具授予产品额外存储权限。
 
@@ -18,9 +18,13 @@
 
 复跑先FIFO并冻结输入。运行npm test/build、cargo test --offline、Android core:test/两APK/lint；在清洁独立官方API36、明确emulator-5580先执行UXSettingsDeviceTest的firstScreen，再执行该类其余两项与PhoneLayoutDeviceTest、ModuleNavigationDeviceTest、NotificationSettingsDeviceTest。禁止在已授权日常手机执行“未授权”断言或清应用数据。浏览器ux-preview夹具只验证呈现与双目标请求隔离；另以custom-protocol正式前端、显式--test-instance启动检查真实空态/API，隔离输出/状态/WebView，结束精确stop-request清理。
 
-文件API新增POST /v1/files/open（device/id）及POST /v1/files/folder（空对象），使用desktop-api.py原认证，不传任意路径。该实现已包含于上述0.2.1/code4公开包，本轮未安装日常两端；下一节0.2.0为上次实测记录。后续正式版本继续递增版本与Android code并重新打包同源载荷。
+文件API新增POST /v1/files/open（device/id）及POST /v1/files/folder（空对象），使用desktop-api.py原认证，不传任意路径。该实现已包含于上述0.2.1/code4公开包，电脑已于#494安装；功能集中矩阵仍按RD-056–058验收。后续正式版本继续递增版本与Android code并重新打包同源载荷。
 
-## 当前日常两端：0.2.0/code3（2026-10-18）
+## 当前日常：电脑0.2.1，手机0.2.0/code3（2026-10-18）
+
+#494实际旧0.2.0签名渠道下载→主窗可见延后→收起空闲安装→自动重启为普通PID7676；安装记录/EXE/API均0.2.1，更新页current。原五持久文件及1条绑定保持，完整NSIS缓存/组件/系统DLL相同，收件16文件存在可读；原手机离线，未验证实时重连。电脑内置USB升级器已自动准备配套APK，手机安装按钮未点击，#494无代理ADB/手机UI操作，手机仍0.2.0。准确命令、签名/摘要、收件比较限制及#493中断集中[实际更新记录](docs/verification/Desktop_Update_0.2.1_2026-10-18.md)。后续先新取号、重核PID/路径/版本；用户暂缓手机时不得为清理或联测操作手机。实际登录启动与后续差分仍待验收。
+
+### #479双端0.2.0安装历史
 
 #479已安装#473正式NSIS/同签APK并核对真实版本、数据保留、系统DLL及原绑定Wi-Fi连接；不再以原.builds/phone-peripherals旧日常EXE作为当前版本。Windows逻辑路径 `C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`，普通PID31904；本次打包Codex运行环境的实际进程路径为 `C:/Users/jacky/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/LinkOS/linkos.exe`。手机HUAWEI PLA-AL10/API31为0.2.0/code3。复跑先新取FIFO并重核当前PID/明确手机serial，不能沿用旧票/旧进程号覆盖安装。
 

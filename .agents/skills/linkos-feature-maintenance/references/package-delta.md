@@ -19,3 +19,5 @@ scripts/package-release.py --base-candidate <已验证旧正式候选>生成完�
 升级同时改Gradle code/name、package/lock、Cargo/lock、tauri、phone_update常量、build.rs。旧完整NSIS/APK基线须与已发布SHA一致；不能因patch存在声称节省流量，真实大小写入证据，客户端仅选更小匹配patch。旧0.2.0首次通过兼容完整包升级后才有差分解析器；本次发布0.2.0→0.2.1 patch本身不能证明旧客户端已使用它。
 
 FIFO冻结后跑Python差分/发布契约、Kotlin核心和Rust交叉向量/错误基线/截断/边界；构建两APK/lint与签名完整NSIS。实际两个候选逐字节重建，Rust final delta+minisign篡改拒绝、API36 PackageDeltaDeviceTest检查真实APK包/版本/原签名集合，以及UpdateSettingsDeviceTest和隔离EXE/API。真实NSIS安装/缓存落盘与后续网络差分、Android系统安装/拒绝/中断/OEM仍第二阶段，不能把重建成功说成更新已安装。
+
+2026-10-18第二阶段#494仅电脑子项通过：旧0.2.0正式下载/可见等待，收起后原更新器自动安装重启0.2.1；五份原身份/信任/偏好文件逐字节保持，完整NSIS缓存及系统组件实际一致。命令、#493物理Esc中断及范围集中[实际更新记录](../../../../docs/verification/Desktop_Update_0.2.1_2026-10-18.md)。原手机离线，用户暂缓手机安装；新电脑内置USB准备APK会自动发生，不能把“未点击安装”说成手机缓存未变。手机实际安装、真实重连及后续更高版本网络差分继续RD-059–060待测。收件摘要采于替换后，仅证明存在可读；原非空聊天/任务历史未覆盖。
