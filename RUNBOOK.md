@@ -2,7 +2,7 @@
 
 ## 自动体验与 Aurora 更新（0.2.0/code3）
 
-第一阶段#473、main合入#474通过；准确结果/同源复用/失败/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)，维护入口为[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。交付在D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；本轮未替换日常客户端或操作真实手机。首次服务器发布清单校验404并已核对回滚，公开渠道尚未上线；发布工具#475九项修复回归通过，恢复同字节暂存须用户明确确认重试。实体和下一版本安装仍按RD-052–055待测。
+第一阶段#473、main合入#474/#476通过，发布工具#475九项回归通过。首次发布404并回滚后，用户明确同意恢复一次，09:27:55Z已发布0.2.0/code3并通过双端HTTPS清单校验；下载入口为[nuxusaurora.cn](https://nuxusaurora.cn/#tools)。准确结果/失败/回执/安装限制见[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)，维护入口为[自动体验指导](.agents/skills/linkos-feature-maintenance/references/automatic-experience.md)。交付在D:/tool/LinkOS/.builds/automatic-experience-01a14e05/release-473；本轮未替换日常客户端或操作真实手机。实体和下一版本安装按RD-052–055待测。
 
 候选构建：先在设计worktree以隔离CARGO_TARGET_DIR构建两APK和原生组件，再运行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -ApkPath <同源app-debug.apk> -ReferenceApkPath <已验证同签名APK> -NativeDirectory <本轮native> -OutputDirectory <全新候选目录>`。脚本生成完整per-user NSIS/.sig、配套phone-package和delivery；更新签名私钥只从用户受限目录读取，不放入候选或日志。所有自动/设备/安装验收仍先FIFO取号。
 

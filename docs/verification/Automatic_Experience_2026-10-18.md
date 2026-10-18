@@ -48,3 +48,15 @@
 重载后的立即404、有效配置和无权限错误提示就绪时序问题，这是推断，未再次修改服务器验证。发布工具独立修复 `1f2fa86`：重载后最多20秒只读等待精确清单；超时回滚并报告端点；显式 `--resume-staged` 仅接受文件集合和全部摘要完全相同的暂存版本，不覆盖任何已发布/变更字节。#475九项离线契约通过，`publication-475.json/log`绑定这两个修改文件；应用/安装包/协议仍复用#473证据。限定解耦复查：仅发布工具与其测试，未新增业务运行依赖。
 
 恢复发布需用户明确确认一次重试，依据Aurora的 `win/docs/server-release-workflow.md` 第4–5节“异常时保留目录和回执，不自动重复部署”“上传或部署失败保留产物和回执并报告，不自动重试”。准备同签同字节恢复包与新工具后再确认；尚未上线，不将本地包或暂存目录当作已发布。
+
+### 用户确认后的恢复发布成功
+
+用户明确回复“允许恢复发布一次”。#476已将最终工具/文档候选d057a1c8fc670402f7d169018f5d168a34059fab快进main，实际核对两个工具摘要与#475一致、其余351输入与六个载荷保持#473，`main-476.json`。本地恢复包保留原Windows/Android清单（含pub_date）和全部安装包字节，仅替换已测发布工具与校验表。Windows本地调用Linux服务端校验工具时使用 `py -3.14 -X utf8 -B`，避免Windows默认GBK解析中文元数据；`recovery-package-verified.json`通过，不是业务包变更。
+
+2026-10-18T09:27:55Z，唯一新上传目录 `/home/ubuntu/linkos-release-0-2-0-recovery-01a14e05`，显式 `--resume-staged` 部署退出0，**status=published**，Windows与Android清单HTTPS校验均通过。`publication-receipt.json`、`deployment-recovery-attempt.json`、`recovery-publish.log`保存成功回执；备份 `/var/backups/nuxus-homepage/linkos-0.2.0-20261018092755`。未覆盖既有版本字节、未改Aurora账号/网关或客户端更新目录；第一次失败回滚证据保留。
+
+- 下载页：<https://nuxusaurora.cn/#tools>
+- Windows：<https://nuxusaurora.cn/updates/linkos/windows/0.2.0/LinkOS-0.2.0-setup.exe>，SHA256 `e9a520d4262933f6c3d2caac2a3e4356b153658c6761b4e9c90621b213b81ec9`
+- Android：<https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk>，SHA256 `3e1ff01932a32124adfcf1f5f79eb4e597d8e41c6105e2dbff80d6aed9194e4e`
+
+首次安装与下一版本真实自动替换仍按RD-055待验收；本次只发布，不安装日常两端。自有测试profile、Cargo/AVD缓存、失败候选/重复native缓存及两个依赖junction已清理，共享工具/依赖目标保持。发布包、签名、日志、截图、测试报告、源码/产物摘要保留稳定证据根；管理worktree归档结果以同根 `cleanup-final.json` 和任务artifact状态为准。签名私钥留在用户受限ACL目录，不在包/仓库。最终文档再按FIFO合入并静态核对，不重复未变化的业务测试，不推送Git。

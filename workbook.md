@@ -123,16 +123,4 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 2026-10-18 media-merge-01a14dd7合入收尾：#468原样保存主线既有workbook收尾，#469固定候选8d08c957快进main且实际核对通过；#470维护交接和当前入口。原记录均保留，无临时缓存；小型持久回执在.builds/media-merge-20261018-01a14dd7，详见docs/verification/Media_Output_Merge_2026-10-18.md。管理工具拒绝跨聊天附属，已合入干净worktree保留；未重新构建、部署或推送，本任务活动登记结束。
 
-## task: automatic-experience-01a14e05
-- 负责人：当前体验自动化聊天（主代理）
-- 开始：2026-10-18（America/Los_Angeles）
-- 更新：2026-10-18（America/Los_Angeles）
-- 状态：实现及RD-052–055已提交，#474已合入main；首次服务器发布校验404并回滚，停止自动重试
-- 正在做：核对服务器回滚，修复发布工具的重载就绪检查与显式恢复入口；新外部发布须用户确认重试。
-- 为什么：用户要求减少手动操作，并发布到 Aurora 自动更新；已确认“共享二级”指共享耳机，Aurora 为 nuxusaurora.cn，连接方法在现有 Aurora 项目。
-- 涉及范围：预计 Android audio/notifications/LinkRuntime、core 配对与策略、Windows 音频/通知/更新器、协议/打包发布脚本及受影响维护指导、HANDOFF/RUNBOOK/验收记录。
-- 工作区：C:/Users/jacky/.codex/worktrees/automatic-experience/LinkOS；分支 codex/automatic-experience；基线 0015accd050cf7671643ec770a996dfbf5649e41。
-- 共享资源：复用主仓库 .tools 的只读JDK/Cargo及受工具锁管理的Gradle下载缓存、windows/node_modules依赖；worktree内两个junction仅供依赖复用。#473自有AVD/EXE/测试包及reverse均已清理，日常PID31604与真实手机保持。Aurora源仓库仅读，尚未发布。
-- 独立缓存区：D:/tool/LinkOS/.builds/automatic-experience-01a14e05；签名私钥位于用户受限ACL的 .codex/secrets/linkos-updates，不进入仓库、包或日志。
-- 当前改动/影响：通知默认/排除、真实耳机策略、启动/网络触发及双端安全更新实现完成；#473实际TLS通知、设置、音频平台与隔离EXE/API通过，签名安装包校验/篡改拒绝通过，core106/Rust124/前端15及发布脚本回归同源通过。准确证据、失败与限定解耦见docs/verification/Automatic_Experience_2026-10-18.md；硬件/系统安装/下一版升级待测。
-- 协作提示：保留原 workbook 全部条目及其他 worktree；本轮未操作正式两端、系统权限或远端 Git。
+2026-10-18 automatic-experience-01a14e05收尾：0.2.0/code3实现9a4bb97、发布工具1f2fa86；第一阶段#473/#475及main#474/#476通过，RD-052–055登记待集中。首次发布回滚后用户明确允许一次恢复，09:27:55Z成功发布nuxusaurora.cn，双端清单通过；日常两端与共享依赖保持，不推送Git。必要包/日志/截图/回执保留.builds/automatic-experience-01a14e05，自有测试profile/AVD/Cargo/失败候选缓存和junction已清理；管理归档结果见同根cleanup-final.json，详细交接集中docs/verification/Automatic_Experience_2026-10-18.md。

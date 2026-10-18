@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-18 · 自动体验已合入，Aurora首次发布回滚
+## 2026-10-18 · 自动体验0.2.0已合入并发布Aurora
 
-实现9a4bb97（0.2.0/code3），#473通过并登记[RD-052–055](docs/verification/Real_Device_Pending.md)，#474已快进main且实际353输入/六组件摘要核对通过。首次Aurora发布在nginx重载后立即校验清单404，已回滚；只读逐字节核对原配置/网页/清单保持，未自动重试。发布工具修复1f2fa86及#475九项离线契约通过，应用包未变，恢复发布须用户明确确认。准确证据/失败/解耦集中[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)；证据及release-473在D:/tool/LinkOS/.builds/automatic-experience-01a14e05。原日常PID31604及真实手机保持，未推送。首次须安装0.2.0才具备后续更新渠道；实体/系统确认/下一版本安装待集中。
+实现9a4bb97（0.2.0/code3），#473通过并登记[RD-052–055](docs/verification/Real_Device_Pending.md)，#474/#476快进main并实际核对输入/载荷通过；发布工具1f2fa86/#475九项回归通过。首次发布404并精确回滚；用户明确允许恢复一次后09:27:55Z部署成功，双端HTTPS清单通过，下载位于[nuxusaurora.cn](https://nuxusaurora.cn/#tools)。准确证据/失败/解耦/发布回执集中[本轮记录](docs/verification/Automatic_Experience_2026-10-18.md)；稳定证据及release-473在D:/tool/LinkOS/.builds/automatic-experience-01a14e05。自有测试资源/缓存及依赖junction清理，管理worktree归档结果见同根cleanup-final.json；共享依赖、日常PID31604与真实手机保持，未推送Git。旧版首次须安装0.2.0，系统通知访问/手机声音/安装确认仍保留；实体和下一版本安装待集中。
 
 ## 2026-10-18 · 媒体输出修复已合入main
 
