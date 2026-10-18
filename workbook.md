@@ -118,3 +118,13 @@
 acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保留，开发子任务结束；原集中验收继续。
 
 2026-10-17 media-output-recovery-01a14d31结束：修复与#465/#467长时熄屏及用户语音听感通过，实际结果/限制见docs/verification/Media_Lock_Audio_2026-10-17.md及RD-051。测试资格/采集/消费者/helper/帧目录已清理；保留交付、证据与配置备份，独占编译缓存清理。main他人workbook未提交阻塞合入，保留独立分支/工作区待FIFO快进；不推送。
+
+## task: media-merge-01a14dd7
+- 负责人：当前合入聊天；主代理执行。
+- 开始：2026-10-18（America/Los_Angeles，用户日期）。
+- 状态：进行中；核对固定候选cb10860、原main fe16623及验证证据。
+- 目标：按用户“开始合并”授权，原样保存main已结束任务的workbook收尾，再同步并FIFO快进媒体修复。
+- 范围：Git合入、workbook、HANDOFF/RUNBOOK及对应验收记录；不修改运行代码，不推送或重新部署。
+- 共享资源：同仓库FIFO、main checkout D:/tool/LinkOS；现有日常应用与持久交付保持。
+- 独立缓存区：无临时缓存；必要持久回执使用D:/tool/LinkOS/.builds/media-merge-20261018-01a14dd7。
+- 协作提示：保留其他任务记录；来源聊天空闲，工作区归档须另核管理归属与依赖。
