@@ -12,6 +12,8 @@ Windows desktop_update保留Tauri清单/固定域/签名和空闲门槛。单独
 
 scripts/package-release.py --base-candidate <已验证旧正式候选>生成完整包和双端差分，逐字节重建核对；passing回执必须绑定当前实现及完整包/两个patch SHA。上传平铺windows/android-from-<base>.ldp和各自-delta.json；服务端只放到该产品不可变版本目录from-<base>.ldp/delta.json。脚本校验固定完整集合、hash、target与元数据，沿用aurora-release锁、七目标精确回滚/就绪等待，不更改其他产品工具或路由，不自动重试失败发布。
 
+静态nginx白名单必须同时覆盖两端delta.json和from-<semver>.ldp；发布成功前verify_delta_routes检查两元数据及两patch HEAD长度，不能只检查latest。0.2.1首次部署进程成功后补充检查发现差分404，独立repair-linkos-routes.py只修复该已发布版本下载规则：限定原上传目录、当前清单/六个已发布文件SHA和旧配置指纹、只追加LinkOS规则，同锁备份/语法检查/重载/路由验证，失败仅回滚配置，不重发或覆盖版本。该工具是本次窄范围修复，不能作为通用重发入口；准确更正/结果见0.2.1验证记录。
+
 ## 后续维护
 
 升级同时改Gradle code/name、package/lock、Cargo/lock、tauri、phone_update常量、build.rs。旧完整NSIS/APK基线须与已发布SHA一致；不能因patch存在声称节省流量，真实大小写入证据，客户端仅选更小匹配patch。旧0.2.0首次通过兼容完整包升级后才有差分解析器；本次发布0.2.0→0.2.1 patch本身不能证明旧客户端已使用它。

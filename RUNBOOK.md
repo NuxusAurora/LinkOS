@@ -8,6 +8,8 @@
 
 清理通过并提交/登记后，`scripts/package-release.py --candidate <新正式候选> --base-candidate <已核对发布SHA的旧正式候选> --output <全新上传目录> --commit <实现完整SHA> --verification <passing回执>`绑定完整NSIS/APK及两个patch摘要。新增各平台delta.json和from-<base-version>.ldp；原Tauri及Android六字段latest.json保持兼容。沿用既有SSH/发布锁与独立LinkOS脚本，一次部署失败即停止，不用Aurora客户端发布入口发布LinkOS。
 
+发布成功前必须检查两delta.json和两patch HEAD及长度，不能只检查latest或本地文件。nginx白名单与测试入口scripts/tests/update-routes.test.py一并维护；0.2.1已发布包的下载规则窄修复工具及旧配置/六载荷/当前频道约束见差分维护，禁止拿其重发版本或放开其他产品路径。
+
 手机以安装sourceDir重建并保留系统确认；电脑仅用SHA一致的完整NSIS可选缓存，重建后仍Tauri签名/可信版本/空闲安装。0.2.0首次升级使用完整包，新版才支持后续匹配更小的差分。完整包始终保留，差分未节省/基线缺失/校验失败时回退；关闭自动更新/取消不得引出新的完整下载。
 
 ## 体验简化开发入口（2026-10-18）

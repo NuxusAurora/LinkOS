@@ -56,6 +56,24 @@ def wait_manifest(url,expected,timeout=20):
         detail=result.stderr.decode('utf-8',errors='replace')[-512:]
         if time.monotonic()>=deadline:raise RuntimeError('Published manifest not ready: '+url+' '+detail)
         time.sleep(.25)
+
+def wait_size(url,size,timeout=20):
+    deadline=time.monotonic()+timeout
+    while True:
+        result=subprocess.run(['curl','--head','--fail','--silent','--show-error','--max-time','5','--resolve','nuxusaurora.cn:443:127.0.0.1',url],capture_output=True)
+        headers=result.stdout.decode('ascii',errors='replace')
+        lengths=re.findall(r'^Content-Length:\s*([0-9]+)\s*$',headers,flags=re.I|re.M)
+        if result.returncode==0 and re.search(r'^HTTP/\S+ 200\b',headers,flags=re.M) and lengths and int(lengths[-1])==size:return
+        if time.monotonic()>=deadline:raise RuntimeError('Published download not ready: '+url)
+        time.sleep(.25)
+
+def verify_delta_routes(root,release):
+    previous=release.get('delta_base_version')
+    if previous is None:return
+    for platform,part in [('windows',release['version']),('android',str(release['version_code']))]:
+        base=f'https://nuxusaurora.cn/updates/linkos/{platform}/{part}'
+        wait_manifest(base+'/delta.json',json.loads((root/f'{platform}-delta.json').read_text()))
+        wait_size(base+f'/from-{previous}.ldp',(root/f'{platform}-from-{previous}.ldp').stat().st_size)
 def publish(root,resume_staged=False):
     import fcntl
     release=validate(root);version=release['version'];code=release['version_code'];name=release['installer']
@@ -107,6 +125,7 @@ def publish(root,resume_staged=False):
         subprocess.run(['systemctl','reload','nginx'],check=True)
         for platform in ['windows','android']:
             wait_manifest(f'https://nuxusaurora.cn/updates/linkos/{platform}/latest.json',json.loads((root/f'{platform}-latest.json').read_text()))
+        verify_delta_routes(root,release)
         receipt={'status':'published',**release,'backup':str(backup),'windows':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}','android':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk','page':'https://nuxusaurora.cn/#tools'}
         (backup/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));print(json.dumps(receipt,ensure_ascii=False))
     except BaseException:
