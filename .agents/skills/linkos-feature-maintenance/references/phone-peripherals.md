@@ -1,5 +1,7 @@
 # 手机外设、拍照与只读文件夹
 
+最新#459第一阶段：真实持续消费发现SHCreateStreamOnFileEx不允许producer原子替换，现用共享READ/WRITE/DELETE打开、最多2MiB内存快照并先关文件再解码；错误/陈旧仍黑屏。CameraDirectory名称用16字节CSPRNG的32hex，不使用base64路径片段。回归延长为持续10秒非黑且无demux I/O错误，stderr并发有界drain，结束检查目录删除。候选delivery-final5，真机最终复测继续；不沿用下方短窗口通过作持续结论。
+
 ## 系统消费者与临时帧目录（2026-10-17追加）
 
 最终#456第一阶段通过，#450实体麦克风持续及实际CABLE信号子项通过，最终相机实体仍待复测。更新必须核对COM注册的ProgramFiles DLL，不能只替换应用旁DLL。此机FrameServer对私有AppData帧GetFileAttributesEx返回80070003；同组件ProgramData受控图正常。media_bridge.rs的CameraDirectory由Bridge持有，SHGetKnownFolderPath取得ProgramData，每次随机128位目录且create_dir拒绝已有路径，首次写图前保护DACL为当前用户/SYSTEM/管理员F及LOCAL_SERVICE RX；失败/停止只回收自身jpg/pending/空目录，身份/信任不迁移。SimpleMediaStream每次拉帧最多等待34ms，避免数百fps重复解码。修改后先实际注册系统消费者回归camera_frames_reach_system_consumer_and_clean_up（LINKOS_FFMPEG、相邻匹配helper、先取号），要求至少8非黑帧及临时目录删除，再做真实手机/HOME/双采集/停止。临时ETW已移除，完整失败/摘要见恢复记录；不把空黑帧或进程退出0作通过。

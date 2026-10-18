@@ -85,8 +85,22 @@ HRESULT SimpleFrameGenerator::_CreateRGB32Frame(
     ULARGE_INTEGER current{}, modified{};current.LowPart=now.dwLowDateTime;current.HighPart=now.dwHighDateTime;
     modified.LowPart=data.ftLastWriteTime.dwLowDateTime;modified.HighPart=data.ftLastWriteTime.dwHighDateTime;
     if(current.QuadPart<modified.QuadPart || current.QuadPart-modified.QuadPart>20000000ULL)return S_OK;
+    // The producer atomically replaces the live JPEG. A decoder stream opened
+    // without FILE_SHARE_DELETE intermittently prevents that replacement.
+    // Read one immutable, bounded snapshot with delete sharing, then release
+    // the file before decoding; WIC only retains the memory stream.
+    wil::unique_hfile file(CreateFileW(framePath.c_str(),GENERIC_READ,
+        FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+    if(!file)return S_OK;
+    LARGE_INTEGER encodedSize{};
+    if(!GetFileSizeEx(file.get(),&encodedSize) || encodedSize.QuadPart<=0 || encodedSize.QuadPart>2*1024*1024)return S_OK;
+    std::vector<BYTE> encoded(static_cast<size_t>(encodedSize.QuadPart));
+    DWORD read=0;
+    if(!ReadFile(file.get(),encoded.data(),static_cast<DWORD>(encoded.size()),&read,nullptr) || read!=encoded.size())return S_OK;
+    file.reset();
     wil::com_ptr_nothrow<IStream> stream;
-    if(FAILED(SHCreateStreamOnFileEx(framePath.c_str(),STGM_READ|STGM_SHARE_DENY_NONE,FILE_ATTRIBUTE_NORMAL,FALSE,nullptr,&stream)))return S_OK;
+    stream.attach(SHCreateMemStream(encoded.data(),static_cast<UINT>(encoded.size())));
+    if(!stream)return E_OUTOFMEMORY;
     wil::com_ptr_nothrow<IWICImagingFactory> factory;
     if(FAILED(CoCreateInstance(CLSID_WICImagingFactory,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(&factory))))return S_OK;
     wil::com_ptr_nothrow<IWICBitmapDecoder> decoder;

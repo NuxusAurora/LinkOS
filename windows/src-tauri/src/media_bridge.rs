@@ -172,7 +172,10 @@ impl CameraDirectory {
             CoTaskMemFree(Some(value.0.cast()));
             PathBuf::from(root.map_err(|_|"系统摄像头临时目录无效")?)
         };
-        let path=root.join(format!("LinkOS-Camera-{}",crate::session_protocol::random()?));
+        let mut nonce=[0u8;16];
+        getrandom::fill(&mut nonce).map_err(|_|"摄像头临时目录随机数不可用")?;
+        let name:String=nonce.iter().map(|value|format!("{value:02x}")).collect();
+        let path=root.join(format!("LinkOS-Camera-{name}"));
         // create_dir (not create_dir_all) rejects pre-existing/reparse targets.
         std::fs::create_dir(&path).map_err(|_|"无法创建系统摄像头临时目录")?;
         let dir=Self(path);
@@ -407,6 +410,10 @@ mod tests {
         let mut bridge=Bridge::camera(std::env::temp_dir().join("unused-camera-state.jpg")).unwrap();
         let path=bridge.frame.clone().unwrap();
         let directory=path.parent().unwrap().to_path_buf();
+        let name=directory.file_name().unwrap().to_str().unwrap();
+        let nonce=name.strip_prefix("LinkOS-Camera-").unwrap();
+        assert_eq!(nonce.len(),32);
+        assert!(nonce.bytes().all(|value|value.is_ascii_hexdigit()));
         println!("isolated camera directory {}",directory.display());
         let mut jpeg=Vec::new();
         image::codecs::jpeg::JpegEncoder::new(&mut jpeg).encode(&[210,100,60].repeat(480*640),480,640,image::ExtendedColorType::Rgb8).unwrap();
@@ -415,9 +422,16 @@ mod tests {
         let name=names.lines().find(|line|line.contains("LinkOS Phone Camera") && line.contains("(video)"))
             .and_then(|line|line.split('"').nth(1)).expect("registered LinkOS camera");
         let mut consumer=Command::new(ffmpeg).creation_flags(0x08000000)
-            .args(["-hide_banner","-nostdin","-f","dshow","-i",&format!("video={name}"),"-frames:v","8","-vf","signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG","-f","null","-"])
+            .args(["-hide_banner","-nostdin","-f","dshow","-i",&format!("video={name}"),"-t","10","-vf","signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG","-f","null","-"])
             .stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
-        let deadline=Instant::now()+Duration::from_secs(15);
+        let mut stderr=consumer.stderr.take().unwrap();
+        let reader=std::thread::spawn(move || {
+            use std::io::Read;
+            let mut bytes=Vec::new();
+            stderr.by_ref().take(1024*1024).read_to_end(&mut bytes).unwrap();
+            bytes
+        });
+        let deadline=Instant::now()+Duration::from_secs(25);
         let mut timed_out=false;
         loop {
             if consumer.try_wait().unwrap().is_some(){break;}
@@ -426,10 +440,11 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         let result=consumer.wait_with_output().unwrap();
-        let output=String::from_utf8_lossy(&result.stderr);
+        let bytes=reader.join().unwrap();
+        let output=String::from_utf8_lossy(&bytes);
         let levels:Vec<f64>=output.lines().filter_map(|line|line.split("lavfi.signalstats.YAVG=").nth(1)?.parse().ok()).collect();
         assert!(!timed_out && result.status.success(),"{output}");
-        assert!(levels.len()>=8 && levels.iter().all(|value|*value>50.0),"{output}");
+        assert!(levels.len()>=150 && levels.iter().all(|value|*value>50.0) && !output.contains("Error during demuxing"),"{output}");
         drop(bridge);
         assert!(!path.exists() && !directory.exists(),"capture stop must remove its own transient frame and directory");
     }

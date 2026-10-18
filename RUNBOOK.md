@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+最新候选改为`.builds/media-output-recovery-20261017-01a14d31/delivery-final5`，摘要artifacts-final5.json、源码source-final5.json，第一阶段#459。原生读取必须允许FILE_SHARE_DELETE，并在WIC解码前关闭帧文件；最多2MiB快照，禁止恢复不允许原子替换的SHCreateStreamOnFileEx。目录名为16字节随机数的32hex。系统消费者回归现要求持续10秒非黑且无demux I/O错误/目录残留，不能只取8帧。最终实体复测继续。
+
 ## 2026-10-17 · 媒体恢复最终候选与注册位置
 
 最终候选在`.builds/media-output-recovery-20261017-01a14d31/delivery-final3`，准确摘要artifacts-final3.json，#456第一阶段通过；最终实体复测继续。更新三文件还必须通过scripts/install-camera.ps1更新注册表实际指向的ProgramFiles DLL并核对SHA，旁置DLL不能代表系统在用版本。Bridge自动建立每次采集独立、受限DACL的ProgramData临时帧目录，失败/停止删除自身jpg/pending/空目录，不手动放宽AppData权限。真正系统消费者回归：匹配helper置于测试EXE旁、注册匹配DLL、明确LINKOS_FFMPEG后运行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；先领Windows队列，要求非黑帧和清理，退出0或可枚举不足以通过。完整阶段/命令见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。

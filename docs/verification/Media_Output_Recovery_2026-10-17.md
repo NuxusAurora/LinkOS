@@ -1,5 +1,13 @@
 # 实时媒体输出恢复（2026-10-17）
 
+最新候选为delivery-final5/artifacts-final5.json/source-final5.json，最终第一阶段#459通过；下方#449/456及其待测状态保留为过程证据。最终实体复测继续。
+
+## #457–459 持续替换竞争
+
+#457保原配置部署dad09d8后，真实手机画面首次非黑（36样本、YAVG70.05–72.66），但150输入包时“无法替换本机存储”，实际只消费1.64秒，整票failed。SHCreateStreamOnFileEx的共享模式不含FILE_SHARE_DELETE，解码持有文件时阻止producer原子替换。改为CreateFileW共享READ/WRITE/DELETE，最多2MiB完整内存快照，先关文件再WIC解码；缺失/陈旧/错误仍黑屏，不重试放宽权限。随机目录另改用16字节CSPRNG的32位hex，避免原base64中的路径分隔符。#458 Rust119与同源原生生命周期/节流/黑屏通过，但延长测试前发现stderr须并发有界读取，故interrupted清理释放后调整测试。#459 Rust119、显式Bridge→注册FrameServer在持续替换期间10秒非黑输出及32hex/目录清理、正式custom-protocol EXE隔离API/合作退出0通过；注册DLL匹配731e8e3c…，原生复用同源#458，Android复用同源#448。真实手机/HOME/双采集仍须最终实体票，不把短窗口画面当持续通过。
+
+解耦补充：内存快照只在Windows媒体源内部，文件句柄在解码前释放；producer继续独占原子替换，无新重试控制器、共享锁或协议变化。帧内存输入上限2MiB；测试stderr独立有界drain，不把测试管道堵塞误当生产故障。
+
 ## 状态与版本
 
 独立工作区 `C:/Users/jacky/.codex/worktrees/media-output-recovery/LinkOS`，分支 `codex/media-output-recovery`，基线 `fe1662320221faf13be59db864e24b00d49fa50c`。用户要求修复#444麦克风输出阻塞，再排查摄像头读帧超时，并在修复后复测。当前**最终第一阶段#456通过；#450麦克风子范围通过；追加摄像头路径修复待最终真机复测**。

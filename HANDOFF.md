@@ -1,5 +1,7 @@
 # Handoff
 
+最新：#457真实画面已非黑但持续原子替换竞争失败，已补FILE_SHARE_DELETE/最多2MiB快照后关文件再解码及32hex随机目录；#459 Rust119、真正系统摄像头持续10秒非黑/清理、正式EXE隔离API通过，delivery-final5为最终候选，实体复测继续。下方为过程记录，准确失败/摘要集中于恢复记录。
+
 ## 2026-10-17 · 媒体系统消费者追加修复
 
 #450麦克风前台60/HOME60/双采集30秒及CABLE Output实际信号通过，12908包淘汰10；相机另发现实际注册DLL遗漏和FrameServer无法读取AppData路径。已补Bridge持有的受限随机ProgramData临时帧目录/回收及原生有界节流，临时ETW已移除。#456最终Rust119、真正Bridge→注册系统摄像头8个非黑帧/目录清理、正式EXE隔离API通过；同源原生#455、Android#448复用。候选delivery-final3，最终真机画面待继续。准确证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)；main既有workbook改动保留，分支尚未合入，不推送。
