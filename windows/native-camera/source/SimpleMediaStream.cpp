@@ -15,7 +15,8 @@ namespace winrt::WindowsSample::implementation
     HRESULT SimpleMediaStream::Initialize(
             _In_ SimpleMediaSource* pSource,
             _In_ DWORD dwStreamId,
-            _In_ MFSampleAllocatorUsage allocatorUsage
+            _In_ MFSampleAllocatorUsage allocatorUsage,
+            _In_z_ const wchar_t* framePath
         )
     {
         winrt::slim_lock_guard lock(m_Lock);
@@ -24,6 +25,8 @@ namespace winrt::WindowsSample::implementation
         wil::com_ptr_nothrow<IMFAttributes> attrs;
 
         RETURN_HR_IF_NULL(E_INVALIDARG, pSource);
+        RETURN_HR_IF_NULL(E_INVALIDARG, framePath);
+        m_framePath = framePath;
         m_parent = pSource;
 
         m_dwStreamId = dwStreamId;
@@ -437,14 +440,10 @@ namespace winrt::WindowsSample::implementation
                 RETURN_IF_NULL_ALLOC_MSG(m_spFrameGenerator, "Fail to create SimpleFrameGenerator");
             }
             RETURN_IF_FAILED(m_spFrameGenerator->Initialize(m_spMediaType.get()));
-            wil::com_ptr_nothrow<IMFMediaSourceEx> source;
-            wil::com_ptr_nothrow<IMFAttributes> attributes;
-            RETURN_IF_FAILED(m_parent->QueryInterface(IID_PPV_ARGS(&source)));
-            RETURN_IF_FAILED(source->GetSourceAttributes(&attributes));
-            wil::unique_cotaskmem_string path;
-            UINT32 length = 0;
-            RETURN_IF_FAILED(attributes->GetAllocatedString(LINKOS_FRAME_PATH, &path, &length));
-            m_spFrameGenerator->framePath = path.get();
+            // Source::Start already holds the source lock while starting us.
+            // Use the immutable initialization value instead of calling back
+            // into GetSourceAttributes and re-entering that non-recursive lock.
+            m_spFrameGenerator->framePath = m_framePath;
         }
 
         if (bSendEvent)

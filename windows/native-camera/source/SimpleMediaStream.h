@@ -31,7 +31,7 @@ namespace winrt::WindowsSample::implementation
         IFACEMETHODIMP GetStreamState(_Out_ MF_STREAM_STATE* pState) override;
 
         // Non-interface methods.
-        HRESULT Initialize(_In_ SimpleMediaSource* pSource, _In_ DWORD streamId, _In_ MFSampleAllocatorUsage allocatorUsage);
+        HRESULT Initialize(_In_ SimpleMediaSource* pSource, _In_ DWORD streamId, _In_ MFSampleAllocatorUsage allocatorUsage, _In_z_ const wchar_t* framePath);
         HRESULT Start(_In_ IMFMediaType* pMediaType);
         HRESULT Stop(_In_ bool fSendEvent);
         HRESULT Shutdown();
@@ -60,6 +60,7 @@ namespace winrt::WindowsSample::implementation
         wil::com_ptr_nothrow<IMFStreamDescriptor> m_spStreamDesc;
         wil::com_ptr_nothrow<IMFVideoSampleAllocator> m_spSampleAllocator;
         wistd::unique_ptr<SimpleFrameGenerator> m_spFrameGenerator;
+        std::wstring m_framePath;
         wil::com_ptr_nothrow<IMFMediaType> m_spMediaType;
 
         bool m_bIsShutdown = false;

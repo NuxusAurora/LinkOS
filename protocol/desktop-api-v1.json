@@ -162,7 +162,7 @@
     {
       "method": "GET",
       "path": "/v1/peripherals",
-      "result": "Current requests and entries; preview pixel data removed."
+      "result": "Current requests and entries; preview pixel data removed. Requests include audio_dropped_packets, a cumulative count of oldest pending PCM packets discarded by the bounded live audio queue; not an acknowledgement of audio playback."
     },
     {
       "method": "POST",

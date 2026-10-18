@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-17 · 实时媒体输出恢复第一阶段通过
+
+独立codex/media-output-recovery，基线fe16623；音频四包队列改为有界实时淘汰/计数及持续系统写入超时，摄像头初始化传帧路径移除Start反向源锁回调。#449原生实际Start/二维帧/Stop与黑屏及正式EXE隔离API通过；同源Rust119 #447、API36预热10/实际TLS Camera2设备1宿主1 #448。失败历史、测试口径纠正、摘要与限定解耦结论集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。当前未部署，真机持续性/系统消费者待本轮继续；photo和RD-047保持，不推送。
+
 ## 2026-10-17 · 实时摄像头局部通过，麦克风输出阻塞复现
 
 #444在原434双端组合/Huawei API31完成第二阶段单项测试，332源码输入与434一致。摄像头约12fps输入、HOME30秒及实际rotation1期间持续、电脑精确停止/清理通过；Windows能枚举虚拟摄像头，但FFmpeg DirectShow两次超时，系统端实际画面未通过。麦克风CABLE Output实际10秒非静音信号通过，随后输出阻塞；前台且无FFmpeg的独立轮在549包同错，持续性失败，不能归因为仅后台或监听器。#444 failed清理释放，RD-051及关联项保留局部结论，photo和RD-047保持。证据、准确版本、限制及后续定位集中[本轮验收](docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)。无业务修改/构建/安装；普通应用留用，不推送。

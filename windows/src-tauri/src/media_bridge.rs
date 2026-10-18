@@ -1,11 +1,66 @@
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::VecDeque,
     io::{Read, Write},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{mpsc, Arc, Mutex},
+    sync::{mpsc, Arc, Condvar, Mutex},
     time::{Duration, Instant},
 };
+
+const AUDIO_QUEUE_PACKETS: usize = 4;
+const AUDIO_WRITE_TIMEOUT: Duration = Duration::from_secs(2);
+
+#[derive(Default)]
+struct AudioState {
+    pending: VecDeque<Vec<u8>>,
+    closed: bool,
+    writing_since: Option<Instant>,
+    dropped: u64,
+}
+#[derive(Default)]
+struct AudioQueue {
+    state: Mutex<AudioState>,
+    available: Condvar,
+}
+impl AudioQueue {
+    fn push(&self, bytes: Vec<u8>, now: Instant) -> Result<(), String> {
+        let mut state = self.state.lock().unwrap();
+        if state.closed { return Err("虚拟音频设备已断开".into()); }
+        if state.writing_since.is_some_and(|start| now.saturating_duration_since(start) >= AUDIO_WRITE_TIMEOUT) {
+            return Err("音频输出持续阻塞超过 2 秒，请停止后重试".into());
+        }
+        // Live PCM cannot build an unbounded latency backlog. A network burst or
+        // brief writer scheduling pause replaces the oldest pending audio; it is
+        // not proof that the output device has failed. Preserve the old 4-packet
+        // memory bound and separately detect a genuinely stuck OS pipe write.
+        if state.pending.len() == AUDIO_QUEUE_PACKETS {
+            state.pending.pop_front();
+            state.dropped = state.dropped.saturating_add(1);
+        }
+        state.pending.push_back(bytes);
+        self.available.notify_one();
+        Ok(())
+    }
+    fn receive(&self) -> Option<Vec<u8>> {
+        let mut state = self.state.lock().unwrap();
+        while state.pending.is_empty() && !state.closed {
+            state = self.available.wait(state).unwrap();
+        }
+        if state.closed { return None; }
+        let bytes = state.pending.pop_front()?;
+        state.writing_since = Some(Instant::now());
+        Some(bytes)
+    }
+    fn written(&self) { self.state.lock().unwrap().writing_since = None; }
+    fn dropped(&self) -> u64 { self.state.lock().unwrap().dropped }
+    fn close(&self) {
+        let mut state = self.state.lock().unwrap();
+        state.closed = true;
+        state.pending.clear();
+        self.available.notify_all();
+    }
+}
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct AudioDevice {
@@ -97,7 +152,7 @@ pub fn availability() -> Availability {
 pub struct Bridge {
     child: Child,
     frame: Option<PathBuf>,
-    audio: Option<mpsc::SyncSender<Vec<u8>>>,
+    audio: Option<Arc<AudioQueue>>,
     camera: Option<mpsc::SyncSender<Vec<u8>>>,
     writer: Option<std::thread::JoinHandle<()>>,
     fault: Arc<Mutex<Option<String>>>,
@@ -163,18 +218,20 @@ impl Bridge {
         };
         if audio {
             let mut stdin = bridge.child.stdin.take().ok_or("虚拟音频管道不可用")?;
-            let (tx, rx) = mpsc::sync_channel::<Vec<u8>>(4);
-            bridge.audio = Some(tx);
+            let queue = Arc::new(AudioQueue::default());
+            bridge.audio = Some(queue.clone());
             bridge.writer = Some(std::thread::spawn(move || {
-                while let Ok(bytes) = rx.recv() {
+                while let Some(bytes) = queue.receive() {
                     if stdin
                         .write_all(&(bytes.len() as u32).to_le_bytes())
                         .and_then(|_| stdin.write_all(&bytes))
                         .is_err()
                     {
                         *fault.lock().unwrap() = Some("虚拟音频设备已断开".into());
+                        queue.close();
                         break;
                     }
+                    queue.written();
                 }
             }));
         } else if let Some(path)=bridge.frame.clone() {
@@ -215,17 +272,11 @@ impl Bridge {
                 Err(_)=>Err("摄像头帧输出已关闭".into()),
             }
         } else {
-            match self
-                .audio
-                .as_ref()
-                .ok_or("媒体类型不匹配")?
-                .try_send(payload.to_vec())
-            {
-                Ok(()) => Ok(()),
-                Err(mpsc::TrySendError::Full(_)) => Err("音频输出阻塞，请停止后重试".into()),
-                Err(_) => Err("虚拟音频设备已断开".into()),
-            }
+            self.audio.as_ref().ok_or("媒体类型不匹配")?.push(payload.to_vec(), Instant::now())
         }
+    }
+    pub fn audio_dropped_packets(&self) -> u64 {
+        self.audio.as_ref().map_or(0, |queue| queue.dropped())
     }
     pub fn retire(self)->std::thread::JoinHandle<()> {
         // Child exit and disk/pipe cleanup must never run under a business or
@@ -235,7 +286,7 @@ impl Bridge {
 }
 impl Drop for Bridge {
     fn drop(&mut self) {
-        self.audio.take();
+        if let Some(queue) = self.audio.take() { queue.close(); }
         self.camera.take();
         self.child.stdin.take();
         let limit = Instant::now() + Duration::from_millis(800);
@@ -320,7 +371,60 @@ fn select_file(path: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::read_ready;
+    use super::{read_ready, AudioQueue, Bridge, AUDIO_WRITE_TIMEOUT};
+    use std::{process::Command, time::{Duration, Instant}, sync::{mpsc, Arc}};
+    #[test]
+    fn audio_burst_survives_a_brief_consumer_pause() {
+        let mut helper = Command::new("powershell.exe");
+        use std::os::windows::process::CommandExt;
+        helper.creation_flags(0x08000000);
+        helper.args(["-NoProfile", "-NonInteractive", "-Command",
+            "[Console]::WriteLine('ready'); Start-Sleep -Milliseconds 200; [Console]::OpenStandardInput().CopyTo([System.IO.Stream]::Null)"]);
+        let mut bridge = Bridge::start(&mut helper, None, true).unwrap();
+        for _ in 0..100 {
+            bridge.push(2, &[0; 1920]).expect("a transient audio burst must not stop an otherwise healthy session");
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        bridge.push(2, &[0; 1920]).expect("consumer resumes after the burst");
+        assert!(bridge.audio_dropped_packets() > 0, "transient drops are observable");
+    }
+    #[test]
+    fn audio_queue_retains_latest_bounded_packets_and_counts_drops() {
+        let queue = AudioQueue::default();
+        let now = Instant::now();
+        for value in 0..100 { queue.push(vec![value], now).unwrap(); }
+        assert_eq!(queue.dropped(), 96);
+        for expected in 96..100 {
+            assert_eq!(queue.receive().unwrap(), vec![expected]);
+            queue.written();
+        }
+    }
+    #[test]
+    fn audio_queue_distinguishes_a_stuck_write_from_a_transient_burst() {
+        let queue = AudioQueue::default();
+        queue.push(vec![0], Instant::now()).unwrap();
+        queue.receive().unwrap();
+        let since = queue.state.lock().unwrap().writing_since.unwrap();
+        queue.push(vec![1], since + Duration::from_millis(200)).unwrap();
+        assert!(queue.push(vec![2], since + AUDIO_WRITE_TIMEOUT).unwrap_err().contains("持续阻塞"));
+        queue.written();
+        queue.push(vec![3], since + AUDIO_WRITE_TIMEOUT).unwrap();
+    }
+    #[test]
+    fn closing_audio_discards_pending_data_and_wakes_the_writer() {
+        let queue = Arc::new(AudioQueue::default());
+        let other = queue.clone();
+        let (sent, received) = mpsc::channel();
+        let reader = std::thread::spawn(move || sent.send(other.receive()).unwrap());
+        queue.close();
+        assert_eq!(received.recv_timeout(Duration::from_secs(1)).unwrap(), None);
+        reader.join().unwrap();
+        assert!(queue.push(vec![0], Instant::now()).is_err());
+        let pending = AudioQueue::default();
+        pending.push(vec![0], Instant::now()).unwrap();
+        pending.close();
+        assert_eq!(pending.receive(), None);
+    }
     #[test]
     fn helper_ready_accepts_windows_line_endings_and_bounds_output() {
         assert_eq!(read_ready(&b"ready\r\n"[..]), b"ready");

@@ -49,6 +49,7 @@ pub struct ResultRow {
     pub location: String,
     pub clipboard: bool,
     pub packets: u64,
+    pub audio_dropped_packets: u64,
     pub preview: String,
 }
 struct Task {
@@ -623,12 +624,13 @@ impl Hub {
         t.last_seq = Some(p.sequence);
         t.last_time = p.time_us;
         t.last_frame = Instant::now();
-        if let Err(e) = t
-            .bridge
-            .as_mut()
-            .ok_or("系统外设未启动")?
-            .push(p.kind, p.payload)
-        {
+        let (result, dropped) = {
+            let bridge = t.bridge.as_mut().ok_or("系统外设未启动")?;
+            let result = bridge.push(p.kind, p.payload);
+            (result, bridge.audio_dropped_packets())
+        };
+        t.row.audio_dropped_packets = dropped;
+        if let Err(e) = result {
             t.row.phase = "failed".into();
             t.row.detail = e;
             let bridge=t.bridge.take();

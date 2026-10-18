@@ -1,5 +1,9 @@
 # 手机外设、拍照与只读文件夹
 
+## 实时输出恢复修订（第一阶段通过，2026-10-17）
+
+media-output-recovery基线fe16623：#446失败回归确认音频200ms消费者停顿就触发四包队列Full，native实际source Start进入后死锁。修订在media_bridge.rs保留四包有界队列、淘汰最旧待播PCM并计数，真正单次系统写入停滞2秒仍失败，退出清队列并唤醒worker。peripherals快照累积audio_dropped_packets供复测检查，既非播放ACK也非音质通过；桌面API只增加该诊断字段，媒体协议和权限不变。摄像头在source初始化时将只读帧路径传入stream，Start不回调GetSourceAttributes重入源锁；verify.cpp实际Start/RequestSample/Stop并用IMF2DBuffer读取二维内容，不依赖平面GetCurrentLength。第一阶段#449通过，复用同源#447 Rust119及#448 API36预热10/真实TLS设备1宿主1；正式特性EXE隔离API启停通过。实体持续音视频/丢弃率、系统虚拟摄像头消费者仍待复测，不关闭RD-051。计划docs/plans/Media_Output_Recovery.md，证据docs/verification/Media_Output_Recovery_2026-10-17.md。
+
 ## 2026-10-17 · 实时音视频实体复测与维护限制
 
 #444原434双端组合/Huawei API31：摄像头输入/HOME30秒/实际rotation1期间传输及电脑停止清理局部通过；Windows虚拟摄像头DirectShow消费者超时，系统画面未通过。麦克风CABLE Output实际非静音10秒，但前台无外部消费者的独立轮也复现输出阻塞，持续性失败。准确版本、命令、证据与未测范围集中[本轮验收](../../../../docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)，状态RD-051。维护定位入口media_bridge.rs音频sync_channel(4)/try_send Full及native-camera/bridge.cpp的waveOut循环；队列饱和原因尚未证明，不能直接扩大预算冒充修复。新增诊断/修复先独立worktree并重新取号；本轮没有实现改动或新解耦结论，photo和RD-047保持。

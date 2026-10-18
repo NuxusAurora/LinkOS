@@ -23,6 +23,9 @@ namespace winrt::WindowsSample::implementation
 
         RETURN_IF_FAILED(_CreateSourceAttributes(pAttributes));
         RETURN_IF_FAILED(MFCreateEventQueue(&m_spEventQueue));
+        wil::unique_cotaskmem_string framePath;
+        UINT32 framePathLength = 0;
+        RETURN_IF_FAILED(m_spAttributes->GetAllocatedString(LINKOS_FRAME_PATH, &framePath, &framePathLength));
 
         m_streamList = wilEx::make_unique_cotaskmem_array<wil::com_ptr_nothrow<SimpleMediaStream>>(NUM_STREAMS);
         RETURN_IF_NULL_ALLOC(m_streamList.get());
@@ -35,7 +38,7 @@ namespace winrt::WindowsSample::implementation
         {
             auto ptr = winrt::make_self<SimpleMediaStream>();
             m_streamList[i] = ptr.detach();
-            RETURN_IF_FAILED(m_streamList[i]->Initialize(this, i, MFSampleAllocatorUsage_UsesProvidedAllocator));
+            RETURN_IF_FAILED(m_streamList[i]->Initialize(this, i, MFSampleAllocatorUsage_UsesProvidedAllocator, framePath.get()));
 
             RETURN_IF_FAILED(m_streamList[i]->GetStreamDescriptor(&streamDescriptorList[i]));
         }

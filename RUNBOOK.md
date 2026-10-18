@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 2026-10-17 · 媒体输出恢复候选
+
+第一阶段#449通过的候选完整三文件保存在`D:/tool/LinkOS/.builds/media-output-recovery-20261017-01a14d31/delivery`，摘要`artifacts.json`，手机复用同源phone-package-434。GET /v1/peripherals的audio_dropped_packets用于观察四包有界实时队列淘汰，不能当播放成功。原生验证现在必须调用实际source Start/RequestSample/Stop并读取IMF2DBuffer二维数据；不能据平面GetTotalLength=0断言空帧。命令、失败历史、清理与后续实体入口见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)，当前尚未部署。
+
 ## 2026-10-17 · 摄像头/麦克风复测入口与当前失败
 
 #444第二阶段在原phone-package-434/delivery-434完成：手机摄像头Wi-Fi输入/HOME30秒/实际rotation1期间传输及电脑停止清理子项通过，Windows虚拟摄像头DirectShow消费者超时待定位；麦克风实际CABLE Output非静音10秒，但独立前台无消费者轮仍“音频输出阻塞”，持续性失败。完整命令、版本/摘要、失败/清理及下一步集中[本轮验收](docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)，唯一状态RD-051。先独立worktree定位media_bridge音频队列饱和；后续修复/新增测试源码重新取号，不沿用444资格。

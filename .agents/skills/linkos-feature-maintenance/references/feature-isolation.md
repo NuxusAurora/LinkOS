@@ -1,5 +1,7 @@
 # 会话所有权与功能故障隔离
 
+2026-10-17实时音频恢复修订第一阶段#449通过：media_bridge.rs用可关闭四包队列区分瞬时积压和持续系统写入停滞；满时淘汰最旧PCM并通过只读audio_dropped_packets暴露计数，不阻塞共享reader，单次写入达到2秒仍失败并复用Hub的stop/独立清理。替代下方历史“任何音频入队Full都终止”的处理，未扩大队列预算。摄像头source初始化传入帧路径，stream启动禁止持自身锁回调源属性；瞬时突发/持续停滞/关闭唤醒及原生实际Start/二维帧/Stop回归通过，实体仍待复测。计划与证据见docs/plans/Media_Output_Recovery.md及外设指导。
+
 2026-10-16整合基线main5cbe14a，实现0026831；当前运行时、分页、主线组合及#328/#330证据见 docs/verification/Feature_Isolation_Integration_2026-10-16.md。以下250ms SessionOwners和65536/60000单包描述仅为历史；当前app沿用main500ms owner集合并增加captureOwners，目录统一4096字节完整信封+next分页，禁止恢复大包例外。
 
 2026-10-07 用户授权修复审查发现的五类耦合。计划 `docs/plans/Feature_Isolation.md`；验收以 `docs/verification/Feature_Isolation_2026-10-07.md` 为准，源码存在不表示已通过。
