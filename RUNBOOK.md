@@ -1,14 +1,16 @@
-2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。main仍fe16623有他人workbook未提交，保留独立分支待干净主线FIFO合入，不推送。
-
 # LinkOS 运行与验证
 
-## 2026-10-17 · 当前媒体修复与验证入口
+## 2026-10-18 · 已合入媒体修复的当前入口
 
-当前运行delivery-final5（.builds/media-output-recovery-20261017-01a14d31，准确artifacts-final5.json/source-final5.json），手机原434；第一阶段#459、单项实体#460通过，普通PID19488。原身份/信任/设置保持，采集停止；只覆盖RD-051记录的持续输出/系统消费者/停止取消断连子范围，完整未测矩阵继续。版本、失败与证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。
+#469已将候选8d08c957快进main；本轮仅Git和文档收尾，无重新构建、安装或采集。稳定电脑交付为`D:/tool/LinkOS/.builds/media-lock-audio-20261017-01a14d31/delivery-posix`，准确输入/组件摘要为同根`source-posix.json`与`artifacts-posix.json`，手机保持原434。#465及#467的长时/听感结果和限制见[长时验收](docs/verification/Media_Lock_Audio_2026-10-17.md)，合入及main实际核对见[本轮记录](docs/verification/Media_Output_Merge_2026-10-18.md)。实际普通进程核对仍为PID31604；未来操作重新确认PID，不能沿用旧PID19488或旧final5作为当前版本。系统回归连续观察要求已扩展到120秒，真实PIN锁/深度Doze/撤权及延迟等继续RD-051。
+
+## 2026-10-17 · 媒体修复基础验证入口（final5历史阶段）
+
+该阶段运行delivery-final5（.builds/media-output-recovery-20261017-01a14d31，准确artifacts-final5.json/source-final5.json），手机原434；第一阶段#459、单项实体#460通过，当时普通PID19488。原身份/信任/设置保持，采集停止；只覆盖RD-051记录的持续输出/系统消费者/停止取消断连子范围。后续posix版本与长时结果见本页当前入口，早期失败与证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。
 
 更新完整EXE/helper/DLL后，必须用scripts/install-camera.ps1更新注册表实际ProgramFiles DLL并核对SHA，旁置DLL不代表系统在用版本。Bridge自动使用每次32hex随机ProgramData临时帧目录，写图前保护DACL，仅当前用户/SYSTEM/管理员F及LOCAL_SERVICE RX，失败/停止删除自己jpg/pending/空目录，不放宽AppData。源读取最多2MiB、共享READ/WRITE/DELETE并先关文件再解码；禁止恢复会阻止原子替换的文件流。单流输出等待最多34ms，不等待网络。
 
-系统消费者回归先领Windows票，注册匹配DLL/helper，设置LINKOS_FFMPEG后执行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；要求持续10秒非黑、无demux I/O错误和目录清理。原生verify须实际Start/RequestSample/二维内容/Stop，不能以平面GetTotalLength=0断言空帧；API audio_dropped_packets仅表示有界PCM淘汰，不是播放或音质ACK。普通连接恢复遇旧保存IP已失效时不要强行绑定；使用当前本机地址，备份设置的恢复仅在无活动业务且应用停止时执行。
+系统消费者回归先领Windows票，注册匹配DLL/helper，设置LINKOS_FFMPEG后执行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；当前要求持续120秒非黑、无demux I/O错误和目录清理（早期final5为10秒）。原生verify须实际Start/RequestSample/二维内容/Stop，不能以平面GetTotalLength=0断言空帧；API audio_dropped_packets仅表示有界PCM淘汰，不是播放或音质ACK。普通连接恢复遇旧保存IP已失效时不要强行绑定；使用当前本机地址，备份设置的恢复仅在无活动业务且应用停止时执行。
 
 修复分支尚未合入，原因是main既有他人未提交workbook；main干净后按独立FIFO快进，不推送。持久交付与日志保留，构建缓存/测试profile已清理，后续构建需按run.py环境重新生成独立cargo-target并先确保frontend产物可用。
 

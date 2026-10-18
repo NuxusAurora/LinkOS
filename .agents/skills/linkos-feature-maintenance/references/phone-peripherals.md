@@ -1,15 +1,15 @@
 # 手机外设、拍照与只读文件夹
 
-## 实时输出当前维护入口（2026-10-17）
+## 实时输出当前维护入口（2026-10-18）
 
-实现3617b61/dad09d8/aab023b，最终第一阶段#459、Huawei单项#460通过；准确失败/摘要与未测范围集中docs/verification/Media_Output_Recovery_2026-10-17.md，唯一状态RD-051，不扩大photo/RD-047或完整视觉听感矩阵。
+实现3617b61/dad09d8/aab023b及c179e49，第一阶段#459/#465、Huawei单项#460/#467通过；#469已将候选8d08c957快进main。30分钟无安全锁熄屏双采集及本次语音试听通过，准确失败/摘要与未测范围集中docs/verification/Media_Output_Recovery_2026-10-17.md与Media_Lock_Audio_2026-10-17.md；合入证据见Media_Output_Merge_2026-10-18.md。唯一状态RD-051，不扩大photo/RD-047或PIN锁/深度Doze/撤权及延迟回声矩阵。
 
 - media_bridge.rs的AudioQueue保留四包预算，满时淘汰最旧PCM并累计audio_dropped_packets；共享reader不等待系统I/O，单次写入达2秒仍失败，close清空/唤醒并复用helper回收。字段只读经Hub快照到API，不是播放ACK。
 - SimpleMediaSource初始化传只读帧路径；SimpleMediaStream启动禁止持锁回调源GetSourceAttributes，避免重入源锁。RequestSample本地节流最多请求34ms睡眠（非硬实时保证），不等待网络或创建全局计时器。
 - CameraDirectory由Bridge拥有，SHGetKnownFolderPath取ProgramData，每次16字节CSPRNG的32hex目录，create_dir拒绝既有路径；首次写图前保护DACL，仅当前用户/SYSTEM/管理员F和LOCAL_SERVICE RX。启动失败/停止只删除所属frame.jpg/frame.pending/空目录，不扫描、迁移或放宽私有身份/信任目录。
 - SimpleFrameGenerator用CreateFileW共享READ/WRITE/DELETE，读取最多2MiB完整快照并关闭句柄后WIC解码，配合publisher的FileRenameInfoEx POSIX替换；仅共享删除不足以保证旧MoveFileEx替换成功。缺失/陈旧2秒/错误仍黑屏；禁止恢复不含删除共享的SHCreateStreamOnFileEx。系统注册ProgramFiles DLL必须与候选匹配，旁置DLL不是实际消费者证据。
 - 改动后先FIFO：Rust回归、原生真正Start/RequestSample/IMF2DBuffer内容/Stop/黑屏/节流，再注册匹配DLL、将helper置于测试EXE旁、明确LINKOS_FFMPEG，执行camera_frames_reach_system_consumer_and_clean_up（ignored显式运行）。要求连续120秒非黑且无demux I/O错误、停止清理，不以退出0/枚举/短窗口替代。测试stderr并发有界drain。
-- 实体#460前台/HOME各30秒双采集、系统相机各10秒约23fps变化、mic7371包0淘汰和实际CABLE信号、精确停止/取消/断连/清理通过；用户发声证据另见#450。媒体协议、确认/系统权限、默认设备和原434手机包不改，长时/撤权/主观视觉听感仍待集中。
+- 实体#460前台/HOME各30秒双采集、系统相机各10秒约23fps变化、mic7371包0淘汰和实际CABLE信号、精确停止/取消/断连/清理通过；用户发声证据另见#450。#467补充1800秒无安全锁熄屏和短语音听感通过，mic90667包淘汰27（非零）；媒体协议、确认/系统权限、默认设备和原434手机包不改，其余未测范围保持RD-051。
 
 ## 历史：2026-10-17 · 实时音视频实体复测与维护限制
 
@@ -115,5 +115,4 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 
 第二轮维护：#404实体CPU降至20–31%单核但用户仍卡，RD-051未通过；#405方法采样显示旋转/JPEG编码解码占相机线程约75%。LocalCameraPreview.kt仅消费原bitmap与rotation，方向变换放Canvas draw阶段；PeripheralActivity元数据map剔除bitmap/rotation并distinctUntilChanged，像素只触发预览draw。保持原Image intrinsic物理像素高度、360dp上限和Fit方向比例，避免快门被挤出首屏。CaptureService仅在实际camera流存在时生成原朝向网络JPEG，网络专用rotated在编码后回收，已发布decoded不得回收。验证PreviewDimensionsDeviceTest四方向/边界、YUV、真实Camera2/TLS照片及旋转停止和截图对照；实体CPU/界面帧和用户体验另验，不能以架构/采样代替修复通过。
 
-2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。main仍fe16623有他人workbook未提交，保留独立分支待干净主线FIFO合入，不推送。
-
+2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，当时普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。当时main fe16623有workbook未提交，现已按上节完成本地合入，不推送。
