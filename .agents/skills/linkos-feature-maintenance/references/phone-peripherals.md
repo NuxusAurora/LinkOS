@@ -1,5 +1,9 @@
 # 手机外设、拍照与只读文件夹
 
+## 2026-10-17 · 实时音视频实体复测与维护限制
+
+#444原434双端组合/Huawei API31：摄像头输入/HOME30秒/实际rotation1期间传输及电脑停止清理局部通过；Windows虚拟摄像头DirectShow消费者超时，系统画面未通过。麦克风CABLE Output实际非静音10秒，但前台无外部消费者的独立轮也复现输出阻塞，持续性失败。准确版本、命令、证据与未测范围集中[本轮验收](../../../../docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)，状态RD-051。维护定位入口media_bridge.rs音频sync_channel(4)/try_send Full及native-camera/bridge.cpp的waveOut循环；队列饱和原因尚未证明，不能直接扩大预算冒充修复。新增诊断/修复先独立worktree并重新取号；本轮没有实现改动或新解耦结论，photo和RD-047保持。
+
 ## 2026-10-16 · 系统相机拍照维护
 
 Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴板/图库无新增/私有清理及#438放稳后主体清晰通过；不要把第一张模糊或旧Camera2结果当成片通过。当前版本/证据集中System_Camera_Photo_2026-10-16与RD-051。

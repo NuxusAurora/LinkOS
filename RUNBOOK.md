@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 2026-10-17 · 摄像头/麦克风复测入口与当前失败
+
+#444第二阶段在原phone-package-434/delivery-434完成：手机摄像头Wi-Fi输入/HOME30秒/实际rotation1期间传输及电脑停止清理子项通过，Windows虚拟摄像头DirectShow消费者超时待定位；麦克风实际CABLE Output非静音10秒，但独立前台无消费者轮仍“音频输出阻塞”，持续性失败。完整命令、版本/摘要、失败/清理及下一步集中[本轮验收](docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)，唯一状态RD-051。先独立worktree定位media_bridge音频队列饱和；后续修复/新增测试源码重新取号，不沿用444资格。
+
 ## 2026-10-16 · 当前系统相机双端已更新
 
 #436已将e006966快进main，实际332输入与#434一致。#437两端已更新phone-package-434/delivery-434，Huawei同签/首次安装时间和数据inode/停止时信任库和偏好保持；电脑普通PID24068身份/信任/配置保持，真实页面正常。用户在实际com.huawei.camera确认“现在清晰，对焦正常”；ADB快门及确认，3072x4096原JPEG送达、PIL完整解码、CF_DIB+CF_HDROP指向实际照片、全部MediaStore图片ID无新增、私有system-photo空且无采集服务。第一张成片仍模糊，未据取景直接认定成片通过；#438用户放稳后重新系统对焦/拍照，实际查看第二张键盘主体清晰，回传/clipboard正常且退出清理通过。**photo系统相机与成片子项通过**；原camera网络流/麦克风/后台及其他集中矩阵继续待测，不将此结论扩大。实现eb2384b；本轮未推送。
