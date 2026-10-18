@@ -37,4 +37,10 @@
 
 最终产物保存在verified-artifacts，29项逐项字节/SHA在artifacts.json；原生桥接EXE/DLL复用未改源码的#473正式交付，不重新注册系统驱动。final-input-proof.json确认361输入与最终冻结相同。独立AVD启动曾因旧模板路径/未复制独立加密key失败，修正本地启动参数后完成启动，不涉及产品源码；初次Vite预览曾使用共享依赖的默认缓存，已停止并在后续改为独立cacheDir，未清除共享缓存。
 
-第一阶段清理释放后立即提交实现a41f875389058cf6c5d18b6604ee6d64cd18c5d1，再单独登记[RD-056–058](Real_Device_Pending.md)。main合入与缓存/工作区清理按后续独立回执，不能用测试票代替合入资格。
+第一阶段清理释放后立即提交实现a41f875389058cf6c5d18b6604ee6d64cd18c5d1，再单独登记[RD-056–058](Real_Device_Pending.md)，文档候选3306d59464db77b6429b7405ee248bb4c856f8e3。
+
+## main与清理
+
+独立FIFO #483将main从29cb9b575734557379965387f1e27e9a63fd4fce快进到固定3306d59464db77b6429b7405ee248bb4c856f8e3；实际main的361输入、静态JSON/差异检查和29产物SHA通过，main干净。8项原始字节仅CRLF/LF差异，规范化及Git blob一致，完整列表在main-integration.json；未新增业务内容，复用#482验证。#484只做本节/HANDOFF/workbook文档收尾，不扩展测试范围，不推送。
+
+自有native ux-482按pid/started_unix_ms精确请求停止，AVD/Vite/构建进程和监听端口清理；仅遗留系统TimeWait不算监听占用。两个自有.tools/node_modules junction先核对目标，仅解除链接，共享目标保持。独占Cargo/Gradle/Vite/profile及AVD镜像缓存经Windows绝对路径边界检查后清理，必要APK/EXE/DLL/报告/截图/来源摘要保持，cleanup-cache.json记录。已合入干净worktree用Codex管理工具归档，可恢复附件为archived_worktree，磁盘和Git登记已移除；其他media-output-recovery工作区未操作。未替换日常客户端、未操作物理手机、未部署或发布。

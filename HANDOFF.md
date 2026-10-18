@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-18 · 体验简化已通过第一阶段
+## 2026-10-18 · 体验简化已合入main
 
-实现a41f875；主代理落实用户列出的八项繁琐点与新版三项疑点。#481发现窄屏折行/旧术语后清理修正，最终#482：前端18/Rust124/core106/两APK/lint/Vite、API36九项仪器、双目标呈现夹具和真实隔离EXE/API通过；限定解耦通过。证据、原失败及实体限制集中[本轮记录](docs/verification/UX_Simplification_2026-10-18.md)，稳定根.builds/ux-simplification-20261018-01a14e6b；已登记[RD-056–058](docs/verification/Real_Device_Pending.md)，准备FIFO合入。未覆盖日常0.2.0、未发布或推送，后续正式包必须递增版本/code。
+实现a41f875；主代理落实用户列出的八项繁琐点与新版三项疑点。#481发现窄屏折行/旧术语后清理修正，最终#482：前端18/Rust124/core106/两APK/lint/Vite、API36九项仪器、双目标呈现夹具和真实隔离EXE/API通过；限定解耦通过。#483固定候选3306d59快进main，实际361输入核对（8文件仅换行、Git blob一致）及29产物SHA保持。[本轮记录](docs/verification/UX_Simplification_2026-10-18.md)集中证据/失败/清理，稳定根.builds/ux-simplification-20261018-01a14e6b；实体待[RD-056–058](docs/verification/Real_Device_Pending.md)。自有测试资源、编译/AVD/profile缓存和两个依赖junction已清理，管理worktree已归档；日常0.2.0保持，未发布或推送，后续正式包须递增版本/code。
 
 ## 2026-10-18 · 双端0.2.0已安装，原子代理界面复查部分完成
 

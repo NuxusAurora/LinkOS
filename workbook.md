@@ -1,15 +1,6 @@
 # Workbook
 
-## task: ux-simplification-20261018-01a14e6b
-- 负责人：本聊天主代理；不委派代码实现
-- 开始：2026-10-18（America/Los_Angeles）
-- 状态：实现用户已列明的体验简化
-- 目的：按功能请求权限、同步就绪状态、持久收件操作、设备优先电脑导航/统一目标、音频高级选项、配对码与重连入口、通知筛选批量操作、外设下一步及蓝牙状态消歧。
-- 工作区：C:/Users/jacky/.codex/worktrees/ux-simplification/LinkOS，codex/ux-simplification；基线main29cb9b575734557379965387f1e27e9a63fd4fce。
-- 范围：Android相关界面/权限适配、Windows界面/必要原文件操作命令及契约、相关测试/维护指导/计划/HANDOFF/RUNBOOK/真机清单；不改信任或传输协议，不自动部署/发布。
-- 独立缓存区：D:/tool/LinkOS/.builds/ux-simplification-20261018-01a14e6b（构建、测试、预览与持久证据）；不覆盖日常客户端或其他任务产物。
-- 共享资源：后续构建/自动/AVD/视觉测试按共享FIFO另取号；当前不操作日常两端。
-- 协作提示：UI只消费快照/明确命令；设备选择是呈现上下文，不能自动启用通知/剪贴板或授信。保留其他workbook条目。
+2026-10-18 ux-simplification-20261018-01a14e6b收尾：实现a41f875，第一阶段最终#482通过，实体待RD-056–058；#483固定候选3306d59快进main，实际361输入/29产物摘要与静态核对通过。独占测试/编译/AVD/profile缓存和两个自有依赖链接清理，共享目标保持；管理worktree归档，磁盘及Git登记移除，持久产物/日志/截图/摘要在.builds/ux-simplification-20261018-01a14e6b。证据、#481修整历史及限制见docs/verification/UX_Simplification_2026-10-18.md；#484仅文档收尾。无日常安装/发布/推送，活动登记结束，其他记录保持。
 
 2026-10-16 phone-app-update及screen-recovery-fix所属归档完成：#372登记、#380保全/管理归档、#386仅文档收尾。两干净HEAD98acdea/c3786f2已在main；两个archived_worktree附件、磁盘/Git登记移除及原分支保留均确认。122份必要文件逐项SHA一致，238份原D盘文件保持，4个共享junction仅解除自身；净逻辑回收约132.2MiB。稳定证据根D:/tool/LinkOS/.builds/old-worktree-release-20261016/phone-screen-preserved，准确路径/回执集中docs/verification/Old_Worktree_Release_2026-10-16.md。本轮仅旧工作区释放，无临时缓存，不继续历史开发/构建/测试/部署/关机待办，不操作日常两端，不推送；本任务活动登记结束，其他条目保持。
 
