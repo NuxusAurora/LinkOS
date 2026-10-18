@@ -1,5 +1,7 @@
 # 真机待测清单
 
+最终候选更新：实现aab023b（含dad09d8/3617b61），第一阶段#459通过，准确delivery-final5/artifacts-final5.json/source-final5.json。#457真实非黑短窗口后150包发生原子替换竞争，未算持续通过；现FILE_SHARE_DELETE/2MiB快照先关文件再解码、32hex目录，真正系统消费者10秒持续非黑/清理及Rust119/正式EXE隔离API通过。以下RD-051受影响候选均以此版本再次实体复测，步骤和未测限制不变；失败集中恢复记录，photo/RD-047保持。
+
 ## 2026-10-17 · RD-051 最终系统帧路径修复待手机复测
 
 追加实现dad09d8（含原3617b61音频/源锁修复）；#456最终第一阶段通过，Rust119、真正Bridge→受限随机ProgramData→注册FrameServer→FFmpeg8个非黑测试帧及清理、正式EXE隔离API通过；同源原生#455、Android#448复用。候选delivery-final3/artifacts-final3.json，手机434不变。#450麦克风前台60/HOME60/双采集30秒、实际CABLE RMS−20.8dB及停止局部通过，12908包淘汰10；相机又发现实际注册DLL遗漏和AppData不可见，#451–454诊断/更正集中[恢复记录](Media_Output_Recovery_2026-10-17.md)。**待本轮最终真机复测**：保原身份/信任/设置更新三文件并核对注册ProgramFiles DLL哈希，手机确认camera和microphone；真实系统虚拟摄像头非黑/变化/HOME与双采集持续，实际录音端信号、精确停止/取消/断连及临时目录/服务清理。只关闭实际覆盖子项，长时锁屏/撤权/厂商视觉听感矩阵、其他关联条目继续待用户集中真机测试；photo和RD-047保持。
