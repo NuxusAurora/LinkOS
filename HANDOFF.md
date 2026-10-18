@@ -2,7 +2,7 @@
 
 ## 2026-10-18 · 0.2.1/code4完整包与双端差分通过第一阶段
 
-用户明确授权EXE/APK、完整包/差分及Aurora发布。独立codex/dual-platform-delta，#485自查关闭自动时回退门槛后修正，最终#486：Rust125/core107/两APK/lint/完整签名NSIS、实际双端重建/签名、API36两项和隔离EXE通过；前端18/Python5+11同源复用，368输入不变，限定解耦通过。证据、旧端首次完整升级、电脑差分节省有限及实体限制集中[本轮记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)，稳定根.builds/release-021-20261018-01a14e6b。准备本地提交/唯一真机登记/FIFO合入与一次发布，尚未覆盖日常或发布本版，不推送。
+实现bf3f098；用户授权EXE/APK、完整包/差分及Aurora发布。#485修整关闭自动回退门槛，最终#486：Rust125/core107/两APK/lint/完整签名NSIS、实际双端重建/签名、API36两项和隔离EXE通过；前端18/Python5+11同源复用，368输入不变，限定解耦通过。证据、首次完整升级、电脑差分节省有限及实体限制集中[本轮记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)，稳定根.builds/release-021-20261018-01a14e6b；已登记[RD-059–060](docs/verification/Real_Device_Pending.md)，准备FIFO合入与一次发布，尚未安装日常或发布本版，不推送。
 
 ## 2026-10-18 · 体验简化已合入main
 
