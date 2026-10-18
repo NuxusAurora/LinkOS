@@ -116,3 +116,12 @@
 - 协作提示：main基线1a344138b349835dc5a55ab70c0e8dfd638d08d5；保护其他记录、日常身份与共享工具。
 
 acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保留，开发子任务结束；原集中验收继续。
+
+## task: media-output-recovery-01a14d31
+- 负责人：当前聊天01a14d31-fae5-7cc3-a398-13389bd44756
+- 状态：功能修复/部署及单项真机复测已完成（实现aab023b，第一阶段459、实体460通过），测试票/设备资源已释放；仅main合入等待干净主工作区。
+- 范围：媒体桥音频实时队列、系统摄像头锁/临时目录/删除共享/节流及回归和维护文档；协议权限与原434手机包保持。
+- 工作区：C:/Users/jacky/.codex/worktrees/media-output-recovery/LinkOS；codex/media-output-recovery；基线fe1662320221faf13be59db864e24b00d49fa50c。
+- 结果与证据：HANDOFF/RUNBOOK及docs/verification/Media_Output_Recovery_2026-10-17.md、RD-051；D:/tool/LinkOS/.builds/media-output-recovery-20261017-01a14d31保留最终delivery-final5、摘要/日志和必要本地备份。
+- 清理：自有task-cache/cargo-target、449/449b/456/459测试profile及采集临时目录已删除，普通PID19488保留且已恢复原连接/身份/设置。
+- 恢复条件：main仍有他人workbook七行未提交，不代提交/清除；main干净后按独立FIFO固定候选快进，main前进则先同步复验。不推送；工作区在合入前保留，不归档。

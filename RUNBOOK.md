@@ -1,14 +1,14 @@
 # LinkOS 运行与验证
 
-最新候选改为`.builds/media-output-recovery-20261017-01a14d31/delivery-final5`，摘要artifacts-final5.json、源码source-final5.json，第一阶段#459。原生读取必须允许FILE_SHARE_DELETE，并在WIC解码前关闭帧文件；最多2MiB快照，禁止恢复不允许原子替换的SHCreateStreamOnFileEx。目录名为16字节随机数的32hex。系统消费者回归现要求持续10秒非黑且无demux I/O错误/目录残留，不能只取8帧。最终实体复测继续。
+## 2026-10-17 · 当前媒体修复与验证入口
 
-## 2026-10-17 · 媒体恢复最终候选与注册位置
+当前运行delivery-final5（.builds/media-output-recovery-20261017-01a14d31，准确artifacts-final5.json/source-final5.json），手机原434；第一阶段#459、单项实体#460通过，普通PID19488。原身份/信任/设置保持，采集停止；只覆盖RD-051记录的持续输出/系统消费者/停止取消断连子范围，完整未测矩阵继续。版本、失败与证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。
 
-最终候选在`.builds/media-output-recovery-20261017-01a14d31/delivery-final3`，准确摘要artifacts-final3.json，#456第一阶段通过；最终实体复测继续。更新三文件还必须通过scripts/install-camera.ps1更新注册表实际指向的ProgramFiles DLL并核对SHA，旁置DLL不能代表系统在用版本。Bridge自动建立每次采集独立、受限DACL的ProgramData临时帧目录，失败/停止删除自身jpg/pending/空目录，不手动放宽AppData权限。真正系统消费者回归：匹配helper置于测试EXE旁、注册匹配DLL、明确LINKOS_FFMPEG后运行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；先领Windows队列，要求非黑帧和清理，退出0或可枚举不足以通过。完整阶段/命令见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。
+更新完整EXE/helper/DLL后，必须用scripts/install-camera.ps1更新注册表实际ProgramFiles DLL并核对SHA，旁置DLL不代表系统在用版本。Bridge自动使用每次32hex随机ProgramData临时帧目录，写图前保护DACL，仅当前用户/SYSTEM/管理员F及LOCAL_SERVICE RX，失败/停止删除自己jpg/pending/空目录，不放宽AppData。源读取最多2MiB、共享READ/WRITE/DELETE并先关文件再解码；禁止恢复会阻止原子替换的文件流。单流输出等待最多34ms，不等待网络。
 
-## 2026-10-17 · 媒体输出恢复候选
+系统消费者回归先领Windows票，注册匹配DLL/helper，设置LINKOS_FFMPEG后执行cargo test --offline --release --bin linkos camera_frames_reach_system_consumer_and_clean_up -- --ignored --nocapture；要求持续10秒非黑、无demux I/O错误和目录清理。原生verify须实际Start/RequestSample/二维内容/Stop，不能以平面GetTotalLength=0断言空帧；API audio_dropped_packets仅表示有界PCM淘汰，不是播放或音质ACK。普通连接恢复遇旧保存IP已失效时不要强行绑定；使用当前本机地址，备份设置的恢复仅在无活动业务且应用停止时执行。
 
-第一阶段#449通过的候选完整三文件保存在`D:/tool/LinkOS/.builds/media-output-recovery-20261017-01a14d31/delivery`，摘要`artifacts.json`，手机复用同源phone-package-434。GET /v1/peripherals的audio_dropped_packets用于观察四包有界实时队列淘汰，不能当播放成功。原生验证现在必须调用实际source Start/RequestSample/Stop并读取IMF2DBuffer二维数据；不能据平面GetTotalLength=0断言空帧。命令、失败历史、清理与后续实体入口见[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)，当前尚未部署。
+修复分支尚未合入，原因是main既有他人未提交workbook；main干净后按独立FIFO快进，不推送。持久交付与日志保留，构建缓存/测试profile已清理，后续构建需按run.py环境重新生成独立cargo-target并先确保frontend产物可用。
 
 ## 2026-10-17 · 摄像头/麦克风复测入口与当前失败
 

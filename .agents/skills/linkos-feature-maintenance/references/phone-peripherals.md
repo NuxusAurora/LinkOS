@@ -1,16 +1,18 @@
 # 手机外设、拍照与只读文件夹
 
-最新#459第一阶段：真实持续消费发现SHCreateStreamOnFileEx不允许producer原子替换，现用共享READ/WRITE/DELETE打开、最多2MiB内存快照并先关文件再解码；错误/陈旧仍黑屏。CameraDirectory名称用16字节CSPRNG的32hex，不使用base64路径片段。回归延长为持续10秒非黑且无demux I/O错误，stderr并发有界drain，结束检查目录删除。候选delivery-final5，真机最终复测继续；不沿用下方短窗口通过作持续结论。
+## 实时输出当前维护入口（2026-10-17）
 
-## 系统消费者与临时帧目录（2026-10-17追加）
+实现3617b61/dad09d8/aab023b，最终第一阶段#459、Huawei单项#460通过；准确失败/摘要与未测范围集中docs/verification/Media_Output_Recovery_2026-10-17.md，唯一状态RD-051，不扩大photo/RD-047或完整视觉听感矩阵。
 
-最终#456第一阶段通过，#450实体麦克风持续及实际CABLE信号子项通过，最终相机实体仍待复测。更新必须核对COM注册的ProgramFiles DLL，不能只替换应用旁DLL。此机FrameServer对私有AppData帧GetFileAttributesEx返回80070003；同组件ProgramData受控图正常。media_bridge.rs的CameraDirectory由Bridge持有，SHGetKnownFolderPath取得ProgramData，每次随机128位目录且create_dir拒绝已有路径，首次写图前保护DACL为当前用户/SYSTEM/管理员F及LOCAL_SERVICE RX；失败/停止只回收自身jpg/pending/空目录，身份/信任不迁移。SimpleMediaStream每次拉帧最多等待34ms，避免数百fps重复解码。修改后先实际注册系统消费者回归camera_frames_reach_system_consumer_and_clean_up（LINKOS_FFMPEG、相邻匹配helper、先取号），要求至少8非黑帧及临时目录删除，再做真实手机/HOME/双采集/停止。临时ETW已移除，完整失败/摘要见恢复记录；不把空黑帧或进程退出0作通过。
+- media_bridge.rs的AudioQueue保留四包预算，满时淘汰最旧PCM并累计audio_dropped_packets；共享reader不等待系统I/O，单次写入达2秒仍失败，close清空/唤醒并复用helper回收。字段只读经Hub快照到API，不是播放ACK。
+- SimpleMediaSource初始化传只读帧路径；SimpleMediaStream启动禁止持锁回调源GetSourceAttributes，避免重入源锁。RequestSample本地节流最多请求34ms睡眠（非硬实时保证），不等待网络或创建全局计时器。
+- CameraDirectory由Bridge拥有，SHGetKnownFolderPath取ProgramData，每次16字节CSPRNG的32hex目录，create_dir拒绝既有路径；首次写图前保护DACL，仅当前用户/SYSTEM/管理员F和LOCAL_SERVICE RX。启动失败/停止只删除所属frame.jpg/frame.pending/空目录，不扫描、迁移或放宽私有身份/信任目录。
+- SimpleFrameGenerator用CreateFileW共享READ/WRITE/DELETE，读取最多2MiB完整快照并关闭句柄后WIC解码，防止阻碍producer原子替换。缺失/陈旧2秒/错误仍黑屏；禁止恢复不含删除共享的SHCreateStreamOnFileEx。系统注册ProgramFiles DLL必须与候选匹配，旁置DLL不是实际消费者证据。
+- 改动后先FIFO：Rust回归、原生真正Start/RequestSample/IMF2DBuffer内容/Stop/黑屏/节流，再注册匹配DLL、将helper置于测试EXE旁、明确LINKOS_FFMPEG，执行camera_frames_reach_system_consumer_and_clean_up（ignored显式运行）。要求连续10秒非黑且无demux I/O错误、停止清理，不以退出0/枚举/短窗口替代。测试stderr并发有界drain。
+- 实体#460前台/HOME各30秒双采集、系统相机各10秒约23fps变化、mic7371包0淘汰和实际CABLE信号、精确停止/取消/断连/清理通过；用户发声证据另见#450。媒体协议、确认/系统权限、默认设备和原434手机包不改，长时/撤权/主观视觉听感仍待集中。
 
-## 实时输出恢复修订（第一阶段通过，2026-10-17）
+## 历史：2026-10-17 · 实时音视频实体复测与维护限制
 
-media-output-recovery基线fe16623：#446失败回归确认音频200ms消费者停顿就触发四包队列Full，native实际source Start进入后死锁。修订在media_bridge.rs保留四包有界队列、淘汰最旧待播PCM并计数，真正单次系统写入停滞2秒仍失败，退出清队列并唤醒worker。peripherals快照累积audio_dropped_packets供复测检查，既非播放ACK也非音质通过；桌面API只增加该诊断字段，媒体协议和权限不变。摄像头在source初始化时将只读帧路径传入stream，Start不回调GetSourceAttributes重入源锁；verify.cpp实际Start/RequestSample/Stop并用IMF2DBuffer读取二维内容，不依赖平面GetCurrentLength。第一阶段#449通过，复用同源#447 Rust119及#448 API36预热10/真实TLS设备1宿主1；正式特性EXE隔离API启停通过。实体持续音视频/丢弃率、系统虚拟摄像头消费者仍待复测，不关闭RD-051。计划docs/plans/Media_Output_Recovery.md，证据docs/verification/Media_Output_Recovery_2026-10-17.md。
-
-## 2026-10-17 · 实时音视频实体复测与维护限制
 
 #444原434双端组合/Huawei API31：摄像头输入/HOME30秒/实际rotation1期间传输及电脑停止清理局部通过；Windows虚拟摄像头DirectShow消费者超时，系统画面未通过。麦克风CABLE Output实际非静音10秒，但前台无外部消费者的独立轮也复现输出阻塞，持续性失败。准确版本、命令、证据与未测范围集中[本轮验收](../../../../docs/verification/Camera_Microphone_Real_Device_2026-10-17.md)，状态RD-051。维护定位入口media_bridge.rs音频sync_channel(4)/try_send Full及native-camera/bridge.cpp的waveOut循环；队列饱和原因尚未证明，不能直接扩大预算冒充修复。新增诊断/修复先独立worktree并重新取号；本轮没有实现改动或新解耦结论，photo和RD-047保持。
 

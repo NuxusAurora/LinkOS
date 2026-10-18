@@ -1,14 +1,10 @@
 # Handoff
 
-最新：#457真实画面已非黑但持续原子替换竞争失败，已补FILE_SHARE_DELETE/最多2MiB快照后关文件再解码及32hex随机目录；#459 Rust119、真正系统摄像头持续10秒非黑/清理、正式EXE隔离API通过，delivery-final5为最终候选，实体复测继续。下方为过程记录，准确失败/摘要集中于恢复记录。
+## 2026-10-17 · 媒体输出修复已部署并完成单项真机复测
 
-## 2026-10-17 · 媒体系统消费者追加修复
+实现3617b61/dad09d8/aab023b，最终第一阶段#459、Huawei第二阶段#460通过：麦克风7371包淘汰0，双采集前台/HOME各30秒，Windows虚拟相机前台/后台均完整10秒约23fps、非黑且变化；实际CABLE信号、精确停止、取消、断连及资源清理通过。原434手机不重装，电脑完整delivery-final5及注册DLL匹配，普通PID19488原Wi-Fi连接、身份/信任/设置保持。失败、准确摘要/命令和限定解耦集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)，唯一清单RD-051只关闭所测子范围；长时锁屏/撤权/主观视觉听感等仍待集中，photo/RD-047保持。
 
-#450麦克风前台60/HOME60/双采集30秒及CABLE Output实际信号通过，12908包淘汰10；相机另发现实际注册DLL遗漏和FrameServer无法读取AppData路径。已补Bridge持有的受限随机ProgramData临时帧目录/回收及原生有界节流，临时ETW已移除。#456最终Rust119、真正Bridge→注册系统摄像头8个非黑帧/目录清理、正式EXE隔离API通过；同源原生#455、Android#448复用。候选delivery-final3，最终真机画面待继续。准确证据集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)；main既有workbook改动保留，分支尚未合入，不推送。
-
-## 2026-10-17 · 实时媒体输出恢复第一阶段通过
-
-独立codex/media-output-recovery，基线fe16623；音频四包队列改为有界实时淘汰/计数及持续系统写入超时，摄像头初始化传帧路径移除Start反向源锁回调。#449原生实际Start/二维帧/Stop与黑屏及正式EXE隔离API通过；同源Rust119 #447、API36预热10/实际TLS Camera2设备1宿主1 #448。失败历史、测试口径纠正、摘要与限定解耦结论集中[恢复记录](docs/verification/Media_Output_Recovery_2026-10-17.md)。当前未部署，真机持续性/系统消费者待本轮继续；photo和RD-047保持，不推送。
+本分支codex/media-output-recovery已提交，worktree保留；main仍fe16623且有他人未提交workbook七行，未满足干净合入条件，未持合入票、不推送。干净main可用后按FIFO申请固定候选快进；若main前进先同步并按规则复验。测试票、采集、临时目录/测试profile和编译缓存均已清理，持久证据及原组件/配置备份仅本地ignored保存。
 
 ## 2026-10-17 · 实时摄像头局部通过，麦克风输出阻塞复现
 

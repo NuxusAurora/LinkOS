@@ -1,8 +1,6 @@
 # 会话所有权与功能故障隔离
 
-2026-10-17追加#456：Bridge独占CameraDirectory生命周期，每次随机ProgramData目录在写图前保护ACL，只有短时授权帧可供LOCAL_SERVICE读取；不放宽或搬迁用户身份/信任目录，多实例按采集隔离，启动失败/停止只删除所属文件与空目录。native帧节流最多一个本地帧间隔，不等待网络、不新增全局worker或反向源锁；实际系统消费者非黑/清理回归通过。源锁修复、音频四包队列边界保持，证据见Media_Output_Recovery_2026-10-17。
-
-2026-10-17实时音频恢复修订第一阶段#449通过：media_bridge.rs用可关闭四包队列区分瞬时积压和持续系统写入停滞；满时淘汰最旧PCM并通过只读audio_dropped_packets暴露计数，不阻塞共享reader，单次写入达到2秒仍失败并复用Hub的stop/独立清理。替代下方历史“任何音频入队Full都终止”的处理，未扩大队列预算。摄像头source初始化传入帧路径，stream启动禁止持自身锁回调源属性；瞬时突发/持续停滞/关闭唤醒及原生实际Start/二维帧/Stop回归通过，实体仍待复测。计划与证据见docs/plans/Media_Output_Recovery.md及外设指导。
+2026-10-17媒体恢复限定复查通过，最终第一阶段#459、单项实体#460通过。Bridge独占四包可关闭音频队列、累计淘汰计数、worker/helper和每次随机受限CameraDirectory；网络reader不等待系统I/O，持续2秒写入停滞仍失败。目录只含本次授权短时帧，当前用户/SYSTEM/管理员写、LOCAL_SERVICE RX，失败/停止只清所属资源，不放宽或迁移身份/信任。源初始化单向传只读路径，stream启动不反向获取源锁；文件共享删除并在解码前关闭，输入快照最多2MiB；节流仅一帧间隔，不等待网络或新增全局后台控制器。统计通过原Hub只读流向API，UI/协议/权限不扩张。真实系统消费、持续替换与清理证据见Media_Output_Recovery_2026-10-17；完整视觉听感矩阵不随结构结论自动通过。
 
 2026-10-16整合基线main5cbe14a，实现0026831；当前运行时、分页、主线组合及#328/#330证据见 docs/verification/Feature_Isolation_Integration_2026-10-16.md。以下250ms SessionOwners和65536/60000单包描述仅为历史；当前app沿用main500ms owner集合并增加captureOwners，目录统一4096字节完整信封+next分页，禁止恢复大包例外。
 
