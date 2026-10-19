@@ -2,6 +2,8 @@
 
 ## 2026-10-19 悬浮手机通知中心
 
+已包含于0.2.3/code6正式双端包：版本实现0793dff、#556回归及包验证、#558发布/公网SHA通过，准确字节与清理见`docs/verification/Release_0.2.3_2026-10-19.md`。真实软件通知、回复/关闭、桌面/DPI仍待RD-065，本轮没有代理日常安装或把空态API当业务通过。
+
 设计见`docs/plans/Phone_Notification_Center.md`。入口`windows/src/floating.ts`/`.css`、`floating.html`、纯呈现`notification-center.mjs`；共享列表`notifications.ts`增加compact/onSnapshot，继续调用同一Hub和准确revision。Hub快照按最近更新优先。旧notification_toast.rs已移除，八秒小球预览取代系统横幅，不向Windows通知中心写正文。
 
 每个当前revision维护内存未读，通知页展开才清，次级聊天不清。新通知/更新只预览一次；移除/断连/切手机清预览和旧标记，旧revision回复草稿失效。预览不set_focus；显式点击才移动焦点。小球/标题仍可拖动，拖入发送复用独立聊天视图。应用widgetkit/activitykit的紧凑/展开信息层级、终态清理、减少动态效果，HIG系统字体/语义色/44px操作目标；无Apple API依赖。

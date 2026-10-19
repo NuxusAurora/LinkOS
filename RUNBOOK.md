@@ -1,8 +1,10 @@
 # LinkOS 运行与验证
 
-## 0.2.3/code6 最新功能候选（2026-10-19第一阶段通过，待发布）
+## 0.2.3/code6 最新功能已发布（2026-10-19）
 
-包含悬浮手机通知中心和电脑前后摄像头翻转；实现0793dff，#556通过两端回归、完整签名NSIS、实际差分/签名、API36六项及隔离EXE/API。运行命令继续原build-release.ps1/package-release.py/publish-linkos.py，差分基线为已发布0.2.2，不覆盖旧路径。版本、四产物SHA及真实未测边界集中[0.2.3记录](docs/verification/Release_0.2.3_2026-10-19.md)，当前服务器仍为下方0.2.2，尚不能按候选称已上线。
+下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.3/LinkOS-0.2.3-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/6/LinkOS.apk)。包含悬浮手机通知中心和电脑前后摄像头翻转；实现0793dff，#556两端回归/签名NSIS/实际差分与签名/API36六项/隔离EXE通过，#557实际main核对，#558一次发布及两清单/两delta/四公网SHA通过。差分基线0.2.2，旧路径和字节保持。
+
+继续使用原build-release.ps1/package-release.py/publish-linkos.py，不覆盖已发布版本。共享Nginx片段曾再次丢失LinkOS include，原发布器在首次部署补回，其他配置保持；后续维护必须保留该引用。准确版本/四SHA/大小、准备错误与清理集中[0.2.3记录](docs/verification/Release_0.2.3_2026-10-19.md)。本轮本地候选、缓存、原始证据及服务器暂存/回滚副本已清理，工作区已归档；复跑从源码和不可变下载地址恢复精确基线，不能沿用已删除目录。真实系统安装、通知/DPI和摄像头硬件仍RD-059/060/064/065待集中，macOS等环境。本轮未代理安装或推送Git。
 
 ## 手机通知中心（2026-10-19第一阶段通过）
 
@@ -14,11 +16,11 @@
 
 按AGENTS“已完成任务的产物清理”执行：验收/交付完成且无人依赖后默认删除本地任务安装包、临时备份和原始验证文件，只保留版本/票号/结论/关键摘要/未测项及删除说明。历史路径不保证仍在磁盘；拍照修复本轮原始目录已于2026-10-19按用户授权删除，准确范围见Photo_Provider_Recovery_2026-10-18.md顶部。活动任务、正式运行/发布及用户数据不按此条自动清理。
 
-## 0.2.2 安装包与差分已发布（2026-10-19）
+## 0.2.2 安装包与差分发布历史（2026-10-19）
 
 下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.2/LinkOS-0.2.2-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/5/LinkOS.apk)。两端目标目录中的delta.json及from-0.2.1.ldp已上线；客户端按精确基线选择。
 
-当前Windows x64 NSIS与Android同签APK为0.2.2/code5，含独立PhotoFileProvider/UpdateFileProvider；#521验证、#530实际main核对及#531发布/四公网真实下载SHA通过，[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)保存准确回执。macOS按用户决定等待Mac/Xcode环境，未构建或上传。
+该批Windows x64 NSIS与Android同签APK为0.2.2/code5，含独立PhotoFileProvider/UpdateFileProvider；#521验证、#530实际main核对及#531发布/四公网真实下载SHA通过，[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)保存准确回执。当前正式版本以顶部0.2.3记录为准；macOS按用户决定等待Mac/Xcode环境，未构建或上传。
 
 稳定交付.builds/release-022-20261018/release-final，实际差分checked-deltas，源摘要source-frozen.json，first-stage-proof.json及candidate-checked.json记录验证与载荷。复跑从已提交main准备独立worktree与输出，FIFO后依次调用scripts/build-release.ps1、scripts/package-release.py --base-candidate <公开0.2.1精确候选>、原服务端publish-linkos.py；签名密钥不上传，上传/部署失败停止，不自动重试。旧0.2.1路径不可覆盖。发布前发现共享snippet缺LinkOS引用，现已由原发布器补回；后续维护Aurora共享配置须保留LinkOS include，否则已有下载也会404。自有编译/profile/AVD缓存已移除，58份交付/测试文件保持；管理归档结果见同根cleanup-final.json。Windows差分本次只省约0.25%，APK约完整包0.60%；基线不匹配或损坏仍用完整包，平台签名/系统确认/空闲门槛保留。真实更新与异常仍按RD-059/060，不能用重建代替安装。
 

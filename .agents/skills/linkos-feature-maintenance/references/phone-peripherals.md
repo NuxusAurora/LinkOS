@@ -74,6 +74,8 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 
 ## 电脑端摄像头翻转（2026-10-18）
 
+2026-10-19已包含于0.2.3/code6正式双端包：版本实现0793dff、#556回归/包验证、#558发布及公网SHA通过，准确字节与未测边界见`docs/verification/Release_0.2.3_2026-10-19.md`。本轮未代理日常安装；实体镜头/会议软件/麦克风等仍按RD-064，不能以公开下载替代验收。
+
 - 入口：Windows peripherals.ts在活动camera任务旁显示“翻转”，使用同一peripheral_request/Hub；desktop_operations.rs的POST /v1/peripherals/request接受camera_flip，entry必须是同设备、同认证会话的streaming camera ID，offset=0、audio=null。操作忙时禁用翻转，保留停止。按钮44px高、沿用现有次级操作和窄屏换行，不增说明卡片。
 - 线协议不新增hello feature：camera+非空entry表示切换已确认的原camera请求；控制使用独立ID，状态op仍为camera，Windows只读结果标为camera_flip。PeripheralRequest.cameraFlip识别该语义；共享向量在peripheral-v1.json及生成器。旧手机按已有重复camera请求安全拒绝，原采集保持；新手机仍保留原四项hello，兼容旧电脑。普通camera请求必须无entry。
 - Android PeripheralController验证目标已streaming，限制一个翻转、去重，停止原请求时结清子控制；翻转失败/完成不修改原camera/microphone状态、不重置原媒体序号。PhonePeripherals只分派已验证控制，不再要求采集确认，也不能凭翻转启动新采集。
