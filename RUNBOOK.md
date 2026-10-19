@@ -4,6 +4,8 @@
 
 93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。
 
+#564已合入main并核对14输入；测试产物与证据根已删除，工作区已归档，复跑新建独立工作区和输出，不依赖旧路径。共享工具/依赖和公开载荷保持。
+
 ## 0.2.3/code6 最新功能已发布（2026-10-19）
 
 下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.3/LinkOS-0.2.3-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/6/LinkOS.apk)。包含悬浮手机通知中心和电脑前后摄像头翻转；实现0793dff，#556两端回归/签名NSIS/实际差分与签名/API36六项/隔离EXE通过，#557实际main核对，#558一次发布及两清单/两delta/四公网SHA通过。差分基线0.2.2，旧路径和字节保持。

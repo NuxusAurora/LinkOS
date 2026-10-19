@@ -29,4 +29,8 @@
 
 ## 合入与清理
 
-第一阶段完成后立即提交实现，真机条目RD-066另做文档提交。固定候选合入/实际main检查及最终缓存、原始证据清理结果在收尾时补记。本轮证据根D:/tool/LinkOS/.builds/update-progress-20261019在收尾后不作为长期可用路径。
+第一阶段完成后立即提交实现93e1990，RD-066另由159e0a3文档提交登记。#564将固定候选`159e0a378ddb5692080037104515117e9c51fe6c`从8c6e412快进main；实际main的14个源码/协议/回归输入逐项SHA完全匹配，无仅换行差异，工作区干净后立即释放票。#565仅本段及交接/工作登记文字收尾，无新增功能验收。
+
+合入锁释放后已核对无自有进程/票/其他依赖、精确绝对路径、无Git跟踪和重解析点，删除8,724文件、2,686,100,090逻辑字节：D:/tool/LinkOS/.builds/update-progress-20261019（测试APK/EXE、Cargo target、截图/原始回执/临时脚本），专属update-progress-563测试profile，以及worktree内.vite、dist、gen、Android build/.gradle/.kotlin。两个共享依赖junction仅解除自身，D:/tool/LinkOS/.tools与windows/node_modules保持。上述目录已核对不存在，本轮原始证据/开发包不能继续取用；逻辑字节不是实测净磁盘释放量，复跑按源码重新生成。
+
+管理工具已归档update-progress工作区，附件为archived_worktree，磁盘目录与Git worktree登记均已移除；Git源码/提交和可恢复快照保留，不包含已删除缓存。原其他worktree、日常两端、共享工具和正式服务器载荷保持。真实更新/视觉及系统安装仍RD-066待用户集中，不发布/推送。
