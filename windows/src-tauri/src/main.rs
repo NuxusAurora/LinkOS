@@ -22,6 +22,7 @@ mod screen;
 mod audio_bridge;
 mod audio_share;
 mod screen_window;
+mod screen_viewport;
 mod screen_media;
 mod screen_video;
 mod screen_video_window;
@@ -255,8 +256,8 @@ fn main() {
             }
             if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
             tauri::async_runtime::spawn(async move {
-                let mut shown=String::new();
-                let mut video_shown=String::new();
+                let mut shown=screen_viewport::Viewer::default();
+                let mut video_shown=screen_viewport::Viewer::default();
                 loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;screen.tick();video.tick();screen_window::sync(&screen_handle,&screen,&mut shown);screen_video_window::sync(&screen_handle,&video,&mut video_shown);}
             });
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;let hub=clipboard.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});

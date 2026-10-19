@@ -16,7 +16,7 @@ function setup(){
   }
   const invoke=cmd=>cmd==="screen_frame"?new Promise((resolve,reject)=>requests.push({resolve,reject})):Promise.resolve();
   vm.runInNewContext(source,{
-    invoke,isTauri:()=>true,URLSearchParams,location:{search:"?id="+"a".repeat(32)},
+    invoke,isTauri:()=>true,createViewerChrome:()=>()=>{},URLSearchParams,location:{search:"?id="+"a".repeat(32)},
     document:{querySelector:key=>elements.get(key)},
     window:{addEventListener:(name,fn)=>events[name]=fn},
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{}

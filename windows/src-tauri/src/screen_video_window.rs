@@ -88,12 +88,13 @@ pub async fn video_fullscreen(
         )
         .map_err(|_| "无法切换全屏".into())
 }
-pub fn sync(app: &tauri::AppHandle, hub: &Arc<Hub>, shown: &mut String) {
+pub fn sync(app: &tauri::AppHandle, hub: &Arc<Hub>, shown: &mut crate::screen_viewport::Viewer) {
     let row = hub.snapshot();
-    if !row.active() || row.id == *shown {
-        return;
-    }
-    *shown = row.id.clone();
+    if !row.active() { return; }
+    let label = format!("video-{}", row.id);
+    if row.id == shown.id { shown.fit(app, &label, row.width, row.height); return; }
+    *shown = crate::screen_viewport::Viewer::default();
+    shown.id = row.id.clone();
     for (label, window) in app.webview_windows() {
         if label.starts_with("video-") {
             let _ = window.destroy();
@@ -105,12 +106,12 @@ pub fn sync(app: &tauri::AppHandle, hub: &Arc<Hub>, shown: &mut String) {
         tauri::WebviewUrl::App(format!("screen-video.html?id={}", row.id).into()),
     )
     .title("LinkOS · 手机屏幕")
-    .inner_size(520.0, 820.0)
-    .min_inner_size(360.0, 360.0);
+    .inner_size(360.0, 780.0)
+    .min_inner_size(160.0, 160.0);
     if let Some(root) = &app.state::<RuntimeConfig>().root {
         builder = builder.data_directory(root.join("webview"))
     }
     if builder.build().is_err() {
         hub.stop(&row.id, "电脑无法打开视频窗口，请重新开始")
-    }
+    } else { shown.fit(app, &label, row.width, row.height); }
 }
