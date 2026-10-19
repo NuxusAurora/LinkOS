@@ -89,4 +89,5 @@ class SessionRouter(private val routes:List<Pair<(SessionFrame)->Boolean,Session
     override suspend fun frame(frame:SessionFrame) {val route=routes.firstOrNull {it.first(frame)}?:error("不支持的消息");route.second.frame(frame)}
     override fun disconnected(connection:SecureConnection) {routes.forEach {it.second.disconnected(connection)}}
     override fun removed(peerId:String) {routes.forEach {it.second.removed(peerId)}}
+    override fun renamed(peerId:String,name:String) {routes.forEach {it.second.renamed(peerId,name)}}
 }

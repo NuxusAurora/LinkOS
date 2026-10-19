@@ -31,6 +31,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         val next=Engine(connection);engine=next;worker=scope.launch(io) {next.run()}
     }
     override suspend fun frame(frame:SessionFrame) {if(engine?.queue?.trySend(Input.Frame(frame))?.isSuccess!=true)throw TransportUnavailableException("文件通道暂时繁忙，请重新发送")}
+    override fun renamed(peerId:String,name:String)=synchronized(lifecycle) {if(state.value.connectedId==peerId) mutable.value=state.value.copy(deviceName=name)}
     override fun disconnected(connection:SecureConnection)=synchronized(lifecycle) {
         if(socket!==connection)return
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null

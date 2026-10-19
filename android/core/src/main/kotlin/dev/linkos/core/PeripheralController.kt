@@ -79,6 +79,7 @@ class PeripheralController(private val access:PeripheralAccess):SessionExtension
     private val requests=linkedMapOf<String,PeripheralRequest>()
     private val sequences=mutableMapOf<String,Int>()
     private val seen=linkedSetOf<String>()
+    override fun renamed(peerId:String,name:String)=synchronized(lock) {if(state.value.connectedId==peerId) mutable.value=state.value.copy(deviceName=name)}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         socket?.let {disconnected(it)};socket=connection
         mutable.value=PeripheralState(target.serverId,target.name,detail="电脑可请求拍照；采集需要在手机确认")

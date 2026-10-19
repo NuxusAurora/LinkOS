@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 设备名称自动同步（2026-10-19第一阶段通过）
+
+两端LinkOS本机名称保存后，经已认证会话自动更新另一端；离线修改在下次连接ready后补发。Wi-Fi用X-LinkOS-Name-Sync请求/回显，蓝牙用可选ALPN；双端升级才有完整实时同步。名称更新不改绑定、公钥、权限或地址，原手机本地电脑别名会被下一次对端同步替换。系统主机名/OEM设备名检测不在本轮。
+
+#580第一阶段及限定解耦通过；实体蓝牙/OEM后台、显示与安装待集中。维护入口、协议、复跑和准确摘要见[可信设备指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md#双端改名自动同步2026-10-19)与[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)。先FIFO跑core/双APK/lint、Rust及两端构建；模拟器DeviceNameSyncDeviceTest需独立android_name_sync_host桥接、bridge-name.json和显式emulator-5580，后跑配对码/设置名称回归。不要复用普通客户端身份或清除AVD用户数据。
+
+## 电脑聊天输入栏等高（2026-10-19）
+
+共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
+
 ## 双端更新进度（2026-10-19开发实现）
 
 93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。

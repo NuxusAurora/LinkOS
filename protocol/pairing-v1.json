@@ -310,5 +310,60 @@
     "ke": "0e0672dc86f8e45565d338b0540abe69",
     "ca": "58ad4aa88e0b60d5061eb6b5dd93e80d9c4f00d127c65b3b35b1b5281fee38f0",
     "cb": "d3e2e547f1ae04f2dbdbf0fc4b79f8ecff2dff314b5d32fe9fcef2fb26dc459b"
+  },
+  "name_sync": {
+    "negotiation": "Optional X-LinkOS-Name-Sync: 1 request/echo on pinned TLS Wi-Fi control upgrade; Bluetooth pinned TLS ALPN linkos-name-sync-v1. Media sockets excluded. Absent capability: original auth/ready, no device_name frames in either direction. Old peers keep existing behavior; Android signed auth still refreshes phone name on reconnect.",
+    "message": {
+      "v": 1,
+      "type": "device_name",
+      "name": "1-64 UTF-8 bytes, nonblank, no control characters"
+    },
+    "rules": "After ready each capable endpoint sends its current own name, and sends after successful local persistence. Receiver accepts only its authenticated active session, persists only that peer name, preserves ID/key/permissions/last_seen/addresses, then publishes snapshot. No trust from discovery. Names are authoritative on next synchronization; local peer aliases may be replaced. Invalid/unknown/duplicate fields close the session without changing name. No acknowledgement/replay/version needed: one ordered current session per peer, latest own-name watch replaces pending intermediate values. Offline changes reconcile on next authenticated connection.",
+    "vectors": [
+      {
+        "text": "{\"v\":1,\"type\":\"device_name\",\"name\":\"工作电脑\"}",
+        "valid": true
+      },
+      {
+        "text": "{\"v\":1,\"type\":\"device_name\",\"name\":\"中中中中中中中中中中中中中中中中中中中中中A\"}",
+        "valid": true
+      },
+      {
+        "text": "{\"v\": 1, \"type\": \"device_name\", \"name\": \"\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\": 1, \"type\": \"device_name\", \"name\": \"  \"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\": 1, \"type\": \"device_name\", \"name\": \"line\\nbreak\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\": 1, \"type\": \"device_name\", \"name\": \"中中中中中中中中中中中中中中中中中中中中中中\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\":2,\"type\":\"device_name\",\"name\":\"PC\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\":1,\"type\":\"device_name\",\"name\":\"PC\",\"id\":\"other\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\":1,\"type\":\"device_name\",\"name\":\"PC\",\"name\":\"other\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\":\"1\",\"type\":\"device_name\",\"name\":\"PC\"}",
+        "valid": false
+      },
+      {
+        "text": "{\"v\":1,\"type\":\"device_name\",\"name\":2}",
+        "valid": false
+      }
+    ]
   }
 }

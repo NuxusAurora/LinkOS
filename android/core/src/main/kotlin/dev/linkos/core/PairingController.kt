@@ -13,6 +13,7 @@ interface ComputerStore {
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
+    val nameSyncV1:Boolean get()=false
     val experienceV1:Boolean get()=false
     val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()
     suspend fun receiveFrame():SessionFrame = SessionFrame.Text(receive())
@@ -23,6 +24,7 @@ interface SessionExtension {
     suspend fun frame(frame:SessionFrame)
     fun disconnected(connection:SecureConnection)
     fun removed(peerId:String) {}
+    fun renamed(peerId:String,name:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false)
@@ -208,6 +210,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route,socket)
                 mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
+                if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
                 while (true) {
                     val message = try { socket.receiveFrame() }
                         catch (e: java.io.IOException) {
@@ -216,6 +219,20 @@ class PairingController(private val store: ComputerStore, private val identity: 
                             throw TransportUnavailableException("通道已断开", e)
                         }
                     if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); if(generation==current){activeTarget=null; automaticBlocked.add(target.serverId); message("对端已解除绑定，请重新扫码")}; return@launch }
+                    if(message is SessionFrame.Text && PairingProtocol.isName(message.value)) {
+                        require(socket.nameSyncV1) {"未协商名称同步"}
+                        val name=PairingProtocol.parseName(message.value)
+                        ensureActive()
+                        if(generation!=current || connection!==socket) return@launch
+                        store.rename(target.serverId,name)
+                        val renamed=checkedDevices()
+                        ensureActive()
+                        if(generation!=current || connection!==socket) return@launch
+                        activeTarget=activeTarget?.copy(name=name)
+                        extension?.renamed(target.serverId,name)
+                        mutable.value=state.value.copy(devices=renamed)
+                        continue
+                    }
                     if(extension!=null) extension.frame(message) else error("不支持的会话消息")
                 }
             } catch (_: TimeoutCancellationException) {
@@ -278,6 +295,12 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     fun message(text: String) { mutable.value = state.value.copy(message = text) }
+    fun ownNameChanged() {
+        val socket=connection ?: return
+        if(state.value.connectedId==null || !socket.nameSyncV1) return
+        try {socket.send(PairingProtocol.encodeName(deviceName()))}
+        catch(_:Exception){socket.close()}
+    }
     fun rename(id:String,name:String) {
         if(!state.value.loaded || state.value.busy || removing) return
         if(!PairingProtocol.validName(name)){message("请输入较短的单行设备名称");return}

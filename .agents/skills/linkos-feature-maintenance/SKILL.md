@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-19电脑聊天输入栏等高：共享CSS入口、主窗/浮窗复用、多行/键盘与宽窄缩放验收见[聊天指导](references/chat-bluetooth.md)；711846d/#567第一阶段适用范围通过，原生/实体待RD-067。
+
 2026-10-19双端更新进度：93e1990，#562/#563适用第一阶段及限定解耦通过，真实更新/系统安装待RD-066。两端downloaded/total快照、差分回退清计数、原生横条与USB不定进度的入口/回归/边界见[完整与差分更新](references/package-delta.md#双端进度2026-10-19)。公开0.2.3尚不含此实现。
 
 电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。
@@ -90,6 +92,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 
 2026-10-12固定身份换网发现与自定义名称见[可信设备指导](references/trusted-device-discovery.md)：协议、网络/取消、认证后选路、两端本机名称与手机可信显示名。实现7b915ca，第一阶段#234通过，真实热点/OEM及显示矩阵按RD-045集中验收；旧版手动地址/启动时IP说明仅作基线。
+
+2026-10-19本机改名双向自动同步维护见[可信设备指导的自动同步节](references/trusted-device-discovery.md#双端改名自动同步2026-10-19)：TLS能力协商、名称元数据/watch、ready补发、原存储与只读快照。#580第一阶段与限定解耦通过，准确状态集中Device_Name_Sync_2026-10-19，实体待集中，未发布/替换日常两端。
 
 2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。
 
