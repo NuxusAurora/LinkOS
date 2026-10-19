@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-19双端更新进度：93e1990，#562/#563适用第一阶段及限定解耦通过，真实更新/系统安装待RD-066。两端downloaded/total快照、差分回退清计数、原生横条与USB不定进度的入口/回归/边界见[完整与差分更新](references/package-delta.md#双端进度2026-10-19)。公开0.2.3尚不含此实现。
+
 电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。
 
 2026-10-19小球改手机通知中心：864f9b9/#546第一阶段及限定解耦通过，真实软件/桌面矩阵待RD-065。最近快照/未读/八秒预览/次级聊天、窗口锚点与本机呈现API见[通知指导](references/notifications.md)及[本机API](references/desktop-local-api.md)，阶段/限制与清理按本轮文字记录。
