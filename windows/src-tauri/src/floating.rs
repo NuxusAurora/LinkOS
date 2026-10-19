@@ -16,18 +16,21 @@ const BALL_WINDOW_SIZE:f64=96.;
 }
 pub fn create(app:&tauri::App)->tauri::Result<()> {
     let config=app.state::<crate::runtime_config::RuntimeConfig>();
-    let mut builder=WebviewWindowBuilder::new(app,"chat-ball",WebviewUrl::App("floating.html".into())).title(config.title("LinkOS 悬浮聊天"))
-        .inner_size(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE).decorations(false).transparent(true).always_on_top(true).resizable(false).skip_taskbar(true).shadow(false).focused(false).visible(true);
+    let mut builder=WebviewWindowBuilder::new(app,"chat-ball",WebviewUrl::App("floating.html".into())).title(config.title("LinkOS 手机通知中心"))
+        .inner_size(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE).min_inner_size(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE).decorations(false).transparent(true).always_on_top(true).resizable(false).skip_taskbar(true).shadow(false).focused(false).visible(true);
     if let Some(root)=&config.root {builder=builder.data_directory(root.join("webview"));}
     let window=builder.build()?;
+    // The first Windows WM_GETMINMAXINFO precedes Tao's window state. Reapply
+    // after creation so the system's default minimum width cannot clamp the ball.
+    window.set_size(LogicalSize::new(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE))?;
     if let Some(monitor)=window.current_monitor()? {let area=monitor.work_area();let scale=monitor.scale_factor();window.set_position(LogicalPosition::new((area.position.x+area.size.width as i32)as f64/scale-110.,(area.position.y+area.size.height as i32)as f64/scale-130.))?;}
     use tauri::menu::{Menu,MenuItem};
     let open=MenuItem::with_id(app,"open","打开 LinkOS",true,None::<&str>)?;
-    let show=MenuItem::with_id(app,"show","显示悬浮小球",true,None::<&str>)?;
-    let hide=MenuItem::with_id(app,"hide","隐藏悬浮小球",true,None::<&str>)?;
+    let show=MenuItem::with_id(app,"show","显示通知小球",true,None::<&str>)?;
+    let hide=MenuItem::with_id(app,"hide","隐藏通知小球",true,None::<&str>)?;
     let quit=MenuItem::with_id(app,"quit","退出 LinkOS",true,None::<&str>)?;
     let menu=Menu::with_items(app,&[&open,&show,&hide,&quit])?;
-    let mut tray=tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip(config.title("LinkOS · 设备聊天")).on_menu_event(|app,event|match event.id.as_ref(){
+    let mut tray=tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip(config.title("LinkOS · 手机通知中心")).on_menu_event(|app,event|match event.id.as_ref(){
         "open"=>if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();},
         "show"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.show();},
         "hide"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.hide();},
@@ -36,11 +39,44 @@ pub fn create(app:&tauri::App)->tauri::Result<()> {
     if let Some(icon)=app.default_window_icon(){tray=tray.icon(icon.clone())};tray.build(app)?;Ok(())
 }
 #[tauri::command]pub fn show_chat_ball(app:tauri::AppHandle)->Result<(),String>{app.get_webview_window("chat-ball").ok_or("悬浮窗未就绪")?.show().map_err(|_|"无法显示悬浮窗".into())}
-#[tauri::command]pub fn ball_layout(window:tauri::WebviewWindow,expanded:bool)->Result<(),String>{
+pub fn status(app:&tauri::AppHandle)->Result<serde_json::Value,String>{
+    let w=app.get_webview_window("chat-ball").ok_or("通知窗口未就绪")?;
+    let size=w.inner_size().map_err(|_|"无法读取窗口尺寸")?;let scale=w.scale_factor().map_err(|_|"无法读取缩放")?;
+    Ok(serde_json::json!({"visible":w.is_visible().map_err(|_|"无法读取窗口状态")?,"width":size.width as f64/scale,"height":size.height as f64/scale}))
+}
+pub fn control(app:&tauri::AppHandle,action:crate::desktop_control::CenterAction)->Result<serde_json::Value,String>{
+    use tauri::Emitter;
+    let w=app.get_webview_window("chat-ball").ok_or("通知窗口未就绪")?;
+    if matches!(action,crate::desktop_control::CenterAction::Hide){w.hide().map_err(|_|"无法隐藏通知窗口")?;}
+    else{w.show().map_err(|_|"无法显示通知窗口")?;}
+    w.emit("notification-center",action).map_err(|_|"无法更新通知窗口")?;
+    Ok(serde_json::json!({"accepted":true}))
+}
+fn layout_size(expanded:bool,preview:bool,width:f64,height:f64)->LogicalSize<f64>{
+    let (w,h)=if expanded{(380_f64,600_f64)}else if preview{(360_f64,280_f64)}else{(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE)};
+    LogicalSize::new(w.min(width),h.min(height))
+}
+fn anchor(position:f64,old:f64,new:f64,start:f64,available:f64)->f64{
+    (position+old-new).min(start+available-new).max(start)
+}
+#[tauri::command]pub fn ball_layout(window:tauri::WebviewWindow,expanded:bool,preview:Option<bool>)->Result<(),String>{
     if window.label()!="chat-ball"{return Err("窗口无效".into())}
-    let size=if expanded {LogicalSize::new(320.,560.)}else{LogicalSize::new(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE)};window.set_size(size).map_err(|_|"无法调整悬浮窗")?;
-    if expanded {if let Ok(Some(m))=window.current_monitor(){let p=window.outer_position().map_err(|_|"无法读取位置")?;let area=m.work_area();let scale=m.scale_factor();let x=(p.x as f64/scale).min((area.position.x+area.size.width as i32)as f64/scale-size.width).max(area.position.x as f64/scale);let y=(p.y as f64/scale).min((area.position.y+area.size.height as i32)as f64/scale-size.height).max(area.position.y as f64/scale);let _=window.set_position(LogicalPosition::new(x,y));}}
+    if let Some(m)=window.current_monitor().map_err(|_|"无法读取显示器")?{
+        let p=window.outer_position().map_err(|_|"无法读取位置")?;
+        let old=window.outer_size().map_err(|_|"无法读取窗口尺寸")?;
+        let area=m.work_area();let scale=m.scale_factor();let width=area.size.width as f64/scale;let height=area.size.height as f64/scale;
+        let size=layout_size(expanded,preview.unwrap_or(false),width,height);
+        let x=anchor(p.x as f64/scale,old.width as f64/scale,size.width,area.position.x as f64/scale,width);
+        let y=anchor(p.y as f64/scale,old.height as f64/scale,size.height,area.position.y as f64/scale,height);
+        window.set_size(size).map_err(|_|"无法调整悬浮窗")?;
+        window.set_position(LogicalPosition::new(x,y)).map_err(|_|"无法移动悬浮窗")?;
+    }else{window.set_size(layout_size(expanded,preview.unwrap_or(false),380.,600.)).map_err(|_|"无法调整悬浮窗")?;}
     Ok(())
 }
 #[tauri::command]pub fn hide_chat_ball(window:tauri::WebviewWindow)->Result<(),String>{if window.label()!="chat-ball"{return Err("窗口无效".into())}window.hide().map_err(|_|"无法隐藏悬浮窗".into())}
 #[tauri::command]pub fn drag_chat_ball(window:tauri::WebviewWindow)->Result<(),String>{if window.label()!="chat-ball"{return Err("窗口无效".into())}window.start_dragging().map_err(|_|"无法移动悬浮窗".into())}
+
+#[cfg(test)]mod tests{
+    #[test]fn sizes_fit_small_work_areas(){let s=super::layout_size(true,false,320.,480.);assert_eq!((s.width,s.height),(320.,480.));let p=super::layout_size(false,true,1920.,1080.);assert_eq!((p.width,p.height),(360.,280.));}
+    #[test]fn expansion_and_collapse_preserve_bottom_right_anchor(){let expanded=super::anchor(1700.,96.,380.,0.,1920.);assert_eq!(super::anchor(expanded,380.,96.,0.,1920.),1700.);assert_eq!(super::anchor(-1900.,96.,380.,-1920.,1920.),-1920.);}
+}

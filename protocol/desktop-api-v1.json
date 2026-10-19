@@ -22,6 +22,15 @@
   },
   "endpoints": [
     {
+      "method":"GET","path":"/v1/ui/notification-center",
+      "result":"This instance's floating notification window visibility and logical width/height only; no phone content."
+    },
+    {
+      "method":"POST","path":"/v1/ui/notification-center",
+      "body":{"action":"open | collapse | hide"},
+      "result":"Accepted presentation command to this instance's existing window. Does not enable synchronization, grant permission or invoke a phone action. Read GET to observe the asynchronous resize."
+    },
+    {
       "method": "GET",
       "path": "/v1/update",
       "result": "Independent desktop updater snapshot: enabled, phase, version, detail. Test instances are disabled and never check/download/install."

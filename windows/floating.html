@@ -1,1 +1,21 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkOS 悬浮聊天</title></head><body><button id="chat-ball" aria-label="展开 LinkOS 聊天">L<span id="chat-dot" hidden></span></button><main id="floating-chat" hidden></main><script type="module" src="/src/floating.ts"></script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LinkOS 手机通知中心</title></head>
+<body data-mode="ball">
+  <button id="chat-ball" aria-label="打开手机通知中心" aria-expanded="false" aria-controls="floating-center">
+    <svg viewBox="0 0 24 24" width="27" height="27" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9Z"/><path d="M10 21h4"/></svg>
+    <span id="notification-count" hidden></span>
+  </button>
+  <aside id="notification-preview" aria-label="新手机通知" hidden>
+    <button id="preview-open"><small id="preview-app"></small><strong id="preview-title"></strong><span id="preview-text"></span><span class="preview-link">查看通知</span></button>
+    <button id="preview-close" class="icon-button" aria-label="收起通知预览">×</button>
+  </aside>
+  <main id="floating-center" aria-label="手机通知中心" hidden>
+    <header class="center-header"><div id="center-drag" title="拖动此处移动通知中心"><h1>手机通知中心</h1></div><button id="collapse-center" class="icon-button" aria-label="收起通知中心">⌄</button><button id="hide-center" class="icon-button" aria-label="隐藏通知小球">×</button></header>
+    <div class="center-tabs" role="tablist" aria-label="悬浮窗口内容"><button id="notifications-tab" role="tab" data-tab="notifications" aria-controls="notifications-pane" aria-selected="true">手机通知<span id="center-unread" hidden></span></button><button id="chat-tab" role="tab" data-tab="chat" aria-controls="chat-pane" aria-selected="false" tabindex="-1">聊天</button></div>
+    <section id="notifications-pane" role="tabpanel" aria-labelledby="notifications-tab"></section>
+    <section id="chat-pane" role="tabpanel" aria-labelledby="chat-tab" hidden></section>
+    <p id="center-notice" role="status" aria-live="polite"></p>
+  </main>
+  <script type="module" src="/src/floating.ts"></script>
+</body></html>

@@ -95,6 +95,8 @@ fn authorize(request:&Request,port:u16,token:&str)->Result<(),u16>{
 fn route(request:&Request,body:&[u8])->Result<Command,u16>{
     match (request.method.as_str(),request.path.as_str()){
         ("GET","/v1/status")=>Ok(Command::Status),
+        ("GET","/v1/ui/notification-center")=>Ok(Command::NotificationCenterStatus),
+        ("POST","/v1/ui/notification-center")=>serde_json::from_slice(body).map(Command::NotificationCenter).map_err(|_|400),
         ("GET","/v1/update")=>Ok(Command::UpdateStatus),
         ("PUT","/v1/update/configuration")=>serde_json::from_slice(body).map(Command::UpdateConfigure).map_err(|_|400),
         ("GET","/v1/notifications")=>Ok(Command::NotificationStatus),

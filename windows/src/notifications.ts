@@ -1,15 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 import {createPeerContext} from "./peer-context.mjs";
 type Action={id:string;label:string;kind:string};
-type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean};
-type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
-export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void){
+export type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean};
+export type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
+type Options={compact?:boolean;onSnapshot?:(snapshot:Snapshot)=>void};
+export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void,options:Options={}){
   const native="__TAURI_INTERNALS__" in window;
   root.innerHTML=`<h1>通知</h1><div class="notification-settings"><label>手机<select aria-label="同步通知的手机"></select></label><label class="notification-toggle"><input type="checkbox">同步通知</label></div><p class="notification-status" role="status" aria-live="polite">通知同步已关闭</p><div class="notification-list"></div>`;
   const select=root.querySelector("select")!;const toggle=root.querySelector<HTMLInputElement>("input")!;
+  if(options.compact)root.querySelector("h1")!.hidden=true;
   const status=root.querySelector<HTMLElement>(".notification-status")!;const list=root.querySelector<HTMLElement>(".notification-list")!;
   if(context)select.closest("label")!.hidden=true;
-  const drafts=new Map<string,string>();let snapshot:Snapshot={device:null,ready:false,detail:"通知同步已关闭",items:[],pending:0};let signature="";let loading=false;
+  const drafts=new Map<string,string>();let snapshot:Snapshot={device:null,ready:false,detail:"通知同步已关闭",items:[],pending:0};let signature="";let loading=false;let disposed=false;
   function node<K extends keyof HTMLElementTagNameMap>(tag:K,text:string){const e=document.createElement(tag);e.textContent=text;return e}
   async function act(item:Item,action:string,text=""){
     if(!snapshot.device || (context && context.snapshot().selected!==snapshot.device))return;const device=snapshot.device;
@@ -46,18 +48,21 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
     if(focus){const input=Array.from(list.querySelectorAll("textarea")).find(e=>e.dataset.key===focus);if(input&&!input.disabled){input.focus();input.setSelectionRange(start,start)}}
   }
   async function refresh(){
-    if(!native||loading)return;loading=true;
+    if(!native||loading||disposed)return;loading=true;
     try{
-      const [value,session]=await Promise.all([invoke<Snapshot>("notification_status"),invoke<{devices:{device_id:string;device_name:string}[]}>("session_status")]);snapshot=value;
-      const chosen=context?context.snapshot().selected:snapshot.device||select.value;const options=session.devices.map(d=>[d.device_id,d.device_name]);
-      if(JSON.stringify(options)!==select.dataset.options){select.replaceChildren();for(const [id,name]of options){const option=node("option",name);option.value=id;select.append(option)}select.dataset.options=JSON.stringify(options)}
+      const [value,session]=await Promise.all([invoke<Snapshot>("notification_status"),invoke<{devices:{device_id:string;device_name:string}[]}>("session_status")]);if(disposed)return;snapshot=value;
+      const chosen=context?context.snapshot().selected:snapshot.device||select.value;const peers=session.devices.map(d=>[d.device_id,d.device_name]);
+      if(JSON.stringify(peers)!==select.dataset.options){select.replaceChildren();for(const [id,name]of peers){const option=node("option",name);option.value=id;select.append(option)}select.dataset.options=JSON.stringify(peers)}
       if(Array.from(select.options).some(o=>o.value===chosen))select.value=chosen;
       toggle.checked=Boolean(chosen)&&snapshot.device===chosen;toggle.disabled=!chosen;select.disabled=toggle.checked;
-      status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";render();
-    }catch(e){status.textContent=String(e);onSummary?.("状态不可用")}finally{loading=false}
+      status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";render();options.onSnapshot?.(snapshot);
+    }catch(e){if(disposed)return;snapshot={device:null,ready:false,detail:String(e),items:[],pending:0};render();status.textContent=String(e);options.onSnapshot?.(snapshot);onSummary?.("状态不可用")}finally{loading=false}
   }
   const unsubscribe=context?.subscribe(state=>{toggle.checked=Boolean(state.selected)&&snapshot.device===state.selected;toggle.disabled=!state.selected;status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";signature="";render();void refresh();});
   toggle.onchange=async()=>{const enabled=toggle.checked,device=context?.snapshot().selected??select.value;toggle.disabled=true;try{await invoke("notification_enable",{device,enabled});await refresh()}catch(e){notice(String(e));await refresh()}};
-  if(native){void refresh();const timer=setInterval(()=>void refresh(),750);window.addEventListener("beforeunload",()=>{clearInterval(timer);unsubscribe?.();},{once:true})}
+  let timer:ReturnType<typeof setInterval>|undefined;
+  function dispose(){disposed=true;clearInterval(timer);unsubscribe?.();drafts.clear()}
+  if(native){void refresh();timer=setInterval(()=>void refresh(),750);window.addEventListener("beforeunload",dispose,{once:true})}
   else{select.disabled=true;toggle.disabled=true;status.textContent="未连接 · 界面预览";render()}
+  return {refresh,dispose};
 }

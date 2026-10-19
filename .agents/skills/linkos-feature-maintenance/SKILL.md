@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-19小球改手机通知中心（开发中）：最近快照/内存未读/八秒预览/次级聊天、工作区锚点和有界呈现API见[通知指导](references/notifications.md)及[本机API](references/desktop-local-api.md)。阶段与限制按本轮验证记录和唯一真机清单。
+
 2026-10-18系统相机保存卡住：照片/更新FileProvider必须各自独立组件，实际Resolver双root读写与互拒回归入口见references/phone-peripherals.md、references/automatic-experience.md；8063233/#516第一阶段通过，实体RD-063状态以恢复记录为准。
 
 2026-10-08外设目录响应与内部页面生命周期修复：完整4096字节文本帧、根层分页、页面owner及选择器/销毁清理见[外设与目录指导](references/phone-peripherals.md)。源码与证据以该指导及唯一真机清单为准，不能继续使用旧60000字节预算。

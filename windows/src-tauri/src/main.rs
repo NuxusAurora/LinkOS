@@ -13,7 +13,6 @@ mod transfer;
 mod chat;
 mod clipboard;
 mod notifications;
-mod notification_toast;
 mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
@@ -216,16 +215,8 @@ fn main() {
             tauri::async_runtime::spawn(async move {loop {let hub=audio_environment.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.refresh_environment()).await;tokio::time::sleep(std::time::Duration::from_secs(2)).await;}});
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             let video=service.video.clone();
-            if !config.testing() {
-                let hub=service.notifications.clone();
-                tauri::async_runtime::spawn(async move {
-                    let mut presenter=notification_toast::Presenter::new();
-                    loop {tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-                        if let Ok(p)=&mut presenter{if let Err(error)=p.sync(&hub.snapshot().items){hub.presentation_error(error);}}
-                        else{hub.presentation_error("系统通知不可用，请在 LinkOS 查看通知".into());}
-                    }
-                });
-            }
+            // Phone notifications are presented by the floating notification center.
+            // Do not also copy their content into Windows toast/Action Center storage.
             let screen_handle=app.handle().clone();
             let clipboard=service.clipboard.clone();
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
@@ -235,9 +226,11 @@ fn main() {
             let api_sessions=sessions.clone();
             let api_dir=if let Some(root)=&config.root{root.join("state")}else{app.path().app_local_data_dir()?};
             let updates=if config.testing(){desktop_update::Updates::disabled("测试实例不检查或安装更新")}else{desktop_update::Updates::open(&api_dir).unwrap_or_else(|_|desktop_update::Updates::disabled("更新设置不可用"))};
-            app.manage(updates.clone());let api_updates=updates.clone();
+            app.manage(updates.clone());let api_updates=updates.clone();let api_app=app.handle().clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
-                let sessions=api_sessions.clone();let updates=api_updates.clone();Box::pin(async move{match command{
+                let sessions=api_sessions.clone();let updates=api_updates.clone();let ui=api_app.clone();Box::pin(async move{match command{
+                    desktop_control::Command::NotificationCenterStatus=>floating::status(&ui),
+                    desktop_control::Command::NotificationCenter(c)=>floating::control(&ui,c.action),
                     desktop_control::Command::UpdateStatus=>serde_json::to_value(updates.snapshot()).map_err(|_|"更新状态编码失败".into()),
                     desktop_control::Command::UpdateConfigure(c)=>serde_json::to_value(updates.configure(c.enabled)?).map_err(|_|"更新状态编码失败".into()),
                     command=>{if updates.snapshot().phase=="installing"{return Err("正在安装新版，请稍后重连".into())}desktop_control::execute(&sessions,command).await}}})

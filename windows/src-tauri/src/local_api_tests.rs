@@ -26,6 +26,11 @@ fn notification_routes_are_explicit_and_strict(){
     for body in [r#"{"device":"p","enabled":"yes"}"#,r#"{"device":"p","enabled":true,"enabled":false}"#,r#"{"device":"p","enabled":true,"intent":"bad"}"#]{assert!(route(&request("PUT","/v1/notifications/configuration",body),body.as_bytes()).is_err());}
     assert!(route(&request("POST","/v1/notifications/action",r#"{"device":"p","id":"x"}"#),br#"{"device":"p","id":"x"}"#).is_err());
 }
+#[test]fn notification_center_only_accepts_bounded_presentation_commands(){
+    let request=parse_header(b"POST /v1/ui/notification-center HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 17\r\n\r\n").unwrap();
+    for body in [r#"{"action":"open"}"#,r#"{"action":"collapse"}"#,r#"{"action":"hide"}"#]{assert!(matches!(route(&request,body.as_bytes()),Ok(Command::NotificationCenter(_))));}
+    for body in [r#"{"action":"enable"}"#,r#"{"action":"open","device":"p"}"#,r#"{"action":"open","action":"hide"}"#,r#"{"action":{"open":null}}"#,r#"{}"#]{assert!(route(&request,body.as_bytes()).is_err());}
+}
 fn handler(calls:Arc<AtomicUsize>)->Handler{Arc::new(move|_|{calls.fetch_add(1,Ordering::SeqCst);Box::pin(async{Ok(json!({"ok":true}))})})}
 
 #[test]

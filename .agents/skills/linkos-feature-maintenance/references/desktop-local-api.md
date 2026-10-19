@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-19悬浮通知中心GET/POST `/v1/ui/notification-center`：GET本实例visible/width/height；POST严格仅action=open/collapse/hide。local_api只解码，main组合至floating.rs，不持Sessions锁或读取正文，不开启同步。复用loopback/DPAPI/严格字段/实例隔离，客户端desktop-api.py。accepted仅代表命令接受，GET观察异步resize；验证与恢复入口集中通知指导/本轮验证记录。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 2026-10-18独立自动更新状态/偏好：GET `/v1/update`、PUT `/v1/update/configuration`（仅enabled），复用DPAPI/loopback/实例隔离；测试实例不检查或安装。音频devices增加真实headphones/default标记，显式endpoint选择按audio-settings.json持久保存；自动环境与生命周期见[自动体验指导](automatic-experience.md)，契约与客户端同步desktop-api-v1.json/desktop-api.py。本轮尚待第一阶段，不沿用旧API证据。

@@ -7,6 +7,14 @@ use super::*;
 }
 fn mode()->String{serde_json::to_string(&Control::Mode{v:1,enabled:"on".into()}).unwrap()}
 fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32),app:"App".into(),title:"<script>".into(),text:"通知".into(),dismiss:"yes".into(),a0:"d".repeat(32),l0:"回复".into(),k0:"reply".into(),a1:String::new(),l1:String::new(),k1:String::new(),a2:String::new(),l2:String::new(),k2:String::new()}}
+#[test]fn notification_center_receives_latest_update_first(){
+    let h=Hub::new();h.select(Some("phone".into())).unwrap();let(_g,_rx)=h.attach("s".into(),"phone".into());h.route("s",&mode()).unwrap();
+    h.route("s",&raw(&item())).unwrap();
+    let mut second=item();if let Control::Upsert{id,..}=&mut second{*id="e".repeat(32);}
+    h.route("s",&raw(&second)).unwrap();assert_eq!(h.snapshot().items[0].id,"e".repeat(32));
+    let mut update=item();if let Control::Upsert{revision,..}=&mut update{*revision="f".repeat(32);}
+    h.route("s",&raw(&update)).unwrap();assert_eq!(h.snapshot().items[0].revision,"f".repeat(32));
+}
 fn raw(c:&Control)->String{serde_json::to_string(c).unwrap()}
 #[test]fn shared_vectors(){let v:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/notification-v1.json")).unwrap();for s in v["vectors"]["valid"].as_array().unwrap(){Control::parse(s.as_str().unwrap()).unwrap();}for s in v["vectors"]["invalid"].as_array().unwrap(){assert!(Control::parse(s.as_str().unwrap()).is_err(),"{}",s);}}
 #[test]fn consent_exact_revision_once_and_lifecycle(){
