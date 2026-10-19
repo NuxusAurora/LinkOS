@@ -138,3 +138,6 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-18 media-merge-01a14dd7合入收尾：#468原样保存主线既有workbook收尾，#469固定候选8d08c957快进main且实际核对通过；#470维护交接和当前入口。原记录均保留，无临时缓存；小型持久回执在.builds/media-merge-20261018-01a14dd7，详见docs/verification/Media_Output_Merge_2026-10-18.md。管理工具拒绝跨聊天附属，已合入干净worktree保留；未重新构建、部署或推送，本任务活动登记结束。
 
 2026-10-18 automatic-experience-01a14e05收尾：0.2.0/code3实现9a4bb97、发布工具1f2fa86；第一阶段#473/#475及main#474/#476通过，RD-052–055登记待集中。首次发布回滚后用户明确允许一次恢复，09:27:55Z成功发布nuxusaurora.cn，双端清单通过；日常两端与共享依赖保持，不推送Git。必要包/日志/截图/回执保留.builds/automatic-experience-01a14e05，自有测试profile/AVD/Cargo/失败候选缓存和junction已清理；管理归档结果见同根cleanup-final.json，详细交接集中docs/verification/Automatic_Experience_2026-10-18.md。
+
+
+2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
