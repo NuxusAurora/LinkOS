@@ -11,6 +11,7 @@ mod tests;
 #[serde(tag="type",deny_unknown_fields)]
 pub enum Control {
     #[serde(rename="clipboard_mode")] Mode{v:u8,enabled:String},
+    #[serde(rename="clipboard_set")] Set{v:u8,enabled:String},
     #[serde(rename="clipboard")] Text{v:u8,id:String,text:String,kind:String},
     #[serde(rename="clipboard_ack")] Ack{v:u8,id:String,status:String},
 }
@@ -19,7 +20,7 @@ impl Control {
         if text.len()>4096{return Err("剪贴板消息过大".into())}
         let c:Self=serde_json::from_str(text).map_err(|_|"剪贴板消息无效")?;
         let valid=match &c {
-            Self::Mode{v,enabled}=>*v==1 && matches!(enabled.as_str(),"on"|"off"),
+            Self::Mode{v,enabled}|Self::Set{v,enabled}=>*v==1 && matches!(enabled.as_str(),"on"|"off"),
             Self::Text{v,id,text,kind}=>*v==1 && crate::transfer_protocol::valid_id(id) && crate::chat::valid_text(text) && matches!(kind.as_str(),"text"|"otp"),
             Self::Ack{v,id,status}=>*v==1 && crate::transfer_protocol::valid_id(id) && matches!(status.as_str(),"applied"|"disabled"|"failed"),
         };
@@ -31,7 +32,7 @@ impl Control {
     }
 }
 pub fn handles(text:&str)->bool {
-    serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v|v["type"].as_str().map(|t|matches!(t,"clipboard"|"clipboard_mode"|"clipboard_ack"))).unwrap_or(false)
+    serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v|v["type"].as_str().map(|t|matches!(t,"clipboard"|"clipboard_mode"|"clipboard_set"|"clipboard_ack"))).unwrap_or(false)
 }
 /// Native access is replaceable; the hub never imports UI or owns native windows.
 pub trait Access:Send+Sync {
@@ -93,18 +94,21 @@ impl Hub {
     }
     pub fn select(&self,device:Option<String>)->Result<(),String>{
         let mut s=self.state.lock().map_err(|_|"剪贴板状态不可用")?;
+        let previous=s.device.clone();
         if s.config_error.is_some(){if let Some(path)=&self.path {Self::read_settings(path)?;}}
-        self.save(&device)?;
-        s.config_error=None;
+        let saved=self.save(&device);
+        if device.is_some(){saved.as_ref().map_err(|e|e.clone())?;}
+        s.config_error=saved.as_ref().err().cloned();
         s.device=device;s.sequence=self.access.sequence();s.detail="连接后同步新复制的文本".into();
         let selected=s.device.clone();
         for p in s.peers.values_mut(){
             p.pending.clear();p.received.clear();
             // Only negotiate when enabling, or after this peer has advertised support.
-            if selected.as_ref()==Some(&p.id) || p.enabled {
-                let _=p.output.try_send(Control::Mode{v:1,enabled:if selected.as_ref()==Some(&p.id){"on"}else{"off"}.into()}.message()?);
+            if selected.as_ref()==Some(&p.id) || previous.as_ref()==Some(&p.id) || p.enabled {
+                let _=p.output.try_send(Control::Set{v:1,enabled:if selected.as_ref()==Some(&p.id){"on"}else{"off"}.into()}.message()?);
             }
-        }Ok(())
+            p.enabled=false;
+        }saved
     }
     pub fn snapshot(&self)->Snapshot{
         let s=self.state.lock().unwrap();
@@ -123,13 +127,29 @@ impl Hub {
         if p.rate_at.elapsed()>=Duration::from_secs(1){p.rate_at=Instant::now();p.rate=0}p.rate+=1;
         if p.rate>20{return Err("剪贴板消息过于频繁".into())}
         match &control {
+            Control::Set{enabled,..}=>{
+                let id=p.id.clone();let output=p.output.clone();
+                let requested=if enabled=="on"{Some(id.clone())}else if selected.as_ref()==Some(&id){None}else{selected.clone()};
+                // A phone cannot silently replace another selected trusted phone.
+                let allowed=enabled!="on" || selected.as_ref().is_none_or(|d|d==&id);
+                let saved=if !allowed {Err("另一台手机正在共享剪贴板".into())} else if s.config_error.is_some(){Err("剪贴板设置需要修复".into())}else{self.save(&requested)};
+                if saved.is_ok(){s.device=requested;}
+                else if enabled=="off" && selected.as_ref()==Some(&id){s.device=None;s.config_error=saved.as_ref().err().cloned();}
+                let actual=s.device.as_ref()==Some(&id);
+                s.sequence=self.access.sequence();
+                let peer=s.peers.get_mut(session).unwrap();peer.received.clear();peer.pending.clear();peer.enabled=false;
+                // All desktop-originated Set results share this serialized output order.
+                // The phone replies with Mode, so commands cannot echo indefinitely.
+                output.try_send(Control::Set{v:1,enabled:if actual{"on"}else{"off"}.into()}.message()?).map_err(|_|"剪贴板队列已满")?;
+                s.detail=saved.err().unwrap_or_else(||if actual{"正在同步剪贴板开关"}else{"共享剪贴板已关闭"}.into());
+            }
             Control::Mode{enabled,..}=>{
                 let changed=p.enabled!=(enabled=="on");p.enabled=enabled=="on";
                 if changed {p.received.clear();p.pending.clear();}
                 if changed && p.enabled {p.output.try_send(Control::Mode{v:1,enabled:if selected.as_ref()==Some(&p.id){"on"}else{"off"}.into()}.message()?).map_err(|_|"剪贴板队列已满")?;}
                 let ready=selected.as_ref()==Some(&p.id) && p.enabled;
                 s.sequence=self.access.sequence();
-                s.detail=if ready {"共享剪贴板已就绪"}else{"请在两端开启共享剪贴板"}.into();
+                s.detail=if ready {"共享剪贴板已就绪"}else if selected.is_none(){"共享剪贴板已关闭"}else{"正在同步剪贴板开关"}.into();
             }
             Control::Text{id,text,kind,..}=>{
                 let digest={use sha2::{Digest,Sha256};format!("{:x}",Sha256::digest(serde_json::to_vec(&control).map_err(|_|"剪贴板编码失败")?))};

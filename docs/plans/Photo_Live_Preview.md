@@ -2,6 +2,8 @@
 
 2026-10-19 用户要求拍照时电脑实时显示、收到照片后显示成片；明确选择保留系统相机，每次确认共享画面。
 
+集成说明：main53dc35a引入电脑自动拍照，但本聊天用户已选系统相机＋每次共享确认，并进一步明确电脑选择拍照也先开启摄像头、共享取景、确认后才拍，本轮以该选择为准：PeripheralActivity的两端photo均打开SystemPhotoActivity；保留主线手机主动发起、剪贴板、设备名及CaptureService内部门控。系统共享确认和系统快门仍由用户操作，电脑发起不再增加LinkOS确认按钮。
+
 ## 约定与实现
 
 - SystemPhotoActivity 组合原 screenVideo 的 prepare/current/stop，系统 MediaProjection 确认后启动现有 AVC 服务，首帧 streaming 才启动原 TakePicture。API34+ 请求默认完整屏幕，系统相机在另一个应用中；期间画面共享包含系统相机界面及可能出现的其他屏幕内容，系统授权对话框明确显示范围。

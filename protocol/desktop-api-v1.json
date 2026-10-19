@@ -217,7 +217,7 @@
         "offset": "0..20000",
         "audio": "optional existing bridge endpoint index"
       },
-      "result": "Same Hub as UI; phone confirmation, read-only capabilities and Wi-Fi checks unchanged. camera_flip requires entry=current streaming camera request ID, offset=0 and no audio; switches front/back on that confirmed capture only. Poll its returned request ID for completed/failed; original stream ID and microphone remain."
+      "result": "Same Hub as UI; Android system permissions, read-only capabilities and Wi-Fi checks remain. Existing peripheral photo request takes one still directly without phone shutter (2026-10-19 authorization); camera/microphone start after system permissions without another LinkOS confirmation. camera_flip requires entry=current streaming camera request ID, offset=0 and no audio; switches front/back on that confirmed capture only. Poll its returned request ID for completed/failed; original stream ID and microphone remain."
     },
     {
       "method": "POST",

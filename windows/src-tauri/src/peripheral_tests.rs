@@ -47,6 +47,66 @@ fn slow_bridge_start_does_not_block_snapshot_or_revocation() {
 fn temp() -> PathBuf {
     std::env::temp_dir().join(format!("linkos-peripheral-{}", protocol::random_id()))
 }
+#[tokio::test]
+async fn phone_can_choose_between_virtual_receivers_without_starting_an_arbitrary_output() {
+    let dir=temp();let calls=Arc::new(Mutex::new(Vec::new()));let observed=calls.clone();
+    let h=Hub::with_adapters(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(move|_,_,audio|{observed.lock().unwrap().push(audio);Err("injected adapter failure".into())}),Arc::new(||vec![media_bridge::AudioDevice{id:1,name:"Virtual A".into()},media_bridge::AudioDevice{id:2,name:"Virtual B".into()}]));
+    let (_guard,mut output)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");
+    let start=|id:String,audio:Option<u32>|{let mut j=serde_json::json!({"v":1,"type":"peripheral_start","id":id,"op":"microphone"});if let Some(audio)=audio{j["audio"]=audio.into();}j.to_string()};
+    h.route("s",&start("a".repeat(32),None)).unwrap();h.wait_retired().await;
+    let choices:serde_json::Value=serde_json::from_str(output.recv().await.unwrap().to_text().unwrap()).unwrap();
+    assert_eq!(choices["type"],"peripheral_audio_choices");assert_eq!(choices["devices"].as_array().unwrap().len(),2);assert!(calls.lock().unwrap().is_empty());
+    assert!(output.recv().await.unwrap().to_text().unwrap().contains("failed"));
+    h.route("s",&start("b".repeat(32),Some(0))).unwrap();h.wait_retired().await;assert!(calls.lock().unwrap().is_empty());
+    while output.try_recv().is_ok(){}
+    h.route("s",&start("c".repeat(32),Some(2))).unwrap();h.wait_retired().await;
+    assert_eq!(*calls.lock().unwrap(),vec![Some(2)]);assert!(output.recv().await.unwrap().to_text().unwrap().contains("injected adapter failure"));
+    assert!(h.state.lock().unwrap().peers["s"].audio.is_none(),"failed adapter must not remember a receiver");
+}
+#[tokio::test]
+async fn phone_initiated_photo_is_session_scoped_deduplicated_and_uses_the_same_task() {
+    let dir=temp();let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
+    let (_a,mut out)=h.attach("a".into(),"d1".into(),"Wi-Fi");hello(&h,"a");
+    let (_b,mut other)=h.attach("b".into(),"d2".into(),"Wi-Fi");hello(&h,"b");
+    let id="a".repeat(32);let start=serde_json::json!({"v":1,"type":"peripheral_start","id":id,"op":"photo"}).to_string();
+    h.route("a",&start).unwrap();h.route("a",&start).unwrap();
+    let wire=tokio::time::timeout(Duration::from_secs(2),out.recv()).await.unwrap().unwrap();
+    let sent:serde_json::Value=serde_json::from_str(wire.to_text().unwrap()).unwrap();
+    assert_eq!(sent["id"],id);assert_eq!(sent["type"],"peripheral_request");assert!(out.try_recv().is_err());
+    assert_eq!(h.snapshot().requests.len(),1);assert_eq!(h.snapshot().requests[0].device,"d1");assert!(other.try_recv().is_err());
+    h.route("b",&start).unwrap();assert_eq!(h.snapshot().requests.len(),1);
+    assert!(other.try_recv().unwrap().to_text().unwrap().contains("failed"));
+    h.route("a",&serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":"photo","phase":"stopped","detail":"phone cancel"}).to_string()).unwrap();
+    assert_eq!(h.snapshot().requests[0].phase,"stopped");
+}
+#[tokio::test]
+async fn phone_start_rejects_bad_fields_bluetooth_media_and_bridge_failures_without_starting_capture() {
+    let dir=temp();let calls=Arc::new(std::sync::atomic::AtomicU32::new(0));let captured=calls.clone();
+    let h=Hub::with_bridge_start(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(move|_,_,_|{captured.fetch_add(1,std::sync::atomic::Ordering::SeqCst);Err("missing receiver".into())}));
+    let (_bt,mut bluetooth)=h.attach("bt".into(),"d1".into(),"蓝牙");hello(&h,"bt");
+    let start=|id:&str,op:&str|serde_json::json!({"v":1,"type":"peripheral_start","id":id,"op":op}).to_string();
+    h.route("bt",&start(&"a".repeat(32),"microphone")).unwrap();assert!(bluetooth.try_recv().unwrap().to_text().unwrap().contains("Wi-Fi"));
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst),0);
+    let (_wifi,mut output)=h.attach("wifi".into(),"d2".into(),"Wi-Fi");hello(&h,"wifi");
+    h.route("wifi",&start(&"b".repeat(32),"microphone")).unwrap();assert!(tokio::time::timeout(Duration::from_secs(2),output.recv()).await.unwrap().unwrap().to_text().unwrap().contains("missing receiver"));
+    assert_eq!(calls.load(std::sync::atomic::Ordering::SeqCst),1);
+    assert!(h.route("wifi",&start("bad","photo")).is_err());assert!(h.route("wifi",&start(&"c".repeat(32),"fetch")).is_err());
+    assert!(h.route("wifi",&format!("{}",start(&"d".repeat(32),"photo").replace("\"v\":1","\"v\":\"1\""))).is_err());
+    assert!(h.route("wifi",&start(&"e".repeat(32),"photo").replace("\"op\"","\"entry\":\"arbitrary\",\"op\"")).is_err());
+}
+#[tokio::test]
+async fn phone_start_returns_without_blocking_reader_and_cancel_prevents_a_late_capture_request() {
+    let dir=temp();let (entered,waiting)=tokio::sync::oneshot::channel();let entered=Mutex::new(Some(entered));
+    let (release,gate)=std::sync::mpsc::channel();let gate=Mutex::new(gate);
+    let h=Hub::with_bridge_start(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(move|_,_,_|{entered.lock().unwrap().take().unwrap().send(()).unwrap();gate.lock().unwrap().recv_timeout(Duration::from_secs(3)).unwrap();Err("test unavailable".into())}));
+    let (_guard,mut out)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");let id="a".repeat(32);
+    let started=Instant::now();h.route("s",&serde_json::json!({"v":1,"type":"peripheral_start","id":id,"op":"microphone"}).to_string()).unwrap();
+    assert!(started.elapsed()<Duration::from_millis(500));waiting.await.unwrap();
+    h.route("s",&serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":"microphone","phase":"stopped","detail":"phone cancelled"}).to_string()).unwrap();
+    release.send(()).unwrap();h.wait_retired().await;
+    while let Ok(message)=out.try_recv(){assert!(!message.to_text().unwrap().contains("peripheral_request"));}
+    assert_eq!(h.snapshot().requests[0].phase,"stopped");
+}
 #[test]
 fn oversized_listings_are_rejected_on_both_channels() {
     let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/bluetooth-session-v1.json")).unwrap();
@@ -98,6 +158,12 @@ async fn camera_flip_is_addressed_session_scoped_and_never_starts_another_bridge
 fn shared_media_vectors_and_rejections() {
     let j: serde_json::Value =
         serde_json::from_str(include_str!("../../../protocol/peripheral-v1.json")).unwrap();
+    for v in j["vectors"]["validStarts"].as_array().unwrap() {
+        assert!(matches!(serde_json::from_str::<Control>(v.as_str().unwrap()),Ok(Control::Start{v:1,id,op,audio}) if protocol::valid_id(&id) && ["camera","microphone","photo"].contains(&op.as_str()) && (audio.is_none() || op=="microphone")));
+    }
+    for v in j["vectors"]["invalidStarts"].as_array().unwrap() {
+        assert!(!matches!(serde_json::from_str::<Control>(v.as_str().unwrap()),Ok(Control::Start{v:1,id,op,audio}) if protocol::valid_id(&id) && ["camera","microphone","photo"].contains(&op.as_str()) && (audio.is_none() || op=="microphone")));
+    }
     for p in j["vectors"]["packets"].as_array().unwrap() {
         let hex = p["hex"].as_str().unwrap();
         let bytes = (0..hex.len())

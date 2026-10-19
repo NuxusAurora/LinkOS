@@ -1,13 +1,27 @@
 # LinkOS 运行与验证
 
 
+## 任一端操作（2026-10-19第一阶段通过）
+
+手机设备→摄像头与麦克风可发起“拍照给电脑/开启摄像头/开启麦克风”；任一端可开关剪贴板并同步对端。本轮拍照实时画面按用户已选系统相机集成后，两端photo均自动打开系统相机流程，保留系统共享确认和系统快门；Android系统授权和后台启动限制保留。需要两端更新，本轮尚未安装日常程序。入口、契约和解耦边界集中docs/plans/Single_End_Controls.md及功能维护的phone-peripherals.md/clipboard.md；最终集成157bb2c/#600第一阶段通过，准确失败/摘要及限制见docs/verification/Single_End_Controls_2026-10-19.md；实体待RD-070。
+
+测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。先保持相机/麦克风未授权运行ClipboardDeviceTest后再UXSettingsDeviceTest（首屏权限前置），其余AutoPhotoGate/SystemPhoto/FileProviderIsolation/PhoneLayout；之后才授予采集权限做联调。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
+
+## 设备名称自动同步（2026-10-19第一阶段通过）
+
+两端LinkOS本机名称保存后，经已认证会话自动更新另一端；离线修改在下次连接ready后补发。Wi-Fi用X-LinkOS-Name-Sync请求/回显，蓝牙用可选ALPN；双端升级才有完整实时同步。名称更新不改绑定、公钥、权限或地址，原手机本地电脑别名会被下一次对端同步替换。系统主机名/OEM设备名检测不在本轮。
+
+#580第一阶段及限定解耦通过；实体蓝牙/OEM后台、显示与安装待集中。维护入口、协议、复跑和准确摘要见[可信设备指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md#双端改名自动同步2026-10-19)与[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)。先FIFO跑core/双APK/lint、Rust及两端构建；模拟器DeviceNameSyncDeviceTest需独立android_name_sync_host桥接、bridge-name.json和显式emulator-5580，后跑配对码/设置名称回归。不要复用普通客户端身份或清除AVD用户数据。
+
+#593已将94c78d9合入main并核对18项输入；本轮测试包、临时脚本、原始日志/截图和专属缓存已删除，独立工作区已归档。复跑需从源码新建工作区和输出目录，继续复用共享工具与依赖；原D:/tool/LinkOS/.builds/device-name-sync-20261019不可取用。实体集中范围为RD-068，日常安装与公开载荷仍未更新。
+
 ## 电脑聊天输入栏等高（2026-10-19）
 
 共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
 
 ## 拍照实时画面与成片展示（2026-10-19）
 
-电脑“摄像头与麦克风 → 手机拍照”，手机打开拍照界面并确认系统共享后，电脑自动投屏窗口显示系统相机；拍照确认回传后自动结束该共享，主窗自动前置并定位最近成片，可打开原图/复制/打开所在文件夹。实时画面需要Wi-Fi；仅蓝牙仍可拍照回传并显示成片，已有投屏或手机声音共享先停止；系统确认的完整屏幕范围包含相机界面及期间其他屏幕内容。原JPEG与无图库写入边界保持。
+电脑“摄像头与麦克风 → 手机拍照”，手机自动打开拍照流程，确认系统共享后，电脑自动投屏窗口显示系统相机；拍照确认回传后自动结束该共享，主窗自动前置并定位最近成片，可打开原图/复制/打开所在文件夹。实时画面需要Wi-Fi；仅蓝牙仍可拍照回传并显示成片，已有投屏或手机声音共享先停止；系统确认的完整屏幕范围包含相机界面及期间其他屏幕内容。原JPEG与无图库写入边界保持。
 
 源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。
 

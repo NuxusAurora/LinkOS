@@ -10,7 +10,7 @@
 - 共享资源：测试须 FIFO；不操作日常双端、发布或推送。
 - 独立缓存区：D:/tool/LinkOS/.builds/photo-live-preview-20261019；worktree 内独立 Gradle/前端输出。
 - 解耦约定：系统照片 Activity 只组合已有 screenVideo prepare/stop 与一次系统授权，不改编码器/协议/对焦；仅停止自己创建的精确投屏ID，照片结果/原图与临时文件仍由原链路拥有。Windows Hub 按已完成照片ID提供有界显示数据，UI只消费只读结果，不接收任意文件路径；取消/断连/重建不得留下共享或跨请求回调。
-- 当前改动/影响：#597前端25/Rust136/浏览器与正式EXE、#592应用/lint、#599测试APK及#601实际API36系统相机AVC/原JPEG/成片焦点展示/各停止路径通过；结构审查通过。待本地提交后同步最新main设备名变更复验；实体待集中。自有EXE/AVD已退出，原剪贴板恢复及测试收件已移除。
+- 当前改动/影响：b0bca7e实现及RD-071已提交；#601系统相机AVC/成片实际通过。正合并main53dc35a，保留设备名/手机主动发起/剪贴板；用户进一步确认电脑也先取景共享、确认才拍，PeripheralActivity两端photo均系统相机，相关仪器同步。待集成全回归/正式双端构建与API36实际复验。
 - 协作提示：保护其他 workbook 记录与 media-output-recovery worktree；main 当前干净。
 
 2026-10-19 release-023结束：版本0793dff，#556第一阶段、#557固定e1b0e62实际main核对、#558一次0.2.3/code6发布及四公网完整/差分SHA通过；含通知中心/摄像头翻转，RD-059/060/064/065仍待集中。发布前缺LinkOS include/404经只读核对，原发布器首次部署恢复，旧包不变。本地11,487文件/4,958,929,677逻辑字节、服务器暂存/回滚21文件/74,337,590字节已清理，正式载荷保持；管理worktree附件/磁盘/Git登记已核对归档，原始证据不可用。准确摘要、准备问题及限制集中docs/verification/Release_0.2.3_2026-10-19.md；#559纯文字收尾，不代理日常安装、不推送，本任务活动登记移除，其他记录保持。
@@ -157,3 +157,12 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-18 automatic-experience-01a14e05收尾：0.2.0/code3实现9a4bb97、发布工具1f2fa86；第一阶段#473/#475及main#474/#476通过，RD-052–055登记待集中。首次发布回滚后用户明确允许一次恢复，09:27:55Z成功发布nuxusaurora.cn，双端清单通过；日常两端与共享依赖保持，不推送Git。必要包/日志/截图/回执保留.builds/automatic-experience-01a14e05，自有测试profile/AVD/Cargo/失败候选缓存和junction已清理；管理归档结果见同根cleanup-final.json，详细交接集中docs/verification/Automatic_Experience_2026-10-18.md。
 
 2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
+
+## task: single-end-controls-20261019
+- 负责人：当前单端操作聊天
+- 开始：2026-10-19T05:00:00-07:00（登记日期；以命令回执为准）
+- 状态：实现5427987/集成157bb2c含main5565ff5，最终#600第一阶段通过并提交，RD-070待集中；无测试进程/活动票，待主线合入及缓存/工作区清理。证据集中Single_End_Controls_2026-10-19.md。
+- 目标：手机/电脑任一端发起麦克风与拍照，任一端开关共享剪贴板，避免两端重复操作；保留Android系统确认。
+- 范围：外设与剪贴板协议/controller/系统适配/UI/相关回归、维护指导、HANDOFF/RUNBOOK及唯一真机清单。
+- 独立缓存区：D:/tool/LinkOS/.builds/single-end-controls-20261019；独立Cargo/native/静态回执，Android输出在本worktree的android/**/build。仅复用主仓库.tools和windows/node_modules依赖junction，不改日常输出。
+- 协作提示：不改日常安装/生产身份，不推送；其他worktree与已有记录保留。

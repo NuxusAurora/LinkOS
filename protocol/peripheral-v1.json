@@ -1,7 +1,19 @@
 {
   "name": "LinkOS phone peripherals",
   "version": 1,
-  "authorization": "Authenticated pinned TLS only. Phone explicitly confirms capture and grants read-only SAF folders per trusted computer.",
+  "authorization": "Authenticated pinned TLS only. User may initiate capture on either trusted endpoint (2026-10-19 authorization); desktop photo takes one still without a phone shutter, phone photo retains the system camera. Android runtime permission and foreground restrictions remain. No startup/reconnect capture. Read-only folders remain per trusted computer.",
+  "phoneStart": {
+    "message": {
+      "v": 1,
+      "type": "peripheral_start",
+      "id": "32 lowercase hex",
+      "op": "camera|microphone|photo",
+      "audio": "optional uint32; microphone only; current virtual receiver id"
+    },
+    "flow": "Explicit phone action only. Desktop reserves the same id in the exact authenticated session, prepares the existing receiver, then echoes peripheral_request. Phone starts only after that echo. Rejections return peripheral_state failed for that id/op. Pending starts expire after 15s; stop/disconnect invalidates late echoes.",
+    "compatibility": "Four-feature hello stays unchanged. Both ends must be upgraded for phone_start; old desktops may reject the new explicit command. Existing desktop-originated requests remain supported.",
+    "audio": "One current virtual receiver auto-selects. For multiple/missing selection desktop sends peripheral_audio_choices then failed; only the pending phone microphone start accepts choices. Phone selection sends a fresh start with audio. IDs/preferences are connection-scoped and revalidated against virtual receivers; never choose speakers or change system defaults. Remember only after successful receiver start."
+  },
   "negotiation": {
     "type": "peripheral_hello",
     "features": [
@@ -39,7 +51,13 @@
       "stopped"
     ],
     "peripheral_listing": "up to 50 opaque entries and optional provider next offset; complete UTF-8 JSON including envelope and escaping <=4096 bytes; roots and list both honor offset/next without dropping entries; root display labels <=256 UTF-16 units",
-    "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer"
+    "peripheral_delivery": "request id and exact transfer-v1 ID, sent before the offer",
+    "peripheral_audio_choices": {
+      "v": 1,
+      "type": "peripheral_audio_choices",
+      "id": "exact pending phone microphone start id",
+      "devices": "1..8 unique {id:uint32,name:nonblank UTF-8 <=256 bytes}; envelope <=4096 bytes; only virtual receivers"
+    }
   },
   "media": {
     "headerBytes": 36,
@@ -62,6 +80,24 @@
   "cameraControl": "camera with nonempty entry and offset=0 flips the already confirmed streaming camera identified by entry. The control has a fresh id and camera state replies under that id; completed only after a new-lens frame is sent. Original request id, media sequence and microphone remain. Unknown/stopped/unconfirmed target or busy/missing lens fails; stop/disconnect cancels dependent controls. Older phones reject the duplicate camera request without stopping the original stream. Desktop local command is camera_flip; it serializes to this existing camera wire operation, preserving the four-feature hello.",
   "files": "reuse transfer-v1 hashes and atomic no-overwrite commit; exact ID correlates receipt; modification stays on PC",
   "vectors": {
+    "validStarts": [
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\",\"audio\":2}"
+    ],
+    "invalidStarts": [
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"fetch\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"bad\",\"op\":\"photo\"}",
+      "{\"v\":true,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\",\"extra\":\"x\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\",\"audio\":-1}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\",\"audio\":\"2\"}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\",\"audio\":4294967296}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"microphone\",\"audio\":null}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\",\"audio\":2}",
+      "{\"v\":1,\"type\":\"peripheral_start\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\",\"audio\":2}"
+    ],
     "validRequests": [
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\"}",
@@ -118,6 +154,16 @@
         "value": "{\"v\":1,\"type\":\"peripheral_listing\",\"id\":\"00112233445566778899aabbccddeeff\",\"entries\":[{\"id\":\"11111111111111111111111111111111\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"directory\":true,\"size\":0,\"mime\":\"vnd.android.document/directory\",\"modified\":0}],\"next\":20000}",
         "accepted": true
       }
+    ],
+    "validAudioChoices": [
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"Virtual receiver\"}]}"
+    ],
+    "invalidAudioChoices": [
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[]}",
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":-1,\"name\":\"bad\"}]}",
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"Virtual receiver\"},{\"id\":2,\"name\":\"Virtual receiver\"}]}",
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}]}",
+      "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"Virtual receiver\"}],\"extra\":true}"
     ]
   }
 }

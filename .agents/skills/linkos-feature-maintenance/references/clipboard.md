@@ -1,5 +1,13 @@
 # 共享文本剪贴板与短信验证码维护
 
+## 任一端开关（2026-10-19）
+
+用户本轮授权任一端开关，取代下文历史“双端分别开启”。protocol/clipboard-v1.json新增clipboard_set，原mode仍仅协商状态；只在已认证会话路由。Windows Hub串行处理本机select及手机set，保存唯一device后回送实际set；Android持久化结果，仅回复mode，无set回环。手机不能抢占/关闭另一台已选手机。保存失败不发布开启，关闭保存失败仍在内存停用并报告，重启持久效果不保证。保留原settings v1/限速/正文大小/ACK/敏感标记/真实焦点和可选配置故障隔离。
+
+Android ClipboardController通过persist(enabled,pending)注入组合层的单次SharedPreferences.commit，UI不写正文或设置内部状态。离线显式开关仅保存两个布尔值，连接发送一次未确认set；收到实际设置清pending，普通重连只mode，无正文补发。LinkRuntime用restore恢复，不将历史enabled自动变成新用户命令。Windows clipboard.ts及PhoneLayout.kt将双端操作提示改为短同步状态。电脑设置入口仍要求当前手机已连接；两端须更新方支持新命令。
+
+回归：两端共享向量；core eitherEnd/failedRemote/offlineExplicit与Rust either_end/failed_phone；保留dedup/ACK/OTP/多手机/可选配置测试。SingleEndDeviceTest+android_single_end_host真实TLS验证手机开启/关闭、电脑开启、手机再次关闭及持久化；ClipboardDeviceTest另验证原生文本/敏感/焦点适配。相关源码、阶段与实体限制以当轮记录和唯一RD清单为准，不能把Boolean协商测试算成实际系统文本成功。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。

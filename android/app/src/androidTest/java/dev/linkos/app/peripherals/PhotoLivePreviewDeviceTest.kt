@@ -20,8 +20,11 @@ class PhotoLivePreviewDeviceTest {
     private val context=i.targetContext
     private val runtime get()=(context.applicationContext as LinkApplication).runtime
     private fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList()else listOf(n)+(0 until n.childCount).flatMap {tree(n.getChild(it))}
-    private fun shareConsentVisible()=tree(i.uiAutomation.rootInActiveWindow).any {node->
+    private fun shareConsentVisible():Boolean {
+        if(android.os.Build.VERSION.SDK_INT>=34)i.uiAutomation.clearCache()
+        return tree(i.uiAutomation.rootInActiveWindow).any {node->
         node.packageName?.toString()=="com.android.systemui" && listOf("Share screen","Start now","Start","立即开始","共享屏幕").any {it.equals(node.text?.toString(),true)}
+        }
     }
     private fun click(vararg labels:String,after:()->Boolean={false}) {
         val end=System.currentTimeMillis()+15000
@@ -43,8 +46,10 @@ class PhotoLivePreviewDeviceTest {
     }
     private suspend fun request():String {
         val id=withTimeout(30000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}.id
-        if(runtime.screenVideo.state.value.phase!="consent")context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        delay(300);click("打开拍照界面",after={runtime.peripherals.active(id) && runtime.screenVideo.state.value.phase=="consent" && shareConsentVisible()});return id
+        // Both origins automatically open the system-camera flow. The only
+        // additional action is the OS screen-sharing confirmation.
+        withTimeout(30000){while(!runtime.peripherals.active(id) || runtime.screenVideo.state.value.phase!="consent" || !shareConsentVisible())delay(100)}
+        return id
     }
     private suspend fun confirm() {
         click("Share screen","Start now","Start","立即开始","开始共享","共享屏幕",after={runtime.screenVideo.state.value.phase in setOf("starting","ready","streaming")})

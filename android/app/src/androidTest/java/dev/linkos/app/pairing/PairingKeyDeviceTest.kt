@@ -70,10 +70,10 @@ class PairingKeyDeviceTest {
             controller = resumed
             withTimeout(5_000) { resumed.state.first { it.loaded } }
             withContext(Dispatchers.Main) { resumed.resume(stale) }
-            val recovered=withTimeout(25_000) { resumed.state.first { it.connectedId == target.serverId } }
+            val recovered=withTimeout(25_000) { resumed.state.first { it.connectedId == target.serverId && it.devices.single().deviceName==target.name } }
             assertTrue(recovered.activeEndpoint.startsWith("wss://10.0.2.2:"))
             val updated=RoomComputerStore(db.computers()).list().single()
-            assertEquals(saved.publicKey,updated.publicKey);assertEquals(saved.deviceId,updated.deviceId);assertEquals("工作电脑",updated.deviceName);assertEquals(recovered.activeEndpoint,updated.endpoint)
+            assertEquals(saved.publicKey,updated.publicKey);assertEquals(saved.deviceId,updated.deviceId);assertEquals(target.name,updated.deviceName);assertEquals(recovered.activeEndpoint,updated.endpoint)
             withContext(Dispatchers.Main) { resumed.remove(target.serverId) }
             assertNull(withTimeout(10_000) { resumed.state.first { it.devices.isEmpty() } }.connectedId)
         } finally {

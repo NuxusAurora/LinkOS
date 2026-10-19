@@ -65,6 +65,7 @@ try {
    result.presentation=await main.evaluate('(()=>{const i=document.querySelector(".phone-photo-image"),r=i.getBoundingClientRect();return {panel:!document.querySelector("#peripherals").hidden,photo:!document.querySelector(".phone-photo-open").hidden,width:i.naturalWidth,focused:document.hasFocus(),visible:r.width>0&&r.height>0&&r.top<innerHeight&&r.bottom>0,status:document.querySelector(".phone-photo-status").textContent}})()');
    const p=result.presentation;return p.panel&&p.photo&&p.width>0&&p.focused&&p.visible;
  },'received photo automatically revealed and main focused');
+ await wait(()=>main.evaluate('!document.querySelector(".transfer-island") || document.querySelector(".transfer-island").hidden'),'completion overlay dismissed before visual check');
  await main.screenshot('received-photo.png');
  if(api('GET','/v1/screen').video.phase!=='stopped')throw Error('Photo completion leaked screen');
  await wait(()=>screen.evaluate('window.__screenVideoMetrics.disposed && document.querySelector("#screen-video").hidden'),'photo stops and clears video');

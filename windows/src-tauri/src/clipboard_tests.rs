@@ -28,7 +28,7 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     let (guard,mut out)=hub.attach("session".into(),"phone".into());
     hub.route("session",&mode()).unwrap();out.try_recv().unwrap();
     hub.route("session",&incoming(&"a".repeat(32),"disabled")).unwrap();assert!(access.writes.lock().unwrap().is_empty());out.try_recv().unwrap();
-    hub.select(Some("phone".into())).unwrap();out.try_recv().unwrap();
+    hub.select(Some("phone".into())).unwrap();out.try_recv().unwrap();hub.route("session",&mode()).unwrap();out.try_recv().unwrap();
     let text=incoming(&"b".repeat(32),"new phone text");
     hub.route("session",&text).unwrap();hub.route("session",&text).unwrap();
     assert_eq!(access.writes.lock().unwrap().len(),1);
@@ -39,6 +39,33 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     assert!(matches!(out.try_recv().unwrap(),Message::Text(t) if matches!(Control::parse(&t).unwrap(),Control::Text{..})));
     hub.select(None).unwrap();out.try_recv().unwrap();access.copied("private");hub.tick();assert!(out.try_recv().is_err());
     drop(guard);assert!(hub.route("session",&text).is_err());assert!(!hub.snapshot().ready);
+}
+#[test] fn either_end_sets_one_persisted_peer_without_echo_or_cross_phone_takeover(){
+    let dir=std::env::temp_dir().join(format!("linkos-single-clipboard-{}",sha2_id(&crate::session_protocol::random().unwrap())));
+    let hub=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();let phone="a".repeat(64);
+    let (_guard,mut out)=hub.attach("s".into(),phone.clone());
+    let set=|enabled:&str|serde_json::to_string(&Control::Set{v:1,enabled:enabled.into()}).unwrap();
+    hub.route("s",&set("on")).unwrap();assert_eq!(hub.snapshot().device,Some(phone.clone()));assert!(!hub.snapshot().ready);
+    assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Set{enabled,..} if enabled=="on"));
+    hub.route("s",&mode()).unwrap();out.try_recv().unwrap();assert!(hub.snapshot().ready);
+    let (_other,mut other)=hub.attach("other".into(),"b".repeat(64));
+    hub.route("other",&set("on")).unwrap();other.try_recv().unwrap();assert_eq!(hub.snapshot().device,Some(phone.clone()));
+    hub.route("other",&set("off")).unwrap();other.try_recv().unwrap();assert_eq!(hub.snapshot().device,Some(phone.clone()));
+    // Crossed commands are emitted in desktop processing order, so the phone's last result wins.
+    hub.select(None).unwrap();hub.route("s",&set("on")).unwrap();
+    for enabled in ["off","on"] {assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Set{enabled:actual,..} if actual==enabled));}
+    hub.route("s",&set("off")).unwrap();assert!(hub.snapshot().device.is_none());
+    let reopened=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();assert!(reopened.snapshot().device.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+#[test] fn failed_phone_setting_preserves_corrupt_preferences_and_stays_disabled(){
+    let dir=std::env::temp_dir().join(format!("linkos-single-failed-{}",sha2_id(&crate::session_protocol::random().unwrap())));
+    std::fs::create_dir(&dir).unwrap();std::fs::write(dir.join("clipboard-settings.json"),b"broken").unwrap();
+    let hub=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();let (_g,mut out)=hub.attach("s".into(),"a".repeat(64));
+    hub.route("s",r#"{"v":1,"type":"clipboard_set","enabled":"on"}"#).unwrap();
+    assert!(!hub.snapshot().ready);assert!(hub.snapshot().device.is_none());
+    assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Set{enabled,..} if enabled=="off"));
+    assert_eq!(std::fs::read(dir.join("clipboard-settings.json")).unwrap(),b"broken");std::fs::remove_dir_all(dir).unwrap();
 }
 #[test] fn no_reconnect_replay_failure_ack_and_no_cross_phone_forward(){
     let access=Arc::new(Memory::default());let hub=Hub::new(access.clone());hub.select(Some("phone".into())).unwrap();
