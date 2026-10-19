@@ -1,8 +1,10 @@
 # Handoff
 
-## 2026-10-18 · 0.2.2 Windows/APK完整包与差分已验证，待发布
+## 2026-10-19 · 0.2.2 Windows/APK与差分已发布
 
-实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS/真实双端差分重建与签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。候选0.2.2/code5，当前公开仍0.2.1；下一步按FIFO合入并一次发布nuxusaurora.cn。准确失败修正、SHA/大小/环境/解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。RD-059/060本版实际系统更新待用户集中真机测试，历史结果保留；本地修复手机不匹配公开0.2.1基线应完整回退。macOS用户明确等待环境；不额外安装日常、不推送Git。
+实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS、真实双端差分/签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。#530固定候选d611312快进main并实际378输入/交付SHA核对；#531一次发布0.2.2/code5成功，两清单/两delta元数据及四公网真实下载大小/SHA匹配。发布前共享Nginx缺LinkOS引用导致旧端点404，原发布器锁内补回引用，其他配置保留，旧0.2.1字节不变并恢复200。准确SHA/失败修正/备份与解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。
+
+独占Cargo/Gradle/profile/AVD缓存及两个依赖junction已清理，58份发布/测试文件SHA保持；最终管理归档及磁盘/Git核对见同根cleanup-final.json。macOS按用户决定等待环境；RD-059/060本版系统更新仍待用户集中真机测试，本地修复手机因不匹配公开基线应完整回退。本轮不代理覆盖日常、不推送Git。
 
 ## 2026-10-18 · 系统相机保存卡住已恢复并实拍通过
 
