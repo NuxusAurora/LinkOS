@@ -5,6 +5,12 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+
+2026-10-19电脑聊天输入栏等高：共享CSS入口、主窗/浮窗复用、多行/键盘与宽窄缩放验收见[聊天指导](references/chat-bluetooth.md)；711846d/#567第一阶段适用范围通过，原生/实体待RD-067。
+
+2026-10-19拍照实时画面与成片展示：用户选择系统相机+每次系统共享确认；组合screenVideo精确ID及Windows有界成片读取/展示，入口与回归见[外设指导](references/phone-peripherals.md#拍照实时画面与成片展示2026-10-19)，实际验证状态按本轮交接与唯一真机清单。
+
+
 2026-10-19双端更新进度：93e1990，#562/#563适用第一阶段及限定解耦通过，真实更新/系统安装待RD-066。两端downloaded/total快照、差分回退清计数、原生横条与USB不定进度的入口/回归/边界见[完整与差分更新](references/package-delta.md#双端进度2026-10-19)。公开0.2.3尚不含此实现。
 
 电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。

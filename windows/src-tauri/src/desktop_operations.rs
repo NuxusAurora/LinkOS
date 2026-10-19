@@ -5,7 +5,7 @@ use serde_json::{json,Value};
 use std::{path::PathBuf,sync::Arc};
 
 #[derive(Debug)]
-pub enum Command { Files, Send(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { Files, Send(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -34,6 +34,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/peripherals/request")=>{let c:PeripheralRequest=decode(body)?;
             if !hex(&c.device,64) || !["camera","camera_flip","microphone","photo","roots","list","fetch","stop"].contains(&c.op.as_str()) || c.offset>20000 || (!c.entry.is_empty() && !hex(&c.entry,32)) || (["list","fetch","stop","camera_flip"].contains(&c.op.as_str()) && !hex(&c.entry,32)) || (c.op=="camera_flip" && (c.offset!=0 || c.audio.is_some())){return Err(400)}Command::PeripheralRequest(c)},
         ("POST","/v1/peripherals/copy-photo")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::CopyPhoto(c)},
+        ("POST","/v1/peripherals/photo-preview")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::PhotoPreview(c)},
         ("GET","/v1/screen")=>Command::Screen,
         ("POST","/v1/screen/stop")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::StopScreen(c)},
         ("GET","/v1/clipboard")=>Command::Clipboard,
@@ -71,6 +72,7 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::Peripherals=>{let hub=state.lock().await.peripherals.clone();blocking(move||{let mut s=hub.snapshot();for r in &mut s.requests{r.preview.clear()}value(s)}).await},
         Command::PeripheralRequest(c)=>{let hub=state.lock().await.peripherals.clone();let id=blocking(move||hub.request(&c.device,&c.op,&c.entry,c.offset,c.audio)).await?;Ok(json!({"request":id}))},
         Command::CopyPhoto(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||hub.copy_photo(&c.id)).await?;Ok(json!({"accepted":true}))},
+        Command::PhotoPreview(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||value(hub.photo_preview(&c.id)?)).await},
         Command::Screen=>Ok(screen_status(state).await),
         Command::StopScreen(c)=>{stop_screen(state,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Clipboard=>{let hub=state.lock().await.clipboard.clone();blocking(move||value(hub.snapshot())).await},

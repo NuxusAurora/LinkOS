@@ -31,6 +31,7 @@ class DestinationTests(unittest.TestCase):
             ("POST", "/v1/audio/stop", {"id":"000102030405060708090a0b0c0d0e0f"}),
             ("POST", "/v1/files/open", {"device":"a"*64,"id":"b"*32}),
             ("POST", "/v1/files/folder", {}),
+            ("POST", "/v1/peripherals/photo-preview", {"id":"b"*32}),
         ]:
             args=["desktop-api.py","--state-dir","isolated","--method",method,"--path",path]
             if body is not None: args += ["--json",json.dumps(body)]

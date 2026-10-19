@@ -1,5 +1,13 @@
 # 手机外设、拍照与只读文件夹
 
+## 拍照实时画面与成片展示（2026-10-19）
+
+用户选择保留系统相机、每次系统确认共享画面。SystemPhotoActivity先准备自己独占的screenVideo ID，再MediaProjection确认/现有AVC服务，首帧streaming后调用原TakePicture；API34+默认完整屏幕才能包含外部系统相机。原JPEG/EXIF、单文件URI授权、无图库写入及deliver清理保持。结果/取消/精确stop/断连/销毁停止自己ID；重建保存screenId/cameraLaunched，不存授权token。Wi-Fi已有投屏/共享手机声音时短错误，不接管其他共享；仅蓝牙保留原系统相机回传，短状态提示实时画面需Wi-Fi，不开启蓝牙媒体。完整屏幕范围由系统授权明确提示，结束自动停止；实体受保护取景/OEM限制需实测。
+
+Windows phone-tools内最新完成photo调用peripheral_photo_preview，按比例显示成片，点击打开原图；错误可重试，原复制/所在文件夹操作保留。Hub只允许completed photo ID，photo_preview.rs负责EXIF方向/32MiB输入/8192边长/25MP及128MiB解码/1280显示边长/512KiB JPEG预算，不改原图。Tauri及本机POST /v1/peripherals/photo-preview共用Hub，默认snapshot不增加成片数据；UI代际隔离设备切换及迟到结果，成功不循环读取。新成片首次加载结束由onPhoto组合回调经main.ts的openTool定位/滚动至结果，并用Tauri标准窗口API show/unminimize/setFocus前置main；权限仅capabilities/photo-presentation.json的main，历史读取/重试不反复抢焦点，HTTP读取不触发UI。实际EXE测试检查主窗焦点与照片进入视口，不能仅检查后台DOM。
+
+维护时核对Activity→screenVideo精确ID生命周期、PhonePeripherals原照片所有权及Windows异步代际。回归photo_preview/peripheral_tests/desktop_operations_tests、SystemPhotoDeviceTest及photo-preview.check.cjs；实际EXE+API36运行scripts/photo-preview-device-test.mjs（票号/owner/exe/out/lane），覆盖拒绝、实际系统相机AVC解码、旋转时持续画面、成片接收/显示、取消/电脑停止/断连；旧PeripheralBridgeDeviceTest系统相机分支多确认一次，协议宿主仅消费有界视频包不冒充显示验收。计划docs/plans/Photo_Live_Preview.md；准确本轮结果见docs/verification/Photo_Live_Preview_2026-10-19.md：#597自动/构建及#601实际API36通过；模拟器系统相机固定竖屏，不称横屏通过，实体限制以唯一真机清单为准。
+
 2026-10-18保存卡住修复8063233：照片与更新必须分别注册peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt，不能同名FileProvider注册两个authority。保留原私有root/URI授权/结果清理；FileProviderIsolationDeviceTest覆盖实际双入口读写和互拒，SystemPhotoDeviceTest保留。#516 core107/双APK/lint及API36四项通过，#519原Huawei同签覆盖/数据保留、取消重拍/系统确定后原JPEG及实际剪贴板/图库与私有清理通过；异常/OEM/后续更新仍RD-063。准确证据见docs/verification/Photo_Provider_Recovery_2026-10-18.md。SystemPhotoActivity/PhonePeripherals仍拥有照片结果和清理，不通过合并root修复。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。

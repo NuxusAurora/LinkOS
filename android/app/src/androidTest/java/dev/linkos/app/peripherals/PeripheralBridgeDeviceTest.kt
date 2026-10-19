@@ -68,6 +68,8 @@ class PeripheralBridgeDeviceTest {
                     assertEquals("Cancel must retain the original session",target.serverId,runtime.controller.state.value.connectedId)
                 }
                 click("打开拍照界面")
+                click("Start now")
+                withTimeout(20000){runtime.screenVideo.state.first {it.phase=="streaming"}}
                 delay(1500)
                 ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
                 ui.waitForIdle(500,3000);delay(500)

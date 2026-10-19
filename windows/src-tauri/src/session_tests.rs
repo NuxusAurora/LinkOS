@@ -358,6 +358,25 @@ async fn android_peripheral_host() {
     service.start("127.0.0.1".into()).await.unwrap();service.qr("Peripheral Test PC".into()).unwrap();
     let qr={let s=service.shared.as_ref().unwrap().lock().unwrap();serde_json::to_vec(&s.ticket.as_ref().unwrap().qr).unwrap()};
     crate::trust::atomic_write(&root.join("qr.json"),&qr).unwrap();println!("ANDROID_PERIPHERAL_READY");
+    // The system-photo path now explicitly shares the camera app's screen. This
+    // protocol host consumes bounded units; actual decoding/display is covered by
+    // photo-preview-device-test.mjs against the real EXE.
+    let video=service.video.clone();
+    let video_sink=tokio::spawn(async move {
+        loop {
+            let row=video.snapshot();
+            if row.active() {
+                if let Ok(mut events)=video.subscribe(&row.id) {
+                    while let Some(event)=events.recv().await {
+                        if let crate::screen_video::Event::Unit(bytes)=event {
+                            video.consumed(&row.id,u32::from_be_bytes(bytes[..4].try_into().unwrap()),u32::from_be_bytes(bytes[4..8].try_into().unwrap())).unwrap();
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    });
     let result=timeout(Duration::from_secs(180),async {
         let device=loop{if let Some(d)=service.peripherals.snapshot().devices.first(){break d.clone()}tokio::time::sleep(Duration::from_millis(50)).await;};
         if std::env::var("LINKOS_SYSTEM_PHOTO_CANCEL_FIRST").as_deref()==Ok("1") {
@@ -388,6 +407,7 @@ async fn android_peripheral_host() {
         println!("ANDROID_PERIPHERAL_PHOTO_VERIFIED");
         while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
     }).await;
+    video_sink.abort();let _=video_sink.await;
     service.stop().await;assert!(result.is_ok(),"Peripheral bridge timed out");
 }
 

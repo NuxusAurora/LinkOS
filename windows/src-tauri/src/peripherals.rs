@@ -705,6 +705,14 @@ impl Hub {
         for (session,id) in stopped_cameras {cancel_flips(&mut s,&session,&id);}
         drop(s);for bridge in retired {self.retire(bridge);}
     }
+    pub fn photo_preview(&self, id: &str) -> Result<crate::photo_preview::Preview, String> {
+        let path={
+            let s=self.state.lock().unwrap();
+            let t=s.tasks.get(id).filter(|t|t.row.op=="photo" && t.row.phase=="completed" && !t.row.location.is_empty()).ok_or("照片尚未接收完成")?;
+            PathBuf::from(&t.row.location)
+        };
+        crate::photo_preview::read(&path)
+    }
     pub fn copy_photo(&self, id: &str) -> Result<(), String> {
         let (photo, path) = {
             let s = self.state.lock().unwrap();

@@ -158,6 +158,22 @@ async fn negotiation_requests_and_responses_are_session_scoped() {
     assert_eq!(h.snapshot().requests[0].phase, "failed");
 }
 struct Photo(Arc<std::sync::atomic::AtomicUsize>);
+#[test]
+fn preview_reads_only_a_completed_photo_record() {
+    let dir=temp();std::fs::create_dir_all(&dir).unwrap();
+    let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
+    let (_guard,_output)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");
+    let id=h.request("d","photo","",0,None).unwrap();
+    let path=dir.join("received.jpg");image::RgbImage::from_pixel(30,20,image::Rgb([1,2,3])).save(&path).unwrap();
+    assert!(h.photo_preview(&id).is_err());assert!(h.photo_preview("../received.jpg").is_err());
+    {let mut s=h.state.lock().unwrap();let t=s.tasks.get_mut(&id).unwrap();t.row.location=path.to_string_lossy().into();}
+    assert!(h.photo_preview(&id).is_err());
+    {h.state.lock().unwrap().tasks.get_mut(&id).unwrap().row.phase="completed".into();}
+    assert_eq!(h.photo_preview(&id).unwrap().width,30);
+    {h.state.lock().unwrap().tasks.get_mut(&id).unwrap().row.op="fetch".into();}
+    assert!(h.photo_preview(&id).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}
 impl PhotoAccess for Photo {
     fn prepare(&self, path: &Path) -> Result<Box<dyn PreparedPhoto>, String> {
         assert_eq!(std::fs::read(path).unwrap(), b"verified-photo");

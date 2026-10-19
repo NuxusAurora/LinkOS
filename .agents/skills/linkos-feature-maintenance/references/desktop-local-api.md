@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-19成片显示读取：POST `/v1/peripherals/photo-preview`，严格body仅`id`（32位小写hex、已完成photo请求），调用同Hub::photo_preview，返回mime/data(base64)/width/height。显示JPEG≤512KiB/1280边长，默认外设快照仍不返回成片像素；不收路径、不改原图、不授予采集。客户端scripts/desktop-api.py及契约desktop-api-v1同步。边界与回归见外设指导拍照实时画面节。
+
 2026-10-19悬浮通知中心GET/POST `/v1/ui/notification-center`：GET本实例visible/width/height；POST严格仅action=open/collapse/hide。local_api只解码，main组合至floating.rs，不持Sessions锁或读取正文，不开启同步。复用loopback/DPAPI/严格字段/实例隔离，客户端desktop-api.py。accepted仅代表命令接受，GET观察异步resize；验证与恢复入口集中通知指导/本轮验证记录。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。

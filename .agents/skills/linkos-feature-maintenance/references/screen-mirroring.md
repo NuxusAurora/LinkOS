@@ -1,5 +1,7 @@
 # 手机屏幕投屏
 
+2026-10-19拍照画面组合入口见[外设指导](phone-peripherals.md#拍照实时画面与成片展示2026-10-19)：SystemPhotoActivity每次独立系统确认并拥有一个screenVideo ID，复用现有AVC服务和电脑自动窗口，照片结果/取消/电脑stop/断连精确停止。编码器/媒体契约/独立投屏页面保持；已有投屏不接管。默认完整屏幕用于显示外部系统相机，受保护取景/OEM与真实Wi-Fi需实体验收。不得将照片ID当作视频ID或停止别人的投屏。
+
 ## 2026-10-18 电脑窗口画面占比
 
 实现4594ad2，开发候选尚未发布/替换日常。入口 `windows/src-tauri/src/screen_viewport.rs`、`screen_window.rs`/`screen_video_window.rs`，以及两份screen HTML、`screen.css`、`screen-chrome.ts`和各viewer。JPEG/AVC共用布局：取消底栏/边距，完整等比画面覆盖内容区；短控制栏叠放，指针静止1.8秒后隐藏，指针操作/键盘聚焦唤出，空态/错误/终态保留，unload释放计时器/监听器，44px操作/可见焦点/减少动效保持。

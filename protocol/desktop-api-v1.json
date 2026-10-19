@@ -203,6 +203,12 @@
     },
     {
       "method": "POST",
+      "path": "/v1/peripherals/photo-preview",
+      "body": {"id": "32 lowercase hex completed photo request ID"},
+      "result": "Explicit local authenticated read of that completed photo only: mime=image/jpeg, data=base64, width, height. Orientation applied; display copy at most 1280x1280 and 512 KiB JPEG. Input at most 32 MiB, 8192 per side and 25 megapixels. Original unchanged; missing/corrupt/oversized files report an error. No arbitrary path or screen pixels; default snapshots remain metadata only."
+    },
+    {
+      "method": "POST",
       "path": "/v1/peripherals/request",
       "body": {
         "device": "trusted ID",
