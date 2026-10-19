@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 投屏窗口画面占比（开发候选，2026-10-18）
+
+4594ad2让JPEG/AVC窗口按手机画面比例适配，移除底栏/边距，操作栏在画面上方短暂显示并自动隐藏。普通适配窗口原生API36实测99.80%–99.95%，保持完整等比；非同宽高比全屏或手动改变窗口比例仍保留黑边。当前公开/日常0.2.1未替换；后续正式发布需递增版本重新打包签名。
+
+源码、更新约束和入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md#2026-10-18-电脑窗口画面占比)；票号/373输入/实际载荷/命令和清理集中[本轮证据](docs/verification/Screen_Viewer_Fill_2026-10-18.md)。复跑先FIFO，前端npm test/build及Rust回归、隔离custom-protocol EXE，然后从同工作区构建两APK并明确emulator-5580运行ScreenVideoBridgeDeviceTest；脚本现在量化≥90%而非依赖已移除footer的几何。仪器运动Activity必须在androidTest Manifest注册，不能加入生产Manifest；实体Huawei/DPI/跨屏见RD-061。
+
 ## 0.2.1 完整包与差分入口
 
 维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前公开渠道为0.2.1/code4，完整EXE/APK与双端差分已发布，#491公网元数据和下载状态/长度通过。随后#494电脑实际自动升级/原持久状态/完整NSIS缓存、#496手机系统安装/原状态/双端重连及消息通过；当前两端0.2.1，详见下方日常记录。

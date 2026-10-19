@@ -1,5 +1,13 @@
 # 手机屏幕投屏
 
+## 2026-10-18 电脑窗口画面占比
+
+实现4594ad2，开发候选尚未发布/替换日常。入口 `windows/src-tauri/src/screen_viewport.rs`、`screen_window.rs`/`screen_video_window.rs`，以及两份screen HTML、`screen.css`、`screen-chrome.ts`和各viewer。JPEG/AVC共用布局：取消底栏/边距，完整等比画面覆盖内容区；短控制栏叠放，指针静止1.8秒后隐藏，指针操作/键盘聚焦唤出，空态/错误/终态保留，unload释放计时器/监听器，44px操作/可见焦点/减少动效保持。
+
+窗口几何属于Tauri组合层，Hub只提供已验证的只读宽高。首帧及尺寸变化时按当前显示器工作区/缩放/边框适配并限制位置，长边最多960逻辑像素；最大化/全屏不抢改，回到普通窗口后可应用待处理尺寸。尺寸计算限制浮点舍入误差；同尺寸快照不重复设置窗口，不能将几何状态放进协议、Hub或解码器。手动改宽高比/非同宽高比全屏仍完整等比留黑边；90%目标仅适配后的普通窗口，不裁切/拉伸手机画面。
+
+更新时同时覆盖JPEG及AVC，保留精确id停止/全屏权限、轮询过期帧保护与播放器恢复。检查横竖屏、首个未知→有效尺寸、不同DPI/工作区、全屏返回、窄窗口/焦点/终态及卸载清理。自动入口Rust screen_viewport tests、前端screen-chrome/viewer tests，实际AVD脚本`scripts/screen-video-device-test.mjs`量化完整视频帧占内容区≥90%且控件不溢出；androidTest Manifest必须保留ScreenVideoMotionActivity注册（仅测试APK）。#501实际AVC横竖/全屏返回99.80%–99.95%，原生生命周期OK1；JPEG浏览器夹具/前端与Rust结果、失败/清理及复跑集中[本轮证据](../../../../docs/verification/Screen_Viewer_Fill_2026-10-18.md)。真实Huawei/跨显示器/不同DPI观感按RD-061集中验收；不将模拟器或短视频当长时/实体性能通过。
+
 2026-10-16手机布局：ScreenActivity默认当前已认证电脑，多个可信目标通过“更换电脑”展开；MainActivity通过只读active快照提供跨页准确ID停止入口。PhoneHeader统一返回；系统MediaProjection确认、互斥、Activity owner、失败清理仍归原适配器/Controller。验证/限制集中导航指导及Phone_Device_Layout计划，第一阶段通过，RD-049待真机验收。
 
 ## Huawei后台断开与私有诊断（2026-10-11）
