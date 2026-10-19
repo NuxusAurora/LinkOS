@@ -18,7 +18,9 @@ import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
-data class UpdateState(val enabled:Boolean=true,val phase:String="idle",val detail:String="等待检查更新",val version:String="",val ready:Boolean=false)
+data class UpdateState(val enabled:Boolean=true,val phase:String="idle",val detail:String="等待检查更新",val version:String="",val ready:Boolean=false,val downloaded:Long=0,val total:Long?=null){
+    val working get()=phase in setOf("checking","downloading","rebuilding","verifying")
+}
 
 /** Network and package validation only. Android's installer owns installation consent and replacement. */
 class AppUpdates(private val app:Application,scope:CoroutineScope){
@@ -30,40 +32,48 @@ class AppUpdates(private val app:Application,scope:CoroutineScope){
     @Volatile private var offer:AppUpdateOffer?=null
     private val root get()=File(app.cacheDir,"updates").apply {check(mkdirs() || isDirectory)}
     init {scope.launch {withContext(Dispatchers.IO){runCatching {val code=installed().longVersionCode;root.listFiles().orEmpty().forEach {file->val match=Regex("LinkOS-([0-9]+)\\.(apk|partial)").matchEntire(file.name);if(match!=null && match.groupValues[1].toLongOrNull()?.let {it<=code}==true && file.canonicalFile.parentFile==root.canonicalFile)file.delete()}}};delay(15_000);while(isActive){if(state.value.enabled)checkForUpdate();delay(6*60*60*1000L)}}}
-    fun setEnabled(value:Boolean){check(prefs.edit().putBoolean("enabled",value).commit());mutable.value=state.value.copy(enabled=value);if(!value)app.getSystemService(NotificationManager::class.java).cancel(7601)}
+    fun setEnabled(value:Boolean){check(prefs.edit().putBoolean("enabled",value).commit());mutable.update {it.copy(enabled=value)};if(!value)app.getSystemService(NotificationManager::class.java).cancel(7601)}
+    private fun status(phase:String,detail:String){mutable.update {it.copy(phase=phase,detail=detail,ready=false,downloaded=0,total=null)}}
+    private fun downloading(detail:String,total:Long){mutable.update {it.copy(phase="downloading",detail=detail,ready=false,downloaded=0,total=total)}}
+    private fun progress(done:Long,total:Long){mutable.update {it.copy(downloaded=done,total=total)}}
     suspend fun checkForUpdate(manual:Boolean=false)=withContext(Dispatchers.IO){
         if(!busy.compareAndSet(false,true))return@withContext
         try{
-            mutable.value=state.value.copy(phase="checking",detail="正在检查新版")
+            offer=null;status("checking","正在检查新版")
             val next=client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/latest.json").build()).execute().use {r->check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val count=input.read(buffer);if(count<0)break;check(output.size()+count<=16384);output.write(buffer,0,count)};AppUpdateOffer.parse(output.toString("UTF-8"))}}
-            if(next.code<=installed().longVersionCode){offer=null;mutable.value=state.value.copy(phase="current",detail="已是最新版本",version=installed().versionName.orEmpty(),ready=false);return@withContext}
+            if(next.code<=installed().longVersionCode){status("current","已是最新版本");mutable.update {it.copy(version=installed().versionName.orEmpty())};return@withContext}
+            mutable.update {it.copy(version=next.version)};status("verifying","正在校验新版")
             val file=File(root,"LinkOS-${next.code}.apk")
             if(!runCatching {verify(file,next)}.getOrDefault(false)){
-                mutable.value=state.value.copy(phase="downloading",detail="正在下载新版",version=next.version,ready=false)
                 val partial=File(root,"LinkOS-${next.code}.partial")
-                try{if(!tryDelta(next,partial,manual))client.newCall(Request.Builder().url(next.url).build()).execute().use {r->
+                try{if(!tryDelta(next,partial,manual)){
+                    downloading("正在下载新版",next.size)
+                    client.newCall(Request.Builder().url(next.url).build()).execute().use {r->
                     check(r.isSuccessful);val body=checkNotNull(r.body);check(body.contentLength()==-1L || body.contentLength()==next.size)
-                    body.byteStream().use {input->partial.outputStream().use {output->val bytes=ByteArray(65536);var total=0L;while(true){if(!state.value.enabled && !manual)error("自动更新已关闭");val count=input.read(bytes);if(count<0)break;total+=count;check(total<=next.size);output.write(bytes,0,count)};check(total==next.size)}}
-                };check(verify(partial,next));check(!file.exists() || file.delete());check(partial.renameTo(file))}finally{partial.delete()}
+                    body.byteStream().use {input->partial.outputStream().use {output->copyUpdateDownload(input,output,next.size,{state.value.enabled || manual},::progress)}}
+                }};status("verifying","正在校验新版");check(verify(partial,next));check(!file.exists() || file.delete());check(partial.renameTo(file))}finally{partial.delete()}
             }
-            offer=next;mutable.value=state.value.copy(phase="ready",detail="新版已就绪，等待系统安装确认",version=next.version,ready=true)
+            offer=next;status("ready","新版已就绪，等待系统安装确认");mutable.update {it.copy(ready=true)}
             announce(next)
-        }catch(_:Exception){mutable.value=state.value.copy(phase=if(!state.value.enabled && !manual)"disabled"else"failed",detail=if(!state.value.enabled && !manual)"自动更新已关闭"else"暂时无法更新，保留当前版本")}
+        }catch(error:Exception){status(if(!state.value.enabled && !manual)"disabled"else"failed",if(!state.value.enabled && !manual)"自动更新已关闭"else"暂时无法更新，保留当前版本");if(error is CancellationException)throw error}
         finally{busy.set(false)}
     }
     private fun tryDelta(next:AppUpdateOffer,output:File,manual:Boolean):Boolean {
         val patch=File(root,"delta.partial")
         return try {
             check(!output.exists() || output.delete())
+            status("checking","正在检查差分更新")
             val info=client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/delta.json").build()).execute().use {r->
                 check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val bytes=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val n=input.read(buffer);if(n<0)break;check(bytes.size()+n<=16384);bytes.write(buffer,0,n)};DeltaOffer.parse(bytes.toString("UTF-8"))}
             }
             check(info.matches(installed().versionName.orEmpty(),next.version,next.size,next.sha))
+            status("verifying","正在校验差分基线")
             val base=File(app.applicationInfo.sourceDir);check(base.isFile && base.length()==info.baseSize && BinaryDelta.sha(base)==info.baseSha)
+            downloading("正在下载差分更新",info.patchSize)
             client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/from-${info.baseVersion}.ldp").build()).execute().use {r->
-                check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->patch.outputStream().use {out->val buffer=ByteArray(65536);var total=0L;while(true){check(state.value.enabled || manual);val n=input.read(buffer);if(n<0)break;total+=n;check(total<=info.patchSize);out.write(buffer,0,n)};check(total==info.patchSize)}}
+                check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->patch.outputStream().use {out->copyUpdateDownload(input,out,info.patchSize,{state.value.enabled || manual},::progress)}}
             }
-            check(state.value.enabled || manual);BinaryDelta.apply(base,patch,output,info);check(verify(output,next));true
+            check(state.value.enabled || manual);status("rebuilding","正在合成新版");BinaryDelta.apply(base,patch,output,info);status("verifying","正在校验新版");check(verify(output,next));true
         }catch(error:Exception){output.delete();if(error is CancellationException || (!state.value.enabled && !manual))throw error;false}finally{patch.delete()}
     }
     @Suppress("DEPRECATION")private fun installed()=app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_SIGNING_CERTIFICATES)

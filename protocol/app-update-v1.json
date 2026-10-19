@@ -1,6 +1,12 @@
 {
   "version": 1,
   "origin": "https://nuxusaurora.cn",
+  "progress": {
+    "scope": "Local update snapshots only; release manifests remain unchanged",
+    "fields": "downloaded: nonnegative streamed bytes, total: positive expected download bytes or null when unknown; reset on each stage and delta-to-full fallback",
+    "phases": "checking, downloading, rebuilding, verifying, ready (Android), waiting_idle (Windows), installing (Windows), current, failed, disabled",
+    "presentation": "Downloading shows stage-local bytes and percent only with a known total; checking/rebuilding/verifying/install preparation show indeterminate progress; ready/waiting_idle show download complete, never installation complete. Android system installer owns installation progress and consent. USB preparation/install uses indeterminate progress. Terminal failures/current/disabled hide the bar."
+  },
   "windows": {
     "manifest": "/updates/linkos/windows/latest.json",
     "format": "Tauri v2 static manifest, windows-x86_64 platform",

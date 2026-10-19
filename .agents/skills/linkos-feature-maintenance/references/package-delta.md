@@ -1,5 +1,13 @@
 # 双端完整包与差分更新
 
+## 双端进度（2026-10-19）
+
+Android `update/AppUpdates.kt`通过只读UpdateState发布downloaded/total；`UpdateDownload.kt`只负责有界流复制、成功写入计数及100ms节流，网络/私有partial清理与签名校验仍归AppUpdates。差分下载按patch大小，失败回退从0计完整APK；重建/校验清字节并显示不定进度，ready只表示下载完成。`AppUpdateActivity.kt`的AppUpdateContent为纯呈现，系统安装器仍拥有安装进度与最终确认。
+
+Windows `desktop_update.rs`的Snapshot经原Tauri/GET /v1/update暴露downloaded与可空total，完整包接Tauri逐chunk回调，差分接bounded_download实际字节；阶段切换及完整回退清计数。下载结束后校验、waiting_idle/30秒门槛及原安装路径保持。`windows/src/update-progress.ts`仅呈现，desktop-update/phone-update复用原生progress；USB只显示检查/准备/安装的不定进度，不猜ADB百分比。总量未知不显示百分比，失败/关闭/最新隐藏进度；轮询与卸载清理归原挂载模块。
+
+更新时核对protocol/app-update-v1.json的本机快照说明，不能向旧版严格清单加字段。FIFO验证：Rust desktop_update流式/截断/越界/实例隔离及原回归，Android核心/双APK/lint与API36 UpdateProgressDeviceTest、UpdateSettingsDeviceTest；Vite tests/update-progress-preview.html配update-progress.check.cjs验证760/360px、已知/未知总量、阶段/回退/终态和USB。预览夹具仅用于呈现，不冒充真实更新；正式公网差分/完整包、NSIS重启和Android系统安装继续唯一真机清单。
+
 2026-10-19当前正式版0.2.3/code6（实现0793dff、#556第一阶段、#557实际main核对、#558一次发布与四公网SHA通过）汇总通知中心与摄像头翻转，完整同签APK/签名NSIS及0.2.2双端差分均上线。四SHA、实际大小、准备脚本问题及真实更新RD-059/060、功能RD-064/065待测集中`docs/verification/Release_0.2.3_2026-10-19.md`。本轮候选/证据/缓存已清理，正式载荷保留；恢复后续差分基线须从不可变下载取回并核对该记录SHA，不假设本地旧目录仍存在。共享Nginx片段再次缺LinkOS引用的来源未确认，原发布器首次发布补回；后续共享配置维护必须保留该引用。
 
 2026-10-19历史正式发布0.2.2/code5（#521验证、#530合入核对、#531一次发布与公网下载SHA通过）：从最新已提交main构建Windows NSIS和同签APK，以已发布0.2.1完整包作为差分基线，不覆盖旧版本。用户确认macOS等待构建环境，本轮不生成或声称已发布macOS包。`PackageDeltaDeviceTest`从元数据读取基线版本，目标须与实际安装的本轮测试APK版本/code一致，避免把历史0.2.1断言当后续发布证据。该批阶段与发布结果集中`docs/verification/Release_0.2.2_2026-10-18.md`。

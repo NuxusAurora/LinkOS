@@ -33,7 +33,7 @@
     {
       "method": "GET",
       "path": "/v1/update",
-      "result": "Independent desktop updater snapshot: enabled, phase, version, detail. Test instances are disabled and never check/download/install."
+      "result": "Independent desktop updater snapshot: enabled, phase, version, detail, downloaded (nonnegative streamed bytes), total (positive expected download bytes or null). Phase-local counts reset on transitions/fallback; semantics in app-update-v1.json. Test instances are disabled and never check/download/install."
     },
     {
       "method": "PUT",
