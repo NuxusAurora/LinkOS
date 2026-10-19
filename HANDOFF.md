@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-19 · 悬浮手机通知中心第一阶段通过
+## 2026-10-19 · 悬浮手机通知中心已合入并清理
 
-实现864f9b9；小球承接手机通知、未读/八秒预览/原回复与关闭，次级聊天/拖入保留。#546前端25/Rust130、Edge八项及真实隔离EXE窗口API通过，显式最小尺寸与创建后重设修复Windows131px钳制；限定解耦通过。未安装日常或操作手机，实体待[RD-065](docs/verification/Real_Device_Pending.md)。准确摘要、失败/限制与收尾集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)，合入与清理待收尾，不推送。
+实现864f9b9；小球承接手机通知、未读/八秒预览/原回复与关闭，次级聊天/拖入保留。#546前端25/Rust130、Edge八项及真实隔离EXE窗口API通过，限定解耦通过。#548同源复核、#549快进aa7cb2d到main；合入后160字节一致/1换行同blob，549备注更正及规范化摘要集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。已按新偏好清理5739文件/5.70GiB逻辑产物及三个测试profile，管理worktree已归档，原始文件不再可用；#551仅文字收尾。不推送，未安装日常或操作手机，实体待[RD-065](docs/verification/Real_Device_Pending.md)。
 
 ## 2026-10-19 · 工作区旧中间缓存清理
 

@@ -143,16 +143,3 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 
 2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
-
-## task: phone-notification-center-20261019
-- 负责人：当前手机通知中心聊天；默认主代理执行
-- 开始：2026-10-19T00:45:00-07:00
-- 状态：实现864f9b9已提交；#546第一阶段通过，正在登记RD-065及同步main
-- 正在做：将Windows悬浮小球改为手机通知中心，接入通知快照、未读提示、来信预览和原通知动作。
-- 为什么：用户要求手机软件同步消息从小球发送过来。
-- 涉及范围：windows浮窗/通知UI与展示适配、相关回归、功能维护指导、HANDOFF/RUNBOOK/唯一真机清单。
-- 共享资源：测试时申请共享FIFO；主线基线7c402ad4056a49d8e2a2ba33a84e85c3b0e0ac9b；保持日常两端。
-- 独立缓存区：D:/tool/LinkOS/.builds/phone-notification-center-20261019（本任务证据及独占构建输出）
-- 解耦约定：notifications Hub独占可信手机/内存通知/动作版本；UI只读快照/命令。纯呈现模型拥有未读差分，通知列表复用原视图；浮窗仅组合独立通知和聊天视图，不借用聊天内部状态。定时器/监听各归挂载拥有者，系统适配不依赖UI，手机协议/权限不变；限定复核通过。
-- 当前改动/影响：前端25、Rust130、Edge八项浅深/窄布局和真实隔离EXE窗口API/合作退出通过；真实手机待RD-065，未部署日常。
-- 协作提示：不操作其他worktree、日常身份与真实手机；本轮不推送。
