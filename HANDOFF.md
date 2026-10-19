@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-19 · 悬浮手机通知中心第一阶段通过
+
+实现864f9b9；小球承接手机通知、未读/八秒预览/原回复与关闭，次级聊天/拖入保留。#546前端25/Rust130、Edge八项及真实隔离EXE窗口API通过，显式最小尺寸与创建后重设修复Windows131px钳制；限定解耦通过。未安装日常或操作手机，实体待[RD-065](docs/verification/Real_Device_Pending.md)。准确摘要、失败/限制与收尾集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)，合入与清理待收尾，不推送。
+
 ## 2026-10-19 · 0.2.2 Windows/APK与差分已发布
 
 实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS、真实双端差分/签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。#530固定候选d611312快进main并实际378输入/交付SHA核对；#531一次发布0.2.2/code5成功，两清单/两delta元数据及四公网真实下载大小/SHA匹配。发布前共享Nginx缺LinkOS引用导致旧端点404，原发布器锁内补回引用，其他配置保留，旧0.2.1字节不变并恢复200。准确SHA/失败修正/备份与解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。

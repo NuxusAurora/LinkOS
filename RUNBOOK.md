@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 手机通知中心（2026-10-19第一阶段通过）
+
+电脑小球以铃铛/未读数呈现手机通知，来信预览八秒；单击进入通知列表，支持原回复/按钮/关闭。聊天位于次级页并显示通知未读，拖入文件继续走聊天发送。系统横幅由浮窗承接。864f9b9/#546第一阶段通过，未替换日常客户端，实体待RD-065；具体输入/产物摘要、失败/限制与清理结果集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。
+
+源码、状态归属、回归步骤与限制集中[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)。窗口API：`desktop-api.py --path /v1/ui/notification-center`只读可见/逻辑尺寸；POST JSON action=open/collapse/hide只控制本实例窗口，不开启通知同步。浏览器渲染夹具`windows/tests/notification-center-preview.html`只用于隔离验收，脚本`scripts/check-notification-center.mjs`；原生测试须custom-protocol EXE显式--test-instance及独立profile，结束按runtime.json合作退出。
+
 ## 0.2.2 安装包与差分已发布（2026-10-19）
 
 下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.2/LinkOS-0.2.2-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/5/LinkOS.apk)。两端目标目录中的delta.json及from-0.2.1.ldp已上线；客户端按精确基线选择。

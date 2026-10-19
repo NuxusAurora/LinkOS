@@ -8,7 +8,7 @@
 
 窗口/托盘/工作区尺寸/右下锚点由floating.rs负责。保留chat-ball标签和原命令兼容，ball_layout新增可选preview。GET/POST `/v1/ui/notification-center`只读可见/逻辑尺寸或open/collapse/hide，沿用DPAPI/loopback和实例隔离，不改手机权限。调用脚本desktop-api.py。
 
-修改后先FIFO：npm test、前端build、cargo test --offline；`scripts/check-notification-center.mjs <Vite tests/notification-center-preview.html地址> <独立输出>`（LINKOS_PLAYWRIGHT_PATH指向已有Playwright）验证纯文本/准确revision回复和关闭/更新草稿/未读与断连/深色窄布局/八秒收起。夹具不进产品dist、不代表真实手机。另以custom-protocol EXE显式--test-instance运行，通过API检查展开/收起/隐藏和合作退出。当前开发中，阶段/票号、解耦与限制集中`docs/verification/Phone_Notification_Center_2026-10-19.md`，实体见唯一真机清单。
+修改后先FIFO：npm test、前端build、cargo test --offline；`scripts/check-notification-center.mjs <Vite tests/notification-center-preview.html地址> <独立输出>`（LINKOS_PLAYWRIGHT_PATH指向已有Playwright，默认已有msedge，可用LINKOS_BROWSER_CHANNEL选择已有渠道）验证纯文本/准确revision回复和关闭/更新草稿/未读与断连/深色窄布局/八秒收起。夹具不进产品dist、不代表真实手机。另以custom-protocol EXE显式--test-instance运行，通过API检查展开/收起/隐藏和合作退出。864f9b9/#546第一阶段通过；Windows首次创建要同时显式min_inner_size并在build后set_size，避免默认131px宽度影响锚点。阶段/解耦/限制与清理集中`docs/verification/Phone_Notification_Center_2026-10-19.md`，实体RD-065。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 

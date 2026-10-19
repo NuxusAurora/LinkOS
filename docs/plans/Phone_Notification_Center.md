@@ -9,4 +9,4 @@
 
 解耦：notifications Hub独占可信手机、通知版本/动作及超时，快照按最近更新优先；notification-center.mjs只维护未读差分。notifications.ts共享列表/动作视图，floating.ts组合独立通知/聊天视图及窗口模式。floating.rs负责窗口/托盘/有界呈现API，HTTP解析不读UI或手机内容。notification-v1及Android契约不变。
 
-先FIFO执行前端/原生回归、隔离浏览器实际渲染及真实--test-instance窗口API；实体软件通知/后台/真实桌面交互入唯一真机清单。当前开发中，不以构建代替测试。
+第一阶段#546前端/原生回归、隔离浏览器实际渲染与真实--test-instance窗口API通过；实体软件通知/后台/真实桌面交互见唯一清单RD-065，未安装日常。准确证据与限制集中本轮验证记录。
