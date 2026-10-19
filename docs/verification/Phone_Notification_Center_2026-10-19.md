@@ -24,4 +24,8 @@
 
 实体软件通知、锁屏/后台、物理鼠标/DPI/多屏与拖入发送待用户集中验收，唯一条目RD-065。功能指导集中`.agents/skills/linkos-feature-maintenance/references/notifications.md`；从源码重新构建复验，不将旧版本真机证据直接当成本版通过。
 
-合入与产物清理待本轮收尾记录；按新偏好删除本任务无依赖的包、测试profile、截图/日志、构建缓存及worktree，只保留本文简短文字与源码测试配方。
+#548同步main d20b4e9仅五份文档，保留双方交接/运行章节，161运行输入与#546相同。#549将固定候选`aa7cb2ddec3de74590f7cc031f842aab8785e04e`快进main。合入后首次逐字节断言因既有`windows/src-tauri/src/session_protocol.rs`换行差异失败；549结束备注误写“161逐SHA匹配”，在#551更正为：**160项字节一致，1项LF规范化内容与Git blob一致**，该blob为`1616a1b15faec2880d6c7aa0026c3ad415d6a37c`。实际main的161输入LF规范化聚合为`546ce8a6831e2aa3764481eca2c4c3d4f9ab485715ca0a2fb4a6f9dc00fc3087`，与被测源相同；无需重复业务测试。Git操作结束后已释放合入资格，不推送。
+
+按用户新清理偏好，已删除任务根`D:/tool/LinkOS/.builds/phone-notification-center-20261019`（5267文件/6087274771逻辑字节）、worktree的windows/dist（16文件/140445字节）、三个独占`%LOCALAPPDATA%/LinkOS/TestInstances/notify-center[-b|-c]-20261019`（各152文件，共30017159字节）。总计**5739文件/6117432375逻辑字节，约5.70GiB**；未测量净磁盘增量。原始EXE、截图、日志、清单及临时脚本已不可用；必要测试配方仍在源码。
+
+清理前核对精确路径/无跟踪内容/无重解析点/三个profile合作停止和无实际依赖；只解除自有.tools与node_modules junction，共享目标保持。管理worktree`C:/Users/jacky/.codex/worktrees/phone-notification-center/LinkOS`已归档，archived_worktree附件、磁盘及Git登记移除均核对；共享Git源码/可恢复快照继续保留。#551仅文字收尾，移除本任务workbook活动项。日常客户端、真实手机、用户数据/密钥与其他任务保持。

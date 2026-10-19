@@ -4,10 +4,9 @@
 
 实现9c6e07e，独立codex/camera-flip，基线5b7ad42；“翻转”切换同一已确认采集的前后镜头、保留原ID/序号和麦克风，停止/失败结清子控制。同步main 0.2.2/Provider修复后#534桌面回归、#541 core109/双APK/lint及实际API36 Camera2/TLS翻转和原JPEG/生命周期通过；宽窄组件沿#527已查看。实体待[RD-064](docs/verification/Real_Device_Pending.md)。#541误清除官方AVD测试数据，错误保全备注已撤回；用户确认仅测试数据后#547重建/启动/应用检查通过，旧数据未恢复。准确范围、摘要、解耦及后续合入/清理集中[验证记录](docs/verification/Camera_Flip_2026-10-18.md)。未发布/日常安装、不推送；测试资源已结束。
 
+## 2026-10-19 · 悬浮手机通知中心已合入并清理
 
-## 2026-10-19 · 悬浮手机通知中心第一阶段通过
-
-实现864f9b9；小球承接手机通知、未读/八秒预览/原回复与关闭，次级聊天/拖入保留。#546前端25/Rust130、Edge八项及真实隔离EXE窗口API通过，显式最小尺寸与创建后重设修复Windows131px钳制；限定解耦通过。未安装日常或操作手机，实体待[RD-065](docs/verification/Real_Device_Pending.md)。准确摘要、失败/限制与收尾集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)，合入与清理待收尾，不推送。
+实现864f9b9；小球承接手机通知、未读/八秒预览/原回复与关闭，次级聊天/拖入保留。#546前端25/Rust130、Edge八项及真实隔离EXE窗口API通过，限定解耦通过。#548同源复核、#549快进aa7cb2d到main；合入后160字节一致/1换行同blob，549备注更正及规范化摘要集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。已按新偏好清理5739文件/5.70GiB逻辑产物及三个测试profile，管理worktree已归档，原始文件不再可用；#551仅文字收尾。不推送，未安装日常或操作手机，实体待[RD-065](docs/verification/Real_Device_Pending.md)。
 
 ## 2026-10-19 · 工作区旧中间缓存清理
 
