@@ -14,6 +14,8 @@
 
 关键SHA256：输入集合4035ca274d23441bf4268c1d6997e0ef85285a2a3b571619ea51471774baf3e4；APK 72c795dfaf94ef09d1eb65dcc3a5c7ac718561c6f906f78b811e9bdc195d3abc；测试APK 2bda1e3dd939bff96561d0d7b481fab9d98de2e1c8fd0938bc1d2c39d841482e；复用匹配helper a142ad7e437a9fe920f6259659328d447ea86680ddd248cb788110db309de9db。
 
+随后同步main aa7cb2d的通知中心，合并提交edb6dd89c7ef7bbefca1e4365bd141a2f9d377cc。逐项合并API脚本的新增路径与翻转帮助，保留双方指导/交接/工作记录；协议新路径与camera_flip并存。#550前端25、TS/Vite、API客户端3、Rust库5+主程序126（16既有忽略）及Edge摄像头7项通过，760/360px实际截图已查看，进程/Vite结束。Android171输入与#541逐项相同，复用其Camera2实测；没有再次重置AVD。最终348个输入的LF规范化SHA集合按路径排序拼接“路径 空格 SHA256 换行”，集合SHA256为5bf94fe61007ed1beb7e5f84283953ff7190c9eb5a4b8069ac67204d0e390445。后续仅文字记录不改变这些受测输入。
+
 保留失败：#527的原拍照追加回归在连接20秒超时，整票failed；初始编排误把旧宿主只有127.0.0.1 SAN的地址改成10.0.2.2。保存的initial-photo-failure.txt显示“电脑身份或TLS校验失败”；#532保持原QR并使用其精确端口adb reverse后通过，未放宽TLS校验。首次Cargo因PATH没有shim而未启动，改用本机实际toolchain绝对路径后全回归通过。测试前多次撤票均未执行测试；#527是上述实际失败，不掩盖为通过。
 
 实体镜头/方向、实际Windows会议软件画面、麦克风并用和OEM后台需第二阶段，登记RD-064后由用户集中验收。本功能尚未打包发布或安装到日常两端。

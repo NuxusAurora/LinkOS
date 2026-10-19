@@ -145,7 +145,7 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 ## task: camera-flip-20261018
 - 负责人：当前摄像头翻转聊天
-- 状态：实现9c6e07e/RD-064；已合并main 0.2.2工作树待提交，#534桌面回归及#541 Android构建/实际Camera2双测试通过。#541误清除AVD userdata，用户确认仅测试数据后#547默认路径重建/应用启动通过，旧数据未恢复；集中记录已更正。原基线5b7ad428a40805fcc44a546e3753471ac937a438。
+- 状态：实现9c6e07e，最终合并edb6dd8包含main aa7cb2d；#550合并后Windows回归/组件通过，Android171输入同#541实际Camera2版本。RD-064待集中真机；#547已按用户确认重建AVD并更正541错误保全备注。准备固定候选FIFO合入main，随后清理独占产物与worktree。
 - 目标/范围：电脑端前后镜头翻转；peripheral协议/两端控制器、CaptureService、peripherals UI、API契约与测试/文档。
 - 独立缓存区：D:/tool/LinkOS/.builds/camera-flip-20261018/task-cache；结束合入后删除整个任务根及原始产物，版本/票号/摘要集中验证文档，官方重建AVD保留为运行依赖。
 - 共享资源：复用.tools与node_modules的junction；Gradle下载/锁/元数据沿用共享.tools/gradle-home，测试FIFO串行；Cargo/TEMP/Vite独立。日常两端不替换、不推送。
