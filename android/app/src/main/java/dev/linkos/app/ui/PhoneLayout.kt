@@ -21,7 +21,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, Connection, Background, Permissions, Name, Update }
+enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Scan, Clipboard, Notifications, Connection, Background, Permissions, Name, Update }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth }
 
 @Composable fun PhoneTheme(content:@Composable ()->Unit) {
@@ -131,6 +131,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
             if(state.connectedId==null && state.message!="等待设备连接")Text(state.message,Modifier.padding(top=8.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
             if(state.devices.size>1)TextButton(onClick={onAction(PhoneAction.Devices)}){Text("管理 ${state.devices.size} 台电脑")}
             PhoneSection("电脑协同")
+            PhoneRow("扫描文件",symbol="clipboard"){onAction(PhoneAction.Scan)}
             val tools=listOf(Triple(PhoneAction.Screen,"屏幕投屏","device"),Triple(PhoneAction.Audio,"共享耳机","audio"),Triple(PhoneAction.Peripheral,"摄像头与麦克风","camera"),Triple(PhoneAction.Folders,"共享文件夹","folder"))
             tools.chunked(2).forEach {row->
                 Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {

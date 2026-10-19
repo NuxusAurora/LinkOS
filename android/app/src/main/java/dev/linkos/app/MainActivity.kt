@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
             val navigate:(PhoneAction)->Unit={action->
                 when(action) {
                     PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
+                    PhoneAction.Scan->startActivity(Intent(this@MainActivity,dev.linkos.app.scan.DocumentScanActivity::class.java))
                     PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))
                     PhoneAction.Peripheral,PhoneAction.Folders->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Folders)"folders" else "capture"))
                     PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))

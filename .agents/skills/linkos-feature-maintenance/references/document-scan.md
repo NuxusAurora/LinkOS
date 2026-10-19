@@ -1,0 +1,25 @@
+# 手机文件扫描
+
+2026-10-19 用户要求拍照后纸张漂白、文字/表格清晰化，并确认先做清晰扫描图片。设计及边界：[Document_Scan.md](../../../../docs/plans/Document_Scan.md)。当前开发中，未执行第一阶段，不等同真纸效果通过。
+
+## 入口、归属和边界
+
+- `PhoneLayout.kt` 的 `PhoneAction.Scan` / 设备页「扫描文件」与 `MainActivity.kt` 只负责导航；非导出 `scan/DocumentScanActivity.kt` 组合系统相机、只读模型与原 `TransferController.send`。无电脑也可预览，不假造设备；发送瞬间重查本次选择的认证电脑。
+- `core/DocumentEnhancer.kt` 为无 Android 依赖的像素纯处理。90%分位局部纸张亮度、平滑插值去阴影、灰度/温和对比增强；纸张参考下限保留深色表头的白字对比。保持细线/灰阶，不用二值化抹数字。取消检查按行，像素上限600万。
+- `scan/ScanImages.kt` 有界全尺寸 JPEG 解码、EXIF八方向、最长3000、600万像素、PNG无损输出；1400长边预览与处理bitmap分离。输入128 MiB、PNG/发送32 MiB上限，处理仅在后台。不能把模糊还原/OCR/自动透视裁边当成已实现。
+- `ScanViewModel.kt` 持有 SavedStateHandle 的受限UUID会话名、单异步任务、只读 `ScanState`、私有cache `document-scan/scan-<uuid>/original.jpg, scan.png, scan.part`。配置切换保留；进程恢复重新处理本会话原图；新会话仅清理无活动owner的同名固定文件。处理失败、取消、退出清理自己的文件，已发布给Compose的bitmap交给GC，不能提前recycle渲染线程仍使用的图片。
+- `DocumentScanScreen.kt` 显示原图/扫描效果、双指缩放与拖动、重拍/发送、目标与短错误；复用PhoneTheme/PhoneHeader、safeDrawing、语义字号和48dp按钮；遵循ios-hig-design与avoid-ai-design的原生/克制原则，不修改其他卡片/胶囊。
+- 复用独立 `PhotoFileProvider` 组件，`photo_paths.xml` 追加私有扫描root，授权仅本次original.jpg，返回/退出撤权；不能合并photo/update provider组件。新root不改变原外设拍照的request/peer/deliver生命周期。
+- 点击发送后有界读取PNG快照，在主线程调用已有文件服务；SelectedFile每次open返回独立ByteArrayInputStream。确认入队后退出扫描并清理文件，原文件进度继续；不依赖扫描页面存活、不取消别人的传输，也不承诺电脑已收到。普通文件接收，不新增图片剪贴板协议。
+
+## 修改与验证
+
+先按测试队列技能取第一阶段号，然后用独立Gradle项目缓存构建`:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`。无新依赖、无需构建Windows。仪器目标显式`emulator-5580`：
+
+```powershell
+rtk proxy adb -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.scan.DocumentScanDeviceTest,dev.linkos.app.peripherals.SystemPhotoDeviceTest -e scanScreenshots true dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+要求JUnit OK与无instrumentation失败。`DocumentEnhancerTest`覆盖渐变阴影、细线/小数字、非二值灰阶、尺寸与取消；设备覆盖JPEG/EXIF/PNG/原图不变、无效输入/越界会话名、原生切换与重建、清理后字节源可重读、真实AVD系统相机取消/重拍/结果。真实纸张/中文小字/印章/严重折痕阴影、OEM相机、实体发送与电脑PNG哈希留唯一真机清单。
+
+功能验证与最终调用链解耦审查分别报告；原始截图/日志/安装包按AGENTS收尾删除，保留短版本/票号/结论，恢复从源码重建。
