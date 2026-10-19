@@ -488,6 +488,8 @@ Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与
 
 ## 旧构建与测试样本清理（2026-10-01）
 
+2026-10-19 #536已删除主目录Android的10个旧编译中间目录及JDK/ADB/WIL三个重复下载包；安装后的工具、APK/JAR/报告及正式/差分基线候选保持。下一次Android构建重新生成中间目录。按最新AGENTS已清理本轮原始审计文件，精确范围、字节数和820项保留SHA核对结论见[本轮清理记录](docs/verification/Workspace_Cleanup_2026-10-19.md)。不改变功能验收状态。
+
 2026-10-13 追加清理旧 Cargo 中间缓存，记录及保留条件见[当轮回执](docs/verification/Cache_Cleanup_2026-10-13.md)。现存顶层 EXE/DLL/APK 和原验收证据保持；被清理的 `.fingerprint/build/deps/examples/incremental` 需要下次构建重新生成，首次构建会较慢。活动构建根与共享工具缓存排除，不能整批删除 `.builds`，也不能跟随 worktree 的工具 junction 清理共享目录。原历史产物与测试结论仍以各轮记录为准。
 
 已删除旧 shared-clipboard target、island-clipboard APK、dual-transport 构建输出、discoverable EXE 和历史 100 MiB 传输样本；原验收日志、截图和摘要仍保留。历史命令引用的已删除产物需先按对应构建/测试脚本重新生成。清理明细见 ignored `artifacts/cleanup-20261001.json`。
