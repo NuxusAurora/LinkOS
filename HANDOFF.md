@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-18 · 0.2.2 Windows/APK完整包与差分已验证，待发布
+
+实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS/真实双端差分重建与签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。候选0.2.2/code5，当前公开仍0.2.1；下一步按FIFO合入并一次发布nuxusaurora.cn。准确失败修正、SHA/大小/环境/解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。RD-059/060本版实际系统更新待用户集中真机测试，历史结果保留；本地修复手机不匹配公开0.2.1基线应完整回退。macOS用户明确等待环境；不额外安装日常、不推送Git。
+
 ## 2026-10-18 · 系统相机保存卡住修复，待实体复测
 
 8063233拆分照片/更新FileProvider组件；#514 Huawei和#515 API36均复现authority错路。#516 core107/双APK/lint及实际Resolver双root读写/互拒与照片4项通过，限定解耦通过。实体待RD-063；根因/摘要/旧AVD code2恢复失败更正集中[本轮记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。本地标记仍0.2.1/code4，未发布或推送，证据根.builds/photo-recovery-20261018-01a152bb。

@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 0.2.2 安装包与差分发布候选（2026-10-18）
+
+本轮Windows x64 NSIS与Android同签APK为0.2.2/code5，含独立PhotoFileProvider/UpdateFileProvider；#521验证通过，公开渠道切换状态以[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)及发布回执为准。macOS按用户决定等待Mac/Xcode环境，未构建或上传。
+
+稳定候选.builds/release-022-20261018/release-final，实际差分checked-deltas，源摘要source-frozen.json，first-stage-proof.json及candidate-checked.json记录验证与载荷。复跑从已提交main准备独立worktree与输出，FIFO后依次调用scripts/build-release.ps1、scripts/package-release.py --base-candidate <公开0.2.1精确候选>、原服务端publish-linkos.py；签名密钥不上传，上传/部署失败停止，不自动重试。旧0.2.1路径不可覆盖。Windows差分本次只省约0.25%，APK约完整包0.60%；基线不匹配或损坏仍用完整包，平台签名/系统确认/空闲门槛保留。真实更新与异常仍按RD-059/060，不能用重建代替安装。
+
 ## 照片与更新Provider隔离（2026-10-18）
 
 Manifest使用peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt独立组件，不可同名FileProvider注册两个authority。原.photo/.update与两个私有路径XML保持。FIFO运行core/双APK/lint及FileProviderIsolationDeviceTest、SystemPhotoDeviceTest，实际双root读写/互拒和照片4项须OK。#516通过；实体RD-063与命令/失败/摘要见[恢复记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。正式发布须递增，不覆盖旧0.2.1载荷。
