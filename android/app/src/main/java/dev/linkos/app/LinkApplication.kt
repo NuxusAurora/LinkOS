@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class LinkApplication:Application() {
     lateinit var runtime:LinkRuntime;private set
@@ -21,6 +23,7 @@ class LinkRuntime(val app:Application) {
     private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).addMigrations(TrustDatabase.MIGRATION_1_2).build()
     private val preferences=app.getSharedPreferences("linkos-chat",0)
     private val deviceNameMutable=MutableStateFlow(preferences.getString("device-name","我的手机") ?: "我的手机")
+    private val nameSave=Mutex()
     val deviceName=deviceNameMutable.asStateFlow()
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
@@ -88,11 +91,11 @@ class LinkRuntime(val app:Application) {
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setDeviceName(value:String){
         if(!PairingProtocol.validName(value)){controller.message("请输入较短的单行设备名称");return}
-        scope.launch {
+        scope.launch {nameSave.withLock {
             val saved=withContext(Dispatchers.IO){preferences.edit().putString("device-name",value).commit()}
-            if(saved){deviceNameMutable.value=value;controller.message("手机名称已保存，下次连接时同步到电脑")}
+            if(saved){deviceNameMutable.value=value;controller.ownNameChanged();controller.message("手机名称已保存")}
             else controller.message("名称无法保存，请检查存储")
-        }
+        }}
     }
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
     fun setClipboard(value:Boolean){runCatching {clipboard.setEnabled(value)}.onFailure {controller.message(it.message?:"剪贴板设置无法保存")}}

@@ -32,6 +32,7 @@ class PeripheralControllerTest {
         fun choices(request:String)="""{"v":1,"type":"peripheral_audio_choices","id":"$request","devices":[{"id":2,"name":"Virtual receiver"}]}"""
         c.frame(SessionFrame.Text(choices("a".repeat(32))));assertTrue(c.state.value.audioChoices.isEmpty())
         c.frame(SessionFrame.Text(choices(id)));assertFalse(c.active(id));assertTrue(c.state.value.requests.isEmpty());assertTrue(a.requests.isEmpty())
+        c.renamed(target.serverId,"Renamed PC");assertEquals("Renamed PC",c.state.value.deviceName);assertEquals(1,c.state.value.audioChoices.size)
         c.frame(request(id,"microphone"));assertTrue(a.requests.isEmpty())
         assertTrue(runCatching {c.selectAudio(0)}.isFailure)
         val selected=c.selectAudio(2);assertTrue(s.text.last().contains("\"audio\":2"));assertTrue(c.state.value.audioChoices.isEmpty())
@@ -43,6 +44,7 @@ class PeripheralControllerTest {
     @Test fun phoneStartWaitsForExactReceiverEchoAndSharesTheOriginalController()=runTest {
         val access=Access();val c=PeripheralController(access);val socket=Socket();c.connected(target,socket)
         val id=c.startLocal("microphone")
+        c.renamed(target.serverId,"Renamed PC");assertEquals("Renamed PC",c.state.value.deviceName);assertEquals(id,c.state.value.requests.single().id)
         assertEquals(id,PeripheralProtocol.parseStart(socket.text.last()).id)
         assertFalse(c.active(id));assertTrue(access.requests.isEmpty())
         c.media(id,2,byteArrayOf(1,2),0);assertTrue(socket.binary.isEmpty())

@@ -95,6 +95,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-12固定身份换网发现与自定义名称见[可信设备指导](references/trusted-device-discovery.md)：协议、网络/取消、认证后选路、两端本机名称与手机可信显示名。实现7b915ca，第一阶段#234通过，真实热点/OEM及显示矩阵按RD-045集中验收；旧版手动地址/启动时IP说明仅作基线。
 
+2026-10-19本机改名双向自动同步622aee2维护见[可信设备指导的自动同步节](references/trusted-device-discovery.md#双端改名自动同步2026-10-19)：TLS能力协商、名称元数据/watch、ready补发、原存储与只读快照。#580第一阶段与限定解耦通过，准确状态集中Device_Name_Sync_2026-10-19，实体待RD-068集中，未发布/替换日常两端。
+
 2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。
 
 2026-10-01 拍照不写相册与完成提示淡出维护：phone-peripherals.md、files.md；已完成第一阶段，真实/OEM与原生观感见RD-041和Photo_Transfer_Fade_2026-10-01.md。

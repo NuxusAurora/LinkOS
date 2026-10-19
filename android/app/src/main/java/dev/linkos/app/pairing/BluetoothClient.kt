@@ -35,12 +35,14 @@ internal class BluetoothClient(private val context:Context) {
                 opened.connect()
                 val ssl=SSLContext.getInstance("TLSv1.3").apply {init(null,arrayOf<TrustManager>(PinnedTrust(target.serverId,"")),null)}
                 val engine=ssl.createSSLEngine().apply {useClientMode=true;enabledProtocols=arrayOf("TLSv1.3");enabledCipherSuites=arrayOf("TLS_AES_256_GCM_SHA384")}
+                engine.sslParameters=engine.sslParameters.apply {applicationProtocols=arrayOf(PairingProtocol.NAME_SYNC_ALPN)}
                 val tls=BluetoothTlsStream(engine,opened.inputStream,opened.outputStream)
                 tls.handshake()
                 require(engine.session.protocol=="TLSv1.3" && engine.session.cipherSuite=="TLS_AES_256_GCM_SHA384")
                 val peer=(engine.session.peerCertificates.first() as X509Certificate).publicKey.encoded
                 require(PairingProtocol.fingerprint(peer)==target.serverId)
                 val connection=object:SecureConnection {
+                    override val nameSyncV1=engine.applicationProtocol==PairingProtocol.NAME_SYNC_ALPN
                     override val serverPublicKey get()=peer.copyOf()
                     override suspend fun receive()=(messages.receive() as? SessionFrame.Text)?.value?:error("认证需要文本消息")
                     override suspend fun receiveFrame()=messages.receive()

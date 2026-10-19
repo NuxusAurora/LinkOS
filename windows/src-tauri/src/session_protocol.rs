@@ -6,6 +6,17 @@ use std::net::Ipv4Addr;
 
 pub const MAX_MESSAGE: usize = 4096;
 pub const QR_TTL: u64 = 120;
+pub const NAME_SYNC_ALPN: &[u8] = b"linkos-name-sync-v1";
+#[derive(Serialize,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DeviceName {pub v:u8,#[serde(rename="type")] pub kind:String,pub name:String}
+pub fn name_message(name:&str)->String {serde_json::json!({"v":1,"type":"device_name","name":name}).to_string()}
+pub fn parse_name(text:&str)->Result<String,String> {
+    if text.len()>MAX_MESSAGE {return Err("名称消息过大".into())}
+    let value:DeviceName=serde_json::from_str(text).map_err(|_|"名称消息无效")?;
+    if value.v!=1 || value.kind!="device_name" || !valid_name(&value.name) {return Err("名称消息无效".into())}
+    Ok(value.name)
+}
 pub fn b64(bytes: &[u8]) -> String { STANDARD.encode(bytes) }
 pub fn decode(value: &str) -> Result<Vec<u8>, String> { STANDARD.decode(value).map_err(|_| "非法 Base64".into()) }
 pub fn fingerprint(bytes: &[u8]) -> String { Sha256::digest(bytes).iter().map(|v| format!("{v:02x}")).collect() }

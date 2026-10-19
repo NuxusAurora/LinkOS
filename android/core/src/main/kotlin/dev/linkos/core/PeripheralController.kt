@@ -116,6 +116,8 @@ class PeripheralController(private val access:PeripheralAccess,private val now:(
     private val seen=linkedSetOf<String>()
     private val pendingStarts=linkedMapOf<String,Long>()
     private var selectedAudio:Long?=null
+
+    override fun renamed(peerId:String,name:String)=synchronized(lock) {if(state.value.connectedId==peerId) mutable.value=state.value.copy(deviceName=name)}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         socket?.let {disconnected(it)};socket=connection
         mutable.value=PeripheralState(target.serverId,target.name,detail="可在任一端开始使用")

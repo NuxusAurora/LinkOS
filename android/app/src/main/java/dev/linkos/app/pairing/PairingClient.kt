@@ -33,7 +33,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
-        if(!video)request.header("X-LinkOS-Experience","1")
+        if(!video){request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1")}
         val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 try {
@@ -42,6 +42,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                     peer = (handshake.peerCertificates.first() as X509Certificate).publicKey.encoded
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
+                        override val nameSyncV1 = !video && response.header("X-LinkOS-Name-Sync")=="1"
                         override val experienceV1 = !video && response.header("X-LinkOS-Experience")=="1"
                         override val queuedBytes get() = webSocket.queueSize()
                         override val serverPublicKey get() = peer.copyOf()
