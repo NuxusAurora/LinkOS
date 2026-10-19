@@ -6,6 +6,8 @@
 
 测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。先保持相机/麦克风未授权运行ClipboardDeviceTest后再UXSettingsDeviceTest（首屏权限前置），其余AutoPhotoGate/SystemPhoto/FileProviderIsolation/PhoneLayout；之后才授予采集权限做联调。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
 
+#604已快进固定53dc35a并核对主线398项输入；本任务包、原始证据、AVD及缓存已删除，独立工作区已管理归档，复跑从main源码创建新工作区/输出并取号，不依赖原缓存路径。详见本轮文字记录；RD-070待集中，日常客户端未更新。
+
 ## 设备名称自动同步（2026-10-19第一阶段通过）
 
 两端LinkOS本机名称保存后，经已认证会话自动更新另一端；离线修改在下次连接ready后补发。Wi-Fi用X-LinkOS-Name-Sync请求/回显，蓝牙用可选ALPN；双端升级才有完整实时同步。名称更新不改绑定、公钥、权限或地址，原手机本地电脑别名会被下一次对端同步替换。系统主机名/OEM设备名检测不在本轮。

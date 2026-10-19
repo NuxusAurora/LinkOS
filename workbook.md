@@ -145,11 +145,4 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
 
-## task: single-end-controls-20261019
-- 负责人：当前单端操作聊天
-- 开始：2026-10-19T05:00:00-07:00（登记日期；以命令回执为准）
-- 状态：实现5427987/集成157bb2c含main5565ff5，最终#600第一阶段通过并提交，RD-070待集中；无测试进程/活动票，待主线合入及缓存/工作区清理。证据集中Single_End_Controls_2026-10-19.md。
-- 目标：手机/电脑任一端发起麦克风与拍照，任一端开关共享剪贴板，避免两端重复操作；保留Android系统确认。
-- 范围：外设与剪贴板协议/controller/系统适配/UI/相关回归、维护指导、HANDOFF/RUNBOOK及唯一真机清单。
-- 独立缓存区：D:/tool/LinkOS/.builds/single-end-controls-20261019；独立Cargo/native/静态回执，Android输出在本worktree的android/**/build。仅复用主仓库.tools和windows/node_modules依赖junction，不改日常输出。
-- 协作提示：不改日常安装/生产身份，不推送；其他worktree与已有记录保留。
+2026-10-19 single-end-controls收尾：实现5427987/集成157bb2c，最终#600前端25/Rust142/core119、两APK/lint/原生EXE/API和API36组件12+真实TLS完整单端链路通过，限定解耦通过；#604固定53dc35a快进main并核对398项实际输入一致。12176文件/11,393,370,905逻辑字节任务产物已清理，工作区已管理归档并确认目录/Git登记移除，原始产物不可用、共享依赖保留。准确证据、失败更正、摘要与复跑集中docs/verification/Single_End_Controls_2026-10-19.md，实体仍RD-070待集中。未替换日常两端/发布，不推送；本任务活动登记结束，#605仅文字收尾。
