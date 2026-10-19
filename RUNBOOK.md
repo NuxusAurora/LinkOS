@@ -7,6 +7,8 @@
 
 测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。先保持相机/麦克风未授权运行ClipboardDeviceTest后再UXSettingsDeviceTest（首屏权限前置），其余AutoPhotoGate/SystemPhoto/FileProviderIsolation/PhoneLayout；之后才授予采集权限做联调。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
 
+#604已快进固定53dc35a并核对主线398项输入；本任务包、原始证据、AVD及缓存已删除，独立工作区已管理归档，复跑从main源码创建新工作区/输出并取号，不依赖原缓存路径。详见本轮文字记录；RD-070待集中，日常客户端未更新。
+
 ## 设备名称自动同步（2026-10-19第一阶段通过）
 
 两端LinkOS本机名称保存后，经已认证会话自动更新另一端；离线修改在下次连接ready后补发。Wi-Fi用X-LinkOS-Name-Sync请求/回显，蓝牙用可选ALPN；双端升级才有完整实时同步。名称更新不改绑定、公钥、权限或地址，原手机本地电脑别名会被下一次对端同步替换。系统主机名/OEM设备名检测不在本轮。
@@ -23,7 +25,7 @@
 
 电脑“摄像头与麦克风 → 手机拍照”，手机自动打开拍照流程，确认系统共享后，电脑自动投屏窗口显示系统相机；拍照确认回传后自动结束该共享，主窗自动前置并定位最近成片，可打开原图/复制/打开所在文件夹。实时画面需要Wi-Fi；仅蓝牙仍可拍照回传并显示成片，已有投屏或手机声音共享先停止；系统确认的完整屏幕范围包含相机界面及期间其他屏幕内容。原JPEG与无图库写入边界保持。
 
-源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。
+源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。 最终运行集成4b849be/#606全阶段一通过，实体RD-071待集中；复跑及准确摘要集中docs/verification/Photo_Live_Preview_2026-10-19.md。
 
 
 ## 双端更新进度（2026-10-19开发实现）

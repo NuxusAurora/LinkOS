@@ -1,7 +1,7 @@
 {
   "name": "LinkOS phone peripherals",
   "version": 1,
-  "authorization": "Authenticated pinned TLS only. User may initiate capture on either trusted endpoint (2026-10-19 authorization); desktop photo takes one still without a phone shutter, phone photo retains the system camera. Android runtime permission and foreground restrictions remain. No startup/reconnect capture. Read-only folders remain per trusted computer.",
+  "authorization": "Authenticated pinned TLS only. User may initiate capture on either trusted endpoint (2026-10-19 authorization); both photo origins open the system camera; Wi-Fi shares its view after each OS confirmation, and the user confirms the system shutter before delivery (photo-preview clarification). Android runtime permission and foreground restrictions remain. No startup/reconnect capture. Read-only folders remain per trusted computer.",
   "phoneStart": {
     "message": {
       "v": 1,
