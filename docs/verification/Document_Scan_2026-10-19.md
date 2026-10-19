@@ -26,4 +26,8 @@
 
 ## 合入与清理
 
-实现及本轮登记已本地保存。当前main仍e4983d5且存在来源未确认的 `scripts/__pycache__/` 未跟踪内容，须在合入资格下重新核对；不删除他人文件或以dirty主线强行合入。原始本地包/截图/日志及独占缓存仍在 `D:/tool/LinkOS/.builds/document-scan-20261019` 和本任务worktree构建目录，待合入/依赖条件确定后按AGENTS清理；没有将其作为长期保留证据。
+实现及登记已本地保存（实现c755ab3、验收文档8a51755及后续纯文字收尾）。#586为固定候选8a51755申请main合入，等待期间只读复核主目录仍有来源未确认的 `scripts/__pycache__/desktop-api.cpython-312.pyc`；按AGENTS干净主线条件撤回等待票，未执行Git合入，没有删除他人内容。该时点main仍e4983d5；恢复需重新检查最新main/目标占用及干净状态，必要时同步/第一阶段复验，再从本分支领新的固定候选合入票。不能把本次排队当已合入。
+
+第一阶段交付完成且产物无活动依赖，已删除核对的3046文件/117,161,062逻辑字节及临时清理脚本；原始APK/截图/XML/日志/报告不可再读取，后续从源码重建。`D:/tool/LinkOS/.builds/document-scan-20261019`、本任务worktree内`android/app/build`、`android/core/build`、`android/.kotlin`均实测不存在（`android/.gradle`原本不存在）。删除前确认无Git跟踪、重解析点或本任务Java/模拟器进程；不把逻辑字节数当精确净磁盘释放量。保留JDK/Gradle共享依赖、官方AVD数据及其他任务文件。
+
+本分支尚未合入，按规则保留管理worktree `C:/Users/jacky/.codex/worktrees/document-scan/LinkOS` 和待合入workbook记录，不归档/删除源码。没有日常安装、发布或推送。
