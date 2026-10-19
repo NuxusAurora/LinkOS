@@ -141,7 +141,7 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 ## task: camera-flip-20261018
 - 负责人：当前摄像头翻转聊天
-- 状态：实现/静态解耦复查完成；等待第一阶段FIFO，业务/测试源码及外部runner已冻结；main基线5b7ad428a40805fcc44a546e3753471ac937a438。
+- 状态：第一阶段最终#532通过，实现9c6e07e已提交；RD-064登记，接下来同步main 0.2.2并复验；原基线5b7ad428a40805fcc44a546e3753471ac937a438。
 - 目标/范围：电脑端前后镜头翻转；peripheral协议/两端控制器、CaptureService、peripherals UI、API契约与测试/文档。
 - 独立缓存区：D:/tool/LinkOS/.builds/camera-flip-20261018/task-cache；持久证据保存在其父目录。
 - 共享资源：复用.tools与node_modules的junction；Gradle下载/锁/元数据沿用共享.tools/gradle-home，测试FIFO串行；Cargo/TEMP/Vite独立。日常两端不替换、不推送。
