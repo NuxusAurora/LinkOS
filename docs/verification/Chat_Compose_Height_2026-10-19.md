@@ -12,10 +12,10 @@
 - 解耦复查通过（仅本轮）：最终源码diff只有chat.css两处声明；直接调用方main.ts/floating.ts/chat.ts未变，无新依赖/共享状态/接口/生命周期或权限变化。ios-hig-design落实44px最小操作高度及键盘保留；widgetkit采用紧凑尺寸适配和禁用状态原则；avoid-ai-design按既有组件做局部修订，保留现有视觉体系。
 - 真机/原生Windows、系统DPI/多屏、实体手机联机未测，见唯一清单RD-067；未安装日常客户端、未发布、不推送。
 
-被测chat.css SHA256：`6c18366195547ec2c11e0334bab1309df2daa988ffce01ced9be716c35300dd0`。主线合入后核对本轮及直接调用/样式/构建配置共9输入与设计工作区一致；换行差异按规范化文本核对，不扩大验收范围。
+被测chat.css SHA256：`6c18366195547ec2c11e0334bab1309df2daa988ffce01ced9be716c35300dd0`。#568于2026-10-19T05:28:12-07:00将main从9d0f5ca6b4cf475ed5c34269e3abbc786e79f5a9快进至固定候选54b87fe97e7c2b4e58d092213357aa7d146f0896；合后checkout干净，核对本轮及直接调用/样式/构建配置共9输入与设计工作区规范化文本完全一致，Git结束后立即释放，不扩大验收范围。
 
 ## 后续复验与清理
 
 在独立worktree复用共享只读node_modules，领FIFO后从windows目录执行`npm test`、`tsc --noEmit`、Vite四入口构建至独立输出。用Edge打开主页面聊天及`tests/notification-center-preview.html`的聊天页，按上述16组读取三个元素bounding rect并查看截图，验证多行和键盘。不要改日常安装或以夹具冒充设备在线。
 
-本轮临时输出根`D:/tool/LinkOS/.builds/chat-compose-height-20261019`及worktree的node_modules junction待合入后清理；原始结果/截图/临时脚本不长期保留，清理后仅本文文字结论有效。
+合入并释放后已删除临时输出根`D:/tool/LinkOS/.builds/chat-compose-height-20261019`的31文件/493306逻辑字节，含前端构建、缓存、结果JSON、截图及临时脚本；仅本文文字结论保留，原始文件已不可用，不宣称实测净磁盘释放量。已核精确路径、无Git跟踪/重解析点/测试进程，解除本任务node_modules junction，共享依赖目标保持。管理归档已显示archived_worktree，`C:/Users/jacky/.codex/worktrees/chat-compose-height/LinkOS`及Git worktree登记均移除，Git可恢复快照保留；其他任务工作区不动。#569仅本次三份文字收尾，未重建或新增运行结论。
