@@ -53,7 +53,9 @@ class CameraFlipBridgeDeviceTest {
             context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } finally {
             context.stopService(Intent(context,CaptureService::class.java))
-            withContext(Dispatchers.Main){if(runtime.controller.state.value.devices.any {it.deviceId==target.serverId})runtime.controller.remove(target.serverId);runtime.setBackgroundEnabled(background)}
+            withContext(Dispatchers.Main){if(runtime.controller.state.value.devices.any {it.deviceId==target.serverId})runtime.controller.remove(target.serverId)}
+            withTimeout(10000){runtime.controller.state.first {it.devices.none {device->device.deviceId==target.serverId}}}
+            withContext(Dispatchers.Main){runtime.setBackgroundEnabled(background)}
             prefs.edit().putBoolean("offered",offered).commit()
         }
     }

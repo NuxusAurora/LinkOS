@@ -1,5 +1,13 @@
 # Workbook
 
+## task: release-022-20261018
+- 负责人：当前安装包与服务器发布聊天（主代理）
+- 状态：实现228d4ed，#521第一阶段已通过；准备FIFO main合入及一次发布，macOS等待环境。
+- 范围：版本元数据、差分仪器兼容、相关维护/交接/验证文档；不改业务功能。
+- 独立缓存区：D:/tool/LinkOS/.builds/release-022-20261018
+- 共享资源：测试FIFO、只读共享依赖、服务器发布锁；不替换日常两端、不推送Git。
+- 解耦约定：差分仅转换候选；更新器保留签名/同签/版本校验及失败完整回退，系统安装确认不变。发布只改LinkOS固定版本目录和原子清单；失败回滚归原发布器。
+
 2026-10-18 desktop-phone-ui-deploy收尾：用户授权日常电脑更新；#511同源完整release/原APK资源及隔离验证通过，#512已替换日常EXE，清除检查参数后普通PID28232。原1绑定/身份/61持久文件与17收件135,123,450字节逐项SHA保持，组件/卸载器/启动注册不变；旧2聊天/1任务是内存记录，已私有导出、重启列表为空，手机离线无联机验收。实际EXE SHA/步骤/备份/边界集中docs/verification/Desktop_Phone_UI_Deploy_2026-10-18.md，证据/delivery/前端及private备份保留.builds/desktop-phone-ui-deploy-20261018。独占编译/profile缓存和两个依赖junction已清理、管理worktree归档及磁盘/Git登记移除；RD-062只关闭实测子范围，#513仅六文档收尾，无源码变更/公开发布/推送，本任务活动登记结束。
 
 2026-10-18 desktop-phone-ui收尾：实现464ab8a电脑主窗按手机三底部入口/设备卡/四协同/同步行/单详情；#506前端19/Rust122/Edge14及真实嵌入前端隔离EXE/API通过，#507升级脚本静态兼容通过，实体待RD-062。#508候选23e07fb快进main，实际156输入（1项仅换行）、脚本blob及产物SHA核对通过。独占Cargo/Vite/profile缓存和两个依赖junction清理，管理worktree归档、磁盘/Git登记移除；55文件/34,084,462字节证据及测试EXE/前端保留.builds/desktop-phone-ui-20261018，准确范围/失败/清理集中docs/verification/Desktop_Phone_UI_2026-10-18.md。日常两端未替换、未发布/推送；#509仅四文档收尾，本任务活动登记结束，其他记录保持。
@@ -139,10 +147,12 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 2026-10-18 automatic-experience-01a14e05收尾：0.2.0/code3实现9a4bb97、发布工具1f2fa86；第一阶段#473/#475及main#474/#476通过，RD-052–055登记待集中。首次发布回滚后用户明确允许一次恢复，09:27:55Z成功发布nuxusaurora.cn，双端清单通过；日常两端与共享依赖保持，不推送Git。必要包/日志/截图/回执保留.builds/automatic-experience-01a14e05，自有测试profile/AVD/Cargo/失败候选缓存和junction已清理；管理归档结果见同根cleanup-final.json，详细交接集中docs/verification/Automatic_Experience_2026-10-18.md。
 
+2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
+
 ## task: camera-flip-20261018
 - 负责人：当前摄像头翻转聊天
-- 状态：第一阶段最终#532通过，实现9c6e07e已提交；RD-064登记，接下来同步main 0.2.2并复验；原基线5b7ad428a40805fcc44a546e3753471ac937a438。
+- 状态：实现9c6e07e/RD-064；已合并main 0.2.2工作树待提交，#534桌面回归及#541 Android构建/实际Camera2双测试通过。#541误清除AVD userdata，用户确认仅测试数据后#547默认路径重建/应用启动通过，旧数据未恢复；集中记录已更正。原基线5b7ad428a40805fcc44a546e3753471ac937a438。
 - 目标/范围：电脑端前后镜头翻转；peripheral协议/两端控制器、CaptureService、peripherals UI、API契约与测试/文档。
-- 独立缓存区：D:/tool/LinkOS/.builds/camera-flip-20261018/task-cache；持久证据保存在其父目录。
+- 独立缓存区：D:/tool/LinkOS/.builds/camera-flip-20261018/task-cache；结束合入后删除整个任务根及原始产物，版本/票号/摘要集中验证文档，官方重建AVD保留为运行依赖。
 - 共享资源：复用.tools与node_modules的junction；Gradle下载/锁/元数据沿用共享.tools/gradle-home，测试FIFO串行；Cargo/TEMP/Vite独立。日常两端不替换、不推送。
 - 解耦约定：UI只发camera_flip命令，Hub绑定当前设备/会话与camera请求；线上的camera+entry更新现有相机，旧端按重复请求安全拒绝。Android core校验原采集已确认，CaptureService独占镜头/Camera2代际/切换超时和清理；麦克风及媒体序号保持原所有者，无领域到UI依赖。停止/断连令迟发回调失效，失败必须结清翻转命令。验证边界为拒绝未授权/错目标/重复请求、同流切换并保留序号/麦克风及实际API36双镜头出帧。

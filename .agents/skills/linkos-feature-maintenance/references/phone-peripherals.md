@@ -1,5 +1,7 @@
 # 手机外设、拍照与只读文件夹
 
+2026-10-18保存卡住修复8063233：照片与更新必须分别注册peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt，不能同名FileProvider注册两个authority。保留原私有root/URI授权/结果清理；FileProviderIsolationDeviceTest覆盖实际双入口读写和互拒，SystemPhotoDeviceTest保留。#516 core107/双APK/lint及API36四项通过，#519原Huawei同签覆盖/数据保留、取消重拍/系统确定后原JPEG及实际剪贴板/图库与私有清理通过；异常/OEM/后续更新仍RD-063。准确证据见docs/verification/Photo_Provider_Recovery_2026-10-18.md。SystemPhotoActivity/PhonePeripherals仍拥有照片结果和清理，不通过合并root修复。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 ## 实时输出当前维护入口（2026-10-18）
@@ -127,4 +129,6 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 
 2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，当时普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。当时main fe16623有workbook未提交，现已按上节完成本地合入，不推送。
 
-摄像头翻转第一阶段2026-10-19：#532实际API36后前后及原Camera2照片/TLS/生命周期通过，同源#527自动与构建沿用，实体待RD-064。当前按每个镜头的CONTROL_AF_AVAILABLE_MODES选择连续对焦、AUTO或OFF，支持固定焦点前置；切换先发布原camera starting，避免普通4秒无帧超时先于12秒切换超时触发。电脑stop/远端终态/输入或桥失败同时结清子翻转，迟到完成不恢复。准确失败、证据和主线同步状态见Camera_Flip_2026-10-18记录。
+摄像头翻转第一阶段2026-10-19：同步main 0.2.2后#534桌面回归、#541 core109/双APK/lint及实际API36后前后和原Camera2照片/TLS/生命周期通过，实体待RD-064。按每个镜头的CONTROL_AF_AVAILABLE_MODES选择连续对焦、AUTO或OFF，支持固定焦点前置；切换先发布原camera starting，避免普通4秒无帧超时先于12秒切换超时触发。电脑stop/远端终态/输入或桥失败结清子翻转，迟到完成不恢复；failCamera清除所选镜头便于默认后置重试，麦克风继续时刷新通知。仪器finally等待自己目标实际解绑。准确失败、更正与摘要见Camera_Flip_2026-10-18记录；原始临时产物按用户新规则清理，不再作为长期可用证据。
+
+AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data与-wipe-data当作安全隔离；#541实际清除了原userdata，错误保全备注已在#547更正。用户确认只有测试数据后#547在默认路径重建，API36/0.2.2 code5启动通过；旧数据未恢复。需要新数据的测试使用独立AVD定义，重置官方数据需相应授权。所有ADB指定序列号，不碰真实手机或借用运行实例。

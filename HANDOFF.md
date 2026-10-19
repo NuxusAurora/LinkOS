@@ -1,8 +1,16 @@
 # Handoff
 
-## 2026-10-19 · 电脑摄像头前后翻转第一阶段通过，待同步main
+## 2026-10-19 · 电脑摄像头前后翻转同步0.2.2后第一阶段通过
 
-实现9c6e07e，独立codex/camera-flip，基线5b7ad42；摄像头任务旁增加“翻转”，同一已确认采集切换前后镜头、保留原ID/序号和麦克风，停止/失败清理子控制。最终补测#532通过，沿用同源#527自动回归/两APK/lint与已查看宽窄组件，实际API36 Camera2/TLS翻转和原JPEG/生命周期通过。实体已登记[RD-064](docs/verification/Real_Device_Pending.md)，失败及地址修正、准确范围、源码/产物SHA与限定解耦集中[验证记录](docs/verification/Camera_Flip_2026-10-18.md)。下一步同步已前进的main 0.2.2并复验；当前未合入、未发布/日常安装、不推送。自有测试资源已结束，独立缓存/证据仍保留供同步复验。
+实现9c6e07e，独立codex/camera-flip，基线5b7ad42；“翻转”切换同一已确认采集的前后镜头、保留原ID/序号和麦克风，停止/失败结清子控制。同步main 0.2.2/Provider修复后#534桌面回归、#541 core109/双APK/lint及实际API36 Camera2/TLS翻转和原JPEG/生命周期通过；宽窄组件沿#527已查看。实体待[RD-064](docs/verification/Real_Device_Pending.md)。#541误清除官方AVD测试数据，错误保全备注已撤回；用户确认仅测试数据后#547重建/启动/应用检查通过，旧数据未恢复。准确范围、摘要、解耦及后续合入/清理集中[验证记录](docs/verification/Camera_Flip_2026-10-18.md)。未发布/日常安装、不推送；测试资源已结束。
+
+## 2026-10-18 · 0.2.2 Windows/APK完整包与差分已验证，待发布
+
+实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS/真实双端差分重建与签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。候选0.2.2/code5，当前公开仍0.2.1；下一步按FIFO合入并一次发布nuxusaurora.cn。准确失败修正、SHA/大小/环境/解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。RD-059/060本版实际系统更新待用户集中真机测试，历史结果保留；本地修复手机不匹配公开0.2.1基线应完整回退。macOS用户明确等待环境；不额外安装日常、不推送Git。
+
+## 2026-10-18 · 系统相机保存卡住已恢复并实拍通过
+
+8063233拆分照片/更新FileProvider组件；#514 Huawei和#515 API36复现authority错路。#516 core107/双APK/lint及Resolver/JPEG4项通过，限定解耦通过。#519已同签覆盖原Huawei，原安装时间/inode和7配置/信任文件SHA保持、原Wi-Fi恢复；取消重拍/系统确定后3072×4096原JPEG/实际CF_DIB+CF_HDROP匹配/图库无新增/私有清理通过。RD-063仅关闭所测子项，根因/摘要/旧AVD恢复失败更正集中[本轮记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。手机本地修复仍0.2.1/code4，电脑未替换；已按用户授权通知0.2.2发布聊天纳入修复。main有他人camera-flip workbook未提交，保留已提交分支/worktree待干净主线FIFO快进；未推送/公开发布。证据根.builds/photo-recovery-20261018-01a152bb。
 
 ## 2026-10-18 · 日常电脑已更新为手机式界面，原绑定设置保留
 

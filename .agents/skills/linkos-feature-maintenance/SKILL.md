@@ -7,6 +7,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。
 
+2026-10-18系统相机保存卡住：照片/更新FileProvider必须各自独立组件，实际Resolver双root读写与互拒回归入口见references/phone-peripherals.md、references/automatic-experience.md；8063233/#516第一阶段通过，实体RD-063状态以恢复记录为准。
+
 2026-10-08外设目录响应与内部页面生命周期修复：完整4096字节文本帧、根层分页、页面owner及选择器/销毁清理见[外设与目录指导](references/phone-peripherals.md)。源码与证据以该指导及唯一真机清单为准，不能继续使用旧60000字节预算。
 
 会话所有权、慢 I/O、独立业务命令、可关闭背压与可选配置故障隔离见 [维护指导](references/feature-isolation.md)；对应 Android/Windows 生命周期和取消路径修改必须同时核对该指导。
@@ -26,7 +28,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| 双端完整签名包、差分重建/完整回退、0.2.1发布 | [完整与差分更新](references/package-delta.md) | 2026-10-18用户授权，第一阶段/发布与真实安装分别留证 |
+| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 2026-10-18用户授权，第一阶段/发布与真实安装分别留证 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |

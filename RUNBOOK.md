@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 0.2.2 安装包与差分发布候选（2026-10-18）
+
+本轮Windows x64 NSIS与Android同签APK为0.2.2/code5，含独立PhotoFileProvider/UpdateFileProvider；#521验证通过，公开渠道切换状态以[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)及发布回执为准。macOS按用户决定等待Mac/Xcode环境，未构建或上传。
+
+稳定候选.builds/release-022-20261018/release-final，实际差分checked-deltas，源摘要source-frozen.json，first-stage-proof.json及candidate-checked.json记录验证与载荷。复跑从已提交main准备独立worktree与输出，FIFO后依次调用scripts/build-release.ps1、scripts/package-release.py --base-candidate <公开0.2.1精确候选>、原服务端publish-linkos.py；签名密钥不上传，上传/部署失败停止，不自动重试。旧0.2.1路径不可覆盖。Windows差分本次只省约0.25%，APK约完整包0.60%；基线不匹配或损坏仍用完整包，平台签名/系统确认/空闲门槛保留。真实更新与异常仍按RD-059/060，不能用重建代替安装。
+
+## 照片与更新Provider隔离（2026-10-18）
+
+Manifest使用peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt独立组件，不可同名FileProvider注册两个authority。原.photo/.update与两个私有路径XML保持。FIFO运行core/双APK/lint及FileProviderIsolationDeviceTest、SystemPhotoDeviceTest，实际双root读写/互拒和照片4项须OK。#516通过；实体RD-063与命令/失败/摘要见[恢复记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。正式发布须递增，不覆盖旧0.2.1载荷。
+
 ## 当前日常 · 电脑手机式界面（本机0.2.1构建）
 
 用户授权后#511同源release/custom-protocol与原配套APK资源构建/隔离通过，#512已只更新LocalAppData/LinkOS/linkos.exe。普通PID28232已无检查参数，原1绑定、61持久状态和17收件逐字节保持，Wi-Fi服务恢复；组件、卸载器、注册/NSIS缓存不变。原2聊天/1任务属内存历史，已导出私有备份，重启后列表为空；手机离线，未验证重连/活动任务跨页。
@@ -1245,3 +1255,5 @@ API36先YuvPlanesDeviceTest及实际Camera2/TLS外设仪器；修复前基线#40
 维护入口：CaptureService/PhonePeripherals/PeripheralController、Windows peripherals.ts/peripherals.rs/desktop_operations.rs与protocol/peripheral-v1.json、desktop-api-v1.json；详细边界见外设skill的电脑端翻转节。按FIFO运行windows-check、android-check、android-test-build；Vite测试页tests/camera-flip-preview.html由camera-flip.check.cjs检查360/760px、请求与忙碌状态。API36仪器CameraFlipBridgeDeviceTest搭配Rust ignored android_camera_flip_host，LINKOS_BRIDGE_OUTPUT为隔离目录、LINKOS_BRIDGE_PORT=0；读取qr.json后写入指定AVD私有files/camera-flip-qr.json，匹配native helper放测试EXE旁，使用QR实际10.0.2.2动态端口，不需ADB reverse。测试停止/断连后清理自己host/helper/AVD。证据集中docs/verification/Camera_Flip_2026-10-18.md；实体前后画面/方向、会议软件与麦克风并用留唯一真机清单。
 
 原拍照追加回归仍用android_peripheral_host+PeripheralBridgeDeviceTest：该旧宿主证书仅127.0.0.1 SAN，必须保持原QR，按其动态端口创建并清理本票adb reverse；不能直接改成10.0.2.2。新的android_camera_flip_host使用isolated，证书含10.0.2.2，可直接访问。两者都在明确API36序列号与活动FIFO下运行；#532补测通过，失败记录及边界见Camera_Flip_2026-10-18。
+
+AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data与-wipe-data当作安全隔离；#541实际清除了原userdata，错误保全备注已在#547更正。用户确认只有测试数据后#547在默认路径重建，API36/0.2.2 code5启动通过；旧数据未恢复。需要新数据的测试使用独立AVD定义，重置官方数据需相应授权。所有ADB指定序列号，不碰真实手机或借用运行实例。

@@ -251,7 +251,7 @@ class CaptureService:Service() {
         }catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"摄像头无法翻转")}
     }
     private fun finishFlip(phase:String,detail:String) {val id=pendingFlip;pendingFlip=null;flipTimeout?.let {main.removeCallbacks(it)};flipTimeout=null;id?.let {runtime.peripherals.finish(it,phase,detail)}}
-    private fun failCamera(detail:String){finishFlip("failed",detail);cameraRequests.toList().forEach {runtime.peripherals.finish(it,"failed",detail)};cameraRequests.clear();closeCamera();if(audioId==null)stopSelf()}
+    private fun failCamera(detail:String){finishFlip("failed",detail);cameraRequests.toList().forEach {runtime.peripherals.finish(it,"failed",detail)};cameraRequests.clear();closeCamera();selectedCameraId=null;if(audioId==null)stopSelf()else foreground()}
     private fun closeCamera(){cameraGeneration.incrementAndGet();finishFlip("failed","摄像头已停止");photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null;previewRequest=null;session?.close();session=null;camera?.close();camera=null;video?.close();video=null;photo?.close();photo=null;shotId=null;val output=localPreview;localPreview=null;previewFps=null;mutable.value=mutable.value.copy(bitmap=null,camera=false,photoBusy=false,output=null);output?.close()}
     private fun stop(id:String) {
         if(pendingFlip==id)finishFlip("failed","翻转已取消")
