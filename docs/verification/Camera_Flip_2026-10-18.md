@@ -32,4 +32,10 @@
 
 应用ios-hig-design的次级操作层级、明确动作和44px按钮，avoid-ai-design的现有设计系统内局部修改，widgetkit的紧凑状态/禁用/窄宽适配。没有引入新主题或Apple API。上述组件实际宽窄截图已查看，活动状态以独立明确标识的测试夹具呈现，不加入生产入口；实体/原生WebView活动状态观感待RD-064。Apple原生评分不适用于Windows/Compose。
 
-本任务临时根D:/tool/LinkOS/.builds/camera-flip-20261018在完成合入后按用户新清理规则删除，仅保留本文摘要；删除后原日志/截图/安装包不再可用，后续验收须按源码重新构建。官方新建AVD数据是实际运行依赖，保留。
+## 合入与空间清理
+
+#553将固定候选81ccd68ca5bbfc8cda1fd5596432b74c45617e1b从e21d6ca5987df543bfc6d7c94ccc1a09a8cebbe6快进main；实际main上348输入规范化SHA、两契约JSON、diff-check及干净状态通过后立即释放。同步e21d6ca仅四篇文档，受测输入与#550一致，不重复构建。此后仅文字收尾，不扩展测试范围。
+
+合并锁释放后，#554在无AVD进程时删除失效旧snapshots/default_boot/ram.img，4,295,032,832逻辑字节；用户确认后#547重建的新userdata/config保留。独占任务根D:/tool/LinkOS/.builds/camera-flip-20261018、worktree内Android中间目录、Windows dist/gen及两个依赖junction已清理，共7,522文件/3,869,551,454逻辑字节；junction只移除链接，共享.tools/node_modules实际目录保持。两部分共8,164,584,286逻辑字节，未将此数当作实测净释放空间。
+
+Codex管理worktree已归档，磁盘目录和Git worktree登记均核对移除，保留可恢复Git快照而非声称零占用。原日志/截图/安装包/临时身份/清单已不可用，后续验收按源码重建；测试源码与简短摘要保留。日常应用、真实手机、共享工具/其他任务及官方新建AVD运行数据未清理。#555仅六文档收尾并移除本任务workbook活动项，不构建、安装、发布或推送。

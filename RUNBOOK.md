@@ -1275,3 +1275,5 @@ API36先YuvPlanesDeviceTest及实际Camera2/TLS外设仪器；修复前基线#40
 原拍照追加回归仍用android_peripheral_host+PeripheralBridgeDeviceTest：该旧宿主证书仅127.0.0.1 SAN，必须保持原QR，按其动态端口创建并清理本票adb reverse；不能直接改成10.0.2.2。新的android_camera_flip_host使用isolated，证书含10.0.2.2，可直接访问。两者都在明确API36序列号与活动FIFO下运行；#532补测通过，失败记录及边界见Camera_Flip_2026-10-18。
 
 AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data与-wipe-data当作安全隔离；#541实际清除了原userdata，错误保全备注已在#547更正。用户确认只有测试数据后#547在默认路径重建，API36/0.2.2 code5启动通过；旧数据未恢复。需要新数据的测试使用独立AVD定义，重置官方数据需相应授权。所有ADB指定序列号，不碰真实手机或借用运行实例。
+
+摄像头翻转#553已合入main 81ccd68，#550合并后Windows回归/宽窄组件及#541实际Camera2范围通过，实体待RD-064。独占产物与worktree已清理/归档，原日志和安装包不再可用；按源码重建匹配双端后验收，摘要/环境更正/清理范围集中docs/verification/Camera_Flip_2026-10-18.md。
