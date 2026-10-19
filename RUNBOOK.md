@@ -6,6 +6,8 @@
 
 #580第一阶段及限定解耦通过；实体蓝牙/OEM后台、显示与安装待集中。维护入口、协议、复跑和准确摘要见[可信设备指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md#双端改名自动同步2026-10-19)与[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)。先FIFO跑core/双APK/lint、Rust及两端构建；模拟器DeviceNameSyncDeviceTest需独立android_name_sync_host桥接、bridge-name.json和显式emulator-5580，后跑配对码/设置名称回归。不要复用普通客户端身份或清除AVD用户数据。
 
+#593已将94c78d9合入main并核对18项输入；本轮测试包、临时脚本、原始日志/截图和专属缓存已删除，独立工作区已归档。复跑需从源码新建工作区和输出目录，继续复用共享工具与依赖；原D:/tool/LinkOS/.builds/device-name-sync-20261019不可取用。实体集中范围为RD-068，日常安装与公开载荷仍未更新。
+
 ## 电脑聊天输入栏等高（2026-10-19）
 
 共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
