@@ -36,4 +36,10 @@
 
 确认公开下载通过后，同一服务器发布锁下再次核对新清单及四载荷SHA，删除所属/home/ubuntu/linkos-release-0-2-4-20261019和/var/backups/nuxus-homepage/linkos-0.2.4-20261019153209，共21文件/74876114逻辑字节；正式新旧载荷保持。所有上传/下载/SSH进程结束后#612释放。未代理日常两端系统安装，实体矩阵继续唯一清单；不推送Git。
 
-本地候选/缓存和独立工作区待最后清理归档，实际结果另补。
+#613已将仅七项文档的固定候选90bd67e204d042249067bcf3193018e187d13d2f快进main并核对实际SHA/干净，运行源码及#612正式载荷不变，释放后清理。
+
+本地按精确归属、无活动进程/依赖、Git跟踪与重解析点核对后，删除D:/tool/LinkOS/.builds/release-024-20261019、所属worktree的Android/前端/原生资源暂存和独立测试profile；连同先前两个Python缓存，共12308文件/5643649823逻辑字节（不是测得的物理净释放量）。测试profile的逻辑LOCALAPPDATA路径被MSIX重定向，先核对停止态runtime/本任务EXE/逻辑与实际同一文件，再只删除C:/Users/jacky/AppData/Local/Packages/OpenAI.Codex_2p2nqsd0c76g0/LocalCache/Local/LinkOS/TestInstances/release-024-609；逻辑/实际路径均已不存在，普通LinkOS数据保持。
+
+两个自有依赖junction只解除链接，共享.tools/node_modules目标保留。管理归档后附件为archived_worktree，原C:/Users/jacky/.codex/worktrees/release-024/LinkOS目录与Git worktree登记均已核对移除；源码、提交及管理恢复快照保留。安装包、旧基线副本、日志/截图/报告、私有测试数据和原始摘要/回执均已不可再取用；后续基线从本记录不可变下载恢复并核对上表SHA，不引用已删除缓存。正式服务器新旧载荷保持。
+
+#614仅五文档静态收尾，移除本任务workbook活动登记；无新业务/构建/设备测试/安装/发布或Git推送。

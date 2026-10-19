@@ -2,7 +2,7 @@
 
 ## 0.2.4/code7 已发布（2026-10-19）
 
-下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/LinkOS-0.2.4-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/7/LinkOS.apk)。包含拍照实时画面/成片、设备名称同步、任一端操作、聊天等高和更新进度。20fe424/#609第一阶段通过，#611固定bbef337实际main核对、#612一次发布及两清单/两delta/四公网SHA通过；从公开0.2.3差分，旧路径/字节保持。继续使用原build-release/package-release/publish-linkos入口及既有发布锁，不覆盖已发布版本；准确大小/四SHA、准备/读取问题及真实RD-059/060等边界集中docs/verification/Release_0.2.4_2026-10-19.md。
+下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/LinkOS-0.2.4-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/7/LinkOS.apk)。包含拍照实时画面/成片、设备名称同步、任一端操作、聊天等高和更新进度。20fe424/#609第一阶段通过，#611固定bbef337实际main核对、#612一次发布及两清单/两delta/四公网SHA通过；从公开0.2.3差分，旧路径/字节保持。继续使用原build-release/package-release/publish-linkos入口及既有发布锁，不覆盖已发布版本；准确大小/四SHA、准备/读取问题及真实RD-059/060等边界集中docs/verification/Release_0.2.4_2026-10-19.md。 本轮候选/原始证据/缓存和独立工作区已清理归档，服务器正式载荷保持；复跑从源码和不可变下载恢复，不使用旧本地目录。
 
 
 ## 任一端操作（2026-10-19第一阶段通过）
