@@ -117,7 +117,8 @@ impl Hub {
     pub fn snapshot(&self)->Snapshot{
         let mut s=self.state.lock().unwrap();let expired=s.pending.values().any(|p|p.at.elapsed()>=Duration::from_secs(10));s.pending.retain(|_,p|p.at.elapsed()<Duration::from_secs(10));if expired{s.detail="操作未确认，请在手机查看".into();}
         let ready=s.peers.values().any(|p|s.device.as_ref()==Some(&p.device) && p.enabled);
-        let items=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{i.used|=i.at.elapsed()>=Duration::from_secs(600);i}).collect();
+        let mut items:Vec<_>=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{i.used|=i.at.elapsed()>=Duration::from_secs(600);i}).collect();
+        items.sort_by(|a,b|b.at.cmp(&a.at).then_with(||a.id.cmp(&b.id)));
         Snapshot{device:s.device.clone(),ready,detail:s.detail.clone(),items,pending:s.pending.len()}
     }
     pub fn revoke(&self,device:&str)->Result<(),String>{
@@ -129,5 +130,4 @@ impl Hub {
         let Ok(Control::Action{id,revision,request,..})=Control::parse(raw) else{return true};
         let s=self.state.lock().unwrap();s.pending.get(&request).is_some_and(|p|p.at.elapsed()<Duration::from_secs(10)) && s.peers.get(session).is_some_and(|p|p.enabled && s.device.as_ref()==Some(&p.device) && p.items.get(&id).is_some_and(|i|i.revision==revision && i.at.elapsed()<Duration::from_secs(600)))
     }
-    pub fn presentation_error(&self,error:String){if let Ok(mut s)=self.state.lock(){s.detail=error;}}
 }

@@ -1,5 +1,15 @@
 # 通知同步与快捷操作
 
+## 2026-10-19 悬浮手机通知中心
+
+设计见`docs/plans/Phone_Notification_Center.md`。入口`windows/src/floating.ts`/`.css`、`floating.html`、纯呈现`notification-center.mjs`；共享列表`notifications.ts`增加compact/onSnapshot，继续调用同一Hub和准确revision。Hub快照按最近更新优先。旧notification_toast.rs已移除，八秒小球预览取代系统横幅，不向Windows通知中心写正文。
+
+每个当前revision维护内存未读，通知页展开才清，次级聊天不清。新通知/更新只预览一次；移除/断连/切手机清预览和旧标记，旧revision回复草稿失效。预览不set_focus；显式点击才移动焦点。小球/标题仍可拖动，拖入发送复用独立聊天视图。应用widgetkit/activitykit的紧凑/展开信息层级、终态清理、减少动态效果，HIG系统字体/语义色/44px操作目标；无Apple API依赖。
+
+窗口/托盘/工作区尺寸/右下锚点由floating.rs负责。保留chat-ball标签和原命令兼容，ball_layout新增可选preview。GET/POST `/v1/ui/notification-center`只读可见/逻辑尺寸或open/collapse/hide，沿用DPAPI/loopback和实例隔离，不改手机权限。调用脚本desktop-api.py。
+
+修改后先FIFO：npm test、前端build、cargo test --offline；`scripts/check-notification-center.mjs <Vite tests/notification-center-preview.html地址> <独立输出>`（LINKOS_PLAYWRIGHT_PATH指向已有Playwright，默认已有msedge，可用LINKOS_BROWSER_CHANNEL选择已有渠道）验证纯文本/准确revision回复和关闭/更新草稿/未读与断连/深色窄布局/八秒收起。夹具不进产品dist、不代表真实手机。另以custom-protocol EXE显式--test-instance运行，通过API检查展开/收起/隐藏和合作退出。864f9b9/#546第一阶段通过；Windows首次创建要同时显式min_inner_size并在build后set_size，避免默认131px宽度影响锚点。阶段/解耦/限制与清理集中`docs/verification/Phone_Notification_Center_2026-10-19.md`，实体RD-065。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 2026-10-18授权自动开启及全部普通应用：新版一次默认迁移、逐应用排除、旧端能力保护与Windows自动选择见[自动体验指导](automatic-experience.md)。本轮0.2.0/code3开发中，不能复用下述旧版证据宣称自动化已验收。
@@ -12,7 +22,7 @@
 - Android core `NotificationController.kt`：SessionExtension在主线程处理，`NotificationPort`可替换；显式双端mode、权限状态、操作请求幂等64项及20帧/秒。`LinkRuntime`只组合路由和生命周期；通知启用且监听实际就绪时保持自动会话，仍尊重原暂停/断连策略。
 - app `notifications/PhoneNotifications.kt`：独立偏好`linkos-notifications`，0.2.0按最新授权一次迁移至开启/全部普通应用，之后保留总开关与逐应用排除；明确configure仍支持测试/旧白名单。系统NLS仅由BIND_NOTIFICATION_LISTENER_SERVICE绑定。处理原生发布/更新/撤销，8帧/秒合并泵、最多100条内存通知。监听中断/关闭/选择改变立即清理。系统权限由用户手动确认，不能用已有短信权限替代。
 - `NotificationSettingsActivity.kt`：手机设备页同步分组和设置页均可进入「通知同步」，系统权限入口、状态、应用复选。PhoneHeader统一返回；Compose语义色/字体、safe drawing、48dp操作行和LazyColumn。导航重组不改通知开关/白名单/授权；不向浮球/胶囊追加设置。第一阶段与真机状态见导航指导和Phone_Device_Layout证据；RD-049待真机验收。
-- Windows `notifications.rs`：Hub拥有单一手机选择、内存列表、准确版本命令、10秒待回执/600秒动作时效、实例目录原子偏好。`session.rs`只在认证和未撤权会话内分派，Guard按session精确清理。`notification_toast.rs`是独立Windows展示适配，转义XML，短横幅15秒过期；测试实例不注册/显示系统横幅。Windows自身横幅是短时系统展示，应用不写正文历史。
+- Windows `notifications.rs`：Hub拥有单一手机选择、内存列表、准确版本命令、10秒待回执/600秒动作时效、实例目录原子偏好。`session.rs`只在认证和未撤权会话内分派，Guard按session精确清理。当前展示为上方悬浮通知中心，旧系统横幅证据仅作历史。
 - `windows/src/notifications.ts`/`.css`：独立「通知」导航，纯textContent，列表/回复/原按钮/关闭；不拼接通知HTML，不保留失效版本的回复草稿。应用内部按钮处理操作，系统横幅不携带凭据或动作参数。
 - Tauri命令与本机API调用同一Hub；GET `/v1/notifications`，PUT `/v1/notifications/configuration`，POST `/v1/notifications/action`；调用`scripts/desktop-api.py`，沿用loopback、DPAPI、限额和实例隔离。
 
