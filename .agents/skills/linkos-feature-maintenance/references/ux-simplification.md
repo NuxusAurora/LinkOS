@@ -21,6 +21,8 @@
 
 电脑同手机布局的有界浏览器回归为windows/tests/desktop-shell.check.cjs；设置PLAYWRIGHT_MODULE（已装模块入口）、LINKOS_BROWSER（可选实际Edge路径）、LINKOS_UI_URL（任务独占Vite地址）和LINKOS_UI_OUTPUT（任务证据目录）后运行。覆盖三入口/一详情/返回焦点、目标草稿/历史/迟到结果、选择不授权、图片过滤参数、离线/未绑定/读取失败、浅深及360/720/1440宽度。fixture在线设备只存在明确测试页。另启动本轮隔离正式EXE验证真实空态；实体图片选择器/传输中切页等留真机清单。证据集中docs/verification/Desktop_Phone_UI_2026-10-18.md，不能以浏览器通过代替真机成功。
 
+本轮第一阶段#506通过（19前端/122 Rust/14组浏览器及custom-protocol开发原生程序），实体待RD-062；此原生产物不是签名安装包。升级脚本phone-update-device-test.mjs已按新设置→手机更新导航，保留旧connection分支；#507仅静态核对，本轮没有执行其旧版本USB安装场景。后续改导航须同时搜索脚本直接选择器。
+
 按FIFO冻结代码后运行前端peer-context/连接文案及已有回归、TypeScript/Vite、Rust全目标与文件API拒绝/任务授权、Android core/两APK/lint及API36 UXSettingsDeviceTest、ModuleNavigationDeviceTest、PhoneLayoutDeviceTest、NotificationSettingsDeviceTest。firstScreen测试必须在本任务清洁隔离AVD、未预授予采集/SMS/存储/悬浮权限时先运行，不能在已授权真手机运行此断言。
 
 windows/tests/ux-preview.html是明确标记的界面夹具，用于两目标草稿/异步结果隔离、历史按钮、快捷导航和窄窗口/焦点；不进入正式入口、不证明真实多手机或文件Shell行为。另启动本worktree隔离正式EXE检查真实空态和界面加载。手机在官方AVD检查浅深/窄屏/权限与筛选实际操作。真实多手机/Explorer/音频/OEM仍第二阶段。

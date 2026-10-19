@@ -4,7 +4,7 @@
 
 Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图片/发文件，四个协同入口和同步行均打开独立详情。多台手机时在设备卡切换；聊天/详情右上手机名返回设备页。设置分组打开设备管理、连接方式/名称、双端更新。main.ts/phone-shell.css只管呈现，业务模块挂载一次，切页不自动请求权限或停止任务；send_file可选image只影响系统图片过滤，旧调用兼容。
 
-更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，阶段证据集中[本轮记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。源码不等于日常客户端已更新，未部署/发布。
+更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，#506第一阶段与#507脚本静态证据集中[本轮记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)，实体待RD-062。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。源码不等于日常客户端已更新，未部署/发布。
 
 ## 投屏窗口画面占比（开发候选，2026-10-18）
 
@@ -26,7 +26,7 @@ Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图�
 
 ## 体验简化开发入口（2026-10-18）
 
-电脑入口为设备/聊天/通知/设置，顶部当前手机用于聊天/外设/通知/文件与剪贴板呈现。手机权限按功能请求，设置→系统权限可逐项处理；配对统一“配对码”，地址在连接故障排查，离线卡片直接重新连接。收件历史保留打开文件/所在文件夹，通知页可搜索/仅看已开启/批量操作当前结果。入口、边界与更新步骤见[体验简化指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，本轮命令/证据及实体限制集中[验证记录](docs/verification/UX_Simplification_2026-10-18.md)。
+此前电脑四导航与顶部手机选择属于体验简化历史版本，最新布局见上方“电脑同手机布局”。手机权限按功能请求，设置→系统权限可逐项处理；配对统一“配对码”，地址在连接故障排查，离线卡片直接重新连接。收件历史保留打开文件/所在文件夹，通知页可搜索/仅看已开启/批量操作当前结果。入口与边界见[体验简化指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，该批原证据集中[验证记录](docs/verification/UX_Simplification_2026-10-18.md)。
 
 复跑先FIFO并冻结输入。运行npm test/build、cargo test --offline、Android core:test/两APK/lint；在清洁独立官方API36、明确emulator-5580先执行UXSettingsDeviceTest的firstScreen，再执行该类其余两项与PhoneLayoutDeviceTest、ModuleNavigationDeviceTest、NotificationSettingsDeviceTest。禁止在已授权日常手机执行“未授权”断言或清应用数据。浏览器ux-preview夹具只验证呈现与双目标请求隔离；另以custom-protocol正式前端、显式--test-instance启动检查真实空态/API，隔离输出/状态/WebView，结束精确stop-request清理。
 
