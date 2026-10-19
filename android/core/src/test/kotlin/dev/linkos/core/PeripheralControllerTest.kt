@@ -14,6 +14,10 @@ class PeripheralControllerTest {
     @Test fun sharedProtocolVectors(){
         val j=JsonParser.parseString(javaClass.classLoader!!.getResource("peripheral-v1.json")!!.readText()).asJsonObject
         val vectors=j["vectors"].asJsonObject
+        vectors["validStarts"].asJsonArray.forEach {PeripheralProtocol.parseStart(it.asString)}
+        vectors["invalidStarts"].asJsonArray.forEach {assertTrue(it.asString,runCatching {PeripheralProtocol.parseStart(it.asString)}.isFailure)}
+        vectors["validAudioChoices"].asJsonArray.forEach {PeripheralProtocol.audioChoices(it.asString)}
+        vectors["invalidAudioChoices"].asJsonArray.forEach {assertTrue(it.asString,runCatching {PeripheralProtocol.audioChoices(it.asString)}.isFailure)}
         vectors["validRequests"].asJsonArray.forEach {PeripheralProtocol.parse(it.asString)}
         vectors["invalidRequests"].asJsonArray.forEach {assertTrue(it.asString,runCatching {PeripheralProtocol.parse(it.asString)}.isFailure)}
         vectors["packets"].asJsonArray.forEach {val v=it.asJsonObject;val payload=v["payload"].asString.chunked(2).map {it.toInt(16).toByte()}.toByteArray();val actual=PeripheralProtocol.packet(v["kind"].asInt,v["id"].asString,v["sequence"].asInt,v["timeUs"].asLong,payload);assertEquals(v["hex"].asString,actual.joinToString("") {"%02x".format(it)})}
@@ -21,6 +25,39 @@ class PeripheralControllerTest {
     @Test fun connectionAnnouncesCapabilitiesWithoutStartingSensors() {
         val a=Access();val c=PeripheralController(a);val s=Socket();c.connected(target,s)
         assertTrue(s.text.single().contains("peripheral_hello"));assertTrue(a.requests.isEmpty());assertFalse(c.state.value.camera);assertFalse(c.state.value.microphone)
+    }
+    @Test fun audioChoicesAreBoundedBoundToPendingMicAndDiscardedOnDisconnect()=runTest {
+        val a=Access();val c=PeripheralController(a);val s=Socket();c.connected(target,s)
+        val id=c.startLocal("microphone")
+        fun choices(request:String)="""{"v":1,"type":"peripheral_audio_choices","id":"$request","devices":[{"id":2,"name":"Virtual receiver"}]}"""
+        c.frame(SessionFrame.Text(choices("a".repeat(32))));assertTrue(c.state.value.audioChoices.isEmpty())
+        c.frame(SessionFrame.Text(choices(id)));assertFalse(c.active(id));assertTrue(c.state.value.requests.isEmpty());assertTrue(a.requests.isEmpty())
+        c.frame(request(id,"microphone"));assertTrue(a.requests.isEmpty())
+        assertTrue(runCatching {c.selectAudio(0)}.isFailure)
+        val selected=c.selectAudio(2);assertTrue(s.text.last().contains("\"audio\":2"));assertTrue(c.state.value.audioChoices.isEmpty())
+        c.frame(request(selected,"microphone"));assertTrue(a.requests.single().local)
+        c.disconnected(s);assertTrue(c.state.value.audioChoices.isEmpty());c.connected(target,s);c.startLocal("microphone");assertFalse(s.text.last().contains("audio"))
+        assertTrue(runCatching {PeripheralProtocol.audioChoices(choices(id).replace("\"id\":2","\"id\":-1"))}.isFailure)
+        assertTrue(runCatching {PeripheralProtocol.audioChoices(choices(id).replace("\"name\":","\"extra\":0,\"name\":"))}.isFailure)
+    }
+    @Test fun phoneStartWaitsForExactReceiverEchoAndSharesTheOriginalController()=runTest {
+        val access=Access();val c=PeripheralController(access);val socket=Socket();c.connected(target,socket)
+        val id=c.startLocal("microphone")
+        assertEquals(id,PeripheralProtocol.parseStart(socket.text.last()).id)
+        assertFalse(c.active(id));assertTrue(access.requests.isEmpty())
+        c.media(id,2,byteArrayOf(1,2),0);assertTrue(socket.binary.isEmpty())
+        c.frame(request(id,"microphone"));assertTrue(c.active(id));assertEquals(1,access.requests.size);assertTrue(access.requests.single().local)
+        c.frame(request(id,"microphone"));assertEquals(1,access.requests.size)
+        c.status(id,"streaming","started");assertTrue(c.state.value.microphone)
+        c.disconnected(socket);assertFalse(c.state.value.microphone)
+    }
+    @Test fun cancelledExpiredAndRejectedPhoneStartsCannotRestartFromLateEchoes()=runTest {
+        var time=1000L;val access=Access();val c=PeripheralController(access){time};val socket=Socket();c.connected(target,socket)
+        val cancelled=c.startLocal("photo");c.finish(cancelled,"stopped","cancelled");c.frame(request(cancelled,"photo"));assertTrue(access.requests.isEmpty())
+        val expired=c.startLocal("microphone");time+=16000;c.expire();c.frame(request(expired,"microphone"));assertTrue(access.requests.isEmpty())
+        val rejected=c.startLocal("camera")
+        c.frame(SessionFrame.Text("""{"v":1,"type":"peripheral_state","id":"$rejected","op":"camera","phase":"failed","detail":"missing component"}"""))
+        c.frame(request(rejected,"camera"));assertTrue(access.requests.isEmpty());assertTrue(c.state.value.requests.isEmpty())
     }
     @Test fun dedupCancelAndLateFrameAreScoped()=runTest {
         val a=Access();val c=PeripheralController(a);val s=Socket();c.connected(target,s);val id="b".repeat(32)

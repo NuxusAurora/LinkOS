@@ -33,11 +33,7 @@ class CameraFlipBridgeDeviceTest {
             withContext(Dispatchers.Main){runtime.controller.pair(qr)}
             withTimeout(20000){runtime.controller.state.first {it.connectedId==target.serverId}}
             val request=withTimeout(15000){runtime.peripherals.state.first {it.requests.any {r->r.op=="camera"}}}.requests.single {it.op=="camera"}
-            assertFalse("Remote request must wait for phone confirmation",CaptureService.preview.value.camera)
-            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            instrumentation.uiAutomation.waitForIdle(300,3000)
-            // Explicit test consent after the actual authenticated request; permission is granted by the test runner.
-            context.startForegroundService(Intent(context,CaptureService::class.java).putExtra("id",request.id))
+            // The explicit desktop action now starts directly once Android permissions are granted.
             withTimeout(20000){CaptureService.preview.first {it.camera && !it.front}}
             val back=CaptureService.preview.value.output
             withTimeout(30000){CaptureService.preview.first {it.camera && it.front}}

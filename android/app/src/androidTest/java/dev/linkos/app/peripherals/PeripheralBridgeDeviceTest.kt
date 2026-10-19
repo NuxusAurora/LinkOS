@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 /** Actual emulator Camera2 -> pinned TLS -> transfer hash/commit. Requires isolated Rust host. */
 @RunWith(AndroidJUnit4::class)
 class PeripheralBridgeDeviceTest {
-    @Test fun desktopRequestWaitsForConsentThenCameraPhotoReachesVerifiedFile():Unit=runBlocking {
+    @Test fun desktopPhotoCapturesWithoutPhoneInteractionThenReachesVerifiedFile():Unit=runBlocking {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val context=instrumentation.targetContext
         val runtime=(context.applicationContext as LinkApplication).runtime
@@ -45,9 +45,6 @@ class PeripheralBridgeDeviceTest {
             withContext(Dispatchers.Main){runtime.controller.pair(qr)}
             withTimeout(20000){runtime.controller.state.first {it.connectedId==target.serverId}}
             var request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}
-            assertFalse("Remote request must not auto-capture",CaptureService.preview.value.camera)
-            assertNull(CaptureService.preview.value.bitmap)
-            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             instrumentation.waitForIdleSync();delay(700)
             assertEquals("MainActivity -> tools must preserve the session with chat background disabled",target.serverId,runtime.controller.state.value.connectedId)
             val ui=instrumentation.uiAutomation
@@ -57,77 +54,7 @@ class PeripheralBridgeDeviceTest {
                 do {ui.waitForIdle(100,1000);if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache();var n=tree(ui.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label};if(n!=null){while(n?.parent!=null && !n.isClickable)n=n.parent;if(n!!.isEnabled && n.performAction(AccessibilityNodeInfo.ACTION_CLICK))return};Thread.sleep(100)}while(System.currentTimeMillis()<deadline)
                 error("Unavailable action: $label; visible="+tree(ui.rootInActiveWindow).mapNotNull {it.text?.toString()}.take(30))
             }
-            val systemPhoto=InstrumentationRegistry.getArguments().getString("systemPhoto")=="true"
-            if(systemPhoto) {
-                if(InstrumentationRegistry.getArguments().getString("cancelFirst")=="true") {
-                    val cancelled=request.id
-                    click("打开拍照界面");delay(1500)
-                    ui.executeShellCommand("input keyevent 4").close()
-                    request=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo" && r.id!=cancelled}}}.requests.single {it.op=="photo"}
-                    assertTrue("Cancelled system photo must be removed",java.io.File(context.cacheDir,"system-photo").listFiles().orEmpty().isEmpty())
-                    assertEquals("Cancel must retain the original session",target.serverId,runtime.controller.state.value.connectedId)
-                }
-                click("打开拍照界面")
-                delay(1500)
-                ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
-                ui.waitForIdle(500,3000);delay(500)
-                ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
-                ui.waitForIdle(500,3000);delay(500)
-                assertFalse("System camera must not open LinkOS Camera2",CaptureService.preview.value.camera)
-                assertEquals(target.serverId,runtime.controller.state.value.connectedId)
-                ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"system-camera-preview.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
-                ui.executeShellCommand("input keyevent 27").close()
-                click("Done")
-            } else {
-            // Preserve the original Camera2 lifecycle regression independently of the system-camera photo entry.
-            context.startForegroundService(Intent(context,CaptureService::class.java).putExtra("id",request.id))
-            delay(1000)
-            assertFalse("Internal screen must work with background capsule disabled",runtime.background.value)
-            assertEquals("Main -> peripheral must retain the authenticated session",target.serverId,runtime.controller.state.value.connectedId)
-            withTimeout(20000){CaptureService.preview.first {it.camera && it.output!=null}}
-            val output=CaptureService.preview.value.output!!
-            suspend fun moreFrames(after:Long) {awaitStep("native frames after=$after presented=${output.presentedFrames}"){while(output.presentedFrames<after+3)delay(50)}}
-            moreFrames(0)
-            suspend fun fullViewport() {
-                awaitStep("fullscreen viewport") {
-                    while(true) {
-                        if(android.os.Build.VERSION.SDK_INT>=34)ui.clearCache()
-                        val nodes=tree(ui.rootInActiveWindow)
-                        // Android's first immersive-mode education overlays the app on a fresh AVD.
-                        nodes.firstOrNull {it.packageName?.toString()=="com.android.systemui" && it.text?.toString()=="Got it"}?.let {button->
-                            var action=button
-                            while(!action.isClickable && action.parent!=null)action=action.parent
-                            action.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                        }
-                        val node=nodes.firstOrNull {it.contentDescription?.toString()=="实时摄像头预览"}
-                        val bounds=android.graphics.Rect();node?.getBoundsInScreen(bounds)
-                        val metrics=context.resources.displayMetrics
-                        if(bounds.width()>=metrics.widthPixels*.95f && bounds.height()>=metrics.heightPixels*.95f)break
-                        delay(100)
-                    }
-                }
-            }
-            fullViewport()
-            assertNull("Photo-only direct preview must not encode/decode CPU bitmaps",CaptureService.preview.value.bitmap)
-            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_90)
-            ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
-            fullViewport()
-            ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-landscape.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
-            ui.setRotation(android.app.UiAutomation.ROTATION_FREEZE_0)
-            ui.waitForIdle(500,3000);moreFrames(output.presentedFrames)
-            assertTrue(runtime.peripherals.active(request.id))
-            ui.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-            delay(700)
-            withTimeout(10000){while(output.hasView())delay(50)}
-            assertFalse("Service must retain the preview consumer across HOME",output.texture.isReleased)
-            assertEquals("Confirmed capture must own its session independently",target.serverId,runtime.controller.state.value.connectedId)
-            assertFalse(runtime.background.value)
-            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            ui.waitForIdle(500,3000);Thread.sleep(500)
-            moreFrames(output.presentedFrames)
-            ui.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"phone-peripherals-camera-emulator.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
-            click("拍照并发送电脑")
-            }
+            // Desktop photo is direct: no phone button, system camera or test-started service.
             withTimeout(30000){runtime.files.state.first {it.direction=="send" && it.phase=="completed"}}
             createdPhotoName=runtime.files.state.value.name.also {check(it.endsWith("_${request.id.take(6)}.jpg"))}
             awaitStep("camera stopped"){CaptureService.preview.first {!it.camera && !it.microphone}}

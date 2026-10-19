@@ -1,5 +1,15 @@
 # LinkOS 运行与验证
 
+## 任一端操作（2026-10-19开发中）
+
+手机设备→摄像头与麦克风可发起“拍照给电脑/开启摄像头/开启麦克风”；任一端可开关剪贴板并同步对端。手机主动拍照保留系统相机，电脑photo自动对焦后直接拍下，不再需要手机快门；Android系统授权和后台启动限制保留。需要两端更新，本轮尚未安装日常程序。入口、契约和解耦边界集中docs/plans/Single_End_Controls.md及功能维护的phone-peripherals.md/clipboard.md；阶段和限制见当轮验证记录，第一阶段尚待执行。
+
+测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
+
+## 电脑聊天输入栏等高（2026-10-19）
+
+共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
+
 ## 双端更新进度（2026-10-19开发实现）
 
 93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。

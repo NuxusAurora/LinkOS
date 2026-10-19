@@ -425,6 +425,55 @@ async fn android_camera_flip_host() {
     service.stop().await;assert!(result.is_ok(),"camera flip bridge timed out");
 }
 
+#[tokio::test]
+#[ignore = "API36 SingleEndDeviceTest; adjacent native helper and signed virtual audio receiver; FIFO required"]
+async fn android_single_end_host() {
+    use crate::peripherals::{PhotoAccess,PreparedPhoto};
+    struct Photo;
+    impl PhotoAccess for Photo {fn prepare(&self,path:&std::path::Path)->Result<Box<dyn PreparedPhoto>,String>{
+        let image=image::ImageReader::open(path).map_err(|e|e.to_string())?.decode().map_err(|e|e.to_string())?;
+        assert!(image.width()>0 && image.height()>0);Ok(Box::new(Photo))
+    }}
+    impl PreparedPhoto for Photo {fn commit(&self)->Result<(),String>{Ok(())}}
+    let root=bridge_root("single-end-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.port=bridge_port();service.peripherals.photo_access(Arc::new(Photo));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Single End Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    async fn wait_row(h:&Arc<crate::peripherals::Hub>,op:&str,except:&str)->crate::peripherals::ResultRow {
+        timeout(Duration::from_secs(30),async {loop {h.tick();if let Some(r)=h.snapshot().requests.into_iter().find(|r|r.op==op && r.id!=except && r.phase!="failed" && (op!="microphone" || r.phase=="streaming")){return r}tokio::time::sleep(Duration::from_millis(40)).await;}}).await.unwrap()
+    }
+    async fn completed(h:&Arc<crate::peripherals::Hub>,id:&str,phase:&str)->crate::peripherals::ResultRow {
+        timeout(Duration::from_secs(30),async {loop {h.tick();let r=h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap();if r.phase==phase && (phase!="streaming" || r.packets>=3){return r}assert!(!["failed","stopped"].contains(&r.phase.as_str()),"{}",r.detail);tokio::time::sleep(Duration::from_millis(40)).await;}}).await.unwrap()
+    }
+    let result=timeout(Duration::from_secs(180),async {
+        let photo=wait_row(&service.peripherals,"photo","").await;
+        let photo=completed(&service.peripherals,&photo.id,"completed").await;
+        assert!(std::path::Path::new(&photo.location).is_file());assert!(photo.clipboard);
+        let mic=wait_row(&service.peripherals,"microphone","").await;
+        let mic=completed(&service.peripherals,&mic.id,"streaming").await;
+        service.peripherals.request(&mic.device,"stop",&mic.id,0,None).unwrap();
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        let pc_mic=service.peripherals.request(&mic.device,"microphone","",0,None).unwrap();
+        let pc=completed(&service.peripherals,&pc_mic,"streaming").await;
+        service.peripherals.request(&mic.device,"stop",&pc_mic,0,None).unwrap();
+        timeout(Duration::from_secs(20),async {while !service.clipboard.snapshot().ready {tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        timeout(Duration::from_secs(10),async {while service.clipboard.snapshot().device.is_some(){tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        service.clipboard.select(Some(mic.device.clone())).unwrap();
+        timeout(Duration::from_secs(10),async {while !service.clipboard.snapshot().ready {tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        timeout(Duration::from_secs(10),async {while service.clipboard.snapshot().device.is_some(){tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        let direct=service.peripherals.request(&mic.device,"photo","",0,None).unwrap();
+        let direct=completed(&service.peripherals,&direct,"completed").await;
+        assert!(std::path::Path::new(&direct.location).is_file());assert!(direct.clipboard);
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"phone_photo":photo.location,"desktop_photo":direct.location,"phone_mic_packets":mic.packets,"desktop_mic_packets":pc.packets,"clipboard_either_end":true,"clipboard":"settings and negotiated readiness only; native text adapter covered separately","system_audio":"PCM reception only, physical sound pending"})).unwrap()).unwrap();
+        while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
+    }).await;
+    service.stop().await;assert!(result.is_ok(),"single-end bridge timed out");
+}
+
 async fn file_control<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:&mut WebSocketStream<S>)->crate::transfer_protocol::Control {
     loop {match timeout(Duration::from_secs(10),ws.next()).await.unwrap().unwrap().unwrap() {
         Message::Text(t)=>return crate::transfer_protocol::Control::parse(&t).unwrap(),

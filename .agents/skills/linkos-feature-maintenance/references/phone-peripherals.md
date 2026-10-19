@@ -1,5 +1,15 @@
 # 手机外设、拍照与只读文件夹
 
+## 任一端操作（2026-10-19）
+
+用户追加授权任一端开始外设。PeripheralActivity的“拍照给电脑/开启摄像头/开启麦克风”调用core.startLocal，发送peripheral_start；Windows peripherals::Hub绑定原认证session与同ID，复用request_bound准备接收桥后回送peripheral_request。Android在echo前只保留pending，禁止media；15秒过期/取消/断连使迟到echo失效，拒绝只结清对应id/op。四特性hello保持，手机主动命令须两端更新；旧电脑可能拒绝新显式命令。请求/媒体仍由原Controller/Hub管理，不创建第二套业务状态机。
+
+request_bound先同步预约后将手机启动的start_reserved放Hub登记worker，不能在session reader等待桥启动。原16任务上限约束并发；starting在spawn前登记、wait_retired等待，已完成句柄回收；停止/撤销在准备前后重查，取消不会迟到发capture请求。旧电脑UI/API请求仍由既有阻塞worker调用，状态/媒体/目录的reader路径保持轻量。对应回归phone_start_returns_without_blocking_reader_and_cancel_prevents_a_late_capture_request。
+
+PhonePeripherals present经LinkRuntime携带startId打开Activity；仅在RESUMED消费一次，Android权限仍走系统回调。用户追加明确电脑拍照也不碰手机：core只为匹配本机待启动ID的echo赋local=true（网络不能注入），手机主动photo走SystemPhotoActivity/系统快门，电脑photo走CaptureService autoPhoto。CaptureService与AutoPhotoGate拥有三帧/300ms后的AF/AE门控、五秒对焦超时及原十五秒JPEG等待；取消/关闭清代际与定时器，不用固定延时直接拍。后台不能拉起时仍受系统通知/权限限制。电脑请求不再增加LinkOS手机确认按钮。纯重连/打开页面不启动传感器。麦克风未指定输出时只自动使用唯一已检测虚拟接收设备，缺失明确失败；多个时在手机选择接收端，以新请求开始。不回落扬声器或修改默认设备。
+
+验证：core LocalStart回归与Rust phone_initiated/phone_start回归、双端共享validStarts/invalidStarts；API36的SingleEndDeviceTest配android_single_end_host，真实固定证书TLS、手机按钮→系统照片、电脑请求→自动JPEG→原传输及图像准备回调，手机/电脑各发起麦克风并精确停止。AutoPhotoGateDeviceTest覆盖扫描/未合焦/AE未就绪与固定焦点。scripts/single-end-device-test.ps1需当前worktree活动全局票、明确emulator-5580和旁置同源native helper；native图像准备回调不是Win32图片剪贴板证据，仿真PCM不是实体听感。PeripheralBridgeDeviceTest改为电脑自动拍照/原目录生命周期，CameraFlipBridgeDeviceTest不再手动确认采集；系统相机独立仪器继续保留。验证状态集中当轮记录，实体清晰度/OEM/网络/系统消费仍唯一真机清单。
+
 2026-10-18保存卡住修复8063233：照片与更新必须分别注册peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt，不能同名FileProvider注册两个authority。保留原私有root/URI授权/结果清理；FileProviderIsolationDeviceTest覆盖实际双入口读写和互拒，SystemPhotoDeviceTest保留。#516 core107/双APK/lint及API36四项通过，#519原Huawei同签覆盖/数据保留、取消重拍/系统确定后原JPEG及实际剪贴板/图库与私有清理通过；异常/OEM/后续更新仍RD-063。准确证据见docs/verification/Photo_Provider_Recovery_2026-10-18.md。SystemPhotoActivity/PhonePeripherals仍拥有照片结果和清理，不通过合并root修复。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
@@ -138,3 +148,11 @@ AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data
 最终合并edb6dd8含main aa7cb2d通知中心，#550前端25/API3/Rust5+126/TS/Vite与摄像头组件7项通过；Android171输入与#541相同复用实际Camera2。API脚本同时保留通知中心路径和camera_flip参数说明。后续实体仍按RD-064。
 
 #553固定候选81ccd68已快进main并实际核对348输入/两契约。任务缓存/原始产物已删除，管理worktree已归档；保留官方新建AVD数据及共享工具，后续按源码重建。简短SHA/失败更正/清理字节集中验证文档，RD-064保持待用户集中真机测试。
+
+### 单端音频接收选择与页面恢复（2026-10-19）
+
+电脑存在多个虚拟接收端时，`peripheral_audio_choices`只响应本会话保留的手机麦克风start；手机页面展示最多8个短名称选项，点击选项以新ID发起带uint32 audio的start。仅接受当前pending麦克风的有界列表，断连清空；电脑重新核对虚拟接收列表，桥启动成功后才记本会话偏好。桌面后续未指定audio也可沿用该偏好。普通扬声器不入列表，不修改系统默认。系统适配仍仅由Windows Hub/media_bridge负责，核心只持有不可变选项；拒绝/取消/迟到回包不得采集。
+
+PeripheralActivity的自动启动在onPostResume后投递到窗口队列，避免RESUMED之前消费startId而跳过系统相机/采集。测试覆盖选择前零桥启动、无效输出拒绝、启动失败不记偏好、pending关联/断连清空及真实TLS手机系统照片、双向麦克风、电脑直拍。第一阶段#589发现相机未自动打开与多个虚拟端需手机选择；修复后证据另见本轮验证报告，不能沿用失败票。
+
+对焦兼容：API36的NOT_FOCUSED_LOCKED表示一次对焦已结束，按Android Camera2Basic官方快门流程接受该终态；不把ACTIVE/PASSIVE_SCAN当完成。来源 https://android.googlesource.com/platform/developers/samples/android/+/refs/heads/main/media/Camera2Basic/kotlinApp/Application/src/main/java/com/example/android/camera2basic/Camera2BasicFragment.kt 。五秒仍未结束/测光未稳则失败；JPEG分辨率/质量与原传输保持，真实清晰度需真机。#595接收目录准备错误已补wrapper；12项组件实际11通过，firstScreen因先授CAMERA违背其前置失败，队列note中12pass为记载错误，以本条及下一轮结果为准。

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "transport": "Authenticated pairing-v1 session over TLS 1.3/WSS or RFCOMM; both ends explicitly enable clipboard",
+  "transport": "Authenticated pairing-v1 session over TLS 1.3/WSS or RFCOMM; either end explicitly sets shared clipboard for the current trusted peer",
   "limits": {
     "text_utf8_bytes": 2048,
     "control_utf8_bytes": 4096,
@@ -11,6 +11,11 @@
     "pending_limit": 20
   },
   "messages": {
+    "clipboard_set": {
+      "v": 1,
+      "type": "clipboard_set",
+      "enabled": "on|off"
+    },
     "clipboard_mode": {
       "v": 1,
       "type": "clipboard_mode",
@@ -33,17 +38,20 @@
   "rules": [
     "No messages before authenticated ready; both modes on required for data apply/send",
     "Default off; one selected trusted phone per Windows clipboard",
-    "A mode is sent on enable; disabled clients only respond to peers that advertise this protocol",
+    "A user toggle sends clipboard_set. Desktop serializes either-end commands, persists the chosen phone and sends the actual setting back. Phone persists that result and replies with clipboard_mode, never another set. Mode advertisements on reconnect do not grant permission.",
+    "A phone cannot replace another selected phone or disable its sharing. Failure to persist never enables sharing. Reconnect sends only mode advertisements, not new user commands.",
     "Unknown/duplicate fields and wrong JSON field types rejected",
     "Mode on responses only on transition to prevent negotiation loops",
     "Dedup IDs bind payload; conflicting reuse rejects session",
     "Native write failures ACK failed; no delivery success claim",
-    "No automatic remote forwarding, offline queue, reconnect replay, or clipboard history",
+    "No automatic remote forwarding, offline text queue, text reconnect replay, or clipboard history. A phone user toggle not yet acknowledged persists only its Boolean setting and is sent on its next authenticated connection; once acknowledged, reconnect sends only mode advertisements.",
     "Closing/revoking/disable clears pending IDs and dedup state; native clipboard stays under OS/user control",
     "Both clients need protocol support before enabling"
   ],
   "vectors": {
     "valid": [
+      "{\"v\":1,\"type\":\"clipboard_set\",\"enabled\":\"on\"}",
+      "{\"v\":1,\"type\":\"clipboard_set\",\"enabled\":\"off\"}",
       "{\"v\":1,\"type\":\"clipboard_mode\",\"enabled\":\"on\"}",
       "{\"v\":1,\"type\":\"clipboard_mode\",\"enabled\":\"off\"}",
       "{\"v\":1,\"type\":\"clipboard\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"中文 clipboard\\nline\\t2\",\"kind\":\"text\"}",
@@ -53,6 +61,8 @@
       "{\"v\":1,\"type\":\"clipboard_ack\",\"id\":\"00112233445566778899aabbccddeeff\",\"status\":\"failed\"}"
     ],
     "invalid": [
+      "{\"v\":1,\"type\":\"clipboard_set\",\"enabled\":true}",
+      "{\"v\":1,\"type\":\"clipboard_set\",\"enabled\":\"on\",\"extra\":\"x\"}",
       "{\"v\":1,\"type\":\"clipboard_mode\",\"enabled\":true}",
       "{\"v\":\"1\",\"type\":\"clipboard_mode\",\"enabled\":\"on\"}",
       "{\"v\":2,\"type\":\"clipboard_mode\",\"enabled\":\"on\"}",
