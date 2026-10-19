@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-18 · 系统相机保存卡住修复，待实体复测
+
+8063233拆分照片/更新FileProvider组件；#514 Huawei和#515 API36均复现authority错路。#516 core107/双APK/lint及实际Resolver双root读写/互拒与照片4项通过，限定解耦通过。实体待RD-063；根因/摘要/旧AVD code2恢复失败更正集中[本轮记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。本地标记仍0.2.1/code4，未发布或推送，证据根.builds/photo-recovery-20261018-01a152bb。
+
 ## 2026-10-18 · 日常电脑已更新为手机式界面，原绑定设置保留
 
 用户明确授权日常电脑替换。#511按#506同源156输入构建release/custom-protocol并原样嵌入原0.2.1手机更新资源，隔离实际界面/API通过；#512原子替换当前用户LinkOS/linkos.exe，日常三入口/手机名/设置通过，清除检查参数后普通PID28232。原1条可信绑定、身份及61持久文件、17收件135,123,450字节全部前后SHA一致，原组件/卸载器/启动注册保持。旧2聊天/1任务是内存记录，已私有导出，重启列表为空；手机前后离线，无联机验收。准确SHA/步骤/备份/限制见[部署记录](docs/verification/Desktop_Phone_UI_Deploy_2026-10-18.md)，稳定根.builds/desktop-phone-ui-deploy-20261018；本地标记版本仍0.2.1，未重发公开包/推送，正式对外版本仍须递增。自有编译/profile缓存与依赖链接清理，构建worktree归档及磁盘/Git登记移除；RD-062仅关闭实测子范围，#513仅六文档收尾。

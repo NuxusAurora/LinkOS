@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 照片与更新Provider隔离（2026-10-18）
+
+Manifest使用peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt独立组件，不可同名FileProvider注册两个authority。原.photo/.update与两个私有路径XML保持。FIFO运行core/双APK/lint及FileProviderIsolationDeviceTest、SystemPhotoDeviceTest，实际双root读写/互拒和照片4项须OK。#516通过；实体RD-063与命令/失败/摘要见[恢复记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。正式发布须递增，不覆盖旧0.2.1载荷。
+
 ## 当前日常 · 电脑手机式界面（本机0.2.1构建）
 
 用户授权后#511同源release/custom-protocol与原配套APK资源构建/隔离通过，#512已只更新LocalAppData/LinkOS/linkos.exe。普通PID28232已无检查参数，原1绑定、61持久状态和17收件逐字节保持，Wi-Fi服务恢复；组件、卸载器、注册/NSIS缓存不变。原2聊天/1任务属内存历史，已导出私有备份，重启后列表为空；手机离线，未验证重连/活动任务跨页。
