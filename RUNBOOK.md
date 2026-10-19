@@ -6,6 +6,10 @@
 
 源码、状态归属、回归步骤与限制集中[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)。窗口API：`desktop-api.py --path /v1/ui/notification-center`只读可见/逻辑尺寸；POST JSON action=open/collapse/hide只控制本实例窗口，不开启通知同步。浏览器渲染夹具`windows/tests/notification-center-preview.html`只用于隔离验收，脚本`scripts/check-notification-center.mjs`；原生测试须custom-protocol EXE显式--test-instance及独立profile，结束按runtime.json合作退出。
 
+## 已完成任务的安装包、备份与原始证据
+
+按AGENTS“已完成任务的产物清理”执行：验收/交付完成且无人依赖后默认删除本地任务安装包、临时备份和原始验证文件，只保留版本/票号/结论/关键摘要/未测项及删除说明。历史路径不保证仍在磁盘；拍照修复本轮原始目录已于2026-10-19按用户授权删除，准确范围见Photo_Provider_Recovery_2026-10-18.md顶部。活动任务、正式运行/发布及用户数据不按此条自动清理。
+
 ## 0.2.2 安装包与差分已发布（2026-10-19）
 
 下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.2/LinkOS-0.2.2-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/5/LinkOS.apk)。两端目标目录中的delta.json及from-0.2.1.ldp已上线；客户端按精确基线选择。
@@ -489,6 +493,8 @@ Windows新源码`src-tauri/src/lan_addresses.rs`使用GetIfEntry2硬件标志与
 本轮独立设计工作区 `C:/Users/jacky/.codex/worktrees/photo-folder-access/LinkOS`，第一阶段#103/104/105通过；安装产物 `artifacts/photo-folder-access-2026-10-01/LinkOS.apk`，SHA256 `e58e0ae2a6a2bac9ce02e4e94924f65c6a07064df25fc58347f6961be34b4874`。电脑业务代码/协议未变，现有外设EXE可配合；无需替换正在运行的电脑客户端。物理手机安装/测试先取号并显式选择真机serial，系统权限需要用户在手机确认；ADB当前无真机可用，本轮未安装真机。main因运行占用暂未合入；本轮产物不能用原main APK代替。
 
 ## 旧构建与测试样本清理（2026-10-01）
+
+2026-10-19 #536已删除主目录Android的10个旧编译中间目录及JDK/ADB/WIL三个重复下载包；安装后的工具、APK/JAR/报告及正式/差分基线候选保持。下一次Android构建重新生成中间目录。按最新AGENTS已清理本轮原始审计文件，精确范围、字节数和820项保留SHA核对结论见[本轮清理记录](docs/verification/Workspace_Cleanup_2026-10-19.md)。不改变功能验收状态。
 
 2026-10-13 追加清理旧 Cargo 中间缓存，记录及保留条件见[当轮回执](docs/verification/Cache_Cleanup_2026-10-13.md)。现存顶层 EXE/DLL/APK 和原验收证据保持；被清理的 `.fingerprint/build/deps/examples/incremental` 需要下次构建重新生成，首次构建会较慢。活动构建根与共享工具缓存排除，不能整批删除 `.builds`，也不能跟随 worktree 的工具 junction 清理共享目录。原历史产物与测试结论仍以各轮记录为准。
 
