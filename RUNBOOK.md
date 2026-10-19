@@ -6,6 +6,8 @@ Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图�
 
 更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，#506第一阶段与#507脚本静态证据集中[本轮记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)，实体待RD-062。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。源码不等于日常客户端已更新，未部署/发布。
 
+#508已将23e07fb快进main并核对156输入及升级脚本；管理worktree和本轮独占编译/Vite/测试profile已清理。源码复跑另建隔离工作区；已保留验证EXE（dev custom-protocol，非正式包）及编译前端在.builds/desktop-phone-ui-20261018/verified-artifacts与verified-frontend，截图/日志/摘要同根。日常0.2.1保持；真实图片选择/跨页业务/DPI按RD-062，正式包须递增版本。
+
 ## 投屏窗口画面占比（开发候选，2026-10-18）
 
 4594ad2让JPEG/AVC窗口按手机画面比例适配，移除底栏/边距，操作栏在画面上方短暂显示并自动隐藏。普通适配窗口原生API36实测99.80%–99.95%，保持完整等比；非同宽高比全屏或手动改变窗口比例仍保留黑边。当前公开/日常0.2.1未替换；后续正式发布需递增版本重新打包签名。

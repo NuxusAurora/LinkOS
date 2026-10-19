@@ -42,4 +42,10 @@
 
 ## 后续
 
-实现已测并本地提交；RD-062待用户集中真机测试。main合入、实际main输入核对及工作区清理在本文件后续记录。日常0.2.1两端没有替换。
+实现已测并本地提交；RD-062待用户集中真机测试。日常0.2.1两端没有替换。
+
+## main合入与清理
+
+#508固定候选 **23e07fb75fbc1e82ce5ee77b00f441811ae100f0** 从b73d9b8精确快进到main，目标checkout干净、Git操作结束。实际main的156输入LF摘要全部一致；session_protocol.rs只有CRLF/LF差异，无内容变化；升级脚本实际Git blob与候选一致，已保存EXE仍为上述SHA。回执main-integration-508.json，此票不扩大实体证据。
+
+测试进程均已退出，普通PID15516保持。两个自有依赖junction只解除链接，共享.tools/windows/node_modules目标保持；独占task-cache（Cargo/Vite）和desktop-phone-ui-506状态/WebView目录已移除并核对。管理工具归档worktree，附件已archived_worktree，磁盘路径与git worktree登记移除确认，分支/可恢复快照保留。编译前端复制到verified-frontend，验证EXE/截图/日志/摘要/回执等55文件34,084,462字节保留稳定根，清单retained-artifacts.json；具体清理回执cleanup.json。#509仅四文档静态收尾，移除本任务活动登记；不部署/发布/推送。
