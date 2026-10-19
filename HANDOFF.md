@@ -2,7 +2,7 @@
 
 ## 2026-10-19 · 设备改名自动同步第一阶段通过
 
-独立codex/device-name-sync，双端本机名保存后安全会话同步、ready补发和原可信名称持久化；#580 Rust136/core112/两APK/lint/原生构建及API36真实双向在线/离线/Room/TLS-ALPN通过，复用未变前端25与#572设置/配对码独立通过项，限定解耦通过。失败修正、摘要及复跑集中[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)，实体待集中登记。未替换日常两端、未发布、不推送。
+实现622aee2，双端本机名保存后安全会话同步、ready补发和原可信名称持久化；#580 Rust136/core112/两APK/lint/原生构建及API36真实双向在线/离线/Room/TLS-ALPN通过，复用未变前端25与#572设置/配对码独立通过项，限定解耦通过。失败修正、摘要及复跑集中[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)，实体待[RD-068](docs/verification/Real_Device_Pending.md)集中验收。未替换日常两端、未发布、不推送。
 
 ## 2026-10-19 · 电脑聊天输入栏等高
 

@@ -2,6 +2,8 @@
 
 用户要求电脑或手机改名后自动在另一端更新。独立codex/device-name-sync，初始main基线9d0f5ca6b4cf475ed5c34269e3abbc786e79f5a9；测试前已合入main e4983d5afdef191fe13d408b8dd07c77589c545e的聊天输入栏修订，保留双方历史。
 
+实现`622aee26dd3e5910b0f29d9d126f4d40d4624719`；第一阶段清理释放后已立即本地提交，实体范围另登记[RD-068](Real_Device_Pending.md)。
+
 ## 实现与边界
 
 LinkOS设置里的本机名称成功保存后，经当前已认证会话发送`device_name`。电脑用watch保存当前名称并合并未发送的中间值；手机本机保存由Mutex顺序提交后更新Flow和发送。每次认证ready后补发当前名称，覆盖握手中/离线改名。对端仅按当前会话的原身份修改可信名称，ID、公钥、授权、last_seen及地址不因名称消息改变；不会重连或重新挂载业务控制器。
@@ -26,4 +28,4 @@ Wi-Fi只在固定身份TLS WebSocket升级中请求/回显`X-LinkOS-Name-Sync: 1
 
 ## 后续
 
-实体Wi-Fi/蓝牙两端改名、长中文边界、退后台、断线重连、重启持久化和当前版本矩阵待用户集中真机验收；唯一清单将于实现提交后登记。没有发布或替换日常两端，不推送Git。任务产物在D:/tool/LinkOS/.builds/device-name-sync-20261019，完成且解除依赖后按授权清理，仅保留文字摘要。
+实体Wi-Fi/蓝牙两端改名、长中文边界、退后台、断线重连、重启持久化和当前版本矩阵集中[RD-068](Real_Device_Pending.md)待用户验收。没有发布或替换日常两端，不推送Git。任务产物在D:/tool/LinkOS/.builds/device-name-sync-20261019，完成且解除依赖后按授权清理，仅保留文字摘要。
