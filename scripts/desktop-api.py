@@ -74,7 +74,7 @@ def main():
     parser.add_argument("--state-dir", default=str(Path(os.environ.get("LOCALAPPDATA", "")) / "dev.linkos.desktop"))
     parser.add_argument("--method", choices=["GET", "PUT", "POST"], default="GET")
     parser.add_argument("--path", choices=['/v1/update', '/v1/update/configuration', '/v1/files', '/v1/files/send', '/v1/files/action', '/v1/files/reveal', '/v1/files/open', '/v1/files/folder', '/v1/peripherals', '/v1/peripherals/request', '/v1/peripherals/copy-photo', '/v1/screen', '/v1/screen/stop', '/v1/clipboard', '/v1/clipboard/configuration', "/v1/notifications", "/v1/notifications/configuration", "/v1/notifications/action", "/v1/status", "/v1/chat", "/v1/channels/wifi", "/v1/channels/bluetooth", "/v1/connection/stop", "/v1/audio/status", "/v1/audio/devices", "/v1/audio/configuration", "/v1/audio/volume", "/v1/audio/stop"], default="/v1/status")
-    parser.add_argument("--json", dest="body")
+    parser.add_argument("--json", dest="body", help="JSON body; camera flip: /v1/peripherals/request with device, op=camera_flip, entry=current camera request ID, offset=0, audio=null")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     result = call(args.state_dir, args.method, args.path, None if args.body is None else json.loads(args.body))

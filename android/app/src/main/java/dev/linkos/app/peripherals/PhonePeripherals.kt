@@ -16,6 +16,11 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
     private val pendingCleanups=java.util.concurrent.ConcurrentHashMap<String,()->Unit>()
     override fun request(request:PeripheralRequest) {
         val peer=controller.state.value.connectedId?:error("电脑已断开")
+        if(request.cameraFlip) {
+            controller.status(request.id,"starting","正在翻转摄像头")
+            context.startService(Intent(context,CaptureService::class.java).putExtra("flipId",request.id))
+            return
+        }
         when(request.op) {
             "camera","microphone","photo" -> {controller.status(request.id,"waiting","请在手机确认或拍照");present(request)}
             "stop" -> {

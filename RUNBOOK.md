@@ -1237,3 +1237,11 @@ scripts/desktop-api.py新增files/peripherals/screen/clipboard相关path，准�
 ## 拍照预览CPU复验（开发中）
 
 API36先YuvPlanesDeviceTest及实际Camera2/TLS外设仪器；修复前基线#400为实体LinkOS-camera约99-103%单核。真机另取号，经用户打开photo-only预览，先核对当前App PID再top-H四次，记录前台/后台及UI反馈，按准确request id停止；不保存相机画面。保持原JPEG输出/图库无新增及临时文件清理。
+
+## 电脑端摄像头翻转（2026-10-18）
+
+活动摄像头任务旁点 翻转切换前后镜头；手机首次采集确认仍保留。UI/peripheral_request与本机POST /v1/peripherals/request共用Hub；body为device、op=camera_flip、entry=当前streaming camera的32位ID、offset=0、audio=null。scripts/desktop-api.py --method POST --path /v1/peripherals/request --json <上述JSON>，再GET /v1/peripherals查询返回控制ID的completed/failed；原camera请求保留。切换中禁用翻转，停止可用。旧手机安全拒绝，更新双端后可用。
+
+维护入口：CaptureService/PhonePeripherals/PeripheralController、Windows peripherals.ts/peripherals.rs/desktop_operations.rs与protocol/peripheral-v1.json、desktop-api-v1.json；详细边界见外设skill的电脑端翻转节。按FIFO运行windows-check、android-check、android-test-build；Vite测试页tests/camera-flip-preview.html由camera-flip.check.cjs检查360/760px、请求与忙碌状态。API36仪器CameraFlipBridgeDeviceTest搭配Rust ignored android_camera_flip_host，LINKOS_BRIDGE_OUTPUT为隔离目录、LINKOS_BRIDGE_PORT=0；读取qr.json后写入指定AVD私有files/camera-flip-qr.json，匹配native helper放测试EXE旁，使用QR实际10.0.2.2动态端口，不需ADB reverse。测试停止/断连后清理自己host/helper/AVD。证据集中docs/verification/Camera_Flip_2026-10-18.md；实体前后画面/方向、会议软件与麦克风并用留唯一真机清单。
+
+原拍照追加回归仍用android_peripheral_host+PeripheralBridgeDeviceTest：该旧宿主证书仅127.0.0.1 SAN，必须保持原QR，按其动态端口创建并清理本票adb reverse；不能直接改成10.0.2.2。新的android_camera_flip_host使用isolated，证书含10.0.2.2，可直接访问。两者都在明确API36序列号与活动FIFO下运行；#532补测通过，失败记录及边界见Camera_Flip_2026-10-18。

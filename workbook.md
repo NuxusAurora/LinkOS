@@ -138,3 +138,11 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-18 media-merge-01a14dd7合入收尾：#468原样保存主线既有workbook收尾，#469固定候选8d08c957快进main且实际核对通过；#470维护交接和当前入口。原记录均保留，无临时缓存；小型持久回执在.builds/media-merge-20261018-01a14dd7，详见docs/verification/Media_Output_Merge_2026-10-18.md。管理工具拒绝跨聊天附属，已合入干净worktree保留；未重新构建、部署或推送，本任务活动登记结束。
 
 2026-10-18 automatic-experience-01a14e05收尾：0.2.0/code3实现9a4bb97、发布工具1f2fa86；第一阶段#473/#475及main#474/#476通过，RD-052–055登记待集中。首次发布回滚后用户明确允许一次恢复，09:27:55Z成功发布nuxusaurora.cn，双端清单通过；日常两端与共享依赖保持，不推送Git。必要包/日志/截图/回执保留.builds/automatic-experience-01a14e05，自有测试profile/AVD/Cargo/失败候选缓存和junction已清理；管理归档结果见同根cleanup-final.json，详细交接集中docs/verification/Automatic_Experience_2026-10-18.md。
+
+## task: camera-flip-20261018
+- 负责人：当前摄像头翻转聊天
+- 状态：实现/静态解耦复查完成；等待第一阶段FIFO，业务/测试源码及外部runner已冻结；main基线5b7ad428a40805fcc44a546e3753471ac937a438。
+- 目标/范围：电脑端前后镜头翻转；peripheral协议/两端控制器、CaptureService、peripherals UI、API契约与测试/文档。
+- 独立缓存区：D:/tool/LinkOS/.builds/camera-flip-20261018/task-cache；持久证据保存在其父目录。
+- 共享资源：复用.tools与node_modules的junction；Gradle下载/锁/元数据沿用共享.tools/gradle-home，测试FIFO串行；Cargo/TEMP/Vite独立。日常两端不替换、不推送。
+- 解耦约定：UI只发camera_flip命令，Hub绑定当前设备/会话与camera请求；线上的camera+entry更新现有相机，旧端按重复请求安全拒绝。Android core校验原采集已确认，CaptureService独占镜头/Camera2代际/切换超时和清理；麦克风及媒体序号保持原所有者，无领域到UI依赖。停止/断连令迟发回调失效，失败必须结清翻转命令。验证边界为拒绝未授权/错目标/重复请求、同流切换并保留序号/麦克风及实际API36双镜头出帧。

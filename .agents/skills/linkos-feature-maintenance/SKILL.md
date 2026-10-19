@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。
+
 2026-10-08外设目录响应与内部页面生命周期修复：完整4096字节文本帧、根层分页、页面owner及选择器/销毁清理见[外设与目录指导](references/phone-peripherals.md)。源码与证据以该指导及唯一真机清单为准，不能继续使用旧60000字节预算。
 
 会话所有权、慢 I/O、独立业务命令、可关闭背压与可选配置故障隔离见 [维护指导](references/feature-isolation.md)；对应 Android/Windows 生命周期和取消路径修改必须同时核对该指导。

@@ -32,7 +32,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/files/folder")=>{let _:Empty=decode(body)?;Command::ReceivedFolder},
         ("GET","/v1/peripherals")=>Command::Peripherals,
         ("POST","/v1/peripherals/request")=>{let c:PeripheralRequest=decode(body)?;
-            if !hex(&c.device,64) || !["camera","microphone","photo","roots","list","fetch","stop"].contains(&c.op.as_str()) || c.offset>20000 || (!c.entry.is_empty() && !hex(&c.entry,32)) || (["list","fetch","stop"].contains(&c.op.as_str()) && !hex(&c.entry,32)){return Err(400)}Command::PeripheralRequest(c)},
+            if !hex(&c.device,64) || !["camera","camera_flip","microphone","photo","roots","list","fetch","stop"].contains(&c.op.as_str()) || c.offset>20000 || (!c.entry.is_empty() && !hex(&c.entry,32)) || (["list","fetch","stop","camera_flip"].contains(&c.op.as_str()) && !hex(&c.entry,32)) || (c.op=="camera_flip" && (c.offset!=0 || c.audio.is_some())){return Err(400)}Command::PeripheralRequest(c)},
         ("POST","/v1/peripherals/copy-photo")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::CopyPhoto(c)},
         ("GET","/v1/screen")=>Command::Screen,
         ("POST","/v1/screen/stop")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::StopScreen(c)},

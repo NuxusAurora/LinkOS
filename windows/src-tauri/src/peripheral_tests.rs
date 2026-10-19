@@ -69,6 +69,31 @@ fn hello(h: &Arc<Hub>, session: &str) {
     )
     .unwrap();
 }
+#[tokio::test]
+async fn camera_flip_is_addressed_session_scoped_and_never_starts_another_bridge() {
+    let dir=temp();let h=Hub::with_bridge_start(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(|_,_,_|panic!("flip must reuse the original bridge")));
+    let (_a,mut out)=h.attach("a".into(),"d1".into(),"Wi-Fi");hello(&h,"a");
+    let (_b,_)=h.attach("b".into(),"d2".into(),"Wi-Fi");hello(&h,"b");
+    let camera="a".repeat(32);
+    h.state.lock().unwrap().tasks.insert(camera.clone(),Task {row:ResultRow {id:camera.clone(),device:"d1".into(),op:"camera".into(),phase:"waiting".into(),..Default::default()},session:"a".into(),deadline:Instant::now()+Duration::from_secs(60),last_seq:Some(7),last_time:10,last_frame:Instant::now(),bridge:None});
+    assert!(h.request("d1","camera_flip",&camera,0,None).is_err());
+    h.state.lock().unwrap().tasks.get_mut(&camera).unwrap().row.phase="streaming".into();
+    assert!(h.request("d2","camera_flip",&camera,0,None).is_err());
+    assert!(h.request("d1","camera_flip",&camera,1,None).is_err());
+    let flip=h.request("d1","camera_flip",&camera,0,None).unwrap();
+    let sent=out.recv().await.unwrap();let wire:serde_json::Value=serde_json::from_str(sent.to_text().unwrap()).unwrap();
+    let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/peripheral-v1.json")).unwrap();
+    let vector=contract["vectors"]["validRequests"].as_array().unwrap().iter().map(|v|serde_json::from_str::<serde_json::Value>(v.as_str().unwrap()).unwrap()).find(|v|v["op"]=="camera" && v.get("entry").is_some()).unwrap();
+    assert_eq!(wire["op"],vector["op"]);assert_eq!(wire["entry"],camera);assert_eq!(wire["id"],flip);
+    assert!(h.request("d1","camera_flip",&camera,0,None).is_err());
+    let reply=serde_json::json!({"v":1,"type":"peripheral_state","id":flip,"op":"camera","phase":"completed","detail":"front"}).to_string();
+    assert!(h.route("b",&reply).is_err());h.route("a",&reply).unwrap();
+    {let s=h.state.lock().unwrap();assert_eq!(s.tasks[&camera].row.phase,"streaming");assert_eq!(s.tasks[&camera].last_seq,Some(7));assert_eq!(s.tasks[&flip].row.phase,"completed");}
+    let late=h.request("d1","camera_flip",&camera,0,None).unwrap();
+    h.request("d1","stop",&camera,0,None).unwrap();assert!(h.request("d1","camera_flip",&camera,0,None).is_err());
+    h.route("a",&serde_json::json!({"v":1,"type":"peripheral_state","id":late,"op":"camera","phase":"completed","detail":"late"}).to_string()).unwrap();
+    assert_eq!(h.state.lock().unwrap().tasks[&late].row.phase,"failed");
+}
 #[test]
 fn shared_media_vectors_and_rejections() {
     let j: serde_json::Value =

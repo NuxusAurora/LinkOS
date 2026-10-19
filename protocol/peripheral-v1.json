@@ -59,6 +59,7 @@
     "transports": "Wi-Fi only; USB ADB forwarding is verification, not a physical USB transport"
   },
   "lifecycle": "stop/disconnect/revoke/timeout closes capture and native bridges; no permission inherited from discovery or reconnection; stale camera input becomes black after 2s",
+  "cameraControl": "camera with nonempty entry and offset=0 flips the already confirmed streaming camera identified by entry. The control has a fresh id and camera state replies under that id; completed only after a new-lens frame is sent. Original request id, media sequence and microphone remain. Unknown/stopped/unconfirmed target or busy/missing lens fails; stop/disconnect cancels dependent controls. Older phones reject the duplicate camera request without stopping the original stream. Desktop local command is camera_flip; it serializes to this existing camera wire operation, preserving the four-feature hello.",
   "files": "reuse transfer-v1 hashes and atomic no-overwrite commit; exact ID correlates receipt; modification stays on PC",
   "vectors": {
     "validRequests": [
@@ -68,7 +69,8 @@
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"photo\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"list\",\"entry\":\"11111111111111111111111111111111\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"fetch\",\"entry\":\"11111111111111111111111111111111\"}",
-      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"stop\",\"entry\":\"11111111111111111111111111111111\"}"
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"stop\",\"entry\":\"11111111111111111111111111111111\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\",\"entry\":\"11111111111111111111111111111111\"}"
     ],
     "invalidRequests": [
       "{\"v\":2,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
@@ -82,7 +84,8 @@
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"offset\":\"1\"}",
       "{\"v\":\"1\",\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"path\":\"/storage/emulated/0\"}",
-      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"op\":\"camera\"}"
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"roots\",\"op\":\"camera\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"00112233445566778899aabbccddeeff\",\"op\":\"camera\",\"entry\":\"11111111111111111111111111111111\",\"offset\":1}"
     ],
     "packets": [
       {

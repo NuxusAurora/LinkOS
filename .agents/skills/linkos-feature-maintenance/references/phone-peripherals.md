@@ -70,6 +70,14 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 
 2026-09-29 用户授权：手机作为系统摄像头/麦克风、电脑请求手机拍照并接收图片剪贴板和文件、浏览并使用手机授权目录。用户接受已签名虚拟音频驱动；修改另存电脑。当前证据/限制见 `docs/verification/Phone_Peripherals_2026-09-29.md`，真实驱动/手机硬件由唯一真机清单跟踪。
 
+## 电脑端摄像头翻转（2026-10-18）
+
+- 入口：Windows peripherals.ts在活动camera任务旁显示“翻转”，使用同一peripheral_request/Hub；desktop_operations.rs的POST /v1/peripherals/request接受camera_flip，entry必须是同设备、同认证会话的streaming camera ID，offset=0、audio=null。操作忙时禁用翻转，保留停止。按钮44px高、沿用现有次级操作和窄屏换行，不增说明卡片。
+- 线协议不新增hello feature：camera+非空entry表示切换已确认的原camera请求；控制使用独立ID，状态op仍为camera，Windows只读结果标为camera_flip。PeripheralRequest.cameraFlip识别该语义；共享向量在peripheral-v1.json及生成器。旧手机按已有重复camera请求安全拒绝，原采集保持；新手机仍保留原四项hello，兼容旧电脑。普通camera请求必须无entry。
+- Android PeripheralController验证目标已streaming，限制一个翻转、去重，停止原请求时结清子控制；翻转失败/完成不修改原camera/microphone状态、不重置原媒体序号。PhonePeripherals只分派已验证控制，不再要求采集确认，也不能凭翻转启动新采集。
+- CaptureService独占Camera2选择及代际，查到相反facing才关闭原相机；没有镜头/拍照忙先失败并保留原资源。切换保持cameraRequests和AudioRecord，重建原reader/native预览，第一张新镜头网络JPEG发出才completed；12秒超时或打开失败关闭相机并允许重开，麦克风继续。closeCamera/停止/断连撤销回调及超时，迟发回调必须检查generation。前后方向复用现有sensor/display映射，无镜像或180度旋转功能。
+- 回归：PeripheralControllerTest（授权/错目标/去重/序号/失败/停止/断连）、Rust peripheral_tests与desktop_operations_tests（会话/参数/复用bridge/线向量）、camera-flip.check.cjs（按钮/忙碌/完成/窄屏/停止）、实际TLS的android_camera_flip_host+CameraFlipBridgeDeviceTest（API36 Camera2后→前→后、原请求保留、旧输出释放、停止清理）。需匹配native helper位于Rust测试EXE旁。证据集中docs/verification/Camera_Flip_2026-10-18.md；实体镜头/横竖屏/会议软件画面/麦克风并用按唯一真机清单后续集中验收，不能以API36代替实体通过。
+
 ## 入口及边界
 
 - 契约 `protocol/peripheral-v1.json`，独立生成器 `scripts/generate-peripheral-vectors.py`；控制为认证会话中的 `peripheral_*` JSON，实时媒体为 `LPAV` 二进制（36 字节头，最大 64000 字节载荷）。JPEG 预览 / PCM 48k 单声道 LE16；两端共同向量。原文件协议保持不变。
@@ -118,3 +126,5 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 第二轮维护：#404实体CPU降至20–31%单核但用户仍卡，RD-051未通过；#405方法采样显示旋转/JPEG编码解码占相机线程约75%。LocalCameraPreview.kt仅消费原bitmap与rotation，方向变换放Canvas draw阶段；PeripheralActivity元数据map剔除bitmap/rotation并distinctUntilChanged，像素只触发预览draw。保持原Image intrinsic物理像素高度、360dp上限和Fit方向比例，避免快门被挤出首屏。CaptureService仅在实际camera流存在时生成原朝向网络JPEG，网络专用rotated在编码后回收，已发布decoded不得回收。验证PreviewDimensionsDeviceTest四方向/边界、YUV、真实Camera2/TLS照片及旋转停止和截图对照；实体CPU/界面帧和用户体验另验，不能以架构/采样代替修复通过。
 
 2026-10-17 长时复测完成：c179e49摄像头POSIX帧替换修复，#465 Rust120项/系统相机120秒通过；#467 Huawei原434手机双采集熄屏1800秒、实际视频48814非黑样本及CABLE消费通过，mic90667包淘汰27。10秒样本无削波，用户试听“清楚连续，无明显杂音”。采集/消费者/helper/临时目录清理，身份/信任/设置保持，当时普通PID31604留用。USB充电/无安全锁，不代表深度Doze；详见docs/verification/Media_Lock_Audio_2026-10-17.md与RD-051。当时main fe16623有workbook未提交，现已按上节完成本地合入，不推送。
+
+摄像头翻转第一阶段2026-10-19：#532实际API36后前后及原Camera2照片/TLS/生命周期通过，同源#527自动与构建沿用，实体待RD-064。当前按每个镜头的CONTROL_AF_AVAILABLE_MODES选择连续对焦、AUTO或OFF，支持固定焦点前置；切换先发布原camera starting，避免普通4秒无帧超时先于12秒切换超时触发。电脑stop/远端终态/输入或桥失败同时结清子翻转，迟到完成不恢复。准确失败、证据和主线同步状态见Camera_Flip_2026-10-18记录。

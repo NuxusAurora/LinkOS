@@ -8,5 +8,6 @@
 .phone-entries{display:grid;gap:0}.phone-entry{display:flex;justify-content:space-between;gap:20px;align-items:center;width:100%;text-align:left;border-radius:0!important;border-width:0 0 1px!important;padding:14px 8px!important}
 .phone-entry span{overflow-wrap:anywhere}.phone-entry small{color:var(--muted,#636366);white-space:nowrap;font-size:11px}
 .phone-task{margin:14px 0}.phone-task>span{flex:1;min-width:220px;font-size:13px;line-height:1.5}.phone-task button{font-size:12px;min-height:36px}
+.phone-task .phone-camera-flip{min-height:44px;min-width:64px}
 #phone-tools{scroll-margin-top:20px}#phone-tools>.t-acc-head{width:100%}#phone-tools-body .t-acc-panel-inner{padding:0 2px}
 @media(max-width:600px){.phone-tools-header{align-items:flex-start}.phone-entry{align-items:flex-start;flex-direction:column;gap:5px}.phone-actions button{flex:1 0 42%}.phone-task>span{min-width:100%}}

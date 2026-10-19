@@ -29,6 +29,31 @@ class PeripheralControllerTest {
         c.frame(request("c".repeat(32),"stop",id));assertFalse(c.active(id));assertFalse(c.state.value.camera)
         c.media(id,1,byteArrayOf(1,2),6);assertEquals(1,s.binary.size);assertEquals("stop",a.requests.last().op)
     }
+    @Test fun cameraFlipRequiresConfirmedTargetAndPreservesOriginalStream()=runTest {
+        val a=Access();val c=PeripheralController(a);val s=Socket();c.connected(target,s)
+        val camera="a".repeat(32);val flip="b".repeat(32)
+        c.frame(request(flip,"camera",camera));assertTrue(a.requests.isEmpty())
+        c.frame(request(camera,"camera"));c.frame(request("c".repeat(32),"camera",camera));assertEquals(1,a.requests.size)
+        c.status(camera,"streaming","ready");c.media(camera,1,byteArrayOf(1),1)
+        c.frame(request("d".repeat(32),"camera",camera));assertTrue(a.requests.last().cameraFlip)
+        c.frame(request("e".repeat(32),"camera",camera));assertEquals(2,a.requests.size)
+        c.finish("d".repeat(32),"completed","front");assertTrue(c.state.value.camera);assertTrue(c.active(camera))
+        c.media(camera,1,byteArrayOf(2),2)
+        assertEquals(1,java.nio.ByteBuffer.wrap(s.binary.last()).getInt(24))
+        c.frame(request("f".repeat(32),"camera",camera));c.frame(request("0".repeat(32),"stop",camera))
+        assertFalse(c.active("f".repeat(32)));assertFalse(c.state.value.camera)
+        c.finish("f".repeat(32),"completed","late");assertFalse(c.state.value.camera)
+    }
+    @Test fun failedFlipAndWrongTargetNeverStopCameraOrMicrophone()=runTest {
+        val a=Access();val c=PeripheralController(a);val s=Socket();c.connected(target,s)
+        val camera="a".repeat(32);val mic="b".repeat(32);val flip="c".repeat(32)
+        c.frame(request(camera,"camera"));c.frame(request(mic,"microphone"));c.status(camera,"streaming","ready");c.status(mic,"streaming","ready")
+        c.frame(request(flip,"camera",mic));assertEquals(2,a.requests.size)
+        c.frame(request("d".repeat(32),"camera",camera));c.finish("d".repeat(32),"failed","busy")
+        assertTrue(c.state.value.camera);assertTrue(c.state.value.microphone)
+        c.frame(request("e".repeat(32),"camera",camera));c.disconnected(s)
+        assertTrue(c.state.value.requests.isEmpty());assertFalse(c.state.value.camera);assertFalse(c.state.value.microphone)
+    }
     @Test fun reconnectDiscardsCapabilitiesAndOldDisconnectCannotCloseNewConnection()=runTest {
         val a=Access();val c=PeripheralController(a);val old=Socket();c.connected(target,old);c.frame(request("d".repeat(32),"photo"));val current=Socket();c.connected(target,current)
         assertTrue(c.state.value.requests.isEmpty());val closes=a.closed;c.disconnected(old);assertEquals(closes,a.closed);assertEquals(target.serverId,c.state.value.connectedId)

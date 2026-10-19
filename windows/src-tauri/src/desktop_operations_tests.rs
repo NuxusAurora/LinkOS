@@ -10,6 +10,7 @@ fn operation_routes_reject_ambiguous_or_unbounded_commands(){
         ("/v1/files/open",json!({"device":device,"id":id})),
         ("/v1/files/folder",json!({})),
         ("/v1/peripherals/request",json!({"device":device,"op":"photo","entry":"","offset":0})),
+        ("/v1/peripherals/request",json!({"device":device,"op":"camera_flip","entry":id,"offset":0})),
         ("/v1/peripherals/copy-photo",json!({"id":id})),
         ("/v1/screen/stop",json!({"id":id})),
     ]{assert!(route("POST",path,&body(payload)).is_ok(),"{path}");}
@@ -24,6 +25,9 @@ fn operation_routes_reject_ambiguous_or_unbounded_commands(){
         ("/v1/files/action",json!({"device":device,"id":id,"action":"execute"})),
         ("/v1/peripherals/request",json!({"device":device,"op":"intent","entry":"","offset":0})),
         ("/v1/peripherals/request",json!({"device":device,"op":"list","entry":"","offset":0})),
+        ("/v1/peripherals/request",json!({"device":device,"op":"camera_flip","entry":"","offset":0})),
+        ("/v1/peripherals/request",json!({"device":device,"op":"camera_flip","entry":id,"offset":1})),
+        ("/v1/peripherals/request",json!({"device":device,"op":"camera_flip","entry":id,"offset":0,"audio":1})),
         ("/v1/peripherals/request",json!({"device":device,"op":"roots","entry":"","offset":20001})),
         ("/v1/screen/stop",json!({"id":"all"})),
     ]{assert!(matches!(route("POST",path,&body(payload)),Err(400)),"{path}");}

@@ -68,7 +68,7 @@ class PeripheralActivity:ComponentActivity() {
                             Text(listOfNotNull(if(preview.camera)"摄像头使用中" else null,if(preview.microphone)"麦克风使用中" else null).joinToString(" · "))
                             OutlinedButton(onClick={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))}){Text("停止全部采集")}
                         }
-                        state.requests.filter {it.op in setOf("camera","microphone","photo")}.forEach {r->
+                        state.requests.filter {!it.cameraFlip && it.op in setOf("camera","microphone","photo")}.forEach {r->
                             Text(when(r.op){"camera"->"供电脑使用摄像头";"microphone"->"供电脑使用麦克风";else->"电脑请求拍照"},style=MaterialTheme.typography.titleMedium)
                             Text(if(r.op=="photo")"拍照后发送到电脑文件夹和图片剪贴板" else "确认后开始采集，通知栏随时可以停止",style=MaterialTheme.typography.bodySmall)
                             FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {

@@ -41,6 +41,7 @@ pub struct ResultRow {
     pub id: String,
     pub device: String,
     pub op: String,
+    pub entry: String,
     pub phase: String,
     pub detail: String,
     pub entries: Vec<protocol::Entry>,
@@ -65,6 +66,11 @@ struct State {
     peers: BTreeMap<String, Peer>,
     tasks: BTreeMap<String, Task>,
     photo: Arc<dyn PhotoAccess>,
+}
+fn cancel_flips(state:&mut State,session:&str,target:&str) {
+    for t in state.tasks.values_mut().filter(|t|t.session==session && t.row.op=="camera_flip" && t.row.entry==target && live(&t.row.phase)) {
+        t.row.phase="failed".into();t.row.detail="摄像头已停止".into();
+    }
 }
 pub struct Hub {
     state: Mutex<State>,
@@ -235,6 +241,7 @@ impl Hub {
     ) -> Result<String, String> {
         if ![
             "camera",
+            "camera_flip",
             "microphone",
             "photo",
             "roots",
@@ -257,6 +264,12 @@ impl Hub {
             .ok_or("请连接支持手机工具的新版本 LinkOS 手机")?;
         let p = &s.peers[&session];
         let output = p.output.clone();
+        if op=="camera_flip" {
+            if offset!=0 || audio.is_some() || !protocol::valid_id(entry) {return Err("摄像头翻转参数无效".into());}
+            if p.transport!="Wi-Fi" || !s.tasks.get(entry).is_some_and(|t|t.session==session && t.row.device==device && t.row.op=="camera" && t.row.phase=="streaming") {
+                return Err("请先在手机确认并开启摄像头".into());
+            }
+        } else if op=="camera" && !entry.is_empty() {return Err("请使用摄像头翻转操作".into());}
         if op == "stop" {
             let t = s
                 .tasks
@@ -276,6 +289,7 @@ impl Hub {
                     .files
                     .request(device, transfer::Input::Cancel(t.row.transfer.clone()));
             }
+            cancel_flips(&mut s,&session,entry);
             drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             result?;
             return Ok(entry.into());
@@ -320,8 +334,9 @@ impl Hub {
             id: id.clone(),
             device: device.into(),
             op: op.into(),
+            entry: entry.into(),
             phase: "waiting".into(),
-            detail: if ["camera", "microphone", "photo"].contains(&op) {
+            detail: if op=="camera_flip" {"正在翻转摄像头"} else if ["camera", "microphone", "photo"].contains(&op) {
                 "请在手机确认或拍照"
             } else {
                 "正在读取手机目录"
@@ -335,7 +350,7 @@ impl Hub {
                 row,
                 session:session.clone(),
                 deadline: Instant::now()
-                    + Duration::from_secs(if op == "photo" { 300 } else { 60 }),
+                    + Duration::from_secs(if op == "photo" { 300 } else if op=="camera_flip" {15} else { 60 }),
                 last_seq: None,
                 last_time: 0,
                 last_frame: Instant::now(),
@@ -362,7 +377,8 @@ impl Hub {
         }
         if let Err(e) = send(
             &output,
-            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":op,"entry":entry,"offset":offset}),
+            // Existing peers safely reject this addressed camera request as a duplicate.
+            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":if op=="camera_flip" {"camera"} else {op},"entry":entry,"offset":offset}),
         ) {
             let bridge=s.tasks.remove(&id).and_then(|t|t.bridge);drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Err(e);
@@ -371,6 +387,7 @@ impl Hub {
     }
     pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
         let mut retired=None;
+        let mut stopped_camera=None;
         if text.len() > protocol::MAX_TEXT_BYTES {
             return Err("手机工具消息过长".into());
         }
@@ -404,7 +421,7 @@ impl Hub {
                     .filter(|t| t.session == session)
                     .ok_or("手机请求不存在")?;
                 if v != 1
-                    || t.row.op != op
+                    || (if t.row.op=="camera_flip" {"camera"}else{t.row.op.as_str()}) != op
                     || detail.len() > 1024
                     || ![
                         "waiting",
@@ -423,7 +440,7 @@ impl Hub {
                 if !live(&t.row.phase) {
                     return Ok(());
                 }
-                if phase == "streaming" && !["camera", "microphone"].contains(&op.as_str()) {
+                if phase == "streaming" && !["camera", "microphone"].contains(&t.row.op.as_str()) {
                     return Err("手机状态不匹配".into());
                 }
                 if ["photo", "fetch"].contains(&op.as_str()) && phase == "completed" {
@@ -436,6 +453,7 @@ impl Hub {
                     t.last_frame = Instant::now();
                 }
                 if !live(&phase) {
+                    if t.row.op=="camera" {stopped_camera=Some(t.row.id.clone());}
                     retired=t.bridge.take();
                     t.row.preview.clear();
                 }
@@ -592,6 +610,7 @@ impl Hub {
                 });
             }
         }
+        if let Some(id)=stopped_camera {cancel_flips(&mut s,session,&id);}
         drop(s);if let Some(bridge)=retired {self.retire(bridge);}
         Ok(())
     }
@@ -639,6 +658,7 @@ impl Hub {
                 &output,
                 serde_json::json!({"v":1,"type":"peripheral_request","id":protocol::random_id(),"op":"stop","entry":p.id}),
             );
+            if p.kind==1 {cancel_flips(&mut s,session,&p.id);}
             drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Ok(());
         }
@@ -650,6 +670,7 @@ impl Hub {
     }
     pub fn tick(&self) {
         let mut retired=Vec::new();
+        let mut stopped_cameras=Vec::new();
         let mut s = self.state.lock().unwrap();
         let peers = s
             .peers
@@ -663,6 +684,7 @@ impl Hub {
                         && t.last_frame.elapsed() > Duration::from_secs(4)))
             {
                 t.row.phase = "failed".into();
+                if t.row.op=="camera" {stopped_cameras.push((t.session.clone(),t.row.id.clone()));}
                 t.row.detail = "手机请求或媒体输入超时，已停止".into();
                 if let Some(bridge)=t.bridge.take(){retired.push(bridge)}
                 t.row.preview.clear();
@@ -680,6 +702,7 @@ impl Hub {
                 }
             }
         }
+        for (session,id) in stopped_cameras {cancel_flips(&mut s,&session,&id);}
         drop(s);for bridge in retired {self.retire(bridge);}
     }
     pub fn copy_photo(&self, id: &str) -> Result<(), String> {

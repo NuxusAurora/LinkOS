@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
-data class CapturePreview(val bitmap:Bitmap?=null,val camera:Boolean=false,val microphone:Boolean=false,val detail:String="尚未采集",val photoBusy:Boolean=false,val rotation:Int=0,val output:CameraPreviewOutput?=null)
+data class CapturePreview(val bitmap:Bitmap?=null,val camera:Boolean=false,val microphone:Boolean=false,val detail:String="尚未采集",val photoBusy:Boolean=false,val rotation:Int=0,val output:CameraPreviewOutput?=null,val front:Boolean=false)
 class CaptureService:Service() {
     companion object {
         private val mutable=MutableStateFlow(CapturePreview());val preview=mutable.asStateFlow()
@@ -37,6 +37,8 @@ class CaptureService:Service() {
     private var previewRequest:CaptureRequest?=null
     private var localPreview:CameraPreviewOutput?=null
     private var previewFps:Range<Int>?=null
+    private var previewAf=CaptureRequest.CONTROL_AF_MODE_OFF
+    private var photoAf=CaptureRequest.CONTROL_AF_MODE_OFF
     private var record:AudioRecord?=null
     private var audioThread:Thread?=null
     private val audioRunning=AtomicBoolean(false)
@@ -45,6 +47,9 @@ class CaptureService:Service() {
     private val main=Handler(Looper.getMainLooper())
     private var orientation=0
     private var frontCamera=false
+    private var selectedCameraId:String?=null
+    @Volatile private var pendingFlip:String?=null
+    private var flipTimeout:Runnable?=null
     private var lastFrame=0L
     private val cameraGeneration=java.util.concurrent.atomic.AtomicInteger(0)
     override fun onBind(intent:Intent?)=null
@@ -52,11 +57,12 @@ class CaptureService:Service() {
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         if(intent?.getBooleanExtra("stopAll",false)==true){stopSelf();return START_NOT_STICKY}
         intent?.getStringExtra("stopId")?.let {stop(it);return START_NOT_STICKY}
+        intent?.getStringExtra("flipId")?.let {flipCamera(it);if(cameraRequests.isEmpty() && audioId==null)stopSelf();return START_NOT_STICKY}
         if(intent?.getBooleanExtra("shutter",false)==true){intent.getStringExtra("id")?.let {id->if(runtime.peripherals.current(id)?.op=="photo")cameraRequests.add(id)};shutter();return START_NOT_STICKY}
         val id=intent?.getStringExtra("id")?:run {stopSelf();return START_NOT_STICKY}
         val r=runtime.peripherals.current(id)?:run {stopSelf();return START_NOT_STICKY}
         try {
-            check(r.op in setOf("camera","microphone","photo"))
+            check(!r.cameraFlip && r.op in setOf("camera","microphone","photo"))
             val permission=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
             check(checkSelfPermission(permission)==PackageManager.PERMISSION_GRANTED) {"系统权限未开启"}
             if(r.op=="microphone")audioId=id else cameraRequests.add(id)
@@ -81,10 +87,16 @@ class CaptureService:Service() {
         if(camera!=null || video!=null)return
         val generation=cameraGeneration.incrementAndGet()
         val manager=getSystemService(CameraManager::class.java)
-        val cameraId=manager.cameraIdList.firstOrNull {manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_BACK}?:manager.cameraIdList.firstOrNull()?:error("没有可用摄像头")
+        val cameraId=selectedCameraId?:manager.cameraIdList.firstOrNull {manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_BACK}?:manager.cameraIdList.firstOrNull()?:error("没有可用摄像头")
+        selectedCameraId=cameraId
         val characteristics=manager.getCameraCharacteristics(cameraId)
         orientation=characteristics[CameraCharacteristics.SENSOR_ORIENTATION]?:0
         frontCamera=characteristics[CameraCharacteristics.LENS_FACING]==CameraCharacteristics.LENS_FACING_FRONT
+        val af=characteristics[CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES]?:intArrayOf()
+        fun focus(preferred:Int)=when {preferred in af->preferred;CaptureRequest.CONTROL_AF_MODE_AUTO in af->CaptureRequest.CONTROL_AF_MODE_AUTO;else->CaptureRequest.CONTROL_AF_MODE_OFF}
+        previewAf=focus(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+        photoAf=focus(CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+        val streamingReady=mutableSetOf<String>()
         val sizes=characteristics[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]?.getOutputSizes(ImageFormat.JPEG)?:error("摄像头不支持 JPEG")
         val previews=characteristics[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP]?.getOutputSizes(ImageFormat.YUV_420_888)?:error("摄像头不支持预览")
         val previewSize=previews.filter {it.width*it.height<=640*480}.maxByOrNull {it.width*it.height}?:previews.minBy {it.width*it.height}
@@ -110,7 +122,7 @@ class CaptureService:Service() {
                 val decoded=BitmapFactory.decodeByteArray(raw,0,raw.size)?:return@use
                 val rotation=displayOrientation()
                 if(destroyed.get() || generation!=cameraGeneration.get() || cameraRequests.isEmpty()){decoded.recycle();return@use}
-                mutable.value=mutable.value.copy(bitmap=decoded,rotation=rotation,camera=true,detail="摄像头已就绪")
+                mutable.value=mutable.value.copy(bitmap=decoded,rotation=rotation,camera=true,front=frontCamera,detail="摄像头已就绪")
                 val streaming=cameraRequests.toList().filter {runtime.peripherals.current(it)?.op=="camera"}
                 if(streaming.isNotEmpty()) {
                     // Only the network JPEG needs rotated pixels. Local preview rotates at draw time.
@@ -120,7 +132,8 @@ class CaptureService:Service() {
                     do {output.reset();rotated.compress(Bitmap.CompressFormat.JPEG,quality,output);quality-=10}while(output.size()>PeripheralProtocol.MAX_PAYLOAD && quality>=15)
                     if(output.size()<=PeripheralProtocol.MAX_PAYLOAD && !destroyed.get() && generation==cameraGeneration.get()) {
                         val bytes=output.toByteArray()
-                        streaming.forEach {id->if(runtime.peripherals.current(id)?.op=="camera"){if(!runtime.peripherals.state.value.camera)runtime.peripherals.status(id,"streaming","摄像头正在使用");runtime.peripherals.media(id,1,bytes,now)}}
+                        streaming.forEach {id->if(runtime.peripherals.current(id)?.op=="camera"){if(streamingReady.add(id))runtime.peripherals.status(id,"streaming",if(frontCamera)"前置摄像头正在使用" else "后置摄像头正在使用");runtime.peripherals.media(id,1,bytes,now)}}
+                        pendingFlip?.let {id->main.post {if(generation==cameraGeneration.get() && pendingFlip==id)finishFlip("completed",if(frontCamera)"已切换前置摄像头" else "已切换后置摄像头")}}
                     }
                     } finally {if(rotated!==decoded)rotated.recycle()}
                 }
@@ -154,7 +167,7 @@ class CaptureService:Service() {
                         try {
                             previewFps=fps(if(direct)30 else 15)
                             repeatPreview()
-                            if(direct)mutable.value=mutable.value.copy(bitmap=null,camera=true,output=output,rotation=displayOrientation(),detail="摄像头已就绪")
+                            if(direct)mutable.value=mutable.value.copy(bitmap=null,camera=true,output=output,rotation=displayOrientation(),front=frontCamera,detail="摄像头已就绪")
                             cameraRequests.toList().forEach {runtime.peripherals.status(it,if(runtime.peripherals.current(it)?.op=="photo")"ready" else "starting","摄像头已打开，手机可以拍照")}
                         }catch(e:Exception){main.post {if(generation==cameraGeneration.get())failCamera(e.message?:"预览失败")}}
                     }
@@ -184,7 +197,7 @@ class CaptureService:Service() {
         val r=device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
             local?.let {addTarget(it.surface)}
             if(localPreview==null || streaming)video?.let {addTarget(it.surface)}
-            set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+            set(CaptureRequest.CONTROL_AF_MODE,previewAf)
             previewFps?.let {set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE,it)}
         }.build()
         previewRequest=r;capture.setRepeatingRequest(r,null,handler)
@@ -195,7 +208,7 @@ class CaptureService:Service() {
     }
     private fun shutter() {
         val id=cameraRequests.firstOrNull {runtime.peripherals.current(it)?.op=="photo"}?:return
-        if(shotId!=null)return
+        if(shotId!=null || pendingFlip!=null)return
         try {
             val device=camera?:error("摄像头尚未就绪");val target=photo?:error("摄像头尚未就绪")
             val s=session?:error("摄像头尚未就绪");shotId=id;mutable.value=mutable.value.copy(photoBusy=true)
@@ -203,7 +216,7 @@ class CaptureService:Service() {
             photoTimeout=Runnable {if(generation==cameraGeneration.get() && shotId==id)photoFailed(id,"相机未返回照片，请重新请求拍照")}.also {main.postDelayed(it,15000)}
             runtime.peripherals.status(id,"starting","正在拍照，等待相机返回照片")
             s.stopRepeating()
-            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(target.surface);set(CaptureRequest.CONTROL_MODE,CaptureRequest.CONTROL_MODE_AUTO);set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);set(CaptureRequest.JPEG_QUALITY,95.toByte());set(CaptureRequest.JPEG_ORIENTATION,displayOrientation())}.build(),object:CameraCaptureSession.CaptureCallback(){
+            s.capture(device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {addTarget(target.surface);set(CaptureRequest.CONTROL_MODE,CaptureRequest.CONTROL_MODE_AUTO);set(CaptureRequest.CONTROL_AF_MODE,photoAf);set(CaptureRequest.JPEG_QUALITY,95.toByte());set(CaptureRequest.JPEG_ORIENTATION,displayOrientation())}.build(),object:CameraCaptureSession.CaptureCallback(){
                 override fun onCaptureCompleted(session:CameraCaptureSession,request:CaptureRequest,result:TotalCaptureResult){
                     if(generation==cameraGeneration.get() && !destroyed.get())runCatching {previewRequest?.let {session.setRepeatingRequest(it,null,handler)}}
                 }
@@ -223,11 +236,27 @@ class CaptureService:Service() {
         audioRunning.set(true);mutable.value=mutable.value.copy(microphone=true,detail="麦克风正在使用");runtime.peripherals.status(id,"streaming","麦克风正在使用")
         audioThread=Thread({val bytes=ByteArray(1920);try {while(audioRunning.get() && runtime.peripherals.active(id)) {val n=r.read(bytes,0,bytes.size,AudioRecord.READ_BLOCKING);check(n>0 && n%2==0) {"麦克风读取失败"};if(audioRunning.get())runtime.peripherals.media(id,2,bytes.copyOf(n),SystemClock.elapsedRealtimeNanos()/1000)}}catch(e:Exception){if(audioRunning.get())main.post {runtime.peripherals.finish(id,"failed",e.message?:"麦克风读取失败");stop(id)}}},"LinkOS-microphone").apply {start()}
     }
-    private fun failCamera(detail:String){cameraRequests.toList().forEach {runtime.peripherals.finish(it,"failed",detail)};cameraRequests.clear();closeCamera();if(audioId==null)stopSelf()}
-    private fun closeCamera(){cameraGeneration.incrementAndGet();photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null;previewRequest=null;session?.close();session=null;camera?.close();camera=null;video?.close();video=null;photo?.close();photo=null;shotId=null;val output=localPreview;localPreview=null;previewFps=null;mutable.value=mutable.value.copy(bitmap=null,camera=false,photoBusy=false,output=null);output?.close()}
+    private fun flipCamera(id:String) {
+        val request=runtime.peripherals.current(id)?:return
+        try {
+            check(request.cameraFlip && request.entry in cameraRequests && runtime.peripherals.current(request.entry)?.op=="camera" && camera!=null && session!=null) {"请先在手机确认并开启摄像头"}
+            check(pendingFlip==null && shotId==null && !mutable.value.photoBusy) {"摄像头忙碌，请稍后重试"}
+            val manager=getSystemService(CameraManager::class.java)
+            val facing=if(frontCamera)CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
+            val next=manager.cameraIdList.firstOrNull {manager.getCameraCharacteristics(it)[CameraCharacteristics.LENS_FACING]==facing}?:error("没有可切换的摄像头")
+            runtime.peripherals.status(request.entry,"starting","正在翻转摄像头")
+            closeCamera();selectedCameraId=next;pendingFlip=id
+            flipTimeout=Runnable {if(pendingFlip==id)failCamera("摄像头切换超时，请重新开启")}.also {main.postDelayed(it,12000)}
+            try {ensureCamera()}catch(e:Exception){failCamera("摄像头切换失败，请重新开启")}
+        }catch(e:Exception){runtime.peripherals.finish(id,"failed",e.message?:"摄像头无法翻转")}
+    }
+    private fun finishFlip(phase:String,detail:String) {val id=pendingFlip;pendingFlip=null;flipTimeout?.let {main.removeCallbacks(it)};flipTimeout=null;id?.let {runtime.peripherals.finish(it,phase,detail)}}
+    private fun failCamera(detail:String){finishFlip("failed",detail);cameraRequests.toList().forEach {runtime.peripherals.finish(it,"failed",detail)};cameraRequests.clear();closeCamera();if(audioId==null)stopSelf()}
+    private fun closeCamera(){cameraGeneration.incrementAndGet();finishFlip("failed","摄像头已停止");photoTimeout?.let {main.removeCallbacks(it)};photoTimeout=null;previewRequest=null;session?.close();session=null;camera?.close();camera=null;video?.close();video=null;photo?.close();photo=null;shotId=null;val output=localPreview;localPreview=null;previewFps=null;mutable.value=mutable.value.copy(bitmap=null,camera=false,photoBusy=false,output=null);output?.close()}
     private fun stop(id:String) {
+        if(pendingFlip==id)finishFlip("failed","翻转已取消")
         if(audioId==id){audioRunning.set(false);runCatching {record?.stop()};audioThread?.join(1000);audioThread=null;record?.release();record=null;audioId=null;mutable.value=mutable.value.copy(microphone=false)}
-        cameraRequests.remove(id);if(cameraRequests.isEmpty())closeCamera()else runCatching {repeatPreview()}.onFailure {failCamera("相机预览恢复失败")}
+        cameraRequests.remove(id);if(cameraRequests.isEmpty()){closeCamera();selectedCameraId=null}else runCatching {repeatPreview()}.onFailure {failCamera("相机预览恢复失败")}
         if(cameraRequests.isEmpty() && audioId==null)stopSelf() else foreground()
     }
     override fun onDestroy(){

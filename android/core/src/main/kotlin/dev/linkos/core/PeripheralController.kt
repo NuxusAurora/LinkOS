@@ -12,7 +12,9 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import java.io.StringReader
 
-data class PeripheralRequest(val id:String,val op:String,val entry:String="",val offset:Int=0)
+data class PeripheralRequest(val id:String,val op:String,val entry:String="",val offset:Int=0) {
+    val cameraFlip:Boolean get()=op=="camera" && entry.isNotEmpty()
+}
 data class PeripheralEntry(val id:String,val name:String,val directory:Boolean,val size:Long,val mime:String,val modified:Long)
 data class PeripheralState(val connectedId:String?=null,val deviceName:String="",val requests:List<PeripheralRequest> = emptyList(),val camera:Boolean=false,val microphone:Boolean=false,val detail:String="连接电脑后可使用手机外设")
 interface PeripheralAccess {
@@ -57,6 +59,7 @@ object PeripheralProtocol {
         val r=PeripheralRequest(values["id"]?:error("缺少请求 ID"),values["op"]?:error("缺少操作"),values["entry"]?:"",values["offset"]?.toInt()?:0)
         require(validId(r.id) && r.op in operations && (r.entry.isEmpty() || validId(r.entry)) && r.offset in 0..20000)
         require(r.op !in setOf("list","fetch","stop") || validId(r.entry))
+        require(!r.cameraFlip || r.offset==0)
         return r
     }
     fun packet(kind:Int,id:String,sequence:Int,timeUs:Long,payload:ByteArray):ByteArray {
@@ -87,12 +90,15 @@ class PeripheralController(private val access:PeripheralAccess):SessionExtension
             check(socket!=null)
             if(request.op=="stop") {
                 val old=requests.remove(request.entry)
-                if(old!=null) {sequences.remove(old.id);access.request(request);statusLocked(old,"stopped","已停止");publish("已停止")}
+                if(old!=null) {sequences.remove(old.id);cancelFlips(old.id);access.request(request);statusLocked(old,"stopped","已停止");publish("已停止")}
                 return
             }
             if(!seen.add(request.id))return
             if(seen.size>512)seen.remove(seen.first())
-            if(requests.size>=8 || requests.values.any {it.op==request.op && it.op in setOf("camera","microphone","photo","fetch")}) {
+            if(request.cameraFlip && (requests[request.entry]?.let {it.op=="camera" && !it.cameraFlip}!=true || !state.value.camera)) {
+                statusLocked(request,"failed","请先在手机确认并开启摄像头");return
+            }
+            if(requests.size>=8 || requests.values.any {if(request.cameraFlip)it.cameraFlip else !it.cameraFlip && it.op==request.op && it.op in setOf("camera","microphone","photo","fetch")}) {
                 statusLocked(request,"failed","已有任务，请完成或停止后重试");return
             }
             requests[request.id]=request;publish("等待手机处理")
@@ -112,18 +118,20 @@ class PeripheralController(private val access:PeripheralAccess):SessionExtension
     }
     fun delivery(id:String,transfer:String)=emit(JsonObject().apply {addProperty("v",1);addProperty("type","peripheral_delivery");addProperty("id",id);addProperty("transfer",transfer)})
     fun status(id:String,phase:String,detail:String)=synchronized(lock) {requests[id]?.let {statusLocked(it,phase,detail);publish(detail)}}
-    fun finish(id:String,phase:String,detail:String)=synchronized(lock) {requests.remove(id)?.let {statusLocked(it,phase,detail);sequences.remove(id);publish(detail)}}
+    fun finish(id:String,phase:String,detail:String)=synchronized(lock) {requests.remove(id)?.let {statusLocked(it,phase,detail);sequences.remove(id);cancelFlips(id);publish(detail)}}
+    private fun cancelFlips(target:String) {requests.values.filter {it.cameraFlip && it.entry==target}.toList().forEach {requests.remove(it.id);statusLocked(it,"failed","摄像头已停止")}}
     fun active(id:String)=synchronized(lock) {requests.containsKey(id) && socket!=null}
     fun media(id:String,kind:Int,payload:ByteArray,timeUs:Long)=synchronized(lock) {
         val r=requests[id]?:return
+        check(!r.cameraFlip)
         check((kind==1 && r.op=="camera") || (kind==2 && r.op=="microphone"))
         val n=sequences[id]?:0;check(n<Int.MAX_VALUE);socket?.sendBinary(PeripheralProtocol.packet(kind,id,n,timeUs,payload));sequences[id]=n+1
     }
     private fun statusLocked(r:PeripheralRequest,phase:String,detail:String) {
         val j=JsonObject().apply {addProperty("v",1);addProperty("type","peripheral_state");addProperty("id",r.id);addProperty("op",r.op);addProperty("phase",phase);addProperty("detail",detail.take(200))}
         socket?.send(j.toString())
-        if(phase=="streaming")mutable.value=state.value.copy(camera=state.value.camera || r.op=="camera",microphone=state.value.microphone || r.op=="microphone")
-        if(phase in setOf("failed","stopped","completed"))mutable.value=state.value.copy(camera=state.value.camera && r.op!="camera",microphone=state.value.microphone && r.op!="microphone")
+        if(!r.cameraFlip && phase=="streaming")mutable.value=state.value.copy(camera=state.value.camera || r.op=="camera",microphone=state.value.microphone || r.op=="microphone")
+        if(!r.cameraFlip && phase in setOf("failed","stopped","completed"))mutable.value=state.value.copy(camera=state.value.camera && r.op!="camera",microphone=state.value.microphone && r.op!="microphone")
     }
     private fun publish(detail:String) {mutable.value=state.value.copy(requests=requests.values.toList(),detail=detail)}
 }

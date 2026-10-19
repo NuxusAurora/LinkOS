@@ -391,6 +391,40 @@ async fn android_peripheral_host() {
     service.stop().await;assert!(result.is_ok(),"Peripheral bridge timed out");
 }
 
+#[tokio::test]
+#[ignore = "API36 CameraFlipBridgeDeviceTest; adjacent matching native helper; queue required"]
+async fn android_camera_flip_host() {
+    let root=bridge_root("camera-flip-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.port=bridge_port();service.start("127.0.0.1".into()).await.unwrap();service.qr("Camera Flip Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    println!("ANDROID_CAMERA_FLIP_READY");
+    let result=timeout(Duration::from_secs(120),async {
+        let device=loop{if let Some(d)=service.peripherals.snapshot().devices.first(){break d.clone()}tokio::time::sleep(Duration::from_millis(50)).await;};
+        let camera=service.peripherals.request(&device,"camera","",0,None).unwrap();
+        async fn wait(h:&Arc<crate::peripherals::Hub>,id:&str,phase:&str)->crate::peripherals::ResultRow {
+            timeout(Duration::from_secs(25),async {loop{h.tick();let r=h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap();if r.phase==phase{return r}assert!(!["failed","stopped"].contains(&r.phase.as_str()),"{}",r.detail);tokio::time::sleep(Duration::from_millis(50)).await;}}).await.unwrap()
+        }
+        let first=wait(&service.peripherals,&camera,"streaming").await;
+        let mut counts=vec![first.packets];
+        for facing in ["前置","后置"] {
+            let flip=service.peripherals.request(&device,"camera_flip",&camera,0,None).unwrap();
+            assert!(service.peripherals.request(&device,"camera_flip",&camera,0,None).is_err());
+            let completed=wait(&service.peripherals,&flip,"completed").await;assert!(completed.detail.contains(facing));
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+            let row=wait(&service.peripherals,&camera,"streaming").await;
+            assert!(row.packets>*counts.last().unwrap());assert!(!row.preview.is_empty());counts.push(row.packets);
+        }
+        service.peripherals.request(&device,"stop",&camera,0,None).unwrap();
+        assert!(service.peripherals.request(&device,"camera_flip",&camera,0,None).is_err());
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"camera":camera,"packets_back_front_back":counts,"duplicate_and_stopped_rejected":true,"native_bridge":"matching installed helper; frames accepted, system consumer not verified"})).unwrap()).unwrap();
+        while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
+    }).await;
+    service.stop().await;assert!(result.is_ok(),"camera flip bridge timed out");
+}
+
 async fn file_control<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:&mut WebSocketStream<S>)->crate::transfer_protocol::Control {
     loop {match timeout(Duration::from_secs(10),ws.next()).await.unwrap().unwrap().unwrap() {
         Message::Text(t)=>return crate::transfer_protocol::Control::parse(&t).unwrap(),
