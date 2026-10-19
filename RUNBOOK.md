@@ -25,7 +25,7 @@
 
 电脑“摄像头与麦克风 → 手机拍照”，手机自动打开拍照流程，确认系统共享后，电脑自动投屏窗口显示系统相机；拍照确认回传后自动结束该共享，主窗自动前置并定位最近成片，可打开原图/复制/打开所在文件夹。实时画面需要Wi-Fi；仅蓝牙仍可拍照回传并显示成片，已有投屏或手机声音共享先停止；系统确认的完整屏幕范围包含相机界面及期间其他屏幕内容。原JPEG与无图库写入边界保持。
 
-源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。 最终运行集成4b849be/#606全阶段一通过，实体RD-071待集中；复跑及准确摘要集中docs/verification/Photo_Live_Preview_2026-10-19.md。
+源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。 最终运行集成4b849be/#606全阶段一通过，实体RD-071待集中；复跑及准确摘要集中docs/verification/Photo_Live_Preview_2026-10-19.md。 #607已合入06116be；本任务包/原始证据/缓存和独立工作区已清理归档，复跑需新建工作区及独立输出，日常安装和公开包未更新。
 
 
 ## 双端更新进度（2026-10-19开发实现）

@@ -25,3 +25,11 @@
 限定解耦审查：Activity只组合既有screenVideo且按自有ID结束；照片传输所有权仍归PhonePeripherals；Hub只接受完成photo ID，解码在锁外且输入/分辨率/输出有界；本机API与Tauri复用同一只读入口，UI代际隔离、组合回调与仅main权限不侵入媒体服务。结构结论与上述功能测试分别成立。
 
 实际应用ios-hig-design/avoid-ai-design：沿用手机工具现有层级/按钮与简短状态，成片按比例完整显示；widgetkit：360/760尺寸适配及加载/成片/重试状态；activitykit：沿用共享终态清屏，首次成片定位且重试不重复前置。浏览器两尺寸已查看，原生实际取景/成片已查看；实体OEM对焦/受保护取景、真实Wi-Fi连续性/物理旋转、蓝牙照片兼容及系统界面仍待集中真机测试。没有安装日常双端、发布或推送。
+
+## 本地合入与清理
+
+#607固定候选06116be17e51a91807ced07e6e4a32614bdf20ef从main8e1c93ade8817a5663366e0bf7d4b5df1ffbab3a快进；实际main SHA/干净及406项输入逐项一致（只正规化行尾），最终含协议描述同步的输入摘要cd0ea6aa0f560564ff21cfc199199f9a48d8da8dab0251e46b8c9da1cd4b8397，核对后立即释放合入票。
+
+测试/构建无活动依赖后，精确核对归属、跟踪与重解析点，删除D:/tool/LinkOS/.builds/photo-live-preview-20261019及本工作区android/.gradle、.kotlin、app/build、core/build、artifacts、windows/dist、src-tauri/gen，共12616文件/4063996905逻辑字节；不等同于测得的物理净释放。仅停止自有且日志确认空闲的Java进程37512/38328，删除两个依赖junction本身，共享.tools/node_modules目标保留。管理归档后附件为archived_worktree，原目录及Git worktree登记均已核对不存在；源码/提交及管理恢复快照保留。原安装包、日志、截图、报告和原始摘要文件已不可再取用，复跑按源码重建；共享测试profile不清空，已精确移除自己的收件/截图。
+
+#608仅五文档静态收尾并移除自身workbook活动登记，无新业务/构建/测试/安装/发布/推送；实体RD-071仍待用户集中测试。
