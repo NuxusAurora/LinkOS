@@ -148,7 +148,7 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 ## task: single-end-controls-20261019
 - 负责人：当前单端操作聊天
 - 开始：2026-10-19T05:00:00-07:00（登记日期；以命令回执为准）
-- 状态：实现5427987已按#598第一阶段通过提交；真机RD-070待集中。当前准备同步最新main及复验，证据集中Single_End_Controls_2026-10-19.md；无活动测试票，独立worktree保留。
+- 状态：实现5427987/集成157bb2c含main5565ff5，最终#600第一阶段通过并提交，RD-070待集中；无测试进程/活动票，待主线合入及缓存/工作区清理。证据集中Single_End_Controls_2026-10-19.md。
 - 目标：手机/电脑任一端发起麦克风与拍照，任一端开关共享剪贴板，避免两端重复操作；保留Android系统确认。
 - 范围：外设与剪贴板协议/controller/系统适配/UI/相关回归、维护指导、HANDOFF/RUNBOOK及唯一真机清单。
 - 独立缓存区：D:/tool/LinkOS/.builds/single-end-controls-20261019；独立Cargo/native/静态回执，Android输出在本worktree的android/**/build。仅复用主仓库.tools和windows/node_modules依赖junction，不改日常输出。

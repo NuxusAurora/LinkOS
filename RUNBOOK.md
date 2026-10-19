@@ -2,7 +2,7 @@
 
 ## 任一端操作（2026-10-19第一阶段通过）
 
-手机设备→摄像头与麦克风可发起“拍照给电脑/开启摄像头/开启麦克风”；任一端可开关剪贴板并同步对端。手机主动拍照保留系统相机，电脑photo自动对焦后直接拍下，不再需要手机快门；Android系统授权和后台启动限制保留。需要两端更新，本轮尚未安装日常程序。入口、契约和解耦边界集中docs/plans/Single_End_Controls.md及功能维护的phone-peripherals.md/clipboard.md；第一阶段#598通过，准确失败/摘要及限制见docs/verification/Single_End_Controls_2026-10-19.md；实体待RD-070。
+手机设备→摄像头与麦克风可发起“拍照给电脑/开启摄像头/开启麦克风”；任一端可开关剪贴板并同步对端。手机主动拍照保留系统相机，电脑photo自动对焦后直接拍下，不再需要手机快门；Android系统授权和后台启动限制保留。需要两端更新，本轮尚未安装日常程序。入口、契约和解耦边界集中docs/plans/Single_End_Controls.md及功能维护的phone-peripherals.md/clipboard.md；最终集成157bb2c/#600第一阶段通过，准确失败/摘要及限制见docs/verification/Single_End_Controls_2026-10-19.md；实体待RD-070。
 
 测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。先保持相机/麦克风未授权运行ClipboardDeviceTest后再UXSettingsDeviceTest（首屏权限前置），其余AutoPhotoGate/SystemPhoto/FileProviderIsolation/PhoneLayout；之后才授予采集权限做联调。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
 

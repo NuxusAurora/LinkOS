@@ -17,4 +17,12 @@
 
 实际已查看API36手机外设页：三个本端操作清晰、无裁切，结束状态和操作可用；沿用ios-hig-design、widgetkit/activitykit状态与布局原则及avoid-ai-design的短状态约束，未引入Apple API。Windows原生嵌入前端及离线操作禁用已在#589查看；多DPI、大字体、音频选项长名称/读屏、实体相机清晰度、真实声音/OEM后台和锁屏权限场景均待 [RD-070](Real_Device_Pending.md)。本轮麦克风证据是PCM接收，照片剪贴板使用图像准备回调，不能当作实体听感/Win32图片剪贴板通过。未安装或发布日常客户端，不推送。
 
-当前已停止并确认本任务宿主、原生EXE、Vite和自有AVD；主线同步复验及最终合入/清理结果随后补记。原始产物仅在任务活动期保留，完成后按用户规则删除，只留本文文字摘要。
+## 主线集成复验
+
+集成提交 `157bb2c433c54732897e64d42c857583ea89cd57` 保留 main `5565ff59fbc08113ecce62ca8c438b956aa732a9` 的设备名称同步历史。4处冲突逐项合并：三份文档同时保留两项记录，PeripheralController同时保留pending/音频选择和renamed快照回调；回归确认改名不丢待启动请求/音频选项。其余自动合并的LinkApplication和会话调用已复查，无本轮职责交叉问题。
+
+FIFO **#600**：前端25、Rust5+137（18 ignored）、core119（0失败）、TS/Vite、双APK/lint及真正custom-protocol原生EXE/认证API通过；同一独立API36上先撤销采集权限运行12/12组件，再授权并跑11.118秒SingleEnd TLS 1/1，通过双向照片、手机选择音频端、两端麦克风各4PCM包和任一端剪贴板设置/持久值/就绪，结束停止采集和移除测试绑定。398项冻结原始SHA256 `e2bcb52d721c266c19cf06a4d0d7406b4acb45aa0b051f750941159734fbc7b4`、执行前变化0；文本规范LF（非文本按原字节）聚合 `6999c48fd4e33d5d44d1e4a9dd11ecef08382405683510d6cf87d508d7eec14a` 用于main实际输入核对。
+
+最终debug APK `febec145c1df8530d897a0a4b8bd7df647e6adf474f7b19660277cc9d1ba3408`，测试APK `559481c0709e538249de4903c92dbc0a8eca0e9cd7d2c1fdaf81a72e6ea28ea6`，原生EXE `f4ed4bf4a4096a1e96c42a82b46fa3918b85ab11e61cab31cd5a8452b805b0a6`，宿主测试EXE `3355e4b8d82cedecc7e46d2993f921580016a6acabcc7fb1646a51b9dcf928af`。测试版本仍0.2.3/code6，不是公开正式载荷；需要发布时另递增版本/code。未扩大实体/音频/剪贴板边界，RD-070保持待集中验收。
+
+当前已停止并确认本任务宿主、原生EXE、Vite和自有AVD；最终合入/清理结果随后补记。原始产物仅在任务活动期保留，完成后按用户规则删除，只留本文文字摘要。
