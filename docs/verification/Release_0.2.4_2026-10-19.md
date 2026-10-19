@@ -25,4 +25,15 @@
 
 ## main / 发布与清理
 
-当前仅候选及第一阶段完成；尚未上传/发布，后续合入、四公网下载SHA和清理按实际结果补记。任务缓存D:/tool/LinkOS/.builds/release-024-20261019仍为活动发布依赖，不能提前删除。
+固定候选bbef337fff27e4d3d3f48c15a269ad76dc24b2e5已从main d3bd5ff快进，实际406项输入及四候选SHA一致、工作区干净。#610的调用返回运行session时被错误记为failed；原session随后明确退出0，未回滚或改写main。#611重新取号，在已合入状态再次核对SHA/406输入/四产物及干净，通过后释放；此处纠正原错误票备注，不把它当产品失败或测试通过证据。
+
+#612先再生成绑定实现20fe424/#609的最终清单与两个差分并逐字节重建，再复核服务器旧0.2.3两包SHA和清单、新路径/暂存不存在及发布锁可用。一次上传、一次原publish-linkos.py发布成功，时间2026-10-19 08:32:09-07:00（15:32:09Z），Nginx语法检查和原子清单就绪检查通过，没有失败重发。
+
+公网两latest与两delta元数据逐字段精确匹配；上表四个实际完整HTTP200下载的大小/SHA全部通过。首次Python30秒读取超时、原生APK连接中断产生部分文件，均只是验证读取，不修改服务器；保留其事实，最终以8KiB流式完整APK下载80.241秒和精确SHA通过。旧0.2.3两包服务端SHA不变、旧下载HEAD200/长度一致。
+
+- [Windows完整安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/LinkOS-0.2.4-setup.exe) / [从0.2.3差分](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/from-0.2.3.ldp)
+- [Android完整APK](https://nuxusaurora.cn/updates/linkos/android/7/LinkOS.apk) / [从0.2.3差分](https://nuxusaurora.cn/updates/linkos/android/7/from-0.2.3.ldp)
+
+确认公开下载通过后，同一服务器发布锁下再次核对新清单及四载荷SHA，删除所属/home/ubuntu/linkos-release-0-2-4-20261019和/var/backups/nuxus-homepage/linkos-0.2.4-20261019153209，共21文件/74876114逻辑字节；正式新旧载荷保持。所有上传/下载/SSH进程结束后#612释放。未代理日常两端系统安装，实体矩阵继续唯一清单；不推送Git。
+
+本地候选/缓存和独立工作区待最后清理归档，实际结果另补。

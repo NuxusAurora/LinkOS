@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-## 0.2.4/code7 发布候选（2026-10-19）
+## 0.2.4/code7 已发布（2026-10-19）
 
-20fe424/#609已完成签名双端完整包、从公开0.2.3差分及第一阶段验证；服务器当前仍0.2.3，尚未上传/发布。复用原build-release/package-release/publish-linkos入口及既有发布锁；准确大小/四SHA、准备错误及未测边界集中docs/verification/Release_0.2.4_2026-10-19.md。实体更新/系统安装仍RD-059/060，拍照及其余新增功能保持唯一清单状态。
+下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/LinkOS-0.2.4-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/7/LinkOS.apk)。包含拍照实时画面/成片、设备名称同步、任一端操作、聊天等高和更新进度。20fe424/#609第一阶段通过，#611固定bbef337实际main核对、#612一次发布及两清单/两delta/四公网SHA通过；从公开0.2.3差分，旧路径/字节保持。继续使用原build-release/package-release/publish-linkos入口及既有发布锁，不覆盖已发布版本；准确大小/四SHA、准备/读取问题及真实RD-059/060等边界集中docs/verification/Release_0.2.4_2026-10-19.md。
 
 
 ## 任一端操作（2026-10-19第一阶段通过）
@@ -34,7 +34,7 @@
 
 ## 双端更新进度（2026-10-19开发实现）
 
-93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。
+93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。已随0.2.4/code7发布；后续正式发布继续递增版本/code。
 
 #564已合入main并核对14输入；测试产物与证据根已删除，工作区已归档，复跑新建独立工作区和输出，不依赖旧路径。共享工具/依赖和公开载荷保持。
 
