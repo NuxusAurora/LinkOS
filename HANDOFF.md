@@ -4,9 +4,9 @@
 
 实现228d4ed含8063233照片/更新provider隔离；#521 Rust5+122/core107/双APK/lint/签名NSIS/真实双端差分重建与签名、API36六项及隔离EXE/API通过，前端19/Python21同源复用。候选0.2.2/code5，当前公开仍0.2.1；下一步按FIFO合入并一次发布nuxusaurora.cn。准确失败修正、SHA/大小/环境/解耦集中[本轮记录](docs/verification/Release_0.2.2_2026-10-18.md)，稳定根.builds/release-022-20261018。RD-059/060本版实际系统更新待用户集中真机测试，历史结果保留；本地修复手机不匹配公开0.2.1基线应完整回退。macOS用户明确等待环境；不额外安装日常、不推送Git。
 
-## 2026-10-18 · 系统相机保存卡住修复，待实体复测
+## 2026-10-18 · 系统相机保存卡住已恢复并实拍通过
 
-8063233拆分照片/更新FileProvider组件；#514 Huawei和#515 API36均复现authority错路。#516 core107/双APK/lint及实际Resolver双root读写/互拒与照片4项通过，限定解耦通过。实体待RD-063；根因/摘要/旧AVD code2恢复失败更正集中[本轮记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。本地标记仍0.2.1/code4，未发布或推送，证据根.builds/photo-recovery-20261018-01a152bb。
+8063233拆分照片/更新FileProvider组件；#514 Huawei和#515 API36复现authority错路。#516 core107/双APK/lint及Resolver/JPEG4项通过，限定解耦通过。#519已同签覆盖原Huawei，原安装时间/inode和7配置/信任文件SHA保持、原Wi-Fi恢复；取消重拍/系统确定后3072×4096原JPEG/实际CF_DIB+CF_HDROP匹配/图库无新增/私有清理通过。RD-063仅关闭所测子项，根因/摘要/旧AVD恢复失败更正集中[本轮记录](docs/verification/Photo_Provider_Recovery_2026-10-18.md)。手机本地修复仍0.2.1/code4，电脑未替换；已按用户授权通知0.2.2发布聊天纳入修复。main有他人camera-flip workbook未提交，保留已提交分支/worktree待干净主线FIFO快进；未推送/公开发布。证据根.builds/photo-recovery-20261018-01a152bb。
 
 ## 2026-10-18 · 日常电脑已更新为手机式界面，原绑定设置保留
 

@@ -1,6 +1,6 @@
 # 手机外设、拍照与只读文件夹
 
-2026-10-18保存卡住修复8063233：照片与更新必须分别注册peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt，不能同名FileProvider注册两个authority。保留原私有root/URI授权/结果清理；FileProviderIsolationDeviceTest覆盖实际双入口读写和互拒，SystemPhotoDeviceTest保留。#516 core107/双APK/lint及API36四项通过；根因/失败/摘要/实体RD-063见docs/verification/Photo_Provider_Recovery_2026-10-18.md。SystemPhotoActivity/PhonePeripherals仍拥有照片结果和清理，不通过合并root修复。
+2026-10-18保存卡住修复8063233：照片与更新必须分别注册peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt，不能同名FileProvider注册两个authority。保留原私有root/URI授权/结果清理；FileProviderIsolationDeviceTest覆盖实际双入口读写和互拒，SystemPhotoDeviceTest保留。#516 core107/双APK/lint及API36四项通过，#519原Huawei同签覆盖/数据保留、取消重拍/系统确定后原JPEG及实际剪贴板/图库与私有清理通过；异常/OEM/后续更新仍RD-063。准确证据见docs/verification/Photo_Provider_Recovery_2026-10-18.md。SystemPhotoActivity/PhonePeripherals仍拥有照片结果和清理，不通过合并root修复。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 

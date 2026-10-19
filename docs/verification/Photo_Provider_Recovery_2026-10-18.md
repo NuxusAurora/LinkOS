@@ -1,6 +1,6 @@
 # 系统相机保存恢复 · 2026-10-18
 
-实现8063233901d1b1f481d236c8f45afb374a2c9b6c，codex/photo-provider-recovery，基线main5b7ad428。第一阶段#516通过，实体修复版安装/回传待本轮单项复测（RD-063）。本地标记仍0.2.1/code4，正式发布须递增，不覆盖旧公开载荷；Windows实现/安装保持。
+实现8063233901d1b1f481d236c8f45afb374a2c9b6c，codex/photo-provider-recovery，基线main5b7ad428。第一阶段#516及Huawei拍照单项#519通过（RD-063）。本地修复已同签覆盖手机，仍0.2.1/code4；正式发布须递增，不覆盖旧公开载荷，Windows实现/安装保持。
 
 证据根D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，原始手机资料仅ignored保存。
 
@@ -31,6 +31,18 @@ rtk proxy <adb> -s emulator-5580 shell am instrument -w -r -e class dev.linkos.a
 
 core107/0失败/0错误/0跳过、双APK/lint成功（green-build.log）；API36 OK(4 tests)，实际双authority/root读写和互拒、独立非导出组件/临时授权、命名/JPEG校验（green-device.log）。171输入source-green.json；artifacts-green.json。修复APK SHA256 b9d377c1c045f5497d78c42ee6948f30dfeb351853f7dbd01116140f87ec70ed，38,824,612字节；测试APK SHA256 3a8be704ef6e8bde3b58645a634b73d2304da736cf50f5bffa5dd63b7b908086。仪器/fixture已清理，app force-stop、自有AVD关闭，无host/reverse/端口；释放后立即提交实现。
 
-## 下一步
+## 第二阶段单项#519
 
-新FIFO票下备份真实手机原APK与停止时配置/信任摘要，核对签名/用户/安装时间/inode，同签覆盖修复APK，原绑定恢复后实拍/确定，核对原JPEG、图片剪贴板、图库无新增及私有清理。其他OEM/更新安装/后台矩阵保持待集中。
+真实Huawei API31，原版本0.2.1/code4与修复APK签名SHA256同为fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783。保存phone-original.apk及停止时phone-before-data.tar，核对当前user0；install --user 0 -r成功，实际安装APK SHA与第一阶段相同。firstInstallTime仍2026-09-28 19:15:11，ceDataInode仍515924；安装后再次停止时四份偏好及trust.db/WAL/SHM共7文件SHA逐项不变。重开原绑定Wi-Fi恢复，未重绑或清数据。
+
+先请求b37d8f…打开系统相机后返回，电脑stopped“手机已取消拍照”，私有目录空；再请求b39aa2e6f0564542b5361f31539635db，实际快门/确定后正常返回PeripheralActivity“文件已发送到电脑”，电脑completed/clipboard=true。3072×4096 JPEG完整解码，1,484,309字节，SHA256 8d2a97e28df685bb4ff95f73655256899436a0ec98fd7754ea6296a882dc54c2；实际Win32 CF_DIB/CF_HDROP均存在，后者仅一文件且与该request收件路径一致。real-verification.json保存准确路径/摘要；fixed-*.xml与日志记录实际界面/状态。
+
+图库全部图片ID前后逐字节相同，system-photo目录空，系统相机已退出且无活动camera client；远端XML清理并返回手机主页，普通两端留用。无测试host/reverse/自有后台进程，#519清理后passed释放。成片可解码/回传通过，不新增主观对焦或其他OEM视觉结论。
+
+用户明确授权通知“构建并发布安装包差分更新”聊天纳入8063233；已传达并补充真机结果，该聊天确认暂停未含修复的候选、同步后重建。其0.2.2包仍需自己验证，本轮证据不代替该版本验收或发布。
+
+## 后续与合入条件
+
+RD-063仅关闭本机正常实拍/取消重拍/原状态保留/清理子范围；旋转、断连、硬件占用、其他OEM、后续更高包系统安装确认继续待集中。main仍5b7ad428且有其他camera-flip任务的未提交workbook登记，未达到干净合入条件；不改/提交他人登记，保留已提交设计分支与worktree，待main可用后另领合入FIFO快进。未推送或公开发布。
+
+收尾已将core测试XML及lint XML/HTML、两APK/摘要复制到稳定证据根；验证不再依赖worktree生成目录。独占android/app/build、core/build、.gradle、.kotlin四目录移除，回收123,596,753字节（约117.9MiB），cache-cleanup.json留证；共享JDK/Gradle依赖与其他任务保持。设计worktree因main合入条件未满足保留，未称已归档。
