@@ -1,12 +1,18 @@
 # LinkOS 运行与验证
 
+## 当前日常 · 电脑手机式界面（本机0.2.1构建）
+
+用户授权后#511同源release/custom-protocol与原配套APK资源构建/隔离通过，#512已只更新LocalAppData/LinkOS/linkos.exe。普通PID28232已无检查参数，原1绑定、61持久状态和17收件逐字节保持，Wi-Fi服务恢复；组件、卸载器、注册/NSIS缓存不变。原2聊天/1任务属内存历史，已导出私有备份，重启后列表为空；手机离线，未验证重连/活动任务跨页。
+
+实际EXE SHA、前后比较、备份和安全回退集中[部署记录](docs/verification/Desktop_Phone_UI_Deploy_2026-10-18.md)，稳定根.builds/desktop-phone-ui-deploy-20261018。保留delivery/verified-frontend及private/备份，自有编译/profile/worktree已清理。此为本机运行程序更新，版本号仍0.2.1，公开渠道旧包没有覆盖；后续公开发布必须递增版本并重新签名打包。操作先重新核对实际PID及FIFO资格。
+
 ## 电脑同手机布局（2026-10-18）
 
 Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图片/发文件，四个协同入口和同步行均打开独立详情。多台手机时在设备卡切换；聊天/详情右上手机名返回设备页。设置分组打开设备管理、连接方式/名称、双端更新。main.ts/phone-shell.css只管呈现，业务模块挂载一次，切页不自动请求权限或停止任务；send_file可选image只影响系统图片过滤，旧调用兼容。
 
-更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，#506第一阶段与#507脚本静态证据集中[本轮记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)，实体待RD-062。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。源码不等于日常客户端已更新，未部署/发布。
+更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，原#506/#507证据集中[开发记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)，本机#511/#512部署见上方。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。RD-062其余实体场景继续待测。
 
-#508已将23e07fb快进main并核对156输入及升级脚本；管理worktree和本轮独占编译/Vite/测试profile已清理。源码复跑另建隔离工作区；已保留验证EXE（dev custom-protocol，非正式包）及编译前端在.builds/desktop-phone-ui-20261018/verified-artifacts与verified-frontend，截图/日志/摘要同根。日常0.2.1保持；真实图片选择/跨页业务/DPI按RD-062，正式包须递增版本。
+#508已将23e07fb快进main并核对156输入及升级脚本；原开发worktree和独占缓存已清理。原dev验证EXE/前端在.builds/desktop-phone-ui-20261018保留；日常使用的是上方#512的完整release本地构建。真实图片选择/跨页业务/DPI按RD-062，正式对外包须递增版本。
 
 ## 投屏窗口画面占比（开发候选，2026-10-18）
 
