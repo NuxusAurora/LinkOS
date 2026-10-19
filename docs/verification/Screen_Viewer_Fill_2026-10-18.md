@@ -39,4 +39,8 @@
 
 ## 清理与后续
 
-#501结束前仪器、独立EXE、CDP及本轮reverse由finally清理，AVD已明确emulator-5580 emu kill并等待退出；日常原PID15516保留，未操作真实手机。实际源码合入、编译/AVD/profile缓存及管理worktree清理在本节后续记录。实体不同DPI/显示器、Huawei方向/系统授权及操作观感见唯一清单RD-061，待用户集中真机测试；未重新运行Android core/lint、10分钟视频或其他硬件矩阵。
+#501结束前仪器、独立EXE、CDP及本轮reverse由finally清理，AVD已明确emulator-5580 emu kill并等待退出；日常原PID15516保留，未操作真实手机。实体不同DPI/显示器、Huawei方向/系统授权及操作观感见唯一清单RD-061，待用户集中真机测试；未重新运行Android core/lint、10分钟视频或其他硬件矩阵。
+
+#502将main从d5da953快进到固定候选 `6da8067f0a0a03cb3e663a2def3b355a5e6ef6a2`。在实际main核对373项输入和3项保存载荷；仅android/gradlew.bat、windows/src-tauri/src/session_protocol.rs存在既有换行差异，规范化及Git blob均一致；工作区干净，证据main-integration.json。#503仅四份文档收尾，不改运行输入、不增加测试或部署结论，不推送。
+
+已确认测试PID30836退出后，核对Codex路径重定向的实际lane-a目录，仅清理本轮profile、Cargo/Gradle项目缓存及AVD数据/密钥镜像；两条依赖junction只解除自身，主线共享目标保持。3项被测产物、373输入摘要、测试日志/截图和必要回执保留稳定证据根；cleanup-cache.json记录绝对目标。管理worktree已归档为可恢复附件，磁盘与Git登记移除已核对，见cleanup-final.json；不清理其他聊天工作区或继续历史待办。

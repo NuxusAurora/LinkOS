@@ -4,7 +4,7 @@
 
 4594ad2让JPEG/AVC窗口按手机画面比例适配，移除底栏/边距，操作栏在画面上方短暂显示并自动隐藏。普通适配窗口原生API36实测99.80%–99.95%，保持完整等比；非同宽高比全屏或手动改变窗口比例仍保留黑边。当前公开/日常0.2.1未替换；后续正式发布需递增版本重新打包签名。
 
-源码、更新约束和入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md#2026-10-18-电脑窗口画面占比)；票号/373输入/实际载荷/命令和清理集中[本轮证据](docs/verification/Screen_Viewer_Fill_2026-10-18.md)。复跑先FIFO，前端npm test/build及Rust回归、隔离custom-protocol EXE，然后从同工作区构建两APK并明确emulator-5580运行ScreenVideoBridgeDeviceTest；脚本现在量化≥90%而非依赖已移除footer的几何。仪器运动Activity必须在androidTest Manifest注册，不能加入生产Manifest；实体Huawei/DPI/跨屏见RD-061。
+源码、更新约束和入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md#2026-10-18-电脑窗口画面占比)；票号/373输入/实际载荷/命令和清理集中[本轮证据](docs/verification/Screen_Viewer_Fill_2026-10-18.md)。#502已合入并在实际main核对，管理worktree及本轮编译/AVD/profile缓存已清理；被测载荷和必要证据在上述稳定根保留。复跑先准备新的隔离工作区并FIFO，前端npm test/build及Rust回归、隔离custom-protocol EXE，然后从同工作区构建两APK并明确emulator-5580运行ScreenVideoBridgeDeviceTest；脚本现在量化≥90%而非依赖已移除footer的几何。仪器运动Activity必须在androidTest Manifest注册，不能加入生产Manifest；实体Huawei/DPI/跨屏见RD-061。
 
 ## 0.2.1 完整包与差分入口
 
