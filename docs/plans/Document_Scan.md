@@ -22,4 +22,4 @@
 
 ## 验收状态
 
-开发中，第一阶段未执行。维护入口见功能技能 `references/document-scan.md`；测试前按共享 FIFO 取号。
+实现c755ab3，第一阶段#581适用范围通过，限定解耦通过；真实纸张/OEM/实体收件及实际双指矩阵待RD-069。准确范围/摘要/包装器误报更正见 `docs/verification/Document_Scan_2026-10-19.md`；维护入口见功能技能 `references/document-scan.md`，复跑先按共享FIFO取号。

@@ -1,5 +1,11 @@
 # LinkOS 运行与验证
 
+## 手机文件扫描（2026-10-19）
+
+手机「设备 → 电脑协同 → 扫描文件」拍照，本地提白/去阴影/灰阶文字与表格线增强，原图和扫描效果可切换、双指缩放/拖动，确认「发送到电脑」使用原文件传输进度。无电脑可先预览；不写相册，扫描页退出清理私有图。输出最长3000像素/600万像素内PNG，不含OCR或可编辑表格。
+
+源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。c755ab3/#581第一阶段适用范围与限定解耦通过；准确命令/摘要/包装器误报更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)，真实纸张/OEM/双端收件及实际双指矩阵待RD-069集中验收。
+
 ## 电脑聊天输入栏等高（2026-10-19）
 
 共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。

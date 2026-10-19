@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-19 · 手机文件扫描第一阶段通过
+
+实现c755ab3，#581 core115/双APK/lint0错/API36设备8及深色大字体1均通过，原生扫描前后及实际系统相机已查看，限定解耦通过；真实纸张/OEM/双端PNG收件待[RD-069](docs/verification/Real_Device_Pending.md)。新增独立本地扫描/原图对照/PNG确认发送，无OCR。入口、准确摘要/包装器误报更正与清理集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。基线main e4983d5，原主目录未跟踪scripts/__pycache__保留待合入核对；未安装日常两端、未发布/推送。
+
 ## 2026-10-19 · 电脑聊天输入栏等高
 
 711846d将＋/输入框/发送改为共享拉伸等高，保留两行及多行滚动。#567前端25/TS/Vite四入口及Edge16组宽窄/浅深/缩放、键盘通过，已看截图，限定解耦通过；#566仅验证启动目录错误已更正。#568固定54b87fe已快进main并核对9输入，31文件/493306逻辑字节临时产物已删除，工作区已管理归档并核对磁盘/Git登记移除。原生/DPI/真实联机待RD-067；准确范围/摘要/复跑与清理集中[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。未安装日常客户端、未发布、不推送；#569仅文字收尾。
