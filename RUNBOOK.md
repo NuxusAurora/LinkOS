@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 电脑聊天输入栏等高（2026-10-19）
+
+共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
+
 ## 双端更新进度（2026-10-19开发实现）
 
 93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。
