@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 已完成任务的安装包、备份与原始证据
+
+按AGENTS“已完成任务的产物清理”执行：验收/交付完成且无人依赖后默认删除本地任务安装包、临时备份和原始验证文件，只保留版本/票号/结论/关键摘要/未测项及删除说明。历史路径不保证仍在磁盘；拍照修复本轮原始目录已于2026-10-19按用户授权删除，准确范围见Photo_Provider_Recovery_2026-10-18.md顶部。活动任务、正式运行/发布及用户数据不按此条自动清理。
+
 ## 0.2.2 安装包与差分已发布（2026-10-19）
 
 下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.2/LinkOS-0.2.2-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/5/LinkOS.apk)。两端目标目录中的delta.json及from-0.2.1.ldp已上线；客户端按精确基线选择。

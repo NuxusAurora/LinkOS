@@ -143,3 +143,5 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 
 
 2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
+
+2026-10-19 photo-artifact-cleanup-01a152bb：按用户明确授权删除拍照修复原始安装包/备份/验证证据目录，140文件/131799216逻辑字节，路径不存在已复核；仅保留文字摘要，无新缓存。AGENTS新增已完成任务默认清理规则，RUNBOOK/HANDOFF及拍照记录注明历史原件已删除。源码/日常安装/用户收件/其他任务保持；纯文档静态核对后本地提交，按FIFO合入main，不推送。
