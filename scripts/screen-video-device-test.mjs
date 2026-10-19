@@ -71,9 +71,16 @@ try {
   await phase("denied");if((await main.invoke("video_status")).id)throw Error("Denial must leave video idle");evidence.scope.push("system denial leaves capture idle");next("denied");
   await phase("portrait");let screen=await viewer((await main.invoke("video_status")).id);
   await wait(()=>screen.evaluate("!document.querySelector('#screen-video').hidden && window.__screenVideoMetrics.drawn>2"),"real decoded frames");
-  const row=await main.invoke("video_status");await screen.screenshot("windows-video-portrait.png");evidence.portrait={width:row.width,height:row.height};
-  const fit=()=>screen.evaluate("(()=>{const c=document.querySelector('#screen-video').getBoundingClientRect(),s=document.querySelector('.screen-stage').getBoundingClientRect(),h=document.querySelector('.screen-toolbar').getBoundingClientRect(),f=document.querySelector('footer').getBoundingClientRect();return c.top>=h.bottom-1&&c.bottom<=f.top+1&&c.left>=s.left-1&&c.right<=s.right+1&&h.top>=-1&&f.bottom<=innerHeight+1})()");
+  const row=await main.invoke("video_status");evidence.portrait={width:row.width,height:row.height};
+  const fit=async()=>{
+    const measurement=await wait(async()=>{
+      const value=await screen.evaluate("(()=>{const c=document.querySelector('#screen-video'),s=document.querySelector('.screen-stage').getBoundingClientRect();const scale=Math.min(s.width/c.width,s.height/c.height);return {width:innerWidth,height:innerHeight,frameWidth:c.width,frameHeight:c.height,occupancy:c.width*c.height*scale*scale/(innerWidth*innerHeight),overflow:document.documentElement.scrollWidth>innerWidth,controlsFit:[...document.querySelectorAll('.screen-actions button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})}})()");
+      return value.occupancy>=.9&&!value.overflow&&value.controlsFit?value:false;
+    },'complete phone frame covers at least 90% of normal viewer');
+    (evidence.viewports??=[]).push(measurement);return true;
+  };
   if(!await fit())throw Error("Canvas or controls clipped in normal window");
+  await screen.screenshot("windows-video-portrait.png");
   await screen.invoke("video_fullscreen",{fullscreen:true});await sleep(300);await screen.screenshot("windows-video-fullscreen.png");await screen.invoke("video_fullscreen",{fullscreen:false});
   evidence.scope.push("system MediaProjection to Surface AVC to independent signed WSS to binary Channel and WebCodecs");next("portrait");
   if(background) {

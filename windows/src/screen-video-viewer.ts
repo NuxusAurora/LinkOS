@@ -2,6 +2,8 @@ import {Channel,invoke,isTauri} from '@tauri-apps/api/core';
 import {ScreenVideoPlayer} from './screen-video-player.mjs';
 import './screen.css';
 import './screen-video.css';
+import {createViewerChrome} from './screen-chrome';
+const disposeChrome=createViewerChrome(document.querySelector<HTMLElement>('.screen-viewer')!);
 const id=new URLSearchParams(location.search).get('id')??'';
 const canvas=document.querySelector<HTMLCanvasElement>('#screen-video')!;
 const empty=document.querySelector<HTMLElement>('#screen-empty')!;
@@ -36,5 +38,5 @@ async function start(){
 stop.onclick=()=>void end('电脑已停止投屏，可在手机重新开始');
 document.querySelector<HTMLButtonElement>('#screen-fullscreen')!.onclick=()=>void invoke('video_fullscreen',{fullscreen:null}).catch(e=>{status.textContent=String(e)});
 window.addEventListener('keydown',e=>{if(e.key==='Escape')void invoke('video_fullscreen',{fullscreen:false}).catch(()=>{});});
-window.addEventListener('beforeunload',()=>{disposed=true;clearTimeout(poll);clear('');},{once:true});
+window.addEventListener('beforeunload',()=>{disposed=true;clearTimeout(poll);disposeChrome();clear('');},{once:true});
 void start();

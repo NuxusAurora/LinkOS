@@ -1,5 +1,17 @@
 # LinkOS 运行与验证
 
+## 电脑同手机布局（2026-10-18）
+
+Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图片/发文件，四个协同入口和同步行均打开独立详情。多台手机时在设备卡切换；聊天/详情右上手机名返回设备页。设置分组打开设备管理、连接方式/名称、双端更新。main.ts/phone-shell.css只管呈现，业务模块挂载一次，切页不自动请求权限或停止任务；send_file可选image只影响系统图片过滤，旧调用兼容。
+
+更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，阶段证据集中[本轮记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。源码不等于日常客户端已更新，未部署/发布。
+
+## 投屏窗口画面占比（开发候选，2026-10-18）
+
+4594ad2让JPEG/AVC窗口按手机画面比例适配，移除底栏/边距，操作栏在画面上方短暂显示并自动隐藏。普通适配窗口原生API36实测99.80%–99.95%，保持完整等比；非同宽高比全屏或手动改变窗口比例仍保留黑边。当前公开/日常0.2.1未替换；后续正式发布需递增版本重新打包签名。
+
+源码、更新约束和入口见[投屏指导](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md#2026-10-18-电脑窗口画面占比)；票号/373输入/实际载荷/命令和清理集中[本轮证据](docs/verification/Screen_Viewer_Fill_2026-10-18.md)。#502已合入并在实际main核对，管理worktree及本轮编译/AVD/profile缓存已清理；被测载荷和必要证据在上述稳定根保留。复跑先准备新的隔离工作区并FIFO，前端npm test/build及Rust回归、隔离custom-protocol EXE，然后从同工作区构建两APK并明确emulator-5580运行ScreenVideoBridgeDeviceTest；脚本现在量化≥90%而非依赖已移除footer的几何。仪器运动Activity必须在androidTest Manifest注册，不能加入生产Manifest；实体Huawei/DPI/跨屏见RD-061。
+
 ## 0.2.1 完整包与差分入口
 
 维护与固定格式见[差分指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md)、protocol/package-delta-v1.json；版本/命令/阶段与实际发布状态集中[0.2.1记录](docs/verification/Dual_Platform_Release_0.2.1_2026-10-18.md)。当前公开渠道为0.2.1/code4，完整EXE/APK与双端差分已发布，#491公网元数据和下载状态/长度通过。随后#494电脑实际自动升级/原持久状态/完整NSIS缓存、#496手机系统安装/原状态/双端重连及消息通过；当前两端0.2.1，详见下方日常记录。

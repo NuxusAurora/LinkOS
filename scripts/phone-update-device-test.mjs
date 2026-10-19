@@ -54,7 +54,7 @@ try{
   process.env.LINKOS_UPDATE_TEST_SERIAL=serial;process.env.WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=`--remote-debugging-port=${port} --remote-allow-origins=*`;
   run('python',['scripts/test-instance.py','start',...testArgs,'--exe',resolve(args.exe)]);instance=true;
   const page=await wait(async()=>((await(await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(p=>p.type==='page'&&!p.url.includes('floating'))),'main WebView');
-  main=await client(page);await main.evaluate("document.querySelector('[data-view=connection]').click()");
+  main=await client(page);await main.evaluate("if(document.querySelector('[data-view=settings]')){document.querySelector('[data-view=settings]').click();document.querySelector('#settings [data-open=phone-update]').click();}else{document.querySelector('[data-view=connection]').click();}");
   evidence.ready=await wait(async()=>{const s=await main.invoke('phone_update_status');if(s.phase==='failed'||s.phase==='unavailable')throw fatal(s.detail);return s.phase==='ready'?s:false;},'old APK detected and prepared',180000);
   if(metadata().versionCode!==1)throw Error('Preparation silently installed APK');
   await wait(()=>main.evaluate("!document.querySelector('#update-install').hidden"),'install action');

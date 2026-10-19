@@ -22,6 +22,7 @@ mod screen;
 mod audio_bridge;
 mod audio_share;
 mod screen_window;
+mod screen_viewport;
 mod screen_media;
 mod screen_video;
 mod screen_video_window;
@@ -139,9 +140,11 @@ async fn transfer_status(state:tauri::State<'_,Business>)->Result<transfer::Snap
 #[tauri::command]
 async fn file_auto_receive(id:String,enabled:bool,state:tauri::State<'_,Sessions>)->Result<session::Snapshot,String> {state.lock().await.file_permission(id,enabled)}
 #[tauri::command]
-async fn send_file(window:tauri::WebviewWindow,device:String,state:tauri::State<'_,Business>)->Result<bool,String> {
+async fn send_file(window:tauri::WebviewWindow,device:String,image:Option<bool>,state:tauri::State<'_,Business>)->Result<bool,String> {
     let files=state.files.clone();
-    let Some(file)=rfd::AsyncFileDialog::new().set_parent(&window).set_title("选择发送到手机的文件").pick_file().await else {return Ok(false)};
+    let picker=rfd::AsyncFileDialog::new().set_parent(&window);
+    let picker=if image.unwrap_or(false) {picker.set_title("选择发送到手机的图片").add_filter("图片", &["jpg","jpeg","png","gif","webp","bmp","heic","heif","avif"])} else {picker.set_title("选择发送到手机的文件")};
+    let Some(file)=picker.pick_file().await else {return Ok(false)};
     if device.is_empty(){return Err("先连接并选择接收手机".into())}
     files.request(&device,transfer::Input::Send(file.path().to_path_buf()))?;Ok(true)
 }
@@ -255,8 +258,8 @@ fn main() {
             }
             if let Some(window)=app.get_webview_window("main"){native.set_owner(window.hwnd()?.0 as isize);}
             tauri::async_runtime::spawn(async move {
-                let mut shown=String::new();
-                let mut video_shown=String::new();
+                let mut shown=screen_viewport::Viewer::default();
+                let mut video_shown=screen_viewport::Viewer::default();
                 loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;screen.tick();video.tick();screen_window::sync(&screen_handle,&screen,&mut shown);screen_video_window::sync(&screen_handle,&video,&mut video_shown);}
             });
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;let hub=clipboard.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});

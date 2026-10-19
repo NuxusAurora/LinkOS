@@ -3,7 +3,7 @@ import {createPeerContext} from "./peer-context.mjs";
 type Action={id:string;label:string;kind:string};
 type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean};
 type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
-export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>){
+export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void){
   const native="__TAURI_INTERNALS__" in window;
   root.innerHTML=`<h1>通知</h1><div class="notification-settings"><label>手机<select aria-label="同步通知的手机"></select></label><label class="notification-toggle"><input type="checkbox">同步通知</label></div><p class="notification-status" role="status" aria-live="polite">通知同步已关闭</p><div class="notification-list"></div>`;
   const select=root.querySelector("select")!;const toggle=root.querySelector<HTMLInputElement>("input")!;
@@ -17,6 +17,8 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
   }
   function render(){
     const selected=context?.snapshot().selected??select.value;
+    const peer=context?.snapshot().devices.find(d=>d.device_id===selected);
+    onSummary?.(!selected||selected!==snapshot.device?"未开启":context&&!peer?.connected?"等待连接":snapshot.ready?"已就绪":"等待手机授权");
     const matches=!context||selected===snapshot.device;
     const next=JSON.stringify([selected,snapshot.device,snapshot.ready,snapshot.items]);if(next===signature)return;signature=next;
     const focus=document.activeElement instanceof HTMLTextAreaElement?document.activeElement.dataset.key:undefined;
@@ -52,7 +54,7 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
       if(Array.from(select.options).some(o=>o.value===chosen))select.value=chosen;
       toggle.checked=Boolean(chosen)&&snapshot.device===chosen;toggle.disabled=!chosen;select.disabled=toggle.checked;
       status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";render();
-    }catch(e){status.textContent=String(e)}finally{loading=false}
+    }catch(e){status.textContent=String(e);onSummary?.("状态不可用")}finally{loading=false}
   }
   const unsubscribe=context?.subscribe(state=>{toggle.checked=Boolean(state.selected)&&snapshot.device===state.selected;toggle.disabled=!state.selected;status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";signature="";render();void refresh();});
   toggle.onchange=async()=>{const enabled=toggle.checked,device=context?.snapshot().selected??select.value;toggle.disabled=true;try{await invoke("notification_enable",{device,enabled});await refresh()}catch(e){notice(String(e));await refresh()}};

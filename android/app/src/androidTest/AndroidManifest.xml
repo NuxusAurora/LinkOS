@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application>
+        <activity android:name="dev.linkos.app.screen.ScreenVideoMotionActivity"
+            android:exported="true" android:label="LinkOS real motion test" />
         <!-- A separate APK/UID, so this source cannot grant LinkOS clipboard access. -->
         <activity android:name="dev.linkos.app.clipboard.ClipboardSourceActivity"
             android:exported="true" android:label="剪贴板来源测试" />

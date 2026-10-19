@@ -3,12 +3,12 @@ const a="a".repeat(64),b="b".repeat(64);
 const devices=[{device_id:a,device_name:"测试手机 A",connected:true,transport:"Wi-Fi",permissions:[]},{device_id:b,device_name:"测试手机 B",connected:true,transport:"Wi-Fi",permissions:[]}];
 let clipboard:string|null=a,notifications:string|null=a;
 let sequence=0;const requests:Record<string,unknown>[]=[];const calls:{command:string;args:Record<string,unknown>}[]=[];
-Object.assign(window,{isTauri:true,__uxCalls:calls,__TAURI_INTERNALS__:{invoke:async(command:string,args:Record<string,unknown>={})=>{
+Object.assign(window,{isTauri:true,__uxCalls:calls,__uxDevices:devices,__uxFailSession:false,__uxHideHistory:false,__TAURI_INTERNALS__:{invoke:async(command:string,args:Record<string,unknown>={})=>{
   if(!command.endsWith("status")&&!command.endsWith("devices")&&command!=="recent_files")calls.push({command,args});
   switch(command){
-    case "session_status":return {devices,running:true,detail:"请先开启电脑蓝牙",addresses:["127.0.0.1"],device_name:"测试电脑",wifi_running:true,bluetooth_running:false,wifi_endpoint:"wss://127.0.0.1:53317/linkos",qr_expires:null};
+    case "session_status":if((window as unknown as {__uxFailSession:boolean}).__uxFailSession)throw new Error("fixture session unavailable");return {devices,running:true,detail:"请先开启电脑蓝牙",addresses:["127.0.0.1"],device_name:"测试电脑",wifi_running:true,bluetooth_running:false,wifi_endpoint:"wss://127.0.0.1:53317/linkos",qr_expires:null};
     case "chat_status":return [];
-    case "transfer_status":return {received_dir:"C:\\Fixture\\Received",tasks:devices.map((d,i)=>({id:String(i+1).repeat(32),device_id:d.device_id,device_name:d.device_name,name:`received-${i+1}.png`,direction:"receive",phase:"completed",size:10,bytes:10,elapsed_ms:100,updated_at:i+1,detail:"已接收",location:`C:\\Fixture\\Received\\received-${i+1}.png`}))};
+    case "transfer_status":return {received_dir:"C:\\Fixture\\Received",tasks:(window as unknown as {__uxHideHistory:boolean}).__uxHideHistory?[]:devices.map((d,i)=>({id:String(i+1).repeat(32),device_id:d.device_id,device_name:d.device_name,name:`received-${i+1}.png`,direction:"receive",phase:"completed",size:10,bytes:10,elapsed_ms:100,updated_at:i+1,detail:"已接收",location:`C:\\Fixture\\Received\\received-${i+1}.png`}))};
     case "clipboard_status":return {device:clipboard,ready:false,detail:"请在手机开启共享剪贴板"};
     case "clipboard_enable":clipboard=args.enabled?String(args.device):null;return;
     case "notification_status":return {device:notifications,ready:false,detail:"等待手机授权通知访问",items:[],pending:0};

@@ -1,0 +1,85 @@
+/* Main window only. Floating chat, transfer activity and media windows keep their owners. */
+:root { --shell-bg:#f5f5f7; --shell-surface:#fff; --shell-ink:#1d1d1f; --shell-secondary:#66676d; --shell-accent:#0066cc; --shell-tonal:#eaf2fc; --shell-line:#e8e8eb; }
+body:has(.phone-shell) { background:var(--shell-bg);color:var(--shell-ink); }
+#app:has(.phone-shell) { display:block;min-height:100dvh; }
+main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px; }
+.shell-header { display:flex;align-items:center;gap:12px;min-height:72px;padding:12px 24px; }
+.shell-header h1 { flex:1;min-width:0;margin:0;font-size:28px;line-height:1.4;letter-spacing:0;font-weight:600;overflow-wrap:anywhere; }
+.shell-header h1:focus { outline:none; }
+.shell-content { padding:0 24px; }
+.phone-shell button { min-height:44px; }
+.shell-symbol { width:24px;height:24px;flex:0 0 24px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round; }
+.phone-shell button span,.bottom-nav button span { margin-left:0; }
+.phone-shell .shell-text { padding:8px 0;color:var(--shell-accent);background:transparent;border:0;border-radius:6px; }
+.phone-shell .shell-text:hover:enabled { background:var(--shell-tonal); }
+.home-device,.shell-group { background:var(--shell-surface);border-radius:18px;overflow:hidden; }
+.phone-shell .device-summary { display:flex;align-items:center;gap:16px;width:100%;padding:20px;text-align:left;color:var(--shell-ink);background:transparent;border:0;border-radius:0; }
+.device-summary > .shell-symbol { width:42px;height:42px;flex-basis:42px; }
+.device-summary > span:first-of-type { flex:1;min-width:0; }
+.device-summary strong { display:block;font-size:22px;font-weight:600;overflow-wrap:anywhere; }
+.device-summary small { display:block;margin-top:6px;color:var(--shell-secondary);font-size:12px;line-height:1.5; }
+.shell-chevron { color:var(--shell-secondary);font-size:22px;font-weight:400; }
+.home-send { display:flex;gap:10px;padding:0 20px 20px; }
+.home-send button { flex:1;min-width:0;min-height:48px;border-radius:12px;background:var(--shell-accent); }
+.home-send button.secondary { color:var(--shell-accent);background:var(--shell-tonal);border:0; }
+.device-choice { margin:0;padding:0 20px 16px;color:var(--shell-secondary);font-weight:400; }
+.device-choice select { display:block;min-height:44px;width:100%;margin-top:6px;padding:8px 12px;border:1px solid var(--shell-line);border-radius:10px;font:inherit;background:var(--shell-surface);color:var(--shell-ink); }
+.shell-section-title { padding:20px 2px 10px;margin:0;color:var(--shell-secondary);font-size:13px;font-weight:500; }
+.home-tools { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+.phone-shell .home-tools button { display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;min-height:108px;padding:18px;text-align:left;font-size:14px;line-height:1.5;font-weight:400;color:var(--shell-ink);background:var(--shell-surface);border:0;border-radius:16px; }
+.home-tools button span { overflow-wrap:anywhere; }
+.phone-shell .shell-row { display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:14px 16px;text-align:left;font-size:15px;font-weight:400;border:0;border-radius:0;color:var(--shell-ink);background:transparent; }
+.shell-row + .shell-row { border-top:1px solid var(--shell-bg); }
+.shell-row > span:first-of-type { flex:1;min-width:0;overflow-wrap:anywhere; }
+.shell-row small { color:var(--shell-secondary);font-size:12px;max-width:35%;overflow-wrap:anywhere; }
+.phone-shell .shell-row:hover:enabled,.phone-shell .device-summary:hover:enabled,.phone-shell .home-tools button:hover:enabled { background:var(--shell-tonal); }
+.phone-shell .shell-row:active,.phone-shell .home-tools button:active { background:var(--shell-line); }
+.home-files { margin-top:16px; }
+.bottom-nav { position:fixed;z-index:5;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:0;padding:8px 16px max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--shell-line);background:var(--shell-surface); }
+.bottom-nav button { display:flex;flex-direction:column;align-items:center;gap:5px;flex:1;max-width:224px;min-height:56px;padding:6px 12px;border:0;border-radius:10px;font-size:12px;font-weight:400;color:var(--shell-secondary);background:transparent; }
+.bottom-nav button[aria-current="page"] { color:var(--shell-accent);background:var(--shell-tonal); }
+.bottom-nav button:hover:enabled { background:var(--shell-bg); }
+.bottom-nav button[aria-current="page"]:hover { background:var(--shell-tonal); }
+.detail-header { gap:8px; }
+.detail-header h1 { font-size:22px; }
+.phone-shell .shell-back { display:grid;place-items:center;min-width:44px;padding:10px;color:var(--shell-ink);background:transparent;border:0; }
+.target-switch { max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.detail-content > div { padding:20px;background:var(--shell-surface);border-radius:18px; }
+.detail-content h1,.detail-content h2,.detail-content h3 { letter-spacing:0; }
+.detail-content > #notifications > h1,.detail-content > #clipboard-tools > h2,.detail-content .phone-tools-header,.detail-content .audio-heading h3,.detail-content .screen-panel h3 { display:none; }
+#pairing-page .pairing { margin:0;padding:0;border:0; }
+#pairing-page[data-mode="manage"] .t-acc { display:none; }
+#pairing-page[data-mode="connection"] .trusted-panel,#pairing-page[data-mode="connection"] .pairing-actions,#pairing-page[data-mode="connection"] #qr-panel,#pairing-page[data-mode="connection"] #session-detail,#pairing-page[data-mode="connection"] .t-acc-head { display:none; }
+#pairing-page[data-mode="connection"] .t-acc { margin:0;border:0; }
+#peripherals[data-mode="media"] [data-op="roots"],#peripherals[data-mode="media"] .phone-browser,#peripherals[data-mode="folders"] [data-op]:not([data-op="roots"]),#peripherals[data-mode="folders"] .phone-route,#peripherals[data-mode="folders"] .phone-system-note,#peripherals[data-mode="folders"] .phone-advanced,#peripherals[data-mode="folders"] .phone-preview { display:none; }
+#peripherals[data-mode="folders"] .phone-task[data-task-op="camera"],#peripherals[data-mode="folders"] .phone-task[data-task-op="microphone"],#peripherals[data-mode="folders"] .phone-task[data-task-op="photo"],#peripherals[data-mode="media"] .phone-task[data-task-op="fetch"] { display:none; }
+#conversation .chat-window { max-width:none;height:calc(100dvh - 190px);min-height:300px; }
+#conversation .chat-header { padding:0 0 12px;border:0; }
+#conversation .chat-header > div { display:none; }
+#conversation .chat-header .chat-connect { margin-left:auto; }
+#conversation .chat-messages { padding:12px; }
+#conversation .chat-draft { background:var(--shell-surface);color:var(--shell-ink); }
+.phone-shell ~ .toast { z-index:10;bottom:96px;margin-left:0;transform:translate(-50%,16px); }
+.phone-shell ~ .toast.is-open { transform:translate(-50%,0); }
+@media (max-width:480px) {
+  main.phone-shell { padding-top:4px; }
+  .shell-header { padding:10px 20px;min-height:68px; }
+  .shell-content { padding:0 20px; }
+  .detail-content > div { padding:16px; }
+  .home-send,.device-choice { padding-inline:16px; }
+  .device-summary strong { font-size:20px; }
+  .phone-shell .device-summary { padding:16px;gap:12px; }
+  .detail-header h1 { font-size:19px; }
+  .detail-header .target-switch { font-size:12px; }
+}
+@media (prefers-color-scheme:dark) {
+  :root:has(.phone-shell) { color-scheme:dark;--shell-bg:#141519;--shell-surface:#202126;--shell-ink:#f1f1f3;--shell-secondary:#b2b3bb;--shell-accent:#8bc2ff;--shell-tonal:#233245;--shell-line:#36373d;--blue:#8bc2ff;--muted:#b2b3bb;--line:#36373d; }
+  .phone-shell input,.phone-shell select,.phone-shell textarea,.phone-shell .attachment-panel { background:var(--shell-surface);color:var(--shell-ink);border-color:var(--shell-line); }
+  .phone-shell button:not(.shell-text):not(.shell-back):not(.shell-row):not(.device-summary):not([data-open]):not(.secondary) { color:#141519; }
+  .phone-shell button.secondary { background:var(--shell-surface);color:var(--shell-ink);border-color:var(--shell-line); }
+  .phone-shell .home-send button.secondary { color:var(--shell-accent);background:var(--shell-tonal); }
+  .phone-shell .chat-message,.phone-shell .file-browser-row:hover { background:var(--shell-surface);color:var(--shell-ink); }
+  .phone-shell .chat-message.outgoing { background:var(--shell-tonal); }
+  .phone-shell .chat-copy,.phone-shell .file-browser-row { color:var(--shell-ink); }
+  .phone-shell .chat-header small,.phone-shell .chat-notice,.phone-shell .chat-message small { color:var(--shell-secondary); }
+}

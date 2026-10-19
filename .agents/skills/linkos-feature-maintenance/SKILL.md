@@ -29,7 +29,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
 | 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
-| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、独立电脑窗口、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | Huawei后台SocketException排查及手动应用启动管理恢复、32项私有诊断/#227–228证据见Screen_Background_Diagnostics_2026-10-11；770b9f0恢复/生命周期基线保持，完整实体矩阵继续RD-043；无输入/音频/录像 |
+| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、按画面比例的独立窗口、短控件、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | 4594ad2窗口内容占比修订，#501原生API36横竖屏99.80%–99.95%及生命周期通过，实体RD-061待测、尚未发布；原Huawei后台/恢复矩阵继续RD-043，无输入/音频/录像 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |
@@ -54,7 +54,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 电脑端口号/标签精简、共享聊天文案和导航留白维护见 [两个模块指导](references/modules.md) 的“电脑端简洁文案”；证据与原生待测边界见 Desktop_Simplify_2026-09-28。
 
-手机设备优先布局见 [导航指导](references/modules.md) 与 Phone_Device_Layout 计划：设备/聊天/设置、快照与操作边界及第一阶段入口集中维护；最终#339通过，实体RD-049待集中验收。Windows既有导航不变；历史两模块及更早四导航说明按对应版本阅读，业务协议仍各自独立。
+手机设备优先布局见 [导航指导](references/modules.md) 与 Phone_Device_Layout 计划；电脑同手机三入口/设备卡/单工具详情见[体验简化指导](references/ux-simplification.md)。手机#339/RD-049保留；电脑新布局证据集中Desktop_Phone_UI_2026-10-18，阶段/实体状态按该记录与唯一清单。历史两模块/四导航说明按对应版本阅读，业务协议仍各自独立。
 
 2026-09-28 双通道更新：两个服务可独立开关/共存；纯选路策略、双地址迁移和拒绝/清理约束见 [双通道指导](references/transports.md)。旧“停止后切换模式”操作已替换，历史单通道真机结果不作为本轮通过证据。
 

@@ -1,7 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import "./screen.css";
 import type { ScreenSnapshot } from "./screen-panel";
+import { createViewerChrome } from "./screen-chrome";
 
+const disposeChrome=createViewerChrome(document.querySelector<HTMLElement>(".screen-viewer")!);
 const id=new URLSearchParams(location.search).get("id")??"";
 const image=document.querySelector<HTMLImageElement>("#screen-image")!;
 const empty=document.querySelector<HTMLElement>("#screen-empty")!;
@@ -38,4 +40,4 @@ window.addEventListener("keydown",event=>{if(event.key==="Escape")void invoke("s
 let timer:ReturnType<typeof setTimeout>;
 async function loop(){await update();if(!disposed && !ended)timer=setTimeout(loop,125);}
 void loop();
-window.addEventListener("beforeunload",()=>{disposed=true;clearTimeout(timer);clear("");},{once:true});
+window.addEventListener("beforeunload",()=>{disposed=true;clearTimeout(timer);disposeChrome();clear("");},{once:true});
