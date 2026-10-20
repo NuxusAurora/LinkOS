@@ -1,10 +1,10 @@
 # Handoff
 
-## 2026-10-20 · 文档右键手机照片第一阶段通过
+## 2026-10-20 · 文档右键手机照片撤回，代码保留
 
-用户要求写文档时一级右键“插入手机照片”，并覆盖主流。独立codex/document-photo-insert实现Word/WPS COM、Chrome/Edge扩展/本机桥、Writer UNO包，复用现有系统拍照/DPAPI API。最终#646全组件构建/36桥回归/实际COM激活卸载、Chrome155与Edge155实际扩展/native/OS图片剪贴板/64×40解码及可信paste、原位置和各终止/错误目标拒绝通过，菜单/成片截图已看，限定解耦通过；Writer仅包/语法静态。真实Word/WPS/Writer、各在线服务和手机/OEM仍待集中，未安装日常/发布/推送。方案/范围见[维护](.agents/skills/linkos-feature-maintenance/references/document-photo.md)，准确摘要、失败及643排队误启动不计验收的更正集中[本轮记录](docs/verification/Document_Photo_Insert_2026-10-20.md)。
+用户追加要求“这个功能不合入main，保存相关代码，移除worktree释放空间”。该功能此前已由#649合入，现撤销b675074/7a3ab1c/3d9a4d4的28文件净增量，保留Git历史；完整源码、构建/安装脚本、维护及#646原验收记录仍在`codex/document-photo-insert`（`7a3ab1c0280449a380660f66ce884b600d0c9ba0`），不删除该分支。RD-073改为撤回，不进入默认集中验收。
 
-实现b6750748已本地提交，27输入与被测摘要一致；真实场景统一[RD-073](docs/verification/Real_Device_Pending.md)，不重复维护矩阵。等待独立main合入票及精确候选核对，不发布/推送。
+静态核对：撤销后全树除本轮文字记录外与功能前`34186fc17d48f302e6202a2bb4878e0cb2b9bfbf`一致；原Android/Windows程序、拍照/API及协议没有变化，限定解耦通过。未重新构建或执行虚拟机/真机/视觉测试；旧#646只属于保留分支，不能视作main当前功能通过。原worktree已管理归档、原任务缓存已删除（此前2107文件/144813818逻辑字节，不重复计本轮释放），未安装日常集成。撤回候选按独立main FIFO快进，临时工作区在Git保存并合入后管理归档；实际票据和归档状态以本聊天回执为准。不推送、不安装或发布。
 
 ## 2026-10-20 · 双向媒体剪贴板与小球保存第一阶段通过
 
