@@ -1,18 +1,5 @@
 # Workbook
 
-## task: media-clipboard-20261020
-- 负责人：更完整剪贴板聊天（主代理）
-- 开始：2026-10-20T01:10:00-07:00
-- 更新：2026-10-20T02:22:00-07:00
-- 状态：#656/#658适用第一阶段通过，资源已释放，准备实现提交与main同步
-- 正在做：保存被测源码与证据摘要，提交实现后登记真机清单并排队合入。
-- 为什么：补齐双向图片/视频复制粘贴；拖入小球的媒体保存手机相册、普通文件保存Download/LinkOS。
-- 涉及范围：本worktree内剪贴板/文件系统适配、会话能力与传输、悬浮小球、本机API、契约/测试/维护文档。
-- 共享资源：测试与构建按共享FIFO；不改日常安装、不发布、不推送。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/media-clipboard/LinkOS/.builds/media-clipboard-20261020（按需创建）。
-- 当前改动/影响：基线34186fc，正在合并main7a3ab1c；#641/#644阶段与失败集中本轮verification，#650因main前进未运行即释放。自有未提交快照e31e0d0已应用，三处文档冲突保留双方，待完整验收后提交；stash仅在保存核对后清。AVD/EXE/reverse已清、宿主clipboard恢复。共用D:/tool/LinkOS/.tools/Gradle与node_modules，输出本任务.builds，两个依赖junction；不动日常安装/发布。
-- 协作提示：interactive-mirroring设计同时涉及富内容，但本轮不修改镜像输入/IME/声音；所有适配通过明确服务边界组合。保留其他任务记录。
-
 ## task: interactive-mirroring-20261020
 - 负责人：当前苹果交互对齐聊天
 - 开始：2026-10-20T00:32:00-07:00
@@ -25,6 +12,8 @@
 - 独立缓存区：D:/tool/LinkOS/.builds/interactive-mirroring-20261020（按需创建）；worktree由管理工具创建，完成后登记实际路径。
 - 当前改动/影响：#629设计静态核对已完成；#630仅记录接受，随后从最新main创建codex/interactive-mirroring工作区。功能与各阶段结果按实际验证更新，不复用旧功能通过。
 - 协作提示：保留其他任务记录及所有旧功能/验收状态，不将设计写成已实现或已通过；不推送。
+
+2026-10-20 media-clipboard-20261020结束：实现e4b7add，#656/#658适用第一阶段及#659同步复核通过，#660固定0a89404已本地合入；真实应用/OEM/蓝牙及鼠标OLE拖入待RD-079，限定解耦通过。15,739文件/6,717,435,891逻辑字节任务产物/原始证据/两个唯一profile已删除，依赖junction移除且共享目标保持；管理worktree已归档、Git登记与磁盘源码/产物移除，活动登记结束。准确摘要、历史失败、#660原始摘要断言及票据文字更正集中docs/verification/Media_Clipboard_2026-10-20.md；#661仅四文档收尾，日常两端未替换，不发布、不推送，保留其他任务记录。
 
 2026-10-20 camera-register-20261020结束：用户重新授权UAC，#627现有install-camera.ps1/regsvr32退出0，Program Files实际DLL SHA与已验0.2.5一致，HKLM64本地CLSID指向正确路径；仅安装/注册核对，真实媒体/手机仍原清单。临时三文件1538逻辑字节已删除，活动登记移除；#626登记/#628结果仅文档提交，无源码/发布/推送。准确路径、SHA与范围见docs/verification/Release_0.2.5_2026-10-19.md的2026-10-20补记。
 

@@ -6,7 +6,7 @@
 
 ## 双向媒体剪贴板与小球保存（2026-10-20）
 
-沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。当前实现与边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)、[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)及[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，阶段以验证记录为准。
+沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。实现e4b7add已随0a89404本地合入，#656/#658适用第一阶段及#659同步复核通过，实体待RD-079；日常安装未更新。准确摘要/清理/合入更正见[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，原始产物已删除，按源码重建。边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)及[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)。
 
 先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
 
