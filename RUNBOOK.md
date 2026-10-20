@@ -4,6 +4,8 @@
 
 #668第一阶段通过，复跑继续scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.5>和唯一server/publish-linkos.py；实际版本/SHA/命令与未测边界见docs/verification/Release_0.2.6_2026-10-20.md。先FIFO固定候选合入，另票使用既有SSH/aurora-release.lock一次发布并完整下载验SHA。#669固定e14e1a0已合入，#670一次发布及两清单/两delta/四公网SHA通过；可从https://nuxusaurora.cn/updates/linkos/windows/0.2.6/LinkOS-0.2.6-setup.exe与https://nuxusaurora.cn/updates/linkos/android/9/LinkOS.apk下载。旧公开载荷保持，未手动更新日常双端；实体未测范围保持唯一清单。
 
+#671发布记录918ed3b已合入并再次核对449输入/四SHA；本轮包、临时备份、独占AVD/编译/profile与原始证据已删除，工作区已管理归档，旧本地缓存路径不可用。复跑从源码及不可变公开0.2.6恢复精确基线，不能依赖已删除候选；完整清理数量和范围集中本轮记录。#672仅四文档收尾，不重发服务器或安装日常版本。
+
 ## 文档右键手机照片已撤回（2026-10-20）
 
 用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
