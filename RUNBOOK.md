@@ -4,6 +4,14 @@
 
 用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
 
+## 双向媒体剪贴板与小球保存（2026-10-20）
+
+沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。当前实现与边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)、[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)及[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，阶段以验证记录为准。
+
+先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
+
+本机业务操作：`scripts/desktop-api.py --method POST --path /v1/files/save-to-phone --json <device/path对象>`；返回accepted后GET /v1/files观察终态。旧客户端或超限明确失败，不自动转存旧收件位置。图片32MiB、视频256MiB剪贴板上限，显式save沿用2GiB。当前粘贴引用的私有文件属于运行依赖，不按测试缓存删除；日常安装/发布不在本轮范围。
+
 ## 投屏交互与声音（2026-10-20）
 
 用户已接受免Root边界；[设计](docs/plans/Interactive_Mirroring.md)、[维护及复跑入口](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)、[实际验证](docs/verification/Interactive_Mirroring_2026-10-20.md)。手机选择可信Wi-Fi电脑，按次系统投屏确认；可选控制/媒体声音。控制须用户在系统启用LinkOS无障碍，API31键盘和富内容须选择LinkOS输入法；不能自动确认设置。电脑镜像画面支持鼠标/拖动/滚动、键盘组合提交，菜单含导航/独立音量/文件目标及取消；黑边/菜单不转发输入。电脑拖入当前MIME编辑器仅表示交给App；手机源App显式分享至LinkOS并点击发送，电脑文件架再原生拖到文件夹。

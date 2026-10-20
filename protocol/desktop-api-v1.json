@@ -172,6 +172,12 @@
     },
     {
       "method": "POST",
+      "path": "/v1/files/save-to-phone",
+      "body": {"device":"64 lowercase hex trusted ID","path":"absolute local file; max4096 UTF8 bytes"},
+      "result": "Queues explicit transfer-v1 save purpose to one content-capable trusted phone. Images/videos publish to the phone album, ordinary files to Download/LinkOS. Clipboard consent is independent. accepted is queue admission; observe /v1/files completion. Sources remain confined to instance fixtures in test instances."
+    },
+    {
+      "method": "POST",
       "path": "/v1/files/action",
       "body": {
         "device": "trusted ID",

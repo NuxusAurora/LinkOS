@@ -65,15 +65,15 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     catch(e){notice(String(e))}finally{picking=false;await refresh()}
   }
   el(".chat-attach").onclick=()=>void attachments();el(".attachment-close").onclick=()=>{el(".attachment-panel").hidden=true};el(".system-picker").onclick=()=>void pickFile();
-  async function dropped(paths:string[]){
+  async function dropped(paths:string[],saveToPhone=false){
     if(uploading){notice("拖入文件正在发送，请稍后");return false}if(!devices.some(d=>d.device_id===selected&&d.connected)){notice("先连接并选择接收手机");return false}if(paths.length>20){notice("每次最多拖入 20 个文件");return false}
     uploading=true;const recipient=selected;
     try{for(const path of paths){if(tasks.some(t=>t.device_id===recipient&&active(t)))throw new Error("当前手机已有文件任务，请完成后重试");const old=tasks.filter(t=>t.device_id===recipient).sort((a,b)=>a.updated_at-b.updated_at).at(-1)?.id;
-      await invoke("send_file_path",{device:recipient,path});notice("已拖入文件，正在发送");const start=Date.now();let done=false;
+      await invoke(saveToPhone?"save_file_path":"send_file_path",{device:recipient,path});notice(saveToPhone?"正在保存到手机":"已拖入文件，正在发送");const start=Date.now();let done=false;
       while(Date.now()-start<7200000){await new Promise(r=>setTimeout(r,500));tasks=(await invoke<{tasks:Task[]}>("transfer_status")).tasks;const current=tasks.filter(t=>t.device_id===recipient).sort((a,b)=>a.updated_at-b.updated_at).at(-1);
         if((!current||current.id===old)&&Date.now()-start>30000)throw new Error("文件任务未能开始，请重试");if(current&&current.id!==old&&!active(current)){if(current.phase!=="completed")throw new Error("文件未完成，剩余拖入文件已停止");done=true;break}if(!devices.some(d=>d.device_id===recipient&&d.connected))throw new Error("连接已断开，剩余文件未发送");}
       if(!done)throw new Error("等待文件超时");
-    }notice("拖入的文件已全部发送完成");return true}catch(e){notice(String(e));return false}finally{uploading=false;await refresh()}
+    }notice(saveToPhone?"已保存到手机":"拖入的文件已全部发送完成");return true}catch(e){notice(String(e));return false}finally{uploading=false;await refresh()}
   }
   if(!native){el(".chat-connection").textContent="未连接 · 界面预览";el(".chat-peer-label").hidden=true;}
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);window.addEventListener("beforeunload",()=>{clearInterval(timer);unsubscribe?.();},{once:true});

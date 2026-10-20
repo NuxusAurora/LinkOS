@@ -1,4 +1,6 @@
 use std::sync::atomic::{AtomicIsize, Ordering};
+#[path="native_clipboard_media.rs"]
+mod media;
 use windows::Win32::{
     Foundation::{GlobalFree, HANDLE, HWND},
     System::{
@@ -13,18 +15,21 @@ use windows::Win32::{
 #[derive(Default)]
 pub struct NativeClipboard {
     owner: AtomicIsize,
+    source_root:std::sync::Mutex<Option<std::path::PathBuf>>,
 }
 impl NativeClipboard {
     pub fn set_owner(&self, hwnd: isize) {
         self.owner.store(hwnd, Ordering::Relaxed);
     }
+    pub fn confine_sources(&self,root:std::path::PathBuf){*self.source_root.lock().unwrap()=Some(root);}
+    pub fn clean_abandoned_media(&self,root:&std::path::Path)->Result<(),String>{self.clean_media_cache(root)}
 }
 struct Open;
-impl crate::peripherals::PhotoAccess for NativeClipboard {
-    fn prepare(
+impl NativeClipboard {
+    fn prepare_image(
         &self,
         path: &std::path::Path,
-    ) -> Result<Box<dyn crate::peripherals::PreparedPhoto>, String> {
+    ) -> Result<PreparedImage, String> {
         use image::ImageDecoder;
         let owner = self.owner.load(Ordering::Relaxed);
         if owner == 0 {
@@ -83,19 +88,24 @@ impl crate::peripherals::PhotoAccess for NativeClipboard {
         for u in units {
             drop.extend_from_slice(&u.to_le_bytes());
         }
-        Ok(Box::new(PreparedImage {
+        Ok(PreparedImage {
             owner,
             dib,
             png: png.into_inner(),
             drop,
-        }))
+            expected_sequence:None,
+        })
     }
+}
+impl crate::peripherals::PhotoAccess for NativeClipboard {
+    fn prepare(&self,path:&std::path::Path)->Result<Box<dyn crate::peripherals::PreparedPhoto>,String>{Ok(Box::new(self.prepare_image(path)?))}
 }
 struct PreparedImage {
     owner: isize,
     dib: Vec<u8>,
     png: Vec<u8>,
     drop: Vec<u8>,
+    expected_sequence:Option<u32>,
 }
 impl crate::peripherals::PreparedPhoto for PreparedImage {
     fn commit(&self) -> Result<(), String> {
@@ -104,11 +114,13 @@ impl crate::peripherals::PreparedPhoto for PreparedImage {
             dib,
             png,
             drop,
+            expected_sequence,
         } = self;
         unsafe {
             OpenClipboard(Some(HWND(*owner as *mut _)))
                 .map_err(|_| "剪贴板正忙，可稍后重新复制")?;
             let _open = Open;
+            if expected_sequence.is_some_and(|n|n!=GetClipboardSequenceNumber()){return Err("复制内容已变化，请重新复制".into())}
             EmptyClipboard().map_err(|_| "剪贴板无法写入")?;
             fn put(format: u32, bytes: &[u8]) -> Result<(), String> {
                 unsafe {
@@ -130,6 +142,7 @@ impl crate::peripherals::PreparedPhoto for PreparedImage {
             }
             put(8, &dib)?;
             put(15, &drop)?;
+            media::origin()?;
             let png_name = "PNG".encode_utf16().chain([0]).collect::<Vec<_>>();
             let format = RegisterClipboardFormatW(windows::core::PCWSTR(png_name.as_ptr()));
             if format != 0 {
@@ -236,6 +249,9 @@ mod photo_tests {
     }
 }
 impl crate::clipboard::Access for NativeClipboard {
+    fn read_media(&self,dir:&std::path::Path)->Result<Option<std::sync::Arc<crate::clipboard::MediaFile>>,String>{self.media_read(dir)}
+    fn write_media(&self,path:&std::path::Path,mime:&str,sequence:u32)->Result<(),String>{self.media_write(path,mime,sequence)}
+    fn prepare_media(&self,path:&std::path::Path,mime:&str)->Result<Option<Box<dyn crate::clipboard::PreparedMedia>>,String>{Ok(Some(self.media_prepare(path,mime)?))}
     fn sequence(&self) -> u32 {
         unsafe { GetClipboardSequenceNumber() }
     }

@@ -14,6 +14,7 @@ interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fu
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
     val mirrorV1:Boolean get()=false
+    val contentV1:Boolean get()=false
     val nameSyncV1:Boolean get()=false
     val experienceV1:Boolean get()=false
     val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()

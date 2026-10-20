@@ -17,6 +17,7 @@ data class AuthMessage(val v: Int = 1, val mode: String, val public_key: String,
 
 object PairingProtocol {
     const val NAME_SYNC_ALPN="linkos-name-sync-v1"
+    const val CONTENT_ALPN="linkos-content-v1"
     fun isName(text:String)=runCatching {
         val value=com.google.gson.JsonParser.parseString(text).asJsonObject.get("type")
         value?.isJsonPrimitive==true && value.asJsonPrimitive.isString && value.asString=="device_name"

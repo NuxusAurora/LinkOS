@@ -1,5 +1,18 @@
 # Workbook
 
+## task: media-clipboard-20261020
+- 负责人：更完整剪贴板聊天（主代理）
+- 开始：2026-10-20T01:10:00-07:00
+- 更新：2026-10-20T02:22:00-07:00
+- 状态：#656/#658适用第一阶段通过，资源已释放，准备实现提交与main同步
+- 正在做：保存被测源码与证据摘要，提交实现后登记真机清单并排队合入。
+- 为什么：补齐双向图片/视频复制粘贴；拖入小球的媒体保存手机相册、普通文件保存Download/LinkOS。
+- 涉及范围：本worktree内剪贴板/文件系统适配、会话能力与传输、悬浮小球、本机API、契约/测试/维护文档。
+- 共享资源：测试与构建按共享FIFO；不改日常安装、不发布、不推送。
+- 独立缓存区：C:/Users/jacky/.codex/worktrees/media-clipboard/LinkOS/.builds/media-clipboard-20261020（按需创建）。
+- 当前改动/影响：基线34186fc，正在合并main7a3ab1c；#641/#644阶段与失败集中本轮verification，#650因main前进未运行即释放。自有未提交快照e31e0d0已应用，三处文档冲突保留双方，待完整验收后提交；stash仅在保存核对后清。AVD/EXE/reverse已清、宿主clipboard恢复。共用D:/tool/LinkOS/.tools/Gradle与node_modules，输出本任务.builds，两个依赖junction；不动日常安装/发布。
+- 协作提示：interactive-mirroring设计同时涉及富内容，但本轮不修改镜像输入/IME/声音；所有适配通过明确服务边界组合。保留其他任务记录。
+
 ## task: interactive-mirroring-20261020
 - 负责人：当前苹果交互对齐聊天
 - 开始：2026-10-20T00:32:00-07:00

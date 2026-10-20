@@ -1,4 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Instrumentation runs in the target UID; this opt-in test APK scene must be launchable from it. -->
-    <application android:allowAudioPlaybackCapture="true"><activity android:name="dev.linkos.app.screen.ScreenVideoMotionActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /><activity android:name="dev.linkos.app.mirror.MirrorSourceActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /></application>
+    <!-- Keep ordinary androidTest clipboard scenes when the opt-in manifest replaces that source set. -->
+    <application android:allowAudioPlaybackCapture="true">
+        <activity android:name="dev.linkos.app.clipboard.ClipboardPasteActivity" android:exported="true" android:label="媒体粘贴测试" />
+        <activity android:name="dev.linkos.app.clipboard.ClipboardSourceActivity" android:exported="true" android:label="剪贴板来源测试" />
+        <activity android:name="dev.linkos.app.screen.ScreenVideoMotionActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+        <activity android:name="dev.linkos.app.mirror.MirrorSourceActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
 </manifest>

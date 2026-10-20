@@ -10,12 +10,12 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
-interface SelectedFile {val name:String;fun open():InputStream}
+interface SelectedFile {val name:String;val content:FileContent? get()=null;fun valid()=true;fun release(){};fun open():InputStream}
 interface PendingFile {val stream:OutputStream;fun commit():String;fun abort();fun discard()=abort()}
-fun interface ReceiveDestination {fun create(name:String):PendingFile}
+fun interface ReceiveDestination {fun create(name:String):PendingFile;fun create(offer:FileControl):PendingFile {require(offer.content==null){"此接收端不支持媒体用途"};return create(offer.name)}}
 data class TransferState(
     val connectedId:String?=null,val deviceName:String="",val id:String="",val name:String="",val direction:String="",val phase:String="idle",
-    val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String=""
+    val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String="",val purpose:String=""
 ) {val active get()=phase in setOf("preparing","waiting","offered","transferring","verifying")}
 
 class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime,private val autoReceive:()->Boolean={false}):SessionExtension {
@@ -50,6 +50,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
     private inner class Engine(val connection:SecureConnection) {
         val queue=Channel<Input>(8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
         var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
+        var selected:SelectedFile?=null
         var offset=0L;var awaiting=0L;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
         fun live()=engine===this && socket===connection
         fun publish(phase:String,bytes:Long=offset,detail:String,location:String=state.value.location)=synchronized(lifecycle) {
@@ -58,9 +59,9 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun emit(c:FileControl)=synchronized(lifecycle) {check(live());connection.send(TransferProtocol.encode(c))}
         fun cleanup() {
-            val oldSource=source;val oldPending=pending
+            val oldSource=source;val oldPending=pending;val oldSelected=selected;selected=null
             source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;finished=false
-            try {oldSource?.close()} finally {oldPending?.discard()}
+            try {oldSource?.close()} finally {try{oldPending?.discard()}finally{oldSelected?.release()}}
         }
         fun end(phase:String,detail:String) {publish(phase,detail=detail);cleanup()}
         fun fail(code:String,detail:String) {offer?.let {runCatching {emit(FileControl("error",it.id,code=code))}};end("failed",detail)}
@@ -69,23 +70,26 @@ class TransferController(private val destination:ReceiveDestination,private val 
                 val next=if(offer==null) queue.receive() else withTimeoutOrNull(((deadline-nanos())/1000000).coerceAtLeast(1)) {queue.receive()}
                 if(next==null) {fail("timeout","等待超时，请重新发送");continue}
                 try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {fail("storage",e.message?:"传输失败，请检查文件或存储空间")} finally {if(next is Input.Send)sendPending.set(false)}
-            }} finally {runCatching {cleanup()};queue.close()}
+            }} finally {runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send)runCatching{queued.file.release()}}}
         }
         fun begin(o:FileControl,direction:String) {
             check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;finished=false;started=nanos();deadline=nanos()+120_000_000_000
-            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="")}
+            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=o.content?.purpose?:"")}
         }
         suspend fun handle(input:Input) {
             when(input) {
                 is Input.Send -> {
-                    if(offer!=null)return
+                    if(offer!=null){input.file.release();return}
+                    selected=input.file
+                    check(input.file.valid()) {"复制内容已变化，请重新复制"}
+                    require(input.file.content==null || connection.contentV1){"双方更新后才能同步媒体"}
                     require(TransferProtocol.validName(input.file.name)) {"文件名称不支持，请重命名后重试"}
                     val random=ByteArray(16).also {SecureRandom().nextBytes(it)};val id=random.joinToString("") {"%02x".format(it)}
-                    begin(FileControl("offer",id,name=input.file.name),"send");publish("preparing",0,"正在校验所选文件…");input.started(id)
+                    begin(FileControl("offer",id,name=input.file.name,content=input.file.content),"send");publish("preparing",0,"正在校验所选文件…");input.started(id)
                     val digest=MessageDigest.getInstance("SHA-256");var size=0L;val buffer=ByteArray(TransferProtocol.CHUNK)
                     input.file.open().use { stream -> while(true) {currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};val n=stream.read(buffer);if(n<0)break;if(n==0)continue;size+=n;require(size<=TransferProtocol.MAX_FILE) {"文件超过 2 GiB 上限"};digest.update(buffer,0,n)} }
                     source=input.file.open();offer=offer!!.copy(size=size,sha256=digest.digest().joinToString("") {"%02x".format(it)})
-                    currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};emit(offer!!);deadline=nanos()+120_000_000_000;publish("waiting",0,"等待对方接收")
+                    currentCoroutineContext().ensureActive();check(input.file.valid()){ "复制内容已变化，请重新复制" };if(cancelled.get()) {end("cancelled","已取消发送");return};emit(offer!!);deadline=nanos()+120_000_000_000;publish("waiting",0,"等待对方接收")
                 }
                 Input.Accept -> if(offer!=null && source==null && pending==null && state.value.phase=="offered") accept()
                 Input.Reject -> if(offer!=null && source==null && pending==null) {emit(FileControl("reject",offer!!.id));end("rejected","已拒绝接收")}
@@ -98,13 +102,13 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun accept() {
             val o=offer!!;check(live() && !cancelled.get())
-            val created=destination.create(o.name)
+            val created=destination.create(o)
             pending=created;check(live() && !cancelled.get())
             hash=MessageDigest.getInstance("SHA-256");deadline=nanos()+30_000_000_000
             emit(FileControl("accept",o.id));publish("transferring",0,"正在接收")
         }
         fun control(c:FileControl) {
-            if(c.type=="offer") {if(offer!=null || sendPending.get()) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");if(autoReceive())accept();return}
+            if(c.type=="offer") {require(c.content==null || connection.contentV1){"未协商媒体传输"};if(offer!=null || sendPending.get()) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");if(autoReceive() || c.content?.purpose=="clipboard")accept();return}
             val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}
             when(c.type) {
                 "accept" -> {require(source!=null && offset==0L && awaiting==0L && !finished);pump()}
@@ -118,7 +122,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
             }
         }
         fun pump() {
-            val o=offer!!;val stream=source?:error("非发送任务");check(live());if(cancelled.get())return
+            val o=offer!!;val stream=source?:error("非发送任务");check(live() && selected?.valid()!=false){"复制内容已变化，请重新复制"};if(cancelled.get())return
             deadline=nanos()+30_000_000_000
             if(offset==o.size) {require(stream.read()==-1) {"文件已变化，请重新选择"};finished=true;emit(FileControl("finish",o.id));publish("verifying",o.size,"对方正在校验文件");return}
             val buffer=ByteArray((o.size-offset).coerceAtMost(TransferProtocol.CHUNK.toLong()).toInt());var n=0

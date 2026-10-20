@@ -29,7 +29,7 @@ async fn send_files(state:&Sessions,c:Files,batch:&str)->Result<Value,String>{
     if c.paths.is_empty()||c.paths.len()>20 || !["content","share","save"].contains(&c.mode.as_str()) || (c.mode=="content")!=(c.editor>0){return Err("每次最多拖入20个文件，请选择交付方式".into())}
     let paths:Vec<PathBuf>=c.paths.iter().map(PathBuf::from).collect();
     for p in &paths {crate::runtime_config::reject_links(p)?;if !p.is_absolute()||!p.is_file()||std::fs::metadata(p).map_err(|_|"文件不可读")?.len()>crate::transfer_protocol::MAX_FILE{return Err("请选择不超过2GiB的普通文件".into())}}
-    let (hub,files)={let s=state.lock().await;(s.mirror.clone(),s.files.clone())};let (device,_,_)=hub.context(&c.id)?;let mut completed=Vec::new();
+    let (hub,files)={let s=state.lock().await;(s.mirror.clone(),s.files.clone())};let (device,_,_)=hub.context(&c.id)?;let mut completed=Vec::new();let mut delivery_detail=String::new();
     for path in paths {
         if !hub.batch_live(&c.id,batch){return Err("文件批次已结束".into())}
         let mut progress=files.subscribe();let name=path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -40,14 +40,14 @@ async fn send_files(state:&Sessions,c:Files,batch:&str)->Result<Value,String>{
             if !hub.batch_live(&c.id,batch)||Instant::now()>deadline {return Err("镜像已结束或传输超时，剩余文件未发送".into())}
             let row=match tokio::time::timeout(Duration::from_millis(200),progress.recv()).await {Ok(Ok(p))=>Some(p),_=>files.snapshot().tasks.into_iter().find(|p|p.device_id==device&&p.id==handle.id)};
             let Some(row)=row.filter(|p|p.device_id==device&&p.direction=="send"&&p.id==handle.id)else{continue};
-            if row.phase=="completed" {hub.deliver_batch(&c.id,&row.id,if c.mode=="share"{"save"}else{&c.mode},c.editor,batch)?;wait_delivery(&hub,&c.id,batch,&row.id).await?;completed.push(row.id);hub.batch_update(&c.id,batch,completed.len(),"文件已接收".into(),true);break}
+            if row.phase=="completed" {hub.deliver_batch(&c.id,&row.id,if c.mode=="share"{"save"}else{&c.mode},c.editor,batch)?;delivery_detail=wait_delivery(&hub,&c.id,batch,&row.id).await?;completed.push(row.id);hub.batch_update(&c.id,batch,completed.len(),"文件已接收".into(),true);break}
             if ["failed","cancelled","rejected"].contains(&row.phase.as_str()){return Err(row.detail)}
         }
     }
-    if c.mode=="share" {hub.deliver_group(&c.id,batch,&completed)?;wait_delivery(&hub,&c.id,batch,batch).await?;}
-    Ok(json!({"transfers":completed}))
+    if c.mode=="share" {hub.deliver_group(&c.id,batch,&completed)?;delivery_detail=wait_delivery(&hub,&c.id,batch,batch).await?;}
+    Ok(json!({"transfers":completed,"detail":delivery_detail}))
 }
-async fn wait_delivery(hub:&crate::mirror::Hub,id:&str,batch:&str,key:&str)->Result<(),String>{let deadline=Instant::now()+Duration::from_secs(15);loop {if !hub.batch_live(id,batch){return Err("批次已取消，已接收文件保留".into())}if let Some((ok,detail))=hub.delivery(id,key)?{return if ok{Ok(())}else{Err(detail)}}if Instant::now()>deadline{return Err("手机交付未确认，已接收文件保留".into())}tokio::time::sleep(Duration::from_millis(50)).await}}
+async fn wait_delivery(hub:&crate::mirror::Hub,id:&str,batch:&str,key:&str)->Result<String,String>{let deadline=Instant::now()+Duration::from_secs(15);loop {if !hub.batch_live(id,batch){return Err("批次已取消，已接收文件保留".into())}if let Some((ok,detail))=hub.delivery(id,key)?{return if ok{Ok(detail)}else{Err(detail)}}if Instant::now()>deadline{return Err("手机交付未确认，已接收文件保留".into())}tokio::time::sleep(Duration::from_millis(50)).await}}
 pub async fn drag(app:tauri::AppHandle,state:&Sessions,c:Drag)->Result<Value,String>{
     let hub=state.lock().await.mirror.clone();let (_,binding,_)=hub.context(&c.id)?;let path=hub.drag_path(&c.id,&c.file)?;
     let window=app.get_webview_window(&format!("video-{}",c.id)).ok_or("镜像窗口已关闭")?;let hwnd=window.hwnd().map_err(|_|"镜像窗口不可用")?.0 as isize;
@@ -63,7 +63,7 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{match c {
     Command::Files(c)=>{
         if c.paths.is_empty()||c.paths.len()>20||c.paths.iter().any(|p|p.is_empty()||p.len()>4096||p.chars().any(char::is_control))||!["content","share","save"].contains(&c.mode.as_str())||(c.mode=="content")!=(c.editor>0){return Err("拖入文件或交付方式无效".into())}
         let hub=state.lock().await.mirror.clone();let batch=hub.begin_batch(&c.id,c.paths.len())?;let id=c.id.clone();let task_batch=batch.clone();let state=state.clone();
-        tokio::spawn(async move{let result=send_files(&state,c,&task_batch).await;let done=hub.snapshot().batch.done;hub.batch_update(&id,&task_batch,done,result.err().unwrap_or_else(||"文件已传输并提交交付".into()),false);});
+        tokio::spawn(async move{let result=send_files(&state,c,&task_batch).await;let done=hub.snapshot().batch.done;hub.batch_update(&id,&task_batch,done,match result{Ok(value)=>value["detail"].as_str().unwrap_or("文件已保存").into(),Err(error)=>error},false);});
         Ok(json!({"accepted":true,"batch":batch}))
     },
     Command::Cancel(c)=>{state.lock().await.mirror.cancel_batch(&c.id,&c.batch)?;Ok(json!({"accepted":true}))},

@@ -33,5 +33,5 @@ export function installMirrorInput(id:string,canvas:HTMLCanvasElement,editor:HTM
   });
   editor.addEventListener('blur',()=>{editor.value='';composing=false;compositionEditor=undefined;release();});
   window.addEventListener('blur',release);document.addEventListener('visibilitychange',release);
-  return {navigate:(key:string)=>send('navigate',{key}),release,locate,dispose:()=>{release();disposed=true;clearInterval(timer);window.removeEventListener('blur',release);document.removeEventListener('visibilitychange',release);}};
+  return {ready:live,navigate:(key:string)=>send('navigate',{key}),release,locate,dispose:()=>{release();disposed=true;clearInterval(timer);window.removeEventListener('blur',release);document.removeEventListener('visibilitychange',release);}};
 }

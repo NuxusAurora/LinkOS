@@ -28,6 +28,8 @@ data class ClipboardState(val enabled:Boolean=false,val connected:Boolean=false,
 
 /** Calls are serialized by the app's main dispatcher, like PairingController. */
 class ClipboardController(private val port:ClipboardPort,private val now:()->Long=System::currentTimeMillis,private val persist:(Boolean,Boolean)->Unit={_,_->}):SessionExtension {
+    @Volatile var epoch=0L;private set
+    @Volatile var mediaSupported=false;private set
     private val mutable=MutableStateFlow(ClipboardState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null
     private val received=linkedMapOf<String,String>()
@@ -59,6 +61,7 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
         describe()
     }
     override fun connected(target:PairingTarget,connection:SecureConnection) {
+        mediaSupported=connection.contentV1
         socket=connection;clear();rateAt=now();rate=0
         mutable.value=state.value.copy(connected=true,peerEnabled=false)
         if(pendingSetting!=null)connection.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled=if(pendingSetting==true)"on" else "off")))
@@ -67,9 +70,10 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
     }
     override fun disconnected(connection:SecureConnection) {
         if(socket!==connection)return
-        socket=null;clear();mutable.value=state.value.copy(connected=false,peerEnabled=false);describe()
+        socket=null;mediaSupported=false;clear();mutable.value=state.value.copy(connected=false,peerEnabled=false);describe()
     }
-    private fun clear(){received.clear();pending.clear();lastText=null;lastSentId=null}
+    private fun clear(){epoch++;received.clear();pending.clear();lastText=null;lastSentId=null}
+    fun mediaStatus(detail:String){mutable.value=state.value.copy(detail=detail)}
     fun ready()=state.value.enabled && state.value.connected && state.value.peerEnabled
     fun baseline(text:String?){lastText=text;lastSentId=null}
     fun capture(text:String,kind:String="text"):Boolean {

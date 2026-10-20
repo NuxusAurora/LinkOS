@@ -37,3 +37,15 @@ API31 rev5 AOSP x86_64/emulator-5584与API36官方AVD/emulator-5580，输入/IME
 #657已清理仪器、EXE/媒体子进程、AVD/watchdog和自有reverse，删除闲置的第一次短测profile183文件/10009674逻辑字节以复用同名测试实例；恢复当时AVD原17私有文件（tar104960字节，SHA256 81b72bd5b609b1ba0bb75463942408ca0ef8ff8b9e3a389fdeb0b34e2eb819b4）并逐项SHA及原权限/设置核对，任务只读内容缓存已清。此前#652备份不替代本轮较新的原状态。
 
 下一步：保存已验实现，登记唯一真机清单，核对最新main及最终交互反馈/菜单边界，复验后合入。真正Explorer交互、实体端到端性能、第三方App矩阵和听感仍未验证；功能维护、HANDOFF/RUNBOOK最终覆盖及解耦后置结论在最终集成收尾同步。
+
+## main媒体剪贴板集成与#662
+
+先将仅文档撤回main593bd7b合并为71cc915，核心运行源码沿用#657；随后保留main0a89404的双向媒体剪贴板，逐项解决content协商、用途/租约与tracked发送的冲突，保留两类输入、独立签名能力、所有终态Engine.clear及双方回归，未恢复文档照片集成。最终桌面修订仅遮挡拒绝拖入、有效帧检查和实际交付结果/短错误保留。
+
+#662冻结449项SHA256 fa3f5995ecdcb33e078807ba81bd043916e4eb1b608d1a2e1217f5fbaea34ee1，测试后相同；Rust库10/主157（18忽略）、core130、Node33、API客户端3、启动器5、TS/Vite、双APK/lint/嵌入前端EXE通过。EXE 2a76af80b4e31791129dcf4b98b66516e4c98c77dc9e7136ecf45d1686c9a5e5；APK 3e4a12dc76f4ed384ab806aaad9d78e8d2384cc678600a6e2e1196f0ce12eef7；仪器ab2eeb1560ea9ed4299d0b638b51e7d0692ef4c637a4db8f5525b5b83f8d979d。
+
+API36实际EXE完整20秒镜像流程OK1，双向SHA/跨UID内容、非零默认输出、旋转/PC停止/重启/锁屏通过；最终批次准确为“内容已插入，尚未发送”，实际WebView菜单/工具栏elementFromPoint均非画布。已查看真实菜单截图，44px目标/文件名/音量/交付短状态完整；原生Explorer/真正OS拖入仍未测。合并未改API31输入/Recorder和音频/编码算法，保留#657对应源版本的API31与600秒限定证据，不声称本合并版本重跑600秒或实体。
+
+同票媒体剪贴板实际TLS图片已到Android，但独立UID粘贴页ActivityNotFound而失败：opt-in videoStream manifest替换默认androidTest清单，漏掉新ClipboardPasteActivity。整票如实failed；释放后只补测试清单的原剪贴板两页与通知声明，产品源码不变，再领票复验媒体及镜像场景兼容。
+
+#662仪器、EXE34908/媒体子进程、AVD25988/watchdog与自有reverse均清理，宿主剪贴板由原宿主finally恢复。恢复当时AVD17私有文件，tar104960字节SHA256 4178794a180ee831da36ce93e5554d6a530f58b6b16dbc08e85d01590ef17b8b，逐文件SHA/原IME/无障碍/录音及通知权限核对；普通日常PID11624保持。原始文件待活动任务依赖解除后统一删除。

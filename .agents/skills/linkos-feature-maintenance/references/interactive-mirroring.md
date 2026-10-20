@@ -22,6 +22,6 @@
 
 先协议/共享向量和纯状态机，再平台适配，最后组合根/窗口/API；新动作不得通过通用Intent或ADB逃逸。修改录音必须复查projection唯一所有权、generation与MONOTONIC时基；修改文件复查取消令牌所有终态、旧batch/旧编辑器拒绝、Provider跨UID只读和TTL；修改窗口检查高DPI坐标、遮挡、组合输入及失焦释放。
 
-按共享FIFO冻结源码后执行Rust/core/Node/Python客户端、TS/Vite、双APK/lint；Android设备入口`MirrorInputDeviceTest`、`MirrorCaptureDeviceTest`、`MirrorBridgeDeviceTest`，独立测试APK UID的`MirrorSourceActivity`提供可验证编辑器/媒体。构建测试场景使用`scripts/screen-video-stream.init.gradle`，宿主`scripts/mirror-device-test.mjs --python <Python> --exe <嵌入前端EXE> --ticket <票> --owner <owner> --out <独立输出> --seconds 20`；600秒按影响选用。必须精确serial、独立test-instance和原生媒体helper，测试前备份/结束逐字节恢复AVD身份/权限/输入法，不覆盖日常安装。复跑从源码重建，不依赖旧临时路径。
+按共享FIFO冻结源码后执行Rust/core/Node/Python客户端、TS/Vite、双APK/lint；Android设备入口`MirrorInputDeviceTest`、`MirrorCaptureDeviceTest`、`MirrorBridgeDeviceTest`，独立测试APK UID的`MirrorSourceActivity`提供可验证编辑器/媒体。构建测试场景使用`scripts/screen-video-stream.init.gradle`，它替换androidTest manifest，修改时须在videoStream清单保留普通剪贴板测试页及新增场景，不能只同步默认androidTest清单，宿主`scripts/mirror-device-test.mjs --python <Python> --exe <嵌入前端EXE> --ticket <票> --owner <owner> --out <独立输出> --seconds 20`；600秒按影响选用。必须精确serial、独立test-instance和原生媒体helper，测试前备份/结束逐字节恢复AVD身份/权限/输入法，不覆盖日常安装。复跑从源码重建，不依赖旧临时路径。
 
 #657：Rust10+150、core126、Node33、API客户端3、构建/lint通过；API31/36真实连续手势/Unicode/IME各OK1，API31同projection采集OK1，API36真实TLS/系统授权/原生EXE/跨UID内容与双向原件SHA及20/600秒流程通过。600秒29.326fps、绘制队列≤4、恢复/错误0；本地解码尾部P95 22.3ms仅此段，PCM队列非零不等于听感。实际Explorer拖放、Windows物理输入法、高DPI、多App兼容、OEM后台/网络、声学同步和端到端延迟仍按RD-074–078集中真机验收。适用解耦审查与功能证据分别记录，不把编译或测试场景视作苹果级体验验收。

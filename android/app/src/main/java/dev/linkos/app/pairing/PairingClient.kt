@@ -34,7 +34,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
-        if(!video){request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1")}
+        if(!video){request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1")}
         if(mirrorAudio)request.header("X-LinkOS-Mirror-Audio","1")
         val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -45,6 +45,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
                         override val mirrorV1=!video && response.header("X-LinkOS-Mirror")=="1"
+                        override val contentV1 = !video && response.header("X-LinkOS-Content")=="1"
                         override val nameSyncV1 = !video && response.header("X-LinkOS-Name-Sync")=="1"
                         override val experienceV1 = !video && response.header("X-LinkOS-Experience")=="1"
                         override val queuedBytes get() = webSocket.queueSize()

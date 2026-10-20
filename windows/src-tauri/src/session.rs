@@ -264,7 +264,7 @@ impl SessionService {
         if self.bluetooth_task.as_ref().is_some_and(ServiceTask::running) {return Err("蓝牙服务已经开启".into());}
         self.stop_bluetooth().await;
         let mut identity=Identity::load(&self.dir,vec![])?;
-        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::NAME_SYNC_ALPN.to_vec()];
+        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
         let shared=self.shared_state()?;
         let(listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
         let(cancel,stop)=watch::channel(false); self.identity=identity.id.clone();
@@ -500,13 +500,14 @@ async fn mirror_audio_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
 }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
-    let (ws,media_path,automatic_audio,name_sync,mirror,mirror_audio)=timeout(Duration::from_secs(15),async {
+    let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
         let mut media_path=false;
         let mut automatic_audio=false;
         let mut name_sync=false;
         let mut mirror=false;let mut mirror_audio=false;
+        let mut content_v1=false;
         let ws = accept_hdr_async_with_config(stream, |req: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
             let path=req.uri().path_and_query().map(|p| p.as_str());media_path=path==Some("/linkos/media");
             if !matches!(path,Some("/linkos")|Some("/linkos/media")) || req.headers().contains_key("origin") {
@@ -517,13 +518,15 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
             mirror=!media_path && req.headers().get("x-linkos-mirror").is_some_and(|v|v=="1");
             mirror_audio=media_path && req.headers().get("x-linkos-mirror-audio").is_some_and(|v|v=="1");
             if mirror {response.headers_mut().insert("x-linkos-mirror","1".parse().unwrap());}
+            content_v1=!media_path && req.headers().get("x-linkos-content").is_some_and(|v|v=="1");
+            if content_v1 {response.headers_mut().insert("x-linkos-content","1".parse().unwrap());}
             if name_sync {response.headers_mut().insert("x-linkos-name-sync","1".parse().unwrap());}
             if automatic_audio{response.headers_mut().insert("x-linkos-experience","1".parse().unwrap());}
             Ok(response)
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
-        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,mirror,mirror_audio))
+        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_capabilities(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,mirror).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_capabilities(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Networking::Sockets::StreamSocket>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -536,10 +539,11 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Netwo
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
                 let Some(stream)=timeout(Duration::from_secs(15),bluetooth_bootstrap(stream,&shared)).await.map_err(|_|"蓝牙查找超时")?? else {return Ok(());};
                 let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
-                let name_sync=stream.get_ref().1.alpn_protocol()==Some(protocol::NAME_SYNC_ALPN);
+                let content_v1=stream.get_ref().1.alpn_protocol()==Some(protocol::CONTENT_ALPN);
+                let name_sync=content_v1 || stream.get_ref().1.alpn_protocol()==Some(protocol::NAME_SYNC_ALPN);
                 let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
                 let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
-                authenticated_experience(ws,server,shared,changes,"蓝牙",false,name_sync).await
+                authenticated_experience(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1).await
             };let _=run.await;});
             tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
         }
@@ -547,12 +551,12 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Netwo
 }
 #[cfg(test)]
 async fn authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str)->Result<(),String>{
-    authenticated_experience(ws,server_id,shared,changes,transport,false,false).await
+    authenticated_experience(ws,server_id,shared,changes,transport,false,false,false).await
 }
-async fn authenticated_experience<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool)->Result<(),String>{
-    authenticated_capabilities(ws,server_id,shared,changes,transport,automatic_audio,name_sync,false).await
+async fn authenticated_experience<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool)->Result<(),String>{
+    authenticated_capabilities(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,false).await
 }
-async fn authenticated_capabilities<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,mirror_enabled:bool)->Result<(),String>{
+async fn authenticated_capabilities<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
     let (ended,finished)=watch::channel(false);
     let (id,session_id,previous)=timeout(Duration::from_secs(15),async{
@@ -584,13 +588,13 @@ async fn authenticated_capabilities<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
     }
     let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
     let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.receives_automatically(&id))};
-    let (_files_guard,mut output)=files.attach(session_id.clone(),id.clone(),name,auto_receive);
+    let (_files_guard,mut output)=files.attach_content(session_id.clone(),id.clone(),name,auto_receive,content_v1);
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
     let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
     let (_notifications_guard,mut notifications_output)=notifications.attach_experience(session_id.clone(),id.clone(),automatic_audio);
     let clipboard=shared.lock().map_err(|_|"状态不可用")?.clipboard.clone();
-    let (_clipboard_guard,mut clipboard_output)=clipboard.attach(session_id.clone(),id.clone());
+    let (_clipboard_guard,mut clipboard_output)=clipboard.attach_content(session_id.clone(),id.clone(),content_v1);
     let peripherals=shared.lock().map_err(|_|"状态不可用")?.peripherals.clone();
     let (_peripherals_guard,mut peripheral_output)=peripherals.attach(session_id.clone(),id.clone(),transport);
     let screen=shared.lock().map_err(|_|"状态不可用")?.screen.clone();
