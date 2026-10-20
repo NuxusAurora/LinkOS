@@ -1,10 +1,8 @@
 # LinkOS 运行与验证
 
-## 文档右键手机照片（2026-10-20）
+## 文档右键手机照片已撤回（2026-10-20）
 
-独立集成包入口`scripts/build-document-photo.ps1`/`install-document-photo.ps1`（默认Plan，不写）、Office COM/native host/浏览器扩展/Writer OXT源码位于`integrations/document-photo`。安装/卸载、适用编辑器与逐项未验边界、同源框架/剪贴板/焦点约束及完整复跑参数集中[集成说明](integrations/document-photo/README.md)和[维护指导](.agents/skills/linkos-feature-maintenance/references/document-photo.md)。测试先领共享FIFO，`check-document-photo.ps1 -Ticket -Owner -Python ...`在任何操作前再次核active归属；Windows PowerShell需`-STA`。不得盲目串接request和测试。复用原拍照/系统确认，无新手机/主程序契约，不重复构建APK。最终#646适用第一阶段通过；真实软件/手机及Writer运行仍待集中，未安装日常集成。准确结果/票据异常与真实矩阵见[本轮验证](docs/verification/Document_Photo_Insert_2026-10-20.md)。
-
-#649已快进固定7a3ab1c并核对main实际27输入；任务包/原始证据/profile及缓存已删除，独立工作区已管理归档且目录/Git登记移除。后续从main重建全新集成包并保留实际安装依赖，不依赖旧测试输出。RD-073仍待集中，当前日常程序没有自动获得该菜单。
+用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
 
 ## 投屏交互与声音规划（2026-10-20，未实现）
 

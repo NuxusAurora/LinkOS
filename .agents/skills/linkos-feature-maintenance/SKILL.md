@@ -5,7 +5,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
-2026-10-20文档右键插入手机照片：Word/WPS COM、Chrome/Edge扩展与Writer UNO适配器；#646最终构建/36桥回归/实际COM、Chrome与Edge隔离真实插图及异常拒绝通过，Writer仅包/语法静态。没有改拍照协议或绕过系统确认，真实软件/手机仍待集中。入口及逐软件边界见[文档照片指导](references/document-photo.md)，不能将域名清单当成全软件通过。
+2026-10-20用户要求文档一级右键手机照片不留main：已撤销独立集成及其入口，代码/完整维护指导保存在`codex/document-photo-insert`（7a3ab1c），可用`git show codex/document-photo-insert:.agents/skills/linkos-feature-maintenance/references/document-photo.md`读取。原拍照/API/协议不变；RD-073撤回，不默认安装、恢复或验收，状态与静态核对见HANDOFF/RUNBOOK。
 
 2026-10-20苹果级投屏交互目标目前仅设计：鼠标键盘、同投屏声音、双向文件交付及Android公共接口差异见[交互规划指导](references/interactive-mirroring.md)。尚未实现/启用/测试，待一次设计确认；不能把旧纯观看版本或分享接续称为苹果示例中的镜像直接拖放等效。
 
@@ -48,7 +48,6 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| 文档一级右键插入手机照片、Word/WPS COM、Chrome/Edge扩展及Writer UNO包 | [文档照片指导](references/document-photo.md) | #646适用第一阶段通过；真实编辑器/各在线平台及手机待集中，未安装日常或发布 |
 | Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.5/code8由#618/#619验证、#620实际main及#621一次发布/四公网SHA核对；#623普通电脑主程序已更新，系统相机#627已注册，真实更新/原功能矩阵待集中，macOS待环境 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
