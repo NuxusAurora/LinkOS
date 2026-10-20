@@ -25,6 +25,10 @@
 
 ## 发布与实体边界
 
-待固定候选排队合入main后，复用scripts/package-release.py与scripts/server/publish-linkos.py，沿用aurora-release.lock一次发布，再核对两latest、两delta.json及四个公网完整下载SHA。当前尚未发布，公开仍0.2.5/code8；失败停止，不自动重试上传或部署。
+#669将固定e14e1a074df0df04b4f74673737285f8b8b73824从f0dd640快进main，主线干净，449输入仅9处同Git blob换行差异与四载荷SHA通过后立即释放。#670于2026-10-20使用既有已信任IP/SSH、唯一/home/ubuntu/linkos-release-0-2-6-20261020上传一次，原publish-linkos.py在aurora-release.lock内一次发布，回执published，版本0.2.6/code9、source_commit b54fc51、first_stage_ticket668、delta_base0.2.5。
 
-唯一真机清单RD-059/060/066后续安装/网络异常及RD-074–079交互/媒体矩阵保持待用户集中验收。签名、重建、正式EXE与模拟器通过不等于物理系统安装、Explorer/常用App、OEM、声学同步或听感通过。测试包/备份/原始证据为活动发布依赖，结束后按默认规则删除并记录实际结果。
+公网两latest与两delta.json逐字段相同，Windows完整/Android APK/两patch实际HTTPS200完整下载的大小与SHA均等于上表；不是仅HEAD或本地文件核对。新下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.6/LinkOS-0.2.6-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/9/LinkOS.apk)。旧0.2.5/code8不可变载荷保持。未重复上传/部署，未手动更新日常安装或推送Git。
+
+在同一服务器发布锁下核对新四载荷、旧两完整包与当前清单后，删除本轮暂存和备份/var/backups/nuxus-homepage/linkos-0.2.6-20261020115500，共21文件/76378031逻辑字节；精确目标无symlink/活动fd依赖，删除后不存在。正式服务器载荷、旧版本、其他产品配置/账户与用户数据保持，服务器原始暂存/回滚证据已不可用。
+
+唯一真机清单RD-059/060/066后续安装/网络异常及RD-074–079交互/媒体矩阵保持待用户集中验收。签名、重建、正式EXE与模拟器通过不等于物理系统安装、Explorer/常用App、OEM、声学同步或听感通过。本地测试包/备份/原始证据当前仅为收尾记录/候选核对依赖，解除后按默认规则删除并记录实际结果。

@@ -5,13 +5,15 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-20服务器已更新0.2.6/code9：b54fc51/#668第一阶段、#669实际main及#670一次发布/四公网SHA通过，包含交互镜像与媒体剪贴板；旧公开载荷保持，未手动更新日常安装。版本/签名/差分及清理入口见[完整与差分更新](references/package-delta.md)，实体/App/Explorer/听感待唯一清单。
+
 2026-10-20用户要求文档一级右键手机照片不留main：已撤销独立集成及其入口，代码/完整维护指导保存在`codex/document-photo-insert`（7a3ab1c），可用`git show codex/document-photo-insert:.agents/skills/linkos-feature-maintenance/references/document-photo.md`读取。原拍照/API/协议不变；RD-073撤回，不默认安装、恢复或验收，状态与静态核对见HANDOFF/RUNBOOK。
 
 2026-10-20用户接受免Root投屏交互边界，已实现鼠标/键盘、同projection声音、电脑富内容/系统分享及手机显式分享接续原生文件架。入口/资源所有权/API/验证见[交互维护指导](references/interactive-mirroring.md)；核心#657及合并媒体剪贴板后的#662/#663第一阶段通过，最终集成c0050bf及限定解耦见专项记录，实体RD-074–078待集中，不称为任意App直接拖出或苹果完全等效。
 
 2026-10-20系统相机注册补齐：用户再次UAC确认，#627原安装脚本/regsvr32退出0，Program Files真实DLL与0.2.5 SHA一致且HKLM64本地CLSID路径正确；此前待UAC状态已完成。命令/摘要/提权路径约束见[完整与差分更新](references/package-delta.md)，真实媒体/手机验收仍按唯一清单。
 
-2026-10-19当前服务器0.2.5/code8：818910c/#618/#619第一阶段、#620实际main、#621一次发布/四公网SHA通过；#623普通电脑主程序/API0.2.5及原状态/收件通过，系统相机后于#627 UAC确认并注册通过。下载、NSIS打包标记校验、实际组件路径及后续维护见[完整与差分更新](references/package-delta.md)，实体功能矩阵仍唯一清单待集中。
+2026-10-19历史0.2.5/code8：818910c/#618/#619第一阶段、#620实际main、#621一次发布/四公网SHA通过；#623普通电脑主程序/API0.2.5及原状态/收件通过，系统相机后于#627 UAC确认并注册通过。下载、NSIS打包标记校验、实际组件路径及后续维护见[完整与差分更新](references/package-delta.md)，实体功能矩阵仍唯一清单待集中。
 
 
 2026-10-19任一端操作开发：手机主动拍照/摄像头/麦克风及任一端剪贴板开关，入口/契约/生命周期见[外设指导](references/phone-peripherals.md#任一端操作2026-10-19)与[剪贴板指导](references/clipboard.md#任一端开关2026-10-19)，设计与解耦约定见docs/plans/Single_End_Controls.md。验收状态以当轮记录及唯一真机清单为准，不能以源码已接入视作通过。
@@ -48,7 +50,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.5/code8由#618/#619验证、#620实际main及#621一次发布/四公网SHA核对；#623普通电脑主程序已更新，系统相机#627已注册，真实更新/原功能矩阵待集中，macOS待环境 |
+| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.6/code9由#668第一阶段/#669main/#670一次发布及四公网SHA通过；日常安装未手动更新，实体RD-059/060/066/074–079等待集中，macOS待环境 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |

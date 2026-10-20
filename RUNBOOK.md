@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-## 0.2.6/code9 服务器候选（2026-10-20）
+## 0.2.6/code9 已发布（2026-10-20）
 
-#668第一阶段通过，复跑继续scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.5>和唯一server/publish-linkos.py；实际版本/SHA/命令与未测边界见docs/verification/Release_0.2.6_2026-10-20.md。先FIFO固定候选合入，另票使用既有SSH/aurora-release.lock一次发布并完整下载验SHA。当前尚未发布/日常安装，旧公开载荷保持。
+#668第一阶段通过，复跑继续scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.5>和唯一server/publish-linkos.py；实际版本/SHA/命令与未测边界见docs/verification/Release_0.2.6_2026-10-20.md。先FIFO固定候选合入，另票使用既有SSH/aurora-release.lock一次发布并完整下载验SHA。#669固定e14e1a0已合入，#670一次发布及两清单/两delta/四公网SHA通过；可从https://nuxusaurora.cn/updates/linkos/windows/0.2.6/LinkOS-0.2.6-setup.exe与https://nuxusaurora.cn/updates/linkos/android/9/LinkOS.apk下载。旧公开载荷保持，未手动更新日常双端；实体未测范围保持唯一清单。
 
 ## 文档右键手机照片已撤回（2026-10-20）
 
