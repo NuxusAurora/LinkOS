@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-20 · 文档右键手机照片第一阶段通过
+
+用户要求写文档时一级右键“插入手机照片”，并覆盖主流。独立codex/document-photo-insert实现Word/WPS COM、Chrome/Edge扩展/本机桥、Writer UNO包，复用现有系统拍照/DPAPI API。最终#646全组件构建/36桥回归/实际COM激活卸载、Chrome155与Edge155实际扩展/native/OS图片剪贴板/64×40解码及可信paste、原位置和各终止/错误目标拒绝通过，菜单/成片截图已看，限定解耦通过；Writer仅包/语法静态。真实Word/WPS/Writer、各在线服务和手机/OEM仍待集中，未安装日常/发布/推送。方案/范围见[维护](.agents/skills/linkos-feature-maintenance/references/document-photo.md)，准确摘要、失败及643排队误启动不计验收的更正集中[本轮记录](docs/verification/Document_Photo_Insert_2026-10-20.md)。
+
 ## 2026-10-20 · 苹果投屏交互对齐设计待确认
 
 用户要求鼠标键盘、镜像内双向拖放和投屏声音达到苹果级别。基线9f06b454已核对实际投屏/共享声音互斥、viewer无输入/拖放和现有文件入口，免Root设计及系统差异集中[Interactive_Mirroring](docs/plans/Interactive_Mirroring.md)。新增无障碍/必要输入法设置、第三方App富内容能力与分享接续、Android锁屏边界需要一次设计确认后实施；这是规划，产品能力未变，没有构建/功能/设备/视觉/听感通过结论，也未改旧RD状态。#629仅main纯文档维护与静态核对；无worktree/缓存/安装或发布产物，不推送。后续从最新main创建codex/interactive-mirroring独立worktree，按计划先做能力验证再开发，不能把本轮当实现完成。
