@@ -5,6 +5,9 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import dev.linkos.core.DocumentEnhancer
+import dev.linkos.core.DocumentGeometry
+import dev.linkos.core.DocumentWarp
+import dev.linkos.core.PaperOutline
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -13,36 +16,44 @@ import kotlin.math.sqrt
 
 internal object ScanImages {
     const val MAX_BYTES = 32L * 1024 * 1024
-    data class Preview(val original: Bitmap, val enhanced: Bitmap) {
+    data class Preview(val original: Bitmap, val enhanced: Bitmap, val geometry: DocumentGeometry, val detected: Boolean) {
         fun recycle() { original.recycle(); enhanced.recycle() }
     }
 
     /** Called off the main thread. Files stay inside the caller's private session directory. */
-    suspend fun process(source: File, output: File): Preview {
+    suspend fun process(source: File, output: File, geometry: DocumentGeometry? = null, enhance: Boolean = true): Preview {
         val context = currentCoroutineContext()
         val image = decode(source)
         var original: Bitmap? = null
         var enhanced: Bitmap? = null
+        var flattened: Bitmap? = null
         val part = File(output.parentFile, "scan.part")
         try {
             context.ensureActive()
             original = thumbnail(image)
-            val pixels = IntArray(image.width * image.height)
-            image.getPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-            DocumentEnhancer.enhance(pixels, image.width, image.height) { context.ensureActive() }
-            image.setPixels(pixels, 0, image.width, 0, 0, image.width, image.height)
-            part.outputStream().use { check(image.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            val width = image.width; val height = image.height
+            val pixels = IntArray(width * height)
+            image.getPixels(pixels, 0, width, 0, 0, width, height)
+            image.recycle() // Source pixels and original thumbnail now own all required data.
+            val estimate = geometry?.let { PaperOutline.Estimate(it, true) }
+                ?: PaperOutline.estimate(pixels, width, height) { context.ensureActive() }
+            val warped = DocumentWarp(estimate.geometry).render(pixels, width, height) { context.ensureActive() }
+            if (enhance) DocumentEnhancer.enhance(warped.pixels, warped.width, warped.height) { context.ensureActive() }
+            val flat = Bitmap.createBitmap(warped.pixels, warped.width, warped.height, Bitmap.Config.ARGB_8888)
+            flattened = flat
+            enhanced = thumbnail(flat)
+            val result = Preview(original, enhanced, estimate.geometry, estimate.found)
+            part.outputStream().use { check(flat.compress(Bitmap.CompressFormat.PNG, 100, it)) }
             context.ensureActive()
             check(part.length() in 1..MAX_BYTES) { "扫描图片过大，请重拍" }
             check(part.renameTo(output)) { "无法保存扫描图片" }
-            enhanced = thumbnail(image)
-            context.ensureActive()
-            return Preview(original, enhanced)
+            return result
         } catch (e: Throwable) {
-            original?.recycle(); enhanced?.recycle(); output.delete()
+            original?.recycle(); enhanced?.recycle()
             throw e
         } finally {
-            image.recycle(); part.delete()
+            if (!image.isRecycled) image.recycle()
+            flattened?.recycle(); part.delete()
         }
     }
 

@@ -53,6 +53,12 @@ class PeripheralActivity:ComponentActivity() {
             val state by runtime.peripherals.state.collectAsStateWithLifecycle()
             val controls=remember {CaptureService.preview.map {it.copy(bitmap=null,rotation=0)}.distinctUntilChanged()}
             val preview by controls.collectAsStateWithLifecycle(CapturePreview())
+            LaunchedEffect(Unit) {
+                if(savedInstanceState==null && intent.getBooleanExtra("startPhoto",false)) {
+                    intent.removeExtra("startPhoto")
+                    runCatching {runtime.peripherals.startLocal("photo")}.onFailure {message=it.message?:"无法开始拍照"}
+                }
+            }
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
                     if(section!="folders" && preview.camera) {

@@ -39,12 +39,21 @@ class DocumentScanActivity : ComponentActivity() {
         setContent {
             val state by model.state.collectAsStateWithLifecycle()
             val transfer by runtime.files.state.collectAsStateWithLifecycle()
+            androidx.compose.runtime.LaunchedEffect(Unit) {
+                if (savedInstanceState == null && intent.getBooleanExtra("capture", false)) {
+                    intent.removeExtra("capture")
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) capture()
+                    else permission.launch(Manifest.permission.CAMERA)
+                }
+            }
             PhoneTheme {
                 DocumentScanScreen(state, transfer.deviceName.takeIf { transfer.connectedId != null }, transfer.active,
                     onBack = ::finish, onCapture = {
                         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) capture()
                         else permission.launch(Manifest.permission.CAMERA)
                     }, onOriginal = model::selectOriginal,
+                    onEdit = model::edit, onMove = model::move, onReset = model::resetDraft,
+                    onCancel = model::cancelEdit, onApply = model::applyDraft, onEnhance = model::toggleEnhance,
                     onSend = {
                         val peer = runtime.files.state.value.connectedId
                         model.send(deliver = { file ->

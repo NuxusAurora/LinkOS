@@ -40,6 +40,8 @@ class DocumentScanDeviceTest {
             decoded.recycle()
             val preview = ScanImages.process(source, output)
             try {
+                assertEquals(dev.linkos.core.DocumentGeometry.full(), preview.geometry)
+                assertFalse(preview.detected)
                 assertTrue(preview.enhanced.width < preview.enhanced.height)
                 assertEquals(before, digest(source.readBytes()))
                 val header = ByteArray(8)
@@ -74,6 +76,7 @@ class DocumentScanDeviceTest {
         chart(vm.source)
         instrumentation.runOnMainSync { vm.cameraResult(true) }
         await { vm.state.value.enhanced != null }
+        assertEquals(dev.linkos.core.DocumentGeometry.full(), vm.state.value.geometry)
         assertNotNull(find("扫描增强结果"))
         if ((context.applicationContext as dev.linkos.app.LinkApplication).runtime.files.state.value.connectedId == null)
             assertFalse(clickable("发送到电脑")!!.isEnabled)
@@ -121,6 +124,63 @@ class DocumentScanDeviceTest {
             ui.executeShellCommand("input keyevent 4").close()
             assertNotNull(find("已取消拍照"))
             assertFalse(File(vm.directory, "scan.png").exists())
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+            await { !vm.directory.exists() }
+        }
+    }
+
+    @Test fun boundaryDragCancelApplyAndRejectedFoldKeepAppliedPng() {
+        val activity = launch()
+        lateinit var vm: ScanViewModel
+        instrumentation.runOnMainSync { vm = ViewModelProvider(activity)[ScanViewModel::class.java]; vm.prepareCamera() }
+        try {
+        chart(vm.source)
+        val sourceHash = digest(vm.source.readBytes())
+        instrumentation.runOnMainSync { vm.cameraResult(true) }
+        await { vm.state.value.enhanced != null && !vm.state.value.busy }
+        val output = File(vm.directory, "scan.png")
+        val originalOutput = digest(output.readBytes())
+        click("展平")
+        val before = vm.state.value.draft!!.points[4]
+        val bounds = android.graphics.Rect(); find("上边曲线")!!.getBoundsInScreen(bounds)
+        ui.executeShellCommand("input swipe ${bounds.centerX()} ${bounds.centerY()} ${bounds.centerX()} ${bounds.centerY() + 80} 400").close()
+        await { vm.state.value.draft!!.points[4].y - before.y > .02 }
+        await {
+            val after = android.graphics.Rect(); find("上边曲线")!!.getBoundsInScreen(after)
+            after.centerY() - bounds.centerY() > 24
+        }
+        screenshot("scan-boundaries")
+        var sent = false
+        instrumentation.runOnMainSync { vm.send({ sent = true }, {}) }
+        assertFalse(sent)
+        click("取消")
+        assertEquals(originalOutput, digest(output.readBytes()))
+        click("裁边")
+        instrumentation.runOnMainSync { vm.move(0,.04,.04); vm.move(1,.96,.04); vm.move(2,.96,.96); vm.move(3,.04,.96) }
+        click("应用")
+        await { !vm.state.value.busy && vm.state.value.draft == null }
+        val applied = digest(output.readBytes())
+        assertNotEquals(originalOutput, applied)
+        click("展平")
+        instrumentation.runOnMainSync { vm.move(4,.5,.90); vm.move(6,.5,.1); vm.applyDraft() }
+        assertTrue(vm.state.value.error.isNotEmpty()); assertFalse(vm.state.value.busy)
+        assertEquals(applied, digest(output.readBytes()))
+        assertEquals(sourceHash, digest(vm.source.readBytes()))
+        click("取消")
+        val previouslyDetected = vm.state.value.detected
+        instrumentation.runOnMainSync { vm.toggleEnhance() }
+        await { !vm.state.value.busy }
+        assertFalse(vm.state.value.enhance)
+        assertEquals(previouslyDetected, vm.state.value.detected)
+        val coloredOutput = digest(output.readBytes())
+        val sourceBytes = vm.source.readBytes()
+        vm.source.writeText("corrupt photo fixture")
+        instrumentation.runOnMainSync { vm.toggleEnhance() }
+        await { !vm.state.value.busy }
+        assertTrue(vm.state.value.error.isNotEmpty()); assertFalse(vm.state.value.enhance)
+        assertEquals(coloredOutput, digest(output.readBytes()))
+        vm.source.writeBytes(sourceBytes)
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
             await { !vm.directory.exists() }
