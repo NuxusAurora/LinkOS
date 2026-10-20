@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 0.2.5/code8 已验证候选（2026-10-19）
+
+本轮818910c含照片复制提示，#618自动/构建/签名/实际差分/API36六项及#619正式EXE/API/实际WebView补验通过，发布和电脑安装待执行。后续打包/发布入口沿用scripts/build-release.ps1、package-release.py及server/publish-linkos.py，基线必须恢复公开0.2.4两完整包并核对历史SHA；EXE检查先等runtime ready再查窗口。命令、摘要、真实失败/更正集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)；原实体矩阵保持。
+
 ## 照片复制成功提示（2026-10-19）
 
 收到照片且原结果clipboard=true时，电脑成片状态与首次通知显示“已复制图片，可以粘贴”；手动“复制照片”成功后同样提示，失败显示原错误。入口windows/src/peripherals.ts，复用原peripheral_copy_photo，不自动粘贴/发送。复跑先领FIFO，在独立工作区windows运行npm test、npm run build，再启动隔离Vite，以Playwright/Edge执行tests/photo-preview.check.cjs；需LINKOS_UI_URL、LINKOS_UI_OUTPUT、LINKOS_BROWSER和PLAYWRIGHT_MODULE。#615仅前端第一阶段及宽窄截图通过，原生/实体RD-072待集中，未更新日常安装；摘要/清理见[记录](docs/verification/Photo_Copy_Notice_2026-10-19.md)，维护见[外设指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md#照片复制提示2026-10-19)。
