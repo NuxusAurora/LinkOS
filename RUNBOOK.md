@@ -2,7 +2,7 @@
 
 ## 0.2.5/code8 已发布、日常电脑主程序已更新（2026-10-19）
 
-本轮818910c含照片复制提示，#618/#619第一阶段通过，#620实际main核对，#621一次发布/四公网完整下载SHA通过；#623普通进程/API0.2.5、原六持久文件/22收件和完整NSIS缓存通过。系统相机UAC返回取消，注册DLL仍为旧版本，后续先FIFO再管理员运行scripts/install-camera.ps1 -Components C:/Users/jacky/AppData/Local/LinkOS并核对Program Files实际DLL。安装主EXE须与签名NSIS内NSS载荷比较，不能与原始delivery的UNK标记EXE直接比SHA；无包探针已否定写错MSIX目录的初步猜测，不删除普通安装的等价路径。完整摘要/更正/下载/清理及未测项集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)。下一次差分基线恢复公开0.2.5精确SHA；手机未代理安装，实体矩阵保持。
+本轮818910c含照片复制提示，#618/#619第一阶段通过，#620实际main核对，#621一次发布/四公网完整下载SHA通过；#623普通进程/API0.2.5、原六持久文件/22收件和完整NSIS缓存通过。系统相机UAC返回取消，注册DLL仍为旧版本，后续先FIFO再管理员运行scripts/install-camera.ps1 -Components C:/Users/jacky/AppData/Local/LinkOS并核对Program Files实际DLL。安装主EXE须与签名NSIS内NSS载荷比较，不能与原始delivery的UNK标记EXE直接比SHA；无包探针已否定写错MSIX目录的初步猜测，不删除普通安装的等价路径。完整摘要/更正/下载/清理及未测项集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)。#624发布记录已合入，本轮本地包/原始证据/缓存及服务器暂存/备份已删除，工作区已管理归档；下一次从源码和不可变公开0.2.5精确SHA恢复基线，不能使用旧本地路径。手机未代理安装，实体矩阵保持。
 
 ## 照片复制成功提示（2026-10-19）
 
