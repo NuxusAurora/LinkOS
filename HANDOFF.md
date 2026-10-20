@@ -8,7 +8,7 @@
 
 ## 2026-10-20 · 双向媒体剪贴板与小球保存第一阶段通过
 
-实现e4b7add：媒体沿用共享开关自动同步，双端content协商、原生图片/视频clipboard、Android只读URI与相册/下载分流、小球及本机save接口已实现。#656/#658第一阶段通过：Rust147/core123/启动器5、双端构建及lint，API36实际EXE QR/固定TLS双向PNG/MP4、独立UID粘贴、三落点、损坏拒绝与关闭保护通过；限定解耦审查通过。截图仅清理终态，原生OLE拖放、常用应用与OEM/蓝牙仍待[RD-079](docs/verification/Real_Device_Pending.md)。准确摘要/历史失败/范围集中[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)。待同步最新main，不替换日常版本、不发布、不推送。
+实现e4b7add，集成dc44867包含main593bd7b并保留文档集成撤回。媒体沿用共享开关自动同步，双端content协商、原生图片/视频clipboard、Android只读URI与相册/下载分流、小球及本机save接口已实现。#656/#658第一阶段通过：Rust147/core123/启动器5、双端构建及lint，API36实际EXE QR/固定TLS双向PNG/MP4、独立UID粘贴、三落点、损坏拒绝与关闭保护通过；#659同步静态复核与限定解耦审查通过。截图仅清理终态，原生OLE拖放、常用应用与OEM/蓝牙仍待[RD-079](docs/verification/Real_Device_Pending.md)。准确摘要/历史失败/范围集中[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)。待独立FIFO合入，不替换日常版本、不发布、不推送。
 
 ## 2026-10-20 · 苹果投屏交互对齐设计待确认
 
