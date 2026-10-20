@@ -1,10 +1,19 @@
 # 手机文件扫描 · 2026-10-19
 
-## 2026-10-20 · 用户授权主线合入，集成复验中
+## 2026-10-20 · 用户授权主线合入，集成复验通过
 
 本轮从原分支恢复；main已清洁且更新至0d82e721a2df6b01d6e86ea6139c4190c406bed4（0.2.6/code9）。使用merge --no-commit --no-ff main保留双方历史，六份文档冲突均为新增章节，逐份保留两边内容，仅移除workbook“当前没有活动任务”的过期状态。运行代码自动合并后，相对main只有原扫描11文件增量，Windows/协议无新增差异；未恢复被用户撤回的文档右键功能。
 
-本次边界保持：扫描只通过当前TransferController的普通SelectedFile（无媒体purpose）发送不可变PNG，兼容新增valid/release默认契约；不借用媒体剪贴板、投屏或外设Controller内部状态，不改变原系统相机的投屏确认及原PhotoFileProvider所有权。先取新第一阶段票执行core全回归、两APK/lint、API36扫描/系统JPEG/provider/相机门控及浅深色界面，再提交合并结果、更新RD-069并另领固定候选main票。当前复验未执行，旧#581不作为新集成通过。
+集成实现2950e831c7a5b2914161bc1ecba596733df6583c，#674第一阶段通过后立即提交合并结果，再更新RD-069及文档；旧#581仅保留历史，不代替本次复验。本次公开版本仍0.2.6/code9，公开服务器载荷尚不含扫描，没有发布、日常安装或推送。
+
+- Gradle :core:test / :app:assembleDebug / :app:assembleDebugAndroidTest / :app:lintDebug，offline/no-daemon/max-workers=2，JDK21；136项core全部通过，两APK成功，lint 0 Error / 39 Warning / 4 Hint。Windows和protocol逐项保持main原内容，本轮未重新构建或宣称验证Windows其他业务。
+- 官方LinkOS_API36 / emulator-5580、Android16/API36正常启动，未清除/替换AVD数据。DocumentScanDeviceTest、SystemPhotoDeviceTest、FileProviderIsolationDeviceTest、AutoPhotoGateDeviceTest返回OK (9 tests)，包装命令退出0；深色/字体1.3的原生预览/重建/源寿命单项另OK (1 test)，原生浅深色扫描画面已查看。实际首页点击扫描文件进入正确空态，原图和细表格线保留，旧系统JPEG/provider及门控回归通过。
+- 218项Android输入SHA256为7f2cb40feabf2d86f70467b094aabce7e2915f17ea05d57750e9a85f6175ed1b，测试后逐项复核未变。APK为e776e4061bbe893278461daf27724016dfb69cedbb5b59f6fb40605e48979fb8（39,066,079字节），仪器APK为8fda63dcdfa2d2b185c614f81b02909a2499b95fb92b4ae2772c79b11fbeb07e（2,068,136字节）。
+- 恢复原night=no/font_scale=1.0，扫描私有目录无会话残留，删除自有模拟器截图/XML，结束仪器/应用及本票启动的AVD。emu kill确认关闭后，紧接查询仍短暂显示退出中的进程；后续再次核对所有emulator/qemu PID及启动会话已结束，再准备main合入，无新增设备操作或后台资源。
+
+解耦复查通过：扫描只通过当前TransferController的普通SelectedFile（content=null，无媒体purpose）发送不可变PNG，兼容新增valid/release默认契约；算法/适配/只读ViewModel/UI归属保持，不借用媒体剪贴板、投屏或外设Controller内部状态，不改变原系统相机的投屏确认及PhotoFileProvider所有权。核心全回归及扫描清理后独立重复读流验证边界；没有把模拟器/字节夹具当成实体双端PNG收件或真实纸张通过，后续仍RD-069。
+
+本轮临时根为D:/tool/LinkOS/.builds/document-scan-merge-20261020，合入后检查完成即清理无依赖包/缓存/原始证据并管理归档worktree；实际结果随后记录。本节之后为2026-10-19历史记录。
 
 ## 实现与范围
 

@@ -4,7 +4,7 @@
 
 手机「设备 → 电脑协同 → 扫描文件」拍照，本地提白/去阴影/灰阶文字与表格线增强，原图和扫描效果可切换、双指缩放/拖动，确认「发送到电脑」使用原文件传输进度。无电脑可先预览；不写相册，扫描页退出清理私有图。输出最长3000像素/600万像素内PNG，不含OCR或可编辑表格。
 
-源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。c755ab3/#581第一阶段适用范围与限定解耦通过；准确命令/摘要/包装器误报更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)，真实纸张/OEM/双端收件及实际双指矩阵待RD-069集中验收。
+源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。2026-10-20集成2950e831包含main0.2.6/code9，#674 core136/两APK/lint及API36设备9+深色大字1、限定解耦通过；准确命令/摘要/历史包装器更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。真实纸张/OEM/双端收件及实际双指矩阵待RD-069集中验收，公开0.2.6尚不含扫描。
 
 ## 0.2.6/code9 已发布（2026-10-20）
 

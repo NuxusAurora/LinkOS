@@ -2,6 +2,8 @@
 
 2026-10-19 用户要求拍照后纸张漂白、文字/表格清晰化，并确认先做清晰扫描图片。实现c755ab3，#581 core115/双APK/lint0错/API36设备8与深色大字体1、原生预览和限定解耦通过；真实纸张/OEM/双端收件待RD-069。[设计及边界](../../../../docs/plans/Document_Scan.md)、[准确证据/包装器误报更正](../../../../docs/verification/Document_Scan_2026-10-19.md)。
 
+2026-10-20用户明确合入：集成2950e831保留main0d82e72/0.2.6/code9，#674 core136/双APK/lint0错/API36设备9及深色大字1、原生预览/限定解耦通过。SelectedFile保持content=null普通PNG，沿用新valid/release默认契约，不混用媒体剪贴板和相册保存。RD-069仍待实体；本次未发布或安装日常，历史版本证据不扩大为本集成通过。
+
 ## 入口、归属和边界
 
 - `PhoneLayout.kt` 的 `PhoneAction.Scan` / 设备页「扫描文件」与 `MainActivity.kt` 只负责导航；非导出 `scan/DocumentScanActivity.kt` 组合系统相机、只读模型与原 `TransferController.send`。无电脑也可预览，不假造设备；发送瞬间重查本次选择的认证电脑。

@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-19 · 手机文件扫描第一阶段通过
+## 2026-10-20 · 手机扫描集成复验通过，准备合入
 
-实现c755ab3，#581 core115/双APK/lint0错/API36设备8及深色大字体1均通过，原生扫描前后及实际系统相机已查看，限定解耦通过；真实纸张/OEM/双端PNG收件待[RD-069](docs/verification/Real_Device_Pending.md)。新增独立本地扫描/原图对照/PNG确认发送，无OCR。入口、准确摘要/包装器误报更正集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。#586因main仍有来源未确认的scripts/__pycache__撤回，未合入；保留codex/document-scan管理worktree，主线干净后重查最新main/必要复验并重新领号。自有3046文件/117,161,062逻辑字节及清理脚本已删除，原始证据/包不可用；共享依赖和官方AVD保留。未安装日常两端、未发布/推送。
+用户明确授权合入，原Python缓存已由既有流程清理，主线干净。集成实现2950e831（原c755ab3）保留main0d82e72/0.2.6/code9全部功能，六文档新增冲突逐项保留；#674 core136/双APK/lint0错、API36设备9与深色大字1通过，原生截图已查看、限定解耦通过。真实纸张/OEM/双端PNG收件继续[RD-069](docs/verification/Real_Device_Pending.md)。入口、版本/摘要/历史更正及清理集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。测试资源已结束，候选保存后按独立main票快进；公开0.2.6尚不含扫描，本轮不发布、安装日常或推送。
 
 ## 2026-10-20 · 0.2.6/code9 已更新服务器
 
