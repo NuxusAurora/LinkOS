@@ -25,4 +25,10 @@
 
 ## 合入、发布与清理
 
-第一阶段已通过，候选和发布元数据已生成；固定候选main合入及一次服务器发布待执行，实际票号/公网验证和清理随后记录。临时根D:/tool/LinkOS/.builds/release-027-scan-20261020，任务产物/原始证据在发布核对后按默认规则清理，不长期保留。
+#680将固定4606937e7fe15e937f1454025dbdd1712a6869ff从b683ae94f2b52ae358b97a17ac68efff8491ae22快进main；实际HEAD相同、main干净，456输入规范化一致、四载荷SHA保持，Git结束即passed释放。前序#679为已中断录制聊天等待票，用户明确授权通知其自行撤回；该聊天撤票后本票按FIFO取得资格，未代动他人票或绕队列。
+
+#681沿用已信任111.229.103.70/SSH和原publish-linkos.py，在aurora-release.lock内一次上传/发布成功，回执published，version0.2.7/code10、source_commit7584929、first_stage_ticket678、delta_base0.2.6。新下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.7/LinkOS-0.2.7-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/10/LinkOS.apk)。用户明确取消发布后的公网完整载荷下载：本轮仅核对公网两latest/两delta逐字段相同、四载荷HEAD200与Content-Length；未进行公网完整Windows/APK/patch下载，不能声称公网下载SHA通过。服务器端四新载荷完整SHA等于上表，旧0.2.6两完整载荷SHA保持；本地实际重建/签名证据不替代该未执行项。
+
+在同一服务器发布锁内核对当前清单、新旧载荷后，检查精确目标无symlink/活动fd依赖，删除/home/ubuntu/linkos-release-0-2-7-scan-20261020及/var/backups/nuxus-homepage/linkos-0.2.7-20261020133933，共21文件/76160558逻辑字节，目标均不存在；正式载荷、其他产品、身份/密钥/生产数据保持，服务器原始暂存/回滚资料不再可用。远端及本地发布/核对命令结束，#681 passed释放，无发布重试、手动日常安装或Git推送。真实纸张和安装/网络异常仍待唯一清单。
+
+临时根D:/tool/LinkOS/.builds/release-027-scan-20261020及本任务worktree生成物/profile将在发布记录合入后清理并管理归档，实际结果随后记录。

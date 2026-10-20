@@ -1,14 +1,14 @@
 # LinkOS 运行与验证
 
-## 0.2.7/code10 扫描发布候选（2026-10-20）
+## 0.2.7/code10 扫描已发布（2026-10-20）
 
-版本7584929/#678第一阶段通过；本轮沿用scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.6>及唯一server/publish-linkos.py。先独立FIFO将固定候选合入main并核对输入/载荷，释放后另票一次服务器发布，核对两清单/两delta及四公网完整下载SHA；当前尚未发布。准确摘要、辅助命令问题及清理见[记录](docs/verification/Release_0.2.7_2026-10-20.md)。真实纸张/OEM/双端PNG及安装异常继续RD-069/059/060/066，不手动安装日常、不推送。
+版本7584929/#678第一阶段通过；本轮沿用scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.6>及唯一server/publish-linkos.py。#680固定4606937已合入main并核对456输入/四载荷，释放后#681一次服务器发布、两清单/两delta/四HEAD及服务器完整SHA通过；用户明确省略公网完整载荷下载，不称公网下载摘要通过。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.7/LinkOS-0.2.7-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/10/LinkOS.apk)。准确摘要、辅助命令问题及清理见[记录](docs/verification/Release_0.2.7_2026-10-20.md)。真实纸张/OEM/双端PNG及安装异常继续RD-069/059/060/066，不手动安装日常、不推送。
 
 ## 手机文件扫描（2026-10-19）
 
 手机「设备 → 电脑协同 → 扫描文件」拍照，本地提白/去阴影/灰阶文字与表格线增强，原图和扫描效果可切换、双指缩放/拖动，确认「发送到电脑」使用原文件传输进度。无电脑可先预览；不写相册，扫描页退出清理私有图。输出最长3000像素/600万像素内PNG，不含OCR或可编辑表格。
 
-源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。2026-10-20集成2950e831包含main0.2.6/code9，#674 core136/两APK/lint及API36设备9+深色大字1、限定解耦通过；准确命令/摘要/历史包装器更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。真实纸张/OEM/双端收件及实际双指矩阵待RD-069集中验收，公开0.2.6尚不含扫描。
+源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。2026-10-20集成2950e831的#674 core136/两APK/lint及API36设备9+深色大字1、限定解耦通过；准确命令/摘要/历史包装器更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。已随0.2.7/code10发布，真实纸张/OEM/双端收件及实际双指矩阵仍待RD-069集中验收。
 
 ## 0.2.6/code9 已发布（2026-10-20）
 
