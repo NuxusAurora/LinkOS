@@ -1,17 +1,8 @@
 # Workbook
 
-## task: interactive-mirroring-20261020
-- 负责人：当前苹果交互对齐聊天
-- 开始：2026-10-20T00:32:00-07:00
-- 更新：2026-10-20T00:40:39-07:00
-- 状态：集成c0050bf及#662/#663适用第一阶段通过，准备main合入与清理
-- 正在做：同步main3d146c仅文档，核对最终输入相同后提交清单/交接，再按main FIFO快进和清理自己的产物。实体RD-074–078/Explorer/听感待集中。
-- 为什么：用户要求鼠标键盘、镜像内跨设备拖放、投屏声音达到苹果级别；新增无障碍/输入法及跨应用内容交付存在实质权限和平台边界。
-- 涉及范围：独立worktree内新增mirror契约/纯控制器、Android输入/IME/同projection音频/文件交付、Windows镜像窗口/声音/原生拖放、本机API、回归及维护/验收文档；不推送/不发布。
-- 共享资源：测试设备/桌面/构建按FIFO；普通两端及生产身份保持，测试实例独立。
-- 独立缓存区：D:/tool/LinkOS/.builds/interactive-mirroring-20261020；设计工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。只读复用main的node_modules/JDK/Rust工具；Gradle下载缓存需共享，测试FIFO串行，编译输出在本工作区。
-- 当前改动/影响：#657 Rust10+150/core126/前端脚本33/API3/构建lint通过，API31/36输入URI各1、实际EXE完整20s与600s各1通过；29.326fps，本地解码P95 22.3ms，原17私有文件/设置恢复，所有本轮测试资源释放。历史失败、源码摘要和实际限制集中docs/verification/Interactive_Mirroring_2026-10-20.md；最终集成尚未合入/发布，不推送。
-- 协作提示：保留其他任务记录及所有旧功能/验收状态，不将设计写成已实现或已通过；不推送。
+当前没有活动任务。
+
+2026-10-20 interactive-mirroring-20261020结束：核心d88fe857/集成c0050bf，#657及合并媒体剪贴板后的#662/#663适用第一阶段通过；#664固定c6a5cdea已本地快进main，#665逐项确认换行差异及449输入/Git树一致，限定解耦通过。实体/Explorer/听感待RD-074–078，媒体交集RD-079保持。独占包/备份/原始证据/缓存与六profile已删除、两个junction移除且共享目标保持，15目标确认不存在；删除后的字节汇总失败，总量未保留，不报精确释放量。余下634文件/4830688逻辑字节checkout已管理归档且磁盘/Git登记移除，Git快照保持。准确票据/摘要/失败历史及清理限制集中docs/verification/Interactive_Mirroring_2026-10-20.md；#666仅四文档收尾，不安装日常双端、不发布、不推送，移除自己的活动登记并保留其他记录。
 
 2026-10-20 media-clipboard-20261020结束：实现e4b7add，#656/#658适用第一阶段及#659同步复核通过，#660固定0a89404已本地合入；真实应用/OEM/蓝牙及鼠标OLE拖入待RD-079，限定解耦通过。15,739文件/6,717,435,891逻辑字节任务产物/原始证据/两个唯一profile已删除，依赖junction移除且共享目标保持；管理worktree已归档、Git登记与磁盘源码/产物移除，活动登记结束。准确摘要、历史失败、#660原始摘要断言及票据文字更正集中docs/verification/Media_Clipboard_2026-10-20.md；#661仅四文档收尾，日常两端未替换，不发布、不推送，保留其他任务记录。
 

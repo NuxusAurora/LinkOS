@@ -12,6 +12,8 @@
 
 ## 2026-10-20 · 投屏交互实现，第一阶段通过
 
+#664已将固定c6a5cdea快进main；原始字节摘要因31文件LF/CRLF不同报错，释放后#665逐项确认449输入规范化相同、Git树一致且main干净通过。自有产物/原始证据、6测试profile及两个依赖junction已清理，共享目标保持；管理worktree已归档且磁盘/Git登记移除。删除后的汇总脚本报错，未保留任务缓存总逻辑字节数，不声称精确释放量；归档前剩余634文件/4830688逻辑字节checkout已移除，详见专项记录。#666仅四文档收尾，活动登记移除；无安装/发布/推送。
+
 用户已接受免Root方案及Android公共API边界。核心d88fe857已保存：当前画面鼠标连续手势、Unicode/组合输入、同projection独立媒体声音/音量、电脑富内容/保存/系统分享、手机显式分享接续Windows原生文件架及同业务本机API。核心#657 Rust10+150/core126/Node33/API3、构建lint、API31/36输入、真实EXE签名TLS/系统授权与20/600秒流程通过。原文件引擎tracked取消令牌的成功终态泄漏已修复并有真实双向回归。
 
 集成c0050bf已保留main媒体剪贴板和文档照片撤回；#662 Rust10+157/core130/Node33/API3/启动器5及构建通过，#663补齐测试清单后媒体与镜像实际TLS流程各OK1，最终菜单遮挡/“尚未发送”结果通过。同步main3d146c仅四文档，产品源码与已验449项摘要相同；限定解耦通过。票据/版本/清理集中[验证记录](docs/verification/Interactive_Mirroring_2026-10-20.md)。后续更新入口为[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)及[设计](docs/plans/Interactive_Mirroring.md)。唯一实体清单RD-074–078已登记，待用户集中真机测试；实际Explorer、常用App/Windows输入法、OEM与听感/端到端性能未通过，不称苹果完全等效。无日常安装、发布或推送。

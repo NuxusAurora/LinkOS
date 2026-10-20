@@ -14,6 +14,8 @@
 
 ## 投屏交互与声音（2026-10-20）
 
+#664固定c6a5cdea已本地快进main，#665核对449项规范化内容和Git树一致（31文件仅换行不同），主线清洁。任务包、原始证据/备份、专用AVD镜像缓存及测试profile已删除，worktree管理归档，不能再引用旧缓存路径复跑；准确版本/清理统计限制见专项记录。后续从main重建独立输出，第一阶段结果不代替RD-074–078实体/Explorer/听感；日常版本未更新，无发布/推送。
+
 用户已接受免Root边界；[设计](docs/plans/Interactive_Mirroring.md)、[维护及复跑入口](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)、[实际验证](docs/verification/Interactive_Mirroring_2026-10-20.md)。手机选择可信Wi-Fi电脑，按次系统投屏确认；可选控制/媒体声音。控制须用户在系统启用LinkOS无障碍，API31键盘和富内容须选择LinkOS输入法；不能自动确认设置。电脑镜像画面支持鼠标/拖动/滚动、键盘组合提交，菜单含导航/独立音量/文件目标及取消；黑边/菜单不转发输入。电脑拖入当前MIME编辑器仅表示交给App；手机源App显式分享至LinkOS并点击发送，电脑文件架再原生拖到文件夹。
 
 GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input/release/volume/files/cancel-files/deliver/drag，精确id停止复用screen/stop。JSON字段及额度以`protocol/desktop-api-v1.json`和两个mirror协议为准；API不打开系统权限/新采集。旧端继续观看，声音不含麦克风/通话，源App可禁捕，锁屏/撤权终止。

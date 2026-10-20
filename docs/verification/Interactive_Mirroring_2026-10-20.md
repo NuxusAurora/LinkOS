@@ -1,6 +1,6 @@
 # 投屏交互开发记录（第一阶段通过，实体待集中）
 
-用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。核心d88fe857及集成c0050bf已提交，#657/#662/#663适用第一阶段通过；当前待本地main合入，未安装/发布，实体与平台差异见末节。
+用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。原开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS已归档，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。核心d88fe857及集成c0050bf已提交，#657/#662/#663适用第一阶段通过，#664/#665已本地合入并复核；未安装/发布，实体与平台差异见末节。
 
 ## 能力验证
 
@@ -61,3 +61,13 @@ API36实际EXE完整20秒镜像流程OK1，双向SHA/跨UID内容、非零默认
 随后同步main3d146c266e3e109f468272194f099a95bed6cec8，仅媒体任务收尾四文档，无产品输入变化；449项摘要仍与#663一致，原文档照片功能撤回、RD-073及媒体RD-079均保留。实体/实际Explorer拖入拖出、常用App/Windows IME、高DPI/OEM网络/真实音视频听感和外部校准指标仍待RD-074–078；媒体交集RD-079追加本次版本证据而不改为实体通过。
 
 界面实际应用ios-hig-design/avoid-ai-design/widgetkit/activitykit的适用原则：画面优先和单层短菜单、44px触区、窄窗限高/焦点、动态状态来自只读快照、失焦/代际变化释放，减少动效与终态清画面。#657/#662原生横竖/菜单实际查看，物理读屏/输入法/动效及听感仍待集中。未修改日常安装或发布、未推送。
+
+## 本地main合入与清理
+
+#664取得独立main合入资格后，将3d146c266e3e109f468272194f099a95bed6cec8以ff-only快进到固定候选c6a5cdea172de7ea245bda85109816f61208bcdb。合并后原始文件字节摘要7d1f6a03456f7b4d14e53e322db8273d02f9a55420f5965413441ba258caa7d7与被测工作区2debad2c不同，检查失败，票如实failed释放，没有回退/覆盖main。逐项核对449输入发现仅31文件LF/CRLF，规范化后全部相同，两checkout的Git树a4f9a645f6687564c34f4900ea3a73dd7cf021cb完全相同；#665重新取得资格，确认main恰为候选且干净、已验工作区原始摘要不变、协议JSON/新指导链接/唯一RD及撤回状态核对通过，passed立即释放。没有以换行差异冒充产品变更或重跑完整测试。
+
+资格释放后核对无活动依赖、Git跟踪文件或重解析子项，删除D:/tool/LinkOS/.builds/interactive-mirroring-20261020的包/中间件/独立API31下载与AVD/回滚备份/日志截图/XML及临时脚本；原worktree内android/.gradle、app/build、core/build、windows/dist、src-tauri/gen、.builds、artifacts同步删除。六个独占profile（mirror-652/657/662/663及media-clip-1792493337809/1792493575781）由runtime实际EXE路径/PID退出/instance.lock无占用确认后删除。两个共享junction只移除入口，D:/tool/LinkOS/.tools与windows/node_modules保持；15个明确目标已逐项核实不存在。
+
+清理脚本在所有删除完成后，PowerShell5对Hashtable的Measure-Object汇总失败，任务缓存文件数/总逻辑字节数未被保留下来；本轮不估算或宣称精确总释放量。另行核对余下checkout634文件/4830688逻辑字节，管理工具归档后磁盘目录不存在、Git worktree登记移除、附件已为archived_worktree；Git共享历史/可恢复快照保留。此前#657另已删除183文件/10009674逻辑字节，不与本轮未知缓存总数混算。所有历史原始证据/备份路径现均不可用，仅保留本文版本/票号/摘要/结论与未测范围；后续从源码重新构建验证。
+
+#666仅main四文档收尾及移除本任务活动登记，不新增产品/设备通过结论，不安装日常版本、不推送或发布。实体继续唯一RD-074–078，媒体交集仍RD-079。
