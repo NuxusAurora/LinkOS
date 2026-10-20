@@ -1,6 +1,6 @@
 # 投屏交互开发记录（第一阶段通过，实体待集中）
 
-用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。当前尚未完整集成、未提交实现/合入/发布，不能作为整功能通过。
+用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。核心d88fe857及集成c0050bf已提交，#657/#662/#663适用第一阶段通过；当前待本地main合入，未安装/发布，实体与平台差异见末节。
 
 ## 能力验证
 
@@ -13,7 +13,7 @@
 
 已核对关键输入适配SHA da4ead95d905e16bc02f9ba5b25e35ae2c5a0e28e86380aadfde7f81172eab61、IME efa22cced6ee2d9aa8b8d5b65278385222e938c4aaeed44ea30501f953476300、PlaybackRecorder adcc94a8e3be08792b76f0df776aa6d947025d78df59aee5a118f224fc20da69；后续修改须按受影响范围复验，不自动延用本轮结果。
 
-## 集成开发与中间回归（尚未完整通过）
+## 历史集成开发与中间回归（当时未完整通过）
 
 已在独立分支接入协商/代际/编辑器标识、持续手势与组合输入、单projection借用录音、签名独立音频连接、默认输出播放与时间线、文件批次/IME内容/显式手机分享/原生文件架、同业务本机API。批次取消通知手机，迟到回执绑定原批次；公开收件保留、临时只读内容限制64MiB/件和256MiB/20件。新增源码、契约与适配仍未提交实现。
 
@@ -36,7 +36,7 @@ API31 rev5 AOSP x86_64/emulator-5584与API36官方AVD/emulator-5580，输入/IME
 
 #657已清理仪器、EXE/媒体子进程、AVD/watchdog和自有reverse，删除闲置的第一次短测profile183文件/10009674逻辑字节以复用同名测试实例；恢复当时AVD原17私有文件（tar104960字节，SHA256 81b72bd5b609b1ba0bb75463942408ca0ef8ff8b9e3a389fdeb0b34e2eb819b4）并逐项SHA及原权限/设置核对，任务只读内容缓存已清。此前#652备份不替代本轮较新的原状态。
 
-下一步：保存已验实现，登记唯一真机清单，核对最新main及最终交互反馈/菜单边界，复验后合入。真正Explorer交互、实体端到端性能、第三方App矩阵和听感仍未验证；功能维护、HANDOFF/RUNBOOK最终覆盖及解耦后置结论在最终集成收尾同步。
+当时后续（已按下文完成）：保存已验实现，登记唯一真机清单，核对最新main及最终交互反馈/菜单边界，复验后合入。真正Explorer交互、实体端到端性能、第三方App矩阵和听感仍未验证；功能维护、HANDOFF/RUNBOOK最终覆盖及解耦后置结论在最终集成收尾同步。
 
 ## main媒体剪贴板集成与#662
 
