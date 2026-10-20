@@ -26,3 +26,9 @@
 ## 合入与服务器
 
 发布前已确认服务器0.2.7/code10及旧包SHA正确，新0.2.8/11路径不存在。待固定候选FIFO合入后调用原publish-linkos.py一次发布；公网仅两latest/两delta及四HEAD，服务器核对四SHA及旧包不变，按用户要求不完整下载公网四载荷。结果与清理在本节追加，不把准备状态当作完成。
+
+#691将固定c98224d082fda8d032a14dff67594b040046939c从931fd61804e9903173334c605dea3bf815ba6b1e快进main；实际HEAD相同且干净，459输入和四载荷摘要一致，Git结束立即释放。
+
+#692沿用既有SSH信任和publish-linkos.py，aurora-release.lock内一次发布返回published，0.2.8/code11，source71028123、first_stage_ticket690、base0.2.7。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.8/LinkOS-0.2.8-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/11/LinkOS.apk)。公网两latest、两delta逐字段一致，四载荷HEAD200与长度正确；服务器四新载荷完整SHA等于上表，旧0.2.7两完整载荷SHA保持。未从公网完整下载新Windows/APK/两patch，不称公网下载SHA通过。
+
+同一服务器发布锁内核对当前清单、精确路径无symlink/活动fd依赖后，删除/home/ubuntu/linkos-release-0-2-8-flatten-20261020及/var/backups/nuxus-homepage/linkos-0.2.8-20261020145622，21文件/76497818逻辑字节，目标均不存在；正式载荷/其他产品/生产数据保持，原始暂存/备份不再可用。发布/核对/清理命令结束后#692 passed释放；无发布重试、日常手动安装或推送。
