@@ -1,4 +1,4 @@
-# 投屏交互开发记录（第一阶段通过，最终集成进行中）
+# 投屏交互开发记录（第一阶段通过，实体待集中）
 
 用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。当前尚未完整集成、未提交实现/合入/发布，不能作为整功能通过。
 
@@ -49,3 +49,15 @@ API36实际EXE完整20秒镜像流程OK1，双向SHA/跨UID内容、非零默认
 同票媒体剪贴板实际TLS图片已到Android，但独立UID粘贴页ActivityNotFound而失败：opt-in videoStream manifest替换默认androidTest清单，漏掉新ClipboardPasteActivity。整票如实failed；释放后只补测试清单的原剪贴板两页与通知声明，产品源码不变，再领票复验媒体及镜像场景兼容。
 
 #662仪器、EXE34908/媒体子进程、AVD25988/watchdog与自有reverse均清理，宿主剪贴板由原宿主finally恢复。恢复当时AVD17私有文件，tar104960字节SHA256 4178794a180ee831da36ce93e5554d6a530f58b6b16dbc08e85d01590ef17b8b，逐文件SHA/原IME/无障碍/录音及通知权限核对；普通日常PID11624保持。原始文件待活动任务依赖解除后统一删除。
+
+## #663最终集成与限定解耦审查
+
+实现集成c0050bf79749753a0aa5626673fc34af5f6e72f6。仅补测试manifest后，449项聚合SHA256 2debad2c9994e6e5c07165179b71e6694e00ddf8c837168d3abca7e979df9f7d，测试前后一致；EXE/APK与#662逐字节相同，新仪器APK SHA256 81a8edb591f866adc3d70e87ee873cb65f0ca5dfc7970ccaf170973b0497eab0。#663重建仪器/lint通过，复用#662相同产品源码的Rust10+157/core130/Node33/API3/启动器5/TS/Vite/双端构建；完整实际媒体剪贴板PNG/MP4双向、原生DIB及文件hash、独立UID粘贴、三保存位置、损坏拒绝/关闭保护OK1，完整镜像20秒再OK1，批次真实结果和菜单遮挡检查均通过。
+
+已恢复本票AVD17文件及系统设置/权限，tar87552字节SHA256 25b2c8373b2e4de09f411af4596b3d29b8ee7e674cf5e9a0b61998b95faf393b；逐文件SHA一致。媒体宿主finally恢复原宿主剪贴板，所有仪器/测试EXE/媒体子进程/AVD40064/watchdog及自有reverse退出，日常PID11624保持。#663已passed释放；#662失败只因缺测试页，不能隐去该历史。
+
+限定解耦后置复核（主代理逐项源码审查，与测试分别）：纯MirrorController/协议不依赖Android UI；Rust Hub不依赖Tauri，平台输入、Provider、音频sink和Shell拖放由组合根注入。MediaProjection唯一归视频服务、Recorder只借用并关AudioRecord；声音建桥在全局认证锁外，文件/COM慢操作不持Sessions锁。ID/父绑定/几何/编辑器代际及batch在命令、迟到回执、取消和销毁重复核验；公开收件不随取消删除，临时Provider按只读/预算/期限管理。合并保留content媒体用途/租约与镜像tracked取消令牌，所有完成/失败统一清理；两类实际TLS流程均复验。没有扩大到其他模块重构，未发现本轮直接调用链的未解决依赖问题；这不是独立外部安全审计。
+
+随后同步main3d146c266e3e109f468272194f099a95bed6cec8，仅媒体任务收尾四文档，无产品输入变化；449项摘要仍与#663一致，原文档照片功能撤回、RD-073及媒体RD-079均保留。实体/实际Explorer拖入拖出、常用App/Windows IME、高DPI/OEM网络/真实音视频听感和外部校准指标仍待RD-074–078；媒体交集RD-079追加本次版本证据而不改为实体通过。
+
+界面实际应用ios-hig-design/avoid-ai-design/widgetkit/activitykit的适用原则：画面优先和单层短菜单、44px触区、窄窗限高/焦点、动态状态来自只读快照、失焦/代际变化释放，减少动效与终态清画面。#657/#662原生横竖/菜单实际查看，物理读屏/输入法/动效及听感仍待集中。未修改日常安装或发布、未推送。

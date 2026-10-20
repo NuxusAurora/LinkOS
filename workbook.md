@@ -1,30 +1,19 @@
 # Workbook
 
-## task: media-clipboard-20261020
-- 负责人：更完整剪贴板聊天（主代理）
-- 开始：2026-10-20T01:10:00-07:00
-- 更新：2026-10-20T02:22:00-07:00
-- 状态：#656/#658适用第一阶段通过，资源已释放，准备实现提交与main同步
-- 正在做：保存被测源码与证据摘要，提交实现后登记真机清单并排队合入。
-- 为什么：补齐双向图片/视频复制粘贴；拖入小球的媒体保存手机相册、普通文件保存Download/LinkOS。
-- 涉及范围：本worktree内剪贴板/文件系统适配、会话能力与传输、悬浮小球、本机API、契约/测试/维护文档。
-- 共享资源：测试与构建按共享FIFO；不改日常安装、不发布、不推送。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/media-clipboard/LinkOS/.builds/media-clipboard-20261020（按需创建）。
-- 当前改动/影响：基线34186fc，正在合并main7a3ab1c；#641/#644阶段与失败集中本轮verification，#650因main前进未运行即释放。自有未提交快照e31e0d0已应用，三处文档冲突保留双方，待完整验收后提交；stash仅在保存核对后清。AVD/EXE/reverse已清、宿主clipboard恢复。共用D:/tool/LinkOS/.tools/Gradle与node_modules，输出本任务.builds，两个依赖junction；不动日常安装/发布。
-- 协作提示：interactive-mirroring设计同时涉及富内容，但本轮不修改镜像输入/IME/声音；所有适配通过明确服务边界组合。保留其他任务记录。
-
 ## task: interactive-mirroring-20261020
 - 负责人：当前苹果交互对齐聊天
 - 开始：2026-10-20T00:32:00-07:00
 - 更新：2026-10-20T00:40:39-07:00
-- 状态：核心实现第一阶段#657通过，保存实现并继续最终集成
-- 正在做：登记唯一真机清单，核对最新main与最终交互边界；核心输入/声音/双向文件已在API31/36和实际EXE验证，实体/Explorer/听感待集中。
+- 状态：集成c0050bf及#662/#663适用第一阶段通过，准备main合入与清理
+- 正在做：同步main3d146c仅文档，核对最终输入相同后提交清单/交接，再按main FIFO快进和清理自己的产物。实体RD-074–078/Explorer/听感待集中。
 - 为什么：用户要求鼠标键盘、镜像内跨设备拖放、投屏声音达到苹果级别；新增无障碍/输入法及跨应用内容交付存在实质权限和平台边界。
 - 涉及范围：独立worktree内新增mirror契约/纯控制器、Android输入/IME/同projection音频/文件交付、Windows镜像窗口/声音/原生拖放、本机API、回归及维护/验收文档；不推送/不发布。
 - 共享资源：测试设备/桌面/构建按FIFO；普通两端及生产身份保持，测试实例独立。
 - 独立缓存区：D:/tool/LinkOS/.builds/interactive-mirroring-20261020；设计工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。只读复用main的node_modules/JDK/Rust工具；Gradle下载缓存需共享，测试FIFO串行，编译输出在本工作区。
 - 当前改动/影响：#657 Rust10+150/core126/前端脚本33/API3/构建lint通过，API31/36输入URI各1、实际EXE完整20s与600s各1通过；29.326fps，本地解码P95 22.3ms，原17私有文件/设置恢复，所有本轮测试资源释放。历史失败、源码摘要和实际限制集中docs/verification/Interactive_Mirroring_2026-10-20.md；最终集成尚未合入/发布，不推送。
 - 协作提示：保留其他任务记录及所有旧功能/验收状态，不将设计写成已实现或已通过；不推送。
+
+2026-10-20 media-clipboard-20261020结束：实现e4b7add，#656/#658适用第一阶段及#659同步复核通过，#660固定0a89404已本地合入；真实应用/OEM/蓝牙及鼠标OLE拖入待RD-079，限定解耦通过。15,739文件/6,717,435,891逻辑字节任务产物/原始证据/两个唯一profile已删除，依赖junction移除且共享目标保持；管理worktree已归档、Git登记与磁盘源码/产物移除，活动登记结束。准确摘要、历史失败、#660原始摘要断言及票据文字更正集中docs/verification/Media_Clipboard_2026-10-20.md；#661仅四文档收尾，日常两端未替换，不发布、不推送，保留其他任务记录。
 
 2026-10-20 camera-register-20261020结束：用户重新授权UAC，#627现有install-camera.ps1/regsvr32退出0，Program Files实际DLL SHA与已验0.2.5一致，HKLM64本地CLSID指向正确路径；仅安装/注册核对，真实媒体/手机仍原清单。临时三文件1538逻辑字节已删除，活动登记移除；#626登记/#628结果仅文档提交，无源码/发布/推送。准确路径、SHA与范围见docs/verification/Release_0.2.5_2026-10-19.md的2026-10-20补记。
 

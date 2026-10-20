@@ -6,7 +6,7 @@
 
 ## 双向媒体剪贴板与小球保存（2026-10-20）
 
-沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。当前实现与边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)、[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)及[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，阶段以验证记录为准。
+沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。实现e4b7add已随0a89404本地合入，#656/#658适用第一阶段及#659同步复核通过，实体待RD-079；日常安装未更新。准确摘要/清理/合入更正见[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，原始产物已删除，按源码重建。边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)及[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)。
 
 先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
 
@@ -20,7 +20,7 @@ GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input
 
 所有测试先FIFO、从独立工作区和输出运行。常规验证：windows下TS/Vite和Node测试，Rust `cargo test --offline --locked`；Android `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --init-script ../scripts/screen-video-stream.init.gradle`。设备仪器/真实TLS桥及EXE参数集中维护指导；EXE须嵌入前端`--features tauri/custom-protocol`并带原生媒体helper，显式test-instance及设备serial。不得覆盖日常状态或把测试APK场景当普通App兼容矩阵。
 
-核心#657第一阶段API31/36及20/600秒实际EXE流程通过；最终合并桌面修订按专项记录。实体、真实Explorer、Windows输入法、多App/OEM、声学同步及端到端延迟均待唯一清单RD-074–078集中验收；不安装日常版本、不推送或发布。
+核心#657第一阶段API31/36及20/600秒实际EXE流程通过；最终集成c0050bf经#662/#663自动与实际镜像/媒体剪贴板交集复验通过，最终桌面遮挡和交付短状态已验；同步main3d146c仅文档且产品输入相同。实体、真实Explorer、Windows输入法、多App/OEM、声学同步及端到端延迟均待唯一清单RD-074–078集中验收；不安装日常版本、不推送或发布。
 
 ## 系统相机组件补齐（2026-10-20）
 

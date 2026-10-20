@@ -7,7 +7,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-20用户要求文档一级右键手机照片不留main：已撤销独立集成及其入口，代码/完整维护指导保存在`codex/document-photo-insert`（7a3ab1c），可用`git show codex/document-photo-insert:.agents/skills/linkos-feature-maintenance/references/document-photo.md`读取。原拍照/API/协议不变；RD-073撤回，不默认安装、恢复或验收，状态与静态核对见HANDOFF/RUNBOOK。
 
-2026-10-20用户接受免Root投屏交互边界，已实现鼠标/键盘、同projection声音、电脑富内容/系统分享及手机显式分享接续原生文件架。入口/资源所有权/API/验证见[交互维护指导](references/interactive-mirroring.md)；核心#657第一阶段通过，最终集成结论见专项记录，实体RD-074–078待集中，不称为任意App直接拖出或苹果完全等效。
+2026-10-20用户接受免Root投屏交互边界，已实现鼠标/键盘、同projection声音、电脑富内容/系统分享及手机显式分享接续原生文件架。入口/资源所有权/API/验证见[交互维护指导](references/interactive-mirroring.md)；核心#657及合并媒体剪贴板后的#662/#663第一阶段通过，最终集成c0050bf及限定解耦见专项记录，实体RD-074–078待集中，不称为任意App直接拖出或苹果完全等效。
 
 2026-10-20系统相机注册补齐：用户再次UAC确认，#627原安装脚本/regsvr32退出0，Program Files真实DLL与0.2.5 SHA一致且HKLM64本地CLSID路径正确；此前待UAC状态已完成。命令/摘要/提权路径约束见[完整与差分更新](references/package-delta.md)，真实媒体/手机验收仍按唯一清单。
 

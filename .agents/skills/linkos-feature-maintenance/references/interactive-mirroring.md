@@ -1,6 +1,6 @@
 # 投屏交互、声音与文件交付
 
-用户2026-10-20接受[免Root设计](../../../../docs/plans/Interactive_Mirroring.md)及公共API边界。核心实现d88fe857，第一阶段#657通过，最终桌面反馈/遮挡修订在合并候选复验；实际版本、摘要和结论集中[验证记录](../../../../docs/verification/Interactive_Mirroring_2026-10-20.md)，实体矩阵唯一RD-074–078。不能称为苹果完全等效：手机源App先显式分享给LinkOS，再从电脑镜像文件架拖出；Android锁屏停止，目标App须支持MIME。
+用户2026-10-20接受[免Root设计](../../../../docs/plans/Interactive_Mirroring.md)及公共API边界。核心d88fe857/集成c0050bf，第一阶段#657及合并媒体剪贴板后的#662/#663适用复验通过，最终桌面反馈/遮挡已验证；实际版本、摘要和结论集中[验证记录](../../../../docs/verification/Interactive_Mirroring_2026-10-20.md)，实体矩阵唯一RD-074–078。不能称为苹果完全等效：手机源App先显式分享给LinkOS，再从电脑镜像文件架拖出；Android锁屏停止，目标App须支持MIME。
 
 ## 源码与依赖
 
