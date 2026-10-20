@@ -182,7 +182,7 @@ Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图�
 
 候选构建：先在设计worktree以隔离CARGO_TARGET_DIR构建两APK和原生组件，再运行 `rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build-release.ps1 -ApkPath <同源app-debug.apk> -ReferenceApkPath <已验证同签名APK> -NativeDirectory <本轮native> -OutputDirectory <全新候选目录>`。脚本生成完整per-user NSIS/.sig、配套phone-package和delivery；更新签名私钥只从用户受限目录读取，不放入候选或日志。所有自动/设备/安装验收仍先FIFO取号。
 
-电脑连接页“电脑应用更新”及GET `/v1/update` / PUT `/v1/update/configuration`仅管理自动开关和状态；API无任意URL/强制安装入口。手机设置→应用更新提供自动开关、检查及系统安装入口。Android通知访问、手机声音采集和安装确认由系统处理；保留总开关、应用排除及暂停。新能力只在协商过的可信会话自动启用；开发/测试EXE不登记开机启动，测试实例不检查或安装网络更新。
+电脑连接页“电脑应用更新”显示当前安装版本，支持手动“检查更新”和自动开关；手动命令仍只触发现有固定域签名更新服务，关闭自动更新时发现新版只报告、不下载或安装。GET `/v1/update` / PUT `/v1/update/configuration`继续只提供状态与自动开关，API无任意URL/强制安装入口。手机设置→应用更新提供自动开关、检查及系统安装入口。Android通知访问、手机声音采集和安装确认由系统处理；保留总开关、应用排除及暂停。新能力只在协商过的可信会话自动启用；开发/测试EXE不登记开机启动，测试实例不检查或安装网络更新。
 
 发布：第一阶段通过并提交/登记后，`scripts/package-release.py --candidate <候选根> --output <全新上传目录> --commit <实现完整SHA> --verification <passing回执>`核对签名版本及两端载荷SHA。沿用Aurora已有SSH密钥/known_hosts，上传唯一 `/home/ubuntu/linkos-release-<标识>/`，以 `sudo -n python3 <该目录>/publish-linkos.py <该目录>`发布；部署脚本复用aurora-release锁、独立LinkOS目录、原子清单及下载页，失败保留回执，不自动重试。禁止用Aurora客户端更新脚本发布LinkOS，禁止覆盖Aurora版本目录或操作账号/网关。
 

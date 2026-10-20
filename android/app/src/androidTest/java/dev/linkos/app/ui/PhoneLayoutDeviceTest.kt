@@ -1,6 +1,7 @@
 package dev.linkos.app.ui
 
 import android.content.Intent
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -26,8 +27,20 @@ class PhoneLayoutDeviceTest {
         for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "同步到可信电脑")) {
             click(entry);assertNotNull(find(title));click("返回");assertNotNull(find("发文件"))
         }
+        assertNull(find("拍照",false))
         click("设置");click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
+    }
+
+    @Test fun peripheralActionsUseTwoOrderedRowsAndScanWorksOffline() {
+        launch()
+        click("摄像头与麦克风")
+        val scan=clickable("扫描")!!;val photo=clickable("拍照给电脑")!!
+        val camera=clickable("开启摄像头")!!;val microphone=clickable("开启麦克风")!!
+        assertTrue(scan.isEnabled);assertFalse(photo.isEnabled);assertFalse(camera.isEnabled);assertFalse(microphone.isEnabled)
+        assertEquals(centerY(scan),centerY(photo))
+        assertEquals(centerY(camera),centerY(microphone))
+        assertTrue(centerY(camera)>centerY(scan))
     }
 
     @Test fun chatDraftAndFileSegmentSurviveNavigationAndActivityRecreation() {
@@ -63,6 +76,7 @@ class PhoneLayoutDeviceTest {
         assertNotNull(find(if(chat)"消息输入" else "设备"))
     }
     private fun tree(root:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(root==null)emptyList() else listOf(root)+(0 until root.childCount).flatMap{tree(root.getChild(it))}
+    private fun centerY(node:AccessibilityNodeInfo)=Rect().also(node::getBoundsInScreen).centerY()
     private fun freshTree():List<AccessibilityNodeInfo> {if(android.os.Build.VERSION.SDK_INT>=34)automation.clearCache();return tree(automation.rootInActiveWindow)}
     private fun matches(label:String)=freshTree().filter{it.text?.toString()==label || it.contentDescription?.toString()==label}
     private fun find(label:String,wait:Boolean=true):AccessibilityNodeInfo? {

@@ -15,6 +15,11 @@ impl Updates{
         Ok(Arc::new(Self{state:Mutex::new(Snapshot{enabled,phase:if enabled{"idle"}else{"disabled"}.into(),version:env!("CARGO_PKG_VERSION").into(),detail:if enabled{"等待检查更新"}else{"自动更新已关闭"}.into(),downloaded:0,total:None}),path:Some(path)}))
     }
     pub fn snapshot(&self)->Snapshot{self.state.lock().unwrap().clone()}
+    pub fn request_check(self:&Arc<Self>,app:tauri::AppHandle,sessions:crate::desktop_control::Sessions)->Result<(),String>{
+        if ["checking","downloading","rebuilding","verifying","waiting_idle","installing"].contains(&self.snapshot().phase.as_str()){return Err("更新任务正在进行".into())}
+        self.status("checking","正在检查新版");
+        let updates=self.clone();tauri::async_runtime::spawn(async move{if let Err(error)=updates.check(&app,&sessions).await{updates.status("failed",&error);}});Ok(())
+    }
     pub fn configure(&self,enabled:bool)->Result<Snapshot,String>{
         let path=self.path.as_ref().ok_or("更新设置不可用")?;crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;
         let mut state=self.state.lock().map_err(|_|"更新状态不可用")?;
@@ -39,7 +44,7 @@ impl Updates{
         let updater=app.updater_builder().timeout(Duration::from_secs(20)).build().map_err(|_|"更新服务不可用")?;
         let Some(update)=updater.check().await.map_err(|_|"无法检查更新")? else{self.status("current","已是最新版本");return Ok(())};
         if !allowed_download(update.download_url.as_str()){return Err("更新地址无效".into())}
-        self.state.lock().unwrap().version=update.version.clone();
+        if !self.snapshot().enabled{self.status("available",&format!("发现新版本 {}，开启自动更新后下载",update.version));return Ok(())}
         self.status("verifying","正在检查差分更新");
         let bytes=match self.delta(&update).await {
             Some(bytes)=>bytes,

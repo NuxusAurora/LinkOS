@@ -1,6 +1,6 @@
 # 手机文件扫描
 
-当前正式0.2.8/code11已含展平与拍照二级扫描UI；#690/#691/#692通过，公网仅清单/HEAD及服务器SHA核对，无完整公网下载。准确记录docs/verification/Release_0.2.8_2026-10-20.md，实体继续唯一清单。
+当前开发入口已从一级“拍照”二级菜单迁到“摄像头与麦克风”页第一排“扫描”，点击直接启动 `DocumentScanActivity(capture=true)`；扫描仍可离线使用，处理、缓存、发送与权限边界不变。正式0.2.8/code11仍是旧拍照二级入口；本轮验证与合入状态以最新交接为准，实体继续唯一清单。
 
 展平扫描0.2.8/code11候选71028123cbee8fd0e43515b2451ec9580943dcda，#690重新验证core143/设备10+1+1及真实APK差分1通过，真实纸张仍RD-069。发布状态集中Release_0.2.8_2026-10-20，不能沿用旧0.2.7发布结论。
 
@@ -19,7 +19,7 @@
 
 ## 入口、归属和边界
 
-- `PhoneLayout.kt` 的 `PhoneAction.Photo` / 拍照二级菜单「扫描文档」与 `MainActivity.kt` 只负责导航；非导出 `scan/DocumentScanActivity.kt` 组合系统相机、只读模型与原 `TransferController.send`。无电脑也可预览，不假造设备；发送瞬间重查本次选择的认证电脑。
+- `PhoneLayout.kt` 不再保留一级拍照或 `PhotoMenu`；非导出 `PeripheralActivity` 的“扫描”只导航到 `scan/DocumentScanActivity.kt`。扫描页组合系统相机、只读模型与原 `TransferController.send`；无电脑也可预览，不假造设备，发送瞬间重查本次选择的认证电脑。
 - `core/DocumentEnhancer.kt` 为无 Android 依赖的像素纯处理。90%分位局部纸张亮度、平滑插值去阴影、灰度/温和对比增强；纸张参考下限保留深色表头的白字对比。保持细线/灰阶，不用二值化抹数字。取消检查按行，像素上限600万。
 - `scan/ScanImages.kt` 有界全尺寸 JPEG 解码、EXIF八方向、最长3000、600万像素、PNG无损输出；1400长边预览与处理bitmap分离。输入128 MiB、PNG/发送32 MiB上限，处理仅在后台。支持有界透视和曲边展平；不把失焦恢复/OCR/任意折痕还原当成已实现。
 - `ScanViewModel.kt` 持有 SavedStateHandle 的受限UUID会话名、单异步任务、只读 `ScanState`、私有cache `document-scan/scan-<uuid>/original.jpg, scan.png, scan.part`。配置切换保留；进程恢复重新处理本会话原图；新会话仅清理无活动owner的同名固定文件。处理失败、取消、退出清理自己的文件，已发布给Compose的bitmap交给GC，不能提前recycle渲染线程仍使用的图片。

@@ -3,8 +3,9 @@ import '../src/style.css';
 import '../src/phone-update.css';
 const desktop={enabled:true,phase:'downloading',detail:'正在下载新版',version:'0.2.4',downloaded:37*1024*1024,total:100*1024*1024};
 const phone={phase:'preparing',detail:'正在传送手机新版',phone:'测试手机',current:'0.2.3',target:'0.2.4',offer:0};
-Object.assign(window,{isTauri:true,__updates:{desktop,phone},__TAURI_INTERNALS__:{invoke:async(command:string)=>{
+Object.assign(window,{isTauri:true,__updateChecks:0,__updates:{desktop,phone},__TAURI_INTERNALS__:{invoke:async(command:string)=>{
   if(command==='desktop_update_status')return desktop;
+  if(command==='desktop_update_check'){(window as any).__updateChecks++;return null;}
   if(command==='phone_update_status')return phone;
   return null;
 }}});

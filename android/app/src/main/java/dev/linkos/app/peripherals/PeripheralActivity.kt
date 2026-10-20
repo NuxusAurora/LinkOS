@@ -72,11 +72,14 @@ class PeripheralActivity:ComponentActivity() {
                         Text(state.detail,style=MaterialTheme.typography.bodyMedium)
                         if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
                         if(section!="folders") {
-                        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            listOf("photo" to "拍照给电脑","camera" to "开启摄像头","microphone" to "开启麦克风").forEach {(op,label)->
-                                Button(enabled=state.connectedId!=null && state.requests.none {it.op==op} && permissionId==null,onClick={
-                                    runCatching {runtime.peripherals.startLocal(op)}.onFailure {message=it.message?:"无法开始"}
-                                }) {Text(label)}
+                        listOf(listOf("scan" to "扫描","photo" to "拍照给电脑"),listOf("camera" to "开启摄像头","microphone" to "开启麦克风")).forEach {actions->
+                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                actions.forEach {(op,label)->
+                                    Button(enabled=op=="scan" || (state.connectedId!=null && state.requests.none {it.op==op} && permissionId==null),onClick={
+                                        if(op=="scan")startActivity(Intent(this@PeripheralActivity,dev.linkos.app.scan.DocumentScanActivity::class.java).putExtra("capture",true))
+                                        else runCatching {runtime.peripherals.startLocal(op)}.onFailure {message=it.message?:"无法开始"}
+                                    },modifier=Modifier.weight(1f).heightIn(min=48.dp)) {Text(label)}
+                                }
                             }
                         }
                         if(message.isNotEmpty())Text(message,style=MaterialTheme.typography.bodySmall)

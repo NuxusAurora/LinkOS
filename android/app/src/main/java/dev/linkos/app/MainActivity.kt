@@ -111,8 +111,6 @@ class MainActivity : ComponentActivity() {
             val navigate:(PhoneAction)->Unit={action->
                 when(action) {
                     PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
-                    PhoneAction.Scan->startActivity(Intent(this@MainActivity,dev.linkos.app.scan.DocumentScanActivity::class.java).putExtra("capture",true))
-                    PhoneAction.TakePhoto->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("startPhoto",true))
                     PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))
                     PhoneAction.Peripheral,PhoneAction.Folders->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Folders)"folders" else "capture"))
                     PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))
@@ -155,7 +153,6 @@ class MainActivity : ComponentActivity() {
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false)
                         }
-                        else if(page==PhoneAction.Photo) PhotoMenu(transferState.connectedId!=null,onBack={page=null},onAction=navigate)
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted),page,
                             onAction={if(it==null)page=null else navigate(it)},
