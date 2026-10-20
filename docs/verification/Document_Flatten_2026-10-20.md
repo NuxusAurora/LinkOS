@@ -1,5 +1,7 @@
 # 扫描展平 · 2026-10-20
 
+收尾：#688将候选6f8e11516d79e32981c5a725d2e335a664ecb0ed从e7f32141快进到main，运行源码与#687一致且工作区干净；无推送/发布。#689仅维护收尾文字。任务worktree已由管理工具归档，磁盘目录及Git登记均已移除；自有APK、截图/XML/日志、构建输出和任务缓存已删除，原始文件不再可用，合计138657359逻辑字节，未测量实际磁盘净释放。共享工具/AVD及其他任务保留。
+
 实现 `59c6d4b7d3a3f299d68675b9a3ff0933efcdcc07`；基线main e7f32141。最终459个规范化源码输入SHA256：11a8c1af43f934c86cc4416536e615e976850e1f0f6c733a057bbe978c52cde9，测试前后相同。
 
 第一阶段#687：JDK21、离线Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug` 成功；core143项。官方LinkOS_API36 / emulator-5580 / Android16 API36，DocumentScanDeviceTest5、SystemPhoto2、FileProvider2、AutoPhotoGate1，共10项；深色font1.3曲边测试1项、横屏预览重建1项通过。实际拍照二级菜单、系统相机进入/取消、完整表格预览、曲边手柄移动超过24px及曲线跟随、浅深/大字/横屏已查看。设置已还原、应用和自有AVD退出后释放票。
