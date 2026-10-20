@@ -1,5 +1,9 @@
 # 手机外设、拍照与只读文件夹
 
+## 照片复制提示（2026-10-19）
+
+用户最新选择复用已有自动图片剪贴板，只补“已复制图片，可以粘贴”，取消自动粘贴方案。Windows peripherals.ts 的成片状态和首次完成通知仅在原结果 completed 且 clipboard=true 时显示该短提示；手动“复制照片”须 peripheral_copy_photo 成功后才提示。复制失败保留原 detail，不因照片送达或预览成功而声称复制成功。未新增系统输入、图片传输契约或分享入口；原成片展示/系统确认/可信会话/去重保持。复跑 windows/tests/photo-preview.check.cjs，覆盖成功、失败、手动复制、重复轮询、设备切换迟到及宽窄界面；具体证据与未测范围见 docs/verification/Photo_Copy_Notice_2026-10-19.md。
+
 ## 拍照实时画面与成片展示（2026-10-19）
 
 用户选择保留系统相机、每次系统确认共享画面。SystemPhotoActivity先准备自己独占的screenVideo ID，再MediaProjection确认/现有AVC服务，首帧streaming后调用原TakePicture；API34+默认完整屏幕才能包含外部系统相机。原JPEG/EXIF、单文件URI授权、无图库写入及deliver清理保持。结果/取消/精确stop/断连/销毁停止自己ID；重建保存screenId/cameraLaunched，不存授权token。Wi-Fi已有投屏/共享手机声音时短错误，不接管其他共享；仅蓝牙保留原系统相机回传，短状态提示实时画面需Wi-Fi，不开启蓝牙媒体。完整屏幕范围由系统授权明确提示，结束自动停止；实体受保护取景/OEM限制需实测。
