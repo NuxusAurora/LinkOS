@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-20镜像API：GET `/v1/mirror`，POST input/release/files/cancel-files/deliver/drag，PUT volume，均在`/v1/mirror/`；停止复用`/v1/screen/stop`。严格body、当前镜像ID/显示代际/编辑器token，files异步返回accepted+batch，GET批次显示真实手机交付结果，不能当消息已发送。drag仅已校验文件token、无任意路径读取；files仅明确本地文件并复用原传输。`mirror_commands.rs`组合至相同Hub/服务，不修改系统权限/发起新采集。协议desktop-api-v1、脚本desktop-api.py、完整源码/限制/验证见[交互维护](interactive-mirroring.md)。
+
 2026-10-19成片显示读取：POST `/v1/peripherals/photo-preview`，严格body仅`id`（32位小写hex、已完成photo请求），调用同Hub::photo_preview，返回mime/data(base64)/width/height。显示JPEG≤512KiB/1280边长，默认外设快照仍不返回成片像素；不收路径、不改原图、不授予采集。客户端scripts/desktop-api.py及契约desktop-api-v1同步。边界与回归见外设指导拍照实时画面节。
 
 2026-10-19悬浮通知中心GET/POST `/v1/ui/notification-center`：GET本实例visible/width/height；POST严格仅action=open/collapse/hide。local_api只解码，main组合至floating.rs，不持Sessions锁或读取正文，不开启同步。复用loopback/DPAPI/严格字段/实例隔离，客户端desktop-api.py。accepted仅代表命令接受，GET观察异步resize；验证与恢复入口集中通知指导/本轮验证记录。

@@ -1,10 +1,10 @@
 # 投屏交互与声音对齐设计
 
-2026-10-20；状态：**用户已回复“接受”，免Root方案及拖放边界已确认，进入实施；新增能力尚未验证**。
+2026-10-20；状态：**用户已回复“接受”，免Root方案及拖放边界已确认；核心d88fe857第一阶段#657通过，最终集成记录及实体RD-074–078见专项验证**。
 
 用户要求补齐电脑鼠标键盘控制、镜像内双向拖放和投屏声音，并达到苹果级别。本设计将这一目标拆为可验收行为；免 Root 的 Android 公共接口不能直接保证苹果示例中的镜像直接拖出和手机锁定后继续操作。苹果官方列出了照片/文件等示例，没有保证所有第三方App都支持拖放；两端都需要建立实际App兼容矩阵。不得把替代流程或开发计划记为对等完成。
 
-本轮只核对源码、官方资料并保存设计。磁盘基线为 main `9f06b4540715df79b4feae93b534da0121da9f24`，minSdk31/targetSdk36。尚未启用无障碍、输入法或新增采集；不修改日常安装、发布载荷或既有真机结果。方案确认后在最新 main 的独立 `codex/interactive-mirroring` worktree 实施。
+实现从main已提交34186fc17d48f302e6202a2bb4878e0cb2b9bfbf的独立codex/interactive-mirroring工作区推进，minSdk31/targetSdk36。核心d88fe857、第一阶段#657及最终集成结论集中[验证记录](../verification/Interactive_Mirroring_2026-10-20.md)，实际维护入口[interactive-mirroring](../../.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)。日常安装和发布保持原版本。以下保留设计目标及未被第一阶段覆盖的验收门槛。
 
 ## 目标及平台差异
 
@@ -17,9 +17,9 @@
 | 手机拖到电脑 | 直接从照片/文件等 App 拖到桌面 | 公共接口不能从镜像像素取得第三方 App 的原始文件/拖放载荷。建议由源 App 的系统分享/文件选择交给 LinkOS，接收完成后从镜像窗口的小型文件托盘原生拖到 Explorer；这是分享接续流程，尚非苹果示例中从照片/文件直接拖出 |
 | 锁屏与授权 | iPhone 保持锁定且可镜像交互 | Android 15 QPR1+ 锁屏会自动结束 MediaProjection；保留系统授权和撤权，不承诺锁屏后继续远控或免系统确认 |
 
-本设计推荐公共 API、免 Root 路线。镜像直接拖出、锁屏使用和手机端强制静音若要进一步接近苹果体验，需要进一步确认厂商提供的系统集成能力，不能凭 Root/ADB 或模拟触摸保证实现。是否接受上述明确差异，以及首次设置无障碍和必要时选用 LinkOS 输入法，是实施前的一次设计确认点。
+本设计推荐公共 API、免 Root 路线。镜像直接拖出、锁屏使用和手机端强制静音若要进一步接近苹果体验，需要进一步确认厂商提供的系统集成能力，不能凭 Root/ADB 或模拟触摸保证实现。用户已回复“接受”，确认上述差异及首次无障碍/必要输入法设置；这不代替每次系统确认。
 
-## 源码现状与复用边界
+## 设计时基线与复用边界
 
 - 视频已使用 `protocol/screen-media-v1.json`、core `ScreenVideoController.kt`、app `screen/ScreenVideoCaptureService.kt`、Windows `screen_media.rs`/`screen_video.rs`/`screen_video_window.rs` 和 `screen-video-player.mjs`/`screen-video-viewer.ts`。已有代际、IDR恢复、有界队列、精确窗口 ID 和完整等比显示；当前 viewer 只暴露停止/全屏，没有输入或文件拖放通道。
 - `screen/ScreenActivity.kt` 与 `audio/AudioShareActivity.kt`/`AudioShareService.kt` 显式阻止手机音频采集和投屏共存。`audio/PlaybackCapture.kt` 总是自行取得并销毁 MediaProjection，不能在组合投屏时直接调用 `open()`，也不能直接删除互斥检查后启动第二个授权。
@@ -70,7 +70,7 @@
 
 ## 协议、兼容及本机 API
 
-拟新增 `protocol/mirror-control-v1.json`、`mirror-audio-v1.json` 与两端纯校验模块；这些文件当前不存在，本轮不提前修改运行契约。控制能力在已认证会话中显式协商，未协商的旧端不收到未知消息；已有 screen-v1/screen-media-v1客户端保留纯观看路径。输入采用严格键集合、随机mirror ID、认证会话绑定、单调序号、帧几何代际、明确能力和有界载荷/速率；数值预算在能力验证后固定到唯一协议，不用扩展BLE信任。
+已新增 `protocol/mirror-control-v1.json`、`mirror-audio-v1.json` 与两端纯校验模块，共享严格向量及边界以实际契约为准。控制能力在已认证会话中显式协商，未协商的旧端不收到未知消息；已有 screen-v1/screen-media-v1客户端保留纯观看路径。输入采用严格键集合、随机mirror ID、认证会话绑定、单调序号、帧几何代际、明确能力和有界载荷/速率；数值预算在能力验证后固定到唯一协议，不用扩展BLE信任。
 
 现有文件字节继续 transfer-v1；需要关联批次/交付结果时在协商的镜像控制中引用已授权 transfer ID，不复制另一套传输协议。新旧版本不兼容时显示功能不可用，不能降级到未认证网络、ADB或任意Intent执行。
 
@@ -82,7 +82,11 @@
 
 加载、授权、控制关闭、恢复、声音不可用、拖放接受/拒绝、完成和终态由只读快照派生。指针或编辑器活动期间保留必要控制提示，恢复/尺寸变化立即解除输入；结束清画面与实时状态，不留“正在控制”的过期胶囊。文件托盘只在有明确项目时出现，发送/交付/应用接受分别显示真实短状态。
 
-本设计已读取 ios-hig-design及手势/权限参考、widgetkit及相关布局/状态指导、activitykit及生命周期参考、avoid-ai-design；上述原则用于后续Compose/Tauri适配。本轮无UI实现/预览，不能宣称视觉、动效、听感或苹果等效体验通过。
+本设计已读取 ios-hig-design及手势/权限参考、widgetkit及相关布局/状态指导、activitykit及生命周期参考、avoid-ai-design；已在Compose/Tauri落实短控制、44px目标、窄菜单、状态生命周期与减少动效；#657查看真实横竖窗口/菜单且353px视口无横向溢出。听感/物理输入与苹果等效体验仍未验收。
+
+## 实际进展
+
+步骤0已确认；步骤1–5在公共API范围实现，#657验证API31/36输入、同projection、跨测试APK UID只读内容、原件双向SHA、原生COM载荷契约及默认输出非零PCM；实际Explorer动作仍待实体。步骤6自动回归和API36真实EXE/系统授权/TLS 20秒及600秒流程通过，最终桌面反馈/遮挡修订在合并候选复验。600秒29.326fps、本地解码尾部P95 22.3ms不能当端到端，声音软件队列也不代表声学同步/听感。未覆盖门槛统一在RD-074–078，不因表中目标而宣称已通过。
 
 ## 实施顺序与验收门槛
 
@@ -96,11 +100,11 @@
 | 5 文件交付 | native drop、原传输批次、IME富内容/系统分享、手机分享接续和原生拖出 | 真正目标应用收到原文件/URI及Explorer实际字节SHA；明确替代/不支持矩阵，不自动点发送 |
 | 6 综合验收与交付 | FIFO下双端回归、API36实际TLS/MediaProjection/窗口、必要API31兼容；解耦后置复查；本地提交/唯一RD条目/main队列 | 各步骤实际通过才更新状态；无真机不伪造，按项目规则留集中验收 |
 
-测试申请前固定worktree输入摘要与产物，所有设备/构建/桌面测试共用现有FIFO。第一阶段至少覆盖允许/拒绝、错误绑定/旧ID、窗口关闭/失焦、输入法切换、镜像停止/锁屏/撤权、网络失联/恢复、旋转/黑边/高DPI、满队列与文件取消清理；API31不能用API36结果替代。通过后先清理释放再提交实现，并在唯一 `docs/verification/Real_Device_Pending.md` 登记新增真实设备项。本轮尚无实现提交，不新建伪待测版本、不更改旧RD通过状态。
+测试申请前固定worktree输入摘要与产物，所有设备/构建/桌面测试共用现有FIFO。第一阶段至少覆盖允许/拒绝、错误绑定/旧ID、窗口关闭/失焦、输入法切换、镜像停止/锁屏/撤权、网络失联/恢复、旋转/黑边/高DPI、满队列与文件取消清理；API31不能用API36结果替代。通过后先清理释放再提交实现，并在唯一 `docs/verification/Real_Device_Pending.md` 登记新增真实设备项。核心实现已提交d88fe857并登记唯一RD-074–078；最终合并版本及其复验另记，旧RD证据不自动扩大。
 
 第二阶段使用真实手机、实际Windows输入/显示/声音/Explorer及用户常用App：长按/拖动与中文连续输入、原始媒体与音画同步、双向文件原件/目标App能力矩阵、Wi-Fi波动/后台/OEM权限/锁屏与快捷停止。连续10分钟性能与资源趋势、外部校准的端到端延迟、用户实际听感/操作体验分别记录；软件AVD和本地计时不能替代实体通过。
 
-解耦后置复查必须沿组合根→纯控制器→平台适配/窗口/API核对状态写入、资源拥有者、旧回调、取消/销毁、Provider边界及双实例隔离，与功能结果分别报告。没有代码实现时结论保持“未执行”。结束按全局规则删除无依赖任务包/缓存/原始证据，只保留文字版本/票号/摘要与未测项。
+解耦后置复查必须沿组合根→纯控制器→平台适配/窗口/API核对状态写入、资源拥有者、旧回调、取消/销毁、Provider边界及双实例隔离，与功能结果分别报告。本轮已按组合根、平台资源、协议和窗口逐项复查，限定结论见专项验证，与功能通过分开。结束按全局规则删除无依赖任务包/缓存/原始证据，只保留文字版本/票号/摘要与未测项。
 
 ## 官方依据（2026-10-20读取）
 
@@ -112,4 +116,4 @@
 - [Android：Media projection](https://developer.android.com/media/grow/media-projection)：每次授权/单次token与VirtualDisplay、捕获区域、系统撤权与Android15 QPR1+锁屏自动停止。
 - [Android：Capture video and audio playback](https://developer.android.com/media/platform/av-capture)：RECORD_AUDIO、projection同意、同profile、源App采集策略与AudioRecord播放采集配置。
 
-以上仅为设计依据和静态源码核对；没有本轮产品构建、功能/自动回归、设备、视觉、听感或性能通过结论。
+以上为设计时官方依据；实际构建/设备/视觉/性能范围以专项验证为准，实体听感与端到端指标尚未验收。

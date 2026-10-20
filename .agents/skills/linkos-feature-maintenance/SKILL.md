@@ -5,7 +5,9 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
-2026-10-20苹果级投屏交互目标目前仅设计：鼠标键盘、同投屏声音、双向文件交付及Android公共接口差异见[交互规划指导](references/interactive-mirroring.md)。尚未实现/启用/测试，待一次设计确认；不能把旧纯观看版本或分享接续称为苹果示例中的镜像直接拖放等效。
+2026-10-20用户要求文档一级右键手机照片不留main：已撤销独立集成及其入口，代码/完整维护指导保存在`codex/document-photo-insert`（7a3ab1c），可用`git show codex/document-photo-insert:.agents/skills/linkos-feature-maintenance/references/document-photo.md`读取。原拍照/API/协议不变；RD-073撤回，不默认安装、恢复或验收，状态与静态核对见HANDOFF/RUNBOOK。
+
+2026-10-20用户接受免Root投屏交互边界，已实现鼠标/键盘、同projection声音、电脑富内容/系统分享及手机显式分享接续原生文件架。入口/资源所有权/API/验证见[交互维护指导](references/interactive-mirroring.md)；核心#657第一阶段通过，最终集成结论见专项记录，实体RD-074–078待集中，不称为任意App直接拖出或苹果完全等效。
 
 2026-10-20系统相机注册补齐：用户再次UAC确认，#627原安装脚本/regsvr32退出0，Program Files真实DLL与0.2.5 SHA一致且HKLM64本地CLSID路径正确；此前待UAC状态已完成。命令/摘要/提权路径约束见[完整与差分更新](references/package-delta.md)，真实媒体/手机验收仍按唯一清单。
 
@@ -51,8 +53,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
 | 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
-| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、按画面比例的独立窗口、短控件、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | 4594ad2窗口内容占比修订，#501原生API36横竖屏99.80%–99.95%及生命周期通过，实体RD-061待测、尚未发布；原Huawei后台/恢复矩阵继续RD-043，无输入/音频/录像 |
-| 镜像鼠标键盘、同步声音、双向内容交付与平台能力差异 | [交互规划指导](references/interactive-mirroring.md) | 2026-10-20仅设计待确认；未实现、未测试，不能视为苹果等效交付 |
+| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、按画面比例的独立窗口、短控件、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | 4594ad2窗口内容占比修订，#501原生API36横竖屏99.80%–99.95%及生命周期通过，实体RD-061待测、尚未发布；原Huawei后台/恢复矩阵继续RD-043；新增交互/声音见下一行，未加入录像 |
+| 镜像鼠标键盘、同步声音、双向内容交付与平台能力差异 | [交互维护指导](references/interactive-mirroring.md) | 核心#657第一阶段通过，实体及实际Explorer/App/听感待RD-074–078；分享接续有明确平台差异 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |

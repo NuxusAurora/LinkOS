@@ -1,8 +1,18 @@
 # LinkOS 运行与验证
 
-## 投屏交互与声音规划（2026-10-20，未实现）
+## 文档右键手机照片已撤回（2026-10-20）
 
-[设计及验收入口](docs/plans/Interactive_Mirroring.md)、[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)。本轮仅源码/官方依据核对与#629文档静态检查，新增功能尚不可运行。设计确认后从最新main建立独立codex/interactive-mirroring工作区；先验证API31/API36无障碍手势/输入法、同projection音视频和Windows原生拖放，再更新实际协议/源码/API/命令和两阶段清单。现有投屏/共享耳机运行方式及其互斥不变；不要按规划文件名运行不存在的入口，也不能把系统分享接续记为任意App原生拖放通过。
+用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
+
+## 投屏交互与声音（2026-10-20）
+
+用户已接受免Root边界；[设计](docs/plans/Interactive_Mirroring.md)、[维护及复跑入口](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)、[实际验证](docs/verification/Interactive_Mirroring_2026-10-20.md)。手机选择可信Wi-Fi电脑，按次系统投屏确认；可选控制/媒体声音。控制须用户在系统启用LinkOS无障碍，API31键盘和富内容须选择LinkOS输入法；不能自动确认设置。电脑镜像画面支持鼠标/拖动/滚动、键盘组合提交，菜单含导航/独立音量/文件目标及取消；黑边/菜单不转发输入。电脑拖入当前MIME编辑器仅表示交给App；手机源App显式分享至LinkOS并点击发送，电脑文件架再原生拖到文件夹。
+
+GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input/release/volume/files/cancel-files/deliver/drag，精确id停止复用screen/stop。JSON字段及额度以`protocol/desktop-api-v1.json`和两个mirror协议为准；API不打开系统权限/新采集。旧端继续观看，声音不含麦克风/通话，源App可禁捕，锁屏/撤权终止。
+
+所有测试先FIFO、从独立工作区和输出运行。常规验证：windows下TS/Vite和Node测试，Rust `cargo test --offline --locked`；Android `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --init-script ../scripts/screen-video-stream.init.gradle`。设备仪器/真实TLS桥及EXE参数集中维护指导；EXE须嵌入前端`--features tauri/custom-protocol`并带原生媒体helper，显式test-instance及设备serial。不得覆盖日常状态或把测试APK场景当普通App兼容矩阵。
+
+核心#657第一阶段API31/36及20/600秒实际EXE流程通过；最终合并桌面修订按专项记录。实体、真实Explorer、Windows输入法、多App/OEM、声学同步及端到端延迟均待唯一清单RD-074–078集中验收；不安装日常版本、不推送或发布。
 
 ## 系统相机组件补齐（2026-10-20）
 

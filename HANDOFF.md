@@ -1,8 +1,16 @@
 # Handoff
 
-## 2026-10-20 · 苹果投屏交互对齐设计待确认
+## 2026-10-20 · 文档右键手机照片撤回，代码保留
 
-用户要求鼠标键盘、镜像内双向拖放和投屏声音达到苹果级别。基线9f06b454已核对实际投屏/共享声音互斥、viewer无输入/拖放和现有文件入口，免Root设计及系统差异集中[Interactive_Mirroring](docs/plans/Interactive_Mirroring.md)。新增无障碍/必要输入法设置、第三方App富内容能力与分享接续、Android锁屏边界需要一次设计确认后实施；这是规划，产品能力未变，没有构建/功能/设备/视觉/听感通过结论，也未改旧RD状态。#629仅main纯文档维护与静态核对；无worktree/缓存/安装或发布产物，不推送。后续从最新main创建codex/interactive-mirroring独立worktree，按计划先做能力验证再开发，不能把本轮当实现完成。
+用户追加要求“这个功能不合入main，保存相关代码，移除worktree释放空间”。该功能此前已由#649合入，现撤销b675074/7a3ab1c/3d9a4d4的28文件净增量，保留Git历史；完整源码、构建/安装脚本、维护及#646原验收记录仍在`codex/document-photo-insert`（`7a3ab1c0280449a380660f66ce884b600d0c9ba0`），不删除该分支。RD-073改为撤回，不进入默认集中验收。
+
+静态核对：撤销后全树除本轮文字记录外与功能前`34186fc17d48f302e6202a2bb4878e0cb2b9bfbf`一致；原Android/Windows程序、拍照/API及协议没有变化，限定解耦通过。未重新构建或执行虚拟机/真机/视觉测试；旧#646只属于保留分支，不能视作main当前功能通过。原worktree已管理归档、原任务缓存已删除（此前2107文件/144813818逻辑字节，不重复计本轮释放），未安装日常集成。撤回候选按独立main FIFO快进，临时工作区在Git保存并合入后管理归档；实际票据和归档状态以本聊天回执为准。不推送、不安装或发布。
+
+## 2026-10-20 · 投屏交互实现，第一阶段通过
+
+用户已接受免Root方案及Android公共API边界。核心d88fe857已保存：当前画面鼠标连续手势、Unicode/组合输入、同projection独立媒体声音/音量、电脑富内容/保存/系统分享、手机显式分享接续Windows原生文件架及同业务本机API。核心#657 Rust10+150/core126/Node33/API3、构建lint、API31/36输入、真实EXE签名TLS/系统授权与20/600秒流程通过。原文件引擎tracked取消令牌的成功终态泄漏已修复并有真实双向回归。
+
+正在集成最后菜单遮挡拒绝拖入/真实交付结果提示，并同步main仅文档变化，保留文档照片功能撤回；最终票据/版本/清理集中[验证记录](docs/verification/Interactive_Mirroring_2026-10-20.md)。后续更新入口为[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)及[设计](docs/plans/Interactive_Mirroring.md)。唯一实体清单RD-074–078已登记，待用户集中真机测试；实际Explorer、常用App/Windows输入法、OEM与听感/端到端性能未通过，不称苹果完全等效。无日常安装、发布或推送。
 
 ## 2026-10-20 · 系统相机组件已补齐
 
