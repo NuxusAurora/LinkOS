@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 0.2.6/code9 服务器候选（2026-10-20）
+
+#668第一阶段通过，复跑继续scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.5>和唯一server/publish-linkos.py；实际版本/SHA/命令与未测边界见docs/verification/Release_0.2.6_2026-10-20.md。先FIFO固定候选合入，另票使用既有SSH/aurora-release.lock一次发布并完整下载验SHA。当前尚未发布/日常安装，旧公开载荷保持。
+
 ## 文档右键手机照片已撤回（2026-10-20）
 
 用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
