@@ -1,5 +1,7 @@
 # Handoff
 
+0.2.9收尾：用户明确免复测，#697固定2c43157已合入main；任务worktree管理归档且磁盘/Git登记移除，约2.44GB逻辑构建/包/缓存清理，共享依赖及服务器正式载荷保持。准确范围见[0.2.9记录](docs/verification/Release_0.2.9_2026-10-20.md)，未新增测试结论、不推送Git。
+
 0.2.9/code12已发布，源码c947ea7，服务器返回published；用户明确授权免复测合入main并清理本轮工作区/构建缓存。手机入口两排调整与电脑版本/手动检查已包含；未新增测试结论。发布与清理集中[0.2.9记录](docs/verification/Release_0.2.9_2026-10-20.md)。
 
 2026-10-20：外设扫描入口与电脑手动更新已在 `codex/peripheral-scan-update` 实现。手机一级“拍照”移除，外设页按“扫描/拍照给电脑”“开启摄像头/开启麦克风”两排展示；电脑更新页显示当前版本并可手动检查。#695 已完成前端27/TS/Vite、Rust10+157及Android core/双APK/lint构建；按用户要求停止扩大测试，API36仪器未跑，票以interrupted释放，未合入main。准确范围见[本轮记录](docs/verification/Peripheral_Scan_Update_Entry_2026-10-20.md)。

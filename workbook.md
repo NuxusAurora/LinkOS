@@ -125,10 +125,7 @@
 
 2026-10-20 peripheral-scan-release-20261020停止：用户明确要求跳过检查并再次授权上传。0.2.9/code12源码候选c947ea7及签名Windows/APK/0.2.8双端差分已生成，发布元数据标记user-authorized-no-check-20261020；首次且唯一scp到ubuntu@111.229.103.70在上传前因Permission denied(publickey)退出255，服务器未修改。按推送失败规则未重试、未修连接；候选和工作区暂留供用户明确要求重试。
 
-## task: entry-main-cleanup-20261020
-- 状态：用户授权免复测合入main并清理；发布0.2.9/code12已返回published，记录437c3bb。
-- 范围：本轮main合入、交接文字、本任务工作区/构建缓存；不测试、不推送Git。
-- 缓存：C:/Users/jacky/.codex/worktrees/peripheral-scan-release/LinkOS/.builds/release-029；共享.tools/node_modules目标保留。
+2026-10-20 entry-main-cleanup完成：用户授权免复测，#697固定2c43157已快进main；0.2.9/code12已发布。管理工作区已归档且磁盘/Git登记移除，本轮2442325414逻辑字节构建/包/缓存随工作区删除，共享工具与依赖保持。简短记录集中docs/verification/Release_0.2.9_2026-10-20.md；无新增测试、日常安装或Git推送。本任务活动登记结束。
 
 2026-10-16 sequential-integration-01a14366结束：三支#334/#338/#345已合入并完成复验及限定解耦复核；#346独占缓存清理、证据保持。管理worktree因跨任务归属保留待所属聊天归档，非未合入开发。详情见docs/verification/Sequential_Branch_Integration_2026-10-16.md；#347仅文档收尾，不推送/部署，通知同步未操作；本任务活动登记结束。
 

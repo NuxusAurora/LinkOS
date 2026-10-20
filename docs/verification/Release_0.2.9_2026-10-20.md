@@ -10,4 +10,6 @@ Windows：https://nuxusaurora.cn/updates/linkos/windows/0.2.9/LinkOS-0.2.9-setup
 
 Android：https://nuxusaurora.cn/updates/linkos/android/12/LinkOS.apk
 
-未安装日常客户端、未推送Git、尚未合入main；发布源码保存在codex/peripheral-scan-release。
+未安装日常客户端、未推送Git。用户明确授权免复测合入及清理，#697已将固定2c43157ac5ede0d46ab28c82607317de4111634b快进main并释放；未新增测试结论。
+
+任务工作区已通过管理工具归档，磁盘目录及Git worktree登记均移除。本轮.builds、Android构建/.gradle、Windows dist/target/gen共2442325414逻辑字节随工作区删除，原安装包/差分/原始缓存不再可用；未测量磁盘净释放。共享D:/tool/LinkOS/.tools与windows/node_modules仍存在。源码在main及归档保存；正式服务器载荷保持。
