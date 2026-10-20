@@ -121,16 +121,14 @@
 2026-10-15 worktree-closeout-01a14366收尾：#321清理历史摘要一致的14份投屏失败候选、abort旧整合merge，两工作区干净且HEAD保持；#323保存并收尾两处遗留workbook，核对三个未合入分支的历史占用原因及现需同步复验条件。集中见docs/verification/Worktree_Closeout_2026-10-15.md，持久证据artifacts/worktree-closeout-20261015-01a14366。通知同步未操作；无临时缓存/自有后台进程，活动登记结束，不推送。
 
 
-## task: peripheral-scan-desktop-update-20261020
-- 负责人：当前聊天
-- 状态：开发中
-- 目标：移除手机一级“拍照”，在“摄像头与麦克风”内按两排放置扫描、拍照、摄像头、麦克风操作；电脑更新页增加手动检查和当前版本。
-- 范围：Android 导航/外设界面/相关测试，Windows 更新界面/相关测试，维护指导、HANDOFF、RUNBOOK、验证与真机清单；不部署、不发布、不推送。
-- 独立缓存区：待创建任务 worktree 后使用其隔离构建输出。
-- 解耦约定：UI 仅调用现有扫描导航、外设控制器与桌面更新命令；不新增协议、权限、更新状态机或系统适配反向依赖。
-- 协作提示：基线 main e089ed7；保留其他任务与工作区改动。
+2026-10-20 peripheral-scan-desktop-update-20261020结束：实现提交eadd450已随管理worktree归档保存（附件`archived_worktree`，原路径`C:/Users/jacky/.codex/worktrees/peripheral-scan-update/LinkOS`），手机一级拍照移除、外设页两排操作及电脑当前版本/手动检查已完成。#695自动/构建子范围通过；按用户要求停止扩大测试，API36仪器未执行，票interrupted释放，因此未合入main。临时构建与依赖随归档清理；不部署、不发布、不推送。
 
-当前存在上述活动任务。
+2026-10-20 peripheral-scan-release-20261020停止：用户明确要求跳过检查并再次授权上传。0.2.9/code12源码候选c947ea7及签名Windows/APK/0.2.8双端差分已生成，发布元数据标记user-authorized-no-check-20261020；首次且唯一scp到ubuntu@111.229.103.70在上传前因Permission denied(publickey)退出255，服务器未修改。按推送失败规则未重试、未修连接；候选和工作区暂留供用户明确要求重试。
+
+## task: entry-main-cleanup-20261020
+- 状态：用户授权免复测合入main并清理；发布0.2.9/code12已返回published，记录437c3bb。
+- 范围：本轮main合入、交接文字、本任务工作区/构建缓存；不测试、不推送Git。
+- 缓存：C:/Users/jacky/.codex/worktrees/peripheral-scan-release/LinkOS/.builds/release-029；共享.tools/node_modules目标保留。
 
 2026-10-16 sequential-integration-01a14366结束：三支#334/#338/#345已合入并完成复验及限定解耦复核；#346独占缓存清理、证据保持。管理worktree因跨任务归属保留待所属聊天归档，非未合入开发。详情见docs/verification/Sequential_Branch_Integration_2026-10-16.md；#347仅文档收尾，不推送/部署，通知同步未操作；本任务活动登记结束。
 
