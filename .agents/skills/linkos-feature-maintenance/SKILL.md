@@ -1,7 +1,10 @@
 ---
+
 name: linkos-feature-maintenance
 description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会话、界面、构建工具及后续 V1 功能的维护入口、约束和验证指导。
 ---
+
+扫描展平更新入口：[document-scan.md](references/document-scan.md)，DocumentGeometry/PaperOutline/DocumentWarpTest、拍照二级菜单与草稿边界；#687第一阶段通过，RD-069实体待测。
 
 # LinkOS 功能更新
 

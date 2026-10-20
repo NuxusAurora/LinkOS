@@ -1,5 +1,7 @@
 # 手机外设、拍照与只读文件夹
 
+2026-10-20：PhoneLayout.PhotoMenu提供拍照给电脑/扫描文档；TakePhoto→PeripheralActivity的startPhoto仅首次创建启动原startLocal(photo)，扫描→独立DocumentScanActivity capture一次。相机授权/互斥和原控制器生命周期保持，见document-scan.md及#687原相机回归。
+
 独立「扫描文件」复用PhotoFileProvider的document-scan私有root，具体处理/授权/清理/发送边界见[扫描指导](document-scan.md)。普通系统拍照仍走原SystemPhotoActivity/PhonePeripherals；不要把扫描结果替换普通照片或恢复同类双authority注册。
 
 ## 照片复制提示（2026-10-19）

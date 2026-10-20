@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-20 展平更新：实现 59c6d4b7d3a3f299d68675b9a3ff0933efcdcc07，入口改为「拍照 → 扫描文档」，大图预览及裁边/展平/增强/重拍工具栏；四角透视、可见平滑曲边自动估计与手动微调。#687 core143、双APK/lint、API36设备10项＋深色大字1项＋横屏1项通过，实际菜单/系统相机及曲边拖动预览已核对。真实纸张/OEM/双端收件仍待RD-069；本轮未发布、未安装日常、未推送。详见[展平记录](docs/verification/Document_Flatten_2026-10-20.md)。
+
 ## 0.2.7/code10 扫描已发布（2026-10-20）
 
 版本7584929/#678第一阶段通过；本轮沿用scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.6>及唯一server/publish-linkos.py。#680固定4606937已合入main并核对456输入/四载荷，释放后#681一次服务器发布、两清单/两delta/四HEAD及服务器完整SHA通过；用户明确省略公网完整载荷下载，不称公网下载摘要通过。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.7/LinkOS-0.2.7-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/10/LinkOS.apk)。准确摘要、辅助命令问题及清理见[记录](docs/verification/Release_0.2.7_2026-10-20.md)。真实纸张/OEM/双端PNG及安装异常继续RD-069/059/060/066，不手动安装日常、不推送。
