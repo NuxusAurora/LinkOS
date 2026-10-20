@@ -1,5 +1,7 @@
 # 0.2.9/code12 发布
 
+后续用户授权电脑日常更新：#699从正式Windows地址下载安装包，关闭旧0.2.5进程，NSIS /S退出0；LocalAppData/LinkOS/linkos.exe的ProductVersion/FileVersion为0.2.9，重新启动PID12500。未删除应用数据，不宣称数据逐字节核对或功能测试通过。临时下载包删除被环境策略拒绝，保留.builds/desktop029-install待清理。
+
 用户明确要求上传并跳过检查。源码 c947ea7b42a95a5980d9b06b1b7d3b8731ed2c92，包含手机一级拍照移除、外设页扫描/拍照与摄像头/麦克风两排入口，以及电脑当前版本与手动检查更新。
 
 签名Windows安装包、Android APK及从0.2.8生成的双端差分已打包。未补跑功能、设备或发布后下载检查；发布元数据明确标记 user-authorized-no-check-20261020，不代表第一阶段通过。
