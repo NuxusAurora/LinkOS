@@ -31,4 +31,8 @@
 
 在同一服务器发布锁内核对当前清单、新旧载荷后，检查精确目标无symlink/活动fd依赖，删除/home/ubuntu/linkos-release-0-2-7-scan-20261020及/var/backups/nuxus-homepage/linkos-0.2.7-20261020133933，共21文件/76160558逻辑字节，目标均不存在；正式载荷、其他产品、身份/密钥/生产数据保持，服务器原始暂存/回滚资料不再可用。远端及本地发布/核对命令结束，#681 passed释放，无发布重试、手动日常安装或Git推送。真实纸张和安装/网络异常仍待唯一清单。
 
-临时根D:/tool/LinkOS/.builds/release-027-scan-20261020及本任务worktree生成物/profile将在发布记录合入后清理并管理归档，实际结果随后记录。
+#682将固定04c2c78ee83cbc6817a96c8e093d206010e055fc从4606937快进main，实际HEAD/干净状态、456规范化输入及四载荷SHA再次通过后立即释放；仅发布文档变更，无重发。
+
+核对精确绝对路径、无Git跟踪内容/重解析成员、无本任务进程/实际依赖后，删除D:/tool/LinkOS/.builds/release-027-scan-20261020、任务worktree内Android .kotlin/build/app/build/core/build、Windows dist/src-tauri target/gen及唯一release-027-678/678b测试profile，共12474文件/5723440871逻辑字节，目标均确认不存在。仅移除本任务.tools和windows/node_modules两junction入口，共享目标保持；官方AVD数据、日常安装、用户数据/密钥和服务器正式载荷保持。APK/NSIS/patch、备份、日志/截图/报告/夹具/脚本及原输入清单等本地原始证据已不可用，后续按源码和上表不可变服务器载荷重新准备，不冒称为磁盘净释放量。
+
+本轮工作已保存在main且任务worktree干净、无ignored残留后，管理工具归档codex/release-027-scan；剩余646文件/4905138逻辑字节checkout的磁盘目录C:/Users/jacky/.codex/worktrees/release-027/LinkOS及Git worktree登记均移除，附件archived_worktree、Git历史/恢复快照保持。#683仅维护HANDOFF/RUNBOOK/本文/workbook并移除自己的活动登记，运行输入不变，未重复部署、手动安装或推送。

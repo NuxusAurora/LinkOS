@@ -4,6 +4,8 @@
 
 版本7584929/#678第一阶段通过；本轮沿用scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.6>及唯一server/publish-linkos.py。#680固定4606937已合入main并核对456输入/四载荷，释放后#681一次服务器发布、两清单/两delta/四HEAD及服务器完整SHA通过；用户明确省略公网完整载荷下载，不称公网下载摘要通过。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.7/LinkOS-0.2.7-setup.exe) / [Android](https://nuxusaurora.cn/updates/linkos/android/10/LinkOS.apk)。准确摘要、辅助命令问题及清理见[记录](docs/verification/Release_0.2.7_2026-10-20.md)。真实纸张/OEM/双端PNG及安装异常继续RD-069/059/060/066，不手动安装日常、不推送。
 
+#682发布记录04c2c78已合入并核对456输入/四SHA。本轮服务器暂存/备份、本地包/原始证据/编译缓存和两profile已清理，管理worktree已归档且磁盘/Git登记移除；原缓存路径不可用。后续从同源源码及不可变0.2.7载荷重新准备，实际清理数量和范围集中发布记录，#683仅四文档收尾。
+
 ## 手机文件扫描（2026-10-19）
 
 手机「设备 → 电脑协同 → 扫描文件」拍照，本地提白/去阴影/灰阶文字与表格线增强，原图和扫描效果可切换、双指缩放/拖动，确认「发送到电脑」使用原文件传输进度。无电脑可先预览；不写相册，扫描页退出清理私有图。输出最长3000像素/600万像素内PNG，不含OCR或可编辑表格。
