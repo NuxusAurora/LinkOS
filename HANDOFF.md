@@ -1,8 +1,8 @@
 # Handoff
 
-## 2026-10-20 · 手机扫描集成复验通过，准备合入
+## 2026-10-20 · 手机扫描已合入并清理
 
-用户明确授权合入，原Python缓存已由既有流程清理，主线干净。集成实现2950e831（原c755ab3）保留main0d82e72/0.2.6/code9全部功能，六文档新增冲突逐项保留；#674 core136/双APK/lint0错、API36设备9与深色大字1通过，原生截图已查看、限定解耦通过。真实纸张/OEM/双端PNG收件继续[RD-069](docs/verification/Real_Device_Pending.md)。入口、版本/摘要/历史更正及清理集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。测试资源已结束，候选保存后按独立main票快进；公开0.2.6尚不含扫描，本轮不发布、安装日常或推送。
+用户明确授权合入；集成实现2950e831（原c755ab3）保留main0d82e72/0.2.6/code9全部功能，六文档新增冲突逐项保留。#674 core136/双APK/lint0错、API36设备9与深色大字1通过，原生截图已查看、限定解耦通过。#675已将固定候选287f415快进本地main，218项输入规范化一致，gradlew.bat仅换行不同。3675文件/136915173逻辑字节任务包、缓存及原始证据已删除；管理worktree已归档，磁盘与Git登记移除，#676仅三文档收尾并移除活动登记。真实纸张/OEM/双端PNG收件继续[RD-069](docs/verification/Real_Device_Pending.md)。入口、版本/摘要/历史更正及清理集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。公开0.2.6尚不含扫描，本轮不发布、安装日常或推送。
 
 ## 2026-10-20 · 0.2.6/code9 已更新服务器
 

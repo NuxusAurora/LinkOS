@@ -13,7 +13,9 @@
 
 解耦复查通过：扫描只通过当前TransferController的普通SelectedFile（content=null，无媒体purpose）发送不可变PNG，兼容新增valid/release默认契约；算法/适配/只读ViewModel/UI归属保持，不借用媒体剪贴板、投屏或外设Controller内部状态，不改变原系统相机的投屏确认及PhotoFileProvider所有权。核心全回归及扫描清理后独立重复读流验证边界；没有把模拟器/字节夹具当成实体双端PNG收件或真实纸张通过，后续仍RD-069。
 
-本轮临时根为D:/tool/LinkOS/.builds/document-scan-merge-20261020，合入后检查完成即清理无依赖包/缓存/原始证据并管理归档worktree；实际结果随后记录。本节之后为2026-10-19历史记录。
+#675（owner=document-scan-20261019）独立main合入票active/ready且退出0后，将固定候选287f4155ac41d4cbdf35bceb1274522e64882ed8从0d82e721a2df6b01d6e86ea6139c4190c406bed4快进至D:/tool/LinkOS的main。实际HEAD与候选完全一致、工作区干净；218项被测Android输入逐项规范化一致，仅android/gradlew.bat有LF/CRLF差异，Git代码树一致。Git操作结束后以passed释放，无推送。
+
+清理前核对精确绝对路径、无Git跟踪文件/重解析点及活动依赖；删除本任务worktree的android/app/build、android/core/build、android/.kotlin和D:/tool/LinkOS/.builds/document-scan-merge-20261020，共3675文件/136915173逻辑字节，目标均确认不存在。APK、截图、XML、测试报告、日志、临时脚本及输入清单等原始证据已删除，不再可用；共享JDK/Gradle依赖、官方AVD数据、日常安装和服务器载荷保持。余下645文件/4897441逻辑字节checkout经管理工具归档，C:/Users/jacky/.codex/worktrees/document-scan/LinkOS磁盘目录和Git worktree登记已移除，附件为archived_worktree，分支/历史及恢复快照保持；上述为逻辑文件量，不作为磁盘净释放量。#676仅在main维护本记录、HANDOFF和workbook，静态核对、提交后释放，运行代码保持已验证候选。本节之后为2026-10-19历史记录。
 
 ## 实现与范围
 
