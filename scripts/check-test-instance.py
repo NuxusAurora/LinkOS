@@ -4,6 +4,8 @@ from pathlib import Path
 import subprocess
 import sys
 import unittest
+import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 spec=importlib.util.spec_from_file_location("launcher",Path(__file__).with_name("test-instance.py"))
@@ -11,6 +13,18 @@ launcher=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
 
 class ProcessIdentityTests(unittest.TestCase):
+    def test_unique_identity_paths_are_bounded_and_legacy_lane_is_unchanged(self):
+        self.assertEqual(launcher.instance_name('a'),'lane-a')
+        self.assertEqual(launcher.instance_name('b','media-clip-123'),'media-clip-123')
+        for name in ['','../lane-a','Lane-a','con','lpt9','a'*33,'a/b','a.b']:
+            with self.assertRaises(ValueError):launcher.instance_name('a',name)
+    def test_custom_identity_requires_global_resources(self):
+        args=SimpleNamespace(ticket=1,owner='test',lane='a',instance='media-clip-123')
+        row=dict(ticket=1,owner='test',ready=True,worktree=str(launcher.ROOT),resources=['slot:a'])
+        with patch.object(launcher,'execute',return_value=json.dumps({'tickets':[row]})):
+            with self.assertRaises(ValueError):launcher.reservation(args)
+        row['resources']=['global-exclusive']
+        with patch.object(launcher,'execute',return_value=json.dumps({'tickets':[row]})):launcher.reservation(args)
     def test_dead_process_still_cleans_owned_mapping(self):
         lease={"pid":123,"serial":"emulator-5580","reverse":["tcp:1234","tcp:1234"],"stopped":False}
         with patch.object(launcher,"process_identity",return_value=None), patch.object(launcher,"reverse_rows",side_effect=[[lease["reverse"]],[]]), patch.object(launcher,"execute") as execute, patch.object(launcher,"save"):

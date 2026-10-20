@@ -585,7 +585,7 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"00112233445566778899aabbccddeeff","text":"蓝牙会话文本"}).to_string().into())).await.unwrap();
     assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
     let id="a".repeat(32);let bytes=b"trusted auto receive";
-    ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
+    ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
     assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
     ws.send(Message::Binary(fp::chunk(&id,0,bytes).unwrap().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Ack{..}));
     ws.send(Message::Text(Control::Finish{v:1,id}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Complete{..}));
@@ -648,7 +648,7 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     shared.lock().unwrap().trust.auto_receive(&device,false).unwrap();files.auto_receive(&device,false);
     let id="00112233445566778899aabbccddeeff".to_string();let data=vec![37u8;100000];let hash=format!("{:x}",Sha256::digest(&data));
     for round in 0..2 {
-        ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"视频.mp4".into(),size:data.len() as u64,sha256:hash.clone()}.text().into())).await.unwrap();
+        ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"视频.mp4".into(),size:data.len() as u64,sha256:hash.clone()}.text().into())).await.unwrap();
         wait_phase(&files,"offered").await;assert!(!received.join("视频.mp4").exists() || round==1);
         assert!(timeout(Duration::from_millis(50),ws.next()).await.is_err());
         files.request(&device,Input::Accept(id.clone())).unwrap();assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
@@ -663,11 +663,11 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
         Message::Text(t)=>{assert!(matches!(Control::parse(&t).unwrap(),Control::Finish{..}));ws.send(Message::Text(Control::Complete{v:1,id:outgoing.clone()}.text().into())).await.unwrap();break},_=>panic!("unexpected")
     }}assert_eq!(got,data);wait_phase(&files,"completed").await;
     // Hash failure must delete the staging file and never publish the requested name.
-    ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"bad.zip".into(),size:0,sha256:"0".repeat(64)}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
+    ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"bad.zip".into(),size:0,sha256:"0".repeat(64)}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
     ws.send(Message::Text(Control::Finish{v:1,id:id.clone()}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Error{code,..} if code=="checksum"));assert!(!received.join("bad.zip").exists());
     // Explicit cancellation and identity revocation both clean a partially written file.
     for revoke in [false,true] {
-        ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"partial.bin".into(),size:3,sha256:hash.clone()}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
+        ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"partial.bin".into(),size:3,sha256:hash.clone()}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
         ws.send(Message::Binary(fp::chunk(&id,0,b"x").unwrap().into())).await.unwrap();file_control(&mut ws).await;
         if revoke {shared.lock().unwrap().revoke(&device).unwrap();changes.send_modify(|v|*v+=1);} else {ws.send(Message::Text(Control::Cancel{v:1,id:id.clone()}.text().into())).await.unwrap();wait_phase(&files,"cancelled").await;}
         timeout(Duration::from_secs(5),async {while received.join(format!(".linkos-{id}.partial")).exists() {tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();assert!(!received.join("partial.bin").exists());

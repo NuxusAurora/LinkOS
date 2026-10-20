@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+## 小球拖入保存与媒体用途（2026-10-20）
+
+`floating.ts`仅小球原生Drop调用`chat.dropped(paths,true)`；目标仍固定拖入时唯一已连接设备，20文件顺序等待complete，失败/断连停余项。主窗普通附件继续原收件行为。`save_file_path`及`POST /v1/files/save-to-phone`复用`desktop_operations::save_to_phone`→Hub.save_to_phone，保留本机loopback/DPAPI及测试fixture路径校验，不加入任意接收目录参数。content能力未协商明确提示双方更新，不把存入旧Received冒充相册保存。
+
+TransferProtocol可选content只接受purpose/mime两个字符串，旧offer序列化不变；源检查钩子仅用于媒体代际，取消/结束/队列销毁释放快照。Android`ReceiveDestination.create(offer)`默认拒绝新用途，组合`AndroidMediaClipboard`转交save给`AndroidFileAccess.createSaved`：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。MediaStore待发布→流式写入/hash→真实图片/视频识别→发布，无同名覆盖；失败/取消删除本任务pending条目。启动清理与最近列表扩展到这些本包目录，定制测试目录不扫描普通目录；不写任意手机路径。clipboard用途私有存储/原生确认详见[剪贴板](clipboard.md)。
+
+UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明；仅“正在保存到手机/已保存到手机”短状态，终态与失败沿用原快照。本轮读取ios-hig-design/avoid-ai-design/widgetkit及advanced/activitykit与patterns，将尺寸适配、单一操作、快照驱动/终态清理原则用于原小球/传输呈现，Apple API不适用。阶段/视觉边界集中Media_Clipboard验证记录；浏览器注入不证明原生OLE拖放。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 当前整合版本cf63990已同步main e89108d；#342重新验证Windows，Android输入与main#339精确相同。以下7c85a80/#340为第一轮记录；当前步骤/证据与限制以Receive_Location_Integration_2026-10-16为准。

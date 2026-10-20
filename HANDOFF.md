@@ -1,5 +1,15 @@
 # Handoff
 
+## 2026-10-20 · 文档右键手机照片第一阶段通过
+
+用户要求写文档时一级右键“插入手机照片”，并覆盖主流。独立codex/document-photo-insert实现Word/WPS COM、Chrome/Edge扩展/本机桥、Writer UNO包，复用现有系统拍照/DPAPI API。最终#646全组件构建/36桥回归/实际COM激活卸载、Chrome155与Edge155实际扩展/native/OS图片剪贴板/64×40解码及可信paste、原位置和各终止/错误目标拒绝通过，菜单/成片截图已看，限定解耦通过；Writer仅包/语法静态。真实Word/WPS/Writer、各在线服务和手机/OEM仍待集中，未安装日常/发布/推送。方案/范围见[维护](.agents/skills/linkos-feature-maintenance/references/document-photo.md)，准确摘要、失败及643排队误启动不计验收的更正集中[本轮记录](docs/verification/Document_Photo_Insert_2026-10-20.md)。
+
+实现b6750748已本地提交，27输入与被测摘要一致；真实场景统一[RD-073](docs/verification/Real_Device_Pending.md)，不重复维护矩阵。等待独立main合入票及精确候选核对，不发布/推送。
+
+## 2026-10-20 · 双向媒体剪贴板与小球保存第一阶段通过
+
+用户选择媒体沿用共享开关自动同步。双端content协商、原生图片/视频clipboard、Android只读URI与相册/下载分流、小球及本机save接口已实现。#656/#658第一阶段通过：Rust147/core123/启动器5、双端构建及lint，API36实际EXE QR/固定TLS双向PNG/MP4、独立UID粘贴、三落点、损坏拒绝与关闭保护通过；限定解耦审查通过。截图仅清理终态，原生OLE拖放、常用应用与OEM/蓝牙仍待真机清单。准确摘要/历史失败/范围集中[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)。接下来提交及同步最新main，不替换日常版本、不发布、不推送。
+
 ## 2026-10-20 · 苹果投屏交互对齐设计待确认
 
 用户要求鼠标键盘、镜像内双向拖放和投屏声音达到苹果级别。基线9f06b454已核对实际投屏/共享声音互斥、viewer无输入/拖放和现有文件入口，免Root设计及系统差异集中[Interactive_Mirroring](docs/plans/Interactive_Mirroring.md)。新增无障碍/必要输入法设置、第三方App富内容能力与分享接续、Android锁屏边界需要一次设计确认后实施；这是规划，产品能力未变，没有构建/功能/设备/视觉/听感通过结论，也未改旧RD状态。#629仅main纯文档维护与静态核对；无worktree/缓存/安装或发布产物，不推送。后续从最新main创建codex/interactive-mirroring独立worktree，按计划先做能力验证再开发，不能把本轮当实现完成。

@@ -1,5 +1,21 @@
 # 共享文本剪贴板与短信验证码维护
 
+## 双向图片/视频（2026-10-20）
+
+用户已选择沿用现有共享开关自动同步媒体；设计`docs/plans/Media_Clipboard.md`，实际阶段见`docs/verification/Media_Clipboard_2026-10-20.md`。Android后台仍须Activity或胶囊实际焦点，不接入输入法/无障碍。支持PNG/JPEG/WebP/GIF/BMP图片与MP4/WebM/3GP视频，目标App须接受图片/文件/URI；不承诺所有App都有视频粘贴入口。
+
+契约`transfer-v1.json::content/media_vectors`及`clipboard-v1.json::media`；Wi-Fi控制升级X-LinkOS-Content请求/回显，Bluetooth优先linkos-content-v1 ALPN并隐含名称同步。旧端不发content字段，保留文字和普通文件。用途clipboard要求双方开关及选定可信端；图片32MiB、视频256MiB，单项、无重连补发。TransferController/Hub继续独占分块/hash/取消，原生成功才complete。
+
+Windows`clipboard.rs::capture_media/MediaLease`以现有seq与epoch/会话门控，重I/O/图像解码在授权锁外；`PreparedMedia`仅在锁内执行短原生提交。`native_clipboard_media.rs`读取PNG/DIB/CF_HDROP，图片写PNG/DIB/文件列表，视频写CF_HDROP，LinkOS-Origin避免回传并禁OS历史/云。快照属于实例state/clipboard-media，源复制与处理有界；当前系统剪贴板引用的incoming文件跨进程退出保留，替换后清旧引用。测试实例CF_HDROP来源仅自身fixtures，生产源来自实际用户复制。发送终态由原文件Hub的类型化进度携带不序列化的本机epoch/seq标识回到组合层，旧进度不能覆盖新复制；Android按同一发送ID及epoch/revision消费快照，失败/取消/完成清终态，避免停在准备中。
+
+Android`AndroidClipboard.kt`只在真实焦点读单个content URI，revision/时间戳去重；`AndroidMediaClipboard.kt`在IO复制原始可读URI为有界私有outgoing快照，通过SelectedFile有效性/释放钩子复用原传输。incoming经尺寸/hash/真实格式校验，在Main串行重查原ClipboardController epoch、ready及revision后写ClipData；独立只读ClipboardFileProvider仅暴露files/clipboard/incoming，无公开相册副本。保留当前URI供其他UID粘贴，替换清旧文件。Android无焦点时无法观测第三方剪贴板变化，平台限制保持，不宣称后台全自动读取或全局原子次序。
+
+与小球save用途独立；关闭剪贴板不能关闭显式文件保存。复跑：FIFO内core/Rust共享向量与媒体取消/原生失败回归，构建双APK与正式EXE后运行`scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE>`；该入口只用emulator-5580及每轮新建media-clip-<唯一号>实例，要求全局票、headless AVD且禁宿主剪贴板桥，CDP9237空闲。用现有Android ZXing解实际EXE QR，无外装解码依赖。`scripts/media-clipboard-native.py`仅同worktree全局票下创建/检查系统夹具，备份/恢复原剪贴板；业务开关/保存走本机API。真实双向媒体、独立APK/UID读取URI、相册/下载分流及损坏拒绝必须实际通过，实体/OEM/蓝牙/第三方App与原生拖放按唯一RD清单。
+
+媒体联调在独立粘贴Activity切换期间为测试作用域注册会话owner，只保持真实已认证连接的调度；原生读取仍由真实窗口焦点控制，不授予读取权，也不作为后台/OEM生命周期通过证据。测试仅撤销本轮新建身份；fresh前置失败不删预存可信项。
+
+异常退出清理：Windows启动只清自身outgoing随机名快照与incoming内部`.linkos-ID.partial`，当前`clipboard-ID.ext`租约保留；Hub记录启动时旧发布文件集合，下一次原生写成功后在授权锁外清旧集合及上个租约。接收最终文件名由MediaLease按ID/MIME生成，发送方name不能进入内部临时命名空间。Android启动/首用串行清outgoing及ID.partial，未完成媒体先写partial、验证后无覆盖move为ID.ext；只在新原生写成功后删除明确的上个租约和启动旧文件集合，不扫描/删除后来新任务的文件。实际系统仍引用的当前文件跨退出保留，不按普通测试产物清理。
+
 ## 任一端开关（2026-10-19）
 
 用户本轮授权任一端开关，取代下文历史“双端分别开启”。protocol/clipboard-v1.json新增clipboard_set，原mode仍仅协商状态；只在已认证会话路由。Windows Hub串行处理本机select及手机set，保存唯一device后回送实际set；Android持久化结果，仅回复mode，无set回环。手机不能抢占/关闭另一台已选手机。保存失败不发布开启，关闭保存失败仍在内存停用并报告，重启持久效果不保证。保留原settings v1/限速/正文大小/ACK/敏感标记/真实焦点和可选配置故障隔离。

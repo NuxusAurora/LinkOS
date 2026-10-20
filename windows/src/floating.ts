@@ -121,7 +121,7 @@ window.addEventListener("keydown",keydown);
 const unlisten = getCurrentWebviewWindow().onDragDropEvent(event => {
   const value = event.payload;
   ball.classList.toggle("drag-over",value.type === "over" || value.type === "enter");
-  if (value.type === "drop") { chooseTab("chat");void setMode("center");void chat.dropped(value.paths); }
+  if (value.type === "drop") { chooseTab("chat");void setMode("center");void chat.dropped(value.paths,true); }
 }).catch(error => { notice(String(error));return () => {}; });
 const unlistenControl = listen<string>("notification-center",event => {
   if(event.payload === "open") openCenter();

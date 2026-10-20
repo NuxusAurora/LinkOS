@@ -311,6 +311,7 @@
     "ca": "58ad4aa88e0b60d5061eb6b5dd93e80d9c4f00d127c65b3b35b1b5281fee38f0",
     "cb": "d3e2e547f1ae04f2dbdbf0fc4b79f8ecff2dff314b5d32fe9fcef2fb26dc459b"
   },
+  "content_capability": "Optional X-LinkOS-Content: 1 request/echo on pinned Wi-Fi control upgrade, or pinned Bluetooth TLS ALPN linkos-content-v1. ALPN content implies name-sync; Wi-Fi capabilities are echoed independently. Upgrade headers do not authenticate a peer or grant clipboard/storage permission. Only after authenticated ready may transfer-v1 offer.content be used; older peers retain ordinary offers/text. Media sockets excluded.",
   "name_sync": {
     "negotiation": "Optional X-LinkOS-Name-Sync: 1 request/echo on pinned TLS Wi-Fi control upgrade; Bluetooth pinned TLS ALPN linkos-name-sync-v1. Media sockets excluded. Absent capability: original auth/ready, no device_name frames in either direction. Old peers keep existing behavior; Android signed auth still refreshes phone name on reconnect.",
     "message": {

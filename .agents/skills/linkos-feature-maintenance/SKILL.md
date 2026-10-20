@@ -5,6 +5,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-20文档右键插入手机照片：Word/WPS COM、Chrome/Edge扩展与Writer UNO适配器；#646最终构建/36桥回归/实际COM、Chrome与Edge隔离真实插图及异常拒绝通过，Writer仅包/语法静态。没有改拍照协议或绕过系统确认，真实软件/手机仍待集中。入口及逐软件边界见[文档照片指导](references/document-photo.md)，不能将域名清单当成全软件通过。
+
 2026-10-20苹果级投屏交互目标目前仅设计：鼠标键盘、同投屏声音、双向文件交付及Android公共接口差异见[交互规划指导](references/interactive-mirroring.md)。尚未实现/启用/测试，待一次设计确认；不能把旧纯观看版本或分享接续称为苹果示例中的镜像直接拖放等效。
 
 2026-10-20系统相机注册补齐：用户再次UAC确认，#627原安装脚本/regsvr32退出0，Program Files真实DLL与0.2.5 SHA一致且HKLM64本地CLSID路径正确；此前待UAC状态已完成。命令/摘要/提权路径约束见[完整与差分更新](references/package-delta.md)，真实媒体/手机验收仍按唯一清单。
@@ -46,6 +48,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
+| 文档一级右键插入手机照片、Word/WPS COM、Chrome/Edge扩展及Writer UNO包 | [文档照片指导](references/document-photo.md) | #646适用第一阶段通过；真实编辑器/各在线平台及手机待集中，未安装日常或发布 |
 | Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.5/code8由#618/#619验证、#620实际main及#621一次发布/四公网SHA核对；#623普通电脑主程序已更新，系统相机#627已注册，真实更新/原功能矩阵待集中，macOS待环境 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
@@ -62,7 +65,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 第一阶段虚拟机通过即提交并登记清单；第二阶段由用户统一验收，当前证据见 HANDOFF |
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
-| 共享文本剪贴板、新短信验证码自动复制、胶囊单击同步 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
+| 共享文本/验证码、双向图片/视频剪贴板、胶囊单击同步、小球媒体/文件分流保存 | [剪贴板指导](references/clipboard.md)、[文件指导](references/files.md) | 2026-10-20用户授权媒体自动同步与显式保存；本轮阶段/源码/限制见Media_Clipboard计划及验证记录 |
 | 手机应用升级：USB自动准备、配套APK与覆盖安装 | [应用升级指导](references/phone-app-update.md) | 6d5b797兼容Huawei API31包级安装记录；#221自动/AVD及限定解耦通过，#222已合入main，#223真实Huawei产品按钮升级/原数据信任摘要/启动和正常电脑部署通过；原绑定实际认证及RD-044异常/OEM矩阵待集中验收，证据USB_Update_API31_2026-10-11 |
 | 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
 | 远控 | 后续功能 | 规格规划，未验收、未授权实施 |

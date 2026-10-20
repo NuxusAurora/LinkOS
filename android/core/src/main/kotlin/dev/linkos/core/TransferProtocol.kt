@@ -7,7 +7,17 @@ import com.google.gson.stream.JsonToken
 import java.io.StringReader
 import java.nio.ByteBuffer
 
-data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "")
+data class FileContent(val purpose:String,val mime:String) {
+    fun valid(size:Long):Boolean {
+        val media=mime in setOf("image/png","image/jpeg","image/webp","image/gif","image/bmp","video/mp4","video/webm","video/3gpp")
+        return when(purpose) {
+            "save"->size in 0..TransferProtocol.MAX_FILE && (media || mime=="application/octet-stream")
+            "clipboard"->media && size in 1..if(mime.startsWith("image/"))32L*1024*1024 else 256L*1024*1024
+            else->false
+        }
+    }
+}
+data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "",val content:FileContent?=null)
 object TransferProtocol {
     const val CHUNK = 65536
     const val HEADER = 40
@@ -21,23 +31,32 @@ object TransferProtocol {
     fun encode(c: FileControl): String {
         val map = linkedMapOf<String,Any>("v" to 1,"type" to c.type,"id" to c.id)
         when(c.type) { "offer" -> { map["name"]=c.name; map["size"]=c.size; map["sha256"]=c.sha256 }; "ack" -> map["offset"]=c.offset; "error" -> map["code"]=c.code }
+        c.content?.let {map["content"]=linkedMapOf("purpose" to it.purpose,"mime" to it.mime)}
         return Gson().toJson(map).also { parse(it) }
     }
     fun parse(text: String): FileControl {
         require(text.toByteArray().size <= 4096)
         val fields = mutableMapOf<String,String>()
+        var content:FileContent?=null
         JsonReader(StringReader(text)).use { r ->
             r.strictness=Strictness.STRICT; r.beginObject()
-            while(r.hasNext()) { val key=r.nextName(); require(key !in fields); val token=r.peek(); require(token == if(key in setOf("v","size","offset")) JsonToken.NUMBER else JsonToken.STRING); fields[key]=r.nextString() }
+            while(r.hasNext()) {
+                val key=r.nextName(); require(key !in fields)
+                if(key=="content") {
+                    val values=mutableMapOf<String,String>();r.beginObject()
+                    while(r.hasNext()){val k=r.nextName();require(k !in values && r.peek()==JsonToken.STRING);values[k]=r.nextString()};r.endObject()
+                    require(values.keys==setOf("purpose","mime"));content=FileContent(values.getValue("purpose"),values.getValue("mime"));fields[key]=""
+                } else {val token=r.peek(); require(token == if(key in setOf("v","size","offset")) JsonToken.NUMBER else JsonToken.STRING); fields[key]=r.nextString()}
+            }
             r.endObject(); require(r.peek()==JsonToken.END_DOCUMENT)
         }
         require(fields["v"]=="1" && validId(fields.getValue("id")))
         val type=fields.getValue("type")
         val extra=when(type) { "offer" -> setOf("name","size","sha256"); "ack" -> setOf("offset"); "error" -> setOf("code"); "accept","reject","finish","complete","cancel" -> emptySet(); else -> error("不支持的文件消息") }
-        require(fields.keys==setOf("v","type","id")+extra)
+        require(fields.keys==setOf("v","type","id")+extra+(if(type=="offer" && content!=null)setOf("content")else emptySet()))
         fun number(key: String): Long = fields.getValue(key).also { require(it.matches(Regex("0|[1-9][0-9]*"))) }.toLong().also { require(it in 0..MAX_FILE) }
-        return FileControl(type,fields.getValue("id"),fields["name"]?:"",if(type=="offer") number("size") else 0,fields["sha256"]?:"",if(type=="ack") number("offset") else 0,fields["code"]?:"").also {
-            if(type=="offer") require(validName(it.name) && PairingProtocol.validId(it.sha256))
+        return FileControl(type,fields.getValue("id"),fields["name"]?:"",if(type=="offer") number("size") else 0,fields["sha256"]?:"",if(type=="ack") number("offset") else 0,fields["code"]?:"",content).also {
+            if(type=="offer") require(validName(it.name) && PairingProtocol.validId(it.sha256) && (content?.valid(it.size)!=false))
             if(type=="error") require(it.code in setOf("busy","invalid","storage","checksum","timeout","source","disconnected"))
         }
     }

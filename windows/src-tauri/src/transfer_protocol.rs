@@ -3,6 +3,26 @@ pub const CHUNK: usize = 65536;
 pub const HEADER: usize = 40;
 pub const MAX_FILE: u64 = 2 * 1024 * 1024 * 1024;
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Content { pub purpose:String, pub mime:String }
+fn present_content<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<Content>,D::Error>{Content::deserialize(d).map(Some)}
+impl Content {
+    pub fn valid(&self,size:u64)->bool {
+        let media=matches!(self.mime.as_str(),"image/png"|"image/jpeg"|"image/webp"|"image/gif"|"image/bmp"|"video/mp4"|"video/webm"|"video/3gpp");
+        match self.purpose.as_str() {
+            "save"=>size<=MAX_FILE && (media || self.mime=="application/octet-stream"),
+            "clipboard"=>size>0 && media && size<=if self.mime.starts_with("image/"){32*1024*1024}else{256*1024*1024},
+            _=>false,
+        }
+    }
+    pub fn for_name(name:&str,purpose:&str)->Self {
+        let ext=name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+        let mime=match ext.as_str(){"png"=>"image/png","jpg"|"jpeg"=>"image/jpeg","webp"=>"image/webp","gif"=>"image/gif","bmp"=>"image/bmp","mp4"|"m4v"=>"video/mp4","webm"=>"video/webm","3gp"=>"video/3gpp",_=>"application/octet-stream"};
+        Self{purpose:purpose.into(),mime:mime.into()}
+    }
+}
+
 pub fn valid_id(id: &str) -> bool { id.len() == 32 && id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) }
 pub fn valid_name(name: &str) -> bool {
     if name.is_empty() || name.len() > 180 || name.trim() != name || name == "." || name == ".." || name.ends_with('.') || name.chars().any(|c| c.is_control() || "\\/:<>\"|?*".contains(c)) { return false; }
@@ -12,7 +32,7 @@ pub fn valid_name(name: &str) -> bool {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum Control {
-    #[serde(rename="offer")] Offer { v: u8, id: String, name: String, size: u64, sha256: String },
+    #[serde(rename="offer")] Offer { v: u8, id: String, name: String, size: u64, sha256: String, #[serde(default,skip_serializing_if="Option::is_none",deserialize_with="present_content")] content:Option<Content> },
     #[serde(rename="accept")] Accept { v: u8, id: String },
     #[serde(rename="reject")] Reject { v: u8, id: String },
     #[serde(rename="ack")] Ack { v: u8, id: String, offset: u64 },
@@ -22,12 +42,13 @@ pub enum Control {
     #[serde(rename="error")] Error { v: u8, id: String, code: String },
 }
 impl Control {
+    pub fn content(&self)->Option<&Content>{match self{Self::Offer{content,..}=>content.as_ref(),_=>None}}
     pub fn id(&self) -> &str { match self { Self::Offer{id,..}|Self::Accept{id,..}|Self::Reject{id,..}|Self::Ack{id,..}|Self::Finish{id,..}|Self::Complete{id,..}|Self::Cancel{id,..}|Self::Error{id,..} => id } }
     pub fn validate(&self) -> Result<(), String> {
         let v = match self { Self::Offer{v,..}|Self::Accept{v,..}|Self::Reject{v,..}|Self::Ack{v,..}|Self::Finish{v,..}|Self::Complete{v,..}|Self::Cancel{v,..}|Self::Error{v,..} => v };
         if *v != 1 || !valid_id(self.id()) { return Err("文件协议版本或任务标识无效".into()); }
         match self {
-            Self::Offer{name,size,sha256,..} if !valid_name(name) || *size > MAX_FILE || sha256.len()!=64 || !sha256.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)) => Err("文件名称、大小或校验值无效".into()),
+            Self::Offer{name,size,sha256,content,..} if !valid_name(name) || *size > MAX_FILE || sha256.len()!=64 || !sha256.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)) || content.as_ref().is_some_and(|c|!c.valid(*size)) => Err("文件名称、大小、用途或校验值无效".into()),
             Self::Ack{offset,..} if *offset > MAX_FILE => Err("文件偏移无效".into()),
             Self::Error{code,..} if !["busy","invalid","storage","checksum","timeout","source","disconnected"].contains(&code.as_str()) => Err("错误代码无效".into()),
             _ => Ok(())
@@ -53,6 +74,12 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn shared_content_vectors_and_legacy_encoding(){
+        let j:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
+        for v in j["media_vectors"]["valid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_ok(),"{v}")}
+        for v in j["media_vectors"]["invalid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_err(),"{v}")}
+        let text=Control::Offer{v:1,id:"a".repeat(32),name:"file.txt".into(),size:0,sha256:"0".repeat(64),content:None}.text();assert!(!text.contains("content"));
+    }
     #[test] fn shared_vectors_and_malicious_inputs() {
         let json: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap(); let v=&json["vectors"];
         for n in v["valid_names"].as_array().unwrap() { assert!(valid_name(n.as_str().unwrap())); }

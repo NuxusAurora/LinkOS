@@ -9,12 +9,20 @@ import dev.linkos.core.ClipboardController
 import dev.linkos.core.ClipboardPort
 import dev.linkos.core.ClipboardProtocol
 
-class AndroidClipboard(context:Context):ClipboardPort {
+class AndroidClipboard(private val context:Context):ClipboardPort {
     private val manager=context.getSystemService(ClipboardManager::class.java)
     private var focused=false
     private var listener:ClipboardManager.OnPrimaryClipChangedListener?=null
     private var controller:ClipboardController?=null
+    var onMedia:((android.net.Uri,String)->Boolean)?=null
+    @Volatile var revision=0L;private set
+    private var lastMediaKey:String?=null
+    private var expectedUri:android.net.Uri?=null
+    private var leasedMedia:android.net.Uri?=null
     override fun write(text:String,sensitive:Boolean) {
+        // Binder delivers OnPrimaryClipChanged asynchronously. Invalidate a
+        // pending media apply before the native text write can change the OS clip.
+        revision++;expectedUri=null;lastMediaKey=null
         val clip=ClipData.newPlainText("LinkOS",text)
         if(sensitive)clip.description.extras=PersistableBundle().apply {putBoolean("android.content.extra.IS_SENSITIVE",true)}
         manager.setPrimaryClip(clip)
@@ -33,12 +41,43 @@ class AndroidClipboard(context:Context):ClipboardPort {
     fun captureFromFocusedWindow(hasFocus:Boolean):Boolean {
         val controller=controller?:return false
         if(!hasFocus || !controller.ready())return false
-        return read()?.let {controller.capture(it)}?:false
+        try {
+            val clip=manager.primaryClip
+            if(clip==null){if(lastMediaKey!="empty"){revision++;lastMediaKey="empty";expectedUri=null};controller.baseline(null);return false}
+            if(clip.itemCount!=1){val key="other:${clip.description.timestamp}:${clip.itemCount}";if(lastMediaKey!=key){revision++;lastMediaKey=key};controller.baseline(null);expectedUri=null;return false}
+            if(clip.itemCount==1) {
+                val item=clip.getItemAt(0);val uri=item.uri
+                if(uri!=null) {
+                    controller.baseline(null)
+                    if(uri==expectedUri || uri.authority=="${context.packageName}.clipboard")return false
+                    val mime=context.contentResolver.getType(uri)?:clip.description.getMimeType(0)
+                    if(uri.scheme!="content" || !dev.linkos.core.FileContent("clipboard",mime).valid(1))return false
+                    if(!controller.mediaSupported){controller.mediaStatus("双方更新后才能同步媒体");return false}
+                    val key="${clip.description.timestamp}:$uri:$mime"
+                    if(key==lastMediaKey)return false
+                    revision++;lastMediaKey=key
+                    val sent=onMedia?.invoke(uri,mime)==true
+                    if(!sent)lastMediaKey=null
+                    return sent
+                }
+                // A new local text copy supersedes any media snapshot still being prepared.
+                if(clip.description.timestamp.toString()!=lastMediaKey){revision++;lastMediaKey=clip.description.timestamp.toString()}
+            }
+        } catch(_:Exception){controller.mediaStatus("媒体无法读取，请重新复制");return false}
+        return read()?.let {controller.capture(it)}?:run{controller.baseline(null);false}
+    }
+    fun writeMedia(uri:android.net.Uri,mime:String,expectedRevision:Long):android.net.Uri? {
+        check(revision==expectedRevision){"复制内容已变化，请重新复制"}
+        expectedUri=uri;revision++;lastMediaKey=null
+        try {manager.setPrimaryClip(ClipData("LinkOS",arrayOf(mime),ClipData.Item(uri)))}
+        catch(e:Exception){expectedUri=null;throw e}
+        controller?.baseline(null)
+        val previous=leasedMedia;leasedMedia=uri;return previous
     }
     fun read():String?=try {
         val clip=manager.primaryClip
         if(clip==null || clip.itemCount!=1 || !clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN))null
         else clip.getItemAt(0).text?.toString()?.takeIf {ClipboardProtocol.validText(it)}
     }catch(_:SecurityException){null}
-    fun close(){listener?.let {manager.removePrimaryClipChangedListener(it)};listener=null;controller=null}
+    fun close(){listener?.let {manager.removePrimaryClipChangedListener(it)};listener=null;controller=null;onMedia=null}
 }

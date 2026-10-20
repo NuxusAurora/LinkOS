@@ -1,5 +1,17 @@
 # LinkOS 运行与验证
 
+## 文档右键手机照片（2026-10-20）
+
+独立集成包入口`scripts/build-document-photo.ps1`/`install-document-photo.ps1`（默认Plan，不写）、Office COM/native host/浏览器扩展/Writer OXT源码位于`integrations/document-photo`。安装/卸载、适用编辑器与逐项未验边界、同源框架/剪贴板/焦点约束及完整复跑参数集中[集成说明](integrations/document-photo/README.md)和[维护指导](.agents/skills/linkos-feature-maintenance/references/document-photo.md)。测试先领共享FIFO，`check-document-photo.ps1 -Ticket -Owner -Python ...`在任何操作前再次核active归属；Windows PowerShell需`-STA`。不得盲目串接request和测试。复用原拍照/系统确认，无新手机/主程序契约，不重复构建APK。最终#646适用第一阶段通过；真实软件/手机及Writer运行仍待集中，未安装日常集成。准确结果/票据异常与真实矩阵见[本轮验证](docs/verification/Document_Photo_Insert_2026-10-20.md)。
+
+## 双向媒体剪贴板与小球保存（2026-10-20）
+
+沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。当前实现与边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)、[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)及[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，阶段以验证记录为准。
+
+先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
+
+本机业务操作：`scripts/desktop-api.py --method POST --path /v1/files/save-to-phone --json <device/path对象>`；返回accepted后GET /v1/files观察终态。旧客户端或超限明确失败，不自动转存旧收件位置。图片32MiB、视频256MiB剪贴板上限，显式save沿用2GiB。当前粘贴引用的私有文件属于运行依赖，不按测试缓存删除；日常安装/发布不在本轮范围。
+
 ## 投屏交互与声音规划（2026-10-20，未实现）
 
 [设计及验收入口](docs/plans/Interactive_Mirroring.md)、[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)。本轮仅源码/官方依据核对与#629文档静态检查，新增功能尚不可运行。设计确认后从最新main建立独立codex/interactive-mirroring工作区；先验证API31/API36无障碍手势/输入法、同projection音视频和Windows原生拖放，再更新实际协议/源码/API/命令和两阶段清单。现有投屏/共享耳机运行方式及其互斥不变；不要按规划文件名运行不存在的入口，也不能把系统分享接续记为任意App原生拖放通过。
