@@ -100,7 +100,7 @@ private fun notificationLabel(state:NotificationState)=if(!state.enabled)"未开
 internal fun clipboardLabel(state:ClipboardState)=when {
     !state.enabled->"未开启"
     !state.connected->"等待连接"
-    !state.peerEnabled->"等待电脑开启"
+    !state.peerEnabled->"正在同步开关"
     else->"已就绪"
 }
 

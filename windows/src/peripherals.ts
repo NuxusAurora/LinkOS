@@ -5,8 +5,9 @@ type Entry={id:string;name:string;directory:boolean;size:number;mime:string;modi
 type Result={id:string;device:string;op:string;entry?:string;phase:string;detail:string;entries:Entry[];next:number|null;location:string;clipboard:boolean;packets:number;preview:string};
 type Device={device_id:string;device_name:string;connected:boolean;transport:string|null};
 type Availability={helper:boolean;camera:boolean;audio:{id:number;name:string}[];detail:string};
+type PhotoPreview={mime:string;data:string;width:number;height:number};
 const terminal=(r:Result)=>["completed","failed","stopped"].includes(r.phase);
-export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,context?:ReturnType<typeof createPeerContext>) {
+export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,context?:ReturnType<typeof createPeerContext>,onPhoto?:()=>void) {
   host.innerHTML=`<div class="phone-tools-header"><h2>手机工具</h2><label>手机<select class="phone-device" aria-label="使用手机工具的设备"></select></label></div>
     <div class="phone-actions"><button data-op="photo">手机拍照</button><button data-op="camera" class="secondary">使用摄像头</button><button data-op="microphone" class="secondary">使用麦克风</button><button data-op="roots" class="secondary">打开手机文件夹</button></div>
     <p class="phone-route">手机麦克风 → 电脑</p><p class="phone-system-note"></p>
@@ -14,6 +15,7 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
     <p class="phone-live" role="status" aria-live="polite">连接当前手机后可使用</p>
     <img class="phone-preview" alt="手机摄像头实时画面" hidden><div class="phone-running"></div>
     <div class="phone-browser" hidden><div class="phone-folder-nav"><button class="secondary phone-back">返回</button><span class="phone-path"></span><button class="secondary phone-folder-refresh">刷新文件夹</button></div><p class="phone-readonly">文件按需下载到电脑。修改另存电脑，手机原件保留。</p><div class="phone-entries"></div><button class="secondary phone-more" hidden>加载更多</button></div>
+    <section class="phone-photo" hidden aria-labelledby="phone-photo-title"><h3 id="phone-photo-title">收到的照片</h3><p class="phone-photo-status" role="status"></p><button class="phone-photo-open secondary" aria-label="打开照片原图" hidden><img class="phone-photo-image" alt="手机拍摄并已保存到电脑的照片"></button><button class="phone-photo-retry secondary" hidden>重新显示</button></section>
     <div class="phone-deliveries"></div>`;
   const el=<T extends HTMLElement>(selector:string)=>host.querySelector<T>(selector)!;
   const select=el<HTMLSelectElement>(".phone-device"),audio=el<HTMLSelectElement>(".phone-audio-device");
@@ -22,6 +24,25 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
   let crumbs:{id:string;name:string}[]=[],entries:Entry[]=[],next:number|null=null,browseRequest="",busy=false,generation=0;
   const expectedOpen=new Set<string>(),observed=new Set<string>();
   const flipping=new Map<string,string>();
+  let photoId="",photoEpoch=0;
+  function clearPhoto(){photoEpoch++;photoId="";el(".phone-photo").hidden=true;el(".phone-photo-open").hidden=true;el<HTMLImageElement>(".phone-photo-image").removeAttribute("src");}
+  async function loadPhoto(row:Result){
+    const epoch=++photoEpoch;photoId=row.id;const version=generation;
+    let announce=!observed.has(row.id);
+    const present=()=>{if(announce && epoch===photoEpoch && version===generation){announce=false;onPhoto?.();}};
+    el(".phone-photo").hidden=false;el(".phone-photo-open").hidden=true;el(".phone-photo-retry").hidden=true;
+    el<HTMLImageElement>(".phone-photo-image").removeAttribute("src");el(".phone-photo-status").textContent="正在显示照片…";
+    el(".phone-photo-retry").onclick=()=>void loadPhoto(row);
+    try{
+      const preview=await invoke<PhotoPreview>("peripheral_photo_preview",{id:row.id});
+      if(epoch!==photoEpoch || version!==generation)return;
+      const image=el<HTMLImageElement>(".phone-photo-image");
+      image.onload=()=>{if(epoch===photoEpoch){el(".phone-photo-status").textContent=row.clipboard?"已复制图片，可以粘贴":row.detail;el(".phone-photo-open").hidden=false;present();}};
+      image.onerror=()=>{if(epoch===photoEpoch){el(".phone-photo-status").textContent="照片无法显示，可打开原图";el(".phone-photo-retry").hidden=false;present();}};
+      image.src=`data:${preview.mime};base64,${preview.data}`;
+      el(".phone-photo-open").onclick=()=>invoke("peripheral_open",{id:row.id,folder:false}).catch(e=>notify(String(e)));
+    }catch(e){if(epoch===photoEpoch && version===generation){el(".phone-photo-status").textContent=String(e);el(".phone-photo-retry").hidden=false;present();}}
+  }
   function textOption(value:string,text:string){const option=document.createElement("option");option.value=value;option.textContent=text;return option;}
   function controls(){
     host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{const op=b.dataset.op!;b.disabled=!select.value || !supported.includes(select.value) || busy || (op==="camera" && !availability.camera) || (op==="microphone" && !audio.value);});
@@ -57,8 +78,10 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
       }
       const stop=document.createElement("button");stop.className="secondary";stop.textContent="停止";stop.onclick=()=>request("stop",row.id).catch(e=>notify(String(e)));line.append(stop);target.append(line);}
     const frame=mine.find(r=>r.op==="camera" && r.phase==="streaming" && r.preview),image=el<HTMLImageElement>(".phone-preview");image.hidden=!frame;if(frame)image.src=`data:image/jpeg;base64,${frame.preview}`;else image.removeAttribute("src");
-    const saved=el(".phone-deliveries");saved.replaceChildren();for(const r of mine.filter(r=>r.location).slice(-5)){const line=document.createElement("div");line.className="phone-task";const text=document.createElement("span");text.textContent=r.detail;line.append(text);for(const [label,folder] of [["打开文件",false],["所在文件夹",true]] as const){const b=document.createElement("button");b.className="secondary";b.textContent=label;b.onclick=()=>invoke("peripheral_open",{id:r.id,folder}).catch(e=>notify(String(e)));line.append(b);}if(r.op==="photo"){const b=document.createElement("button");b.className="secondary";b.textContent="复制照片";b.onclick=()=>invoke("peripheral_copy_photo",{id:r.id}).then(()=>notify("已复制到图片剪贴板")).catch(e=>notify(String(e)));line.append(b);}saved.append(line);}
-    for(const r of mine.filter(terminal)){if(observed.has(r.id))continue;observed.add(r.id);if(r.op==="photo" || r.op==="fetch" || r.op==="camera_flip" || r.phase==="failed")notify(r.detail);if(expectedOpen.delete(r.id) && r.phase==="completed" && r.location)invoke("peripheral_open",{id:r.id,folder:false}).catch(e=>notify(String(e)));}
+    const photo=mine.filter(r=>r.op==="photo" && r.phase==="completed" && r.location).at(-1);
+    if(photo && photo.id!==photoId)void loadPhoto(photo);else if(!photo && photoId)clearPhoto();
+    const saved=el(".phone-deliveries");saved.replaceChildren();for(const r of mine.filter(r=>r.location).slice(-5)){const line=document.createElement("div");line.className="phone-task";const text=document.createElement("span");text.textContent=r.detail;line.append(text);for(const [label,folder] of [["打开文件",false],["所在文件夹",true]] as const){const b=document.createElement("button");b.className="secondary";b.textContent=label;b.onclick=()=>invoke("peripheral_open",{id:r.id,folder}).catch(e=>notify(String(e)));line.append(b);}if(r.op==="photo"){const b=document.createElement("button");b.className="secondary";b.textContent="复制照片";b.onclick=()=>invoke("peripheral_copy_photo",{id:r.id}).then(()=>notify("已复制图片，可以粘贴")).catch(e=>notify(String(e)));line.append(b);}saved.append(line);}
+    for(const r of mine.filter(terminal)){if(observed.has(r.id))continue;observed.add(r.id);if(r.op==="photo" || r.op==="fetch" || r.op==="camera_flip" || r.phase==="failed")notify(r.op==="photo" && r.phase==="completed" && r.clipboard?"已复制图片，可以粘贴":r.detail);if(expectedOpen.delete(r.id) && r.phase==="completed" && r.location)invoke("peripheral_open",{id:r.id,folder:false}).catch(e=>notify(String(e)));}
     const row=mine.find(r=>r.id===browseRequest);if(row && terminal(row)){busy=false;browseRequest="";if(row.phase==="completed"){entries.push(...row.entries);next=row.next;renderEntries();}else{el(".phone-live").textContent=row.detail;}controls();}
   }
   async function update(){if(!isTauri())return;try{
@@ -68,11 +91,11 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
     controls();renderResults();
   }catch(e){el(".phone-live").textContent=String(e);}}
   async function refresh(){if(isTauri())try{availability=await invoke<Availability>("peripheral_devices");const value=audio.value;audio.replaceChildren(textOption("","选择虚拟音频输出端"),...availability.audio.map(d=>textOption(String(d.id),d.name)));if(availability.audio.some(d=>String(d.id)===value))audio.value=value;else if(availability.audio.length===1)audio.value=String(availability.audio[0].id);controls();}catch(e){notify(String(e));}}
-  host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>b.onclick=async()=>{const version=generation;try{if(b.dataset.op==="roots"){crumbs=[];await browse("roots");}else{await request(b.dataset.op!);if(version===generation)el(".phone-live").textContent="请求已发送，请在手机确认或拍照";}}catch(e){if(version===generation)notify(String(e));}});
+  host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>b.onclick=async()=>{const version=generation;try{if(b.dataset.op==="roots"){crumbs=[];await browse("roots");}else{await request(b.dataset.op!);if(version===generation)el(".phone-live").textContent=b.dataset.op==="photo"?"正在打开手机相机":"正在开启手机采集";}}catch(e){if(version===generation)notify(String(e));}});
   el(".phone-back").onclick=()=>{crumbs.pop();const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
   el(".phone-folder-refresh").onclick=()=>{const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
   el(".phone-more").onclick=()=>{const parent=crumbs.at(-1);if(next!==null)browse(parent?"list":"roots",parent?.id,next);};
-  function resetTarget(){generation++;crumbs=[];entries=[];browseRequest="";busy=false;flipping.clear();expectedOpen.clear();el(".phone-browser").hidden=true;el(".phone-live").textContent="选择操作后，在当前手机确认";controls();renderResults();}
+  function resetTarget(){generation++;clearPhoto();crumbs=[];entries=[];browseRequest="";busy=false;flipping.clear();expectedOpen.clear();el(".phone-browser").hidden=true;el(".phone-live").textContent="选择操作即可开始";controls();renderResults();}
   select.onchange=()=>{context?.select(select.value);resetTarget();};audio.onchange=controls;el(".phone-refresh").onclick=refresh;
   const unsubscribe=context?.subscribe(state=>{if(select.value===state.selected)return;const peer=state.devices.find(d=>d.device_id===state.selected);select.replaceChildren(textOption(state.selected,peer?.device_name??"尚未连接"));resetTarget();});
   controls();void refresh();void update();let timer:ReturnType<typeof setTimeout>;let disposed=false;const loop=async()=>{await update();if(!disposed)timer=setTimeout(loop,700);};timer=setTimeout(loop,700);window.addEventListener("beforeunload",()=>{disposed=true;clearTimeout(timer);unsubscribe?.();},{once:true});

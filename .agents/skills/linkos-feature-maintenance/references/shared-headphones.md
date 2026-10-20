@@ -1,5 +1,7 @@
 # 共享耳机
 
+2026-10-20投屏声音借用抽取的`audio/PlaybackRecorder.kt`：它只拥有AudioRecord；独立PlaybackCapture wrapper仍拥有自己的projection，close时才停止。投屏服务唯一拥有projection，先关MirrorAudioSender子资源再关视频/投影，不能启动第二投影或复用会停止父资源的wrapper。MEDIA/GAME/UNKNOWN、排除自身、不回退麦克风；新默认输出sink不要求耳机，原共享耳机选路不变。入口/预算/回归与两阶段边界见[交互维护](interactive-mirroring.md)。
+
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
 2026-10-18授权自动检测和开启：0.2.0的真实endpoint枚举、能力协商、自动策略/系统确认与持久设置见[自动体验指导](automatic-experience.md)。下述历史显式发起规则由该轮授权按相应范围更新；本轮听感与靠近/后台证据尚未完成。

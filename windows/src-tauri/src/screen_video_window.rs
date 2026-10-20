@@ -71,7 +71,7 @@ pub async fn video_stop(
     state: tauri::State<'_, Sessions>,
 ) -> Result<(), String> {
     authorized(&window, &id)?;
-    state.lock().await.video.stop(&id, "电脑已停止投屏");
+    let (mirror,video)={let s=state.lock().await;(s.mirror.clone(),s.video.clone())};mirror.stop(&id);video.stop(&id, "电脑已停止投屏");
     Ok(())
 }
 #[tauri::command]

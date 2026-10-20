@@ -5,7 +5,7 @@ use serde_json::{json,Value};
 use std::{path::PathBuf,sync::Arc};
 
 #[derive(Debug)]
-pub enum Command { Files, Send(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -26,6 +26,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
     Ok(match (method,path) {
         ("GET","/v1/files")=>Command::Files,
         ("POST","/v1/files/send")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::Send(c)},
+        ("POST","/v1/files/save-to-phone")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::SaveToPhone(c)},
         ("POST","/v1/files/action")=>{let c:FileAction=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32) || !["accept","reject","cancel"].contains(&c.action.as_str()){return Err(400)}Command::FileAction(c)},
         ("POST","/v1/files/reveal")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Reveal(c)},
         ("POST","/v1/files/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Open(c)},
@@ -34,6 +35,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/peripherals/request")=>{let c:PeripheralRequest=decode(body)?;
             if !hex(&c.device,64) || !["camera","camera_flip","microphone","photo","roots","list","fetch","stop"].contains(&c.op.as_str()) || c.offset>20000 || (!c.entry.is_empty() && !hex(&c.entry,32)) || (["list","fetch","stop","camera_flip"].contains(&c.op.as_str()) && !hex(&c.entry,32)) || (c.op=="camera_flip" && (c.offset!=0 || c.audio.is_some())){return Err(400)}Command::PeripheralRequest(c)},
         ("POST","/v1/peripherals/copy-photo")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::CopyPhoto(c)},
+        ("POST","/v1/peripherals/photo-preview")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::PhotoPreview(c)},
         ("GET","/v1/screen")=>Command::Screen,
         ("POST","/v1/screen/stop")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::StopScreen(c)},
         ("GET","/v1/clipboard")=>Command::Clipboard,
@@ -44,6 +46,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
 async fn blocking<T:Send+'static>(f:impl FnOnce()->Result<T,String>+Send+'static)->Result<T,String>{tokio::task::spawn_blocking(f).await.map_err(|_|"电脑操作执行失败")?}
 fn value(v:impl serde::Serialize)->Result<Value,String>{serde_json::to_value(v).map_err(|_|"电脑状态编码失败".into())}
 pub async fn send_file(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Result<(),String>{blocking(move||files.send_path(&device,path)).await}
+pub async fn save_to_phone(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Result<(),String>{blocking(move||files.save_to_phone(&device,path)).await}
 pub async fn reveal(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::reveal_received(&files.received_location(&device,&id)?)).await}
 pub async fn open_file(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::open_received(&files.received_location(&device,&id)?)).await}
 pub async fn open_folder(files:Arc<transfer::Hub>)->Result<(),String>{blocking(move||{
@@ -57,13 +60,14 @@ pub async fn screen_status(state:&Sessions)->Value{
     json!({"video":video.snapshot(),"legacy":legacy.snapshot(false)})
 }
 pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
-    let (video,legacy)={let s=state.lock().await;(s.video.clone(),s.screen.clone())};
-    if video.snapshot().id==id{video.stop(&id,"电脑已停止投屏");Ok(())}else{legacy.stop(&id,"电脑已停止投屏")}
+    let (video,legacy,mirror)={let s=state.lock().await;(s.video.clone(),s.screen.clone(),s.mirror.clone())};
+    if video.snapshot().id==id{mirror.stop(&id);video.stop(&id,"电脑已停止投屏");Ok(())}else{legacy.stop(&id,"电脑已停止投屏")}
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {
         Command::Files=>{let hub=state.lock().await.files.clone();blocking(move||value(hub.snapshot())).await},
         Command::Send(c)=>{let hub=state.lock().await.files.clone();send_file(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},
+        Command::SaveToPhone(c)=>{let hub=state.lock().await.files.clone();save_to_phone(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},
         Command::FileAction(c)=>{let hub=state.lock().await.files.clone();blocking(move||{let input=match c.action.as_str(){"accept"=>transfer::Input::Accept(c.id),"reject"=>transfer::Input::Reject(c.id),"cancel"=>transfer::Input::Cancel(c.id),_=>return Err("未知文件操作".into())};hub.request(&c.device,input)}).await?;Ok(json!({"accepted":true}))},
         Command::Reveal(c)=>{let hub=state.lock().await.files.clone();reveal(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Open(c)=>{let hub=state.lock().await.files.clone();open_file(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
@@ -71,6 +75,7 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::Peripherals=>{let hub=state.lock().await.peripherals.clone();blocking(move||{let mut s=hub.snapshot();for r in &mut s.requests{r.preview.clear()}value(s)}).await},
         Command::PeripheralRequest(c)=>{let hub=state.lock().await.peripherals.clone();let id=blocking(move||hub.request(&c.device,&c.op,&c.entry,c.offset,c.audio)).await?;Ok(json!({"request":id}))},
         Command::CopyPhoto(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||hub.copy_photo(&c.id)).await?;Ok(json!({"accepted":true}))},
+        Command::PhotoPreview(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||value(hub.photo_preview(&c.id)?)).await},
         Command::Screen=>Ok(screen_status(state).await),
         Command::StopScreen(c)=>{stop_screen(state,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Clipboard=>{let hub=state.lock().await.clipboard.clone();blocking(move||value(hub.snapshot())).await},

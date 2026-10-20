@@ -9,5 +9,10 @@
 .phone-entry span{overflow-wrap:anywhere}.phone-entry small{color:var(--muted,#636366);white-space:nowrap;font-size:11px}
 .phone-task{margin:14px 0}.phone-task>span{flex:1;min-width:220px;font-size:13px;line-height:1.5}.phone-task button{font-size:12px;min-height:36px}
 .phone-task .phone-camera-flip{min-height:44px;min-width:64px}
+.phone-photo{margin-top:24px;border-top:1px solid var(--line,#d7d7dc);padding-top:16px}
+.phone-photo h3{font-size:16px;font-weight:600;margin:0 0 8px}.phone-photo-status{font-size:13px;color:var(--muted,#636366);margin:8px 0}
+.phone-photo-open{display:block;width:min(100%,640px);padding:0!important;overflow:hidden;line-height:0;min-height:44px;background:#151515!important}
+.phone-photo-open[hidden]{display:none}.phone-photo-image{display:block;width:100%;max-height:60vh;object-fit:contain}
+.phone-photo-open:focus-visible{outline:3px solid var(--accent,#1768d4);outline-offset:3px}
 #phone-tools{scroll-margin-top:20px}#phone-tools>.t-acc-head{width:100%}#phone-tools-body .t-acc-panel-inner{padding:0 2px}
 @media(max-width:600px){.phone-tools-header{align-items:flex-start}.phone-entry{align-items:flex-start;flex-direction:column;gap:5px}.phone-actions button{flex:1 0 42%}.phone-task>span{min-width:100%}}

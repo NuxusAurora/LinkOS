@@ -1,5 +1,6 @@
 # 测试多实例与资源队列
 
+2026-10-20媒体联调避免复用槽位历史身份：`test-instance.py start/stop --lane a --instance media-clip-<唯一号>`在全局独占票下使用独立identity/state/WebView/fixtures/lease，lane仍只决定emulator-5580；不改变默认lane-a/b，不复制/删除既有测试身份。自定义ID严格对齐RuntimeConfig的1–32小写/数字/短横线及保留名拒绝，非global票拒绝自定义身份；进程创建戳/EXE摘要/动态端口/合作退出和reverse归属保持。`scripts/check-test-instance.py`增加ID/资格回归；阶段与恢复限制见Media_Clipboard_2026-10-20。
 入口：Windows `runtime_config.rs`（显式启动配置/目录锁）、`runtime_status.rs`（脱敏就绪清单/合作退出）、`single_instance.rs`（内核锁）、`main.rs`（组合）、`session.rs`（注入端口/loopback）、`transfer.rs`（收件目录限制）；`scripts/test-instance.py` 管理已取号槽位的 EXE 和 reverse；队列 `reserve.py` 管理 v1/v2 资格，不启动应用。
 
 普通启动沿用原锁和 53317。显式 `--test-instance lane-a` / `lane-b` 使用各自 LocalAppData/LinkOS/TestInstances/<id>：state、webview、received、fixtures、logs。两个窗口均在创建前指定数据目录；标题/托盘标注实例，不改变小球布局。测试身份独立生成，禁止复制正式身份。测试模式仅 loopback 动态端口，BLE/RFCOMM 后端拒绝开启，收件限制本实例 received 根（包括设置载入和写入前复查）。

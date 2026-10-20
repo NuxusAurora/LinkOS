@@ -18,7 +18,7 @@ class UXSettingsDeviceTest {
     @Test fun clipboardHomeStatusRequiresConnectionAndBothPeers() {
         assertEquals("未开启",clipboardLabel(ClipboardState()))
         assertEquals("等待连接",clipboardLabel(ClipboardState(enabled=true)))
-        assertEquals("等待电脑开启",clipboardLabel(ClipboardState(enabled=true,connected=true)))
+        assertEquals("正在同步开关",clipboardLabel(ClipboardState(enabled=true,connected=true)))
         assertEquals("已就绪",clipboardLabel(ClipboardState(enabled=true,connected=true,peerEnabled=true)))
     }
 

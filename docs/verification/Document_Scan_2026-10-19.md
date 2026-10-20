@@ -1,5 +1,11 @@
 # 手机文件扫描 · 2026-10-19
 
+## 2026-10-20 · 用户授权主线合入，集成复验中
+
+本轮从原分支恢复；main已清洁且更新至0d82e721a2df6b01d6e86ea6139c4190c406bed4（0.2.6/code9）。使用merge --no-commit --no-ff main保留双方历史，六份文档冲突均为新增章节，逐份保留两边内容，仅移除workbook“当前没有活动任务”的过期状态。运行代码自动合并后，相对main只有原扫描11文件增量，Windows/协议无新增差异；未恢复被用户撤回的文档右键功能。
+
+本次边界保持：扫描只通过当前TransferController的普通SelectedFile（无媒体purpose）发送不可变PNG，兼容新增valid/release默认契约；不借用媒体剪贴板、投屏或外设Controller内部状态，不改变原系统相机的投屏确认及原PhotoFileProvider所有权。先取新第一阶段票执行core全回归、两APK/lint、API36扫描/系统JPEG/provider/相机门控及浅深色界面，再提交合并结果、更新RD-069并另领固定候选main票。当前复验未执行，旧#581不作为新集成通过。
+
 ## 实现与范围
 
 实现 `c755ab3fa369ed41e7da01b62f601347c2a950f5`，独立 `codex/document-scan`，基线 main `e4983d5afdef191fe13d408b8dd07c77589c545e`。用户选择先生成清晰扫描图片。本地拍照→局部去阴影/纸张提白/温和灰阶对比→原图对照/重拍→确认PNG发送可信电脑；不含OCR、可编辑表格、自动裁边/透视、多页PDF或云服务。没有安装日常双端、发布或推送。

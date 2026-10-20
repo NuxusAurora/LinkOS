@@ -1,0 +1,6 @@
+{
+  "identifier": "photo-presentation",
+  "description": "Reveal the main window when a requested phone photo arrives",
+  "windows": ["main"],
+  "permissions": ["core:window:allow-show", "core:window:allow-unminimize", "core:window:allow-set-focus"]
+}

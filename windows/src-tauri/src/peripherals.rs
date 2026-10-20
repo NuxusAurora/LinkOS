@@ -34,6 +34,8 @@ struct Peer {
     transport: String,
     output: mpsc::Sender<Message>,
     ready: bool,
+    starts: std::collections::BTreeSet<String>,
+    audio: Option<u32>,
 }
 #[derive(Clone, Serialize, Default)]
 pub struct ResultRow {
@@ -80,6 +82,7 @@ pub struct Hub {
     retired:Mutex<Vec<std::thread::JoinHandle<()>>>,
     starting:std::sync::atomic::AtomicUsize,
     starts_finished:tokio::sync::Notify,
+    audio_devices: Arc<dyn Fn()->Vec<media_bridge::AudioDevice> + Send + Sync>,
 }
 struct Starting<'a>(&'a Hub);
 impl Drop for Starting<'_>{fn drop(&mut self){if self.0.starting.fetch_sub(1,std::sync::atomic::Ordering::AcqRel)==1 {self.0.starts_finished.notify_waiters();}}}
@@ -100,6 +103,8 @@ pub struct Snapshot {
 #[derive(Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 enum Control {
+    #[serde(rename = "peripheral_start")]
+    Start { v: u8, id: String, op: String, #[serde(default,deserialize_with="audio_option")] audio: Option<u32> },
     #[serde(rename = "peripheral_hello")]
     Hello { v: u8, features: Vec<String> },
     #[serde(rename = "peripheral_state")]
@@ -120,15 +125,22 @@ enum Control {
     #[serde(rename = "peripheral_delivery")]
     Delivery { v: u8, id: String, transfer: String },
 }
+fn audio_option<'de,D:serde::Deserializer<'de>>(deserializer:D)->Result<Option<u32>,D::Error>{u32::deserialize(deserializer).map(Some)}
 impl Hub {
     pub fn new(dir: PathBuf, files: Arc<Files>) -> Arc<Self> {
-        Self::with_bridge_start(dir, files, Arc::new(|op, path, audio| match op {
+        Self::with_adapters(dir, files, Arc::new(|op, path, audio| match op {
             "camera" => Bridge::camera(path),
-            "microphone" => Bridge::microphone(audio.ok_or("请选择虚拟音频输出设备")?),
+            "microphone" => {
+                Bridge::microphone(audio.ok_or("请选择音频接收设备")?)
+            },
             _ => unreachable!(),
-        }))
+        }),Arc::new(||media_bridge::availability().audio))
     }
+    #[cfg(test)]
     fn with_bridge_start(dir: PathBuf, files: Arc<Files>, start_bridge: Arc<dyn Fn(&str, PathBuf, Option<u32>) -> Result<Bridge, String> + Send + Sync>) -> Arc<Self> {
+        Self::with_adapters(dir,files,start_bridge,Arc::new(||vec![media_bridge::AudioDevice{id:1,name:"Test virtual receiver".into()}]))
+    }
+    fn with_adapters(dir: PathBuf, files: Arc<Files>, start_bridge: Arc<dyn Fn(&str, PathBuf, Option<u32>) -> Result<Bridge, String> + Send + Sync>, audio_devices:Arc<dyn Fn()->Vec<media_bridge::AudioDevice> + Send + Sync>) -> Arc<Self> {
         Arc::new(Self {
             state: Mutex::new(State {
                 peers: BTreeMap::new(),
@@ -141,6 +153,7 @@ impl Hub {
             retired:Mutex::new(Vec::new()),
             starting:std::sync::atomic::AtomicUsize::new(0),
             starts_finished:tokio::sync::Notify::new(),
+            audio_devices,
         })
     }
     pub fn photo_access(&self, access: Arc<dyn PhotoAccess>) {
@@ -173,6 +186,8 @@ impl Hub {
                 transport: transport.into(),
                 output: tx,
                 ready: false,
+                starts: Default::default(),
+                audio: None,
             },
         );
         (
@@ -239,6 +254,9 @@ impl Hub {
         offset: u32,
         audio: Option<u32>,
     ) -> Result<String, String> {
+        self.request_bound(device,op,entry,offset,audio,None)
+    }
+    fn request_bound(self:&Arc<Self>,device:&str,op:&str,entry:&str,offset:u32,audio:Option<u32>,binding:Option<(&str,&str)>)->Result<String,String> {
         if ![
             "camera",
             "camera_flip",
@@ -259,7 +277,7 @@ impl Hub {
         let session = s
             .peers
             .iter()
-            .find(|(_, p)| p.device == device && p.ready)
+            .find(|(id, p)| p.device == device && p.ready && binding.is_none_or(|(session,_)|session==id.as_str()))
             .map(|(id, _)| id.clone())
             .ok_or("请连接支持手机工具的新版本 LinkOS 手机")?;
         let p = &s.peers[&session];
@@ -325,7 +343,8 @@ impl Hub {
                 break;
             }
         }
-        let id = protocol::random_id();
+        let id = binding.map(|(_,id)|id.to_string()).unwrap_or_else(protocol::random_id);
+        if s.tasks.contains_key(&id) {return Err("请求标识已使用".into());}
         let row = ResultRow {
             created_ms: std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -337,7 +356,7 @@ impl Hub {
             entry: entry.into(),
             phase: "waiting".into(),
             detail: if op=="camera_flip" {"正在翻转摄像头"} else if ["camera", "microphone", "photo"].contains(&op) {
-                "请在手机确认或拍照"
+                if op=="photo" {"正在打开手机相机"}else{"正在开启手机采集"}
             } else {
                 "正在读取手机目录"
             }
@@ -360,10 +379,61 @@ impl Hub {
         // Reserve the request while locked, then start the OS adapter independently.
         // A stop/revoke during startup invalidates this reservation.
         self.starting.fetch_add(1,std::sync::atomic::Ordering::AcqRel);
-        let _starting=Starting(self);
         drop(s);
-        let started=match op {
-            "camera" | "microphone" => (self.start_bridge)(op,self.dir.join("camera").join(format!("{id}.jpg")),audio).map(Some),
+        let args=(id.clone(),session.clone(),device.to_string(),op.to_string(),output.clone(),entry.to_string());
+        if binding.is_some() {
+            // Reserve synchronously so a following cancellation always finds the task;
+            // only slow receiver preparation runs away from the session reader.
+            let hub=self.clone();let failure_output=output;let request_id=id.clone();
+            let mut workers=self.retired.lock().unwrap();
+            workers.retain(|worker|!worker.is_finished());
+            match std::thread::Builder::new().name("linkos-peripheral-start".into()).spawn(move||{
+                let _starting=Starting(&hub);
+                let (id,session,device,op,output,entry)=args;
+                if let Err(error)=hub.start_reserved(id.clone(),session.clone(),device,op.clone(),output,entry,offset,audio) {
+                    let s=hub.state.lock().unwrap();
+                    if s.peers.contains_key(&session) {let _=send(&failure_output,serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":"failed","detail":error.chars().take(200).collect::<String>()}));}
+                }
+            }) {
+                Ok(worker)=>workers.push(worker),
+                Err(_)=>{
+                    drop(Starting(self));let mut s=self.state.lock().unwrap();
+                    if let Some(task)=s.tasks.get_mut(&request_id){task.row.phase="failed".into();task.row.detail="接收端启动失败".into();}
+                    return Err("接收端启动失败".into());
+                }
+            }
+            return Ok(id);
+        }
+        let _starting=Starting(self);
+        let (request_id,session,device,op,output,entry)=args;
+        self.start_reserved(request_id,session,device,op,output,entry,offset,audio)?;
+        Ok(id)
+    }
+    fn start_reserved(self:&Arc<Self>,id:String,session:String,device:String,op:String,output:mpsc::Sender<Message>,entry:String,offset:u32,audio:Option<u32>)->Result<(),String> {
+        {
+            let s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
+            if !s.peers.contains_key(&session) || !s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)){return Err("请求已取消或连接关闭".into());}
+        }
+        let audio=if op=="microphone" {
+            let devices=(self.audio_devices)();
+            let preferred=self.state.lock().unwrap().peers.get(&session).and_then(|p|p.audio);
+            let selected=audio.or(preferred).or_else(||(devices.len()==1).then(||devices[0].id));
+            match selected.filter(|id|devices.iter().any(|d|d.id==*id)) {
+                Some(id)=>Some(id),
+                None=>{
+                    let mut s=self.state.lock().unwrap();
+                    if s.peers.contains_key(&session) && s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)) {
+                        let detail=if devices.is_empty(){"电脑未安装麦克风连接组件"}else{"请选择音频接收设备"};
+                        let task=s.tasks.get_mut(&id).unwrap();task.row.phase="failed".into();task.row.detail=detail.into();
+                        // Choices are an authenticated response to this reserved phone request.
+                        if !devices.is_empty() {send(&output,serde_json::json!({"v":1,"type":"peripheral_audio_choices","id":id,"devices":devices.into_iter().take(8).map(|d|media_bridge::AudioDevice{id:d.id,name:d.name.chars().take(64).collect()}).collect::<Vec<_>>()}))?;}
+                    }
+                    return Err("请选择音频接收设备".into());
+                }
+            }
+        }else{audio};
+        let started=match op.as_str() {
+            "camera" | "microphone" => (self.start_bridge)(&op,self.dir.join("camera").join(format!("{id}.jpg")),audio).map(Some),
             _ => Ok(None),
         };
         let mut s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
@@ -372,18 +442,18 @@ impl Hub {
             return Err("请求已取消或连接关闭".into());
         }
         match started {
-            Ok(bridge)=>s.tasks.get_mut(&id).unwrap().bridge=bridge,
+            Ok(bridge)=>{s.tasks.get_mut(&id).unwrap().bridge=bridge;if op=="microphone" {s.peers.get_mut(&session).unwrap().audio=audio;}},
             Err(error)=>{let t=s.tasks.get_mut(&id).unwrap();t.row.phase="failed".into();t.row.detail=error.clone();return Err(error)},
         }
         if let Err(e) = send(
             &output,
             // Existing peers safely reject this addressed camera request as a duplicate.
-            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":if op=="camera_flip" {"camera"} else {op},"entry":entry,"offset":offset}),
+            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":if op=="camera_flip" {"camera"} else {op.as_str()},"entry":entry,"offset":offset}),
         ) {
             let bridge=s.tasks.remove(&id).and_then(|t|t.bridge);drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Err(e);
         }
-        Ok(id)
+        Ok(())
     }
     pub fn route(self: &Arc<Self>, session: &str, text: &str) -> Result<(), String> {
         let mut retired=None;
@@ -392,11 +462,27 @@ impl Hub {
             return Err("手机工具消息过长".into());
         }
         let control: Control = serde_json::from_str(text).map_err(|_| "手机工具消息格式错误")?;
+        if let Control::Start{v,id,op,audio}=&control {
+            if *v!=1 || !protocol::valid_id(id) || !["camera","microphone","photo"].contains(&op.as_str()) || (audio.is_some() && op!="microphone") {return Err("手机发起参数无效".into());}
+            let (device,output)={
+                let mut s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
+                let p=s.peers.get_mut(session).filter(|p|p.ready).ok_or("手机工具尚未就绪")?;
+                if p.starts.contains(id) {return Ok(());}
+                if p.starts.len()>=512 {return Err("本次连接请求达到上限，请重新连接".into());}
+                p.starts.insert(id.clone());(p.device.clone(),p.output.clone())
+            };
+            if let Err(error)=self.request_bound(&device,op,"",0,*audio,Some((session,id))) {
+                let s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
+                if s.peers.contains_key(session) {send(&output,serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":"failed","detail":error.chars().take(200).collect::<String>()}))?;}
+            }
+            return Ok(());
+        }
         if text.len()>crate::session_protocol::MAX_MESSAGE && !matches!(&control,Control::Listing {..}) {
             return Err("手机工具控制消息过长".into());
         }
         let mut s = self.state.lock().map_err(|_| "手机工具状态不可用")?;
         match control {
+            Control::Start{..}=>unreachable!(),
             Control::Hello { v, features } => {
                 if v != 1
                     || features.len() > 8
@@ -704,6 +790,14 @@ impl Hub {
         }
         for (session,id) in stopped_cameras {cancel_flips(&mut s,&session,&id);}
         drop(s);for bridge in retired {self.retire(bridge);}
+    }
+    pub fn photo_preview(&self, id: &str) -> Result<crate::photo_preview::Preview, String> {
+        let path={
+            let s=self.state.lock().unwrap();
+            let t=s.tasks.get(id).filter(|t|t.row.op=="photo" && t.row.phase=="completed" && !t.row.location.is_empty()).ok_or("照片尚未接收完成")?;
+            PathBuf::from(&t.row.location)
+        };
+        crate::photo_preview::read(&path)
     }
     pub fn copy_photo(&self, id: &str) -> Result<(), String> {
         let (photo, path) = {

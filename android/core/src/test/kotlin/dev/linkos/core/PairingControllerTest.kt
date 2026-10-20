@@ -10,6 +10,13 @@ import java.security.Signature
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingControllerTest {
+    @Test fun sharedNameVectors() {
+        val contract=com.google.gson.JsonParser.parseString(javaClass.getResource("/pairing-v1.json")!!.readText()).asJsonObject
+        for(v in contract.getAsJsonObject("name_sync").getAsJsonArray("vectors")) {
+            val row=v.asJsonObject
+            assertEquals(row.toString(),row.get("valid").asBoolean,runCatching {PairingProtocol.parseName(row.get("text").asString)}.isSuccess)
+        }
+    }
     private val pair = KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
     private val serverId = PairingProtocol.fingerprint(pair.public.encoded)
     private fun qr() = """{"v":1,"name":"PC","server_id":"$serverId","endpoint":"wss://127.0.0.1:53317/linkos","token":"${PairingProtocol.b64(ByteArray(32))}","expires":220}"""
@@ -25,7 +32,7 @@ class PairingControllerTest {
         override suspend fun save(device: TrustedComputer) { check(!fail); data.removeAll { it.deviceId == device.deviceId }; data.add(device) }
         override suspend fun remove(id: String) { data.removeAll { it.deviceId == id } }
     }
-    private inner class Socket : SecureConnection {
+    private inner class Socket(override val nameSyncV1:Boolean=false) : SecureConnection {
         val incoming = Channel<String>(8); var closed = false; val sent = mutableListOf<String>()
         override val serverPublicKey = pair.public.encoded
         override suspend fun receive() = incoming.receive()
@@ -36,6 +43,34 @@ class PairingControllerTest {
     }
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
+    }
+    @Test fun negotiatedNamesPersistWithoutReconnectingAndRefreshOnResume() = runTest {
+        val store=trustedStore();val original=store.data.single();var own="原手机";val socket=Socket(true)
+        var attached=0;var renamed=""
+        val extension=object:SessionExtension {
+            override fun connected(target:PairingTarget,connection:SecureConnection){attached++}
+            override suspend fun frame(frame:SessionFrame){error("metadata leaked to business")}
+            override fun disconnected(connection:SecureConnection){}
+            override fun renamed(peerId:String,name:String){assertEquals(serverId,peerId);renamed=name}
+        }
+        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler),extension=extension,deviceName={own}){100}
+        runCurrent();controller.resume(original);socket.challenge();socket.ready();runCurrent()
+        assertEquals("原手机",PairingProtocol.parseName(socket.sent.last()))
+        own="改名手机";controller.ownNameChanged();assertEquals(own,PairingProtocol.parseName(socket.sent.last()))
+        socket.incoming.send(PairingProtocol.encodeName("最新电脑"));runCurrent()
+        assertEquals("最新电脑",store.data.single().deviceName);assertEquals("最新电脑",renamed)
+        assertEquals(original.copy(deviceName="最新电脑"),store.data.single());assertEquals(1,attached)
+        assertEquals(serverId,controller.state.value.connectedId)
+        controller.disconnect();controller.ownNameChanged();assertTrue(socket.closed)
+    }
+    @Test fun malformedOrUnnegotiatedNameCannotOverwriteTrustedData() = runTest {
+        for((supported,text) in listOf(false to PairingProtocol.encodeName("不可写"),true to """{"v":1,"type":"device_name","name":""}""",true to """{"v":1,"type":"device_name","name":"a","name":"b"}""")) {
+            val store=trustedStore();val original=store.data.single();val socket=Socket(supported)
+            val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler)){100}
+            runCurrent();controller.resume(original);socket.challenge();socket.ready();runCurrent()
+            socket.incoming.send(text);runCurrent()
+            assertEquals(original,store.data.single());assertNull(controller.state.value.connectedId);assertTrue(socket.closed)
+        }
     }
     @Test fun trustedLookupUpdatesRouteOnlyAfterReadyAndKeepsIdentityAndCustomName() = runTest {
         val store=trustedStore();val original=store.data.single();val socket=Socket();var lookups=0

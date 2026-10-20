@@ -1,5 +1,13 @@
 # 双端完整包与差分更新
 
+当前正式版0.2.6/code9，版本b54fc51：#668第一阶段签名完整包、从公开0.2.5实际双端差分及签名篡改拒绝、API36六项和正式EXE通过；#669固定e14e1a0合入，#670一次发布及两清单/两delta/四公网SHA通过，服务器暂存/备份已清理。准确摘要/准备问题/后续范围集中docs/verification/Release_0.2.6_2026-10-20.md，不改变既有更新/发布职责或把设备模拟器当真实安装。
+
+2026-10-20系统相机安装补记：#627用户重新UAC确认后，既有install-camera.ps1/regsvr32退出0；Program Files实际DLL SHA与已验0.2.5一致，HKLM64本地CLSID InprocServer32核对通过，此前待注册子项已完成。传入安装旁DLL的已解析实际路径，并在提权进程内先核对同一SHA，避免路径重定向歧义；准确命令/摘要/清理及未测边界见docs/verification/Release_0.2.5_2026-10-19.md补记。
+
+此前正式版0.2.5/code8：818910c/#618/#619第一阶段、#620实际main和四载荷核对、#621一次发布及两清单/两delta/四公网完整下载SHA通过；增加照片复制短提示。从公开0.2.4精确载荷生成差分，原签名/版本/系统确认/完整回退边界保持。#623普通日常进程/API0.2.5、六持久文件/22收件和NSIS缓存通过；系统相机#623 UAC返回取消，后于#627重新确认并完成实际DLL/注册核对。摘要/三字节标记校验更正、后续操作、清理及实体限制集中docs/verification/Release_0.2.5_2026-10-19.md；本轮包/原始证据/缓存与工作区已清理归档，后续从不可变0.2.5下载恢复基线，原功能/真实更新异常仍唯一清单待集中。
+
+日常安装核验：Tauri打包时把主EXE内__TAURI_BUNDLE_TYPE_VAR_UNK换成NSS（tauri-utils平台安装包标记），原始delivery EXE与NSIS载荷SHA可不同；从已核签名/摘要的同一NSIS提取主EXE，核对安装路径/文件版本/实际运行PID/API及其载荷SHA。不要将旧进程仍运行或打包标记差异误判为安装错目录，不从原始delivery覆盖签名安装结果。系统摄像头同时核对Program Files/LinkOS/Camera实际注册DLL；安装旁资源更新不代表已注册，沿用scripts/install-camera.ps1管理员/UAC流程，取消则如实待办。
+
 ## 双端进度（2026-10-19）
 
 Android `update/AppUpdates.kt`通过只读UpdateState发布downloaded/total；`UpdateDownload.kt`只负责有界流复制、成功写入计数及100ms节流，网络/私有partial清理与签名校验仍归AppUpdates。差分下载按patch大小，失败回退从0计完整APK；重建/校验清字节并显示不定进度，ready只表示下载完成。`AppUpdateActivity.kt`的AppUpdateContent为纯呈现，系统安装器仍拥有安装进度与最终确认。
@@ -8,7 +16,7 @@ Windows `desktop_update.rs`的Snapshot经原Tauri/GET /v1/update暴露downloaded
 
 更新时核对protocol/app-update-v1.json的本机快照说明，不能向旧版严格清单加字段。FIFO验证：Rust desktop_update流式/截断/越界/实例隔离及原回归，Android核心/双APK/lint与API36 UpdateProgressDeviceTest、UpdateSettingsDeviceTest；Vite tests/update-progress-preview.html配update-progress.check.cjs验证760/360px、已知/未知总量、阶段/回退/终态和USB。预览夹具仅用于呈现，不冒充真实更新；正式公网差分/完整包、NSIS重启和Android系统安装继续唯一真机清单。
 
-2026-10-19当前正式版0.2.3/code6（实现0793dff、#556第一阶段、#557实际main核对、#558一次发布与四公网SHA通过）汇总通知中心与摄像头翻转，完整同签APK/签名NSIS及0.2.2双端差分均上线。四SHA、实际大小、准备脚本问题及真实更新RD-059/060、功能RD-064/065待测集中`docs/verification/Release_0.2.3_2026-10-19.md`。本轮候选/证据/缓存已清理，正式载荷保留；恢复后续差分基线须从不可变下载取回并核对该记录SHA，不假设本地旧目录仍存在。共享Nginx片段再次缺LinkOS引用的来源未确认，原发布器首次发布补回；后续共享配置维护必须保留该引用。
+2026-10-19历史正式版0.2.3/code6（实现0793dff、#556第一阶段、#557实际main核对、#558一次发布与四公网SHA通过）汇总通知中心与摄像头翻转，完整同签APK/签名NSIS及0.2.2双端差分均上线。四SHA、实际大小、准备脚本问题及真实更新RD-059/060、功能RD-064/065待测集中`docs/verification/Release_0.2.3_2026-10-19.md`。本轮候选/证据/缓存已清理，正式载荷保留；恢复后续差分基线须从不可变下载取回并核对该记录SHA，不假设本地旧目录仍存在。共享Nginx片段再次缺LinkOS引用的来源未确认，原发布器首次发布补回；后续共享配置维护必须保留该引用。
 
 2026-10-19历史正式发布0.2.2/code5（#521验证、#530合入核对、#531一次发布与公网下载SHA通过）：从最新已提交main构建Windows NSIS和同签APK，以已发布0.2.1完整包作为差分基线，不覆盖旧版本。用户确认macOS等待构建环境，本轮不生成或声称已发布macOS包。`PackageDeltaDeviceTest`从元数据读取基线版本，目标须与实际安装的本轮测试APK版本/code一致，避免把历史0.2.1断言当后续发布证据。该批阶段与发布结果集中`docs/verification/Release_0.2.2_2026-10-18.md`。
 

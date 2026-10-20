@@ -11,6 +11,13 @@
   },
   "binary": "32 ASCII bytes transfer id + unsigned 64-bit big-endian offset + 1..65536 payload bytes; WebSocket binary message, no Base64",
   "flow": "offer -> accept (trusted peers default automatic, opt-out requires user confirmation) -> one binary chunk -> ack(next offset) -> next chunk; finish after final ack -> receiver verifies length+SHA256 and commits without overwrite -> complete. Empty files finish immediately after accept. Only complete means sender success. Every message rechecks live session. Cancel, reject, error or disconnect cleans staging; no resume. Duplicate offsets, wrong id and unexpected states fail closed.",
+  "content": {
+    "negotiation": "Optional pinned Wi-Fi control upgrade X-LinkOS-Content: 1 request/echo, or Bluetooth TLS ALPN linkos-content-v1 (also implies name sync). No media socket capability. Absent negotiation: original offer only, no new content field.",
+    "offer_extension": {"content":{"purpose":"clipboard|save","mime":"image/png|image/jpeg|image/webp|image/gif|image/bmp|video/mp4|video/webm|video/3gpp|application/octet-stream (save only)"}},
+    "clipboard": "One new media item; both clipboard modes on and selected trusted peer required. Image <=33554432 bytes, video <=268435456 bytes, nonempty. Private receiver-owned cache and native clipboard apply after size/SHA256 verification. complete only after successful OS apply. New local copy, setting/session epoch change or revoke invalidates old work. No album save, history, reconnect replay or forwarding. Target apps must accept image/file/URI paste; Android background reads still require actual window focus.",
+    "save": "Explicit floating-ball drop/local API only, <=2GiB. Receiver Android publishes validated images to Pictures/LinkOS, videos to Movies/LinkOS, ordinary files to Download/LinkOS, without overwriting. Existing trusted auto-receive opt-out remains effective. Native/media validation and final publication must succeed before complete.",
+    "strict": "content must be an object with exactly purpose and mime, strings, no duplicate/unknown fields; null rejected. Never interpret sender paths/URIs as receiver storage locations. All bytes continue existing binary chunks/ACK/hash; no Base64 or large text-frame exception."
+  },
   "name_rules": "Reject blank, dot/dot-dot, leading/trailing whitespace, trailing dot, controls, slash/backslash, colon, angle brackets, quote, pipe, question mark, asterisk; reject case-insensitive CON/PRN/AUX/NUL/COM1..9/LPT1..9 before first dot; reject >180 UTF-8 bytes. Use receiver-owned directory and generated staging name; duplicate final names get suffix and never replace existing content.",
   "vectors": {
     "id": "00112233445566778899aabbccddeeff",
@@ -21,4 +28,26 @@
     "valid_names": ["假期视频.mp4", "notes.pdf", "archive.zip"],
     "invalid_names": ["../x", "..", "a/b", "a\\b", "C:\\x", "CON.txt", "lpt9.mp4", "bad.", " bad", "a:b", "x\n.txt"]
   }
+,
+  "media_vectors": {
+  "valid": [
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554432,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435456,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"application/octet-stream\"}}"
+  ],
+  "invalid": [
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554433,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435457,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"unknown\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"text/plain\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":null}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"image/png\",\"extra\":\"x\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":true,\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"finish\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"purpose\":\"save\",\"mime\":\"image/png\"}}"
+  ]
+}
 }

@@ -11,7 +11,7 @@ object ClipboardProtocol {
         val f=PairingProtocol.fields(text)
         require(f["v"]=="1")
         when(f["type"]) {
-            "clipboard_mode" -> require(f.keys==setOf("v","type","enabled") && f["enabled"] in setOf("on","off"))
+            "clipboard_mode", "clipboard_set" -> require(f.keys==setOf("v","type","enabled") && f["enabled"] in setOf("on","off"))
             "clipboard" -> require(f.keys==setOf("v","type","id","text","kind") && validId(f["id"]) && validText(f.getValue("text")) && f["kind"] in setOf("text","otp"))
             "clipboard_ack" -> require(f.keys==setOf("v","type","id","status") && validId(f["id"]) && f["status"] in setOf("applied","disabled","failed"))
             else -> error("不支持的剪贴板消息")
@@ -21,13 +21,15 @@ object ClipboardProtocol {
     private fun validId(id:String?)=id?.matches(Regex("[0-9a-f]{32}"))==true
     fun validText(text:String)=ChatProtocol.validText(text)
     fun encode(c:ClipboardControl)=Gson().toJson(c).also {parse(it)}
-    fun handles(frame:SessionFrame)=SessionRouter.controlType(frame) in setOf("clipboard_mode","clipboard","clipboard_ack")
+    fun handles(frame:SessionFrame)=SessionRouter.controlType(frame) in setOf("clipboard_mode","clipboard_set","clipboard","clipboard_ack")
 }
 fun interface ClipboardPort { fun write(text:String,sensitive:Boolean) }
 data class ClipboardState(val enabled:Boolean=false,val connected:Boolean=false,val peerEnabled:Boolean=false,val detail:String="共享剪贴板已关闭")
 
 /** Calls are serialized by the app's main dispatcher, like PairingController. */
-class ClipboardController(private val port:ClipboardPort,private val now:()->Long=System::currentTimeMillis):SessionExtension {
+class ClipboardController(private val port:ClipboardPort,private val now:()->Long=System::currentTimeMillis,private val persist:(Boolean,Boolean)->Unit={_,_->}):SessionExtension {
+    @Volatile var epoch=0L;private set
+    @Volatile var mediaSupported=false;private set
     private val mutable=MutableStateFlow(ClipboardState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null
     private val received=linkedMapOf<String,String>()
@@ -35,28 +37,43 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
     private var lastText:String?=null
     private var lastSentId:String?=null
     private var rateAt=0L;private var rate=0
+    private var pendingSetting:Boolean?=null
+    fun restore(enabled:Boolean,pending:Boolean=false) {
+        check(socket==null);pendingSetting=if(pending)enabled else null
+        mutable.value=state.value.copy(enabled=enabled);describe()
+    }
     fun setEnabled(enabled:Boolean) {
         if(state.value.enabled==enabled)return
-        val previous=state.value.enabled
+        try {persist(enabled,true)} catch(e:Exception) {
+            if(enabled)throw e
+            pendingSetting=false;clear();mutable.value=state.value.copy(enabled=false,peerEnabled=false,detail="剪贴板已关闭，设置无法保存")
+            runCatching {socket?.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled="off")))}
+            return
+        }
         mutable.value=state.value.copy(enabled=enabled)
+        pendingSetting=enabled
         clear()
-        if(enabled || previous) {
-            try {socket?.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled=if(enabled)"on" else "off")))}
+        if(socket!=null) {
+            mutable.value=state.value.copy(peerEnabled=false)
+            try {socket?.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled=if(enabled)"on" else "off")))}
             catch(_:Exception){mutable.value=state.value.copy(peerEnabled=false,detail="剪贴板设置未能发送，请重新连接");return}
         }
         describe()
     }
     override fun connected(target:PairingTarget,connection:SecureConnection) {
+        mediaSupported=connection.contentV1
         socket=connection;clear();rateAt=now();rate=0
         mutable.value=state.value.copy(connected=true,peerEnabled=false)
-        if(state.value.enabled)connection.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled="on")))
+        if(pendingSetting!=null)connection.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled=if(pendingSetting==true)"on" else "off")))
+        else if(state.value.enabled)connection.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled="on")))
         describe()
     }
     override fun disconnected(connection:SecureConnection) {
         if(socket!==connection)return
-        socket=null;clear();mutable.value=state.value.copy(connected=false,peerEnabled=false);describe()
+        socket=null;mediaSupported=false;clear();mutable.value=state.value.copy(connected=false,peerEnabled=false);describe()
     }
-    private fun clear(){received.clear();pending.clear();lastText=null;lastSentId=null}
+    private fun clear(){epoch++;received.clear();pending.clear();lastText=null;lastSentId=null}
+    fun mediaStatus(detail:String){mutable.value=state.value.copy(detail=detail)}
     fun ready()=state.value.enabled && state.value.connected && state.value.peerEnabled
     fun baseline(text:String?){lastText=text;lastSentId=null}
     fun capture(text:String,kind:String="text"):Boolean {
@@ -90,6 +107,22 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
         val output=socket?:error("剪贴板会话已结束")
         if(now()-rateAt>=1000){rateAt=now();rate=0};require(++rate<=20) {"剪贴板消息过于频繁"}
         when(c.type) {
+            "clipboard_set" -> {
+                // The desktop serializes changes from either end. Apply its result once,
+                // acknowledge with a mode, and never echo another setting command.
+                val enabled=c.enabled=="on"
+                try {
+                    if(state.value.enabled!=enabled || pendingSetting!=null)persist(enabled,false)
+                    pendingSetting=null
+                    clear();mutable.value=state.value.copy(enabled=enabled,peerEnabled=enabled)
+                    output.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled=if(enabled)"on" else "off")))
+                    describe()
+                } catch(_:Exception) {
+                    if(!enabled){clear();pendingSetting=false}
+                    mutable.value=state.value.copy(enabled=state.value.enabled && enabled,peerEnabled=false,detail="剪贴板设置无法保存")
+                    output.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled="off")))
+                }
+            }
             "clipboard_mode" -> {
                 val changed=state.value.peerEnabled!=(c.enabled=="on")
                 mutable.value=state.value.copy(peerEnabled=c.enabled=="on")
@@ -118,7 +151,7 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
     private fun describe(){mutable.value=state.value.copy(detail=when {
         !state.value.enabled->"共享剪贴板已关闭"
         !state.value.connected->"连接后同步新复制的文本"
-        !state.value.peerEnabled->"请在电脑为此手机开启共享剪贴板"
+        !state.value.peerEnabled->"正在同步剪贴板开关"
         else->"共享剪贴板已就绪"
     })}
 }

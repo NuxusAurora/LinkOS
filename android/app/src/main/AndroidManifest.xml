@@ -22,6 +22,7 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
+        <provider android:name=".clipboard.ClipboardFileProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths"/></provider>
         <provider android:name=".update.UpdateFileProvider" android:authorities="${applicationId}.update" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
         <activity android:name=".update.AppUpdateActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <receiver android:name=".pairing.ConnectionBootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
@@ -48,6 +49,19 @@
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
             <intent-filter><action android:name="android.intent.action.SEND" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="text/plain" /></intent-filter>
+        </activity>
+        <service android:name=".mirror.MirrorAccessibilityService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" android:exported="true" android:label="@string/mirror_control_name">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/mirror_accessibility" />
+        </service>
+        <service android:name=".mirror.MirrorImeService" android:permission="android.permission.BIND_INPUT_METHOD" android:exported="true" android:label="@string/mirror_ime_name">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/mirror_ime" />
+        </service>
+        <provider android:name=".mirror.MirrorContentProvider" android:authorities="${applicationId}.mirror" android:exported="false" android:grantUriPermissions="true" />
+        <activity android:name=".mirror.MirrorDeliveryActivity" android:exported="false" />
+        <activity android:name=".mirror.MirrorShareActivity" android:exported="true" android:label="镜像电脑">
+            <intent-filter><action android:name="android.intent.action.SEND" /><action android:name="android.intent.action.SEND_MULTIPLE" /><category android:name="android.intent.category.DEFAULT" /><data android:mimeType="*/*" /></intent-filter>
         </activity>
     </application>
 </manifest>

@@ -6,13 +6,83 @@
 
 源码/资源/生命周期与复跑入口见[扫描维护指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)，授权/解耦约定见[设计](docs/plans/Document_Scan.md)。c755ab3/#581第一阶段适用范围与限定解耦通过；准确命令/摘要/包装器误报更正见[本轮记录](docs/verification/Document_Scan_2026-10-19.md)，真实纸张/OEM/双端收件及实际双指矩阵待RD-069集中验收。
 
+## 0.2.6/code9 已发布（2026-10-20）
+
+#668第一阶段通过，复跑继续scripts/build-release.ps1、package-release.py --base-candidate <精确公开0.2.5>和唯一server/publish-linkos.py；实际版本/SHA/命令与未测边界见docs/verification/Release_0.2.6_2026-10-20.md。先FIFO固定候选合入，另票使用既有SSH/aurora-release.lock一次发布并完整下载验SHA。#669固定e14e1a0已合入，#670一次发布及两清单/两delta/四公网SHA通过；可从https://nuxusaurora.cn/updates/linkos/windows/0.2.6/LinkOS-0.2.6-setup.exe与https://nuxusaurora.cn/updates/linkos/android/9/LinkOS.apk下载。旧公开载荷保持，未手动更新日常双端；实体未测范围保持唯一清单。
+
+#671发布记录918ed3b已合入并再次核对449输入/四SHA；本轮包、临时备份、独占AVD/编译/profile与原始证据已删除，工作区已管理归档，旧本地缓存路径不可用。复跑从源码及不可变公开0.2.6恢复精确基线，不能依赖已删除候选；完整清理数量和范围集中本轮记录。#672仅四文档收尾，不重发服务器或安装日常版本。
+
+## 文档右键手机照片已撤回（2026-10-20）
+
+用户要求本功能不保留在main；独立集成源码/脚本已撤销，原拍照运行入口保持。需查阅相关代码时使用`git show codex/document-photo-insert:integrations/document-photo/README.md`，完整快照为`7a3ab1c0280449a380660f66ce884b600d0c9ba0`；维护、原验证和设计同在该分支。该分支保留，不恢复到main、不安装或发布，除非用户重新要求。RD-073为撤回状态，不计默认待测项。原worktree及缓存已移除，不依赖旧构建路径；本次仅静态树等价核对，无新增设备/视觉通过结论，详见HANDOFF。
+
+## 双向媒体剪贴板与小球保存（2026-10-20）
+
+沿用共享剪贴板开关自动同步新复制的图片/视频；Android无焦点仍需点胶囊。小球拖入独立save用途：图片Pictures/LinkOS、视频Movies/LinkOS、普通文件Download/LinkOS。实现e4b7add已随0a89404本地合入，#656/#658适用第一阶段及#659同步复核通过，实体待RD-079；日常安装未更新。准确摘要/清理/合入更正见[本轮验证](docs/verification/Media_Clipboard_2026-10-20.md)，原始产物已删除，按源码重建。边界见[计划](docs/plans/Media_Clipboard.md)、[剪贴板维护](.agents/skills/linkos-feature-maintenance/references/clipboard.md)及[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md)。
+
+先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
+
+本机业务操作：`scripts/desktop-api.py --method POST --path /v1/files/save-to-phone --json <device/path对象>`；返回accepted后GET /v1/files观察终态。旧客户端或超限明确失败，不自动转存旧收件位置。图片32MiB、视频256MiB剪贴板上限，显式save沿用2GiB。当前粘贴引用的私有文件属于运行依赖，不按测试缓存删除；日常安装/发布不在本轮范围。
+
+## 投屏交互与声音（2026-10-20）
+
+#664固定c6a5cdea已本地快进main，#665核对449项规范化内容和Git树一致（31文件仅换行不同），主线清洁。任务包、原始证据/备份、专用AVD镜像缓存及测试profile已删除，worktree管理归档，不能再引用旧缓存路径复跑；准确版本/清理统计限制见专项记录。后续从main重建独立输出，第一阶段结果不代替RD-074–078实体/Explorer/听感；日常版本未更新，无发布/推送。
+
+用户已接受免Root边界；[设计](docs/plans/Interactive_Mirroring.md)、[维护及复跑入口](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)、[实际验证](docs/verification/Interactive_Mirroring_2026-10-20.md)。手机选择可信Wi-Fi电脑，按次系统投屏确认；可选控制/媒体声音。控制须用户在系统启用LinkOS无障碍，API31键盘和富内容须选择LinkOS输入法；不能自动确认设置。电脑镜像画面支持鼠标/拖动/滚动、键盘组合提交，菜单含导航/独立音量/文件目标及取消；黑边/菜单不转发输入。电脑拖入当前MIME编辑器仅表示交给App；手机源App显式分享至LinkOS并点击发送，电脑文件架再原生拖到文件夹。
+
+GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input/release/volume/files/cancel-files/deliver/drag，精确id停止复用screen/stop。JSON字段及额度以`protocol/desktop-api-v1.json`和两个mirror协议为准；API不打开系统权限/新采集。旧端继续观看，声音不含麦克风/通话，源App可禁捕，锁屏/撤权终止。
+
+所有测试先FIFO、从独立工作区和输出运行。常规验证：windows下TS/Vite和Node测试，Rust `cargo test --offline --locked`；Android `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --init-script ../scripts/screen-video-stream.init.gradle`。设备仪器/真实TLS桥及EXE参数集中维护指导；EXE须嵌入前端`--features tauri/custom-protocol`并带原生媒体helper，显式test-instance及设备serial。不得覆盖日常状态或把测试APK场景当普通App兼容矩阵。
+
+核心#657第一阶段API31/36及20/600秒实际EXE流程通过；最终集成c0050bf经#662/#663自动与实际镜像/媒体剪贴板交集复验通过，最终桌面遮挡和交付短状态已验；同步main3d146c仅文档且产品输入相同。实体、真实Explorer、Windows输入法、多App/OEM、声学同步及端到端延迟均待唯一清单RD-074–078集中验收；不安装日常版本、不推送或发布。
+
+## 系统相机组件补齐（2026-10-20）
+
+#627用户重新确认UAC后，原scripts/install-camera.ps1注册成功，C:/Program Files/LinkOS/Camera/LinkOSCameraSource.dll实际SHA与已验0.2.5一致，HKLM64本地CLSID的InprocServer32准确指向该路径；此前#623待办已完成。运行时解析的安装旁DLL位于Codex LocalCache等价路径，本次传入其完整实际路径并在提权进程内校验源摘要，避免依赖提权后的路径重定向。准确摘要/命令及清理见docs/verification/Release_0.2.5_2026-10-19.md补记。仅安装/注册核对，不扩大为真实媒体/手机验收通过。
+
+## 0.2.5/code8 已发布、日常电脑主程序已更新（2026-10-19）
+
+本轮818910c含照片复制提示，#618/#619第一阶段通过，#620实际main核对，#621一次发布/四公网完整下载SHA通过；#623普通进程/API0.2.5、原六持久文件/22收件和完整NSIS缓存通过。系统相机UAC返回取消，注册DLL仍为旧版本，后续先FIFO再管理员运行scripts/install-camera.ps1 -Components C:/Users/jacky/AppData/Local/LinkOS并核对Program Files实际DLL。安装主EXE须与签名NSIS内NSS载荷比较，不能与原始delivery的UNK标记EXE直接比SHA；无包探针已否定写错MSIX目录的初步猜测，不删除普通安装的等价路径。完整摘要/更正/下载/清理及未测项集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)。#624发布记录已合入，本轮本地包/原始证据/缓存及服务器暂存/备份已删除，工作区已管理归档；下一次从源码和不可变公开0.2.5精确SHA恢复基线，不能使用旧本地路径。手机未代理安装，实体矩阵保持。
+
+## 照片复制成功提示（2026-10-19）
+
+收到照片且原结果clipboard=true时，电脑成片状态与首次通知显示“已复制图片，可以粘贴”；手动“复制照片”成功后同样提示，失败显示原错误。入口windows/src/peripherals.ts，复用原peripheral_copy_photo，不自动粘贴/发送。复跑先领FIFO，在独立工作区windows运行npm test、npm run build，再启动隔离Vite，以Playwright/Edge执行tests/photo-preview.check.cjs；需LINKOS_UI_URL、LINKOS_UI_OUTPUT、LINKOS_BROWSER和PLAYWRIGHT_MODULE。#615仅前端第一阶段及宽窄截图通过，原生/实体RD-072待集中，未更新日常安装；摘要/清理见[记录](docs/verification/Photo_Copy_Notice_2026-10-19.md)，维护见[外设指导](.agents/skills/linkos-feature-maintenance/references/phone-peripherals.md#照片复制提示2026-10-19)。
+
+## 0.2.4/code7 已发布（2026-10-19）
+
+下载：[Windows安装包](https://nuxusaurora.cn/updates/linkos/windows/0.2.4/LinkOS-0.2.4-setup.exe) / [Android APK](https://nuxusaurora.cn/updates/linkos/android/7/LinkOS.apk)。包含拍照实时画面/成片、设备名称同步、任一端操作、聊天等高和更新进度。20fe424/#609第一阶段通过，#611固定bbef337实际main核对、#612一次发布及两清单/两delta/四公网SHA通过；从公开0.2.3差分，旧路径/字节保持。继续使用原build-release/package-release/publish-linkos入口及既有发布锁，不覆盖已发布版本；准确大小/四SHA、准备/读取问题及真实RD-059/060等边界集中docs/verification/Release_0.2.4_2026-10-19.md。 本轮候选/原始证据/缓存和独立工作区已清理归档，服务器正式载荷保持；复跑从源码和不可变下载恢复，不使用旧本地目录。
+
+
+## 任一端操作（2026-10-19第一阶段通过）
+
+手机设备→摄像头与麦克风可发起“拍照给电脑/开启摄像头/开启麦克风”；任一端可开关剪贴板并同步对端。本轮拍照实时画面按用户已选系统相机集成后，两端photo均自动打开系统相机流程，保留系统共享确认和系统快门；Android系统授权和后台启动限制保留。需要两端更新，本轮尚未安装日常程序。入口、契约和解耦边界集中docs/plans/Single_End_Controls.md及功能维护的phone-peripherals.md/clipboard.md；最终集成157bb2c/#600第一阶段通过，准确失败/摘要及限制见docs/verification/Single_End_Controls_2026-10-19.md；实体待RD-070。
+
+测试先领FIFO全局票；core/Rust/前端、双APK/lint后，显式API36 emulator-5580安装当前APK。先保持相机/麦克风未授权运行ClipboardDeviceTest后再UXSettingsDeviceTest（首屏权限前置），其余AutoPhotoGate/SystemPhoto/FileProviderIsolation/PhoneLayout；之后才授予采集权限做联调。相邻匹配native helper及Rust测试EXE准备后执行`rtk proxy pwsh -File scripts/single-end-device-test.ps1 -Ticket <票号> -Owner <owner> -HostTestBinary <本轮测试EXE> -OutputDirectory <任务独立证据目录> -Serial emulator-5580`；原生文本/敏感/设置另跑ClipboardDeviceTest，系统照片/翻转沿对应仪器。此脚本不安装真手机/修改日常身份，麦克风PCM与准备图像不等于实体声音或Win32图片剪贴板验收。
+
+#604已快进固定53dc35a并核对主线398项输入；本任务包、原始证据、AVD及缓存已删除，独立工作区已管理归档，复跑从main源码创建新工作区/输出并取号，不依赖原缓存路径。详见本轮文字记录；RD-070待集中，日常客户端未更新。
+
+## 设备名称自动同步（2026-10-19第一阶段通过）
+
+两端LinkOS本机名称保存后，经已认证会话自动更新另一端；离线修改在下次连接ready后补发。Wi-Fi用X-LinkOS-Name-Sync请求/回显，蓝牙用可选ALPN；双端升级才有完整实时同步。名称更新不改绑定、公钥、权限或地址，原手机本地电脑别名会被下一次对端同步替换。系统主机名/OEM设备名检测不在本轮。
+
+#580第一阶段及限定解耦通过；实体蓝牙/OEM后台、显示与安装待集中。维护入口、协议、复跑和准确摘要见[可信设备指导](.agents/skills/linkos-feature-maintenance/references/trusted-device-discovery.md#双端改名自动同步2026-10-19)与[本轮记录](docs/verification/Device_Name_Sync_2026-10-19.md)。先FIFO跑core/双APK/lint、Rust及两端构建；模拟器DeviceNameSyncDeviceTest需独立android_name_sync_host桥接、bridge-name.json和显式emulator-5580，后跑配对码/设置名称回归。不要复用普通客户端身份或清除AVD用户数据。
+
+#593已将94c78d9合入main并核对18项输入；本轮测试包、临时脚本、原始日志/截图和专属缓存已删除，独立工作区已归档。复跑需从源码新建工作区和输出目录，继续复用共享工具与依赖；原D:/tool/LinkOS/.builds/device-name-sync-20261019不可取用。实体集中范围为RD-068，日常安装与公开载荷仍未更新。
+
 ## 电脑聊天输入栏等高（2026-10-19）
 
 共享`windows/src/chat.css`的`.chat-compose`使用stretch，按钮至少44px高，主窗/浮窗继续复用两行输入与原键盘/禁用逻辑。711846d/#567前端25、TS/Vite及Edge16组通过；修改/复验入口、关键摘要和原生待RD-067边界见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md)及[文字记录](docs/verification/Chat_Compose_Height_2026-10-19.md)。复跑从独立worktree/windows执行原Vite配置，相对多入口要求该工作目录；仅前端改动未生成/安装新EXE。
 
+## 拍照实时画面与成片展示（2026-10-19）
+
+电脑“摄像头与麦克风 → 手机拍照”，手机自动打开拍照流程，确认系统共享后，电脑自动投屏窗口显示系统相机；拍照确认回传后自动结束该共享，主窗自动前置并定位最近成片，可打开原图/复制/打开所在文件夹。实时画面需要Wi-Fi；仅蓝牙仍可拍照回传并显示成片，已有投屏或手机声音共享先停止；系统确认的完整屏幕范围包含相机界面及期间其他屏幕内容。原JPEG与无图库写入边界保持。
+
+源码SystemPhotoActivity.kt组合screenVideo，Windows peripherals.ts/photo_preview.rs/Hub::photo_preview；有界本机读取为POST `/v1/peripherals/photo-preview`，JSON仅`id`，使用scripts/desktop-api.py。FIFO内执行windows-check/android-check/android-test-build，浏览器tests/photo-preview.check.cjs检查加载/显示/错误重试/设备切换/窄宽。正式隔离EXE与已boot的API36安装本worktree双APK后，运行 `node scripts/photo-preview-device-test.mjs --ticket N --owner OWNER --lane a --exe <独立EXE> --out <独立证据目录>`；启动器显式test-instance并清理reverse/EXE。仪器PhotoLivePreviewDeviceTest使用实际系统确认、相机、AVC与照片TLS，检查拒绝/方向/显示/取消/精确停止/断连，不代替实体OEM/对焦/Wi-Fi验收。详细约定与限制见docs/plans/Photo_Live_Preview.md及外设维护指导。 最终运行集成4b849be/#606全阶段一通过，实体RD-071待集中；复跑及准确摘要集中docs/verification/Photo_Live_Preview_2026-10-19.md。 #607已合入06116be；本任务包/原始证据/缓存和独立工作区已清理归档，复跑需新建工作区及独立输出，日常安装和公开包未更新。
+
+
 ## 双端更新进度（2026-10-19开发实现）
 
-93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。公开0.2.3包尚不含本实现；后续正式发布必须递增版本/code。
+93e1990在两端原更新页面增加下载字节/百分比和检查、合成、校验、安装准备的原生进度条；USB准备/安装显示不定进度。字段与阶段见protocol/app-update-v1.json及desktop-api-v1.json，维护/复跑入口集中[差分更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#双端进度2026-10-19)。#562/#563适用第一阶段通过，准确命令、摘要、限制及清理见[验证记录](docs/verification/Update_Progress_2026-10-19.md)，真实更新留RD-066/059/060。已随0.2.4/code7发布；后续正式发布继续递增版本/code。
 
 #564已合入main并核对14输入；测试产物与证据根已删除，工作区已归档，复跑新建独立工作区和输出，不依赖旧路径。共享工具/依赖和公开载荷保持。
 

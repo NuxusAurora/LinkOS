@@ -21,6 +21,7 @@ class PlaybackCapture private constructor(
     private val closed = AtomicBoolean(false)
     lateinit var input: AudioRecord
         private set
+    private var recorder:PlaybackRecorder?=null
 
     init {
         projection.registerCallback(object : MediaProjection.Callback() {
@@ -29,30 +30,15 @@ class PlaybackCapture private constructor(
     }
 
     private fun initialize() {
-        val config = AudioPlaybackCaptureConfiguration.Builder(projection)
-            .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
-            .addMatchingUsage(AudioAttributes.USAGE_GAME)
-            .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
-            .excludeUid(android.os.Process.myUid()).build()
-        val format = AudioFormat.Builder().setSampleRate(48000)
-            .setChannelMask(AudioFormat.CHANNEL_IN_STEREO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build()
-        @Suppress("MissingPermission")
-        val recorder = AudioRecord.Builder().setAudioFormat(format)
-            .setAudioPlaybackCaptureConfig(config)
-            .setBufferSizeInBytes(maxOf(15360, AudioRecord.getMinBufferSize(
-                48000, AudioFormat.CHANNEL_IN_STEREO, AudioFormat.ENCODING_PCM_16BIT))).build()
-        input = recorder
-        check(recorder.state == AudioRecord.STATE_INITIALIZED)
-        recorder.startRecording()
-        check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
+        recorder=PlaybackRecorder.open(projection)
+        input=recorder!!.input
     }
 
     internal fun revokeProjection() { projection.stop() }
 
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
-        if (::input.isInitialized) { runCatching { input.stop() }; input.release() }
+        recorder?.close();recorder=null
         projection.stop()
     }
 

@@ -85,8 +85,17 @@ def reservation(args):
     if not row or not row["ready"] or Path(row["worktree"]).resolve() != ROOT:
         raise ValueError("An active ticket owned by this worktree is required")
     allowed = row.get("resources", ["global-exclusive"])
+    if getattr(args,"instance",None) and "global-exclusive" not in allowed:
+        raise ValueError("A custom test identity requires a global-exclusive ticket")
     if "global-exclusive" not in allowed and f"slot:{args.lane}" not in allowed:
         raise ValueError("Ticket does not own this lane")
+
+def instance_name(lane,requested=None):
+    if requested is None:return LANES[lane][0]
+    reserved={'con','prn','aux','nul',*[f'{prefix}{n}' for prefix in ('com','lpt') for n in range(1,10)]}
+    if not re.fullmatch(r'[a-z0-9-]{1,32}',requested) or requested in reserved:
+        raise ValueError("Invalid isolated instance ID")
+    return requested
 
 
 def reverse_rows(adb, serial):
@@ -128,8 +137,10 @@ def main():
     parser.add_argument("--ticket", type=int)
     parser.add_argument("--owner")
     parser.add_argument("--exe", type=Path)
+    parser.add_argument("--instance", help="Unique identity under a global-exclusive ticket; lane still selects the AVD")
     args = parser.parse_args()
-    instance, serial = LANES[args.lane]
+    _, serial = LANES[args.lane]
+    instance=instance_name(args.lane,args.instance)
     profile = Path(os.environ["LOCALAPPDATA"]) / "LinkOS/TestInstances" / instance
     no_links(profile)
     lease_path = ROOT / "artifacts/test-instances" / (instance + ".json")

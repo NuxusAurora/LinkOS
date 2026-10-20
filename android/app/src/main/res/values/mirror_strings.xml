@@ -1,0 +1,5 @@
+<resources>
+    <string name="mirror_control_name">LinkOS 投屏控制</string>
+    <string name="mirror_ime_name">LinkOS 电脑输入</string>
+    <string name="mirror_accessibility_description">允许已绑定电脑在本次投屏中点按、滑动和输入。停止投屏后立即停止控制。</string>
+</resources>

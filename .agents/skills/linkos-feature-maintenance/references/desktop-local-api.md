@@ -1,5 +1,11 @@
 # 电脑本机 API
 
+2026-10-20镜像API：GET `/v1/mirror`，POST input/release/files/cancel-files/deliver/drag，PUT volume，均在`/v1/mirror/`；停止复用`/v1/screen/stop`。严格body、当前镜像ID/显示代际/编辑器token，files异步返回accepted+batch，GET批次显示真实手机交付结果，不能当消息已发送。drag仅已校验文件token、无任意路径读取；files仅明确本地文件并复用原传输。`mirror_commands.rs`组合至相同Hub/服务，不修改系统权限/发起新采集。协议desktop-api-v1、脚本desktop-api.py、完整源码/限制/验证见[交互维护](interactive-mirroring.md)。
+
+2026-10-20新增`POST /v1/files/save-to-phone`（device/path，严格同send校验），复用desktop_operations::save_to_phone/文件Hub的save用途，接收位置由Android固定；请求只表示入队，GET /v1/files观察实际complete/failed。`scripts/desktop-api.py --path`已登记，原loopback/DPAPI/限长、唯一可信会话及测试fixtures不变；无原始剪贴板读写接口。契约与联调入口见transfer-v1/desktop-api-v1及[媒体剪贴板指导](clipboard.md#双向图片视频2026-10-20)。
+
+2026-10-19成片显示读取：POST `/v1/peripherals/photo-preview`，严格body仅`id`（32位小写hex、已完成photo请求），调用同Hub::photo_preview，返回mime/data(base64)/width/height。显示JPEG≤512KiB/1280边长，默认外设快照仍不返回成片像素；不收路径、不改原图、不授予采集。客户端scripts/desktop-api.py及契约desktop-api-v1同步。边界与回归见外设指导拍照实时画面节。
+
 2026-10-19悬浮通知中心GET/POST `/v1/ui/notification-center`：GET本实例visible/width/height；POST严格仅action=open/collapse/hide。local_api只解码，main组合至floating.rs，不持Sessions锁或读取正文，不开启同步。复用loopback/DPAPI/严格字段/实例隔离，客户端desktop-api.py。accepted仅代表命令接受，GET观察异步resize；验证与恢复入口集中通知指导/本轮验证记录。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
@@ -30,6 +36,8 @@ UI 与 HTTP 的五个音频操作均经过 `desktop_control` 调用原 `SessionS
 
 ## 集中验收电脑操作API（2026-10-16，第一阶段#395通过，真机待继续）
 
-desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调用现有Hub；HTTP仍经local_api原loopback/DPAPI/严格body与超时，不增加第二状态。GET files/peripherals/screen/clipboard仅快照，外设preview清空、screen不取帧；POST文件send/action/reveal、外设request/copy-photo、screen stop及PUT clipboard configuration复用既有授权，手机确认与只读目录不变。reveal只按device/id从已完成收件记录解析，禁止请求路径；send复用Hub.send_path，test-instance来源仅自身fixtures且拒绝reparse。Tauri路径发送/定位/停止投屏复用同入口。契约desktop-api-v1与客户端选择同步。验证需路由未知/重复/长度/操作拒绝、实际socket认证、断连/错误ID/实例边界、API36双向文件与照片链路以及releaseEXE快照；真机结果按唯一RD清单，不能以接口可用代替硬件通过。
+desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调用现有Hub；HTTP仍经local_api原loopback/DPAPI/严格body与超时，不增加第二状态。GET files/peripherals/screen/clipboard仅快照，外设preview清空、screen不取帧；POST文件send/action/reveal、外设request/copy-photo、screen stop及PUT clipboard configuration复用既有授权；Android系统确认与只读目录边界不变，外设发起语义按下文2026-10-19追加授权。reveal只按device/id从已完成收件记录解析，禁止请求路径；send复用Hub.send_path，test-instance来源仅自身fixtures且拒绝reparse。Tauri路径发送/定位/停止投屏复用同入口。契约desktop-api-v1与客户端选择同步。验证需路由未知/重复/长度/操作拒绝、实际socket认证、断连/错误ID/实例边界、API36双向文件与照片链路以及releaseEXE快照；真机结果按唯一RD清单，不能以接口可用代替硬件通过。
 
 2026-10-18摄像头翻转：原POST /v1/peripherals/request新增本机op=camera_flip，要求同会话streaming camera的entry、offset=0、audio=null。复用Hub，转换为协议camera+entry控制，原流不重新授权/重建Windows bridge；通过新控制ID查询completed/failed。严格参数、loopback/DPAPI及实例隔离保持。源码、回归和兼容集中phone-peripherals.md电脑端翻转节，证据Camera_Flip_2026-10-18，实体后续集中验收。
+
+2026-10-19 单端操作授权覆盖既有peripheral/request语义：photo自动完成一次高质量JPEG采集；camera/microphone保留Android系统权限、不再多一次LinkOS确认。接口、认证、只读目录与原会话校验不变。麦克风未指定audio可沿用本会话成功接收端；多虚拟端由操作端选择，不选扬声器。维护入口见phone-peripherals.md与Single_End_Controls.md。

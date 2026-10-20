@@ -16,6 +16,21 @@ data class PairingTarget(val name: String, val serverId: String, val endpoint: S
 data class AuthMessage(val v: Int = 1, val mode: String, val public_key: String, val name: String, val token: String, val signature: String = "")
 
 object PairingProtocol {
+    const val NAME_SYNC_ALPN="linkos-name-sync-v1"
+    const val CONTENT_ALPN="linkos-content-v1"
+    fun isName(text:String)=runCatching {
+        val value=com.google.gson.JsonParser.parseString(text).asJsonObject.get("type")
+        value?.isJsonPrimitive==true && value.asJsonPrimitive.isString && value.asString=="device_name"
+    }.getOrDefault(false)
+    fun encodeName(name:String):String {
+        require(validName(name))
+        return gson.toJson(mapOf("v" to 1,"type" to "device_name","name" to name))
+    }
+    fun parseName(text:String):String {
+        val f=fields(text)
+        require(f.keys==setOf("v","type","name") && f["v"]=="1" && f["type"]=="device_name")
+        return f.getValue("name").also {require(validName(it))}
+    }
     private val gson = Gson()
     fun b64(bytes: ByteArray): String = Base64.getEncoder().encodeToString(bytes)
     fun decode(value: String): ByteArray {

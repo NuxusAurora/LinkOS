@@ -7,9 +7,25 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 手机文件扫描维护见[扫描指导](references/document-scan.md)：独立本地图像增强/系统相机、原图对照、PNG确认发送及私有缓存/字节快照归属；2026-10-19用户授权，开发与验收状态以本轮交接为准。
 
+2026-10-20服务器已更新0.2.6/code9：b54fc51/#668第一阶段、#669实际main及#670一次发布/四公网SHA通过，包含交互镜像与媒体剪贴板；旧公开载荷保持，未手动更新日常安装。版本/签名/差分及清理入口见[完整与差分更新](references/package-delta.md)，实体/App/Explorer/听感待唯一清单。
+
+2026-10-20用户要求文档一级右键手机照片不留main：已撤销独立集成及其入口，代码/完整维护指导保存在`codex/document-photo-insert`（7a3ab1c），可用`git show codex/document-photo-insert:.agents/skills/linkos-feature-maintenance/references/document-photo.md`读取。原拍照/API/协议不变；RD-073撤回，不默认安装、恢复或验收，状态与静态核对见HANDOFF/RUNBOOK。
+
+2026-10-20用户接受免Root投屏交互边界，已实现鼠标/键盘、同projection声音、电脑富内容/系统分享及手机显式分享接续原生文件架。入口/资源所有权/API/验证见[交互维护指导](references/interactive-mirroring.md)；核心#657及合并媒体剪贴板后的#662/#663第一阶段通过，最终集成c0050bf及限定解耦见专项记录，实体RD-074–078待集中，不称为任意App直接拖出或苹果完全等效。
+
+2026-10-20系统相机注册补齐：用户再次UAC确认，#627原安装脚本/regsvr32退出0，Program Files真实DLL与0.2.5 SHA一致且HKLM64本地CLSID路径正确；此前待UAC状态已完成。命令/摘要/提权路径约束见[完整与差分更新](references/package-delta.md)，真实媒体/手机验收仍按唯一清单。
+
+2026-10-19历史0.2.5/code8：818910c/#618/#619第一阶段、#620实际main、#621一次发布/四公网SHA通过；#623普通电脑主程序/API0.2.5及原状态/收件通过，系统相机后于#627 UAC确认并注册通过。下载、NSIS打包标记校验、实际组件路径及后续维护见[完整与差分更新](references/package-delta.md)，实体功能矩阵仍唯一清单待集中。
+
+
+2026-10-19任一端操作开发：手机主动拍照/摄像头/麦克风及任一端剪贴板开关，入口/契约/生命周期见[外设指导](references/phone-peripherals.md#任一端操作2026-10-19)与[剪贴板指导](references/clipboard.md#任一端开关2026-10-19)，设计与解耦约定见docs/plans/Single_End_Controls.md。验收状态以当轮记录及唯一真机清单为准，不能以源码已接入视作通过。
+
 2026-10-19电脑聊天输入栏等高：共享CSS入口、主窗/浮窗复用、多行/键盘与宽窄缩放验收见[聊天指导](references/chat-bluetooth.md)；711846d/#567第一阶段适用范围通过，原生/实体待RD-067。
 
-2026-10-19双端更新进度：93e1990，#562/#563适用第一阶段及限定解耦通过，真实更新/系统安装待RD-066。两端downloaded/total快照、差分回退清计数、原生横条与USB不定进度的入口/回归/边界见[完整与差分更新](references/package-delta.md#双端进度2026-10-19)。公开0.2.3尚不含此实现。
+2026-10-19拍照实时画面与成片展示：用户选择系统相机+每次系统共享确认；组合screenVideo精确ID及Windows有界成片读取/展示，入口与回归见[外设指导](references/phone-peripherals.md#拍照实时画面与成片展示2026-10-19)，实际验证状态按本轮交接与唯一真机清单。
+
+
+2026-10-19双端更新进度：93e1990，#562/#563适用第一阶段及限定解耦通过，真实更新/系统安装待RD-066。两端downloaded/total快照、差分回退清计数、原生横条与USB不定进度的入口/回归/边界见[完整与差分更新](references/package-delta.md#双端进度2026-10-19)。已随0.2.4/code7发布，实体更新仍按原条目。
 
 电脑端摄像头前后翻转维护见[外设指导](references/phone-peripherals.md#电脑端摄像头翻转2026-10-18)；本机API使用原request入口的camera_flip，源码/第一阶段/真机边界集中对应指导和Camera_Flip_2026-10-18记录。
 
@@ -36,12 +52,13 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.3/code6已由#556验证、#557实际main核对及#558发布/四公网SHA核对；含通知中心/摄像头翻转，真实RD-059/060/064/065待集中，macOS待环境 |
+| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.6/code9由#668第一阶段/#669main/#670一次发布及四公网SHA通过；日常安装未手动更新，实体RD-059/060/066/074–079等待集中，macOS待环境 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
 | 电脑本机HTTP API、令牌、连接/聊天/共享耳机自动化 | [本机API指导](references/desktop-local-api.md) | 2026-10-13补建音频状态/设备/配置/音量/按id停止及长期补建规则；本轮证据见 Desktop_Audio_API_2026-10-13，真机声音仍归 RD-047 |
-| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、按画面比例的独立窗口、短控件、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | 4594ad2窗口内容占比修订，#501原生API36横竖屏99.80%–99.95%及生命周期通过，实体RD-061待测、尚未发布；原Huawei后台/恢复矩阵继续RD-043，无输入/音频/录像 |
+| 手机选择可信电脑、Wi-Fi屏幕投屏、系统授权、按画面比例的独立窗口、短控件、拥塞/IDR恢复与方向代际 | [投屏指导](references/screen-mirroring.md) | 4594ad2窗口内容占比修订，#501原生API36横竖屏99.80%–99.95%及生命周期通过，实体RD-061待测、尚未发布；原Huawei后台/恢复矩阵继续RD-043；新增交互/声音见下一行，未加入录像 |
+| 镜像鼠标键盘、同步声音、双向内容交付与平台能力差异 | [交互维护指导](references/interactive-mirroring.md) | 核心#657第一阶段通过，实体及实际Explorer/App/听感待RD-074–078；分享接续有明确平台差异 |
 | 手机系统摄像头/麦克风、拍照超时恢复、图片剪贴板、全部所需权限、默认只读共享存储/SAF目录 | [外设与目录指导](references/phone-peripherals.md) | 2026-10-01追加全部权限/系统可访问目录授权；Photo_Folder_Access第一阶段通过，物理权限/OEM相机/驱动待集中验收 |
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |
@@ -51,7 +68,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 | 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 第一阶段虚拟机通过即提交并登记清单；第二阶段由用户统一验收，当前证据见 HANDOFF |
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
-| 共享文本剪贴板、新短信验证码自动复制、胶囊单击同步 | [剪贴板指导](references/clipboard.md) | 2026-09-29 用户授权；当前验证/限制见专项证据 |
+| 共享文本/验证码、双向图片/视频剪贴板、胶囊单击同步、小球媒体/文件分流保存 | [剪贴板指导](references/clipboard.md)、[文件指导](references/files.md) | 2026-10-20用户授权媒体自动同步与显式保存；本轮阶段/源码/限制见Media_Clipboard计划及验证记录 |
 | 手机应用升级：USB自动准备、配套APK与覆盖安装 | [应用升级指导](references/phone-app-update.md) | 6d5b797兼容Huawei API31包级安装记录；#221自动/AVD及限定解耦通过，#222已合入main，#223真实Huawei产品按钮升级/原数据信任摘要/启动和正常电脑部署通过；原绑定实际认证及RD-044异常/OEM矩阵待集中验收，证据USB_Update_API31_2026-10-11 |
 | 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
 | 远控 | 后续功能 | 规格规划，未验收、未授权实施 |
@@ -94,6 +111,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 
 2026-10-12固定身份换网发现与自定义名称见[可信设备指导](references/trusted-device-discovery.md)：协议、网络/取消、认证后选路、两端本机名称与手机可信显示名。实现7b915ca，第一阶段#234通过，真实热点/OEM及显示矩阵按RD-045集中验收；旧版手动地址/启动时IP说明仅作基线。
+
+2026-10-19本机改名双向自动同步622aee2维护见[可信设备指导的自动同步节](references/trusted-device-discovery.md#双端改名自动同步2026-10-19)：TLS能力协商、名称元数据/watch、ready补发、原存储与只读快照。#580第一阶段与限定解耦通过，准确状态集中Device_Name_Sync_2026-10-19，实体待RD-068集中，未发布/替换日常两端。
 
 2026-10-12后台发现出口修复：入口TrustedDiscoveryRoutes.kt/TrustedDeviceClient.kt，保持Controller重试/暂停/认证/存储唯一归属；维护与实测边界见[可信发现指导](references/trusted-device-discovery.md)，第一阶段与失败记录集中Seamless_Network_Recovery_2026-10-12，真实后台复测待RD-045/046。
 

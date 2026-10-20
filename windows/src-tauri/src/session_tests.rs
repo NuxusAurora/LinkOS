@@ -1,3 +1,21 @@
+fn consume_test_video(video:Arc<crate::screen_video::Hub>)->tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        loop {
+            let row=video.snapshot();
+            if row.active() {
+                if let Ok(mut events)=video.subscribe(&row.id) {
+                    while let Some(event)=events.recv().await {
+                        if let crate::screen_video::Event::Unit(bytes)=event {
+                            let _=video.consumed(&row.id,u32::from_be_bytes(bytes[..4].try_into().unwrap()),u32::from_be_bytes(bytes[4..8].try_into().unwrap()));
+                        }
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+}
+
 use super::*;
 
 #[tokio::test(flavor="multi_thread",worker_threads=2)]
@@ -50,6 +68,8 @@ use p256::{ecdsa::{signature::Signer, Signature, SigningKey}, pkcs8::EncodePubli
 use rustls::pki_types::ServerName;
 use tokio_rustls::TlsConnector;
 use tokio_tungstenite::{client_async, WebSocketStream};
+#[path="session_name_tests.rs"]
+mod name_sync_tests;
 
 #[tokio::test]
 async fn key_udp_pake_original_tls_single_use_and_regeneration() {
@@ -176,7 +196,8 @@ fn ticket(id: &str, endpoint: &str) -> Ticket {
 fn token_is_single_use_and_store_survives_restart() {
     let dir = temp_dir("authorize"); let path = dir.join("trusted_devices.json");
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
-    let mut s = Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
+    let test_video=Arc::new(crate::screen_video::Hub::default());
+    let mut s = Shared { own_name:watch::channel("Test PC".into()).0, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(path.clone()).unwrap(), ticket:Some(ticket("server", "wss://127.0.0.1:5/linkos")), sessions:BTreeMap::new(), fault:None };
     let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
     let token = s.ticket.as_ref().unwrap().qr.token.clone();
     let a = auth(&key,"server","challenge",&token); let id = protocol::fingerprint(&protocol::decode(&a.public_key).unwrap());
@@ -252,7 +273,8 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap(); let port = listener.local_addr().unwrap().port();
     let ticket = ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos")); let token = ticket.qr.token.clone();
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
-    let shared = Arc::new(Mutex::new(Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
+    let test_video=Arc::new(crate::screen_video::Hub::default());
+    let shared = Arc::new(Mutex::new(Shared { own_name:watch::channel("Test PC".into()).0, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
     let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
@@ -358,6 +380,10 @@ async fn android_peripheral_host() {
     service.start("127.0.0.1".into()).await.unwrap();service.qr("Peripheral Test PC".into()).unwrap();
     let qr={let s=service.shared.as_ref().unwrap().lock().unwrap();serde_json::to_vec(&s.ticket.as_ref().unwrap().qr).unwrap()};
     crate::trust::atomic_write(&root.join("qr.json"),&qr).unwrap();println!("ANDROID_PERIPHERAL_READY");
+    // The system-photo path now explicitly shares the camera app's screen. This
+    // protocol host consumes bounded units; actual decoding/display is covered by
+    // photo-preview-device-test.mjs against the real EXE.
+    let video_sink=consume_test_video(service.video.clone());
     let result=timeout(Duration::from_secs(180),async {
         let device=loop{if let Some(d)=service.peripherals.snapshot().devices.first(){break d.clone()}tokio::time::sleep(Duration::from_millis(50)).await;};
         if std::env::var("LINKOS_SYSTEM_PHOTO_CANCEL_FIRST").as_deref()==Ok("1") {
@@ -388,6 +414,7 @@ async fn android_peripheral_host() {
         println!("ANDROID_PERIPHERAL_PHOTO_VERIFIED");
         while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
     }).await;
+    video_sink.abort();let _=video_sink.await;
     service.stop().await;assert!(result.is_ok(),"Peripheral bridge timed out");
 }
 
@@ -423,6 +450,57 @@ async fn android_camera_flip_host() {
         while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
     }).await;
     service.stop().await;assert!(result.is_ok(),"camera flip bridge timed out");
+}
+
+#[tokio::test]
+#[ignore = "API36 SingleEndDeviceTest; adjacent native helper and signed virtual audio receiver; FIFO required"]
+async fn android_single_end_host() {
+    use crate::peripherals::{PhotoAccess,PreparedPhoto};
+    struct Photo;
+    impl PhotoAccess for Photo {fn prepare(&self,path:&std::path::Path)->Result<Box<dyn PreparedPhoto>,String>{
+        let image=image::ImageReader::open(path).map_err(|e|e.to_string())?.decode().map_err(|e|e.to_string())?;
+        assert!(image.width()>0 && image.height()>0);Ok(Box::new(Photo))
+    }}
+    impl PreparedPhoto for Photo {fn commit(&self)->Result<(),String>{Ok(())}}
+    let root=bridge_root("single-end-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.port=bridge_port();service.peripherals.photo_access(Arc::new(Photo));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Single End Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    async fn wait_row(h:&Arc<crate::peripherals::Hub>,op:&str,except:&str)->crate::peripherals::ResultRow {
+        timeout(Duration::from_secs(30),async {loop {h.tick();if let Some(r)=h.snapshot().requests.into_iter().find(|r|r.op==op && r.id!=except && r.phase!="failed" && (op!="microphone" || r.phase=="streaming")){return r}tokio::time::sleep(Duration::from_millis(40)).await;}}).await.unwrap()
+    }
+    async fn completed(h:&Arc<crate::peripherals::Hub>,id:&str,phase:&str)->crate::peripherals::ResultRow {
+        timeout(Duration::from_secs(30),async {loop {h.tick();let r=h.snapshot().requests.into_iter().find(|r|r.id==id).unwrap();if r.phase==phase && (phase!="streaming" || r.packets>=3){return r}assert!(!["failed","stopped"].contains(&r.phase.as_str()),"{}",r.detail);tokio::time::sleep(Duration::from_millis(40)).await;}}).await.unwrap()
+    }
+    let video_sink=consume_test_video(service.video.clone());
+    let result=timeout(Duration::from_secs(180),async {
+        let photo=wait_row(&service.peripherals,"photo","").await;
+        let photo=completed(&service.peripherals,&photo.id,"completed").await;
+        assert!(std::path::Path::new(&photo.location).is_file());assert!(photo.clipboard);
+        let mic=wait_row(&service.peripherals,"microphone","").await;
+        let mic=completed(&service.peripherals,&mic.id,"streaming").await;
+        service.peripherals.request(&mic.device,"stop",&mic.id,0,None).unwrap();
+        tokio::time::sleep(Duration::from_millis(1000)).await;
+        let pc_mic=service.peripherals.request(&mic.device,"microphone","",0,None).unwrap();
+        let pc=completed(&service.peripherals,&pc_mic,"streaming").await;
+        service.peripherals.request(&mic.device,"stop",&pc_mic,0,None).unwrap();
+        timeout(Duration::from_secs(20),async {while !service.clipboard.snapshot().ready {tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        timeout(Duration::from_secs(10),async {while service.clipboard.snapshot().device.is_some(){tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        service.clipboard.select(Some(mic.device.clone())).unwrap();
+        timeout(Duration::from_secs(10),async {while !service.clipboard.snapshot().ready {tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        timeout(Duration::from_secs(10),async {while service.clipboard.snapshot().device.is_some(){tokio::time::sleep(Duration::from_millis(30)).await;}}).await.unwrap();
+        let direct=service.peripherals.request(&mic.device,"photo","",0,None).unwrap();
+        let direct=completed(&service.peripherals,&direct,"completed").await;
+        assert!(std::path::Path::new(&direct.location).is_file());assert!(direct.clipboard);
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"phone_photo":photo.location,"desktop_photo":direct.location,"phone_mic_packets":mic.packets,"desktop_mic_packets":pc.packets,"clipboard_either_end":true,"clipboard":"settings and negotiated readiness only; native text adapter covered separately","system_audio":"PCM reception only, physical sound pending"})).unwrap()).unwrap();
+        while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
+    }).await;
+    video_sink.abort();let _=video_sink.await;
+    service.stop().await;assert!(result.is_ok(),"single-end bridge timed out");
 }
 
 async fn file_control<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:&mut WebSocketStream<S>)->crate::transfer_protocol::Control {
@@ -491,7 +569,8 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
     let ticket=ticket(&identity.id,"bt://02:12:34:56:78:9A/linkos");let token=ticket.qr.token.clone();
     let files=crate::transfer::Hub::new(dir.clone(),received.clone());
-    let shared=Arc::new(Mutex::new(Shared{notifications:crate::notifications::Hub::new(),audio:Arc::new(crate::audio_share::Hub::default()),video:Arc::new(crate::screen_video::Hub::default()),screen:Arc::new(crate::screen::Hub::default()),peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)),slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
+    let test_video=Arc::new(crate::screen_video::Hub::default());
+    let shared=Arc::new(Mutex::new(Shared{own_name:watch::channel("Test PC".into()).0,notifications:crate::notifications::Hub::new(),audio:Arc::new(crate::audio_share::Hub::default()),video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video),screen:Arc::new(crate::screen::Hub::default()),peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)),slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
     let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
     let task=tokio::spawn(async move {
         let stream=bluetooth_bootstrap(server,&shared_server).await.unwrap().unwrap();
@@ -509,7 +588,7 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"00112233445566778899aabbccddeeff","text":"蓝牙会话文本"}).to_string().into())).await.unwrap();
     assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
     let id="a".repeat(32);let bytes=b"trusted auto receive";
-    ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
+    ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
     assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
     ws.send(Message::Binary(fp::chunk(&id,0,bytes).unwrap().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Ack{..}));
     ws.send(Message::Text(Control::Finish{v:1,id}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Complete{..}));
@@ -564,7 +643,8 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     let dir=temp_dir("file-tls");let received=dir.join("Received");let files=Hub::new(dir.clone(),received.clone());
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.unwrap();let port=listener.local_addr().unwrap().port();
     let ticket=ticket(&identity.id,&format!("wss://127.0.0.1:{port}/linkos"));let token=ticket.qr.token.clone();
-    let shared=Arc::new(Mutex::new(Shared { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:Arc::new(crate::screen_video::Hub::default()), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
+    let test_video=Arc::new(crate::screen_video::Hub::default());
+    let shared=Arc::new(Mutex::new(Shared { own_name:watch::channel("Test PC".into()).0, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None,files:files.clone()}));
     let (cancel,receiver)=watch::channel(false);let changes=watch::channel(0).0;
     let task=tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     let key=SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);let mut ws=connect(port,identity.certificate).await;
@@ -572,7 +652,7 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
     shared.lock().unwrap().trust.auto_receive(&device,false).unwrap();files.auto_receive(&device,false);
     let id="00112233445566778899aabbccddeeff".to_string();let data=vec![37u8;100000];let hash=format!("{:x}",Sha256::digest(&data));
     for round in 0..2 {
-        ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"视频.mp4".into(),size:data.len() as u64,sha256:hash.clone()}.text().into())).await.unwrap();
+        ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"视频.mp4".into(),size:data.len() as u64,sha256:hash.clone()}.text().into())).await.unwrap();
         wait_phase(&files,"offered").await;assert!(!received.join("视频.mp4").exists() || round==1);
         assert!(timeout(Duration::from_millis(50),ws.next()).await.is_err());
         files.request(&device,Input::Accept(id.clone())).unwrap();assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
@@ -587,11 +667,11 @@ async fn real_tls_bidirectional_files_confirmation_checksum_cancel_and_revoke() 
         Message::Text(t)=>{assert!(matches!(Control::parse(&t).unwrap(),Control::Finish{..}));ws.send(Message::Text(Control::Complete{v:1,id:outgoing.clone()}.text().into())).await.unwrap();break},_=>panic!("unexpected")
     }}assert_eq!(got,data);wait_phase(&files,"completed").await;
     // Hash failure must delete the staging file and never publish the requested name.
-    ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"bad.zip".into(),size:0,sha256:"0".repeat(64)}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
+    ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"bad.zip".into(),size:0,sha256:"0".repeat(64)}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
     ws.send(Message::Text(Control::Finish{v:1,id:id.clone()}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Error{code,..} if code=="checksum"));assert!(!received.join("bad.zip").exists());
     // Explicit cancellation and identity revocation both clean a partially written file.
     for revoke in [false,true] {
-        ws.send(Message::Text(Control::Offer{v:1,id:id.clone(),name:"partial.bin".into(),size:3,sha256:hash.clone()}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
+        ws.send(Message::Text(Control::Offer{content:None,v:1,id:id.clone(),name:"partial.bin".into(),size:3,sha256:hash.clone()}.text().into())).await.unwrap();wait_phase(&files,"offered").await;files.request(&device,Input::Accept(id.clone())).unwrap();file_control(&mut ws).await;
         ws.send(Message::Binary(fp::chunk(&id,0,b"x").unwrap().into())).await.unwrap();file_control(&mut ws).await;
         if revoke {shared.lock().unwrap().revoke(&device).unwrap();changes.send_modify(|v|*v+=1);} else {ws.send(Message::Text(Control::Cancel{v:1,id:id.clone()}.text().into())).await.unwrap();wait_phase(&files,"cancelled").await;}
         timeout(Duration::from_secs(5),async {while received.join(format!(".linkos-{id}.partial")).exists() {tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();assert!(!received.join("partial.bin").exists());

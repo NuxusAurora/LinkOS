@@ -26,5 +26,6 @@
     ]
   },
   "routing_contract": "pairing-v1.json routing and optional alternate_endpoint; application switches do not toggle OS radios.",
-  "listing_contract": "Authenticated directory pages, including the complete envelope, remain within the 4096-byte text limit. Large directories use next-offset pagination; other controls and authentication retain the same limit."
+  "listing_contract": "Authenticated directory pages, including the complete envelope, remain within the 4096-byte text limit. Large directories use next-offset pagination; other controls and authentication retain the same limit.",
+  "optional_name_sync": "Pinned TLS ALPN linkos-name-sync-v1 or linkos-content-v1; only if selected, exchange authenticated device_name per pairing-v1.json after ready and after local rename. New clients prefer content then name-sync; old clients retain original frames. Content ALPN additionally permits transfer-v1 offer.content under existing clipboard/receive consent; no identity/permission changes."
 }

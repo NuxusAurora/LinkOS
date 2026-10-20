@@ -1,5 +1,6 @@
 import "./style.css";
 import {invoke,isTauri} from "@tauri-apps/api/core";
+import {getCurrentWindow} from "@tauri-apps/api/window";
 import {mountNotifications} from "./notifications";
 import "./notifications.css";
 import "./transfer.css";
@@ -128,7 +129,11 @@ function summary(target:string,label:string){el(`[data-open="${target}"] small`)
 mountPairing(el("#pairing"),toast);mountPhoneUpdate(el("#phone-update"),toast);mountDesktopUpdate(el("#desktop-update"),toast);
 mountNotifications(el("#notifications"),toast,context,label=>summary("notifications",label));
 mountTransfers(el("#files"),toast,context);
-const peripherals=mountPeripherals(el("#peripherals"),toast,context);
+const peripherals=mountPeripherals(el("#peripherals"),toast,context,()=>{
+  openTool("peripherals");const position=()=>el("#peripherals .phone-photo").scrollIntoView({block:"start"});
+  if(isTauri())void(async()=>{const window=getCurrentWindow();await window.show();await window.unminimize();await window.setFocus();requestAnimationFrame(position);})().catch(e=>{position();toast(String(e));});
+  else position();
+});
 mountScreen(el("#screen-tools"),toast);mountAudioShare(el("#audio-tools"),toast);
 mountClipboard(el("#clipboard-tools"),toast,context,label=>summary("clipboard-tools",label));
 mountChat(el("#chat"),toast,false,undefined,()=>openTool("pairing-page"),context);

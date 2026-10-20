@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class LinkApplication:Application() {
     lateinit var runtime:LinkRuntime;private set
@@ -21,32 +23,39 @@ class LinkRuntime(val app:Application) {
     private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).addMigrations(TrustDatabase.MIGRATION_1_2).build()
     private val preferences=app.getSharedPreferences("linkos-chat",0)
     private val deviceNameMutable=MutableStateFlow(preferences.getString("device-name","我的手机") ?: "我的手机")
+    private val nameSave=Mutex()
     val deviceName=deviceNameMutable.asStateFlow()
     val fileAccess=AndroidFileAccess(app)
-    val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
+    val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
+    val mirrorFiles by lazy {dev.linkos.app.mirror.MirrorFiles(this)}
+    val mirror=MirrorController(mirrorInput,delivery={mirrorFiles.deliver(it)},onStopped={mirrorFiles.stop(it)},cancelDelivery={mirrorFiles.cancelDelivery(it)})
     val notificationAccess=dev.linkos.app.notifications.PhoneNotifications(app)
     val notifications=NotificationController(notificationAccess).also {notificationAccess.controller=it;notificationAccess.refresh()}
     val audio=AudioShareController({id->dev.linkos.app.audio.AudioShareService.stop(app,id)},{id,pcm->dev.linkos.app.audio.AudioShareService.enqueue(id,pcm)})
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
-    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)})
+    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)},onStopped={id->mirror.stop(id)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
-    val clipboard=ClipboardController(clipboardAccess).apply {setEnabled(preferences.getBoolean("clipboard-enabled",false))}
+    val clipboard=ClipboardController(clipboardAccess,persist={enabled,pending->
+        check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
+    }).apply {restore(preferences.getBoolean("clipboard-enabled",false),preferences.getBoolean("clipboard-pending",false))}
+    val mediaClipboard=dev.linkos.app.clipboard.AndroidMediaClipboard(app,fileAccess,clipboardAccess,clipboard,scope)
+    val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
         val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
     }) {r->
-        val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("startId",r.id)
         if(foreground || android.provider.Settings.canDrawOverlays(app))runCatching {app.startActivity(intent)}
         val manager=app.getSystemService(android.app.NotificationManager::class.java)
         manager.createNotificationChannel(android.app.NotificationChannel("linkos-peripheral-request","电脑外设请求",android.app.NotificationManager.IMPORTANCE_HIGH))
         val pending=android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(7301,androidx.core.app.NotificationCompat.Builder(app,"linkos-peripheral-request").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle(if(r.op=="photo")"电脑请求手机拍照" else "电脑请求使用手机${if(r.op=="camera")"摄像头" else "麦克风"}").setContentText("点此打开 LinkOS 并确认").setContentIntent(pending).setAutoCancel(true).build())
+        manager.notify(7301,androidx.core.app.NotificationCompat.Builder(app,"linkos-peripheral-request").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle(if(r.op=="photo")"手机拍照" else "使用手机${if(r.op=="camera")"摄像头" else "麦克风"}").setContentText("点此打开 LinkOS").setContentIntent(pending).setAutoCancel(true).build())
     }
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
-        extension=SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
@@ -61,10 +70,12 @@ class LinkRuntime(val app:Application) {
     private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller)
     val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
     init {
+        mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
-        scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();screen.expire();screenVideo.expire()}}
-        scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}
-        scope.launch {files.state.collect {if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
+        clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
+        scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
+        scope.launch(Dispatchers.IO){try{mediaClipboard.cleanAbandoned();fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表或临时媒体无法清理，请检查存储空间")}}
+        scope.launch {files.state.collect {mediaClipboard.progress(it);if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
         scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
@@ -86,14 +97,14 @@ class LinkRuntime(val app:Application) {
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setDeviceName(value:String){
         if(!PairingProtocol.validName(value)){controller.message("请输入较短的单行设备名称");return}
-        scope.launch {
+        scope.launch {nameSave.withLock {
             val saved=withContext(Dispatchers.IO){preferences.edit().putString("device-name",value).commit()}
-            if(saved){deviceNameMutable.value=value;controller.message("手机名称已保存，下次连接时同步到电脑")}
+            if(saved){deviceNameMutable.value=value;controller.ownNameChanged();controller.message("手机名称已保存")}
             else controller.message("名称无法保存，请检查存储")
-        }
+        }}
     }
     fun setAutomatic(value:Boolean){preferences.edit().putBoolean("auto-receive",value).apply();automaticMutable.value=value}
-    fun setClipboard(value:Boolean){preferences.edit().putBoolean("clipboard-enabled",value).apply();clipboard.setEnabled(value)}
+    fun setClipboard(value:Boolean){runCatching {clipboard.setEnabled(value)}.onFailure {controller.message(it.message?:"剪贴板设置无法保存")}}
     fun setOtp(value:Boolean){preferences.edit().putBoolean("otp-enabled",value).apply();otpMutable.value=value}
     fun refreshReceived(){receivedMutable.value=fileAccess.received()}
     fun stopBackground(){setBackgroundEnabled(false);app.stopService(Intent(app,dev.linkos.app.chat.ChatService::class.java));backgroundStarted(false)}

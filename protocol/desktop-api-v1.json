@@ -21,6 +21,14 @@
     "cors": false
   },
   "endpoints": [
+    {"method": "GET", "path": "/v1/mirror", "result": "Read-only current mirror id/device/permissions/editor/geometry/audio/batch/file shelf and its actual transfer progress. Binding, editor text and native shelf paths are not exported."},
+    {"method": "POST", "path": "/v1/mirror/input", "body": {"id": "hex32 current mirror", "generation": "current visible video generation", "op": "down|move|up|scroll|text|key|navigate", "fields": "exact operation fields in mirror-control-v1; editor positive for text/key"}, "result": "Strict session, consent, current presented frame/editor/rate validation; sequence assigned by native service. Cannot enable phone permissions or start capture."},
+    {"method": "POST", "path": "/v1/mirror/release", "body": {"id": "current hex32"}, "result": "Release held touch; stale ID cannot affect another mirror."},
+    {"method": "PUT", "path": "/v1/mirror/volume", "body": {"id": "current hex32", "value": "integer0..100;0=mute"}, "result": "Mirror output gain only. Never change system default endpoint."},
+    {"method": "POST", "path": "/v1/mirror/files", "body": {"id": "current hex32", "paths": "1..20 absolute ordinary local file paths; transfer-v1 bound2GiB", "mode": "content|share|save", "editor": "current positive editor for content,zero otherwise"}, "result": "Returns accepted batch ID immediately. Read batch/transfer progress; per-file delivery ack before next transfer. content requires cooperating selected IME/MIME; share posts explicit phone chooser notification; never auto-send. Completed public receipts survive cancel."},
+    {"method": "POST", "path": "/v1/mirror/cancel-files", "body": {"id": "current hex32", "batch": "current hex32"}, "result": "Cancel only this owned batch/pending transfer. No unrelated task cancellation."},
+    {"method": "POST", "path": "/v1/mirror/deliver", "body": {"id": "current hex32", "transfer": "outgoing ID authorized in this mirror", "mode": "content|share|save", "editor": "positive current editor for content,zero otherwise"}, "result": "Explicit retry delivery of an already received file; not an arbitrary URI/path/Intent."},
+    {"method": "POST", "path": "/v1/mirror/drag", "body": {"id": "current hex32", "file": "completed current shelf transfer ID"}, "result": "Native shell copy drag from this mirror window, bounded to a completed receipt; cancel on Escape/stop. Requires an actual drag gesture. No source deletion, arbitrary file path or synthetic success."},
     {
       "method":"GET","path":"/v1/ui/notification-center",
       "result":"This instance's floating notification window visibility and logical width/height only; no phone content."
@@ -164,6 +172,12 @@
     },
     {
       "method": "POST",
+      "path": "/v1/files/save-to-phone",
+      "body": {"device":"64 lowercase hex trusted ID","path":"absolute local file; max4096 UTF8 bytes"},
+      "result": "Queues explicit transfer-v1 save purpose to one content-capable trusted phone. Images/videos publish to the phone album, ordinary files to Download/LinkOS. Clipboard consent is independent. accepted is queue admission; observe /v1/files completion. Sources remain confined to instance fixtures in test instances."
+    },
+    {
+      "method": "POST",
       "path": "/v1/files/action",
       "body": {
         "device": "trusted ID",
@@ -203,6 +217,12 @@
     },
     {
       "method": "POST",
+      "path": "/v1/peripherals/photo-preview",
+      "body": {"id": "32 lowercase hex completed photo request ID"},
+      "result": "Explicit local authenticated read of that completed photo only: mime=image/jpeg, data=base64, width, height. Orientation applied; display copy at most 1280x1280 and 512 KiB JPEG. Input at most 32 MiB, 8192 per side and 25 megapixels. Original unchanged; missing/corrupt/oversized files report an error. No arbitrary path or screen pixels; default snapshots remain metadata only."
+    },
+    {
+      "method": "POST",
       "path": "/v1/peripherals/request",
       "body": {
         "device": "trusted ID",
@@ -211,7 +231,7 @@
         "offset": "0..20000",
         "audio": "optional existing bridge endpoint index"
       },
-      "result": "Same Hub as UI; phone confirmation, read-only capabilities and Wi-Fi checks unchanged. camera_flip requires entry=current streaming camera request ID, offset=0 and no audio; switches front/back on that confirmed capture only. Poll its returned request ID for completed/failed; original stream ID and microphone remain."
+      "result": "Same Hub as UI; Android system permissions, read-only capabilities and Wi-Fi checks remain. Existing peripheral photo request opens the system camera; Wi-Fi view sharing needs per-session OS confirmation and the user confirms capture before delivery (photo-preview clarification); camera/microphone start after system permissions without another LinkOS confirmation. camera_flip requires entry=current streaming camera request ID, offset=0 and no audio; switches front/back on that confirmed capture only. Poll its returned request ID for completed/failed; original stream ID and microphone remain."
     },
     {
       "method": "POST",

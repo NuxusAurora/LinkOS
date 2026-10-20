@@ -10,6 +10,10 @@
 
 ## 项目基线
 
+- 2026-10-20 用户接受免Root交互投屏设计：授权可信Wi-Fi会话内鼠标键盘、由用户启用无障碍/必要输入法、同次系统投屏的允许媒体声音、电脑MIME富内容/系统分享/保存及手机显式分享接续电脑原生文件架。替代2026-10-07首版无输入/声音限制；不授权Root/ADB远控、任意App像素提取文件、免系统确认、锁屏继续控制或自动发送业务消息。设计/源码/两阶段边界见docs/plans/Interactive_Mirroring.md及references/interactive-mirroring.md，实体RD-074–078待集中；不推送。
+
+- 2026-10-20 用户授权更完整的双向图片/视频剪贴板，并选择沿用共享剪贴板开关自动同步；拖入电脑小球的图片/视频保存手机相册、普通文件保存Download/LinkOS。仅现有可信会话，保留Android实际窗口焦点限制与接收关闭选项；不扩大为任意手机路径写入。设计/边界见 `docs/plans/Media_Clipboard.md`，维护入口为 `references/clipboard.md` 与 `references/files.md`，实际验证按本轮交接及唯一真机清单。
+
 - 2026-10-18 用户追加授权共享耳机自动检测、全部普通应用通知默认同步、已绑定可信设备自动重连及 nuxusaurora.cn 发布/更新。取代通知默认关闭/逐应用白名单的旧默认值，保留敏感通知过滤、单应用关闭和全部系统确认；靠近按可信设备重新可达处理。设计与边界见 `docs/plans/Automatic_Experience.md`，维护入口为 `references/automatic-experience.md`，实体和下一版本安装按唯一真机清单验收。
 
 - 2026-10-15 用户授权通知同步、电脑关闭通知、直接回复及原通知操作按钮；默认关闭、手机逐应用白名单与系统通知访问确认、可信会话内执行。设计见 `docs/plans/Notifications.md`，维护见 `references/notifications.md`（功能维护技能目录）；取代旧 Sprint 6 仅显示限制，不扩大为任意 Intent 或全手机远控。

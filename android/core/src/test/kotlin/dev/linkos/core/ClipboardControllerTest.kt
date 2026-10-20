@@ -84,4 +84,40 @@ class ClipboardControllerTest {
         repeat(19){c.frame(mode(it%2==0))}
         assertTrue(runCatching {c.frame(mode(true));c.frame(mode(false))}.isFailure)
     }
+    @Test fun eitherEndSettingPersistsWithoutCommandEchoOrReconnectReplay()=runTest {
+        val saved=mutableListOf<Pair<Boolean,Boolean>>();val c=ClipboardController(ClipboardPort{_,_->},persist={enabled,pending->saved+=enabled to pending});val s=Socket()
+        c.connected(target,s);c.setEnabled(true)
+        assertEquals("clipboard_set",ClipboardProtocol.parse(s.sent.last()).type);assertFalse(c.ready())
+        suspend fun set(on:Boolean)=c.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled=if(on)"on" else "off"))))
+        set(true);assertTrue(c.ready());assertEquals("clipboard_mode",ClipboardProtocol.parse(s.sent.last()).type)
+        set(false);assertFalse(c.state.value.enabled);assertEquals(listOf(true to true,true to false,false to false),saved)
+        val next=Socket();c.connected(target,next);assertTrue(next.sent.isEmpty());assertFalse(c.ready())
+        set(true);assertTrue(c.ready());assertTrue(c.state.value.enabled)
+        assertEquals(listOf(true to true,true to false,false to false,true to false),saved)
+    }
+    @Test fun failedRemoteSettingNeverEnablesNativeAccess()=runTest {
+        val c=ClipboardController(ClipboardPort{_,_->fail("must not write")},persist={_,_->error("disk")});val s=Socket();c.connected(target,s)
+        c.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled="on"))))
+        assertFalse(c.ready());assertFalse(c.state.value.enabled)
+        assertEquals("off",ClipboardProtocol.parse(s.sent.last()).enabled)
+    }
+    @Test fun offlineExplicitToggleSurvivesRestartButOrdinaryReconnectDoesNotReplayACommand()=runTest {
+        var stored=false to false
+        val first=ClipboardController(ClipboardPort{_,_->},persist={enabled,pending->stored=enabled to pending})
+        first.setEnabled(true);assertEquals(true to true,stored)
+        val next=ClipboardController(ClipboardPort{_,_->},persist={enabled,pending->stored=enabled to pending})
+        next.restore(stored.first,stored.second);val socket=Socket();next.connected(target,socket)
+        assertEquals("clipboard_set",ClipboardProtocol.parse(socket.sent.single()).type)
+        next.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled="on"))))
+        assertEquals(true to false,stored);next.disconnected(socket)
+        val reconnect=Socket();next.connected(target,reconnect)
+        assertEquals("clipboard_mode",ClipboardProtocol.parse(reconnect.sent.single()).type)
+    }
+    @Test fun failedDisableCannotResendAnOlderPendingEnableAfterReconnect() {
+        val c=ClipboardController(ClipboardPort{_,_->},persist={enabled,_->if(!enabled)error("disk full")})
+        c.setEnabled(true);c.setEnabled(false);assertFalse(c.state.value.enabled)
+        val socket=Socket();c.connected(target,socket)
+        val command=ClipboardProtocol.parse(socket.sent.single())
+        assertEquals("clipboard_set",command.type);assertEquals("off",command.enabled)
+    }
 }

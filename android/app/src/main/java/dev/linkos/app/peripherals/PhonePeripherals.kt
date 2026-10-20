@@ -22,7 +22,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             return
         }
         when(request.op) {
-            "camera","microphone","photo" -> {controller.status(request.id,"waiting","请在手机确认或拍照");present(request)}
+            "camera","microphone","photo" -> {controller.status(request.id,"waiting",if(request.op=="photo")"正在打开拍照界面" else "正在开启手机采集");present(request)}
             "stop" -> {
                 runCatching {context.startService(Intent(context,CaptureService::class.java).putExtra("stopId",request.entry))}
                 workers.remove(request.entry)?.cancel()
