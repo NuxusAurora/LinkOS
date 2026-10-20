@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-## 0.2.5/code8 已验证候选（2026-10-19）
+## 0.2.5/code8 已发布、日常电脑主程序已更新（2026-10-19）
 
-本轮818910c含照片复制提示，#618自动/构建/签名/实际差分/API36六项及#619正式EXE/API/实际WebView补验通过，发布和电脑安装待执行。后续打包/发布入口沿用scripts/build-release.ps1、package-release.py及server/publish-linkos.py，基线必须恢复公开0.2.4两完整包并核对历史SHA；EXE检查先等runtime ready再查窗口。命令、摘要、真实失败/更正集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)；原实体矩阵保持。
+本轮818910c含照片复制提示，#618/#619第一阶段通过，#620实际main核对，#621一次发布/四公网完整下载SHA通过；#623普通进程/API0.2.5、原六持久文件/22收件和完整NSIS缓存通过。系统相机UAC返回取消，注册DLL仍为旧版本，后续先FIFO再管理员运行scripts/install-camera.ps1 -Components C:/Users/jacky/AppData/Local/LinkOS并核对Program Files实际DLL。安装主EXE须与签名NSIS内NSS载荷比较，不能与原始delivery的UNK标记EXE直接比SHA；无包探针已否定写错MSIX目录的初步猜测，不删除普通安装的等价路径。完整摘要/更正/下载/清理及未测项集中[本轮记录](docs/verification/Release_0.2.5_2026-10-19.md)。下一次差分基线恢复公开0.2.5精确SHA；手机未代理安装，实体矩阵保持。
 
 ## 照片复制成功提示（2026-10-19）
 
