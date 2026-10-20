@@ -13,3 +13,7 @@
 包装脚本末尾Get-FileHash在当前PowerShell不可用，导致包装命令退出1；此前三项检查均独立成功。未把包装脚本视为整体零退出，随后certutil独立核对SHA并补全输入证据，无源码修改或重复测试。输入SHA256：peripherals.ts=aa8b5794ba96dff363c89a0c4c4d7ed93620b229a94c3cd354f2be62c9f1df7a；photo-preview.ts=20d026fdd161e918f40365e2b7109669206ff5b087b9af7e553a9aa399252ea0；photo-preview.check.cjs=8633fdb434794ee47c0ab965cdbe2cd0bdf59b6897111fa3c1eba4130c3be786。
 
 限定解耦复核通过：仅peripherals.ts读原结果并调用原复制命令；未改变Controller/Hub、存储、会话、协议及取消边界，原observed去重保持。功能测试通过范围仅前端；Android、Rust和协议未改，未重复构建这些模块，未生成原生EXE/APK或替换日常安装。真实手机/原生窗口及实际Win32复制结果按唯一清单待集中验收。
+
+实现提交a699d567009b6e9a943418bf4a1e2e55e49a9f59；实体仅登记RD-072。源码与上述三输入摘要一致，后续文档提交不改变测试内容。
+
+清理：测试进程已退出、15437无监听，核对准确绝对路径/无Git跟踪/无重解析点后，删除D:/tool/LinkOS/.builds/quick-sharing-20261019及本任务worktree/windows/dist，共25文件/200175逻辑字节。截图、日志、临时运行/清理脚本和原始产物已不可用；node_modules仅删除指向主目录共享依赖的junction，共享依赖保持。后续复跑从保存的源码及上述命令重新生成，不保留安装包或缓存。
