@@ -4,7 +4,7 @@
 
 用户要求写文档时一级右键“插入手机照片”，并覆盖主流。独立codex/document-photo-insert实现Word/WPS COM、Chrome/Edge扩展/本机桥、Writer UNO包，复用现有系统拍照/DPAPI API。最终#646全组件构建/36桥回归/实际COM激活卸载、Chrome155与Edge155实际扩展/native/OS图片剪贴板/64×40解码及可信paste、原位置和各终止/错误目标拒绝通过，菜单/成片截图已看，限定解耦通过；Writer仅包/语法静态。真实Word/WPS/Writer、各在线服务和手机/OEM仍待集中，未安装日常/发布/推送。方案/范围见[维护](.agents/skills/linkos-feature-maintenance/references/document-photo.md)，准确摘要、失败及643排队误启动不计验收的更正集中[本轮记录](docs/verification/Document_Photo_Insert_2026-10-20.md)。
 
-实现b6750748已本地提交，27输入与被测摘要一致；真实场景统一[RD-073](docs/verification/Real_Device_Pending.md)，不重复维护矩阵。等待独立main合入票及精确候选核对，不发布/推送。
+实现b6750748、真机登记7a3ab1c已由#649快进main，实际27输入/SHA/干净状态核对通过。真实场景统一[RD-073](docs/verification/Real_Device_Pending.md)。本任务2107文件/144813818逻辑字节包、profile、截图/原始证据及缓存已删除，原始文件不可用；管理worktree已归档且磁盘/Git登记移除。后续按源码重建集成包，不使用旧缓存路径。#651仅五文档收尾；未安装日常/发布/推送。
 
 ## 2026-10-20 · 苹果投屏交互对齐设计待确认
 

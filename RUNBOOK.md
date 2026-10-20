@@ -4,6 +4,8 @@
 
 独立集成包入口`scripts/build-document-photo.ps1`/`install-document-photo.ps1`（默认Plan，不写）、Office COM/native host/浏览器扩展/Writer OXT源码位于`integrations/document-photo`。安装/卸载、适用编辑器与逐项未验边界、同源框架/剪贴板/焦点约束及完整复跑参数集中[集成说明](integrations/document-photo/README.md)和[维护指导](.agents/skills/linkos-feature-maintenance/references/document-photo.md)。测试先领共享FIFO，`check-document-photo.ps1 -Ticket -Owner -Python ...`在任何操作前再次核active归属；Windows PowerShell需`-STA`。不得盲目串接request和测试。复用原拍照/系统确认，无新手机/主程序契约，不重复构建APK。最终#646适用第一阶段通过；真实软件/手机及Writer运行仍待集中，未安装日常集成。准确结果/票据异常与真实矩阵见[本轮验证](docs/verification/Document_Photo_Insert_2026-10-20.md)。
 
+#649已快进固定7a3ab1c并核对main实际27输入；任务包/原始证据/profile及缓存已删除，独立工作区已管理归档且目录/Git登记移除。后续从main重建全新集成包并保留实际安装依赖，不依赖旧测试输出。RD-073仍待集中，当前日常程序没有自动获得该菜单。
+
 ## 投屏交互与声音规划（2026-10-20，未实现）
 
 [设计及验收入口](docs/plans/Interactive_Mirroring.md)、[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)。本轮仅源码/官方依据核对与#629文档静态检查，新增功能尚不可运行。设计确认后从最新main建立独立codex/interactive-mirroring工作区；先验证API31/API36无障碍手势/输入法、同projection音视频和Windows原生拖放，再更新实际协议/源码/API/命令和两阶段清单。现有投屏/共享耳机运行方式及其互斥不变；不要按规划文件名运行不存在的入口，也不能把系统分享接续记为任意App原生拖放通过。
