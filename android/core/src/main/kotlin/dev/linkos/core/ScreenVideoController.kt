@@ -9,7 +9,7 @@ import kotlinx.coroutines.withTimeout
 /** Independent control owner. A media socket is accepted only while its original control handle lives. */
 interface ScreenVideoConnection : SecureConnection { val queuedBytes: Long }
 data class ScreenVideoAction(val quality:ScreenVideoQuality,val restart:Boolean)
-class ScreenVideoController(private val closeCapture: (String) -> Unit, private val now: () -> Long = {System.nanoTime()/1_000_000}, private val onEnded:(String,String)->Unit={_,_->}) : SessionExtension {
+class ScreenVideoController(private val closeCapture: (String) -> Unit, private val now: () -> Long = {System.nanoTime()/1_000_000}, private val onEnded:(String,String)->Unit={_,_->},private val onStopped:(String)->Unit={}) : SessionExtension {
     private val lock=Any()
     private val mutable=MutableStateFlow(ScreenState()); val state=mutable.asStateFlow()
     private var control:SecureConnection?=null
@@ -28,6 +28,8 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
     private var waitingKey=true;private var keyDeadline=0L
     private val recoveries=java.util.ArrayDeque<Long>()
     fun target(id:String)=synchronized(lock) {check(current(id));target!!.copy(token="",expires=0)}
+    fun binding(id:String)=synchronized(lock){check(current(id));offer!!.binding}
+    fun mediaGeneration(id:String)=synchronized(lock){check(current(id));generation}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         control?.let {disconnected(it)};control=connection;this.target=target
         mutable.value=ScreenState(target.serverId,target.name,target.endpoint.startsWith("wss://"),detail="选择电脑后开始投屏")
@@ -116,6 +118,7 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
         // Optional adapter diagnostics must never change authorization or failure cleanup.
         runCatching{onEnded(phase,detail)}
         mutable.value=state.value.copy(phase=phase,detail=detail)
+        runCatching {onStopped(id)}
         selection.cancel();media?.close();media=null
         if(notify && started)runCatching{control?.send(encode(offer!!.copy(type="video_stop",generation=maxOf(1,generation))))}
         closeCapture(id)

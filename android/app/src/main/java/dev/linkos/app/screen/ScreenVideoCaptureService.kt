@@ -22,12 +22,15 @@ import java.nio.ByteBuffer
 
 /** One worker owns all platform resources. Only explicitly granted, current-ID sessions capture. */
 class ScreenVideoCaptureService:Service() {
+    private val runtime get()=(application as LinkApplication).runtime
     private val controller get()=(application as LinkApplication).runtime.screenVideo
     private val worker=HandlerThread("linkos-screen-avc")
     private lateinit var handler:Handler
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private var id=""
     private var projection:MediaProjection?=null
+    private val audioLock=Any()
+    private var mirrorAudio:dev.linkos.app.mirror.MirrorAudioSender?=null
     private var display:VirtualDisplay?=null
     private var encoder:MediaCodec?=null
     private var surface:Surface?=null
@@ -53,6 +56,8 @@ class ScreenVideoCaptureService:Service() {
                     if(index==MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                         val f=codec.outputFormat
                         controller.configure(id,width,height,bytes(f.getByteBuffer("csd-0")!!),bytes(f.getByteBuffer("csd-1")!!),rotation())
+                        val bounds=getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+                        runtime.mirror.geometry(id,controller.mediaGeneration(id),contentWidth,contentHeight,contentWidth==bounds.width() && contentHeight==bounds.height())
                         codec.setParameters(Bundle().apply{putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME,0)})
                     } else if(index>=0) {
                         try {
@@ -69,8 +74,8 @@ class ScreenVideoCaptureService:Service() {
             } catch(e:Exception){ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"encoder_send_failed",error=e);android.util.Log.w("LinkOSVideo","Encoder/send failed",e);controller.fail(id,"视频发送或编码失败，请停止后重新开始");stopSelf()}
         }
     }
-    private val receiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){if(intent.getStringExtra("id")==id)stopSelf()}}
-    override fun onCreate(){super.onCreate();worker.start();handler=Handler(worker.looper);ContextCompat.registerReceiver(this,receiver,IntentFilter(STOP),ContextCompat.RECEIVER_NOT_EXPORTED)}
+    private val receiver=object:BroadcastReceiver(){override fun onReceive(context:Context,intent:Intent){if(intent.action==Intent.ACTION_SCREEN_OFF){controller.stop(id,"手机已锁定，投屏结束");stopSelf()}else if(intent.getStringExtra("id")==id)stopSelf()}}
+    override fun onCreate(){super.onCreate();worker.start();handler=Handler(worker.looper);ContextCompat.registerReceiver(this,receiver,IntentFilter(STOP).apply {addAction(Intent.ACTION_SCREEN_OFF)},ContextCompat.RECEIVER_NOT_EXPORTED)}
     override fun onBind(intent:Intent?)=null
     override fun onStartCommand(intent:Intent?,flags:Int,startId:Int):Int {
         val request=intent?.getStringExtra("id")?:""
@@ -91,6 +96,7 @@ class ScreenVideoCaptureService:Service() {
                 override fun onCapturedContentResize(w:Int,h:Int){resizeCapture(w,h)}
             },handler)
             controller.activate(id)
+            runtime.mirror.offer()
             scope.launch {
                 var connection:ScreenVideoConnection?=null
                 try {
@@ -98,6 +104,12 @@ class ScreenVideoCaptureService:Service() {
                     connection=openVideo(PairingClient(this@ScreenVideoCaptureService,onFailure={error,local->ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"media_transport_failed",error=error,locallyClosing=local)}),controller.target(id),selected)
                     controller.bind(id,connection)
                     ScreenSessionDiagnostics.record(this@ScreenVideoCaptureService,"media_bound")
+                    scope.launch {
+                        try {
+                            val audio=dev.linkos.app.mirror.MirrorAudioSender.open(runtime,id,projection?:return@launch,selected)
+                            synchronized(audioLock){if(destroyed)audio?.close() else mirrorAudio=audio}
+                        }catch(_:Exception){if(!destroyed)runtime.mirror.audioFailed(id,"手机声音暂不可用")}
+                    }
                     val socket=connection
                     handler.post {
                         if(destroyed || !controller.current(id))return@post
@@ -134,6 +146,7 @@ class ScreenVideoCaptureService:Service() {
     }
     private fun resizeCapture(w:Int,h:Int) {
         if(destroyed || !controller.current(id) || w<=0 || h<=0)return
+        runtime.mirror.pause(id)
         contentWidth=w;contentHeight=h
         val c=selected?:return
         if(display!=null && controller.dimensions(id,w,h)!=(width to height))try{startEncoder(c)}catch(e:Exception){controller.fail(id,"无法调整投屏尺寸，请重新开始");stopSelf()}
@@ -143,7 +156,7 @@ class ScreenVideoCaptureService:Service() {
     override fun onDestroy() {
         ScreenSessionDiagnostics.record(this,"service_destroy",controller.state.value.phase,controller.state.value.detail)
         destroyed=true;scope.cancel();controller.stop(id)
-        handler.post {handler.removeCallbacks(drain);display?.release();display=null;runCatching{encoder?.stop()};encoder?.release();encoder=null;surface?.release();surface=null;projection?.stop();projection=null;worker.quitSafely()}
+        handler.post {handler.removeCallbacks(drain);synchronized(audioLock){mirrorAudio?.close();mirrorAudio=null};display?.release();display=null;runCatching{encoder?.stop()};encoder?.release();encoder=null;surface?.release();surface=null;projection?.stop();projection=null;worker.quitSafely()}
         unregisterReceiver(receiver);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()
     }
     companion object {

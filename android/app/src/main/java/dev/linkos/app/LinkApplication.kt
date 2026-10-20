@@ -28,11 +28,14 @@ class LinkRuntime(val app:Application) {
     val fileAccess=AndroidFileAccess(app)
     val files=TransferController(fileAccess,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val chat=ChatController()
+    val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
+    val mirrorFiles by lazy {dev.linkos.app.mirror.MirrorFiles(this)}
+    val mirror=MirrorController(mirrorInput,delivery={mirrorFiles.deliver(it)},onStopped={mirrorFiles.stop(it)},cancelDelivery={mirrorFiles.cancelDelivery(it)})
     val notificationAccess=dev.linkos.app.notifications.PhoneNotifications(app)
     val notifications=NotificationController(notificationAccess).also {notificationAccess.controller=it;notificationAccess.refresh()}
     val audio=AudioShareController({id->dev.linkos.app.audio.AudioShareService.stop(app,id)},{id,pcm->dev.linkos.app.audio.AudioShareService.enqueue(id,pcm)})
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
-    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)})
+    val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)},onStopped={id->mirror.stop(id)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
     val clipboard=ClipboardController(clipboardAccess,persist={enabled,pending->
         check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
@@ -51,7 +54,7 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
-        extension=SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+        extension=SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
@@ -66,6 +69,7 @@ class LinkRuntime(val app:Application) {
     private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller)
     val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
     init {
+        mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
         scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
         scope.launch(Dispatchers.IO){try{fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表无法读取，请检查存储空间")}}

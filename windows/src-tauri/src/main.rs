@@ -26,6 +26,12 @@ mod screen_viewport;
 mod screen_media;
 mod screen_video;
 mod screen_video_window;
+mod mirror_protocol;
+mod mirror_audio_protocol;
+mod mirror_audio_sink;
+mod mirror;
+mod mirror_drag;
+mod mirror_commands;
 mod local_files;
 mod windows_paths;
 mod floating;
@@ -218,6 +224,11 @@ fn main() {
             tauri::async_runtime::spawn(async move {loop {let hub=audio_environment.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.refresh_environment()).await;tokio::time::sleep(std::time::Duration::from_secs(2)).await;}});
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(10)).await;let hub=audio.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             let video=service.video.clone();
+            let mirror=service.mirror.clone();let mut mirror_files=service.files.subscribe();
+            tauri::async_runtime::spawn(async move {
+                let mut tick=tokio::time::interval(std::time::Duration::from_millis(50));
+                loop {tokio::select!{_=tick.tick()=>{mirror.tick();},p=mirror_files.recv()=>match p{Ok(p)=>mirror.received(&p),Err(tokio::sync::broadcast::error::RecvError::Lagged(_))=>{},Err(_)=>break}}}
+            });
             // Phone notifications are presented by the floating notification center.
             // Do not also copy their content into Windows toast/Action Center storage.
             let screen_handle=app.handle().clone();
@@ -232,6 +243,7 @@ fn main() {
             app.manage(updates.clone());let api_updates=updates.clone();let api_app=app.handle().clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
                 let sessions=api_sessions.clone();let updates=api_updates.clone();let ui=api_app.clone();Box::pin(async move{match command{
+                    desktop_control::Command::Mirror(mirror_commands::Command::Drag(c))=>mirror_commands::drag(ui.clone(),&sessions,c).await,
                     desktop_control::Command::NotificationCenterStatus=>floating::status(&ui),
                     desktop_control::Command::NotificationCenter(c)=>floating::control(&ui,c.action),
                     desktop_control::Command::UpdateStatus=>serde_json::to_value(updates.snapshot()).map_err(|_|"更新状态编码失败".into()),
@@ -281,7 +293,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![desktop_update_status,desktop_update_configure,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

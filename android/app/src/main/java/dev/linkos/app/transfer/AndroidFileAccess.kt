@@ -22,6 +22,12 @@ class AndroidFileAccess(private val context:Context,private val folder:String="D
         };return rows
     }
     private fun mimeFor(name:String)=MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.',"").lowercase())?:"application/octet-stream"
+    fun completed(location:String):ReceivedFile? {
+        if(!location.startsWith(folder))return null
+        val name=location.removePrefix(folder);if(!TransferProtocol.validName(name))return null
+        val collection=MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        return resolver.query(collection,arrayOf(MediaStore.Downloads._ID,MediaStore.Downloads.MIME_TYPE,MediaStore.Downloads.SIZE),"${MediaStore.Downloads.IS_PENDING}=0 AND ${MediaStore.Downloads.RELATIVE_PATH}=? AND ${MediaStore.Downloads.OWNER_PACKAGE_NAME}=? AND ${MediaStore.Downloads.DISPLAY_NAME}=?",arrayOf(folder,context.packageName,name),null)?.use {c->if(c.moveToFirst())ReceivedFile(android.content.ContentUris.withAppendedId(collection,c.getLong(0)),name,c.getString(1).takeUnless {it=="application/octet-stream"}?:mimeFor(name),c.getLong(2))else null}
+    }
     fun selected(uri:Uri):SelectedFile {
         if(uri.scheme=="file") {
             val file=java.io.File(requireNotNull(uri.path))

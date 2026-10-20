@@ -4,13 +4,13 @@
 - 负责人：当前苹果交互对齐聊天
 - 开始：2026-10-20T00:32:00-07:00
 - 更新：2026-10-20T00:40:39-07:00
-- 状态：用户已接受设计；准备独立worktree实施
-- 正在做：执行已确认方案，先做输入/富内容、同projection音频与Windows原生拖放能力验证，再接入正式契约和镜像窗口。
+- 状态：核心实现第一阶段#657通过，保存实现并继续最终集成
+- 正在做：登记唯一真机清单，核对最新main与最终交互边界；核心输入/声音/双向文件已在API31/36和实际EXE验证，实体/Explorer/听感待集中。
 - 为什么：用户要求鼠标键盘、镜像内跨设备拖放、投屏声音达到苹果级别；新增无障碍/输入法及跨应用内容交付存在实质权限和平台边界。
 - 涉及范围：独立worktree内新增mirror契约/纯控制器、Android输入/IME/同projection音频/文件交付、Windows镜像窗口/声音/原生拖放、本机API、回归及维护/验收文档；不推送/不发布。
 - 共享资源：测试设备/桌面/构建按FIFO；普通两端及生产身份保持，测试实例独立。
-- 独立缓存区：D:/tool/LinkOS/.builds/interactive-mirroring-20261020（按需创建）；worktree由管理工具创建，完成后登记实际路径。
-- 当前改动/影响：#629设计静态核对已完成；#630仅记录接受，随后从最新main创建codex/interactive-mirroring工作区。功能与各阶段结果按实际验证更新，不复用旧功能通过。
+- 独立缓存区：D:/tool/LinkOS/.builds/interactive-mirroring-20261020；设计工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。只读复用main的node_modules/JDK/Rust工具；Gradle下载缓存需共享，测试FIFO串行，编译输出在本工作区。
+- 当前改动/影响：#657 Rust10+150/core126/前端脚本33/API3/构建lint通过，API31/36输入URI各1、实际EXE完整20s与600s各1通过；29.326fps，本地解码P95 22.3ms，原17私有文件/设置恢复，所有本轮测试资源释放。历史失败、源码摘要和实际限制集中docs/verification/Interactive_Mirroring_2026-10-20.md；最终集成尚未合入/发布，不推送。
 - 协作提示：保留其他任务记录及所有旧功能/验收状态，不将设计写成已实现或已通过；不推送。
 
 2026-10-20 camera-register-20261020结束：用户重新授权UAC，#627现有install-camera.ps1/regsvr32退出0，Program Files实际DLL SHA与已验0.2.5一致，HKLM64本地CLSID指向正确路径；仅安装/注册核对，真实媒体/手机仍原清单。临时三文件1538逻辑字节已删除，活动登记移除；#626登记/#628结果仅文档提交，无源码/发布/推送。准确路径、SHA与范围见docs/verification/Release_0.2.5_2026-10-19.md的2026-10-20补记。

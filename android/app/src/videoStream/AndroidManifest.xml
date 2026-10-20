@@ -1,4 +1,4 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Instrumentation runs in the target UID; this opt-in test APK scene must be launchable from it. -->
-    <application><activity android:name="dev.linkos.app.screen.ScreenVideoMotionActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /></application>
+    <application android:allowAudioPlaybackCapture="true"><activity android:name="dev.linkos.app.screen.ScreenVideoMotionActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /><activity android:name="dev.linkos.app.mirror.MirrorSourceActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" /></application>
 </manifest>

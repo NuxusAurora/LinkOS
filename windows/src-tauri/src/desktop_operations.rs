@@ -58,8 +58,8 @@ pub async fn screen_status(state:&Sessions)->Value{
     json!({"video":video.snapshot(),"legacy":legacy.snapshot(false)})
 }
 pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
-    let (video,legacy)={let s=state.lock().await;(s.video.clone(),s.screen.clone())};
-    if video.snapshot().id==id{video.stop(&id,"电脑已停止投屏");Ok(())}else{legacy.stop(&id,"电脑已停止投屏")}
+    let (video,legacy,mirror)={let s=state.lock().await;(s.video.clone(),s.screen.clone(),s.mirror.clone())};
+    if video.snapshot().id==id{mirror.stop(&id);video.stop(&id,"电脑已停止投屏");Ok(())}else{legacy.stop(&id,"电脑已停止投屏")}
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {

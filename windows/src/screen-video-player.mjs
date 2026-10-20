@@ -1,9 +1,9 @@
 /** Decoder owner; injected resources make teardown/order/queue boundaries independently testable. */
 export class ScreenVideoPlayer {
-  /** @param {{Decoder:any,Chunk:any,canvas:HTMLCanvasElement,consume:(g:number,s:number)=>Promise<unknown>,recover?:(g:number)=>Promise<unknown>,fail:(e:unknown)=>void,raf:(f:FrameRequestCallback)=>number,cancel:(id:number)=>void,now:()=>number}} deps */
+  /** @param {{Decoder:any,Chunk:any,canvas:HTMLCanvasElement,consume:(g:number,s:number)=>Promise<unknown>,presented?:(g:number,t:number)=>void,recover?:(g:number)=>Promise<unknown>,fail:(e:unknown)=>void,raf:(f:FrameRequestCallback)=>number,cancel:(id:number)=>void,now:()=>number}} deps */
   constructor(deps) {
     this.deps=deps;this.generation=0;this.sequence=0;this.lastPts=-1;this.disposed=false;this.configuring=false;
-    this.epoch=0;this.recovering=false;
+    this.epoch=0;this.recovering=false;this.lastPresented=/** @type {{generation:number,time_us:number,at:number}|null} */(null);
     /** @type {any} */ this.decoder=null;
     /** @type {any} */ this.latest=null;
     this.sps=new Uint8Array();this.pps=new Uint8Array();this.raf=0;
@@ -61,6 +61,7 @@ export class ScreenVideoPlayer {
       const frame=this.latest;this.latest=null;
       try {
         const c=this.deps.canvas.getContext('2d',{alpha:false});if(!c)throw Error('无法显示视频');c.drawImage(frame,0,0,this.deps.canvas.width,this.deps.canvas.height);this.metrics.drawn++;
+        this.lastPresented={generation:this.generation,time_us:frame.timestamp,at:this.deps.now()};this.deps.presented?.(this.generation,frame.timestamp);
         const sampler=this.sample.getContext('2d',{willReadFrequently:true});if(sampler){sampler.drawImage(this.deps.canvas,0,0,16,16);const pixels=sampler.getImageData(0,0,16,16).data;let hash=2166136261;for(const b of pixels)hash=Math.imul(hash^b,16777619)>>>0;if(hash!==this.hash){this.metrics.different++;this.hash=hash;}}
         const received=this.received.get(frame.timestamp);this.received.delete(frame.timestamp);if(received!==undefined){if(this.metrics.latencyMs.length>=2048)this.metrics.latencyMs.shift();this.metrics.latencyMs.push(this.deps.now()-received);}
       }catch(e){this.error(e)}finally{frame.close()}
@@ -73,6 +74,6 @@ export class ScreenVideoPlayer {
     if(this.metrics.errors.length<8)this.metrics.errors.push(String(e));this.dispose();this.deps.fail(e);}
   /** @param {number} generation */
   reset(generation){if(generation<this.generation || this.disposed)return;if(generation!==this.generation)throw Error('视频恢复代际无效');this.recovering=true;this.retire();}
-  retire(){this.epoch++;if(this.latest)this.latest.close();this.latest=null;if(this.decoder&&this.decoder.state!=='closed')this.decoder.close();this.decoder=null;this.received.clear();this.deps.canvas.getContext('2d')?.clearRect(0,0,this.deps.canvas.width,this.deps.canvas.height);this.sample.getContext('2d')?.clearRect(0,0,16,16);}
-  dispose(){if(this.disposed)return;this.disposed=true;this.generation++;this.deps.cancel(this.raf);if(this.latest)this.latest.close();this.latest=null;if(this.decoder&&this.decoder.state!=='closed')this.decoder.close();this.received.clear();this.sps=new Uint8Array();this.pps=new Uint8Array();this.deps.canvas.getContext('2d')?.clearRect(0,0,this.deps.canvas.width,this.deps.canvas.height);this.sample.getContext('2d')?.clearRect(0,0,16,16);}
+  retire(){this.lastPresented=null;this.epoch++;if(this.latest)this.latest.close();this.latest=null;if(this.decoder&&this.decoder.state!=='closed')this.decoder.close();this.decoder=null;this.received.clear();this.deps.canvas.getContext('2d')?.clearRect(0,0,this.deps.canvas.width,this.deps.canvas.height);this.sample.getContext('2d')?.clearRect(0,0,16,16);}
+  dispose(){this.lastPresented=null;if(this.disposed)return;this.disposed=true;this.generation++;this.deps.cancel(this.raf);if(this.latest)this.latest.close();this.latest=null;if(this.decoder&&this.decoder.state!=='closed')this.decoder.close();this.received.clear();this.sps=new Uint8Array();this.pps=new Uint8Array();this.deps.canvas.getContext('2d')?.clearRect(0,0,this.deps.canvas.width,this.deps.canvas.height);this.sample.getContext('2d')?.clearRect(0,0,16,16);}
 }

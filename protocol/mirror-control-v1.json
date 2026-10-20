@@ -1,0 +1,259 @@
+{
+  "version": 1,
+  "status": "development; not accepted until first-stage verification",
+  "negotiation": "X-LinkOS-Mirror: 1 requested and echoed on authenticated pinned TLS Wi-Fi control; old endpoints receive no mirror messages",
+  "limits": {
+    "control_bytes": 4096,
+    "text_bytes": 2048,
+    "details_bytes": 256,
+    "coordinates": "integer 0..1000000; relative to full display, no letterbox pixels",
+    "sequence": "strictly increasing positive int32; max90 commands/second, max16 pending phone adapter jobs",
+    "geometry": "current positive video generation; source dimensions 1..16384; pause during reset/unknown capture region",
+    "share_ids": "max512 authorized transfer IDs; shelf20; batch20; exact current binding; content64MiB each/cache256MiB,10min idle TTL"
+  },
+  "types": {
+    "mirror_offer": [
+      "control:boolean",
+      "audio:boolean"
+    ],
+    "mirror_accept": [],
+    "mirror_geometry": [
+      "generation:int",
+      "width:int",
+      "height:int"
+    ],
+    "mirror_state": [
+      "pointer:boolean",
+      "keyboard:boolean",
+      "content:boolean",
+      "phase:ready|stopped",
+      "detail:string",
+      "editor:nonnegative int32; changes on editor lifecycle"
+    ],
+    "mirror_input": [
+      "generation:int",
+      "sequence:int",
+      "op:down|move|up|scroll|text|key|navigate",
+      "exact operation-specific fields"
+    ],
+    "mirror_result": [
+      "sequence:int",
+      "ok:boolean",
+      "detail:string"
+    ],
+    "mirror_release": [],
+    "mirror_stop": [],
+    "mirror_share": [
+      "transfer_id:hex32"
+    ],
+    "mirror_deliver": [
+      "transfer_id:hex32",
+      "mode:content|share|save",
+      "editor:positive for content, zero otherwise",
+      "batch:hex32 delivery lifetime"
+    ],
+    "mirror_audio_join": [],
+    "mirror_delivery_result": [
+      "transfer_id:hex32",
+      "ok:boolean",
+      "detail:string",
+      "batch:hex32 exact delivery attempt owner; retired receipts cannot complete retries"
+    ],
+    "mirror_sound": [
+      "phase:failed|stopped",
+      "detail:string"
+    ],
+    "mirror_batch": [
+      "batch:hex32",
+      "transfer_ids:comma separated 1..20 distinct hex32"
+    ],
+    "mirror_batch_result": [
+      "batch:hex32",
+      "ok:boolean",
+      "detail:string"
+    ],
+    "mirror_cancel_batch": [
+      "batch:hex32"
+    ]
+  },
+  "common": "Exactly v=1,type,id:hex32,binding:hex32 plus declared fields. Reject duplicates, unknown fields, wrong scalar types and trailing input.",
+  "lifecycle": "phone user authorizes control/audio per mirror; system settings/MediaProjection consent required. Video stop/disconnect/revoke/lock ends control and audio. Release clears held input. No text/tree recording. Files use transfer-v1 and explicit delivery; supported IME content or system sharing only; app acceptance is not message sending.",
+  "vectors": [
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_offer\",\"control\":true,\"audio\":true}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_accept\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_geometry\",\"generation\":1,\"width\":1080,\"height\":2400}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_state\",\"pointer\":true,\"keyboard\":true,\"content\":false,\"phase\":\"ready\",\"detail\":\"\",\"editor\":7}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"down\",\"x\":500000,\"y\":600000}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"move\",\"x\":500000,\"y\":600000}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"up\",\"x\":500000,\"y\":600000}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":2,\"op\":\"scroll\",\"x\":500000,\"y\":500000,\"dx\":0,\"dy\":-300000}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":3,\"op\":\"text\",\"text\":\"中文🧑‍💻\",\"editor\":7}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":4,\"op\":\"key\",\"key\":\"Backspace\",\"editor\":7}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":5,\"op\":\"navigate\",\"key\":\"home\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_release\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_stop\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_audio_join\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_share\",\"transfer_id\":\"000102030405060708090a0b0c0d0e0f\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_deliver\",\"transfer_id\":\"000102030405060708090a0b0c0d0e0f\",\"mode\":\"content\",\"editor\":7,\"batch\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_result\",\"sequence\":1,\"ok\":false,\"detail\":\"未开启控制\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_offer\",\"control\":true,\"audio\":true}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_accept\",\"extra\":1}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_offer\",\"control\":\"true\",\"audio\":false}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":0,\"sequence\":1,\"op\":\"down\",\"x\":0,\"y\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":0,\"op\":\"down\",\"x\":0,\"y\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"down\",\"x\":-1,\"y\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"down\",\"x\":1000001,\"y\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"down\",\"x\":0.5,\"y\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"text\",\"text\":\"\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"text\",\"text\":\"\\u0000\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"text\",\"text\":\"字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字字\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"key\",\"key\":\"shell\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"navigate\",\"key\":\"settings\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_deliver\",\"transfer_id\":\"000102030405060708090a0b0c0d0e0f\",\"mode\":\"execute\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_share\",\"transfer_id\":\"../\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_geometry\",\"generation\":1,\"width\":0,\"height\":1080}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":1,\"op\":\"scroll\",\"x\":0,\"y\":0,\"dx\":0,\"dy\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_state\",\"pointer\":true,\"keyboard\":true,\"content\":true,\"phase\":\"fake\",\"detail\":\"\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_offer\",\"control\":true,\"audio\":true}{}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_sound\",\"phase\":\"failed\",\"detail\":\"输出不可用\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_batch\",\"batch\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"transfer_ids\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,cccccccccccccccccccccccccccccccc\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_batch_result\",\"batch\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ok\":true,\"detail\":\"文件已保存\"}",
+      "valid": true
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":9,\"op\":\"text\",\"text\":\"abc\",\"editor\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_deliver\",\"transfer_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mode\":\"content\",\"editor\":0}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_batch\",\"batch\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"transfer_ids\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"000102030405060708090a0b0c0d0e0f\",\"binding\":\"101112131415161718191a1b1c1d1e1f\",\"type\":\"mirror_input\",\"generation\":1,\"sequence\":3,\"op\":\"text\",\"text\":\"\\ud800\",\"editor\":7}",
+      "valid": false
+    },
+    {
+      "text": "{\"v\":1,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"type\":\"mirror_cancel_batch\",\"batch\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
+      "valid": true
+    }
+  ]
+}

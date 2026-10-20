@@ -1,0 +1,39 @@
+# 投屏交互开发记录（第一阶段通过，最终集成进行中）
+
+用户已明确接受免Root方案与拖放边界；设计见../plans/Interactive_Mirroring.md。开发工作区C:/Users/jacky/.codex/worktrees/interactive-mirroring/LinkOS，分支codex/interactive-mirroring，基线34186fc17d48f302e6202a2bb4878e0cb2b9bfbf。当前尚未完整集成、未提交实现/合入/发布，不能作为整功能通过。
+
+## 能力验证
+
+- #631：core123/双APK通过；API36 AOSP x86_64、官方LinkOS_API36/emulator-5580，真实系统确认后单MediaProjection同时创建AudioRecord和VirtualDisplay/ImageReader，MONOTONIC音/图时间戳及系统撤权/释放仪器1通过。仅说明公共接口组合可用，未测实际媒体内容/同步听感。Rust向量include路径错误与输入夹具target36读取受限导致整票failed。
+- #632：修正为../../../protocol路径，Rust9通过，含Kotlin/Rust共用36向量和真实Shell IDataObject/CF_HDROP中文路径、原文件四字节保持检查；不代表Explorer实际拖放。core123与双APK通过。输入已可提交中文/ZWJ emoji/字母，但连续手势move被拒，failed。
+- #633：IME编辑器失焦与指针资源分离后，仍出现down1/move0/up0/cancellation1。AOSP MotionEventInjector明确对空续接events.isEmpty返回false；根因为静止续接无MOVE/UP。该轮双APK通过、输入未通过，failed。
+- #634：静止时保留原continuation stroke，等待位移或抬起后再发送；实际API36仪器OK1，中文/emoji/英文、IME能力、静止180ms后一次完整down/move/up及失效命令拒绝通过。双APK构建通过；相关未变core/Rust/单projection证据复用。仅输入适用能力子范围通过，完整功能第一阶段仍待测。
+
+每票均先冻结候选、结束后关闭仪器/编译/AVD/watchdog再释放。每次恢复原AVD17私有文件并逐项SHA核对；IME/无障碍设置由测试finally恢复；未操作真手机、日常电脑及其身份。私有回滚包/构建/原始日志在任务独占D:/tool/LinkOS/.builds/interactive-mirroring-20261020，任务进行中需要复用，最终无依赖后删除。
+
+已核对关键输入适配SHA da4ead95d905e16bc02f9ba5b25e35ae2c5a0e28e86380aadfde7f81172eab61、IME efa22cced6ee2d9aa8b8d5b65278385222e938c4aaeed44ea30501f953476300、PlaybackRecorder adcc94a8e3be08792b76f0df776aa6d947025d78df59aee5a118f224fc20da69；后续修改须按受影响范围复验，不自动延用本轮结果。
+
+## 集成开发与中间回归（尚未完整通过）
+
+已在独立分支接入协商/代际/编辑器标识、持续手势与组合输入、单projection借用录音、签名独立音频连接、默认输出播放与时间线、文件批次/IME内容/显式手机分享/原生文件架、同业务本机API。批次取消通知手机，迟到回执绑定原批次；公开收件保留、临时只读内容限制64MiB/件和256MiB/20件。新增源码、契约与适配仍未提交实现。
+
+- #642/#645/#647等待票在修正导出分享显式操作、既有TLS测试组合根、IME标识衔接时撤回，未启动测试。
+- #648：core125、前端27、TS通过；Rust147通过/1新增夹具失败/18忽略。夹具提前丢弃视频控制接收端导致recover请求失败，已修正；补齐取消/迟到回执隔离后重新取号。无AVD或EXE启动。
+- #652：Rust库10/主程序149通过、18忽略，core126、TS/Vite四入口、双APK与原生媒体组件构建通过；lint因MirrorImeService缺父类调用失败。独立官方API31 rev5 AOSP x86_64/emulator-5584，同projection真实系统确认与MONOTONIC/撤权/释放仪器OK1；输入仪器中文与IME内容已到达，但外部只读检查错误使用UiAutomation不支持的管道，整项失败，连续手势未在此新夹具执行。
+- #652 API36官方AVD与隔离EXE真实TLS、系统确认、原生WebView指针/中文/ZWJ emoji、跨测试APK UID的commitContent原始68字节读取与写入拒绝到达；公开文件回传在20秒超时，整轮未通过。定位为Windows tracked send完成分支未清取消令牌，旧SendHandle释放后误取消随后的接收；统一完成清理并补零字节真实双向传输回归。Host脚本退出判定遗漏signalCode，原EXE实际已退出但finally误报超时，已修正为保留原错误并独立清理reverse。
+
+#652结束已关闭仪器、专用AVD及watchdog和自有EXE/媒体子进程、移除本次reverse，恢复API36原17私有文件（回滚tar706560字节，SHA256 8d2cfe3dee776ffe6709a987aad953021967fd7230ac766b52945564b6008976）并逐项SHA及原IME/无障碍/录音/通知权限核对。日常电脑PID11624未替换或停止。原始回滚/构建/临时profile仍为活动任务依赖，最终无依赖后删除。
+
+## #657 第一阶段
+
+冻结运行输入440项（排除导入产生的pycache），聚合SHA256 f13a1dbf1e98ae4b92dc9ff631fef0445abd28985a90a71f2923134b04da03b8；验证后摘要一致。Rust库10/主程序150通过、18保留忽略，core126、前端及脚本33、本机API客户端3、TS/Vite、双APK/lint和嵌入前端EXE通过。EXE SHA256 29f995d8106f81c2d19c04b27e12af34047b357e0f2d1090178eba8571662aa6，原生媒体组件复用#652相同源码构建。
+
+API31 rev5 AOSP x86_64/emulator-5584与API36官方AVD/emulator-5580，输入/IME/中文与ZWJ emoji、真实持续拖动、失效拒绝、MIME、shell UID只读URI与同UID写入拒绝仪器各OK1；真实跨测试APK UID的68字节MIME读取和写拒绝另外在完整桥接验证。API31单projection证据复用未变#652Recorder。API36隔离EXE真实系统确认、签名TLS与WebCodecs、PC指针/输入、双向原文件SHA、显式手机发送、默认输出非零PCM、音量/静音、旋转、PC停止/清画面/重启/锁屏整流程20秒与600秒各OK1。普通日常进程与真手机未操作。
+
+600秒阶段17604次实际绘制，平均29.326帧/秒，最大待解码4、恢复0、错误0；本地接收至解码/绘制样本尾部P95 22.3ms，仅此段计时，不能当端到端。声音通道15224帧进入播放队列、15221非零、13丢弃、最大软件时钟偏差146378us；不是声学同步/听感通过，也不据此宣称物理P95≤100ms。预热后的PC私有内存约498.2→514.5→513.8MB，Android PSS99623→99989→100550KiB，进程12，句柄4556→4731→4699；未见持续无界增长。额外将真实系统设置页静止，约2秒12次无持触的move命令均由当前画面接纳，之后恢复实际运动画面，非模拟在线设备。
+
+已查看实际竖屏、横屏和操作菜单截图：主停止可达、菜单/文件名/音量完整，信息来自真实快照；运行时353×784逻辑视口无横向溢出。两阶段均为测试专用应用和独立profile；所有原始证据为活动任务临时依赖。
+
+#657已清理仪器、EXE/媒体子进程、AVD/watchdog和自有reverse，删除闲置的第一次短测profile183文件/10009674逻辑字节以复用同名测试实例；恢复当时AVD原17私有文件（tar104960字节，SHA256 81b72bd5b609b1ba0bb75463942408ca0ef8ff8b9e3a389fdeb0b34e2eb819b4）并逐项SHA及原权限/设置核对，任务只读内容缓存已清。此前#652备份不替代本轮较新的原状态。
+
+下一步：保存已验实现，登记唯一真机清单，核对最新main及最终交互反馈/菜单边界，复验后合入。真正Explorer交互、实体端到端性能、第三方App矩阵和听感仍未验证；功能维护、HANDOFF/RUNBOOK最终覆盖及解耦后置结论在最终集成收尾同步。

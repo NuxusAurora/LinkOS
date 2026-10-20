@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "header_bytes": 56,
+  "pcm": "48kHz stereo signed16LE, 4..7680 bytes divisible by4",
+  "header": "LPSA 01 02 00 00, id16, binding16, generationU32BE positive int32, sequenceU32BE nonnegative int32, timeUsU64BE <=2^53-1 MONOTONIC same projection as video",
+  "transport": "fresh pinned TLS signed resume on /media with X-LinkOS-Mirror-Audio:1; mirror_audio_join exact live id/binding/device allowed by mirror_offer",
+  "limits": "max60 packets/sec, four native worker frames, 150ms skew discard, no phone mic, no system default-device mutation",
+  "vectors": [
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000000000000075bcd1511223344",
+      "valid": true
+    },
+    {
+      "hex": "0050534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000000000000075bcd1511223344",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101010000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000000000000075bcd1511223344",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f800000010000000000000000075bcd1511223344",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000018000000000000000075bcd1511223344",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000080000000075bcd1511223344",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000000000000075bcd15",
+      "valid": false
+    },
+    {
+      "hex": "4c50534101020000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f000000010000000000000000075bcd151122334430",
+      "valid": false
+    }
+  ]
+}

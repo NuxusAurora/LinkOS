@@ -114,6 +114,10 @@ impl Drop for MediaGuard {
     }
 }
 impl Hub {
+    /// Read-only cross-feature binding; callers never receive mutable stream state.
+    pub fn mirror_binding(&self,session:&str,id:&str,binding:&str)->bool {
+        self.state.lock().unwrap().stream.as_ref().is_some_and(|t|t.row.active()&&t.session==session&&t.row.id==id&&t.offer.binding==binding)
+    }
     pub fn attach(
         self: &Arc<Self>,
         session: String,

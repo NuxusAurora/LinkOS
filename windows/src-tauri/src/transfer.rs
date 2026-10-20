@@ -14,7 +14,9 @@ pub struct Progress {
 }
 #[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress>,pub detail:Option<String> }
 #[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
-pub enum Input { Wire(Message), Send(PathBuf), Accept(String), Reject(String), Cancel(String) }
+pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>), Accept(String), Reject(String), Cancel(String) }
+pub struct SendHandle {pub id:String,cancel:Arc<AtomicBool>}
+impl Drop for SendHandle {fn drop(&mut self){self.cancel.store(true,Ordering::Release);}}
 struct Peer { device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool> }
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64,config_error:Option<String> }
 pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress> }
@@ -49,13 +51,22 @@ impl Hub {
     pub fn configuration_error(&self)->Option<String>{self.state.lock().unwrap().config_error.clone()}
     pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},tasks:s.tasks.values().cloned().collect(),detail:s.config_error.clone()} }
     pub fn send_path(&self,device:&str,path:PathBuf)->Result<(),String> {
+        self.validate_source(&path)?;self.request(device,Input::Send(path))
+    }
+    fn validate_source(&self,path:&Path)->Result<(),String>{
         if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
         if let Some(root)=&self.confined {
             crate::runtime_config::reject_links(&path)?;
             let fixtures=root.parent().ok_or("测试实例目录无效")?.join("fixtures").canonicalize().map_err(|_|"测试文件目录不存在")?;
             if !path.canonicalize().map_err(|_|"测试文件不存在")?.starts_with(fixtures){return Err("测试发送只能使用当前实例fixtures目录".into())}
         }
-        self.request(device,Input::Send(path))
+        Ok(())
+    }
+    /// A unique cancel token also covers the interval before the worker publishes its ID.
+    pub fn send_tracked(&self,device:&str,path:PathBuf)->Result<SendHandle,String>{
+        self.validate_source(&path)?;let mut bytes=[0u8;16];getrandom::fill(&mut bytes).map_err(|_|"文件随机数不可用")?;
+        let id:String=bytes.iter().map(|b|format!("{b:02x}")).collect();let cancel=Arc::new(AtomicBool::new(false));
+        self.request(device,Input::TrackedSend(path,id.clone(),cancel.clone()))?;Ok(SendHandle{id,cancel})
     }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;
@@ -72,11 +83,11 @@ impl Hub {
     }
     pub fn request(&self,device:&str,input:Input)->Result<(),String> {
         let s=self.state.lock().map_err(|_|"传输状态不可用")?;
-        if matches!(&input,Input::Send(_) | Input::Accept(_)){if let Some(e)=&s.config_error{return Err(e.clone())}}
+        if matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Accept(_)){if let Some(e)=&s.config_error{return Err(e.clone())}}
         let peers:Vec<_>=s.peers.values().filter(|p|p.device==device).collect();
         if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
         let peer=peers[0];
-        let sending=matches!(&input,Input::Send(_));
+        let sending=matches!(&input,Input::Send(_) | Input::TrackedSend(..));
         if sending {
             if s.tasks.values().any(|p|p.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&p.phase.as_str())) || peer.send_pending.compare_exchange(false,true,Ordering::SeqCst,Ordering::SeqCst).is_err() {return Err("该手机正在传输，请完成后再发送".into());}
         }
@@ -97,7 +108,7 @@ impl Hub {
         let (tx,rx)=mpsc::channel(8);let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
         {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone()});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending};
+        let engine=Engine {tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
@@ -122,7 +133,7 @@ async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,
 }
 struct Sending {file:File,offset:u64,awaiting:u64,finished:bool}
 struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant}
-struct Engine {hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>}
+struct Engine {tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=s.tasks.get(&self.session).cloned().unwrap_or_default();
@@ -133,16 +144,18 @@ impl Engine {
         s.tasks.insert(self.session.clone(),row.clone());let _=self.hub.progress_tx.send(row);
     }
     async fn emit(&self,c:Control)->Result<(),String> {if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}self.output.send(Message::Text(c.text().into())).await.map_err(|_|"连接已断开".into())}
-    fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);self.active=None;self.permit=None;}
+    fn clear(&mut self){self.active=None;self.permit=None;self.tracked_cancel=None;self.tracked_id=None;}
+    fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);self.clear();}
     async fn fail(&mut self,code:&str,detail:&str) {if let Some(a)=&self.active {let _=self.emit(Control::Error {v:1,id:a.offer.id().into(),code:code.into()}).await;}self.terminal("failed",detail);}
     async fn run(mut self,mut input:mpsc::Receiver<Input>) {
         loop {
-            let next=tokio::select! {value=input.recv()=>value, _=tokio::time::sleep(Duration::from_secs(1)) => {
+            if self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) && self.active.is_some(){if let Some(a)=&self.active{let _=self.emit(Control::Cancel{v:1,id:a.offer.id().into()}).await;}self.terminal("cancelled","镜像已结束，文件发送已取消");}
+            let next=tokio::select! {value=input.recv()=>value, _=tokio::time::sleep(Duration::from_millis(200)) => {
                 if self.active.as_ref().is_some_and(|a|Instant::now()>a.deadline) {self.fail("timeout","等待超时，请重新发送").await;}
                 continue;
             }};
             let Some(next)=next else {break};
-            let sending=matches!(&next,Input::Send(_));
+            let sending=matches!(&next,Input::Send(_) | Input::TrackedSend(..));
             let handled=self.handle(next).await;
             if sending {self.send_pending.store(false,Ordering::SeqCst);}
             if let Err(detail)=handled {self.fail("invalid",&detail).await;}
@@ -156,6 +169,7 @@ impl Engine {
     }
     async fn handle(&mut self,input:Input)->Result<(),String> {
         if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}
+        let input=match input {Input::TrackedSend(path,id,cancel)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let _=self.hub.progress_tx.send(Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"手机已有文件任务".into(),..Default::default()});return Ok(())}self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);Input::Send(path)},other=>other};
         match input {
             Input::Send(path)=> {
                 if self.active.is_some() {return Ok(());}
@@ -163,14 +177,15 @@ impl Engine {
                 let mut file=File::open(path).await.map_err(|_|"无法读取所选文件")?;
                 let meta=file.metadata().await.map_err(|_|"无法读取文件大小")?;
                 if !meta.is_file() || meta.len()>MAX_FILE {return Err("请选择不超过 2 GiB 的普通文件".into());}
-                let mut random=[0u8;16];getrandom::fill(&mut random).map_err(|_|"随机数不可用")?;let id:String=random.iter().map(|b|format!("{b:02x}")).collect();
+                let id=if let Some(id)=self.tracked_id.take(){id}else{let mut random=[0u8;16];getrandom::fill(&mut random).map_err(|_|"随机数不可用")?;random.iter().map(|b|format!("{b:02x}")).collect::<String>()};
                 self.reserve(Control::Offer {v:1,id:id.clone(),name,size:meta.len(),sha256:String::new()},"send").await?;
                 self.progress("preparing",0,"正在校验所选文件…");
                 let mut hash=Sha256::new();let mut buffer=vec![0u8;CHUNK];let mut total=0;
-                loop {if self.cancel.load(Ordering::Relaxed) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err("文件过大".into());}hash.update(&buffer[..n]);}
+                loop {if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err("文件过大".into());}hash.update(&buffer[..n]);}
                 if total!=meta.len() {return Err("文件已变化，请重新选择".into());}
                 file.rewind().await.map_err(|_|"文件不支持重新读取")?;
                 if let Some(a)=&mut self.active {if let Control::Offer{sha256,..}=&mut a.offer {*sha256=format!("{:x}",hash.finalize());}a.send=Some(Sending {file,offset:0,awaiting:0,finished:false});a.deadline=Instant::now()+Duration::from_secs(120);}
+                if self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)){self.terminal("cancelled","已取消发送");return Ok(())}
                 self.emit(self.active.as_ref().unwrap().offer.clone()).await?;self.progress("waiting",0,"等待对方接收");
             },
             Input::Accept(id)=> {if self.active.as_ref().is_some_and(|a|a.offer.id()==id && a.receive.is_none() && a.send.is_none()) {self.accept().await?;}},
@@ -179,6 +194,7 @@ impl Engine {
             Input::Wire(Message::Text(text))=>self.control(Control::parse(&text)?).await?,
             Input::Wire(Message::Binary(bytes))=>self.receive(&bytes).await?,
             Input::Wire(_)=>return Err("不支持的文件消息".into())
+            ,Input::TrackedSend(..)=>unreachable!()
         } Ok(())
     }
     async fn control(&mut self,c:Control)->Result<(),String> {
@@ -197,7 +213,7 @@ impl Engine {
                 self.progress("transferring",offset,"正在发送");self.pump().await?;
             },
             Control::Finish{..} if a.receive.is_some()=>self.finish().await?,
-            Control::Complete{..} if a.send.as_ref().is_some_and(|s|s.finished)=> {let size=match a.offer {Control::Offer{size,..}=>size,_=>0};self.progress("completed",size,"发送完成 · 校验一致");self.active=None;self.permit=None;},
+            Control::Complete{..} if a.send.as_ref().is_some_and(|s|s.finished)=> {let size=match a.offer {Control::Offer{size,..}=>size,_=>0};self.progress("completed",size,"发送完成 · 校验一致");self.clear();},
             Control::Cancel{..}=>self.terminal("cancelled","对方取消传输，未完成文件已清理"),
             Control::Reject{..}=>self.terminal("rejected","对方未接收此文件"),
             Control::Error{code,..}=>self.terminal("failed",&format!("传输失败：{code}，请重试")),
@@ -219,7 +235,7 @@ impl Engine {
         self.emit(Control::Accept {v:1,id}).await?;self.progress("transferring",0,"正在接收");Ok(())
     }
     async fn pump(&mut self)->Result<(),String> {
-        if self.cancel.load(Ordering::Relaxed) {return Err("传输已取消".into());}
+        if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {return Err("传输已取消".into());}
         let a=self.active.as_mut().ok_or("任务已结束")?;let size=match a.offer {Control::Offer{size,..}=>size,_=>0};let id=a.offer.id().to_string();
         let s=a.send.as_mut().ok_or("非发送任务")?;
         a.deadline=Instant::now()+Duration::from_secs(30);
@@ -262,7 +278,7 @@ impl Engine {
             self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
             published.keep=true;
         }
-        self.emit(Control::Complete{v:1,id}).await?;self.active=None;self.permit=None;Ok(())
+        self.emit(Control::Complete{v:1,id}).await?;self.clear();Ok(())
     }
 }
 impl Drop for Engine {fn drop(&mut self) {if self.active.is_some() {self.terminal("failed","连接已断开，未完成文件已清理");}}}
@@ -282,6 +298,18 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[tokio::test]async fn completed_owned_send_cannot_cancel_the_following_incoming_file(){
+        let dir=std::env::temp_dir().join(format!("linkos-completed-send-{}",crate::peripheral_protocol::random_id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();let source=dir.join("empty.txt");std::fs::write(&source,b"").unwrap();let hub=Hub::new(dir.clone(),received.clone());let (guard,mut wire)=hub.attach("session".into(),"phone".into(),"phone".into(),true);
+        async fn next(wire:&mut mpsc::Receiver<Message>)->Control{let m=tokio::time::timeout(Duration::from_secs(3),wire.recv()).await.unwrap().unwrap();Control::parse(m.to_text().unwrap()).unwrap()}
+        let handle=hub.send_tracked("phone",source.clone()).unwrap();let offer=next(&mut wire).await;assert_eq!(offer.id(),handle.id);hub.route("session",Message::Text(Control::Accept{v:1,id:handle.id.clone()}.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Finish{..}));hub.route("session",Message::Text(Control::Complete{v:1,id:handle.id.clone()}.text().into())).unwrap();tokio::time::timeout(Duration::from_secs(3),async{while !hub.snapshot().tasks.iter().any(|p|p.phase=="completed"){tokio::time::sleep(Duration::from_millis(5)).await}}).await.unwrap();drop(handle);
+        let id="d".repeat(32);let incoming=Control::Offer{v:1,id:id.clone(),name:"incoming.txt".into(),size:0,sha256:format!("{:x}",Sha256::digest(b""))};hub.route("session",Message::Text(incoming.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Accept{..}));hub.route("session",Message::Text(Control::Finish{v:1,id:id.clone()}.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Complete{..}));assert!(hub.snapshot().tasks.iter().any(|p|p.id==id&&p.phase=="completed"));assert_eq!(std::fs::read(received.join("incoming.txt")).unwrap(),b"");drop(guard);std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[tokio::test]async fn dropping_tracked_send_before_publish_cannot_cancel_the_next_file(){
+        let dir=std::env::temp_dir().join(format!("linkos-owned-send-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir_all(&dir).unwrap();let source=dir.join("original.txt");std::fs::write(&source,b"original").unwrap();let hub=Hub::new(dir.clone(),dir.join("Received"));let (_guard,mut wire)=hub.attach("session".into(),"phone".into(),"phone".into(),true);
+        let handle=hub.send_tracked("phone",source.clone()).unwrap();drop(handle);tokio::time::sleep(Duration::from_millis(50)).await;assert!(wire.try_recv().is_err());assert!(hub.snapshot().tasks.is_empty());
+        let kept=hub.send_tracked("phone",source.clone()).unwrap();let offer=tokio::time::timeout(Duration::from_secs(2),wire.recv()).await.unwrap().unwrap();assert_eq!(Control::parse(offer.to_text().unwrap()).unwrap().id(),kept.id);drop(kept);tokio::time::timeout(Duration::from_secs(2),async{loop{if hub.snapshot().tasks.iter().any(|p|p.phase=="cancelled"){break}tokio::time::sleep(Duration::from_millis(20)).await;}}).await.unwrap();
+        assert_eq!(std::fs::read(&source).unwrap(),b"original");drop(_guard);std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test] fn location_requires_a_completed_incoming_task() {
         let dir=std::env::temp_dir().join("linkos-location-policy");
         let hub=Hub::new(dir.clone(),dir.join("Received"));
