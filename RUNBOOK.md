@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 投屏交互与声音规划（2026-10-20，未实现）
+
+[设计及验收入口](docs/plans/Interactive_Mirroring.md)、[维护指导](.agents/skills/linkos-feature-maintenance/references/interactive-mirroring.md)。本轮仅源码/官方依据核对与#629文档静态检查，新增功能尚不可运行。设计确认后从最新main建立独立codex/interactive-mirroring工作区；先验证API31/API36无障碍手势/输入法、同projection音视频和Windows原生拖放，再更新实际协议/源码/API/命令和两阶段清单。现有投屏/共享耳机运行方式及其互斥不变；不要按规划文件名运行不存在的入口，也不能把系统分享接续记为任意App原生拖放通过。
+
 ## 系统相机组件补齐（2026-10-20）
 
 #627用户重新确认UAC后，原scripts/install-camera.ps1注册成功，C:/Program Files/LinkOS/Camera/LinkOSCameraSource.dll实际SHA与已验0.2.5一致，HKLM64本地CLSID的InprocServer32准确指向该路径；此前#623待办已完成。运行时解析的安装旁DLL位于Codex LocalCache等价路径，本次传入其完整实际路径并在提权进程内校验源摘要，避免依赖提权后的路径重定向。准确摘要/命令及清理见docs/verification/Release_0.2.5_2026-10-19.md补记。仅安装/注册核对，不扩大为真实媒体/手机验收通过。

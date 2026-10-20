@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-20 · 苹果投屏交互对齐设计待确认
+
+用户要求鼠标键盘、镜像内双向拖放和投屏声音达到苹果级别。基线9f06b454已核对实际投屏/共享声音互斥、viewer无输入/拖放和现有文件入口，免Root设计及系统差异集中[Interactive_Mirroring](docs/plans/Interactive_Mirroring.md)。新增无障碍/必要输入法设置、第三方App富内容能力与分享接续、Android锁屏边界需要一次设计确认后实施；这是规划，产品能力未变，没有构建/功能/设备/视觉/听感通过结论，也未改旧RD状态。#629仅main纯文档维护与静态核对；无worktree/缓存/安装或发布产物，不推送。后续从最新main创建codex/interactive-mirroring独立worktree，按计划先做能力验证再开发，不能把本轮当实现完成。
+
 ## 2026-10-20 · 系统相机组件已补齐
 
 用户要求重新弹出管理员确认，#627 UAC通过，原install-camera.ps1/regsvr32退出0；Program Files实际注册DLL摘要与0.2.5一致，HKLM64本地CLSID路径正确。已完成此前#623取消留下的注册待办，真实媒体/手机功能仍按原唯一清单待集中。路径/SHA及三文件1538逻辑字节清理结果见[0.2.5补记](docs/verification/Release_0.2.5_2026-10-19.md)；#628仅文档收尾，无源码/服务器重发/推送。
