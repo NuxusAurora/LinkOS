@@ -1,5 +1,9 @@
 # Handoff
 
+## 2026-10-20 · 0.2.7/code10 扫描发布候选通过
+
+用户要求把扫描发布服务器；版本7584929基于main b683ae9，只改八处版本元数据。#678 Rust10+157/core136/Node33/Python24、双APK/lint0错、原生/签名NSIS、公开0.2.6双端实际差分和篡改拒绝、API36扫描更新9与APK差分1、正式EXE/API0.2.7通过；限定解耦通过，测试资源已全部结束。真实纸张/OEM/双端PNG仍RD-069，安装/更新仍RD-059/060/066。摘要、辅助命令问题及后续发布/清理集中[0.2.7记录](docs/verification/Release_0.2.7_2026-10-20.md)；下一步固定候选按独立main票合入，再另票一次发布。未代理日常安装、不推送。
+
 ## 2026-10-20 · 手机扫描已合入并清理
 
 用户明确授权合入；集成实现2950e831（原c755ab3）保留main0d82e72/0.2.6/code9全部功能，六文档新增冲突逐项保留。#674 core136/双APK/lint0错、API36设备9与深色大字1通过，原生截图已查看、限定解耦通过。#675已将固定候选287f415快进本地main，218项输入规范化一致，gradlew.bat仅换行不同。3675文件/136915173逻辑字节任务包、缓存及原始证据已删除；管理worktree已归档，磁盘与Git登记移除，#676仅三文档收尾并移除活动登记。真实纸张/OEM/双端PNG收件继续[RD-069](docs/verification/Real_Device_Pending.md)。入口、版本/摘要/历史更正及清理集中[扫描指导](.agents/skills/linkos-feature-maintenance/references/document-scan.md)及[本轮记录](docs/verification/Document_Scan_2026-10-19.md)。公开0.2.6尚不含扫描，本轮不发布、安装日常或推送。
