@@ -27,4 +27,6 @@
 
 服务器本轮暂存 `/home/ubuntu/linkos-release-010-media-20261020-01` 和唯一回滚备份 `/var/backups/nuxus-homepage/linkos-0.2.10-20261021033159` 在成功核对后已删除，合计21文件/76091282逻辑字节，正式旧新载荷及共享锁保持。#721释放，SSH/NSIS维护进程结束，仅日常新版继续运行。
 
-本轮 `.builds/release-010`、Android build/.gradle/.kotlin、Windows dist/gen/target 已核对无跟踪内容、重解析点和活动依赖后删除，合计6641文件/2499812041逻辑字节；原始包、基线、日志、提取载荷、临时清单与编译缓存已不可用。`.tools` / node_modules 两个依赖 junction 已移除，共享目标保留；实际服务器正式载荷、日常安装和产品更新基线缓存保留。不推送Git。辅助进程只读检查命令首次外层PowerShell转义错误，后改为单引号literal命令完成空闲核对，未因此重复发布/安装或已通过验证。管理worktree在记录合入后归档，最终结果后补。
+本轮 `.builds/release-010`、Android build/.gradle/.kotlin、Windows dist/gen/target 已核对无跟踪内容、重解析点和活动依赖后删除，合计6641文件/2499812041逻辑字节；原始包、基线、日志、提取载荷、临时清单与编译缓存已不可用。`.tools` / node_modules 两个依赖 junction 已移除，共享目标保留；实际服务器正式载荷、日常安装和产品更新基线缓存保留。不推送Git。辅助进程只读检查命令首次外层PowerShell转义错误，后改为单引号literal命令完成空闲核对，未因此重复发布/安装或已通过验证。
+
+#722固定5b65682de82b105557ec218e3bb1e0fde82fd1b9已快进main并核对干净，仅七文档、运行输入未变。空闲无票/进程依赖后管理worktree归档成功，磁盘路径及Git登记已移除（归档前666文件/5066707逻辑字节checkout；Git可恢复快照保留）。#723仅在main串行更新HANDOFF/RUNBOOK/本文/workbook四文档，移除自有活动登记；不增加构建/测试/发布/安装次数。上述为文件逻辑大小，未测量实际磁盘净释放字节。

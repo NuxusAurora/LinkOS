@@ -2,6 +2,8 @@
 
 当前正式0.2.10/code13已发布，日常电脑已用同一签名NSIS更新：#719必要构建/签名/真实差分、#720合入、#721一次发布与实际安装核对通过，身份/绑定/收件保持。沿用 build-release.ps1、package-release.py、scripts/server/publish-linkos.py；桌面维护须经 standalone-process.py 正常上下文，核对真实EXE/状态与API，避免Codex/MSIX影子路径。用户要求不追加业务回归/AVD，准确摘要及清理见 docs/verification/Release_0.2.10_2026-10-20.md。
 
+0.2.10任务包/差分基线副本/原始证据/编译缓存及服务器暂存/备份已清理，管理worktree已归档并从磁盘/Git移除；复核须按源码重新构建，不引用已删除原始文件。#722保存发布记录，#723仅文字收尾；日常安装、生产数据、正式服务器载荷与实际更新运行基线保留。
+
 图片和视频发送（2026-10-20）：双端首页「发图片和视频」，手机聊天/悬浮胶囊附件同样支持；手机使用 ImageAndVideo，旧系统保持双MIME选择，电脑合并图片及常见视频扩展名。入口/边界见功能维护 references/files.md；本轮只跑媒体入口与选择器聚焦验收，不执行 windows-check/android-check 或其他整套回归。#717已合入main，任务包/原始证据/缓存已清理、worktree已归档，复跑从源码重建，实体仍RD-081集中；记录见 docs/verification/Send_Media_2026-10-20.md。
 
 ## 固定身份与正常桌面运行时（2026-10-20）
