@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.10/code13本轮沿用 scripts/build-release.ps1、package-release.py 与 scripts/server/publish-linkos.py；既有0.2.9完整载荷按服务器SHA恢复差分基线，签名及Android原证书保持。用户授权发布和更新电脑，只做必要发布/安装核对，不重跑业务回归。状态见 docs/verification/Release_0.2.10_2026-10-20.md。
+
 图片和视频发送（2026-10-20）：双端首页「发图片和视频」，手机聊天/悬浮胶囊附件同样支持；手机使用 ImageAndVideo，旧系统保持双MIME选择，电脑合并图片及常见视频扩展名。入口/边界见功能维护 references/files.md；本轮只跑媒体入口与选择器聚焦验收，不执行 windows-check/android-check 或其他整套回归。#717已合入main，任务包/原始证据/缓存已清理、worktree已归档，复跑从源码重建，实体仍RD-081集中；记录见 docs/verification/Send_Media_2026-10-20.md。
 
 ## 固定身份与正常桌面运行时（2026-10-20）

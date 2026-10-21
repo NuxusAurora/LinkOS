@@ -8,6 +8,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+0.2.10/code13正式发布与电脑安装准备：图片/视频发送及固定身份修复已在main，继续原签名/完整包/差分/发布和正常桌面维护入口；用户限定只做发布必要检查，详情见[更新指导](references/package-delta.md)及Release_0.2.10_2026-10-20记录。
+
 2026-10-20图片和视频发送入口：双端首页、手机聊天/悬浮附件及旧系统双MIME选择器、电脑扩展名筛选维护见[文件指导](references/files.md)。本轮按用户要求只做媒体入口聚焦验收，实际结果集中 docs/verification/Send_Media_2026-10-20.md。
 
 2026-10-20固定身份跨启动环境修复维护入口：[正式桌面运行时](references/desktop-runtime.md)。覆盖Codex/MSIX AppData影子根因、同用户桌面启动/物理目录与profile锁、API/安装维护上下文、开机晚到Wi-Fi及跨天/冷启/覆盖安装回归；当前阶段与限制见专项验证记录，不能把影子EXE/状态核对当作真实日常安装。
