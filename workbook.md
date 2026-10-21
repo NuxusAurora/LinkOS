@@ -174,18 +174,6 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-19 single-end-controls收尾：实现5427987/集成157bb2c，最终#600前端25/Rust142/core119、两APK/lint/原生EXE/API和API36组件12+真实TLS完整单端链路通过，限定解耦通过；#604固定53dc35a快进main并核对398项实际输入一致。12176文件/11,393,370,905逻辑字节任务产物已清理，工作区已管理归档并确认目录/Git登记移除，原始产物不可用、共享依赖保留。准确证据、失败更正、摘要与复跑集中docs/verification/Single_End_Controls_2026-10-19.md，实体仍RD-070待集中。未替换日常两端/发布，不推送；本任务活动登记结束，#605仅文字收尾。
 
 
-## task: send-media-20261020
-- 负责人：当前聊天主代理
-- 开始：2026-10-20T18:46:10.068637-07:00
-- 更新：2026-10-20T19:40:04.571688-07:00
-- 状态：进行中
-- 正在做：实现882d93c/集成87924af与#714/#716限定通过，RD-081已登记，包/原始证据及独占缓存已清理，准备排队快进main
-- 为什么：用户要求发图片变为发图片和视频，不跑多余回归测试
-- 涉及范围：Android MainActivity/ImagePickerContract/PhoneLayout/ChatScreen/ChatService；Windows main/send_file；对应维护与交接
-- 共享资源：仅本任务输出；测试先取号，范围限媒体选择和入口
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/send-media/LinkOS/.builds/send-media
-- 当前改动/影响：产品代码与#710编译/Edge通过版本保持；测试脚本两次误报已修复，#714单项通过；共享Gradle缓存，node_modules仅junction，独占输出在本worktree
-- 解耦约定：界面仅更改入口文案，系统选择器负责图片/视频筛选，结果沿用sendSelected/send_file及文件引擎；保留取消/失败复位、会话/草稿生命周期，不新增协议/权限/传输状态
-- 协作提示：main的scripts/__pycache__不是本任务产物，保留
+2026-10-20 send-media-20261020结束：实现882d93c/集成87924af，#710限定编译/Edge与#714 API36单项、#716同步输入复核通过；#717固定bd48b9b已合入main。3890文件129452171逻辑字节任务包/证据/缓存删除，665文件5050286逻辑字节checkout管理归档且磁盘/Git登记移除，共享依赖与Git快照保持。实体RD-081待集中，准确摘要/脚本失败与清理集中docs/verification/Send_Media_2026-10-20.md；#718仅四文档收尾，移除活动登记，无整套回归、日常安装、发布或推送。
 
 2026-10-20 stable-device-identity-20261020收尾：实现5ccbe80/#711第一阶段通过，#713固定e8530a3已快进main，实体RD-080待集中；#715仅四文档收尾。约7.59GB逻辑任务缓存/两隔离profile与单个可重建pyc已清理，管理worktree归档且磁盘/Git登记移除，自有活动登记结束。实际结果、换行核对及清理数量集中docs/verification/Stable_Device_Identity_2026-10-20.md；原始包/证据不再可用，日常安装/生产密钥/共享依赖保持，不发布/推送。

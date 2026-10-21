@@ -24,4 +24,6 @@
 
 真机集中条目为 RD-081；维护入口为 `.agents/skills/linkos-feature-maintenance/references/files.md`。构建依赖复用主工作区 node_modules（本任务 junction）及 Gradle 下载/转换缓存，项目输出均在本任务 worktree。合入前须包含最新 main 并核对本轮相关输入。
 
-本轮两 APK、原始日志/截图/输入清单及独占 Android build/.gradle/.kotlin、`.builds/send-media` 已删除，3890文件、129452171逻辑字节，精确目标均确认不存在；两个共享依赖目标保持，唯一 node_modules junction 入口已移除。原始证据不再可用，复跑须从源码重建；只保留本文字结论及摘要。源码 worktree 待合入后按管理工具归档。
+本轮两 APK、原始日志/截图/输入清单及独占 Android build/.gradle/.kotlin、`.builds/send-media` 已删除，3890文件、129452171逻辑字节，精确目标均确认不存在；两个共享依赖目标保持，唯一 node_modules junction 入口已移除。原始证据不再可用，复跑须从源码重建；只保留本文字结论及摘要。余下665文件、5050286逻辑字节源码 checkout 已由管理工具归档，附件为 archived_worktree、Git登记与磁盘目录均移除；Git提交/恢复快照保留，不将逻辑字节数称为实际物理磁盘净释放量。
+
+#717 固定候选 `bd48b9bcaaff0dedc11428ba33810337e1c3a67f` 已从 `47e04d10dc84ee0a835e52b2fac3f22ed26e4d69` 快进本地 main，SHA相等及干净 checkout 核对通过并立即释放。#718 仅更新本记录、HANDOFF、RUNBOOK、workbook 收尾并移除自己的活动条目，未改变运行源码或重跑测试；真机仍 RD-081 待集中，未安装日常、发布或推送。
