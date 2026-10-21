@@ -19,6 +19,12 @@
 
 ## 发布与安装状态
 
-待按固定候选入队合入后，一次使用原发布器/aurora-release锁上传发布；随后用同一签名安装器经正常桌面上下文覆盖电脑端，核对真实版本/EXE/PID/API、身份与绑定/收件保持。当前仅已打包，尚未发布或替换日常电脑。真实手机/OEM、自然隔夜、后续系统更新及媒体实收仍为唯一清单 RD-059/060/066/080/081，不能从本次构建或包校验推断通过。
+#720将固定候选9cf11ed6a6eed39c789a47414eabd3d59fd7021d快进main，347项生产输入一致；#721经原发布器及aurora-release锁一次发布成功，回执时间2026-10-21 03:31:59 UTC（本地10月20日）。四公网JSON（两latest及两delta）与候选完全一致，四下载HEAD大小一致，服务器四新载荷SHA及两份旧0.2.9/code12载荷SHA保持。未重复下载公网完整载荷，不称公网完整下载SHA通过。
 
-本轮独占目录为 `.builds/release-010`，复用的 `.tools` / node_modules 均为依赖 junction；原始包、基线、日志、提取载荷、临时清单及编译缓存在发布/安装完成且无依赖后删除，只保留本文字摘要。实际服务器正式载荷、日常安装和产品更新基线缓存保留；不推送Git。
+安装前API确认无活动传输/屏幕/外设请求，音频已为断连failed终态；只停止路径及摘要匹配的日常0.2.9进程8060。相同签名NSIS经standalone-process.py正常桌面上下文静默安装退出0，重新启动后真实ProductVersion及API均0.2.10，实际API进程31788；EXE摘要与上列包内载荷完全一致。原identity.dpapi及其余持久配置摘要保持，1个可信设备规范化内容相同（仅last_seen更新），22收件内容/目录相同，自动更新仍启用。无生产数据复制到测试profile或服务器，没有重新注册未改动的系统相机组件。
+
+下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.10/LinkOS-0.2.10-setup.exe)、[Android](https://nuxusaurora.cn/updates/linkos/android/13/LinkOS.apk)。本轮未代理手机安装；真实手机/OEM、自然隔夜、后续系统更新及媒体实收仍为唯一清单 RD-059/060/066/080/081，不能由发布/桌面维护核对推断功能通过。
+
+服务器本轮暂存 `/home/ubuntu/linkos-release-010-media-20261020-01` 和唯一回滚备份 `/var/backups/nuxus-homepage/linkos-0.2.10-20261021033159` 在成功核对后已删除，合计21文件/76091282逻辑字节，正式旧新载荷及共享锁保持。#721释放，SSH/NSIS维护进程结束，仅日常新版继续运行。
+
+本轮 `.builds/release-010`、Android build/.gradle/.kotlin、Windows dist/gen/target 已核对无跟踪内容、重解析点和活动依赖后删除，合计6641文件/2499812041逻辑字节；原始包、基线、日志、提取载荷、临时清单与编译缓存已不可用。`.tools` / node_modules 两个依赖 junction 已移除，共享目标保留；实际服务器正式载荷、日常安装和产品更新基线缓存保留。不推送Git。辅助进程只读检查命令首次外层PowerShell转义错误，后改为单引号literal命令完成空闲核对，未因此重复发布/安装或已通过验证。管理worktree在记录合入后归档，最终结果后补。
