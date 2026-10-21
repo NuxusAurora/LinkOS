@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-20设备身份修复：已证实Codex/MSIX把同一逻辑AppData映射到影子e1身份，日常实际c530身份不同；正式启动统一正常桌面上下文/物理目录/profile锁、API客户端边界及开机延迟Wi-Fi恢复。#711第一阶段通过：Rust10+165、Python2/API3、前端27、core144/双APK/lint、API36三宿主冷启/+3天/同APK覆盖安装、签名NSIS/篡改拒绝与实际载荷启动；资源已释放，准备按FIFO合入main。准确证据/限制见[专项记录](docs/verification/Stable_Device_Identity_2026-10-20.md)。自然隔夜/系统重启/未来版本待集中真机；未改生产密钥、未合并历史不同身份，未替换日常/发布/推送。
+2026-10-20设备身份修复：实现5ccbe80，已证实Codex/MSIX把同一逻辑AppData映射到影子e1身份，日常实际c530身份不同；正式启动统一正常桌面上下文/物理目录/profile锁、API客户端边界及开机延迟Wi-Fi恢复。#711第一阶段通过：Rust10+165、Python2/API3、前端27、core144/双APK/lint、API36三宿主冷启/+3天/同APK覆盖安装、签名NSIS/篡改拒绝与实际载荷启动；资源已释放，准备按FIFO合入main。准确证据/限制见[专项记录](docs/verification/Stable_Device_Identity_2026-10-20.md)。自然隔夜/系统重启/未来版本统一待[RD-080](docs/verification/Real_Device_Pending.md)集中真机；未改生产密钥、未合并历史不同身份，未替换日常/发布/推送。
 
 电脑日常0.2.9已覆盖安装：#699正式NSIS退出0，安装版本0.2.9、日常进程12500已重新启动；用户要求免测试，未验证功能/实体。应用数据未删除；本次临时安装包清理被环境策略拒绝，具体路径见workbook。
 
