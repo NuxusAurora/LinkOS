@@ -17,6 +17,8 @@ fn consume_test_video(video:Arc<crate::screen_video::Hub>)->tokio::task::JoinHan
 }
 
 use super::*;
+#[path="session_identity_tests.rs"]
+mod identity_resume_tests;
 
 #[tokio::test(flavor="multi_thread",worker_threads=2)]
 #[ignore="API36 ParallelInstanceDeviceTest plus authenticated desktop operations API; isolated state only"]
@@ -182,6 +184,37 @@ fn changed_route_keeps_identity_and_selects_current_address() {
     assert_eq!(current_endpoint("wss://192.168.1.2:53317/linkos",&[]),"");
     assert_eq!(current_endpoint("wss://127.0.0.1:43317/linkos",&[]),"wss://127.0.0.1:43317/linkos");
     std::fs::remove_dir_all(dir).unwrap();
+}
+#[tokio::test]
+async fn boot_without_network_recovers_original_identity_when_address_arrives() {
+    let dir=temp_dir("boot-network");
+    let original=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap().id;
+    let key=std::fs::read(dir.join("identity.dpapi")).unwrap();
+    crate::connection_settings::ConnectionSettings{wifi:true,bluetooth:false,ip:"192.168.1.5".into()}.save(&dir).unwrap();
+    let mut service=SessionService::isolated(dir.clone(),dir.join("received"));
+    service.restore_channels_at(&[]).await;
+    assert!(!service.snapshot().wifi_running);assert!(service.waiting_for_wifi);
+    service.recover_deferred_wifi_at(&[]).await;assert!(service.waiting_for_wifi);
+    service.recover_deferred_wifi_at(&["127.0.0.1".into()]).await;
+    assert!(service.snapshot().wifi_running);assert_eq!(service.snapshot().server_id,original);assert!(!service.waiting_for_wifi);
+    assert_eq!(std::fs::read(dir.join("identity.dpapi")).unwrap(),key);
+    let endpoint=service.snapshot().wifi_endpoint;
+    service.recover_deferred_wifi_at(&["127.0.0.1".into()]).await;assert_eq!(service.snapshot().wifi_endpoint,endpoint);
+    service.stop().await;drop(service);std::fs::remove_dir_all(dir).unwrap();
+}
+#[tokio::test]
+async fn deferred_boot_respects_disabled_wifi_and_does_not_replace_a_lost_key() {
+    let dir=temp_dir("boot-disabled");
+    crate::connection_settings::ConnectionSettings{wifi:true,bluetooth:false,ip:String::new()}.save(&dir).unwrap();
+    let mut service=SessionService::isolated(dir.clone(),dir.join("received"));
+    service.restore_channels_at(&[]).await;service.remember_channels(Some(false),None,None).unwrap();
+    service.recover_deferred_wifi_at(&["127.0.0.1".into()]).await;assert!(!service.snapshot().wifi_running);assert!(!dir.join("identity.dpapi").exists());
+    service.remember_channels(Some(true),None,None).unwrap();service.restore_channels_at(&[]).await;
+    std::fs::write(dir.join("trusted_devices.json"),br#"{"version":1,"devices":[]}"#).unwrap();
+    service.recover_deferred_wifi_at(&["127.0.0.1".into()]).await;
+    assert!(!service.snapshot().wifi_running);assert!(!service.waiting_for_wifi);assert!(!dir.join("identity.dpapi").exists());
+    assert!(service.snapshot().detail.contains("私钥丢失"));
+    service.stop().await;drop(service);std::fs::remove_dir_all(dir).unwrap();
 }
 fn auth(key: &SigningKey, server_id: &str, challenge: &str, token: &str) -> Auth {
     let mut a = Auth { v: 1, mode: if token.is_empty() { "resume" } else { "pair" }.into(), public_key: protocol::b64(key.verifying_key().to_public_key_der().unwrap().as_bytes()), name: "测试手机".into(), token: token.into(), signature: String::new() };

@@ -187,3 +187,5 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 当前改动/影响：产品代码与#710编译/Edge通过版本保持；测试脚本两次误报已修复，#714单项通过；共享Gradle缓存，node_modules仅junction，独占输出在本worktree
 - 解耦约定：界面仅更改入口文案，系统选择器负责图片/视频筛选，结果沿用sendSelected/send_file及文件引擎；保留取消/失败复位、会话/草稿生命周期，不新增协议/权限/传输状态
 - 协作提示：main的scripts/__pycache__不是本任务产物，保留
+
+2026-10-20 stable-device-identity-20261020收尾：实现5ccbe80/#711第一阶段通过，#713固定e8530a3已快进main，实体RD-080待集中；#715仅四文档收尾。约7.59GB逻辑任务缓存/两隔离profile与单个可重建pyc已清理，管理worktree归档且磁盘/Git登记移除，自有活动登记结束。实际结果、换行核对及清理数量集中docs/verification/Stable_Device_Identity_2026-10-20.md；原始包/证据不再可用，日常安装/生产密钥/共享依赖保持，不发布/推送。

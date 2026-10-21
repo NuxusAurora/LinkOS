@@ -2,6 +2,16 @@
 
 图片和视频发送（2026-10-20）：双端首页「发图片和视频」，手机聊天/悬浮胶囊附件同样支持；手机使用 ImageAndVideo，旧系统保持双MIME选择，电脑合并图片及常见视频扩展名。入口/边界见功能维护 references/files.md；本轮只跑媒体入口与选择器聚焦验收，不执行 windows-check/android-check 或其他整套回归。记录见 docs/verification/Send_Media_2026-10-20.md。
 
+## 固定身份与正常桌面运行时（2026-10-20）
+
+实现5ccbe80已随#713/e8530a3合入main，#711第一阶段通过；本轮包/原始证据/独占缓存与隔离profile已删除，管理worktree已归档，后续按源码重建。准确摘要/清理及换行核对集中下方专项记录；日常安装尚未替换，实体统一RD-080。
+
+维护/命令/边界集中[正式桌面运行时指导](.agents/skills/linkos-feature-maintenance/references/desktop-runtime.md)，当前阶段与证据见[专项记录](docs/verification/Stable_Device_Identity_2026-10-20.md)。Codex/MSIX可能把逻辑AppData/安装路径重定向到包LocalCache；比较版本或SHA前必须确认物理路径，`GetPackageFullName`无包不足以排除重定向。
+
+默认正式API客户端会转交正常用户桌面上下文；显式测试profile保持隔离。已授权的安装/维护用 `py -3 -B scripts/standalone-process.py --wait --timeout 120 -- <绝对程序路径> <参数...>`，子程序把结果写明确路径，不假设原始启动PID就是最终日常PID；核对实际API PID/EXE与物理数据目录。内部正式启动标记不是用户配置，也不代替目录校验；不自动复制/合并历史不同密钥。
+
+开机已启用Wi-Fi但暂无地址时，每三秒检查延迟启动意图，地址出现后尝试原服务一次。用户关闭会清除此意图，存储/身份/端口错误明确失败，蓝牙不循环重置。实现5ccbe80/#711第一阶段已通过，完整回归与API36入口见维护指导；三天控制器时钟/同版本覆盖安装不代表真实隔夜或下一版本更新，实体统一RD-080。
+
 0.2.9已按用户明确免测授权合入main，任务工作区与构建缓存已清理归档；后续从源码重建，原本地包不再可用。清理/票号见docs/verification/Release_0.2.9_2026-10-20.md。
 
 当前发布0.2.9/code12，含外设扫描入口及电脑当前版本/手动更新；用户明确跳过复测并授权合入main。手机入口为设备→摄像头与麦克风→扫描；第一排扫描/拍照给电脑，第二排开启摄像头/开启麦克风。发布及清理见docs/verification/Release_0.2.9_2026-10-20.md；不将免测交付记为第一阶段通过。

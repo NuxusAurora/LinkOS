@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-20默认正式目录的客户端反重定向与一次性有界返回见[桌面运行时](desktop-runtime.md)：`scripts/desktop-api.py`从包宿主启动时转交同用户正常桌面上下文，显式测试profile维持隔离。服务路由/认证/权限不扩展；安装/持久状态验证同样必须确认实际物理目录。
+
 2026-10-20镜像API：GET `/v1/mirror`，POST input/release/files/cancel-files/deliver/drag，PUT volume，均在`/v1/mirror/`；停止复用`/v1/screen/stop`。严格body、当前镜像ID/显示代际/编辑器token，files异步返回accepted+batch，GET批次显示真实手机交付结果，不能当消息已发送。drag仅已校验文件token、无任意路径读取；files仅明确本地文件并复用原传输。`mirror_commands.rs`组合至相同Hub/服务，不修改系统权限/发起新采集。协议desktop-api-v1、脚本desktop-api.py、完整源码/限制/验证见[交互维护](interactive-mirroring.md)。
 
 2026-10-20新增`POST /v1/files/save-to-phone`（device/path，严格同send校验），复用desktop_operations::save_to_phone/文件Hub的save用途，接收位置由Android固定；请求只表示入队，GET /v1/files观察实际complete/failed。`scripts/desktop-api.py --path`已登记，原loopback/DPAPI/限长、唯一可信会话及测试fixtures不变；无原始剪贴板读写接口。契约与联调入口见transfer-v1/desktop-api-v1及[媒体剪贴板指导](clipboard.md#双向图片视频2026-10-20)。

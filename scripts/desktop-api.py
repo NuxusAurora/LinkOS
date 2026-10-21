@@ -10,6 +10,8 @@ import re
 import sys
 import urllib.error
 import urllib.request
+import importlib.util
+import tempfile
 
 
 def unprotect(value):
@@ -45,7 +47,32 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def call(state_dir, method, path, body=None):
+def call(state_dir, method, path, body=None, *, _standalone=False):
+    # A tool launched by a packaged desktop host can see a different physical
+    # AppData despite GetPackageFullName reporting no package. Production calls
+    # must reach the normal desktop descriptor; explicit test profiles stay put.
+    production = Path(os.environ.get("LOCALAPPDATA", "")) / "dev.linkos.desktop"
+    if os.name == "nt" and os.path.normcase(os.path.abspath(state_dir)) == os.path.normcase(str(production)):
+        spec = importlib.util.spec_from_file_location("linkos_desktop_runtime", Path(__file__).parent / "lib/desktop_runtime.py")
+        runtime = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runtime)
+        if _standalone:
+            if runtime.redirected(Path(state_dir) / "local-api.json"):
+                raise ValueError("Desktop API descriptor is still redirected")
+        else:
+            with tempfile.TemporaryDirectory(prefix="linkos-api-") as temporary:
+                # Resolve the existing temporary directory to its actual path so
+                # both runtime contexts address the same one-shot result file.
+                output = Path(runtime.physical_path(temporary)) / "result.json"
+                argv = [sys.executable, "-B", str(Path(__file__).absolute()), "--desktop-context", "--state-dir", str(state_dir), "--method", method, "--path", path, "--output", str(output)]
+                if body is not None:
+                    argv += ["--json", json.dumps(body, ensure_ascii=False, separators=(",", ":"))]
+                with runtime.launch(argv) as child:
+                    if child.wait(60) != 0:
+                        raise ValueError("Standalone desktop API request failed; do not repeat mutations automatically")
+                if output.stat().st_size > 1048576:
+                    raise ValueError("API response too large")
+                return json.loads(output.read_text("utf-8"))
     manifest = Path(state_dir) / "local-api.json"
     if manifest.stat().st_size > 32768:
         raise ValueError("API descriptor too large")
@@ -76,8 +103,10 @@ def main():
     parser.add_argument("--path", choices=['/v1/mirror', '/v1/mirror/input', '/v1/mirror/release', '/v1/mirror/volume', '/v1/mirror/files', '/v1/mirror/cancel-files', '/v1/mirror/deliver', '/v1/mirror/drag', '/v1/ui/notification-center', '/v1/update', '/v1/update/configuration', '/v1/files', '/v1/files/send', '/v1/files/save-to-phone', '/v1/files/action', '/v1/files/reveal', '/v1/files/open', '/v1/files/folder', '/v1/peripherals', '/v1/peripherals/request', '/v1/peripherals/copy-photo', '/v1/peripherals/photo-preview', '/v1/screen', '/v1/screen/stop', '/v1/clipboard', '/v1/clipboard/configuration', "/v1/notifications", "/v1/notifications/configuration", "/v1/notifications/action", "/v1/status", "/v1/chat", "/v1/channels/wifi", "/v1/channels/bluetooth", "/v1/connection/stop", "/v1/audio/status", "/v1/audio/devices", "/v1/audio/configuration", "/v1/audio/volume", "/v1/audio/stop"], default="/v1/status")
     parser.add_argument("--json", dest="body", help="JSON body; camera flip: /v1/peripherals/request with device, op=camera_flip, entry=current camera request ID, offset=0, audio=null")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--desktop-context", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
-    result = call(args.state_dir, args.method, args.path, None if args.body is None else json.loads(args.body))
+    body = None if args.body is None else json.loads(args.body)
+    result = call(args.state_dir, args.method, args.path, body, _standalone=True) if args.desktop_context else call(args.state_dir, args.method, args.path, body)
     text = json.dumps(result, ensure_ascii=False, indent=2)
     if args.output:
         args.output.write_text(text + "\n", "utf-8")

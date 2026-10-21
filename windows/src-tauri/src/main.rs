@@ -182,12 +182,19 @@ async fn transfer_action(device:String,id:String,action:String,state:tauri::Stat
 mod desktop_update;
 mod update_delta;
 mod startup;
+mod desktop_runtime;
 #[tauri::command]fn desktop_update_status(state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->desktop_update::Snapshot{state.snapshot()}
 #[tauri::command]fn desktop_update_configure(enabled:bool,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<desktop_update::Snapshot,String>{state.configure(enabled)}
 #[tauri::command]fn desktop_update_check(app:tauri::AppHandle,sessions:tauri::State<'_,Sessions>,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<(),String>{state.request_check(app,sessions.inner().clone())}
 fn main() {
     let local=std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_default();
-    let config=runtime_config::RuntimeConfig::parse(std::env::args().skip(1).filter(|arg|arg!="--background"),&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    let (startup_args,desktop_child)=desktop_runtime::arguments(std::env::args_os().skip(1).collect()).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    let config=runtime_config::RuntimeConfig::parse(startup_args.iter().filter(|arg|arg.as_os_str()!=std::ffi::OsStr::new("--background")).map(|arg|arg.to_string_lossy().into_owned()),&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    if !config.testing() && !desktop_child {
+        let result=std::env::current_exe().map_err(|e|e.to_string()).and_then(|exe|desktop_runtime::relaunch(&exe,&startup_args));
+        if let Err(error)=result {eprintln!("{error}");std::process::exit(1)}
+        return;
+    }
     // Hold the OS handle for the complete app lifetime, including hidden/tray mode.
     // This happens before any identity, listener, tray or window is created.
     #[cfg(windows)]
@@ -213,10 +220,12 @@ fn main() {
         .manage(status)
         .setup(|app| {
             let config=app.state::<runtime_config::RuntimeConfig>();
-            let mut service=if let Some(root)=&config.root {session::SessionService::isolated(root.join("state"),root.join("received"))}else{session::SessionService::with_received_dir(app.path().app_local_data_dir()?,app.path().document_dir()?.join("LinkOS/Received"))};
+            let state_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            if !config.testing(){app.manage(desktop_runtime::guard(&state_dir).map_err(std::io::Error::other)?);}
+            let mut service=if let Some(root)=&config.root {session::SessionService::isolated(state_dir.clone(),root.join("received"))}else{session::SessionService::with_received_dir(state_dir.clone(),app.path().document_dir()?.join("LinkOS/Received"))};
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             if let Some(root)=&config.root{native.confine_sources(root.join("fixtures"));}
-            let clipboard_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            let clipboard_dir=state_dir.clone();
             if let Err(error)=service.audio.load_settings(&clipboard_dir){eprintln!("声音设置未恢复：{error}");}
             service.notifications=notifications::Hub::open(clipboard_dir.clone()).map_err(std::io::Error::other)?;
             if let Err(error)=native.clean_abandoned_media(&clipboard_dir){eprintln!("{error}");}
@@ -247,7 +256,7 @@ fn main() {
             app.manage(Business{files:service.files.clone(),chat:service.chat.clone(),clipboard:service.clipboard.clone(),peripherals:service.peripherals.clone()});
                         let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
             let api_sessions=sessions.clone();
-            let api_dir=if let Some(root)=&config.root{root.join("state")}else{app.path().app_local_data_dir()?};
+            let api_dir=state_dir.clone();
             let updates=if config.testing(){desktop_update::Updates::disabled("测试实例不检查或安装更新")}else{desktop_update::Updates::open(&api_dir).unwrap_or_else(|_|desktop_update::Updates::disabled("更新设置不可用"))};
             app.manage(updates.clone());let api_updates=updates.clone();let api_app=app.handle().clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
@@ -265,7 +274,7 @@ fn main() {
             app.manage(LocalApi(std::sync::Mutex::new(api)));
             if !config.testing(){updates.start(app.handle().clone(),sessions.clone());}
             app.manage(sessions);
-            let update_root=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
+            let update_root=state_dir.clone();
             let testing=config.testing();
             app.manage(phone_update::Updater::start(move|stop|Ok(Box::new(phone_update_usb::Usb::new(&update_root,stop,testing)?))));
             if let Some(root)=&config.root {
@@ -283,7 +292,10 @@ fn main() {
             tauri::async_runtime::spawn(async move {loop {tokio::time::sleep(std::time::Duration::from_millis(350)).await;let hub=peripherals.clone();let _=tauri::async_runtime::spawn_blocking(move||hub.tick()).await;}});
             if !config.testing() {
                 let handle=app.handle().clone();
-                tauri::async_runtime::spawn(async move {handle.state::<Sessions>().lock().await.restore_channels().await;});
+                tauri::async_runtime::spawn(async move {
+                    handle.state::<Sessions>().lock().await.restore_channels().await;
+                    loop {tokio::time::sleep(std::time::Duration::from_secs(3)).await;handle.state::<Sessions>().lock().await.recover_deferred_wifi().await;}
+                });
             }
             floating::create(app)?;
             if !config.testing(){startup::register();if std::env::args().any(|arg|arg=="--background"){if let Some(window)=app.get_webview_window("main"){let _=window.hide();}}}
