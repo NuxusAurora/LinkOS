@@ -141,6 +141,7 @@ pub struct SessionService {
     bluetooth_task: Option<ServiceTask>,
     bluetooth: Option<crate::rfcomm::Listener>,
     startup_notice: String,
+    waiting_for_wifi: bool,
 }
 impl SessionService {
     #[cfg(test)]
@@ -149,7 +150,7 @@ impl SessionService {
         let files=crate::transfer::Hub::new(dir.clone(),received);
         let video=Arc::new(crate::screen_video::Hub::default());let mirror=crate::mirror::Hub::new(video.clone());
         Self { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
-            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new() }
+            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new(), waiting_for_wifi:false }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
         let mut settings = crate::connection_settings::ConnectionSettings::load(&self.dir)?;
@@ -157,10 +158,15 @@ impl SessionService {
         if let Some(value) = bluetooth { settings.bluetooth = value; }
         if let Some(value) = ip { settings.ip = value; }
         settings.save(&self.dir)?;
+        if wifi==Some(false){self.waiting_for_wifi=false;}
         self.startup_notice.clear();
         Ok(())
     }
     pub async fn restore_channels(&mut self) {
+        self.restore_channels_at(&addresses()).await;
+    }
+    async fn restore_channels_at(&mut self,available:&[String]) {
+        self.waiting_for_wifi=false;
         let settings = match crate::connection_settings::ConnectionSettings::load(&self.dir) {
             Ok(value) => value,
             Err(error) => { self.startup_notice = error; return; }
@@ -168,14 +174,25 @@ impl SessionService {
         if let Err(error) = self.shared_state() { self.startup_notice = error; return; }
         let mut errors = Vec::new();
         if settings.wifi {
-            if let Some(ip) = settings.address(&addresses()) {
+            if let Some(ip) = settings.address(available) {
                 if let Err(error) = self.start(ip).await { errors.push(error); }
-            } else { errors.push("Wi-Fi 无可用地址".into()); }
+            } else { self.waiting_for_wifi=true; }
         }
         if settings.bluetooth {
             if let Err(error) = self.start_bluetooth().await { errors.push(error); }
         }
         self.startup_notice = errors.join("；");
+    }
+    pub async fn recover_deferred_wifi(&mut self) {self.recover_deferred_wifi_at(&addresses()).await;}
+    async fn recover_deferred_wifi_at(&mut self,available:&[String]) {
+        if !self.waiting_for_wifi{return}
+        let settings=match crate::connection_settings::ConnectionSettings::load(&self.dir){Ok(s)=>s,Err(e)=>{self.waiting_for_wifi=false;self.startup_notice=e;return}};
+        if !settings.wifi || self.wifi_task.as_ref().is_some_and(ServiceTask::running){self.waiting_for_wifi=false;return}
+        let Some(ip)=settings.address(available) else{return};
+        // Retry only a deferred no-address startup. Storage/identity/bind failures
+        // remain explicit, and physical Bluetooth is not reset in a retry loop.
+        self.waiting_for_wifi=false;
+        if let Err(e)=self.start(ip).await {if !self.startup_notice.is_empty(){self.startup_notice.push_str("；");}self.startup_notice.push_str(&e);}
     }
     pub fn isolated(dir:PathBuf,received:PathBuf)->Self {
         let mut service=Self::with_received_dir(dir.clone(),received.clone());
@@ -209,6 +226,7 @@ impl SessionService {
             if let Some(e)=&s.fault {detail=e.clone();}
         }}
         if !self.startup_notice.is_empty() { detail = self.startup_notice.clone(); }
+        if self.waiting_for_wifi {detail.push_str("；Wi-Fi 等待网络恢复");}
         if let Some(error)=self.files.configuration_error(){detail=format!("{detail}；文件功能不可用：{error}");}
         let key_discovery_port=self.key_task.as_ref().filter(|s|s.running()).and_then(|s|s.endpoint.parse().ok());
         Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:current_addresses,device_name:crate::device_name::load(&self.dir).unwrap_or_default(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}

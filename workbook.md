@@ -172,3 +172,14 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-18 photo-recovery-20261018-01a152bb收尾：8063233修复系统相机photo/update同名FileProvider冲突；#516 core107/双APK/lint/API36四项及限定解耦通过。#519原Huawei同签覆盖/原7配置与信任文件/安装记录保持，取消重拍、3072×4096原JPEG/实际剪贴板/图库无新增及私有清理通过。已按用户授权通知0.2.2发布聊天纳入；普通两端留用，所有自有票/设备测试结束。证据和APK/私有备份留D:/tool/LinkOS/.builds/photo-recovery-20261018-01a152bb，独占构建缓存已清理。main5b7ad428有其他camera-flip未提交workbook，保留已提交设计分支/worktree待主线干净后FIFO快进，不改他人记录/不推送。详情集中docs/verification/Photo_Provider_Recovery_2026-10-18.md；本任务活动登记结束。
 
 2026-10-19 single-end-controls收尾：实现5427987/集成157bb2c，最终#600前端25/Rust142/core119、两APK/lint/原生EXE/API和API36组件12+真实TLS完整单端链路通过，限定解耦通过；#604固定53dc35a快进main并核对398项实际输入一致。12176文件/11,393,370,905逻辑字节任务产物已清理，工作区已管理归档并确认目录/Git登记移除，原始产物不可用、共享依赖保留。准确证据、失败更正、摘要与复跑集中docs/verification/Single_End_Controls_2026-10-19.md，实体仍RD-070待集中。未替换日常两端/发布，不推送；本任务活动登记结束，#605仅文字收尾。
+
+
+## task: stable-device-identity-20261020
+- 负责人：设备身份与原绑定自动恢复修复聊天
+- 开始/更新：2026-10-20 America/Los_Angeles
+- 状态：#711第一阶段通过并已停止自有实例/模拟器释放；本地提交及FIFO合入main收尾，准确摘要见docs/verification/Stable_Device_Identity_2026-10-20.md
+- 目标：定位c530/e1历史身份切换，修复重启、跨天、更新后原绑定恢复。
+- 范围：Windows身份存储/启动/更新、Android重连及相关测试与维护指导；仅修改已核实根因的调用链。
+- 独立缓存区：D:/tool/LinkOS/.builds/stable-device-identity-20261020
+- 基线：main6572b4e；独立worktree，保留他人工作，不推送/不发布。
+- 解耦约定：身份密钥及锚点归identity/存储层，组合层统一生产目录、测试实例继续隔离；会话/重连归各端现有控制器，UI只读，严格pin/信任/撤销保持；重启与更新不创建新身份，缺失/损坏/冲突失败关闭。只在需要的存储/时钟/网络边界注入测试，失败不清信任。

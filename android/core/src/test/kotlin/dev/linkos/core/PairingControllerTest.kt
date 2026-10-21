@@ -44,6 +44,25 @@ class PairingControllerTest {
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
     }
+    @Test fun originalTrustAutomaticallyResumesAfterColdStartAndSeveralDaysWithoutPairingToken() = runTest {
+        val store=trustedStore();val original=store.data.single();var clock=100L
+        repeat(2) {
+            val socket=Socket()
+            val controller=PairingController(store,identity,object:PairingTransport {
+                override suspend fun open(target:PairingTarget):SecureConnection {
+                    assertEquals(original.deviceId,target.serverId);assertEquals("",target.token)
+                    return socket
+                }
+            },backgroundScope,StandardTestDispatcher(testScheduler)){clock}
+            runCurrent();controller.setAutomaticActive(true);runCurrent()
+            socket.challenge();socket.ready();runCurrent()
+            assertEquals(serverId,controller.state.value.connectedId)
+            assertEquals(1,store.data.size);assertEquals(original.deviceId,store.data.single().deviceId)
+            assertTrue(socket.sent.any {it.contains("\"mode\":\"resume\"")})
+            controller.setAutomaticActive(false);runCurrent()
+            clock+=3*24*60*60 // Far beyond the original 120-second QR lifetime.
+        }
+    }
     @Test fun negotiatedNamesPersistWithoutReconnectingAndRefreshOnResume() = runTest {
         val store=trustedStore();val original=store.data.single();var own="原手机";val socket=Socket(true)
         var attached=0;var renamed=""

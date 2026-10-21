@@ -1,5 +1,13 @@
 # LinkOS 运行与验证
 
+## 固定身份与正常桌面运行时（2026-10-20）
+
+维护/命令/边界集中[正式桌面运行时指导](.agents/skills/linkos-feature-maintenance/references/desktop-runtime.md)，当前阶段与证据见[专项记录](docs/verification/Stable_Device_Identity_2026-10-20.md)。Codex/MSIX可能把逻辑AppData/安装路径重定向到包LocalCache；比较版本或SHA前必须确认物理路径，`GetPackageFullName`无包不足以排除重定向。
+
+默认正式API客户端会转交正常用户桌面上下文；显式测试profile保持隔离。已授权的安装/维护用 `py -3 -B scripts/standalone-process.py --wait --timeout 120 -- <绝对程序路径> <参数...>`，子程序把结果写明确路径，不假设原始启动PID就是最终日常PID；核对实际API PID/EXE与物理数据目录。内部正式启动标记不是用户配置，也不代替目录校验；不自动复制/合并历史不同密钥。
+
+开机已启用Wi-Fi但暂无地址时，每三秒检查延迟启动意图，地址出现后尝试原服务一次。用户关闭会清除此意图，存储/身份/端口错误明确失败，蓝牙不循环重置。完整回归与API36入口见维护指导；三天控制器时钟/同版本覆盖安装不代表真实隔夜或下一版本更新。
+
 0.2.9已按用户明确免测授权合入main，任务工作区与构建缓存已清理归档；后续从源码重建，原本地包不再可用。清理/票号见docs/verification/Release_0.2.9_2026-10-20.md。
 
 当前发布0.2.9/code12，含外设扫描入口及电脑当前版本/手动更新；用户明确跳过复测并授权合入main。手机入口为设备→摄像头与麦克风→扫描；第一排扫描/拍照给电脑，第二排开启摄像头/开启麦克风。发布及清理见docs/verification/Release_0.2.9_2026-10-20.md；不将免测交付记为第一阶段通过。
