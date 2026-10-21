@@ -6,7 +6,10 @@ import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import dev.linkos.app.MainActivity
+import dev.linkos.app.transfer.ImagePickerContract
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,10 +19,36 @@ class PhoneLayoutDeviceTest {
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val automation get()=instrumentation.uiAutomation
 
+    @Test fun mediaSendEntryAndSystemPickerAcceptImagesAndVideos() {
+        launch()
+        val label=find("发图片和视频")!!
+        val bounds=Rect().also(label::getBoundsInScreen)
+        assertTrue(bounds.width()>0 && bounds.height()>0)
+        assertNotNull(find("发文件"))
+        val context=instrumentation.targetContext
+        val picker=ImagePickerContract().createIntent(context,PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        assertNotEquals("image/*",picker.type)
+        assertNotEquals("video/*",picker.type)
+        if(picker.type=="*/*")assertArrayEquals(arrayOf("image/*","video/*"),picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+        assertNotNull(picker.resolveActivity(context.packageManager))
+        context.startActivity(picker.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        automation.waitForIdle(300,5000)
+        val deadline=System.currentTimeMillis()+5000
+        var pickerVisible=false
+        do {
+            val root=freshTree().firstOrNull()
+            pickerVisible=root!=null && root.packageName?.toString()!=context.packageName
+            if(!pickerVisible)Thread.sleep(100)
+        } while(!pickerVisible && System.currentTimeMillis()<deadline)
+        assertTrue("System media picker should be visible",pickerVisible)
+        automation.executeShellCommand("input keyevent KEYCODE_BACK").use { java.io.FileInputStream(it.fileDescriptor).readBytes() }
+        assertNotNull(find("发图片和视频"))
+    }
+
     @Test fun homeHasOfflineActionsAndSeparateFeatureDestinations() {
         launch(true)
         click("设备")
-        assertNotNull(find("发图片"));assertNotNull(find("发文件"))
+        assertNotNull(find("发图片和视频"));assertNotNull(find("发文件"))
         // No test device is inserted into the product. Offline send remains disabled.
         if(find("未绑定电脑",false)!=null || find("扫码或输入五位配对码",false)!=null) {
             assertFalse(clickable("发文件")!!.isEnabled)

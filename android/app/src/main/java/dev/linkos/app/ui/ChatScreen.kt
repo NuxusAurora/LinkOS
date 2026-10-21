@@ -63,9 +63,9 @@ import dev.linkos.app.transfer.ReceivedFile
             }
             Row(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Box {
-                    OutlinedButton(onClick={attachments=true},enabled=pairing.connectedId!=null && !transfer.active,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics{contentDescription="添加图片或文件"},contentPadding=PaddingValues(12.dp)){Text("＋")}
+                    OutlinedButton(onClick={attachments=true},enabled=pairing.connectedId!=null && !transfer.active,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics{contentDescription="添加图片、视频或文件"},contentPadding=PaddingValues(12.dp)){Text("＋")}
                     DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}) {
-                        DropdownMenuItem(text={Text("图片")},onClick={attachments=false;onPick(true)})
+                        DropdownMenuItem(text={Text("图片和视频")},onClick={attachments=false;onPick(true)})
                         DropdownMenuItem(text={Text("文件")},onClick={attachments=false;onPick(false)})
                     }
                 }

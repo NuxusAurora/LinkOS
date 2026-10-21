@@ -2,17 +2,18 @@ package dev.linkos.app.transfer
 
 import android.content.Context
 import android.content.Intent
-import android.provider.MediaStore
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 
-/** Keep the image entry in a photo picker or gallery, including older OEM devices. */
+/** Select images and videos through the system picker, including older media providers. */
 class ImagePickerContract : ActivityResultContracts.PickVisualMedia() {
     override fun createIntent(context: Context, input: PickVisualMediaRequest): Intent {
-        if (isPhotoPickerAvailable(context)) return super.createIntent(context, input)
-        // PickVisualMedia's default fallback is the document browser, not an album.
-        return Intent(Intent.ACTION_PICK).setDataAndType(
-            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*"
-        )
+        val intent = super.createIntent(context, input)
+        // Keep AndroidX's image/video MIME filters while allowing older gallery providers.
+        if (intent.action == Intent.ACTION_OPEN_DOCUMENT) {
+            intent.action = Intent.ACTION_GET_CONTENT
+            intent.addCategory(Intent.CATEGORY_OPENABLE)
+        }
+        return intent
     }
 }

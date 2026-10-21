@@ -234,11 +234,11 @@ class MainActivity : ComponentActivity() {
         if(pickingFile)return
         pickingFile=true
         try {
-            if(image)imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            if(image)imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             else filePicker.launch(arrayOf("*/*"))
         }catch(_:android.content.ActivityNotFoundException){
             pickingFile=false
-            val message=if(image)"手机没有可选择图片的相册应用" else "手机没有可选择文件的应用"
+            val message=if(image)"手机没有可选择图片和视频的应用" else "手机没有可选择文件的应用"
             pairing.files.message(message);pairing.controller.message(message)
         }catch(_:Exception){
             pickingFile=false

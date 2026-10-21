@@ -45,7 +45,7 @@ root.innerHTML=`
         <div class="home-device">
           <button class="device-summary" data-open="pairing-page">${symbol("phone")}<span><strong id="device-name">添加手机</strong><small class="current-device-status" role="status" aria-live="polite">扫码或输入五位配对码</small></span><span class="shell-chevron" aria-hidden="true">›</span></button>
           <label class="device-choice" hidden>当前手机<select id="current-device" aria-label="当前手机"></select></label>
-          <div class="home-send"><button data-send="image">发图片</button><button class="secondary" data-send="file">发文件</button></div>
+          <div class="home-send"><button data-send="image">发图片和视频</button><button class="secondary" data-send="file">发文件</button></div>
         </div>
         <h2 class="shell-section-title">手机协同</h2>
         <div class="home-tools">

@@ -229,17 +229,17 @@ class ChatService:Service() {
             val actions=LinearLayout(this)
             fun action(label:String,description:String=label,click:()->Unit){actions.addView(text(label,13f).apply {gravity=Gravity.CENTER;setPadding(dp(4),dp(4),dp(4),dp(4));setSingleLine(true);ellipsize=android.text.TextUtils.TruncateAt.END;isClickable=true;isFocusable=true;contentDescription=description;setOnClickListener{if(expanded)click()}},LinearLayout.LayoutParams(0,dp(44),1f))}
             val attachmentOptions=LinearLayout(this).apply {visibility=if(attachmentsExpanded)View.VISIBLE else View.GONE}
-            action("＋","展开图片和文件选项"){
+            action("＋","展开图片、视频和文件选项"){
                 attachmentsExpanded=!attachmentsExpanded
                 attachmentOptions.visibility=if(attachmentsExpanded)View.VISIBLE else View.GONE
                 actions.getChildAt(0).apply {
                     stateDescription=if(attachmentsExpanded)"已展开" else "已收起"
-                    contentDescription=if(attachmentsExpanded)"收起图片和文件选项" else "展开图片和文件选项"
+                    contentDescription=if(attachmentsExpanded)"收起图片、视频和文件选项" else "展开图片、视频和文件选项"
                 }
                 islandWindows?.refresh()
             }
             actions.getChildAt(0).stateDescription=if(attachmentsExpanded)"已展开" else "已收起"
-            actions.getChildAt(0).contentDescription=if(attachmentsExpanded)"收起图片和文件选项" else "展开图片和文件选项"
+            actions.getChildAt(0).contentDescription=if(attachmentsExpanded)"收起图片、视频和文件选项" else "展开图片、视频和文件选项"
             action("发送"){try{runtime.chat.send(input.text.toString());input.setText("")}catch(e:Exception){Toast.makeText(this,e.message,Toast.LENGTH_SHORT).show()}}
             action("收起"){collapsePanel()}
             action("隐藏"){hidePanel()};root.addView(actions)
@@ -248,7 +248,7 @@ class ChatService:Service() {
                 contentDescription="选择$label"
                 setOnClickListener{if(expanded)openChat(pickFile=!image,pickImage=image)}
             },LinearLayout.LayoutParams(0,dp(44),1f))}
-            attachment("图片",true);attachment("文件",false);root.addView(attachmentOptions)
+            attachment("图片和视频",true);attachment("文件",false);root.addView(attachmentOptions)
             updateHistory()
         }
         islandWindows?.setExpanded(expanded)

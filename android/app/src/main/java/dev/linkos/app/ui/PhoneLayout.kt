@@ -124,7 +124,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                 }
                 if(target!=null && connected==null)TextButton(onClick={onReconnect(target)},enabled=!state.busy,modifier=Modifier.padding(horizontal=12.dp)){Text(if(state.busy)"正在连接…" else "重新连接")}
                 Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片")}
+                    Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片和视频")}
                     FilledTonalButton(onClick={onPick(false)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发文件")}
                 }
             }
