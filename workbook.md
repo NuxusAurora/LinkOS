@@ -174,12 +174,4 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-19 single-end-controls收尾：实现5427987/集成157bb2c，最终#600前端25/Rust142/core119、两APK/lint/原生EXE/API和API36组件12+真实TLS完整单端链路通过，限定解耦通过；#604固定53dc35a快进main并核对398项实际输入一致。12176文件/11,393,370,905逻辑字节任务产物已清理，工作区已管理归档并确认目录/Git登记移除，原始产物不可用、共享依赖保留。准确证据、失败更正、摘要与复跑集中docs/verification/Single_End_Controls_2026-10-19.md，实体仍RD-070待集中。未替换日常两端/发布，不推送；本任务活动登记结束，#605仅文字收尾。
 
 
-## task: stable-device-identity-20261020
-- 负责人：设备身份与原绑定自动恢复修复聊天
-- 开始/更新：2026-10-20 America/Los_Angeles
-- 状态：#711第一阶段通过并已停止自有实例/模拟器释放；本地提交及FIFO合入main收尾，准确摘要见docs/verification/Stable_Device_Identity_2026-10-20.md
-- 目标：定位c530/e1历史身份切换，修复重启、跨天、更新后原绑定恢复。
-- 范围：Windows身份存储/启动/更新、Android重连及相关测试与维护指导；仅修改已核实根因的调用链。
-- 独立缓存区：D:/tool/LinkOS/.builds/stable-device-identity-20261020
-- 基线：main6572b4e；独立worktree，保留他人工作，不推送/不发布。
-- 解耦约定：身份密钥及锚点归identity/存储层，组合层统一生产目录、测试实例继续隔离；会话/重连归各端现有控制器，UI只读，严格pin/信任/撤销保持；重启与更新不创建新身份，缺失/损坏/冲突失败关闭。只在需要的存储/时钟/网络边界注入测试，失败不清信任。
+2026-10-20 stable-device-identity-20261020收尾：实现5ccbe80/#711第一阶段通过，#713固定e8530a3已快进main，实体RD-080待集中；#715仅四文档收尾。约7.59GB逻辑任务缓存/两隔离profile与单个可重建pyc已清理，管理worktree归档且磁盘/Git登记移除，自有活动登记结束。实际结果、换行核对及清理数量集中docs/verification/Stable_Device_Identity_2026-10-20.md；原始包/证据不再可用，日常安装/生产密钥/共享依赖保持，不发布/推送。

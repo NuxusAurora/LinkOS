@@ -2,6 +2,8 @@
 
 ## 固定身份与正常桌面运行时（2026-10-20）
 
+实现5ccbe80已随#713/e8530a3合入main，#711第一阶段通过；本轮包/原始证据/独占缓存与隔离profile已删除，管理worktree已归档，后续按源码重建。准确摘要/清理及换行核对集中下方专项记录；日常安装尚未替换，实体统一RD-080。
+
 维护/命令/边界集中[正式桌面运行时指导](.agents/skills/linkos-feature-maintenance/references/desktop-runtime.md)，当前阶段与证据见[专项记录](docs/verification/Stable_Device_Identity_2026-10-20.md)。Codex/MSIX可能把逻辑AppData/安装路径重定向到包LocalCache；比较版本或SHA前必须确认物理路径，`GetPackageFullName`无包不足以排除重定向。
 
 默认正式API客户端会转交正常用户桌面上下文；显式测试profile保持隔离。已授权的安装/维护用 `py -3 -B scripts/standalone-process.py --wait --timeout 120 -- <绝对程序路径> <参数...>`，子程序把结果写明确路径，不假设原始启动PID就是最终日常PID；核对实际API PID/EXE与物理数据目录。内部正式启动标记不是用户配置，也不代替目录校验；不自动复制/合并历史不同密钥。
