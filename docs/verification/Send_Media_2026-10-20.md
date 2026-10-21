@@ -1,6 +1,6 @@
 # 图片和视频发送（2026-10-20）
 
-实现 `882d93c`，基线 `6572b4e`，分支 `codex/send-media`。双端首页改为「发图片和视频」，手机聊天/后台附件及无障碍标签同步；Android 使用 ImageAndVideo，旧系统 GET_CONTENT 保留双 MIME，电脑原生筛选合并原图片格式和常见视频扩展名。仍使用原文件发送引擎、取消/失败处理，不新增协议、权限或持久状态。
+实现 `882d93c`，基线 `6572b4e`；集成 `87924af` 包含最新 main `47e04d1`，分支 `codex/send-media`。双端首页改为「发图片和视频」，手机聊天/后台附件及无障碍标签同步；Android 使用 ImageAndVideo，旧系统 GET_CONTENT 保留双 MIME，电脑原生筛选合并原图片格式和常见视频扩展名。仍使用原文件发送引擎、取消/失败处理，不新增协议、权限或持久状态。
 
 ## 验证
 
@@ -10,6 +10,7 @@
 - #710 首次仪器因测试重复点击同名设备标题失败；移除冗余导航。#712 因 UiAutomation 缓存仍返回旧窗口包名失败；实际已打开系统选择器，测试改为复用 freshTree 清缓存并有界等待。两票均如实 failed，未改产品代码；最终 #714 通过。Vite 首次启动目录错误及不支持的 CLI cacheDir 参数均为临时预览命令问题，最终使用正确 root 与 createServer 独立缓存通过。
 - 原生 Windows Rust 对话框变更仅文字/静态扩展名数组，已静态核对，未另做完整原生构建或打开真实对话框。旧系统/OEM、在线图片与视频实收及哈希、大文件/取消/不可读 Uri 仍待 RD-081 集中真机测试。
 - #714 结束后本轮仪器、预览服务器、浏览器及自启 AVD 已停止；不替换日常安装，不发布、不推送。
+- #716 合并后相关输入静态复核通过：Android 全部生产/构建输入、整个 Windows 前端及本单项测试相对 882d93c 无变化；Rust send_file 函数与已核对版本完全一致，main.rs 其余部分精确等于 47e04d1。身份修复的入口/会话边界保持，两组指导/交接/登记同时保留；据此复用 #710/#714，不重跑未变化组件，也不将本次静态复核称为新增设备测试。
 
 本轮变更的 9 个代码文件原始 SHA256 映射汇总（按路径排序 JSON）：`2ce641af0b4d97dd6a295d332cc0c926fd81e2bf33c88985c6d55c9a10967a9c`。应用 APK SHA256：`2fef1ce8e3c0165f8a4cde990cd638b442337c8b0650ad000a041e15d87d1a6b`；最终测试 APK：`a6f5f0c349a84c425c9a813d5c3b3ccd453e8e0a7f426cba9479b5249144be6e`。
 
@@ -21,4 +22,6 @@
 
 ## 交接
 
-真机集中条目为 RD-081；维护入口为 `.agents/skills/linkos-feature-maintenance/references/files.md`。构建依赖复用主工作区 node_modules（本任务 junction）及 Gradle 下载/转换缓存，项目输出均在本任务 worktree。合入前须包含最新 main 并核对本轮相关输入；原始包、日志、截图和独占缓存在验收结束后按项目规则清理，仅保留此文字结论及摘要。
+真机集中条目为 RD-081；维护入口为 `.agents/skills/linkos-feature-maintenance/references/files.md`。构建依赖复用主工作区 node_modules（本任务 junction）及 Gradle 下载/转换缓存，项目输出均在本任务 worktree。合入前须包含最新 main 并核对本轮相关输入。
+
+本轮两 APK、原始日志/截图/输入清单及独占 Android build/.gradle/.kotlin、`.builds/send-media` 已删除，3890文件、129452171逻辑字节，精确目标均确认不存在；两个共享依赖目标保持，唯一 node_modules junction 入口已移除。原始证据不再可用，复跑须从源码重建；只保留本文字结论及摘要。源码 worktree 待合入后按管理工具归档。
