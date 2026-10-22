@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认。排队后用显式test-instance、独立输出验证，不修改日常菜单/身份；阶段按本轮交接与唯一真机清单。
+
 2026-10-21工作台首增量已随#751固定2e5d1f7合入main（集成59a9034保留公告发布器），#750 Node31及72项输入/双端/protocol一致性通过，原#739构建/Edge22证据复用；RD-082实体待测。任务缓存/dist/原始证据与清理脚本已删，管理worktree已归档，复跑从main源码按下段入口重新生成隔离产物；旧证据不再可取。不安装日常、不发布、不推送，公开安装包尚不含本批工作台界面。
 
 2026-10-21电脑工作台首增量：实现6868616，宽屏≥860px左侧导航/双区，窄屏保留紧凑导航；主窗设备卡可拖入，首页最近五文件可发送，收件按最新排序/文字终态。维护入口[desktop-workspace](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md)，边界与顺序见[Vivo_Experience_Alignment](docs/plans/Vivo_Experience_Alignment.md)。#739前端Node31/TS/Vite/Edge22通过，原生/实体RD-082；未生成安装包或替换日常程序，当前公开0.2.11不因本轮源码改变。复跑先取FIFO，windows目录npm test/npm run build，独占Vite与PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT运行tests/desktop-shell.check.cjs；夹具明确为测试数据，不做实收证明。Shell右键发送下一步，尚无可用入口。

@@ -11,4 +11,6 @@
 !macroend
 !macro NSIS_HOOK_POSTUNINSTALL
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LinkOS"
+  DeleteRegKey HKCU "Software\Classes\*\shell\LinkOS.SendDrop"
+  DeleteRegKey HKCU "Software\Classes\CLSID\{EA08A10B-C380-4F80-AF85-BC7D497FA541}"
 !macroend

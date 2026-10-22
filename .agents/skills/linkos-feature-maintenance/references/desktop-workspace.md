@@ -1,6 +1,6 @@
 # 电脑工作台与文件快捷操作
 
-设计与能做/受限项统一见 `docs/plans/Vivo_Experience_Alignment.md`。当前增量仅Windows桌面工作台、设备拖入、最近文件与收件排序/终态；右键Shell发送尚未实现，不显示空入口。本指导不取代相应验证记录与唯一真机清单。
+设计与能做/受限项统一见 `docs/plans/Vivo_Experience_Alignment.md`。工作台增量包含Windows桌面工作台、设备拖入、最近文件与收件排序/终态；后续右键Shell发送独立维护于[shell-send](shell-send.md)，阶段按本轮交接。本指导不取代相应验证记录与唯一真机清单。
 
 ## 源码与边界
 

@@ -8,6 +8,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-21 Explorer右键发送实施：COM多选、冷/热转交、确认批次、菜单开关与卸载清理见[右键发送指导](references/shell-send.md)；阶段以本轮交接为准，不以接入视为验收。
+
 2026-10-21 vivo对标推进：可做/受限与顺序见`docs/plans/Vivo_Experience_Alignment.md`；Windows工作台/设备卡拖入/最近五文件/收件终态的入口、依赖与验证见[电脑工作台指导](references/desktop-workspace.md)。Shell右键发送尚未实现，阶段证据按对应记录及唯一真机清单。
 
 LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announcements_2026-10-21记录：v0.2.11首次基准公告已同步官网/GitHub，仅LinkOS进入本仓库；自身发布器保留公告标记/稳定下载ID，官网其他作品源码在其工程。

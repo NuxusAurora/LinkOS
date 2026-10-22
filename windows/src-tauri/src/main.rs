@@ -33,6 +33,11 @@ mod mirror;
 mod mirror_drag;
 mod mirror_commands;
 mod local_files;
+mod shell_drop;
+mod shell_launch;
+mod shell_registration;
+mod shell_send;
+mod shell_send_commands;
 mod windows_paths;
 mod floating;
 mod rfcomm;
@@ -189,7 +194,10 @@ mod desktop_runtime;
 fn main() {
     let local=std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_default();
     let (startup_args,desktop_child)=desktop_runtime::arguments(std::env::args_os().skip(1).collect()).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
-    let config=runtime_config::RuntimeConfig::parse(startup_args.iter().filter(|arg|arg.as_os_str()!=std::ffi::OsStr::new("--background")).map(|arg|arg.to_string_lossy().into_owned()),&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    if shell_launch::drop_mode(&startup_args){if let Err(error)=shell_drop::run().and_then(shell_launch::handoff_or_launch){shell_launch::error(&error);std::process::exit(1)}return;}
+    let (ordinary,initial_paths)=shell_launch::split(startup_args.clone()).unwrap_or_else(|e|{shell_launch::error(&e);std::process::exit(2)});
+    let ordinary=ordinary.iter().filter(|arg|arg.as_os_str()!=std::ffi::OsStr::new("--background")).map(|arg|arg.to_str().map(str::to_owned).ok_or("启动参数编码无效")).collect::<Result<Vec<_>,_>>().unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
+    let config=runtime_config::RuntimeConfig::parse(ordinary,&local).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
     if !config.testing() && !desktop_child {
         let result=std::env::current_exe().map_err(|e|e.to_string()).and_then(|exe|desktop_runtime::relaunch(&exe,&startup_args));
         if let Err(error)=result {eprintln!("{error}");std::process::exit(1)}
@@ -200,7 +208,7 @@ fn main() {
     #[cfg(windows)]
     let _instance = match if config.testing(){single_instance::InstanceGuard::named(&config.lock_name())}else{single_instance::InstanceGuard::acquire()} {
         Ok(Some(guard)) => guard,
-        Ok(None) => return,
+        Ok(None) => {if !initial_paths.is_empty(){if let Err(error)=shell_launch::wait_forward(&shell_launch::state_dir(&config,&local),&initial_paths){shell_launch::error(&error);std::process::exit(1)}}return;},
         Err(error) => { eprintln!("无法获取 LinkOS 实例锁：{error}"); std::process::exit(1); }
     };
     let _profile=config.prepare().unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
@@ -218,10 +226,14 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(config)
         .manage(status)
-        .setup(|app| {
+        .setup(move|app| {
             let config=app.state::<runtime_config::RuntimeConfig>();
             let state_dir=if let Some(root)=&config.root {root.join("state")}else{app.path().app_local_data_dir()?};
             if !config.testing(){app.manage(desktop_runtime::guard(&state_dir).map_err(std::io::Error::other)?);}
+            let shell=shell_send::Hub::new(config.root.as_ref().map(|p|p.join("fixtures")));
+            if !initial_paths.is_empty(){if let Err(error)=shell.enqueue(initial_paths.clone()){shell_launch::error(&error);return Err(std::io::Error::other(error).into())}}
+            app.manage(shell);
+            app.manage(std::sync::Arc::new(shell_registration::Registration::open(&state_dir,config.testing())));
             let mut service=if let Some(root)=&config.root {session::SessionService::isolated(state_dir.clone(),root.join("received"))}else{session::SessionService::with_received_dir(state_dir.clone(),app.path().document_dir()?.join("LinkOS/Received"))};
             let native=std::sync::Arc::new(native_clipboard::NativeClipboard::default());
             if let Some(root)=&config.root{native.confine_sources(root.join("fixtures"));}
@@ -261,6 +273,7 @@ fn main() {
             app.manage(updates.clone());let api_updates=updates.clone();let api_app=app.handle().clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
                 let sessions=api_sessions.clone();let updates=api_updates.clone();let ui=api_app.clone();Box::pin(async move{match command{
+                    desktop_control::Command::ShellSend(c)=>{if updates.snapshot().phase=="installing"{return Err("正在安装新版，请稍后重试".into())}shell_send_commands::execute(ui,c).await},
                     desktop_control::Command::Mirror(mirror_commands::Command::Drag(c))=>mirror_commands::drag(ui.clone(),&sessions,c).await,
                     desktop_control::Command::NotificationCenterStatus=>floating::status(&ui),
                     desktop_control::Command::NotificationCenter(c)=>floating::control(&ui,c.action),
@@ -314,7 +327,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
