@@ -1,14 +1,31 @@
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {mountUpdateProgress,type UpdateProgressState} from "./update-progress";
-type Status=UpdateProgressState&{enabled:boolean;version:string};
+type Status=UpdateProgressState&{enabled:boolean;version:string;target_version?:string;notice?:number};
+const working=(phase:string)=>['checking','downloading','rebuilding','verifying','installing'].includes(phase);
 export function mountDesktopUpdate(host:HTMLElement,notify:(message:string)=>void){
-  host.innerHTML='<section class="phone-update" aria-label="电脑应用更新"><div><h3>电脑应用更新</h3><p data-current-version>当前版本：读取中…</p><p data-update-status role="status">正在读取更新状态…</p><div data-update-progress></div></div><div class="update-actions"><button type="button" data-check-update>检查更新</button><label><input type="checkbox" data-auto-update> 自动更新</label></div></section>';
-  const status=host.querySelector<HTMLElement>('[data-update-status]')!,version=host.querySelector<HTMLElement>('[data-current-version]')!,check=host.querySelector<HTMLButtonElement>('[data-check-update]')!,toggle=host.querySelector<HTMLInputElement>('[data-auto-update]')!;
-  let disposed=false,busy=false;
+  host.innerHTML='<section class="phone-update" aria-label="电脑应用更新"><div><h3>电脑应用更新</h3><p data-current-version>当前版本：读取中…</p><p data-update-status role="status">正在读取更新状态…</p><div data-update-progress></div></div><div class="update-actions"><button type="button" data-check-update>检查更新</button><button type="button" data-install-update hidden>更新</button><label><input type="checkbox" data-auto-update> 自动更新</label></div></section>';
+  const status=host.querySelector<HTMLElement>('[data-update-status]')!,version=host.querySelector<HTMLElement>('[data-current-version]')!,check=host.querySelector<HTMLButtonElement>('[data-check-update]')!,install=host.querySelector<HTMLButtonElement>('[data-install-update]')!,toggle=host.querySelector<HTMLInputElement>('[data-auto-update]')!;
+  const dialog=document.createElement('dialog');dialog.className='update-dialog';dialog.setAttribute('aria-labelledby','update-dialog-title');
+  dialog.innerHTML='<h2 id="update-dialog-title">已检测到新版本</h2><p data-new-version></p><div class="update-dialog-actions"><button type="button" data-later autofocus>稍后</button><button type="button" data-update>更新</button></div>';
+  document.body.append(dialog);
+  let disposed=false,busy=false,commandPending=false,shownNotice=0,latest:Status|undefined,promptVersion='';
   const progress=mountUpdateProgress(host.querySelector<HTMLElement>('[data-update-progress]')!);
-  async function refresh(){if(!isTauri()||disposed||busy)return;busy=true;try{const s=await invoke<Status>('desktop_update_status');if(!disposed){status.textContent=s.detail;version.textContent=`当前版本：${s.version}`;progress(s);toggle.checked=s.enabled;toggle.disabled=false;check.disabled=['checking','downloading','rebuilding','verifying','waiting_idle','installing'].includes(s.phase);}}catch{if(!disposed){status.textContent='更新状态暂不可用';progress({phase:'failed',detail:status.textContent});toggle.disabled=true;check.disabled=true;}}finally{busy=false;}}
-  check.onclick=async()=>{check.disabled=true;try{await invoke('desktop_update_check');}catch(error){notify(String(error));}finally{void refresh();}};
-  toggle.onchange=async()=>{toggle.disabled=true;try{await invoke('desktop_update_configure',{enabled:toggle.checked});}catch(error){notify(String(error));}finally{toggle.disabled=false;void refresh();}};
+  async function update(target:string){if(commandPending||!target)return;dialog.close();commandPending=true;install.disabled=true;check.disabled=true;try{await invoke('desktop_update_install',{version:target});}catch(error){notify(String(error));}finally{commandPending=false;void refresh();}}
+  dialog.querySelector<HTMLButtonElement>('[data-later]')!.onclick=()=>dialog.close();
+  dialog.querySelector<HTMLButtonElement>('[data-update]')!.onclick=()=>void update(promptVersion);
+  async function refresh(){
+    if(!isTauri()||disposed||busy)return;busy=true;
+    try{const s=await invoke<Status>('desktop_update_status');if(disposed)return;latest=s;
+      status.textContent=s.detail;version.textContent=`当前版本：${s.version}`;progress(s);toggle.checked=s.enabled;toggle.disabled=commandPending;
+      check.disabled=commandPending||working(s.phase);install.hidden=!s.target_version;install.disabled=check.disabled;
+      const anotherDialog=Array.from(document.querySelectorAll('dialog[open]')).some(other=>other!==dialog);
+      if(s.phase==='available'&&s.target_version&&(s.notice??0)>shownNotice&&!anotherDialog){shownNotice=s.notice!;promptVersion=s.target_version;dialog.querySelector<HTMLElement>('[data-new-version]')!.textContent=`LinkOS ${promptVersion}`;if(!dialog.open)dialog.showModal();}
+      if(dialog.open&&s.phase!=='available')dialog.close();
+    }catch{if(!disposed){status.textContent='更新状态暂不可用';progress({phase:'failed',detail:status.textContent});toggle.disabled=true;check.disabled=true;install.disabled=true;dialog.close();}}finally{busy=false;}
+  }
+  install.onclick=()=>void update(latest?.target_version??'');
+  check.onclick=async()=>{if(commandPending)return;commandPending=true;check.disabled=true;try{await invoke('desktop_update_check');}catch(error){notify(String(error));}finally{commandPending=false;void refresh();}};
+  toggle.onchange=async()=>{if(commandPending)return;commandPending=true;toggle.disabled=true;try{await invoke('desktop_update_configure',{enabled:toggle.checked});}catch(error){notify(String(error));}finally{commandPending=false;void refresh();}};
   if(!isTauri()){status.textContent='请在 LinkOS 中查看';version.textContent='当前版本：仅客户端内可用';toggle.disabled=true;check.disabled=true;}
-  const timer=setInterval(()=>void refresh(),500);window.addEventListener('beforeunload',()=>{disposed=true;clearInterval(timer);},{once:true});void refresh();
+  const timer=setInterval(()=>void refresh(),500);window.addEventListener('beforeunload',()=>{disposed=true;clearInterval(timer);dialog.remove();},{once:true});void refresh();
 }

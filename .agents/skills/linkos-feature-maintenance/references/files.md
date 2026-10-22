@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+2026-10-22右键发送/共享tracked句柄：`transfer::SendHandle`保留原安全连接live、独占取消token及Engine写入的单条只读进度；预留前失败属于本次ID，终态不被广播溢出/后续任务覆盖，clear/handle释放回收。普通Send与媒体save分流保持；入口/更新步骤和验证见[shell-send](shell-send.md)。
+
+## 媒体按钮保存相册（2026-10-21）
+
+电脑首页`send_file(image=true)`经`Hub.send_selected_path`复用`save_to_phone`，发送现有content/purpose=save；Android生产代码不变，由`AndroidMediaClipboard.create(offer)`分派`AndroidFileAccess.createSaved`，图片Pictures/LinkOS、视频Movies/LinkOS。普通发文件/普通聊天附件仍是无content收件，不依赖剪贴板开关。更新时保留原路径/可信能力校验、流/哈希/取消及MediaStore校验/发布/回滚归属，不在UI写收件状态或复制存储逻辑。
+
+媒体原生筛选限当前支持的jpg/jpeg/png/gif/webp/bmp/mp4/m4v/webm/3gp；Hub同时拒绝未知媒体格式，旧对端能力不足报错，禁止静默退回普通文件。增加格式需同步协议、双端识别与真内容验证，不能只扩大筛选。Rust`selected_media_*`覆盖offer分流与拒绝回退，`MediaAlbumDeviceTest`覆盖真实Android存储、普通附件、损坏与取消。#756第一阶段及#758/#759静态同步复核通过；实际范围/命令/摘要见`docs/verification/Media_Album_2026-10-21.md`，实体RD-083待集中，未安装日常/发布。
+
 2026-10-21电脑主窗设备卡拖入、首页最近五文件及收件降序/文字终态见[电脑工作台指导](desktop-workspace.md)。主窗拖入复用小球同一save用途，最近文件发送沿用send_file_path；原文件引擎/授权/只读手机目录保持，实体与原生OLE待唯一清单。
 
 ## 小球拖入保存与媒体用途（2026-10-20）

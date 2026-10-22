@@ -67,6 +67,7 @@ class LinkRuntime(val app:Application) {
     private val foreground get()=foregroundOwners.isNotEmpty()
     private var foregroundStop:Job?=null
     val appUpdates=dev.linkos.app.update.AppUpdates(app,scope)
+    private val updatePrompts=dev.linkos.app.update.UpdatePrompts(app,scope,appUpdates)
     private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller)
     val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
     init {

@@ -11,6 +11,7 @@
 - `transfer::Hub::send_tracked`仍唯一拥有安全连接和字节协议。SendHandle持有原连接存活信息、引擎更新的单条只读进度快照和独占取消token；预留失败归属本ID，终态不受广播溢出/后续任务覆盖，Engine.clear及handle释放回收。不得按“当前手机”重新选路或全设备取消。文件名沿用transfer-v1的180 UTF8字节等约束。右键用普通Send，保存收件目录；相册入口仍是媒体save。
 - `shell_send_commands.rs`/main：严格API/Tauri适配和窗口组合，`protocol/desktop-api-v1.json`与`scripts/desktop-api.py`同步。禁止任意注册路径、执行命令或自动发送参数。
 - `windows/src/shell-send.ts/.css`：命令/只读快照、独立目标、44px操作区和窄窗/长文件名；相同状态不重建焦点；离线/stale禁确认，发送锁目标；dispose释放轮询/订阅，避免与其他dialog叠加。progress和文字终态不能只用颜色。
+- 2026-10-22集成时补齐设置开关固定flex-basis，防旧窄窗input规则拉伸；暗色主按钮/终态使用可读配色。更新提示同样延后到其他dialog关闭才消费notice，双方只依赖通用HTML dialog呈现约束，不共享业务状态。
 - `scripts/installer-hooks.nsh`：只删除本功能verb/CLSID，不清用户状态或收件。
 
 ## 更新与验证

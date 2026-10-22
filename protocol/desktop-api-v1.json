@@ -21,33 +21,142 @@
     "cors": false
   },
   "endpoints": [
-    {"method":"GET","path":"/v1/shell-send","result":"This instance's current-user menu configuration and one memory-only batch: opaque id, pinned device, bounded file names/sizes/progress/terminal phases. No source paths in snapshots. Pending selections expire after 300 seconds."},
-    {"method":"POST","path":"/v1/shell-send","body":{"paths":"1..20 unique absolute ordinary local DOS file paths; UTF8 total <=12000 bytes, each <=4096, no reparse points, each <=2GiB"},"result":"Atomically stage one batch and show main window; explicit confirmation required. Reject while a pending/sending batch exists. Isolated instances restrict sources to own fixtures."},
-    {"method":"POST","path":"/v1/shell-send/send","body":{"id":"current pending batch id","device":"explicit trusted connected phone lowercase hex64"},"result":"Confirm once; immediately return accepted, then use existing transfer-v1 tracked sends sequentially. No automatic target fallback or media-save purpose. Stops remaining files on error/disconnect/cancel."},
-    {"method":"POST","path":"/v1/shell-send/cancel","body":{"id":"current batch id"},"result":"Cancel only this batch and its uniquely owned tracked handle. Previously completed receipts remain."},
-    {"method":"POST","path":"/v1/shell-send/dismiss","body":{"id":"current non-sending batch id"},"result":"Discard selection/result in memory. A sending batch must cancel or finish first."},
-    {"method":"PUT","path":"/v1/shell-send/configuration","body":{"enabled":"boolean"},"result":"Persist user preference and reconcile only this feature's HKCU verb/CLSID. Available only in normal installed app; test instances never register production menu. Failure is visible and never blocks core startup."},
-    {"method": "GET", "path": "/v1/mirror", "result": "Read-only current mirror id/device/permissions/editor/geometry/audio/batch/file shelf and its actual transfer progress. Binding, editor text and native shelf paths are not exported."},
-    {"method": "POST", "path": "/v1/mirror/input", "body": {"id": "hex32 current mirror", "generation": "current visible video generation", "op": "down|move|up|scroll|text|key|navigate", "fields": "exact operation fields in mirror-control-v1; editor positive for text/key"}, "result": "Strict session, consent, current presented frame/editor/rate validation; sequence assigned by native service. Cannot enable phone permissions or start capture."},
-    {"method": "POST", "path": "/v1/mirror/release", "body": {"id": "current hex32"}, "result": "Release held touch; stale ID cannot affect another mirror."},
-    {"method": "PUT", "path": "/v1/mirror/volume", "body": {"id": "current hex32", "value": "integer0..100;0=mute"}, "result": "Mirror output gain only. Never change system default endpoint."},
-    {"method": "POST", "path": "/v1/mirror/files", "body": {"id": "current hex32", "paths": "1..20 absolute ordinary local file paths; transfer-v1 bound2GiB", "mode": "content|share|save", "editor": "current positive editor for content,zero otherwise"}, "result": "Returns accepted batch ID immediately. Read batch/transfer progress; per-file delivery ack before next transfer. content requires cooperating selected IME/MIME; share posts explicit phone chooser notification; never auto-send. Completed public receipts survive cancel."},
-    {"method": "POST", "path": "/v1/mirror/cancel-files", "body": {"id": "current hex32", "batch": "current hex32"}, "result": "Cancel only this owned batch/pending transfer. No unrelated task cancellation."},
-    {"method": "POST", "path": "/v1/mirror/deliver", "body": {"id": "current hex32", "transfer": "outgoing ID authorized in this mirror", "mode": "content|share|save", "editor": "positive current editor for content,zero otherwise"}, "result": "Explicit retry delivery of an already received file; not an arbitrary URI/path/Intent."},
-    {"method": "POST", "path": "/v1/mirror/drag", "body": {"id": "current hex32", "file": "completed current shelf transfer ID"}, "result": "Native shell copy drag from this mirror window, bounded to a completed receipt; cancel on Escape/stop. Requires an actual drag gesture. No source deletion, arbitrary file path or synthetic success."},
     {
-      "method":"GET","path":"/v1/ui/notification-center",
-      "result":"This instance's floating notification window visibility and logical width/height only; no phone content."
+      "method": "GET",
+      "path": "/v1/shell-send",
+      "result": "This instance's current-user menu configuration and one memory-only batch: opaque id, pinned device, bounded file names/sizes/progress/terminal phases. No source paths in snapshots. Pending selections expire after 300 seconds."
     },
     {
-      "method":"POST","path":"/v1/ui/notification-center",
-      "body":{"action":"open | collapse | hide"},
-      "result":"Accepted presentation command to this instance's existing window. Does not enable synchronization, grant permission or invoke a phone action. Read GET to observe the asynchronous resize."
+      "method": "POST",
+      "path": "/v1/shell-send",
+      "body": {
+        "paths": "1..20 unique absolute ordinary local DOS file paths; UTF8 total <=12000 bytes, each <=4096, no reparse points, each <=2GiB"
+      },
+      "result": "Atomically stage one batch and show main window; explicit confirmation required. Reject while a pending/sending batch exists. Isolated instances restrict sources to own fixtures."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/shell-send/send",
+      "body": {
+        "id": "current pending batch id",
+        "device": "explicit trusted connected phone lowercase hex64"
+      },
+      "result": "Confirm once; immediately return accepted, then use existing transfer-v1 tracked sends sequentially. No automatic target fallback or media-save purpose. Stops remaining files on error/disconnect/cancel."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/shell-send/cancel",
+      "body": {
+        "id": "current batch id"
+      },
+      "result": "Cancel only this batch and its uniquely owned tracked handle. Previously completed receipts remain."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/shell-send/dismiss",
+      "body": {
+        "id": "current non-sending batch id"
+      },
+      "result": "Discard selection/result in memory. A sending batch must cancel or finish first."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/shell-send/configuration",
+      "body": {
+        "enabled": "boolean"
+      },
+      "result": "Persist user preference and reconcile only this feature's HKCU verb/CLSID. Available only in normal installed app; test instances never register production menu. Failure is visible and never blocks core startup."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/mirror",
+      "result": "Read-only current mirror id/device/permissions/editor/geometry/audio/batch/file shelf and its actual transfer progress. Binding, editor text and native shelf paths are not exported."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/input",
+      "body": {
+        "id": "hex32 current mirror",
+        "generation": "current visible video generation",
+        "op": "down|move|up|scroll|text|key|navigate",
+        "fields": "exact operation fields in mirror-control-v1; editor positive for text/key"
+      },
+      "result": "Strict session, consent, current presented frame/editor/rate validation; sequence assigned by native service. Cannot enable phone permissions or start capture."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/release",
+      "body": {
+        "id": "current hex32"
+      },
+      "result": "Release held touch; stale ID cannot affect another mirror."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/mirror/volume",
+      "body": {
+        "id": "current hex32",
+        "value": "integer0..100;0=mute"
+      },
+      "result": "Mirror output gain only. Never change system default endpoint."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/files",
+      "body": {
+        "id": "current hex32",
+        "paths": "1..20 absolute ordinary local file paths; transfer-v1 bound2GiB",
+        "mode": "content|share|save",
+        "editor": "current positive editor for content,zero otherwise"
+      },
+      "result": "Returns accepted batch ID immediately. Read batch/transfer progress; per-file delivery ack before next transfer. content requires cooperating selected IME/MIME; share posts explicit phone chooser notification; never auto-send. Completed public receipts survive cancel."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/cancel-files",
+      "body": {
+        "id": "current hex32",
+        "batch": "current hex32"
+      },
+      "result": "Cancel only this owned batch/pending transfer. No unrelated task cancellation."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/deliver",
+      "body": {
+        "id": "current hex32",
+        "transfer": "outgoing ID authorized in this mirror",
+        "mode": "content|share|save",
+        "editor": "positive current editor for content,zero otherwise"
+      },
+      "result": "Explicit retry delivery of an already received file; not an arbitrary URI/path/Intent."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mirror/drag",
+      "body": {
+        "id": "current hex32",
+        "file": "completed current shelf transfer ID"
+      },
+      "result": "Native shell copy drag from this mirror window, bounded to a completed receipt; cancel on Escape/stop. Requires an actual drag gesture. No source deletion, arbitrary file path or synthetic success."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/ui/notification-center",
+      "result": "This instance's floating notification window visibility and logical width/height only; no phone content."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/ui/notification-center",
+      "body": {
+        "action": "open | collapse | hide"
+      },
+      "result": "Accepted presentation command to this instance's existing window. Does not enable synchronization, grant permission or invoke a phone action. Read GET to observe the asynchronous resize."
     },
     {
       "method": "GET",
       "path": "/v1/update",
-      "result": "Independent desktop updater snapshot: enabled, phase, version, detail, downloaded (nonnegative streamed bytes), total (positive expected download bytes or null). Phase-local counts reset on transitions/fallback; semantics in app-update-v1.json. Test instances are disabled and never check/download/install."
+      "result": "Independent updater snapshot: enabled, phase, current version, detail, downloaded, total, target_version (detected candidate or null), notice (monotonic prompt generation). Test instances never check/download/install."
     },
     {
       "method": "PUT",
@@ -55,7 +164,21 @@
       "body": {
         "enabled": "boolean"
       },
-      "result": "Persist automatic update choice for current Windows user; no URL, arbitrary payload or forced-install argument. Signed HTTPS package installs only after business idle and hidden/minimized main window."
+      "result": "Persist automatic checking choice; false-to-true immediately checks metadata. Detection only prompts; never downloads or installs."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/update/check",
+      "body": {},
+      "result": "Explicit serialized metadata check only; never download or install."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/update/install",
+      "body": {
+        "version": "exact detected major.minor.patch"
+      },
+      "result": "Explicit user choice: download, verify and install the exact pending version. Reject stale/missing candidate, concurrent update, active business or phone upgrade. No automatic waiting or arbitrary URL/payload. Test instances disabled."
     },
     {
       "method": "GET",
@@ -179,7 +302,10 @@
     {
       "method": "POST",
       "path": "/v1/files/save-to-phone",
-      "body": {"device":"64 lowercase hex trusted ID","path":"absolute local file; max4096 UTF8 bytes"},
+      "body": {
+        "device": "64 lowercase hex trusted ID",
+        "path": "absolute local file; max4096 UTF8 bytes"
+      },
       "result": "Queues explicit transfer-v1 save purpose to one content-capable trusted phone. Images/videos publish to the phone album, ordinary files to Download/LinkOS. Clipboard consent is independent. accepted is queue admission; observe /v1/files completion. Sources remain confined to instance fixtures in test instances."
     },
     {
@@ -224,7 +350,9 @@
     {
       "method": "POST",
       "path": "/v1/peripherals/photo-preview",
-      "body": {"id": "32 lowercase hex completed photo request ID"},
+      "body": {
+        "id": "32 lowercase hex completed photo request ID"
+      },
       "result": "Explicit local authenticated read of that completed photo only: mime=image/jpeg, data=base64, width, height. Orientation applied; display copy at most 1280x1280 and 512 KiB JPEG. Input at most 32 MiB, 8192 per side and 25 megapixels. Original unchanged; missing/corrupt/oversized files report an error. No arbitrary path or screen pixels; default snapshots remain metadata only."
     },
     {

@@ -10,11 +10,17 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-21 Explorer右键发送实施：COM多选、冷/热转交、确认批次、菜单开关与卸载清理见[右键发送指导](references/shell-send.md)；阶段以本轮交接为准，不以接入视为验收。
 
-2026-10-21 vivo对标推进：可做/受限与顺序见`docs/plans/Vivo_Experience_Alignment.md`；Windows工作台/设备卡拖入/最近五文件/收件终态的入口、依赖与验证见[电脑工作台指导](references/desktop-workspace.md)。Shell右键发送尚未实现，阶段证据按对应记录及唯一真机清单。
+2026-10-21自动更新改为用户确认：开启立即检查，检测新版先弹提示；电脑明确点击更新才下载/安装，手机明确下载后再点安装。最终集成2e47a15/#765/#770第一阶段及两端提示预览通过，实体RD-084待集中；入口与并发/提示生命周期/本机API及回归见[更新指导](references/package-delta.md#用户确认更新2026-10-21)，准确摘要/限制集中Update_Consent_2026-10-21。本实现尚未发布/替换日常。
+
+当前正式0.2.12/code15已发布并更新电脑，维护见[更新指导](references/package-delta.md)：6f9cbf5包含媒体相册修复与桌面工作台，#763/#764发布检查、#767合入、#769官网/GitHub发布及正常电脑真实版本/原数据保持通过；本轮包/原始证据/缓存已清理并管理归档。准确摘要/限制集中Release_0.2.12_2026-10-21记录，不扩大为手机安装或实体功能验收。
+
+2026-10-21媒体按钮进相册修复：`send_file(image=true)`经Hub复用save用途，普通附件不变，格式筛选与不支持/旧端明确拒绝见[文件指导](references/files.md)。88c593b/#756第一阶段通过，实体RD-083待集中；范围与限制集中Media_Album_2026-10-21记录，后已随0.2.12发布并更新电脑。
+
+2026-10-21 vivo对标推进：可做/受限与顺序见`docs/plans/Vivo_Experience_Alignment.md`；Windows工作台/设备卡拖入/最近五文件/收件终态见[电脑工作台指导](references/desktop-workspace.md)，后续右键发送见[shell-send](references/shell-send.md)，阶段按本轮记录及唯一真机清单。
 
 LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announcements_2026-10-21记录：v0.2.11首次基准公告已同步官网/GitHub，仅LinkOS进入本仓库；自身发布器保留公告标记/稳定下载ID，官网其他作品源码在其工程。
 
-当前正式0.2.11/code14通知修复已发布：ed50e20/#731构建签名差分、#732合入、#733一次发布及公网JSON/HEAD和服务器SHA通过，功能#729沿用；准确摘要/清理集中[更新指导](references/package-delta.md)和Release_0.2.11_2026-10-21记录。未手动更新日常，实体仍唯一清单。
+此前正式0.2.11/code14通知修复已发布：ed50e20/#731构建签名差分、#732合入、#733一次发布及公网JSON/HEAD和服务器SHA通过，功能#729沿用；准确摘要/清理集中[更新指导](references/package-delta.md)和Release_0.2.11_2026-10-21记录。当轮未手动更新日常，实体仍唯一清单。
 
 2026-10-21 通知小球/预览更新闪动：维护入口为[通知指导](references/notifications.md)；9fb5b4f消除先收后展和同mode重复缩放，#729第一阶段前端/Edge通过，实际桌面及手机集中RD-065。
 

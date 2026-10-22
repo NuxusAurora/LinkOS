@@ -19,6 +19,15 @@ async fn call(port:u16,token:&str,method:&str,path:&str,body:&str,extra:&str)->S
 fn json_body(reply:&str)->Value{serde_json::from_str(reply.split_once("\r\n\r\n").unwrap().1).unwrap()}
 
 #[test]
+fn updates_require_separate_strict_check_and_versioned_install_commands(){
+    let request=|path:&str|parse_header(format!("POST {path} HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").as_bytes()).unwrap();
+    assert!(matches!(route(&request("/v1/update/check"),b"{}"),Ok(Command::UpdateCheck)));
+    assert!(route(&request("/v1/update/check"),br#"{"install":true}"#).is_err());
+    assert!(matches!(route(&request("/v1/update/install"),br#"{"version":"0.2.12"}"#),Ok(Command::UpdateInstall(_))));
+    for body in [r#"{}"#,r#"{"version":"latest"}"#,r#"{"version":"0.2.12","force":true}"#,r#"{"version":"0.2.12","url":"https://example.com"}"#,r#"{"version":"0.2.12","version":"0.2.13"}"#]{assert!(route(&request("/v1/update/install"),body.as_bytes()).is_err());}
+}
+
+#[test]
 fn notification_routes_are_explicit_and_strict(){
     let request=|method:&str,path:&str,body:&str|parse_header(format!("{method} {path} HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",body.len()).as_bytes()).unwrap();
     assert!(matches!(route(&request("GET","/v1/notifications",""),b""),Ok(Command::NotificationStatus)));

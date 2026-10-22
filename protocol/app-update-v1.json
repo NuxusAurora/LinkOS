@@ -4,18 +4,25 @@
   "progress": {
     "scope": "Local update snapshots only; release manifests remain unchanged",
     "fields": "downloaded: nonnegative streamed bytes, total: positive expected download bytes or null when unknown; reset on each stage and delta-to-full fallback",
-    "phases": "checking, downloading, rebuilding, verifying, ready (Android), waiting_idle (Windows), installing (Windows), current, failed, disabled",
-    "presentation": "Downloading shows stage-local bytes and percent only with a known total; checking/rebuilding/verifying/install preparation show indeterminate progress; ready/waiting_idle show download complete, never installation complete. Android system installer owns installation progress and consent. USB preparation/install uses indeterminate progress. Terminal failures/current/disabled hide the bar."
+    "phases": "checking, available, downloading, rebuilding, verifying, ready (Android), installing (Windows), current, failed, disabled",
+    "presentation": "Automatic checks only publish an available offer and a dismissible new-version prompt. No download or installer is started by detection, enabling, notification clicks or idle state. Downloads report phase-local bytes; Android ready means verified download complete, never installation complete."
   },
   "windows": {
     "manifest": "/updates/linkos/windows/latest.json",
     "format": "Tauri v2 static manifest, windows-x86_64 platform",
     "signature": "Pinned minisign public key from tauri.conf.json; signed trusted-comment version must equal manifest version; only strictly newer versions; HTTPS; per-user NSIS",
-    "install": "Auto enabled by default; wait for hidden/minimized main window and 30 consecutive idle seconds, with no active transfer/capture/audio/phone upgrade or pending chat/notification action; stop listeners before installation; preserve business state outside install directory"
+    "install": "Automatic check at startup and every 6h; enabling immediately schedules a serialized check. Detection reports target_version and monotonic notice separately from current version. Only explicit install command for the exact detected version downloads/verifies and invokes signed per-user NSIS. Active business or phone upgrade blocks installation; no deferred automatic install. Stop listeners only at actual install and restore channels if installer launch fails."
   },
   "android": {
     "manifest": "/updates/linkos/android/latest.json",
-    "keys": ["package", "version", "version_code", "size", "sha256", "url"],
+    "keys": [
+      "package",
+      "version",
+      "version_code",
+      "size",
+      "sha256",
+      "url"
+    ],
     "package": "dev.linkos.app",
     "version_code": "integer 1..2147483647; strictly newer than installed",
     "version": "numeric major.minor.patch; must match APK versionName",
@@ -23,10 +30,16 @@
     "sha256": "64 lowercase hexadecimal; exact APK content",
     "url": "https://nuxusaurora.cn/updates/linkos/android/<version_code>/LinkOS.apk; no redirects",
     "signature": "APK package, versionCode, versionName and complete current-signer set must match expected values; nonempty original signer set; system installer remains the final verifier",
-    "install": "Automatic check/download; notification and in-app update entry; unknown-source and install confirmation are performed by Android, never bypassed"
+    "install": "Automatic metadata check at startup and every 6h; enabling immediately checks. Foreground dismissible prompt/background notification only opens the update page. User explicitly downloads, then explicitly chooses install; Android unknown-source and install confirmations remain required."
   },
   "android_vectors": [
-    {"valid":true,"text":"{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk\"}"},
-    {"valid":false,"text":"{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://evil.example/LinkOS.apk\"}"}
+    {
+      "valid": true,
+      "text": "{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://evil.example/LinkOS.apk\"}"
+    }
   ]
 }
