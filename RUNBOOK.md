@@ -617,7 +617,7 @@ Mate70 Pro/Wi-Fi反馈对应screen-v2目标30fps，原v1保持8fps兼容。手�
 
 手机聊天页“共享耳机”选择耳机连接电脑或手机，每次仅一个方向，换方向先停。电脑展开“共享耳机”→“音频设备”，明确选择接收耳机输出或要复制的电脑播放端；手机接收先连接耳机、刷新并选择实际设备。当前可信Wi-Fi连接后开始；手机发送每次系统音频/MediaProjection确认，收到远端声音与本地媒体混播，接收端提供独立音量，两端页面/手机常驻通知可停止。耳机消失、断连/撤销/超时/失败停止，不自动回退默认扬声器或重启共享。
 
-Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。手机发送是播放副本，手机仍可能出声；电脑发送期间静音所选采集播放端，停止后恢复原静音位；不承诺任意App静音、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。
+Android只复制系统允许的MEDIA/GAME/UNKNOWN，拒绝采集的App可能静音，发送与投屏projection互斥；接收可以与投屏共存，不采集屏幕或麦克风。Windows复制明确播放端的全部应用声，不能按媒体usage过滤，私人通话前停止。手机发送期间由`MediaMuteLease.kt`静音媒体并在停止恢复，原本静音保持；电脑发送期间静音所选采集播放端，停止后恢复原静音位。Android强杀只能下次应用启动尝试恢复；不改铃声/闹钟/通话，不承诺任意App重定向、AirPods直接双源混播或游戏零延迟，不改变蓝牙配对/系统默认音频设备。15688ba/#870第一阶段及复跑命令、摘要与限制见[静音记录](docs/verification/Shared_Headphones_Mute_2026-10-22.md)，新增静音实体范围见RD-047。
 
 源码：`protocol/audio-v1.json`；Android core `AudioShareController.kt`及app `audio/AudioShareActivity.kt`/`AudioShareService.kt`/`PlaybackCapture.kt`，组合入口LinkApplication/MainActivity；Windows `audio_share.rs`/`audio_bridge.rs`、`native-camera/shared_audio.h`及`audio-share.ts/css`，main/session注册。`build-media-bridge.ps1`产出独立`--share-devices/capture/play`模式，helper必须与被运行的EXE或测试EXE同级。
 

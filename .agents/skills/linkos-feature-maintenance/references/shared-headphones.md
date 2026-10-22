@@ -1,5 +1,7 @@
 # 共享耳机
 
+2026-10-22双向来源静音：手机发送分支新增`audio/MediaMuteLease.kt`，Service独占租约，Application仅组合遗留恢复；不改共用PlaybackRecorder或投屏。实现15688ba/#870双APK/lint0错误/core4/API36定向5通过，静音下独立UID合成媒体仍采集到非零PCM；真实双向听感及OEM重开RD-047，未安装日常/发布。失败/强杀限制、摘要与命令集中[本轮记录](../../../../docs/verification/Shared_Headphones_Mute_2026-10-22.md)。后续修改先核对持久标记、重复租约拒绝、原本静音保持、失败回滚与Service销毁；强杀仅能下次应用启动尝试恢复，不能承诺立即恢复。
+
 2026-10-20投屏声音借用抽取的`audio/PlaybackRecorder.kt`：它只拥有AudioRecord；独立PlaybackCapture wrapper仍拥有自己的projection，close时才停止。投屏服务唯一拥有projection，先关MirrorAudioSender子资源再关视频/投影，不能启动第二投影或复用会停止父资源的wrapper。MEDIA/GAME/UNKNOWN、排除自身、不回退麦克风；新默认输出sink不要求耳机，原共享耳机选路不变。入口/预算/回归与两阶段边界见[交互维护](interactive-mirroring.md)。
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
@@ -28,7 +30,7 @@
 
 先契约/共享向量→两端控制器→平台适配→只读快照/UI→回归。PCM48k双声道LE16，包4–7680字节/4字节对齐；单方向，最多4个未确认包，3秒无ACK/input结束，开始10秒，缓冲至多4包。Android播放满队列丢最旧，Windows本地有界管道丢新包；不能无限积压或回放历史声音。帧序号确认绑定本会话ID，跨会话/方向/重复包拒绝。断连/撤销/超时/停止/设备消失/平台错误清理，重连不采集；旧授权/旧服务回调按ID失效。
 
-手机发送是系统允许的播放副本，只MEDIA/GAME/UNKNOWN及同profile允许采集的App；发送端可能本地出声，不能承诺任意App静音/重定向。手机发送与投屏projection互斥，保持既有投屏授权/停止语义；接收可与投屏共存。耳机选择排除扬声器/SCO，锁定实际设备，拔出停止；Windows明确选择endpoint，不自动回退默认扬声器。Windows会复制该endpoint全部应用声音，不能按usage过滤；私人通话须先停止共享，UI必须保留此说明。
+手机发送是系统允许的播放副本，只MEDIA/GAME/UNKNOWN及同profile允许采集的App；共享期间由独立租约静音手机媒体，停止恢复，OEM真实听感待RD-047，不承诺任意App重定向。手机发送与投屏projection互斥，保持既有投屏授权/停止语义；接收可与投屏共存。耳机选择排除扬声器/SCO，锁定实际设备，拔出停止；Windows明确选择endpoint，不自动回退默认扬声器。Windows会复制该endpoint全部应用声音，不能按usage过滤；私人通话须先停止共享，UI必须保留此说明。
 
 `PairingClient`只校验非空二进制外层上限，各协议decoder负责自己的帧头/最小长度；不能恢复文件协议41字节的外层下限，否则合法32字节LPAU帧会导致断连。文件decoder的40字节帧头与payload校验不变。
 
