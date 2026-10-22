@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-21 右键发送正在独立 `codex/shell-send` 实施：[计划](docs/plans/Shell_Send.md)，维护见shell-send指导。Explorer经典菜单多选→主窗确认→固定可信手机顺序发送；开关/卸载仅当前用户独占注册。待第一阶段原生/自动/界面验证，尚未合入、安装或真机验收。
+2026-10-22 右键发送主体029bbd8已本地保存；#775 Edge21/native15及同源EXE通过，复用未变输入的#771 Node31/Rust190。尚待同步main与集成复验，真实Explorer/手机/DPI/安装卸载归RD-085；窄屏开关和暗色补查列入集成，不算首轮确认框验收。限定解耦通过；未合入、安装、发布或推送，准确范围/历史集中[记录](docs/verification/Shell_Send_2026-10-22.md)。
 
 2026-10-21 vivo对标首增量已合入：实现6868616/集成59a9034，#751将固定2e5d1f7快进main；#750新跑Node31，72项被测输入及双端/protocol一致，复用#739 TS/Vite/Edge22和截图，限定解耦结论保持。桌面侧栏/双区、设备卡拖入、最近五文件、收件降序与文字终态已实现，原生OLE/实收/DPI仍RD-082待集中。任务49文件802039逻辑字节缓存/原始证据/dist/清理脚本已删，管理worktree归档且磁盘/Git登记移除，原始证据不可用；共享依赖保留。准确摘要、历史#738与#741及合入清理集中[本轮记录](docs/verification/Vivo_Workspace_2026-10-21.md)。[推进文档](docs/plans/Vivo_Experience_Alignment.md)下一项A4右键发送尚未实现；本轮不部署/发布/推送。
 

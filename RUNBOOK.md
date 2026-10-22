@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认。排队后用显式test-instance、独立输出验证，不修改日常菜单/身份；阶段按本轮交接与唯一真机清单。
+右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认。#775浅色组件/隔离EXE通过，主体029bbd8已保存，待main集成复验；真实菜单/手机/安装卸载归RD-085，范围/配方集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试用显式test-instance及独立输出，不修改日常菜单/身份。
 
 2026-10-21工作台首增量已随#751固定2e5d1f7合入main（集成59a9034保留公告发布器），#750 Node31及72项输入/双端/protocol一致性通过，原#739构建/Edge22证据复用；RD-082实体待测。任务缓存/dist/原始证据与清理脚本已删，管理worktree已归档，复跑从main源码按下段入口重新生成隔离产物；旧证据不再可取。不安装日常、不发布、不推送，公开安装包尚不含本批工作台界面。
 
