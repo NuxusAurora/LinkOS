@@ -201,3 +201,10 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 状态：功能完成；仅缓存待清理
 - 当前结果：9cbb16c/dc0fa5e；#822/#824第一阶段与限定解耦通过，#825已合入；RD-088待集中；管理worktree已归档且磁盘/Git登记移除。
 - 待清理：D:/tool/LinkOS/.builds/vivo-inbox-a5-20261022，4264文件1,887,410,441逻辑字节；删除被自动安全审查blocked by policy拒绝，未重试。共享依赖保持，无活动测试/构建；准确范围见docs/verification/Inbox_Content_A5_2026-10-22.md。
+
+## task: deploy-inbox-a5-20261022
+- 状态：进行中；用户授权更新日常电脑查看A5
+- 范围：固定96610a0快照构建，仅替换日常主EXE，保留原身份/绑定/收件/设置和安装组件；不更新手机/发布/推送
+- 独立缓存区：D:/tool/LinkOS/.builds/deploy-inbox-a5-20261022
+- 共享资源：测试/安装FIFO，正常桌面API；先备份并核对再替换
+
