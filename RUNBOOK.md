@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+当前日常电脑已于2026-10-22再次更新到固定main940e0f8（同版本0.2.12，含“发送到手机”标签），实际路径C:/Users/jacky/AppData/Local/LinkOS/linkos.exe、普通PID46920；#801原身份/绑定/43持久文件及29收件保持，原手机重连通过。用户取消手机更新，配套旧APK与组件保持；本次实际摘要和维护步骤见[电脑收件入口更新记录](docs/verification/Desktop_Receive_Update_2026-10-22.md)。下面950aebc替换为此前历史基线，不作为当前EXE摘要。
+
 收件自动打开（2026-10-22）：手机设置→同步与接收→“收到文件后打开 LinkOS”默认开启，独立于自动接收。`transfer/ReceivedFilePresentation.kt`拥有偏好/去重/通知/系统拉起，LinkRuntime完成刷新后组合，MainActivity消费receivedFiles请求并让ChatScreen选收件分段；Windows标签在shell_registration.rs。先按FIFO运行Android core:test/双APK/lint、ReceiveFileOpenDeviceTest与PhoneLayoutDeviceTest，Windows shell_registration::tests；真实后台/OEM/锁屏及Explorer链路按RD-086。#793六项及预览/摘要见[记录](docs/verification/Receive_File_Open_2026-10-22.md)，不等于日常已安装。
 
 ## 安装器可选音频驱动链接（2026-10-22）
