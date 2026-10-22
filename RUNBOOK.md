@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-22 当前日常EXE为含A5的固定96610a0构建，0.2.13，C:/Users/jacky/AppData/Local/LinkOS/linkos.exe；#828原数据保持/手机重连。收到的文件列表仍是本次运行任务历史，重启后需新收件展示，原磁盘文件保留。日常替换仍通过正常桌面API/进程句柄和私有ACL备份；准确SHA/配套资源与边界见[记录](docs/verification/Desktop_Inbox_A5_Update_2026-10-22.md)，旧版本条目按历史阅读。
+
 2026-10-22 A5收件：文件记录支持文件名搜索、全部/已接收筛选，接收设置可折叠；完成收件JPEG/PNG/GIF首帧/WebP/BMP按需显示160px副本，其他类型保留系统打开。入口inbox-content.ts/transfer.ts、Hub.thumbnail及POST `/v1/files/thumbnail`严格device/id，desktop-api.py可调用；FIFO复验命令及阶段见[记录](docs/verification/Inbox_Content_A5_2026-10-22.md)，实体RD-088待集中。
 
 当前正式0.2.13/code16已更新服务器（2026-10-22）：版本15776d4，#816同签完整包/0.2.12实际差分/原pinned签名和包内EXE隔离API通过；#819合入/#820一次发布及四公网JSON/四完整下载SHA/服务器六SHA/官网卡片通过。复跑继续build-release.ps1→package-release.py --base-candidate→唯一上传目录/原publish-linkos.py，不覆盖旧版；任务包/缓存/原始证据已清理，准确摘要/配方/下载与限制集中 [本轮记录](docs/verification/Release_0.2.13_2026-10-22.md)。本轮无日常安装，实体仍唯一清单；下方各轮“未发布”为当时状态。
