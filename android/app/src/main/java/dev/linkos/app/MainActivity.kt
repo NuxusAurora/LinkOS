@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
             val backgroundEnabled by pairing.runtime.backgroundEnabled.collectAsStateWithLifecycle()
             val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
             val received by pairing.runtime.received.collectAsStateWithLifecycle()
+            val openAfterReceive by pairing.runtime.receivedPresentation.enabled.collectAsStateWithLifecycle()
             val clipboard by pairing.runtime.clipboard.state.collectAsStateWithLifecycle()
             val otp by pairing.runtime.otpEnabled.collectAsStateWithLifecycle()
             val notifications by pairing.runtime.notifications.state.collectAsStateWithLifecycle()
@@ -98,6 +99,7 @@ class MainActivity : ComponentActivity() {
             val captureActive by captureFlow.collectAsStateWithLifecycle(initialValue=false)
             var tab by rememberSaveable { mutableStateOf(0) }
             var page by rememberSaveable { mutableStateOf<PhoneAction?>(null) }
+            var receivedFilesRequest by rememberSaveable {mutableStateOf(0)}
             val pages = rememberSaveableStateHolder()
             val smsGranted=androidx.compose.runtime.remember(permissionRevision){hasSmsPermission()}
             val nearbyGranted=androidx.compose.runtime.remember(permissionRevision){hasPermissions()}
@@ -126,6 +128,11 @@ class MainActivity : ComponentActivity() {
                     if(shared!=null && !pairing.runtime.clipboard.capture(shared))pairing.controller.message("未同步：请先连接设备并在两端开启共享剪贴板，文本最多 2048 字节")
                 }
                 if(intent.getBooleanExtra("chat",false)){tab=1;page=null;intent.removeExtra("chat")}
+                if(intent.getBooleanExtra("receivedFiles",false)){
+                    intent.removeExtra("receivedFiles");tab=1;page=null;receivedFilesRequest++
+                    pairing.runtime.receivedPresentation.opened()
+                    getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(window.decorView.windowToken,0)
+                }
                 val image=intent.getBooleanExtra("pickImage",false)
                 val file=intent.getBooleanExtra("pickFile",false)
                 intent.removeExtra("pickImage");intent.removeExtra("pickFile")
@@ -154,13 +161,14 @@ class MainActivity : ComponentActivity() {
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
-                            PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted),page,
+                            PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,
                             onAction={if(it==null)page=null else navigate(it)},
                             onToggle={setting,enabled->when(setting){
                                 PhoneSetting.Clipboard->pairing.runtime.setClipboard(enabled)
                                 PhoneSetting.Otp->setOtp(enabled)
                                 PhoneSetting.Background->setBackground(enabled)
                                 PhoneSetting.Automatic->pairing.runtime.setAutomatic(enabled)
+                                PhoneSetting.OpenAfterReceive->pairing.runtime.receivedPresentation.setEnabled(enabled)
                                 PhoneSetting.Wifi->pairing.runtime.setTransports(enabled,pairingState.policy.bluetooth)
                                 PhoneSetting.Bluetooth->{pairing.runtime.setTransports(pairingState.policy.wifi,enabled);if(enabled && !hasPermissions())requestScan()}
                             }},
@@ -172,7 +180,7 @@ class MainActivity : ComponentActivity() {
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
-                            onConnection={page=PhoneAction.Devices},transfer=transferState)
+                            onConnection={page=PhoneAction.Devices},transfer=transferState,receivedFilesRequest=receivedFilesRequest)
                         }
                     }
                     if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {

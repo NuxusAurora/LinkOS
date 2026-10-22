@@ -18,7 +18,7 @@ fn apply(root:&RegKey,exe:&Path,enabled:bool)->std::io::Result<()>{
     let server=format!("{}\\LocalServer32",class);let(key,_)=root.create_subkey(server)?;
     key.set_value("",&format!("\"{}\" --shell-drop-server",exe.display()))?;
     key.set_value("ServerExecutable",&exe.to_string_lossy().as_ref())?;
-    let(key,_)=root.create_subkey(VERB)?;key.set_value("",&"通过 LinkOS 发送")?;
+    let(key,_)=root.create_subkey(VERB)?;key.set_value("",&"发送到手机")?;
     key.set_value("NeverDefault",&"")?;
     key.set_value("Icon",&format!("\"{}\",0",exe.display()))?;key.set_value("MultiSelectModel",&"Player")?;
     let(key,_)=root.create_subkey(format!("{VERB}\\DropTarget"))?;key.set_value("CLSID",&CLSID)?;
@@ -60,6 +60,7 @@ impl Registration{
         apply(&root,exe,true).unwrap();let key=root.open_subkey(format!("CLSID\\{CLSID}\\LocalServer32")).unwrap();
         assert_eq!(key.get_value::<String,_>("").unwrap(),"\"C:\\Program Files\\手机助手\\linkos.exe\" --shell-drop-server");assert_eq!(key.get_value::<String,_>("ServerExecutable").unwrap(),exe.to_str().unwrap());
         assert_eq!(root.open_subkey(VERB).unwrap().get_value::<String,_>("MultiSelectModel").unwrap(),"Player");
+        assert_eq!(root.open_subkey(VERB).unwrap().get_value::<String,_>("").unwrap(),"发送到手机");
         assert_eq!(root.open_subkey(VERB).unwrap().get_value::<String,_>("NeverDefault").unwrap(),"");
         apply(&root,Path::new("D:\\新版\\linkos.exe"),true).unwrap();assert!(key.get_value::<String,_>("").unwrap().contains("新版"));
         drop(key);apply(&root,exe,false).unwrap();apply(&root,exe,false).unwrap();assert!(root.open_subkey(VERB).is_err());assert!(root.open_subkey(format!("CLSID\\{CLSID}")).is_err());assert!(root.open_subkey("unrelated").is_ok());

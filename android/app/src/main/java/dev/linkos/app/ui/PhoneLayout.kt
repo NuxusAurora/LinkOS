@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
 enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, Connection, Background, Permissions, Name, Update }
-enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth }
+enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 @Composable fun PhoneTheme(content:@Composable ()->Unit) {
     val dark=androidx.compose.foundation.isSystemInDarkTheme()
@@ -42,7 +42,8 @@ enum class PhonePermission(val label:String) {
 data class PhonePreferences(
     val name:String, val clipboard:ClipboardState, val otp:Boolean, val smsPermission:Boolean,
     val background:Boolean, val backgroundRunning:Boolean, val automatic:Boolean,
-    val notifications:NotificationState, val wifi:Boolean, val bluetooth:Boolean, val nearbyPermission:Boolean
+    val notifications:NotificationState, val wifi:Boolean, val bluetooth:Boolean, val nearbyPermission:Boolean,
+    val openAfterReceive:Boolean=true
 )
 
 @Composable fun PhoneSymbol(kind:String,modifier:Modifier=Modifier) {
@@ -198,6 +199,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                         PhoneRow("共享剪贴板",clipboardLabel(p.clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
                         PhoneRow("通知同步",notificationLabel(p.notifications),"bell"){onAction(PhoneAction.Notifications)}
                         PhoneToggle("可信设备自动接收",p.automatic){onToggle(PhoneSetting.Automatic,it)}
+                        PhoneToggle("收到文件后打开 LinkOS",p.openAfterReceive){onToggle(PhoneSetting.OpenAfterReceive,it)}
                     }
                     PhoneSection("连接与后台")
                     PhoneGroup {

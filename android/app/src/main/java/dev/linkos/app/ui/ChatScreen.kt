@@ -18,10 +18,14 @@ import dev.linkos.app.transfer.ReceivedFile
 @OptIn(ExperimentalLayoutApi::class)
 @Composable fun ChatScreen(pairing:PairingState,chat:ChatState,files:List<ReceivedFile>,
     onSend:(String)->Boolean,onCopy:(String)->Unit,onPick:(Boolean)->Unit,onOpen:(ReceivedFile)->Unit,
-    onConnection:()->Unit,transfer:TransferState) {
+    onConnection:()->Unit,transfer:TransferState,receivedFilesRequest:Int=0) {
     var draft by rememberSaveable {mutableStateOf("")}
     var attachments by remember {mutableStateOf(false)}
     var showFiles by rememberSaveable {mutableStateOf(false)}
+    var handledFilesRequest by rememberSaveable {mutableStateOf(0)}
+    LaunchedEffect(receivedFilesRequest) {
+        if(receivedFilesRequest!=handledFilesRequest){showFiles=true;attachments=false;handledFilesRequest=receivedFilesRequest}
+    }
     val peer=pairing.connectedId?:pairing.devices.firstOrNull()?.deviceId
     val messages=chat.messages.filter {it.peerId==peer}
     val typing=WindowInsets.isImeVisible

@@ -26,6 +26,7 @@ class LinkRuntime(val app:Application) {
     private val nameSave=Mutex()
     val deviceName=deviceNameMutable.asStateFlow()
     val fileAccess=AndroidFileAccess(app)
+    val receivedPresentation=dev.linkos.app.transfer.ReceivedFilePresentation(app)
     val chat=ChatController()
     val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
     val mirrorFiles by lazy {dev.linkos.app.mirror.MirrorFiles(this)}
@@ -76,7 +77,13 @@ class LinkRuntime(val app:Application) {
         clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
         scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
         scope.launch(Dispatchers.IO){try{mediaClipboard.cleanAbandoned();fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表或临时媒体无法清理，请检查存储空间")}}
-        scope.launch {files.state.collect {mediaClipboard.progress(it);if(it.phase=="completed" && it.direction=="receive")withContext(Dispatchers.IO){refreshReceived()}}}
+        scope.launch {files.state.collect {state->
+            mediaClipboard.progress(state)
+            if(state.phase=="completed" && state.direction=="receive") {
+                withContext(Dispatchers.IO){refreshReceived()}
+                receivedPresentation.completed(state,foreground)
+            }
+        }}
         scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}

@@ -1,0 +1,68 @@
+package dev.linkos.app.ui
+
+import android.content.Intent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.linkos.app.LinkApplication
+import dev.linkos.app.MainActivity
+import dev.linkos.app.transfer.ReceivedFilePresentation
+import dev.linkos.core.TransferState
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ReceiveFileOpenDeviceTest {
+    private val instrumentation=InstrumentationRegistry.getInstrumentation()
+    private val context get()=instrumentation.targetContext
+    private val runtime get()=(context.applicationContext as LinkApplication).runtime
+    private fun main(block:()->Unit)=instrumentation.runOnMainSync(block)
+    private fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList() else listOf(n)+(0 until n.childCount).flatMap{tree(n.getChild(it))}
+    private fun find(label:String):AccessibilityNodeInfo? {
+        repeat(50){
+            if(android.os.Build.VERSION.SDK_INT>=34)instrumentation.uiAutomation.clearCache()
+            val nodes=tree(instrumentation.uiAutomation.rootInActiveWindow)
+            (nodes.firstOrNull{it.contentDescription?.toString()==label}
+                ?:nodes.firstOrNull{it.text?.toString()==label})?.let{return it}
+            Thread.sleep(100)
+        };return null
+    }
+    private fun click(label:String){var n=find(label)?:error("Missing $label");while(!n.isClickable)n=n.parent?:error("Not clickable $label");assertTrue(n.performAction(AccessibilityNodeInfo.ACTION_CLICK));instrumentation.waitForIdleSync()}
+    private fun launch(received:Boolean=false){context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("receivedFiles",received));assertNotNull(find("聊天"))}
+    private fun completion(id:String=java.util.UUID.randomUUID().toString(),purpose:String="",phase:String="completed",direction:String="receive")=TransferState(id=id,purpose=purpose,phase=phase,direction=direction)
+
+    @Test fun receiveNavigationWorksForNewAndReusedActivity() {
+        launch(true);assertNotNull(find("暂无收到的文件"))
+        click("消息");click("设置")
+        launch(true);assertNotNull(find("暂无收到的文件"))
+        click("设备");launch(true);assertNotNull(find("暂无收到的文件"))
+    }
+
+    @Test fun settingPersistsAndCompletionOnlyPresentsOnce() {
+        val original=runtime.receivedPresentation.enabled.value
+        try {
+            main {runtime.receivedPresentation.setEnabled(true)}
+            launch();click("设置");click("收到文件后打开 LinkOS")
+            main {assertFalse(runtime.receivedPresentation.enabled.value);assertFalse(ReceivedFilePresentation(context).enabled.value)}
+            val receipt=completion()
+            main {runtime.receivedPresentation.completed(receipt,true)}
+            assertNotNull(find("同步与接收"))
+            click("收到文件后打开 LinkOS")
+            main {assertTrue(runtime.receivedPresentation.enabled.value);assertTrue(ReceivedFilePresentation(context).enabled.value)}
+            // Enabling later must not replay a receipt already handled with the switch off.
+            main {runtime.receivedPresentation.completed(receipt,true)}
+            assertNotNull(find("同步与接收"))
+            for(state in listOf(completion(purpose="clipboard"),completion(phase="failed"),completion(direction="send"))) {
+                main {runtime.receivedPresentation.completed(state,true)}
+                assertNotNull(find("同步与接收"))
+            }
+            val next=completion()
+            main {runtime.receivedPresentation.completed(next,true)}
+            assertNotNull(find("暂无收到的文件"))
+            click("设置")
+            main {runtime.receivedPresentation.completed(next.copy(detail="renamed"),true)}
+            assertNotNull(find("同步与接收"))
+        } finally {main {runtime.receivedPresentation.setEnabled(original);runtime.receivedPresentation.opened()}}
+    }
+}
