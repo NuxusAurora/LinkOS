@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+新增需求与优先级统一维护于[需求等级文档](docs/Requirements.md)。登记项的待细化状态不代表已具备运行入口；实施和验收仍按项目既有流程执行。
+
 2026-10-21更新流程改为用户确认：自动开启只立即检查/弹提示；电脑“更新”才下载并安装，手机“下载更新”后另点“安装新版”。本机API新增POST `/v1/update/check` `{}`和`/v1/update/install` `{"version":"精确候选版本"}`，原PUT配置使用同一立即检查入口。维护/复跑入口见[更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#用户确认更新2026-10-21)，当前阶段和未测项集中[本轮记录](docs/verification/Update_Consent_2026-10-21.md)；不得以旧空闲自动安装策略验收本轮。
 
 当前正式0.2.12/code15已发布，日常电脑已更新：6f9cbf5包含相册修复与电脑工作台，#763/#764必要检查、#767合入及#769官网/GitHub/实际NSIS/EXE/API/原数据保持通过。沿用build-release/package-release及原publisher；正常电脑维护经standalone-process，身份与原1绑定29收件保持，自动更新恢复原true。准确载荷SHA、慢速读取续传及产物/工作区清理集中[0.2.12记录](docs/verification/Release_0.2.12_2026-10-21.md)，本轮只更新电脑，手机不安装、实体仍唯一待测清单。
