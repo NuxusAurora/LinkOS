@@ -12,6 +12,8 @@
 
 ## 解耦与限制
 
+同步main补记：#796取得合入资格后发现main前进至c244b0e，未执行并释放not-run。在设计分支merge --no-commit --no-ff main，逐项保留交接/运行/清单双方新增；本任务RD-086与主线RD-087独立。#798集成复验通过：364个Android/Windows/protocol输入与已验3f2166f保持，原始图标按二进制、其余LF规范化核对（初次对图标误作文本规范化的断言已纠正）；运行脚本test-audio-driver.ps1通过8分类、缺失/查询异常退出码、NSIS编译及静默/已装/未知分支，未安装驱动/打开网页；脚本伴随QUERY usage输出但自身全部断言与退出0通过。无受影响Android/Rust运行输入，复用#793/#788，不宣称重跑设备。集成提交6b438a4；随后main1ef3147仅两份音频收尾文档，保留最新音频结论与本任务段落，静态核对，无需重复业务测试。
+
 限定解耦检查通过：core传输/协议/存储不依赖UI；LinkRuntime只组合刷新与呈现。ReceivedFilePresentation拥有偏好、进程内完成ID去重、通知及系统Activity适配；MainActivity一次消费receivedFiles请求，ChatScreen消费可保存序号且保留草稿。PhonePreferences是只读快照，设置只调用明确命令。关闭、失败和剪贴板同步不改变文件传输、信任或权限；无新增后台作业/订阅，通知固定ID替换且打开/关闭时清除。
 
 自动拉起受Android后台规则约束：仅未锁屏且有前台owner或已获悬浮权限时尝试；普通可点击通知回退，不唤醒/解锁屏幕、不自动执行收件。通知被禁用时可能无回退。[Android官方后台启动约束](https://developer.android.com/guide/components/activities/secure-bal)。真实Explorer→可信网络→MediaStore完成→后台拉起完整链路、锁屏/OEM及通知权限矩阵未验证，登记RD-086；测试直接调用原生呈现适配器及导航，不冒充真实网络收件。
