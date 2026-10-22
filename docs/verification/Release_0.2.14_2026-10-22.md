@@ -33,4 +33,11 @@
 
 #878原package-release.py绑定77adc44/#876回执，原publish-linkos.py在aurora-release锁下一次执行published，UTC2026-10-22 13:23:20（洛杉矶10月22日06:23:20）。公网两latest/两delta JSON与候选一致，四载荷完整下载长度/SHA与上表一致；服务器四新文件和两个旧0.2.13完整包SHA保持，官网卡片/入口指向0.2.14/code17。无重试/覆盖旧载荷、无日常安装、无GitHub附件/源码推送。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.14/LinkOS-0.2.14-setup.exe) · [Android](https://nuxusaurora.cn/updates/linkos/android/17/LinkOS.apk)。
 
-同一aurora-release锁下核对receipt/归属/无符号链接后删除本轮上传/home/ubuntu/linkos-release-014-20261022和唯一备份/var/backups/nuxus-homepage/linkos-0.2.14-20261022132320，共21文件76,584,651逻辑字节；正式载荷保持。SSH/公网下载结束后释放#878。本地临时产物清理结果待下方收尾更新；原始证据不作为长期留存依赖。
+同一aurora-release锁下核对receipt/归属/无符号链接后删除本轮上传/home/ubuntu/linkos-release-014-20261022和唯一备份/var/backups/nuxus-homepage/linkos-0.2.14-20261022132320，共21文件76,584,651逻辑字节；正式载荷保持。SSH/公网下载结束后释放#878。本地清理结果见下方；原始证据已不可用。
+
+
+## 本地收尾
+
+#879固定48063a9230f06d8bf5d3ca20548bd55d11dd1c6f发布记录已快进main，运行输入未变。发布/下载/验证进程均结束、源码保存后，在正常桌面上下文核对精确绝对路径、归属、无跟踪文件/重解析点/活动进程，删除D:/tool/LinkOS/.builds/release-014-20261022、独立worktree的Android app/core build/.gradle/.kotlin、Windows dist/gen/target及AppData/Local/LinkOS/TestInstances/release014、release014b/c/d/e，共3705文件982,877,361逻辑字节；逻辑字节不等于物理净释放。两依赖junction只移除入口，实际共享Node/.tools及A5 Cargo target保持，未触碰此前安全审查拒绝清理的旧缓存。原始包/日志/截图/回执/验证清单与临时脚本已删除，后续依源码与不可变正式服务器载荷重建。
+
+管理worktree C:/Users/jacky/.codex/worktrees/release-014/LinkOS已归档，archived_worktree附件、磁盘不存在及Git登记移除均已核对，源码/分支/恢复快照保留。#880仅本文件、HANDOFF、RUNBOOK、workbook、feature SKILL、package-delta六文档静态收尾，移除自有活动登记，不增加测试/安装/发布或源码推送。
