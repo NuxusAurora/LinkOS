@@ -1,6 +1,6 @@
 [package]
 name = "linkos"
-version = "0.2.14"
+version = "0.2.15"
 description = "LinkOS local device discovery"
 edition = "2021"
 
