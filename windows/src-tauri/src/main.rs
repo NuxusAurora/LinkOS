@@ -10,6 +10,7 @@ mod session;
 mod lan_addresses;
 mod transfer_protocol;
 mod transfer;
+mod received_history;
 mod chat;
 mod clipboard;
 mod notifications;

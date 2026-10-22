@@ -299,7 +299,8 @@
     {
       "method": "GET",
       "path": "/v1/files",
-      "result": "Existing file Hub snapshot; paths and progress only."
+      "result": "Existing file Hub snapshot; paths and progress only.",
+      "history": "tasks combines live transfers and durable completed ordinary receipts, deduplicated by device/id; history=true rows never replay completion UI. Legacy folder imports have device_id empty and source unknown. detail reports history load/write failure without deleting the received file."
     },
     {
       "method": "POST",
@@ -336,7 +337,8 @@
         "device": "trusted ID",
         "id": "32 hex task ID"
       },
-      "result": "Selects completed received file from Hub location; no path input or execution."
+      "result": "Selects completed received file from Hub location; no path input or execution.",
+      "legacy_history": "device may be empty only for a locally imported existing inbox entry with unknown sender; exact persisted id lookup required, never an arbitrary path or network grant."
     },
     {
       "method": "POST",
@@ -345,7 +347,8 @@
         "device": "64 lowercase hex trusted ID",
         "id": "32 lowercase hex completed received task ID"
       },
-      "result": "Open the completed received file through its system association. No arbitrary path. Executables/scripts/shortcuts use the existing reveal-only guard; no remote execution."
+      "result": "Open the completed received file through its system association. No arbitrary path. Executables/scripts/shortcuts use the existing reveal-only guard; no remote execution.",
+      "legacy_history": "device may be empty only for a locally imported existing inbox entry with unknown sender; exact persisted id lookup required, never an arbitrary path or network grant."
     },
     {
       "method": "POST",
@@ -420,7 +423,8 @@
         "device": "64 lowercase hex trusted ID",
         "id": "32 lowercase hex completed received task ID"
       },
-      "result": "Completed incoming task only; device/id resolve saved path. Reject reparse points. JPEG/PNG/GIF first frame/WebP/BMP only, 32 MiB source, 8192 per dimension, 25 MP and 128 MiB decode allocation limits. Orientation-correct JPEG display copy <=160px, <=512 KiB; no original path input, mutation, persistent cache or remote loading."
+      "result": "Completed incoming task only; device/id resolve saved path. Reject reparse points. JPEG/PNG/GIF first frame/WebP/BMP only, 32 MiB source, 8192 per dimension, 25 MP and 128 MiB decode allocation limits. Orientation-correct JPEG display copy <=160px, <=512 KiB; no original path input, mutation, persistent cache or remote loading.",
+      "legacy_history": "device may be empty only for a locally imported existing inbox entry with unknown sender; exact persisted id lookup required, never an arbitrary path or network grant."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",

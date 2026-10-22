@@ -25,3 +25,8 @@
 `inbox-content.ts`只管理可见行IntersectionObserver、两并发加载、最多60个显示副本内存缓存。key为device/id/updated_at，重绘清队列/observer并递增generation，迟到结果不更新旧行；beforeunload释放。错误/不支持类型显示扩展名；原件仍能按原动作打开/定位。新增样式限文件记录，不控制小球/活动岛；系统字体、内容优先、紧凑尺寸与深浅色及焦点按HIG/widgetkit/avoid-ai-design应用原则。
 后端 `Hub.thumbnail`仅解析完成receive任务路径，拒绝重解析点与非位图类型；复用`photo_preview::thumbnail`最长边160px、方向修正及原有32MiB/8192/25MP/128MiB解码界限，JPEG返回<=512KiB，不改原件、不持久缓存。Tauri `transfer_thumbnail`及POST `/v1/files/thumbnail`同用desktop_operations服务。已删除/损坏/不支持/超限降级类型标识，不承诺PDF/Office/视频内容缩略图；GIF只取首帧。
 验证：FIFO下Node/TS/Vite、Rust transfer缩略图/photo_preview/desktop_operations回归及release build；Edge `inbox-content.check.cjs`和`desktop-shell.check.cjs`，沿用PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT独立路径。仅夹具与本地图片，不证明真手机/DPI。进度见docs/verification/Inbox_Content_A5_2026-10-22.md。
+
+## 收件历史持久化（2026-10-22）
+`received_history.rs`独占版本1 received-history.json元数据，Hub.load在原收件设置读取后初始化，成功普通receive提交后、completed广播前通过spawn_blocking写入。存储锁独立于会话/任务锁，原子写由trust::atomic_write提供；写失败保留文件/内存记录并显示detail，损坏文件禁止覆写。最多10000条/16MiB，超限明确提示，不静默删旧。仅元数据，不存缩略图；图片沿用按需安全解码。
+首次无存储时补录当前收件目录直接普通文件，跳过隐藏/system/reparse/partial/子目录，来源不可恢复时device_id为空、显示来源未记录。已有历史后不重复扫描；更改目录保留既有记录，已移动/缺失原件保留记录，动作错误沿用原提示。UI允许未知来源本地条目跨当前设备筛选呈现，history=true只作为列表不进入活动岛；其他已知来源仍按当前手机过滤。Tauri/HTTP仍按device/id精确查找，空device仅用于已持久化本地未知来源，不授予业务权限；测试实例路径仍限制received根。
+验证FIFO下received_history测试、transfer::two_real_receipts_survive_same_session_and_hub_restart_with_thumbnail、原photo_preview/transfer/desktop_operations回归、Node/TS/Vite/release build。`scripts/check-inbox-history-native.mjs <repo> <EXE> <独占输出>`真实两次冷启同一隔离profile，旧文件/稳定ID/图片恢复/缺失文件与无完成提示；原inbox-content/desktop-shell浏览器回归。来源与错误边界见docs/plans/Received_History.md，阶段见Received_History_2026-10-22验证记录。

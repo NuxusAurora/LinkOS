@@ -50,3 +50,5 @@ desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调�
 
 ### A5 收件缩略图（2026-10-22）
 POST `/v1/files/thumbnail`严格`{device,id}`，由同一Hub解析完成收件，拒绝任意路径/额外字段；返回`{mime,data,width,height}`有界JPEG副本，继承loopback/DPAPI/实例隔离。不在GET文件快照放入像素，按需请求。脚本desktop-api.py同步允许路径；边界/限制及命令见desktop-workspace.md的A5节。
+
+收件历史扩展：GET /v1/files附history标识与持久收件，open/reveal/thumbnail允许空device但仅精确匹配本地补录条目，不接受路径或发起网络操作；其余动作仍要求可信设备ID。实现/限制见desktop-workspace.md收件历史节。

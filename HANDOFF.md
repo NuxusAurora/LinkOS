@@ -1012,3 +1012,6 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 
 2026-10-16 Wi-Fi缓存续清：#388删除归档任务旧.builds/wifi-physical-address，新增5份必要诊断产物/源码/元信息迁至旧Wi-Fi保留根external-build，与原12份证据SHA均一致；净逻辑回收约7.05MiB。#389文档收尾，清单和引用集中docs/verification/Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节；无新测试/部署/关机/推送。
+
+
+2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。

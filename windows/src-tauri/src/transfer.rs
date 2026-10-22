@@ -11,6 +11,7 @@ pub struct Progress {
     pub id:String, pub device_id:String, pub device_name:String, pub name:String, pub direction:String,
     pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
     pub location:String,
+    pub history:bool,
     pub purpose:String,
     #[serde(skip_serializing)] pub source_tag:Option<(u64,u32)>,
 }
@@ -26,11 +27,11 @@ pub struct SendHandle {pub id:String,cancel:Arc<AtomicBool>,connection:Arc<Mutex
 impl SendHandle {pub fn connected(&self)->bool{self.connection.lock().is_ok_and(|live|*live)}pub fn snapshot(&self)->Option<Progress>{self.progress.lock().ok().and_then(|p|p.clone())}}
 impl Drop for SendHandle {fn drop(&mut self){self.cancel.store(true,Ordering::Release);}}
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64,config_error:Option<String> }
-pub struct Hub { state:Mutex<State>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress>,content_access:Mutex<Option<Arc<dyn ContentAccess>>> }
+pub struct Hub { state:Mutex<State>,history:Mutex<crate::received_history::Store>,history_error:Mutex<Option<String>>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress>,content_access:Mutex<Option<Arc<dyn ContentAccess>>> }
 impl Hub {
     pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir,None)}
     pub fn confined(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir.clone(),Some(received_dir))}
-    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0,config_error:None}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0,content_access:Mutex::new(None) }) }
+    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { history:Mutex::new(crate::received_history::Store::new(dir.join("received-history.json"))),history_error:Mutex::new(None),state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0,config_error:None}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0,content_access:Mutex::new(None) }) }
     pub fn content_access(&self,access:Arc<dyn ContentAccess>){*self.content_access.lock().unwrap()=Some(access);}
     pub fn save_to_phone(&self,device:&str,path:PathBuf)->Result<(),String>{
         self.validate_send_path(&path)?;
@@ -50,6 +51,10 @@ impl Hub {
         let mut s=self.state.lock().map_err(|_|"传输状态不可用")?;
         match &result {Ok(Some(path))=>s.received_dir=path.clone(),_=>{}}
         s.config_error=result.as_ref().err().cloned();
+        let folder=s.received_dir.clone();drop(s);
+        let (last,error)={let mut history=self.history.lock().unwrap();history.load(&folder);(history.entries().iter().map(|e|e.received_at).max().unwrap_or(0),history.error())};
+        self.state.lock().unwrap().sequence=last;
+        *self.history_error.lock().unwrap()=error;
         result.map(|_|())
     }
     fn read_settings(&self)->Result<Option<PathBuf>,String>{
@@ -62,7 +67,20 @@ impl Hub {
         } Ok(None)
     }
     pub fn configuration_error(&self)->Option<String>{self.state.lock().unwrap().config_error.clone()}
-    pub fn snapshot(&self)->Snapshot { let s=self.state.lock().unwrap();Snapshot {received_dir:if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},tasks:s.tasks.values().cloned().collect(),detail:s.config_error.clone()} }
+    pub fn snapshot(&self)->Snapshot {
+        let (received_dir,mut tasks,config_error)={let s=self.state.lock().unwrap();(if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},s.tasks.values().cloned().collect::<Vec<_>>(),s.config_error.clone())};
+        for e in self.history.lock().unwrap().entries(){if !tasks.iter().any(|t|t.device_id==e.device_id&&t.id==e.id){tasks.push(Self::historical(e));}}
+        Snapshot{received_dir,tasks,detail:config_error.or_else(||self.history_error.lock().unwrap().clone())}
+    }
+    fn historical(e:&crate::received_history::Entry)->Progress {
+        Progress{id:e.id.clone(),device_id:e.device_id.clone(),device_name:e.device_name.clone(),name:e.name.clone(),direction:"receive".into(),phase:"completed".into(),size:e.size,bytes:e.size,updated_at:e.received_at,location:e.location.to_string_lossy().into(),detail:if e.device_id.is_empty(){"已有收件"}else{"已接收"}.into(),history:true,..Default::default()}
+    }
+    fn remember_saved(&self,session:&str){
+        let row=self.state.lock().unwrap().tasks.get(session).cloned();
+        let Some(row)=row.filter(|r|r.direction=="receive"&&r.purpose!="clipboard"&&!r.location.is_empty())else{return};
+        let entry=crate::received_history::Entry{id:row.id,device_id:row.device_id,device_name:row.device_name,name:Path::new(&row.location).file_name().unwrap_or_default().to_string_lossy().into(),size:row.size,location:row.location.into(),received_at:std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64};
+        if let Err(e)=self.history.lock().unwrap().remember(entry){*self.history_error.lock().unwrap()=Some(e)}
+    }
     pub fn send_path(&self,device:&str,path:PathBuf)->Result<(),String> {
         self.validate_send_path(&path)?;
         self.request(device,Input::Send(path))
@@ -93,9 +111,10 @@ impl Hub {
         let connection=self.enqueue(device,Input::TrackedSend(path,id.clone(),cancel.clone(),progress.clone()))?;Ok(SendHandle{id,cancel,connection,progress})
     }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
-        let s=self.state.lock().map_err(|_|"传输状态不可用")?;
-        let task=s.tasks.values().find(|t|t.device_id==device && t.id==id && t.direction=="receive" && t.phase=="completed" && !t.location.is_empty()).ok_or("该文件尚未接收完成或记录已失效")?;
-        Ok(PathBuf::from(&task.location))
+        let live={let s=self.state.lock().map_err(|_|"传输状态不可用")?;s.tasks.values().find(|t|t.device_id==device&&t.id==id&&t.direction=="receive"&&t.phase=="completed"&&!t.location.is_empty()).map(|t|PathBuf::from(&t.location))};
+        let path=if let Some(path)=live{path}else{self.history.lock().map_err(|_|"收件历史不可用")?.entries().iter().find(|e|e.device_id==device&&e.id==id).map(|e|e.location.clone()).ok_or("该文件尚未接收完成或记录已失效")?};
+        if let Some(parent)=path.parent(){self.validate_directory(parent)?;}
+        crate::runtime_config::reject_links(&path).map_err(|_|"收件文件位置已变更")?;Ok(path)
     }
     pub fn thumbnail(&self,device:&str,id:&str)->Result<crate::photo_preview::Preview,String> {
         let path=self.received_location(device,id)?;
@@ -179,10 +198,10 @@ impl Engine {
         let mut s=self.hub.state.lock().unwrap();let previous=self.tracked_progress.as_ref().and_then(|p|p.lock().ok().and_then(|p|p.clone())).or_else(||s.tasks.get(&self.session).cloned()).unwrap_or_default();
         let (id,name,size)=match self.active.as_ref().map(|a|&a.offer) {Some(Control::Offer{id,name,size,..})=>(id.clone(),name.clone(),*size),_ => (previous.id,previous.name,previous.size)};
         let direction=if self.active.as_ref().is_some_and(|a|a.send.is_some()) {"send"} else if phase=="preparing" {"send"} else {previous.direction.as_str()};
-        s.sequence+=1;let updated_at=s.sequence;
+        s.sequence=s.sequence.max(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64).saturating_add(1);let updated_at=s.sequence;
         let purpose=self.active.as_ref().and_then(|a|a.offer.content()).map(|c|c.purpose.clone()).unwrap_or(previous.purpose);
         let source_tag=self.active.as_ref().and_then(|a|a.source_tag).or(previous.source_tag);
-        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag};
+        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag,history:false};
         if let Some(progress)=&self.tracked_progress{*progress.lock().unwrap()=Some(row.clone());}
         s.tasks.insert(self.session.clone(),row.clone());let _=self.hub.progress_tx.send(row);
     }
@@ -339,9 +358,11 @@ impl Engine {
             if !*live || self.cancel.load(Ordering::Relaxed){return Err("传输已取消或连接关闭".into())}
             let final_path=&published.path;
             if let Some(row)=self.hub.state.lock().unwrap().tasks.get_mut(&self.session){row.location=final_path.to_string_lossy().into();}
-            self.progress("completed",size,&format!("已保存 · {}",final_path.file_name().unwrap().to_string_lossy()));
             published.keep=true;
         }
+        let hub=self.hub.clone();let session=self.session.clone();
+        if tokio::task::spawn_blocking(move||hub.remember_saved(&session)).await.is_err(){*self.hub.history_error.lock().unwrap()=Some("收件已保存，但历史写入失败".into());}
+        self.progress("completed",size,&format!("已保存 · {}",published.path.file_name().unwrap().to_string_lossy()));
         self.emit(Control::Complete{v:1,id}).await?;self.clear();Ok(())
     }
 }
@@ -362,6 +383,16 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[tokio::test]async fn two_real_receipts_survive_same_session_and_hub_restart_with_thumbnail(){
+        let dir=std::env::temp_dir().join(format!("linkos-history-engine-{}",crate::peripheral_protocol::random_id()));let inbox=dir.join("received");std::fs::create_dir_all(&inbox).unwrap();
+        let hub=Hub::new(dir.join("state"),inbox.clone());hub.load().unwrap();let device="a".repeat(64);let(guard,mut rx)=hub.attach("s".into(),device.clone(),"Phone".into(),true);
+        let mut cursor=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(200,100,image::Rgb([10,80,140]))).write_to(&mut cursor,image::ImageFormat::Png).unwrap();let bytes=cursor.into_inner();
+        for n in 1..=2 {let id=n.to_string().repeat(32);let offer=Control::Offer{v:1,id:id.clone(),name:"same.png".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(&bytes)),content:None};hub.route("s",Message::Text(offer.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Accept{..}));hub.route("s",Message::Binary(protocol::chunk(&id,0,&bytes).unwrap().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Ack{..}));hub.route("s",Message::Text(Control::Finish{v:1,id}.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Complete{..}));}
+        assert_eq!(hub.snapshot().tasks.len(),2);drop(guard);drop(hub);
+        let restored=Hub::new(dir.join("state"),inbox);restored.load().unwrap();let rows=restored.snapshot().tasks;assert_eq!(rows.len(),2);assert!(rows.iter().all(|r|r.history));assert!(rows.iter().any(|r|r.name=="same (1).png"));
+        for row in rows{let p=restored.thumbnail(&row.device_id,&row.id).unwrap();assert_eq!((p.width,p.height),(160,80));assert!(restored.received_location(&"b".repeat(64),&row.id).is_err());}
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[tokio::test]async fn tracked_snapshot_keeps_its_terminal_after_broadcast_overflow_and_next_task(){
         let dir=std::env::temp_dir().join(format!("linkos-tracked-terminal-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir_all(&dir).unwrap();let source=dir.join("empty.txt");std::fs::write(&source,b"").unwrap();let hub=Hub::new(dir.clone(),dir.join("received"));let(guard,mut rx)=hub.attach("s".into(),"phone".into(),"Phone".into(),true);let mut events=hub.subscribe();
         let handle=hub.send_tracked("phone",source.clone()).unwrap();let _=tokio::time::timeout(Duration::from_secs(3),rx.recv()).await.unwrap().unwrap();hub.route("s",Message::Text(Control::Reject{v:1,id:handle.id.clone()}.text().into())).unwrap();tokio::time::timeout(Duration::from_secs(3),async{while handle.snapshot().unwrap().phase!="rejected"{tokio::time::sleep(Duration::from_millis(5)).await}}).await.unwrap();
@@ -470,7 +501,7 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         let data=dir.join("first-launch");let hub=Hub::new(data.clone(),dir.join("default"));
         assert!(hub.directory(PathBuf::from("relative")).is_err());hub.directory(received.clone()).unwrap();
         let restart=Hub::new(data.clone(),dir.join("default"));restart.load().unwrap();assert_eq!(restart.snapshot().received_dir,received.to_string_lossy());
-        std::fs::remove_file(data.join("transfer-settings.json")).unwrap();std::fs::remove_dir(data).unwrap();std::fs::remove_dir(received).unwrap();std::fs::remove_dir(dir).unwrap();
+        assert!(data.join("received-history.json").is_file());std::fs::remove_file(data.join("received-history.json")).unwrap();std::fs::remove_file(data.join("transfer-settings.json")).unwrap();std::fs::remove_dir(data).unwrap();std::fs::remove_dir(received).unwrap();std::fs::remove_dir(dir).unwrap();
     }
     #[test] fn atomic_commit_never_overwrites_and_drop_cleans() {
         let dir=std::env::temp_dir().join(format!("linkos-file-{}-{}",std::process::id(),crate::session_protocol::random().unwrap().replace('/',"")));std::fs::create_dir_all(&dir).unwrap();
