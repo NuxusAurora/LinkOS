@@ -1,5 +1,9 @@
 # 通知同步与快捷操作
 
+## 2026-10-22 角标透明绘制与缩放
+
+`floating.css`的chat-ball是min(96px,实际视口)透明画布，64px圆面用居中伪元素绘制，角标/红点相对圆心定位；focus/drag轮廓绘制于圆面。原生逻辑96px不保证CSS视口96px，本机缩放实测约81px；禁止以固定画布或深色矩形补裁切。改变圆面/角标前先FIFO运行`check-notification-badge.mjs`，覆盖81/96px、三个DPR、浅深色、2/99+/红点/展开与alpha，再查实际包内WebView浅底/透明截图。HIG/widgetkit落实紧凑可见尺寸和容纳边界，activitykit状态/计时仍由原控制器管理；无新增业务耦合。实现7d46c60/#872第一阶段，完整依据和限制见Release_0.2.14_2026-10-22.md；RD-065实体/DPI待集中。
+
 ## 2026-10-22 通知球右键模式
 
 2026-10-22切换失效修复：菜单改名“纯净模式 / 详细模式”，详细模式仍保存receive以兼容旧偏好。Tauri 2.12的内联菜单项临时Rust wrapper释放会移除MenuChannels，即使菜单可见也不再分派点击；必须用CheckMenuItem.new/MenuItem.new显式创建、以资源引用组装Menu并保留到下一次弹出/窗口销毁，创建失败也释放已建资源。菜单ID使用notification前缀，避免托盘hide等ID冲突。夹具模拟此原生生命周期，并通过Channel的transformCallback/index消息链分派，不直接调用handler.onmessage绕过资源问题。#836已复现旧代码Missing native menu handler clean；修复验证与限制见docs/verification/Notification_Mode_Fix_2026-10-22.md。

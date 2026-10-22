@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.14/code17准备与角标维护：原生96px窗在系统缩放下可只有81 CSS px，透明画布用min(96px,实际视口)，64px圆面/角标相对中心，不能以深色底验收。先FIFO运行scripts/check-notification-badge.mjs（81/96px、浅深/缩放/透明），再查同包实际WebView。签名/精确差分/包内隔离API沿用原发布流程；7d46c60/#872必要验证通过，无大量回归，最终发布/清理见[记录](docs/verification/Release_0.2.14_2026-10-22.md)，本轮不手动日常安装。
+
 2026-10-22当前日常为固定42c126e运行输入/0.2.13，普通PID29192，安装主程序C:/Users/jacky/AppData/Local/LinkOS/linkos.exe；聊天控件36px、上距6px，保留空提示收起和原业务。#861原49持久文件/绑定/29收件及历史ID保持、手机重连；正常桌面维护步骤、准确SHA及已删任务产物见[本轮记录](docs/verification/Chat_Slim_36_2026-10-22.md)。只跑必要构建/定向界面，实体/DPI仍RD-067；以下旧日常/44px条目按历史阅读。
 
 聊天36px入口：chat.css的chat-draft与`.chat-window .chat-compose button`统一36px，后者须覆盖主窗默认44px；空提示归零保留，有错误正常显示。必要构建与主窗/浮窗宽窄浅深/多行/错误定向检查、准确源码/EXE及日常状态集中[记录](docs/verification/Chat_Slim_36_2026-10-22.md)，不扩大回归或将其算作实体/DPI验收。
