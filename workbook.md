@@ -1,5 +1,11 @@
 # Workbook
 
+## task: notification-ball-modes-20261022
+- 状态：进行中；基线 main 940e0f8；分支 codex/notification-ball-modes。
+- 目的/范围：通知球右键纯净、接收、隐藏；展开仅×收回。修改 floating.ts/css/html、隔离夹具/回归及通知维护/交接。
+- 解耦约定：浮窗拥有呈现偏好，仅持久化模式；通知内容/未读仍归原中心，隐藏复用原窗口命令，不改变通知Hub/手机协议。销毁清理计时及菜单资源。
+- 共享资源：复用主仓库 node_modules；缓存为本 worktree/.builds/notification-ball-modes，独立预览端口；测试先 FIFO。
+
 2026-10-22 receive-file-open-20261022结束：实现bffa558，#793第一阶段/#798集成及限定解耦通过，#799固定cd08644已快进main/运行输入核对通过，实体待RD-086；8613文件3565123953逻辑字节自有构建/截图/缓存已删，管理worktree已归档且磁盘/Git登记移除，共享工具保持。细节见docs/verification/Receive_File_Open_2026-10-22.md；#800仅三文档收尾，无日常安装/发布/推送。
 
 2026-10-22 shell-send-20261021结束：#780最终第一阶段、#781静态同步及#782固定7eb0df6快进main/输入核对通过；实体RD-085待集中。6069文件2379562852逻辑字节自有产物/证据/缓存/三个profile已删，junction移除且共享目标保持；管理worktree已归档，磁盘/Git登记移除，原始证据不可用。准确版本/失败/范围集中docs/verification/Shell_Send_2026-10-22.md；#783仅六文档收尾，移除活动登记，保留其他记录，未安装日常/发布/推送。
