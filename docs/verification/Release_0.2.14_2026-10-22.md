@@ -23,9 +23,14 @@
 
 ## 发布与收尾
 
-待执行：最终集成77adc44/#876按FIFO快进main，原发布器一次发布。上表为最终载荷，原7d46c60候选未发布。
+已完成：#877从c578052将固定候选105d238cdf5d0ccdb89134da8ad73b076437e5df快进main；HEAD、干净状态及499输入一致后立即释放。原7d46c60候选未发布，上表为最终集成载荷。
 
 
 ## 最新main同步与最终候选
 
 #875发现main已前进后未执行Git并释放；在设计分支merge --no-commit --no-ff main，逐项保留三处文档双方段落，无源码冲突。最终集成 `77adc44ba1ce4b19581c7bc03b5290eedaf33d57` 包含main `c578052368e9898fb4cffc6e48e2cf7b978d5e4a` 的共享耳机静音。#876 Android assemble/lint及内嵌新APK的Windows签名包重建、生产签名/篡改拒绝/精确差分/四资源一致性/实际包内API和81px透明角标复验通过，最终隔离PID44160已停止。EXE SHA256 `a22ab1338df5d1bb641b84a5b1476f117452ee3ba9d808caf3296013bd3341cf`；499项受控输入摘要 `eb0778ea62181ab9ac6eeee9772576892d99e870089d8d9dad1bb59669465069`，结束一致。八个静音Android文件摘要与#870实测完全相同（fcfdc56b6b770ac3ac16d18a59f68a5ff3f62d3fa55f56c9ec17febf20d94e94），复用其API36五项/core四项；Windows角标未变，复用#872定向矩阵。限定解耦保持原服务/租约与呈现边界，无新业务交叉依赖。RD-047本批静音实体听感亦待集中。
+
+
+#878原package-release.py绑定77adc44/#876回执，原publish-linkos.py在aurora-release锁下一次执行published，UTC2026-10-22 13:23:20（洛杉矶10月22日06:23:20）。公网两latest/两delta JSON与候选一致，四载荷完整下载长度/SHA与上表一致；服务器四新文件和两个旧0.2.13完整包SHA保持，官网卡片/入口指向0.2.14/code17。无重试/覆盖旧载荷、无日常安装、无GitHub附件/源码推送。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.14/LinkOS-0.2.14-setup.exe) · [Android](https://nuxusaurora.cn/updates/linkos/android/17/LinkOS.apk)。
+
+同一aurora-release锁下核对receipt/归属/无符号链接后删除本轮上传/home/ubuntu/linkos-release-014-20261022和唯一备份/var/backups/nuxus-homepage/linkos-0.2.14-20261022132320，共21文件76,584,651逻辑字节；正式载荷保持。SSH/公网下载结束后释放#878。本地临时产物清理结果待下方收尾更新；原始证据不作为长期留存依赖。
