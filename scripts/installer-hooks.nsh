@@ -1,3 +1,22 @@
+!macro LINKOS_AUDIO_DRIVER_PROMPT
+  Push $0
+  Push $1
+  ; Quiet updater installs never show a prompt or launch a browser.
+  IfSilent linkos_audio_done
+  nsExec::ExecToStack /TIMEOUT=5000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$INSTDIR\check-audio-driver.ps1"'
+  Pop $0
+  Pop $1
+  StrCmp $0 "10" 0 linkos_audio_done
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "未检测到手机麦克风所需的虚拟音频驱动。是否前往 VB-CABLE 官网下载？" IDNO linkos_audio_done
+  ; Fixed vendor landing page only. No driver payload is downloaded or bundled.
+  ClearErrors
+  ExecShell "open" "https://vb-audio.com/Cable/"
+  IfErrors 0 linkos_audio_done
+  MessageBox MB_OK|MB_ICONINFORMATION "无法打开浏览器，请访问 https://vb-audio.com/Cable/"
+  linkos_audio_done:
+  Pop $1
+  Pop $0
+!macroend
 ; Business state is outside the install directory and is never removed.
 ; Optional exact-base cache for future signed installer deltas. Failure never blocks install.
 !macro NSIS_HOOK_POSTINSTALL
@@ -8,6 +27,7 @@
   Delete "$LOCALAPPDATA\dev.linkos.desktop\update-cache\current-installer.exe"
   Rename "$LOCALAPPDATA\dev.linkos.desktop\update-cache\installer.pending" "$LOCALAPPDATA\dev.linkos.desktop\update-cache\current-installer.exe"
   linkos_cache_done:
+  !insertmacro LINKOS_AUDIO_DRIVER_PROMPT
 !macroend
 !macro NSIS_HOOK_POSTUNINSTALL
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "LinkOS"
