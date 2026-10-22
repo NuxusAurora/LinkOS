@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认，按普通文件收件。集成863e2fa/#780 Edge27/更新避让/同源EXE/native15通过，Node31/Rust192沿用#779；待最终main快进。真实菜单/手机/DPI/安装卸载归RD-085，范围/配方集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试显式test-instance/独立输出，不修改日常菜单/身份。
+右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。本功能安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认，按普通文件收件。#782固定7eb0df6已合入main，#780 Edge27/更新避让/同源EXE/native15与#779 Node31/Rust192通过，#781运行输入一致；真实菜单/手机/DPI/安装卸载归RD-085。本轮原始产物/缓存/测试profile已清理，按源码和配方取号重建；未替换日常安装，范围集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试显式test-instance/独立输出，不修改日常菜单/身份。
 
 新增需求与优先级统一维护于[需求等级文档](docs/Requirements.md)。登记项的待细化状态不代表已具备运行入口；实施和验收仍按项目既有流程执行。
 

@@ -26,6 +26,6 @@ Explorer 选择 1–20 个普通文件 →「通过 LinkOS 发送」→ 同一�
 
 ## 依据
 
-当前实现029bbd8/集成863e2fa已完成最终第一阶段：#780深浅色/窄窗Edge27、更新确认避让、同源EXE/native15通过，#779 Node31/Rust192沿用；真实菜单、手机、DPI、安装卸载列RD-085，准备最终main快进。准确范围与清理集中[验证记录](../verification/Shell_Send_2026-10-22.md)。
+当前实现029bbd8/集成863e2fa已完成最终第一阶段：#780深浅色/窄窗Edge27、更新确认避让、同源EXE/native15通过，#779 Node31/Rust192沿用；#781静态同步与#782固定7eb0df6快进main通过。真实菜单、手机、DPI、安装卸载列RD-085；原始证据/包/缓存已清理，未安装日常或发布。准确范围与清理集中[验证记录](../verification/Shell_Send_2026-10-22.md)。
 
 采用 Microsoft 的 [verb selection model](https://learn.microsoft.com/en-us/windows/win32/shell/how-to-employ-the-verb-selection-model) 与 [LocalServer32](https://learn.microsoft.com/en-us/windows/win32/com/localserver32)：COM DropTarget 一次接收完整选择，避免 `%1` 按文件启动和命令行拼接；EXE 路径明确引用，ServerExecutable 使用不带引号的完整路径。

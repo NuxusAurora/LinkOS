@@ -63,12 +63,12 @@ LinkOS 现状：Windows 主窗 `windows/src/main.ts` / `phone-shell.css` 为手�
 |---|---|---|
 | 文档与边界 | 已保存 | 本文件 |
 | A1–A3 | 实现6868616/集成59a9034，#751固定2e5d1f7已合入main | #739 Node31/TS/Vite/Edge22，#750 Node31及72项输入一致；宽窄深浅/键盘/多目标/拖入适配和失败恢复；原生OLE/实收/DPI待RD-082，未安装日常版本 |
-| A4 | 已实现，最终第一阶段通过，待main快进及RD-085 | 主体029bbd8/集成863e2fa，#780 Edge27/更新避让/同源EXE/native15及#779 Node31/Rust192通过；经典菜单完整多选/冷热转交/显式确认/固定目标/开关卸载见Shell_Send；真实菜单/手机/DPI仍待集中 |
+| A4 | 已实现并随#782固定7eb0df6合入main，实体RD-085待测 | 主体029bbd8/集成863e2fa，#780 Edge27/更新避让/同源EXE/native15及#779 Node31/Rust192通过；经典菜单完整多选/冷热转交/显式确认/固定目标/开关卸载见Shell_Send；真实菜单/手机/DPI仍待集中，日常未安装 |
 | A5 | 基础列表已随6868616实现 | 最近在前、收发结果文字及原完成收件操作；#739通过。文件内容缩略图未实现，保留现有拍照成片预览 |
 | B1–B4 | 依赖实际验证 | 沿用唯一Real_Device_Pending，不复制多个清单 |
 
 部署、发布和推送均不包含在本次推进中。每步实际完成后更新本表、对应维护指导、HANDOFF/RUNBOOK和唯一真机清单；不以计划文字作为实现或验收证据。
 
-当前准确证据、历史焦点失败与解耦结论见[本轮记录](../verification/Vivo_Workspace_2026-10-21.md)。原生/实体集中[唯一清单](../verification/Real_Device_Pending.md)RD-082；下一顺序为A4，不把它计入已完成项。
+工作台首增量准确证据、历史焦点失败与解耦结论见[本轮记录](../verification/Vivo_Workspace_2026-10-21.md)，实体RD-082保持；后续A4右键发送已完成源码/第一阶段并合入，准确结果见[右键发送记录](../verification/Shell_Send_2026-10-22.md)，实体独立归[唯一清单](../verification/Real_Device_Pending.md)RD-085。
 
 2026-10-21恢复合入：main公告发布器同步提交`59a9034`；#750新跑Node31及72项输入一致性复核通过，Windows/Android/protocol保持#739已测内容，复用其TS/Vite/Edge22证据。#751已将固定`2e5d1f7`快进main并核对摘要与工作区干净后释放；任务缓存/dist已清理、管理worktree已归档，后续从main继续A4。实体RD-082仍待集中，不因合入而算作通过。

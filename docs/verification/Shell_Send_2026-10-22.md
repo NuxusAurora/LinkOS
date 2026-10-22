@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-主体实现 `029bbd80de7be48c05da640e0619b96b6c7c9f14`，集成 `863e2fa8460fdf92be133ba33637526637708e1a`，起点 `7481d3f3762efb7cf1f46376c1c876efc2e085a5`，分支 `codex/shell-send`。#780最终第一阶段通过；随后同步main的纯文档收尾，准备排队快进合入。未安装日常、发布或推送；真实菜单/手机/DPI/安装卸载集中RD-085。
+主体实现 `029bbd80de7be48c05da640e0619b96b6c7c9f14`，集成 `863e2fa8460fdf92be133ba33637526637708e1a`，起点 `7481d3f3762efb7cf1f46376c1c876efc2e085a5`，分支 `codex/shell-send`。#780最终第一阶段、#781纯文档同步核对及#782固定 `7eb0df6405dc1a26a0f34d654bda855b6f4734e4` 快进main/合并后核对均通过。未安装日常、发布或推送；真实菜单/手机/DPI/安装卸载集中RD-085。
 
 ## 已测和输入
 
@@ -27,7 +27,7 @@
 
 ## 后续与保留
 
-真实Explorer菜单/跨进程COM激活/实际收件/DPI/升级卸载待集中。原始证据、缓存及测试profile暂供最终合入核对，交付后按规则清理并在此记录结果。
+真实Explorer菜单/跨进程COM激活/实际收件/DPI/升级卸载待集中。原始证据、缓存和测试profile已清理，不能再读取原始日志/截图/EXE；复验按受控源码和配方重建。
 
 ## main集成与最终第一阶段
 
@@ -37,4 +37,12 @@
 
 最终159项规范化输入摘要 `4380105926245d48fd8ae43aa61de590daed63ebd163532bb259af07afa5eb16`；0.2.12实际EXE SHA256 `dad079b52a4a232b6346b33dd0a6ea3196032f23f970f859ae12d262c81a40c6`。相对#779仅CSS/断言变化，Node/Rust及Android证据未失效；Android逐字节等于已验main，复用#770，不重跑无关Android构建/设备。测试浏览器/Vite/EXE已退出、API移除后释放，再立即提交集成863e2fa。后置限定解耦复核保持通过，新增通用dialog呈现约束只在UI层，不连接更新与传输领域状态。
 
-随后main `dfa1b23ee9a929347fa5d9cc04d2ef3a90e1a5da`相对9c4dd3c只改HANDOFF/RUNBOOK/Requirements/更新验证/workbook；合并保留新需求登记和已完成更新记录，移除被main替代的旧状态。最终静态输入一致性复核与合入结果见本节后续登记，不将纯文档同步算作新业务测试。
+随后main `dfa1b23ee9a929347fa5d9cc04d2ef3a90e1a5da`相对9c4dd3c只改HANDOFF/RUNBOOK/Requirements/更新验证/workbook；合并保留新需求登记和已完成更新记录，移除被main替代的旧状态。#781核对159项运行输入/实际EXE/Android/API契约及CLI/文档链接/冲突/diff-check均通过，提交纯文档合并7eb0df6，不新增业务/设备测试。
+
+#782在干净可用的D:/tool/LinkOS/main将dfa1b23快进到固定7eb0df6405dc1a26a0f34d654bda855b6f4734e4；实际main159项运行输入和EXE保持上述摘要，Android等于已验主线，原API契约完整并增6条Shell路由，main恰为候选且干净后立即释放。普通已安装进程仅在用户安装目录，任务EXE均已停止；无新增设备验收。
+
+## 产物清理与收尾
+
+已核对归属、停止状态、Git跟踪与重解析点后，删除本任务dist/gen、三个唯一测试profile和D:/tool/LinkOS/.builds/shell-send-20261021，共6069文件、2379562852逻辑字节（不等于实测磁盘净释放量）。node_modules junction只移除本任务入口，共享目标/vite包仍存在；构建、原始日志/截图、测试报告和临时配方均不再可用。管理工作区C:/Users/jacky/.codex/worktrees/shell-send/LinkOS已归档，artifact为archived_worktree，磁盘目录/Git worktree登记均已移除；分支/Git恢复快照与共享依赖保留。源码checkout回收不另报未知字节数。
+
+#783仅六个文档/工作登记收尾，记录实际合入与清理并移除自己的活动条目；其他记录保持，无额外安装、发布、业务复测或推送。
