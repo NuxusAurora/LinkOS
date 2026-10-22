@@ -1,5 +1,7 @@
 # Handoff
 
+2026-10-21媒体按钮相册修复：88c593b将电脑首页媒体发送接入已有save用途，图片/视频写手机对应媒体库，普通附件保持；媒体入口不支持格式明确拒绝。#756前端/原生测试目标/双APK、Rust13通过1手动忽略、API36真实MediaStore单项通过；#758/#759同步main后运行输入完全不变。限定解耦通过，实体/真实选择器端到端仍RD-083，未安装日常、发布或推送。准确范围/摘要/复跑见[记录](docs/verification/Media_Album_2026-10-21.md)。
+
 2026-10-21 vivo对标首增量已合入：实现6868616/集成59a9034，#751将固定2e5d1f7快进main；#750新跑Node31，72项被测输入及双端/protocol一致，复用#739 TS/Vite/Edge22和截图，限定解耦结论保持。桌面侧栏/双区、设备卡拖入、最近五文件、收件降序与文字终态已实现，原生OLE/实收/DPI仍RD-082待集中。任务49文件802039逻辑字节缓存/原始证据/dist/清理脚本已删，管理worktree归档且磁盘/Git登记移除，原始证据不可用；共享依赖保留。准确摘要、历史#738与#741及合入清理集中[本轮记录](docs/verification/Vivo_Workspace_2026-10-21.md)。[推进文档](docs/plans/Vivo_Experience_Alignment.md)下一项A4右键发送尚未实现；本轮不部署/发布/推送。
 
 2026-10-21 LinkOS首次发布公告已上线：[官网](https://nuxusaurora.cn/projects/linkos/updates/)、[GitHub v0.2.11](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.11)，ID420338409。a32aa69保留后续发布的LinkOS公告入口；#744发布器12/#745公网公告/#747–748对应下载卡片定位通过。其他作品源码仅在官网工程，无客户端重建/安装或源码推送；详情[公告记录](docs/verification/LinkOS_Announcements_2026-10-21.md)。

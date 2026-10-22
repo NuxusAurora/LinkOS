@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+电脑首页「发图片和视频」现走Hub.send_selected_path→已有save用途，手机写Pictures/LinkOS或Movies/LinkOS；普通文件/聊天附件保持原收件。媒体筛选限现有支持格式，不支持格式用发文件，旧端能力不足明确报错。维护入口references/files.md，FIFO下Rust transfer定向回归及API36 MediaAlbumDeviceTest命令/夹具见[相册修复记录](docs/verification/Media_Album_2026-10-21.md)；#756第一阶段通过，实体/真实选择器链路按RD-083待集中，未部署。
+
 2026-10-21工作台首增量已随#751固定2e5d1f7合入main（集成59a9034保留公告发布器），#750 Node31及72项输入/双端/protocol一致性通过，原#739构建/Edge22证据复用；RD-082实体待测。任务缓存/dist/原始证据与清理脚本已删，管理worktree已归档，复跑从main源码按下段入口重新生成隔离产物；旧证据不再可取。不安装日常、不发布、不推送，公开安装包尚不含本批工作台界面。
 
 2026-10-21电脑工作台首增量：实现6868616，宽屏≥860px左侧导航/双区，窄屏保留紧凑导航；主窗设备卡可拖入，首页最近五文件可发送，收件按最新排序/文字终态。维护入口[desktop-workspace](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md)，边界与顺序见[Vivo_Experience_Alignment](docs/plans/Vivo_Experience_Alignment.md)。#739前端Node31/TS/Vite/Edge22通过，原生/实体RD-082；未生成安装包或替换日常程序，当前公开0.2.11不因本轮源码改变。复跑先取FIFO，windows目录npm test/npm run build，独占Vite与PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT运行tests/desktop-shell.check.cjs；夹具明确为测试数据，不做实收证明。Shell右键发送下一步，尚无可用入口。
