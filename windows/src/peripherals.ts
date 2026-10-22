@@ -4,13 +4,14 @@ import {createPeerContext} from "./peer-context.mjs";
 type Entry={id:string;name:string;directory:boolean;size:number;mime:string;modified:number};
 type Result={id:string;device:string;op:string;entry?:string;phase:string;detail:string;entries:Entry[];next:number|null;location:string;clipboard:boolean;packets:number;preview:string};
 type Device={device_id:string;device_name:string;connected:boolean;transport:string|null};
-type Availability={helper:boolean;camera:boolean;audio:{id:number;name:string}[];detail:string};
+type Availability={helper:boolean;camera:boolean;audio:{id:number;name:string}[];manual_audio?:{id:number;name:string}[];detail:string};
 type PhotoPreview={mime:string;data:string;width:number;height:number};
 const terminal=(r:Result)=>["completed","failed","stopped"].includes(r.phase);
 export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,context?:ReturnType<typeof createPeerContext>,onPhoto?:()=>void) {
   host.innerHTML=`<div class="phone-tools-header"><h2>手机工具</h2><label>手机<select class="phone-device" aria-label="使用手机工具的设备"></select></label></div>
     <div class="phone-actions"><button data-op="photo">手机拍照</button><button data-op="camera" class="secondary">使用摄像头</button><button data-op="microphone" class="secondary">使用麦克风</button><button data-op="roots" class="secondary">打开手机文件夹</button></div>
     <p class="phone-route">手机麦克风 → 电脑</p><p class="phone-system-note"></p>
+    <div class="phone-driver-help" hidden><p>仅“手机作为电脑麦克风”需要虚拟音频驱动；其他功能无需此驱动，可以跳过。</p><p>推荐使用 VB-CABLE，也可自行安装其他虚拟音频驱动，在高级音频设置中选择其接收端。</p><div class="phone-driver-actions"><button class="secondary phone-driver-website">VB-CABLE 官网下载</button><button class="secondary phone-driver-refresh">安装后重新检测</button></div></div>
     <details class="phone-advanced"><summary>高级音频设置</summary><div class="phone-audio"><label>接收手机声音的设备<select class="phone-audio-device" aria-label="接收手机声音的设备"></select></label><button class="secondary phone-refresh">重新检测</button></div><p class="phone-audio-note"></p></details>
     <p class="phone-live" role="status" aria-live="polite">连接当前手机后可使用</p>
     <img class="phone-preview" alt="手机摄像头实时画面" hidden><div class="phone-running"></div>
@@ -46,8 +47,9 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
   function textOption(value:string,text:string){const option=document.createElement("option");option.value=value;option.textContent=text;return option;}
   function controls(){
     host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>{const op=b.dataset.op!;b.disabled=!select.value || !supported.includes(select.value) || busy || (op==="camera" && !availability.camera) || (op==="microphone" && !audio.value);});
-    el(".phone-system-note").textContent=!availability.helper?"手机工具组件不可用":!availability.audio.length?"手机麦克风连接组件未安装":!audio.value?"请在高级音频设置选择接收声音的设备":"麦克风连接已就绪";
-    el(".phone-audio-note").textContent=availability.detail+(availability.audio.length?"；会议软件的麦克风请选择对应录音端（例如 CABLE Output）。":"；麦克风需要安装已签名虚拟音频设备（例如 VB-CABLE）。");
+    el(".phone-system-note").textContent=!availability.helper?"手机工具组件不可用":audio.value?"麦克风接收端已选择":!availability.audio.length?"未识别到虚拟音频驱动":"请在高级音频设置选择接收声音的设备";
+    el(".phone-driver-help").hidden=!availability.helper || availability.audio.length>0 || !!audio.value;
+    el(".phone-audio-note").textContent=availability.detail+"；VB-CABLE 仅为推荐，也可手动选择其他虚拟驱动的接收端。会议软件中请选择该驱动对应的录音端。";
   }
   async function request(op:string,entry="",offset=0){
     if(!isTauri()){notify("手机工具需要在 LinkOS 桌面客户端使用");return "";}
@@ -90,13 +92,15 @@ export function mountPeripherals(host:HTMLElement,notify:(message:string)=>void,
     if(signature!==deviceOptions){deviceOptions=signature;const current=select.value;select.replaceChildren(...choices.map(d=>textOption(d.device_id,d.device_name)));if(choices.length===0)select.append(textOption("","没有已连接手机"));else if(chosen!==undefined)select.value=chosen;else if(choices.some(d=>d.device_id===current))select.value=current;if(select.value!==current)resetTarget();}
     controls();renderResults();
   }catch(e){el(".phone-live").textContent=String(e);}}
-  async function refresh(){if(isTauri())try{availability=await invoke<Availability>("peripheral_devices");const value=audio.value;audio.replaceChildren(textOption("","选择虚拟音频输出端"),...availability.audio.map(d=>textOption(String(d.id),d.name)));if(availability.audio.some(d=>String(d.id)===value))audio.value=value;else if(availability.audio.length===1)audio.value=String(availability.audio[0].id);controls();}catch(e){notify(String(e));}}
+  async function refresh(){if(isTauri())try{availability=await invoke<Availability>("peripheral_devices");const value=audio.value,manual=availability.manual_audio??[];audio.replaceChildren(textOption("","选择虚拟音频输出端"),...availability.audio.map(d=>textOption(String(d.id),d.name)));if(manual.length){const group=document.createElement("optgroup");group.label="其他输出（仅选择虚拟驱动接收端）";group.append(...manual.map(d=>textOption(String(d.id),d.name)));audio.append(group);}if([...availability.audio,...manual].some(d=>String(d.id)===value))audio.value=value;else if(availability.audio.length===1)audio.value=String(availability.audio[0].id);controls();}catch(e){notify(String(e));}}
   host.querySelectorAll<HTMLButtonElement>("[data-op]").forEach(b=>b.onclick=async()=>{const version=generation;try{if(b.dataset.op==="roots"){crumbs=[];await browse("roots");}else{await request(b.dataset.op!);if(version===generation)el(".phone-live").textContent=b.dataset.op==="photo"?"正在打开手机相机":"正在开启手机采集";}}catch(e){if(version===generation)notify(String(e));}});
   el(".phone-back").onclick=()=>{crumbs.pop();const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
   el(".phone-folder-refresh").onclick=()=>{const parent=crumbs.at(-1);browse(parent?"list":"roots",parent?.id);};
   el(".phone-more").onclick=()=>{const parent=crumbs.at(-1);if(next!==null)browse(parent?"list":"roots",parent?.id,next);};
   function resetTarget(){generation++;clearPhoto();crumbs=[];entries=[];browseRequest="";busy=false;flipping.clear();expectedOpen.clear();el(".phone-browser").hidden=true;el(".phone-live").textContent="选择操作即可开始";controls();renderResults();}
   select.onchange=()=>{context?.select(select.value);resetTarget();};audio.onchange=controls;el(".phone-refresh").onclick=refresh;
+  el(".phone-driver-refresh").onclick=refresh;
+  el<HTMLButtonElement>(".phone-driver-website").onclick=async()=>{const button=el<HTMLButtonElement>(".phone-driver-website");if(button.disabled)return;button.disabled=true;try{await invoke("peripheral_driver_website");}catch(e){notify(String(e));}finally{button.disabled=false;}};
   const unsubscribe=context?.subscribe(state=>{if(select.value===state.selected)return;const peer=state.devices.find(d=>d.device_id===state.selected);select.replaceChildren(textOption(state.selected,peer?.device_name??"尚未连接"));resetTarget();});
   controls();void refresh();void update();let timer:ReturnType<typeof setTimeout>;let disposed=false;const loop=async()=>{await update();if(!disposed)timer=setTimeout(loop,700);};timer=setTimeout(loop,700);window.addEventListener("beforeunload",()=>{disposed=true;clearTimeout(timer);unsubscribe?.();},{once:true});
   return {show(mode:"media"|"folders"){host.dataset.mode=mode;}};

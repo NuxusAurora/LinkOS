@@ -18,6 +18,7 @@ mod peripheral_protocol;
 mod peripherals;
 mod photo_preview;
 mod media_bridge;
+mod audio_driver_help;
 mod screen;
 mod audio_bridge;
 mod audio_share;
@@ -98,6 +99,8 @@ async fn audio_stop(id:String,state:tauri::State<'_,Sessions>)->Result<(),String
 async fn peripheral_request(device:String,op:String,entry:String,offset:u32,audio:Option<u32>,state:tauri::State<'_,Business>)->Result<String,String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.request(&device,&op,&entry,offset,audio)).await.map_err(|_|"手机工具请求失败")?}
 #[tauri::command]
 async fn peripheral_devices()->Result<media_bridge::Availability,String>{tauri::async_runtime::spawn_blocking(media_bridge::availability).await.map_err(|_|"系统外设检测失败".into())}
+#[tauri::command]
+async fn peripheral_driver_website()->Result<(),String>{desktop_operations::open_driver_website().await}
 #[tauri::command]
 async fn peripheral_open(id:String,folder:bool,state:tauri::State<'_,Business>)->Result<(),String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.open(&id,folder)).await.map_err(|_|"打开文件失败")?}
 #[tauri::command]
@@ -331,7 +334,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

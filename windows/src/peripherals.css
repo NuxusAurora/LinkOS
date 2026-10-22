@@ -14,5 +14,6 @@
 .phone-photo-open{display:block;width:min(100%,640px);padding:0!important;overflow:hidden;line-height:0;min-height:44px;background:#151515!important}
 .phone-photo-open[hidden]{display:none}.phone-photo-image{display:block;width:100%;max-height:60vh;object-fit:contain}
 .phone-photo-open:focus-visible{outline:3px solid var(--accent,#1768d4);outline-offset:3px}
+.phone-driver-help{margin:8px 0 16px}.phone-driver-help[hidden]{display:none}.phone-driver-help p{font-size:13px;line-height:1.6;color:var(--muted,#636366);margin:0 0 8px}.phone-driver-actions{display:flex;gap:8px;flex-wrap:wrap}.phone-driver-actions button{min-height:44px}.phone-driver-actions button:focus-visible{outline:3px solid var(--accent,#1768d4);outline-offset:3px}
 #phone-tools{scroll-margin-top:20px}#phone-tools>.t-acc-head{width:100%}#phone-tools-body .t-acc-panel-inner{padding:0 2px}
 @media(max-width:600px){.phone-tools-header{align-items:flex-start}.phone-entry{align-items:flex-start;flex-direction:column;gap:5px}.phone-actions button{flex:1 0 42%}.phone-task>span{min-width:100%}}

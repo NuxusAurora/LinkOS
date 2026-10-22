@@ -5,7 +5,7 @@ use serde_json::{json,Value};
 use std::{path::PathBuf,sync::Arc};
 
 #[derive(Debug)]
-pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -32,6 +32,8 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/files/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Open(c)},
         ("POST","/v1/files/folder")=>{let _:Empty=decode(body)?;Command::ReceivedFolder},
         ("GET","/v1/peripherals")=>Command::Peripherals,
+        ("GET","/v1/peripherals/devices")=>Command::PeripheralDevices,
+        ("POST","/v1/peripherals/driver-website")=>{let _:Empty=decode(body)?;Command::DriverWebsite},
         ("POST","/v1/peripherals/request")=>{let c:PeripheralRequest=decode(body)?;
             if !hex(&c.device,64) || !["camera","camera_flip","microphone","photo","roots","list","fetch","stop"].contains(&c.op.as_str()) || c.offset>20000 || (!c.entry.is_empty() && !hex(&c.entry,32)) || (["list","fetch","stop","camera_flip"].contains(&c.op.as_str()) && !hex(&c.entry,32)) || (c.op=="camera_flip" && (c.offset!=0 || c.audio.is_some())){return Err(400)}Command::PeripheralRequest(c)},
         ("POST","/v1/peripherals/copy-photo")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::CopyPhoto(c)},
@@ -54,6 +56,7 @@ pub async fn open_folder(files:Arc<transfer::Hub>)->Result<(),String>{blocking(m
     if snapshot.received_dir.is_empty(){return Err("收件文件夹设置不可用".into());}
     crate::local_files::open_received_folder(&PathBuf::from(snapshot.received_dir))
 }).await}
+pub async fn open_driver_website()->Result<(),String>{blocking(crate::audio_driver_help::open_website).await}
 pub async fn screen_status(state:&Sessions)->Value{
     let (video,legacy)={let s=state.lock().await;(s.video.clone(),s.screen.clone())};
     // Metadata only: no decoded frames, screen pixels, raw PCM or subscription.
@@ -73,6 +76,8 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::Open(c)=>{let hub=state.lock().await.files.clone();open_file(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::ReceivedFolder=>{let hub=state.lock().await.files.clone();open_folder(hub).await?;Ok(json!({"accepted":true}))},
         Command::Peripherals=>{let hub=state.lock().await.peripherals.clone();blocking(move||{let mut s=hub.snapshot();for r in &mut s.requests{r.preview.clear()}value(s)}).await},
+        Command::PeripheralDevices=>blocking(||value(crate::media_bridge::availability())).await,
+        Command::DriverWebsite=>{open_driver_website().await?;Ok(json!({"accepted":true}))},
         Command::PeripheralRequest(c)=>{let hub=state.lock().await.peripherals.clone();let id=blocking(move||hub.request(&c.device,&c.op,&c.entry,c.offset,c.audio)).await?;Ok(json!({"request":id}))},
         Command::CopyPhoto(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||hub.copy_photo(&c.id)).await?;Ok(json!({"accepted":true}))},
         Command::PhotoPreview(c)=>{let hub=state.lock().await.peripherals.clone();blocking(move||value(hub.photo_preview(&c.id)?)).await},

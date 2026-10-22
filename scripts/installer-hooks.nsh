@@ -7,7 +7,7 @@
   Pop $0
   Pop $1
   StrCmp $0 "10" 0 linkos_audio_done
-  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "未检测到手机麦克风所需的虚拟音频驱动。是否前往 VB-CABLE 官网下载？" IDNO linkos_audio_done
+  MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "仅“手机作为电脑麦克风”需要虚拟音频驱动；其他功能无需此驱动，可以跳过。$\r$\n$\r$\n未识别到虚拟音频驱动。是否查看推荐的 VB-CABLE 官网？也可自行配置其他虚拟音频驱动。" IDNO linkos_audio_done
   ; Fixed vendor landing page only. No driver payload is downloaded or bundled.
   ClearErrors
   ExecShell "open" "https://vb-audio.com/Cable/"

@@ -79,6 +79,22 @@ async fn phone_initiated_photo_is_session_scoped_deduplicated_and_uses_the_same_
     h.route("a",&serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":"photo","phase":"stopped","detail":"phone cancel"}).to_string()).unwrap();
     assert_eq!(h.snapshot().requests[0].phase,"stopped");
 }
+
+#[tokio::test]
+async fn other_audio_driver_requires_an_explicit_desktop_choice() {
+    let dir=temp();let calls=Arc::new(Mutex::new(Vec::new()));let observed=calls.clone();
+    let h=Hub::with_adapters(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(move|_,_,audio|{observed.lock().unwrap().push(audio);Err("injected adapter failure".into())}),Arc::new(Vec::new));
+    let (_cancel,mut output)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");
+    assert!(h.request("d","microphone","",0,None).is_err());
+    assert!(calls.lock().unwrap().is_empty(),"never guess an unrecognized output");
+    assert!(h.request("d","microphone","",0,Some(0x8000_002a)).is_err());
+    assert_eq!(*calls.lock().unwrap(),vec![Some(0x8000_002a)],"explicit desktop ID reaches the validating system adapter");
+    while output.try_recv().is_ok(){}
+    h.route("s",&serde_json::json!({"v":1,"type":"peripheral_start","id":"f".repeat(32),"op":"microphone","audio":0x8000_002au32}).to_string()).unwrap();
+    h.wait_retired().await;
+    assert_eq!(*calls.lock().unwrap(),vec![Some(0x8000_002a)],"phone cannot inject an unrecognized output ID");
+    assert!(h.state.lock().unwrap().peers["s"].audio.is_none());
+}
 #[tokio::test]
 async fn phone_start_rejects_bad_fields_bluetooth_media_and_bridge_failures_without_starting_capture() {
     let dir=temp();let calls=Arc::new(std::sync::atomic::AtomicU32::new(0));let captured=calls.clone();

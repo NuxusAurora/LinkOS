@@ -23,6 +23,17 @@
   "endpoints": [
     {
       "method": "GET",
+      "path": "/v1/peripherals/devices",
+      "result": "Read-only local media helper/camera status, recognized automatic audio receivers in audio and remaining render endpoints in manual_audio. Only an explicit desktop peripheral_request.audio may select manual_audio; never an implicit default or phone-provided override. Endpoint format/availability is revalidated on start."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/peripherals/driver-website",
+      "body": {},
+      "result": "Explicitly opens only https://vb-audio.com/Cable/ in the default browser as an optional recommendation. Strict empty object; no caller URL, download, installation, elevation or default-device change. Reports browser launch failure; other compatible virtual audio drivers may be manually selected."
+    },
+    {
+      "method": "GET",
       "path": "/v1/shell-send",
       "result": "This instance's current-user menu configuration and one memory-only batch: opaque id, pinned device, bounded file names/sizes/progress/terminal phases. No source paths in snapshots. Pending selections expire after 300 seconds."
     },

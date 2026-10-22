@@ -390,7 +390,7 @@ impl Hub {
             match std::thread::Builder::new().name("linkos-peripheral-start".into()).spawn(move||{
                 let _starting=Starting(&hub);
                 let (id,session,device,op,output,entry)=args;
-                if let Err(error)=hub.start_reserved(id.clone(),session.clone(),device,op.clone(),output,entry,offset,audio) {
+                if let Err(error)=hub.start_reserved(id.clone(),session.clone(),device,op.clone(),output,entry,offset,audio,false) {
                     let s=hub.state.lock().unwrap();
                     if s.peers.contains_key(&session) {let _=send(&failure_output,serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":"failed","detail":error.chars().take(200).collect::<String>()}));}
                 }
@@ -406,20 +406,24 @@ impl Hub {
         }
         let _starting=Starting(self);
         let (request_id,session,device,op,output,entry)=args;
-        self.start_reserved(request_id,session,device,op,output,entry,offset,audio)?;
+        self.start_reserved(request_id,session,device,op,output,entry,offset,audio,true)?;
         Ok(id)
     }
-    fn start_reserved(self:&Arc<Self>,id:String,session:String,device:String,op:String,output:mpsc::Sender<Message>,entry:String,offset:u32,audio:Option<u32>)->Result<(),String> {
+    fn start_reserved(self:&Arc<Self>,id:String,session:String,device:String,op:String,output:mpsc::Sender<Message>,entry:String,offset:u32,audio:Option<u32>,desktop_selection:bool)->Result<(),String> {
         {
             let s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
             if !s.peers.contains_key(&session) || !s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)){return Err("请求已取消或连接关闭".into());}
         }
+        let mut remember_audio=false;
         let audio=if op=="microphone" {
             let devices=(self.audio_devices)();
             let preferred=self.state.lock().unwrap().peers.get(&session).and_then(|p|p.audio);
             let selected=audio.or(preferred).or_else(||(devices.len()==1).then(||devices[0].id));
-            match selected.filter(|id|devices.iter().any(|d|d.id==*id)) {
-                Some(id)=>Some(id),
+            // Phone-originated choices and implicit defaults remain restricted.
+            // An explicit local desktop choice may use another installed driver;
+            // the bridge rechecks the live OS endpoint and supported PCM format.
+            match selected.filter(|id|(desktop_selection && audio==Some(*id)) || devices.iter().any(|d|d.id==*id)) {
+                Some(id)=>{remember_audio=devices.iter().any(|d|d.id==id);Some(id)},
                 None=>{
                     let mut s=self.state.lock().unwrap();
                     if s.peers.contains_key(&session) && s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)) {
@@ -442,7 +446,7 @@ impl Hub {
             return Err("请求已取消或连接关闭".into());
         }
         match started {
-            Ok(bridge)=>{s.tasks.get_mut(&id).unwrap().bridge=bridge;if op=="microphone" {s.peers.get_mut(&session).unwrap().audio=audio;}},
+            Ok(bridge)=>{s.tasks.get_mut(&id).unwrap().bridge=bridge;if op=="microphone" {s.peers.get_mut(&session).unwrap().audio=audio.filter(|_|remember_audio);}},
             Err(error)=>{let t=s.tasks.get_mut(&id).unwrap();t.row.phase="failed".into();t.row.detail=error.clone();return Err(error)},
         }
         if let Err(e) = send(

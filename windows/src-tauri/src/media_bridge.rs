@@ -72,6 +72,7 @@ pub struct Availability {
     pub helper: bool,
     pub camera: bool,
     pub audio: Vec<AudioDevice>,
+    pub manual_audio: Vec<AudioDevice>,
     pub detail: String,
 }
 fn helper() -> PathBuf {
@@ -121,27 +122,20 @@ pub fn availability() -> Availability {
             helper: false,
             camera: false,
             audio: vec![],
+            manual_audio: vec![],
             detail: "请先构建并安装 LinkOS 摄像头组件；麦克风需已签名虚拟音频设备".into(),
         };
     }
     let camera = bounded_output(command().arg("--probe"))
         .ok()
         .is_some_and(|o| o.status.success());
-    let audio = bounded_output(command().arg("--devices"))
-        .ok()
-        .filter(|o| o.status.success())
-        .and_then(|o| serde_json::from_slice::<Vec<AudioDevice>>(&o.stdout).ok())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|d| {
-            let n = d.name.to_lowercase();
-            n.contains("cable input") || n.contains("voicemeeter") || n.contains("vb-audio")
-        })
-        .collect();
+    let devices = audio_outputs();
+    let (audio, manual_audio) = split_audio_outputs(devices);
     Availability {
         helper: true,
         camera,
         audio,
+        manual_audio,
         detail: if camera {
             "摄像头组件可用；麦克风请选择虚拟音频输出端"
         } else {
@@ -149,6 +143,55 @@ pub fn availability() -> Availability {
         }
         .into(),
     }
+}
+fn audio_outputs() -> Vec<AudioDevice> {
+    bounded_output(command().arg("--devices"))
+        .ok()
+        .filter(|o| o.status.success())
+        .and_then(|o| serde_json::from_slice::<Vec<AudioDevice>>(&o.stdout).ok())
+        .unwrap_or_default()
+}
+fn split_audio_outputs(devices: Vec<AudioDevice>) -> (Vec<AudioDevice>, Vec<AudioDevice>) {
+    let (automatic, manual): (Vec<_>,Vec<_>)=devices.into_iter().partition(known_virtual_output);
+    (automatic,manual.into_iter().map(|mut d|{d.id=manual_output_token(&d);d}).collect())
+}
+fn known_virtual_output(d:&AudioDevice)->bool {
+    let n=d.name.to_lowercase();
+    n.contains("cable input") || n.contains("voicemeeter") || n.contains("vb-audio")
+}
+fn manual_output_token(d:&AudioDevice)->u32 {
+    use sha2::{Digest,Sha256};
+    let mut h=Sha256::new();h.update(d.id.to_le_bytes());h.update(d.name.as_bytes());
+    let digest=h.finalize();
+    // Names + WinMM index bind the user's snapshot selection to a live adapter.
+    // The high bit separates manual tokens from ordinary OS device indices.
+    u32::from_le_bytes(digest[..4].try_into().unwrap()) | 0x8000_0000
+}
+fn resolve_audio_output(devices:&[AudioDevice],selected:u32)->Option<u32> {
+    let mut matches=devices.iter().filter(|d|if selected & 0x8000_0000 !=0 {
+        !known_virtual_output(d) && manual_output_token(d)==selected
+    }else{known_virtual_output(d) && d.id==selected});
+    let id=matches.next()?.id;
+    // Reject collisions, stale IDs, device reordering and unknown raw indices.
+    matches.next().is_none().then_some(id)
+}
+#[cfg(test)]
+#[test]
+fn unrecognized_outputs_are_manual_only() {
+    let (automatic, manual)=split_audio_outputs(vec![
+        AudioDevice{id:0,name:"Speakers".into()},
+        AudioDevice{id:1,name:"CABLE Input (VB-Audio Virtual Cable)".into()},
+        AudioDevice{id:2,name:"Other Virtual Driver".into()},
+    ]);
+    assert_eq!(automatic.iter().map(|d|d.id).collect::<Vec<_>>(),vec![1]);
+    assert!(manual.iter().all(|d|d.id & 0x8000_0000 != 0));
+    let original=vec![AudioDevice{id:2,name:"Other Virtual Driver".into()}];
+    let token=manual_output_token(&original[0]);
+    assert_eq!(resolve_audio_output(&original,token),Some(2));
+    assert_eq!(resolve_audio_output(&original,2),None,"raw unknown IDs are not desktop opt-in tokens");
+    assert_eq!(resolve_audio_output(&[AudioDevice{id:2,name:"Speakers".into()}],token),None,"index reuse cannot redirect audio");
+    assert_eq!(resolve_audio_output(&[AudioDevice{id:3,name:"Other Virtual Driver".into()}],token),None,"reordered output must be selected again");
+    assert_eq!(resolve_audio_output(&[],token),None);
 }
 pub struct Bridge {
     child: Child,
@@ -242,9 +285,10 @@ impl Bridge {
         Ok(bridge)
     }
     pub fn microphone(device: u32) -> Result<Self, String> {
-        if !availability().audio.iter().any(|d| d.id == device) {
-            return Err("请选择已安装的虚拟音频输出端，例如 CABLE Input".into());
-        }
+        // Only explicit desktop selections reach here for unrecognized drivers.
+        // Re-enumerate so stale/nonexistent IDs fail before opening the helper.
+        let device=resolve_audio_output(&audio_outputs(),device)
+            .ok_or("接收端已变化或不可用，请重新检测并选择虚拟音频驱动的接收端")?;
         Self::start(command().arg("--audio").arg(device.to_string()), None, true)
     }
     fn start(c: &mut Command, frame: Option<PathBuf>, audio: bool) -> Result<Self, String> {
