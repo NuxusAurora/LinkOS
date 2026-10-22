@@ -2,6 +2,8 @@
 
 2026-10-21电脑工作台首增量：实现6868616，宽屏≥860px左侧导航/双区，窄屏保留紧凑导航；主窗设备卡可拖入，首页最近五文件可发送，收件按最新排序/文字终态。维护入口[desktop-workspace](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md)，边界与顺序见[Vivo_Experience_Alignment](docs/plans/Vivo_Experience_Alignment.md)。#739前端Node31/TS/Vite/Edge22通过，原生/实体RD-082；未生成安装包或替换日常程序，当前公开0.2.11不因本轮源码改变。复跑先取FIFO，windows目录npm test/npm run build，独占Vite与PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT运行tests/desktop-shell.check.cjs；夹具明确为测试数据，不做实收证明。Shell右键发送下一步，尚无可用入口。
 
+LinkOS公告入口为/projects/linkos/updates/；GitHub v0.2.11已正式发布首次基准公告（仅正文/原官网下载链接），旧v0.2.10附件保持。后续publish-linkos.py::tool_card必须保留data-project-announcement、linkos-download ID、copy区域公告链接；tests/release-publication.test.py覆盖后续版本保留。官网通用公告/导航源码仅在官网工程，维护与实际范围集中[公告记录](docs/verification/LinkOS_Announcements_2026-10-21.md)。
+
 当前正式0.2.11/code14已发布：ed50e20/#731签名完整包及0.2.10差分通过，#732合入/#733一次发布和公网清单/HEAD及服务器SHA通过。沿用build-release.ps1/package-release.py/publish-linkos.py，Windows预校验用Python -X utf8。准确SHA、限制/清理集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)，真实桌面/手机和安装仍唯一清单；本轮未手动更新日常。
 
 GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；流程与实际状态见 [GitHub 发布记录](docs/verification/GitHub_Release_2026-10-21.md)。应用内更新继续使用官网服务。

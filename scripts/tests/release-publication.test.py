@@ -8,6 +8,14 @@ spec=importlib.util.spec_from_file_location('publisher',ROOT/'scripts/server/pub
 publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publisher)
 
 class PublicationTest(unittest.TestCase):
+    def test_future_releases_keep_announcement_entry_and_versioned_downloads(self):
+        for version,code in [('0.2.11',14),('0.2.12',15)]:
+            card=publisher.tool_card(version,code,f'LinkOS-{version}-setup.exe')
+            self.assertIn('href="/projects/linkos/updates/">LinkOS</a>',card)
+            self.assertIn('href="/projects/linkos/updates/">更新公告</a>',card)
+            self.assertLess(card.index('>更新公告</a>'),card.index('class="aurora-tool-action"'))
+            self.assertIn(f'/windows/{version}/LinkOS-{version}-setup.exe',card)
+            self.assertIn(f'/android/{code}/LinkOS.apk',card)
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory(prefix='linkos-release-contract-');self.root=pathlib.Path(self.temp.name)
         self.release={'version':'0.2.0','version_code':3,'source_commit':'a'*40,'installer':'LinkOS-0.2.0-setup.exe','first_stage_ticket':1}

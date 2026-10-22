@@ -2,6 +2,8 @@
 
 2026-10-21 vivo对标：先完成[可做/受限与顺序](docs/plans/Vivo_Experience_Alignment.md)，首增量6868616含main0.2.11；桌面侧栏/双区、设备卡拖入、最近五文件、收件降序与文字终态已实现。#739 Node31/TS/Vite/Edge22及截图通过，原生OLE/手机实收/DPI待RD-082；限定解耦通过。#741因main有其他发布公告任务未提交登记未执行快进，已not-run释放；保留codex/vivo-workspace及管理工作区等待主线干净，不能称已合入。准确摘要、#738键盘焦点复现/修复与缓存保留集中[本轮记录](docs/verification/Vivo_Workspace_2026-10-21.md)。下一项A4需先补有界本机转交和主窗目标选择，再接Shell；尚未实现，不部署/发布/推送。
 
+2026-10-21 LinkOS首次发布公告已上线：[官网](https://nuxusaurora.cn/projects/linkos/updates/)、[GitHub v0.2.11](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.11)，ID420338409。a32aa69保留后续发布的LinkOS公告入口；#744发布器12/#745公网公告/#747–748对应下载卡片定位通过。其他作品源码仅在官网工程，无客户端重建/安装或源码推送；详情[公告记录](docs/verification/LinkOS_Announcements_2026-10-21.md)。
+
 2026-10-21 0.2.11/code14已发布：ed50e20，#731签名双端完整包/真实差分通过，#732合入、#733原发布器一次published及4公网JSON/4HEAD/6服务器SHA通过；功能#729沿用。服务器与本地任务缓存已清理，准确摘要/限制集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)。实体RD-065/059/060待集中，无手动日常安装或源码推送。
 
 2026-10-21 通知预览闪动：9fb5b4f修复同一快照更新先收后展与同模式重复缩放；#728已复现、#729前端27/Edge9/TS构建通过。真实桌面/手机待RD-065，日常未安装；详情集中[通知中心记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。

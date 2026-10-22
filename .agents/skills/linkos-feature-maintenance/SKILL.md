@@ -10,6 +10,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-21 vivo对标推进：可做/受限与顺序见`docs/plans/Vivo_Experience_Alignment.md`；Windows工作台/设备卡拖入/最近五文件/收件终态的入口、依赖与验证见[电脑工作台指导](references/desktop-workspace.md)。Shell右键发送尚未实现，阶段证据按对应记录及唯一真机清单。
 
+LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announcements_2026-10-21记录：v0.2.11首次基准公告已同步官网/GitHub，仅LinkOS进入本仓库；自身发布器保留公告标记/稳定下载ID，官网其他作品源码在其工程。
+
 当前正式0.2.11/code14通知修复已发布：ed50e20/#731构建签名差分、#732合入、#733一次发布及公网JSON/HEAD和服务器SHA通过，功能#729沿用；准确摘要/清理集中[更新指导](references/package-delta.md)和Release_0.2.11_2026-10-21记录。未手动更新日常，实体仍唯一清单。
 
 2026-10-21 通知小球/预览更新闪动：维护入口为[通知指导](references/notifications.md)；9fb5b4f消除先收后展和同mode重复缩放，#729第一阶段前端/Edge通过，实际桌面及手机集中RD-065。
