@@ -15,6 +15,7 @@
 - #836复现票：Windows宿主Node24.18/隔离Edge；忠实原生资源生命周期夹具，在原floating.ts上得到Missing native menu handler clean，旧测试直接调用handler.onmessage会漏报。此票达到复现预期，不代表修复通过。
 - #840第一阶段：Windows宿主Node24.18、前端Node31/tsc --noEmit/Vite四入口均退出0；隔离Edge15项通过、pageerror=0，覆盖双向切换/勾选、旧receive兼容、纯净红点/手动阅读、八秒预览/更新/断连、重开资源恒定3项、失败清理恢复、销毁释放。夹具只模拟原生菜单IPC及Channel消息分派，不把它称原生系统菜单或真实手机成功。检查纯净红点与320×480深色展开截图，无本轮布局异常；原生菜单视觉仍未验收。
 - 受控windows/protocol及scripts/check-notification-center.mjs共207输入，以排序路径和各文件SHA256二进制摘要串联再SHA256：dd7e96fed895109b02359de32101795f78e7c2018f274d9d34255d6a8ff4cc89。实现提交前后核对源码一致；测试/Vite均已结束并释放资格。
+- #843等待合入时发现main新增聊天部署五文档，主动cancel；分支同步c66af17，HANDOFF保留双方事实、workbook保留本任务并采用对方完成记录。#845重新Node31/TS/Edge15通过，207输入不变，Vite复用#840；释放后提交集成5de388f7e05159044c57fb09939fcae58ecf1279。
 - 命令：windows目录npm test；node node_modules/typescript/bin/tsc --noEmit；node node_modules/vite/bin/vite.js build --outDir ../.builds/notification-mode-fix/dist；Vite固定空闲端口1456，scripts/check-notification-center.mjs http://127.0.0.1:1456/tests/notification-center-preview.html .builds/notification-mode-fix/check。LINKOS_PLAYWRIGHT_PATH指向load_workspace_dependencies提供的playwright。
 
 ## 下一步与限制
