@@ -25,4 +25,12 @@ NSIS内EXE SHA256 `e5a34eb978fb92cd4b32cce50355b4be82ce711903cfd26c51d835c9530f7
 
 ## 发布与后续
 
-当前为已验证候选，尚未执行服务器发布；将按独立main合入票后调用原publisher一次，再核公网清单、四完整下载SHA和服务器新旧载荷。真实安装/确认/数据保持与手机系统安装仍RD-059/060/066，通知观感仍RD-065待用户集中。无日常手动安装、无GitHub附件或私有源码推送。发布、清理结果后续在本记录集中补充。
+#889将main550694a快进至固定候选`4dc9367f69319754cf39108b2fd8112987615f5d`，HEAD/干净状态及运行文件与4785aca一致后立即释放。#890原publisher在aurora-release锁下一次成功published，UTC2026-10-22 14:57:01（洛杉矶10月22日07:57:01），两latest/两delta JSON、四公网完整下载长度/SHA与上表一致，服务器四新载荷及两个旧0.2.14完整包SHA保持。
+
+官网入口通过index→portal/app.js→tools-view.js的0.2.15查询版本链及LinkOS卡片核对；首页HTML只是模块壳，首次直接在壳内断言卡片失败，按实际公开模块复核通过，没有重新发布。下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.15/LinkOS-0.2.15-setup.exe) · [Android](https://nuxusaurora.cn/updates/linkos/android/18/LinkOS.apk)。没有重试部署/覆盖旧载荷，没有日常手动安装、GitHub附件或私有源码推送；真实安装/确认/数据保持仍RD-059/060/066，真实通知/跨屏/其他DPI仍RD-065待集中。
+
+## 清理
+
+同一aurora-release锁下核对本轮receipt、目录归属、精确源SHA且无符号链接后，删除上传`/home/ubuntu/linkos-release-015-20261022`和唯一备份`/var/backups/nuxus-homepage/linkos-0.2.15-20261022145701`，共21文件76,204,938逻辑字节；正式新旧载荷保持。SSH/核验结束后释放#890。
+
+本地编译/验证/隔离EXE结束，源码保存后，核对精确绝对路径、无跟踪内容/重解析点和活动依赖，删除独占任务根、worktree Android app/core build与.gradle/.kotlin、Windows dist/gen/target、两处Python缓存、ignored SDK配置及隔离profile release015，共7091文件2,780,616,870逻辑字节，均确认不存在。两依赖junction已解除，共享Node/.tools/Gradle缓存/A5 target保留；未删除其他任务旧缓存。逻辑字节不等于物理净释放。原始包/截图/日志/回执和摘要清单已删除，复跑需依源码与正式不可变载荷重建；自有workbook活动登记已移除，其他记录保持。
