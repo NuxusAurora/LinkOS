@@ -1,5 +1,9 @@
 # 手机外设、拍照与只读文件夹
 
+## 安装器音频驱动官方入口（2026-10-22）
+
+用户最终选择外部官方下载，暂停 SysVAD 自研方案，原 VB-CABLE 继续保留。`scripts/check-audio-driver.ps1` 只读检查 Win32_SoundDevice 的制造商/硬件产品名，0 已安装、10 缺失、20 查询失败；禁用/问题设备不等于未安装。`scripts/installer-hooks.nsh` 的 `LINKOS_AUDIO_DRIVER_PROMPT` 只在交互安装明确缺失时提供默认“否”的原生询问，选择后打开固定 `https://vb-audio.com/Cable/`；静默更新在查询前跳过，异常不猜测缺失、不阻止安装。`scripts/build-release.ps1` 必须将检测脚本映射到安装根，不捆绑或自动下载驱动，不改默认设备或代替供应商/系统确认。测试入口 `scripts/test-audio-driver.ps1 -OutputDirectory <新目录>`，先取 FIFO；状态/范围集中 `docs/verification/Audio_Driver_Link_2026-10-22.md`，普通完整安装/浏览器及重启后组件实际验收见 RD-087。不能把 LinkOS 不分发驱动等同于供应商对所有商业使用免费授权。
+
 2026-10-20 最新入口：手机一级设备页移除独立“拍照”。`PeripheralActivity` 的“摄像头与麦克风”页固定两排等宽操作：第一排“扫描 / 拍照给电脑”，第二排“开启摄像头 / 开启麦克风”。扫描可离线打开 `DocumentScanActivity(capture=true)`；其余三项仍要求可信电脑连接并复用 `startLocal`、权限、互斥及原控制器生命周期。不要恢复 `PhoneLayout.PhotoMenu` 或第二套采集状态。
 
 独立「扫描文件」复用PhotoFileProvider的document-scan私有root，具体处理/授权/清理/发送边界见[扫描指导](document-scan.md)。普通系统拍照仍走原SystemPhotoActivity/PhonePeripherals；不要把扫描结果替换普通照片或恢复同类双authority注册。

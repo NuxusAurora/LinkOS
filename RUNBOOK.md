@@ -1,5 +1,9 @@
 # LinkOS 运行与验证
 
+## 安装器可选音频驱动链接（2026-10-22）
+
+用户选择从 [VB-CABLE 官网](https://vb-audio.com/Cable/) 自行下载安装。交互安装明确缺失才提供默认“否”的可选链接；已有设备/查询异常/静默更新均跳过，不下载/捆绑/安装或卸载驱动。安装后按供应商说明重启，再刷新 LinkOS 组件并使用 CABLE Input / CABLE Output。入口 `scripts/check-audio-driver.ps1`、`installer-hooks.nsh`、`build-release.ps1`；FIFO 后执行 `scripts/test-audio-driver.ps1 -OutputDirectory <新独立目录>`。实际阶段见 [验证记录](docs/verification/Audio_Driver_Link_2026-10-22.md)，完整安装/视觉/浏览器仍 RD-087，不代表已发布。
+
 当前日常电脑为2026-10-22从已验证main950aebc独立构建的本地0.2.12，实际运行路径`C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`；#785物理版本/新API/原身份、1绑定及29收件保持通过。后续替换先通过普通桌面API确认空闲、精确核对运行路径/PID，在停止后保护性备份并逐项核对，再原位替换和冷启；勿将历史固定构建目录视为当前安装位置。配套APK/组件及NSIS路径须保持，工具宿主虚拟化文件视图以独立普通桌面上下文复核。命令、SHA、数据与清理范围见[日常替换记录](docs/verification/Daily_Desktop_Replace_2026-10-22.md)；非实体功能/视觉验收，原始任务包已清理。
 
 右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。本功能安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认，按普通文件收件。#782固定7eb0df6已合入main，#780 Edge27/更新避让/同源EXE/native15与#779 Node31/Rust192通过，#781运行输入一致；真实菜单/手机/DPI/安装卸载归RD-085。本轮原始产物/缓存/测试profile已清理，按源码和配方取号重建；未替换日常安装，范围集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试显式test-instance/独立输出，不修改日常菜单/身份。
