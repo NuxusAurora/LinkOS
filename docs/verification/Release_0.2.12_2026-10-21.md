@@ -21,10 +21,22 @@
 
 ## 发布及安装
 
-候选已准备，尚未发布或手动安装；发布与安装结果在实际执行后补记。普通电脑在本轮打包期间由原自动更新从0.2.10升至0.2.11，已通过正常桌面上下文重新记录真实状态，不把这次自动升级视为0.2.12已完成。
+#767把固定候选`b5361139d3812b2f35b86dbcee4d912e74930691`从main `f1f2d46b45c839741f8fe1038001583ad542f33c`快进，main及干净checkout核对通过，全部运行输入与已测6f9cbf5相同，立即释放合入锁。
 
-本次安装核对必须以签名NSIS内主EXE为准，SHA256 `704591725d111323e12978c5b2a38d171529881145b32fd9509be6b849d5ab0f`；原始delivery EXE未经NSIS三字节标记处理，不用于日常安装比较。保留原DPAPI身份、可信设备权限/配置与收件；没有新的系统相机业务源码变动，不重复注册原全局摄像头组件。
+#769经原publisher及aurora-release锁一次发布成功，UTC **2026-10-22 07:05:57**（洛杉矶10月22日00:05:57）；两latest/两delta公网JSON与候选相同，四完整公网载荷SHA及服务器四新载荷/两旧0.2.11载荷SHA通过。首次代理读APK和Windows patch在240秒超时，APK续读又遇TLS close_notify中断；保留partial后使用正常网络直连、保留TLS校验的HTTP断点续传补齐，两文件完整长度/SHA最终一致，没有重新发布或覆盖版本。
+
+GitHub [v0.2.12](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.12)已正式发布，Release ID **420402523**。Windows/Android/SHA256SUMS三个附件上传后分别核对服务端digest与长度，再转正式；匿名读取通过。GitHub连接器无Release附件接口，复用现有Credential Manager认证，仅内存传给REST/curl，未写入日志/仓库；私有源码未推送。
+
+普通电脑在打包期间由原自动更新从0.2.10升至0.2.11，实际安装前已重新记录正常桌面状态。API确认没有活动文件/采集/投屏，仅停止路径与原SHA匹配的PID37148；自动更新原true临时关闭避免安装竞争。签名NSIS经standalone-process正常桌面上下文静默覆盖安装，安装器PID44724退出0；重新启动后实际API PID5116、ProductVersion/FileVersion及API均 **0.2.12**，真实数据目录保持，主EXE SHA与下面包内载荷一致。随后恢复原自动更新true，原identity.dpapi、clipboard/connection/notification四文件SHA保持，1个可信设备规范化内容一致（允许last_seen变化），原29收件逐件SHA与数量保持；更新用完整NSIS缓存SHA等于本次安装器。没有代理手机安装或新增实体功能验收。
+
+本次安装核对以签名NSIS内主EXE为准，SHA256 `704591725d111323e12978c5b2a38d171529881145b32fd9509be6b849d5ab0f`；原始delivery EXE未经NSIS三字节标记处理，不用于日常安装比较。没有新的系统相机业务源码变动，未重复注册原全局摄像头组件。
+
+下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.12/LinkOS-0.2.12-setup.exe) · [Android](https://nuxusaurora.cn/updates/linkos/android/15/LinkOS.apk)。
 
 ## 限制与产物
 
-真实手机相册及选择器完整链路RD-083、桌面OLE/DPI与操作RD-082、真实更新异常RD-059/060/066及原未通过矩阵保持待用户集中验收。用户仅授权本轮更新电脑，手机不安装；macOS无构建环境。本轮产物当前供实际发布/安装使用，完成后按项目规则清理，仅保留文字摘要。
+真实手机相册及选择器完整链路RD-083、桌面OLE/DPI与操作RD-082、真实更新异常RD-059/060/066及原未通过矩阵保持待用户集中验收。本轮只通过电脑维护覆盖安装及数据保持，不等于产品网络差分/拒绝/中断/OEM全部通过。用户仅更新电脑，手机不安装；macOS无构建环境。
+
+发布和安装及读传输进程已结束，仅正常新版客户端留运行。服务器本轮暂存`/home/ubuntu/linkos-release-012-album-20261021-01`与唯一回滚备份`/var/backups/nuxus-homepage/linkos-0.2.12-20261022070557`经同一aurora-release锁核对无链接/归属后删除，共 **21文件75848186逻辑字节**，正式新旧载荷保持。
+
+本地本轮独占的Android build/.gradle/.kotlin、Windows dist/gen/release-payload、scripts生成pycache，以及`D:/tool/LinkOS/.builds/release-012-album-20261021`中的安装包/基线/下载副本/原始回执/验证器/target等已删除，共 **7096文件2603731550逻辑字节**；删除前核对精确路径、无Git跟踪/重解析点和活动依赖，两个共享依赖junction仅移除入口，共享目标保持。原始资料不再可用，复跑从源码及不可变正式下载恢复；只保留短文字结论，不把逻辑大小当作实测物理净释放量。管理worktree已归档，附属类型archived_worktree、磁盘目录及Git登记均移除，Git历史/恢复快照保留。#773仅八文档收尾并移除本任务活动登记，无额外发布/安装或源码推送。
