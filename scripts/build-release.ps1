@@ -27,6 +27,8 @@ foreach($name in @('linkos-media-bridge.exe','LinkOSCameraSource.dll')){
 }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'install-camera.ps1'),(Join-Path $PSScriptRoot 'installer-hooks.nsh') -Destination $payload -Force
 $config.bundle.resources['target/release-payload/install-camera.ps1']='install-camera.ps1'
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'check-audio-driver.ps1') -Destination $payload -Force
+$config.bundle.resources['target/release-payload/check-audio-driver.ps1']='check-audio-driver.ps1'
 $configPath=Join-Path $output 'tauri-release.json'
 [IO.File]::WriteAllText($configPath,($config|ConvertTo-Json -Depth 8),[Text.UTF8Encoding]::new($false))
 $env:LINKOS_PHONE_UPDATE_PACKAGE=$phonePackage
