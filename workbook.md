@@ -1,7 +1,7 @@
 # Workbook
 
 ## task: notification-mode-fix-20261022
-- 开始：2026-10-22T04:30:00-07:00；状态：#836忠实生命周期夹具已复现旧实现回调丢失；已显式保留菜单项并更名详细模式，准备第一阶段。
+- 开始：2026-10-22T04:30:00-07:00；状态：实现137ec7b，#836已复现/#840 Node31/TS/Vite/Edge15与限定解耦通过并释放；已登记RD-065，准备main合入。
 - 范围：floating.ts、通知菜单夹具/回归、通知维护指导与交接；基线00bbd4c，已同步main9a3bd8c，独立codex/notification-mode-fix。
 - 解耦约定：浮窗拥有呈现偏好/菜单资源与计时清理；未读归center，通知/权限归原Hub；保留localStorage的receive兼容值，不引入业务依赖或协议变化。
 - 缓存：C:/Users/jacky/.codex/worktrees/notification-mode-fix/LinkOS/.builds/notification-mode-fix；windows/node_modules junction只读复用主目录，结束解除自身。

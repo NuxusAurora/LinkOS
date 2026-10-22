@@ -1,6 +1,6 @@
 # 通知球模式切换修复 · 2026-10-22
 
-独立codex/notification-mode-fix，初始基线00bbd4c，已在分支同步main9a3bd8c（保留聊天输入栏改动）。未替换日常客户端、发布或推送。
+实现137ec7b11fcfc0634a094d43cbc2b7a3d66e46a8；独立codex/notification-mode-fix，初始基线00bbd4c，已在分支同步main9a3bd8c（保留聊天输入栏改动）。未替换日常客户端、发布或推送。
 
 ## 已完成
 
@@ -13,9 +13,10 @@
 ## 验证
 
 - #836复现票：Windows宿主Node24.18/隔离Edge；忠实原生资源生命周期夹具，在原floating.ts上得到Missing native menu handler clean，旧测试直接调用handler.onmessage会漏报。此票达到复现预期，不代表修复通过。
-- 修复后的Node/TS/Vite与Edge回归：待第一阶段执行。夹具只模拟原生菜单IPC及Channel消息分派，不把它称原生系统菜单或真实手机成功。
+- #840第一阶段：Windows宿主Node24.18、前端Node31/tsc --noEmit/Vite四入口均退出0；隔离Edge15项通过、pageerror=0，覆盖双向切换/勾选、旧receive兼容、纯净红点/手动阅读、八秒预览/更新/断连、重开资源恒定3项、失败清理恢复、销毁释放。夹具只模拟原生菜单IPC及Channel消息分派，不把它称原生系统菜单或真实手机成功。检查纯净红点与320×480深色展开截图，无本轮布局异常；原生菜单视觉仍未验收。
+- 受控windows/protocol及scripts/check-notification-center.mjs共207输入，以排序路径和各文件SHA256二进制摘要串联再SHA256：dd7e96fed895109b02359de32101795f78e7c2018f274d9d34255d6a8ff4cc89。实现提交前后核对源码一致；测试/Vite均已结束并释放资格。
 - 命令：windows目录npm test；node node_modules/typescript/bin/tsc --noEmit；node node_modules/vite/bin/vite.js build --outDir ../.builds/notification-mode-fix/dist；Vite固定空闲端口1456，scripts/check-notification-center.mjs http://127.0.0.1:1456/tests/notification-center-preview.html .builds/notification-mode-fix/check。LINKOS_PLAYWRIGHT_PATH指向load_workspace_dependencies提供的playwright。
 
 ## 下一步与限制
 
-真实Windows系统菜单点击/勾选、托盘恢复、高DPI与真实来信按唯一清单RD-065待用户集中真机测试。前端变更不启动Android模拟器，不把编译或浏览器夹具当实体通过。第一阶段通过后记录实现SHA、登记清单并按独立合入票快进main；生成证据/缓存无依赖后清理，仅保留文字摘要。
+真实Windows系统菜单点击/勾选、托盘恢复、高DPI与真实来信按唯一清单RD-065待用户集中真机测试。前端变更未启动Android模拟器，未重建原生EXE，不把编译或浏览器夹具当实体通过。修复第一阶段通过，已登记清单，合入与缓存清理状态在后续补记。
