@@ -6,12 +6,7 @@
 - 基线：87facde；独立chat-bottom-gap worktree。
 - 独立缓存：D:/tool/LinkOS/.builds/chat-bottom-gap-20261022；临时EXE/配套包/私有备份/界面截图。
 
-## task: notification-mode-fix-20261022
-- 开始：2026-10-22T04:30:00-07:00；状态：实现137ec7b/集成3e00715，#836已复现/最终#849 Node31/TS/Vite/Edge15与限定解耦通过并释放；RD-065已更新，准备main合入。
-- 范围：floating.ts、通知菜单夹具/回归、通知维护指导与交接；基线00bbd4c，已同步main9a3bd8c，独立codex/notification-mode-fix。
-- 解耦约定：浮窗拥有呈现偏好/菜单资源与计时清理；未读归center，通知/权限归原Hub；保留localStorage的receive兼容值，不引入业务依赖或协议变化。
-- 缓存：C:/Users/jacky/.codex/worktrees/notification-mode-fix/LinkOS/.builds/notification-mode-fix；node_modules junction复用主目录，Vite共享.vite缓存由FIFO保护、不可删除共享目标，结束解除自身。
-- 验证：Node/TS/Vite/隔离Edge；实体系统菜单/通知/托盘按RD-065待集中。保留其他聊天输入栏/部署任务改动。
+2026-10-22 notification-mode-fix-20261022结束：实现137ec7b/集成3e00715，#836旧回调丢失已复现，#849第一阶段及限定解耦通过；#851固定89ea0d9已合入main并核对208输入，实体RD-065待集中。54文件601586逻辑字节任务产物/原始证据已删，依赖junction解除且共享目标保持；管理worktree归档、磁盘/Git登记移除确认。准确范围/版本/摘要集中docs/verification/Notification_Mode_Fix_2026-10-22.md；#854仅三文档收尾，不安装日常/发布/推送，活动登记移除，其他记录保持。
 
 2026-10-22 chat-flatter-deploy结束：实现4d3a8cf、#832必要构建/Edge四组、#835固定9a3bd8c合入、#838日常0.2.13/PID49340及原数据/29收件/手机重连通过；未跑大量回归，实体/DPI仍RD-067。121文件710338108逻辑字节独占产物/私有备份/原始资料已删、依赖junction解除，worktree管理归档且磁盘/Git登记移除，共享依赖与旧A5缓存保持。准确范围集中docs/verification/Chat_Flatter_2026-10-22.md，#841仅五文档收尾，不更新手机/发布/推送，无本任务活动登记。
 
