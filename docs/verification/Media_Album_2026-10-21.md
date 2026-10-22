@@ -26,3 +26,11 @@ adb -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.transfer.
 ```
 
 结束删除夹具/中转文件并停止自有资源后释放票。实体/OEM相册、真实Windows选择器和可信会话端到端、实际蓝牙/大文件/同名/取消恢复见唯一清单 **RD-083**，状态为待用户集中真机测试；原RD-081历史不替代此修复版本。本轮未替换日常安装、发布或推送。
+
+## 合入与清理
+
+**#760**将固定候选`2d789a7aeda371c3914394982898996f36fd51c4`从main `7481d3f3762efb7cf1f46376c1c876efc2e085a5`快进合入，核对main恰为候选、checkout干净，全部windows/android/protocol/scripts与已测88c593b完全一致后立即释放。**#761**仅三文档收尾，移除自有活动登记并保留shell-send及其他任务记录，不重新运行功能测试。
+
+本轮worktree内`.builds`、Android项目构建/.gradle/.kotlin、前端dist、Tauri生成目录中的**7978文件、3458815220逻辑字节**包/中间件/原始证据已删除；删除前逐项核对精确绝对路径、无Git跟踪/重解析点/活动进程。`.tools`与`windows/node_modules`两junction仅移除入口，两个共享目标仍存在。管理worktree已归档，附属类型为archived_worktree、Git工作区登记及磁盘目录均已确认移除，Git历史/恢复快照保留。原始APK/日志/摘要清单等不再可用，复核按源码重建；逻辑字节量不代表精确物理净释放量。没有日常安装、生产身份/收件或其他任务资源被删除。
+
+登记阶段#752命令因嵌套PowerShell变量展开失败，未产生改动/提交；其passed备注错误，#753真实登记提交已更正。后续构建/测试和#760合入均以实际输出核对，未沿用该错误回执。
