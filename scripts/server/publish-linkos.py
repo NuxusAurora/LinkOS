@@ -8,6 +8,8 @@ def sha(path):
     return digest.hexdigest()
 def atomic(path,data):
     pending=path.with_name(path.name+'.linkos-pending');pending.write_bytes(data);pending.chmod(0o644);os.replace(pending,path)
+def tool_card(version,code,name):
+    return f'<article class="aurora-tool" id="linkos-download"><div class="aurora-tool-copy"><h3><a data-project-announcement href="/projects/linkos/updates/">LinkOS</a></h3><p>手机与电脑互联</p><span>{version}</span><a class="project-notice-link" data-project-announcement href="/projects/linkos/updates/">更新公告</a></div><div class="aurora-tool-action"><a class="button primary" href="/updates/linkos/windows/{version}/{name}" download>下载 Windows 版</a><a class="button subtle" href="/updates/linkos/android/{code}/LinkOS.apk" download>下载 Android 版</a><small>Windows x64 · Android 12+</small></div></article>'
 def validate(root):
     hashes=json.loads((root/'package-sha256.json').read_text())
     if set(hashes)!={p.name for p in root.iterdir() if p.is_file() and p.name!='package-sha256.json'}:raise ValueError('Unexpected upload files')
@@ -110,7 +112,7 @@ def publish(root,resume_staged=False):
         subprocess.run(['nginx','-t'],check=True)
         atomic(base/'windows/latest.json',(root/'windows-latest.json').read_bytes());atomic(base/'android/latest.json',(root/'android-latest.json').read_bytes())
         tools=(web/'portal/tools-view.js').read_text()
-        row=f'<article class="aurora-tool" id="linkos-download"><div class="aurora-tool-copy"><h3>LinkOS</h3><p>手机与电脑互联</p><span>{version}</span></div><div class="aurora-tool-action"><a class="button primary" href="/updates/linkos/windows/{version}/{name}" download>下载 Windows 版</a><a class="button subtle" href="/updates/linkos/android/{code}/LinkOS.apk" download>下载 Android 版</a><small>Windows x64 · Android 12+</small></div></article>'
+        row=tool_card(version,code,name)
         if 'id="linkos-download"' in tools:tools,count=re.subn(r'<article class="aurora-tool" id="linkos-download">.*?</article>',lambda _:row,tools,count=1,flags=re.S);assert count==1
         else:
             if tools.count('</section>`;')!=1:raise ValueError('Homepage structure changed')
