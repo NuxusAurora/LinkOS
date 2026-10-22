@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+当前日常电脑为2026-10-22从已验证main950aebc独立构建的本地0.2.12，实际运行路径`C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`；#785物理版本/新API/原身份、1绑定及29收件保持通过。后续替换先通过普通桌面API确认空闲、精确核对运行路径/PID，在停止后保护性备份并逐项核对，再原位替换和冷启；勿将历史固定构建目录视为当前安装位置。配套APK/组件及NSIS路径须保持，工具宿主虚拟化文件视图以独立普通桌面上下文复核。命令、SHA、数据与清理范围见[日常替换记录](docs/verification/Daily_Desktop_Replace_2026-10-22.md)；非实体功能/视觉验收，原始任务包已清理。
+
 右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。本功能安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认，按普通文件收件。#782固定7eb0df6已合入main，#780 Edge27/更新避让/同源EXE/native15与#779 Node31/Rust192通过，#781运行输入一致；真实菜单/手机/DPI/安装卸载归RD-085。本轮原始产物/缓存/测试profile已清理，按源码和配方取号重建；未替换日常安装，范围集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试显式test-instance/独立输出，不修改日常菜单/身份。
 
 新增需求与优先级统一维护于[需求等级文档](docs/Requirements.md)。登记项的待细化状态不代表已具备运行入口；实施和验收仍按项目既有流程执行。
