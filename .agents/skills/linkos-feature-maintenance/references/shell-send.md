@@ -1,5 +1,7 @@
 # Explorer 右键发送
 
+2026-10-22标签更新为“发送到手机”，仍由shell_registration::apply每次正常安装版启动或配置时协调HKCU原verb，不换CLSID/命令/发送用途。Rust注册回归断言准确标签；Android收件后打开及设置开关见[文件指导](files.md#收件完成后呈现2026-10-22)，实现bffa558/#793；真实Explorer菜单与完整链路待RD-085/086。
+
 设计/授权/解耦约定见 `docs/plans/Shell_Send.md`；阶段、证据及限制按本轮交接和唯一真机清单。首版为经典菜单，Windows11可能需要「显示更多选项」，不承诺一级现代菜单。
 
 ## 源码与归属

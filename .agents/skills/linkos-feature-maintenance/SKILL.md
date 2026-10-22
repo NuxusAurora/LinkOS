@@ -77,6 +77,8 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 ## 开始工作
 
+2026-10-22右键“发送到手机”与手机收件后自动打开/设置关闭维护见[文件指导](references/files.md#收件完成后呈现2026-10-22)及[shell-send](references/shell-send.md)。实现bffa558，#793适用第一阶段通过；真实链路/OEM待RD-086，不把编译或适配器测试当实体实收。
+
 读取根目录 `AGENTS.md`、`HANDOFF.md`、`RUNBOOK.md` 和相关 Sprint 计划；检查 Git 工作树，保留其他工作。新设计进入已授权实施时，先按 [worktree 与 main 合入指导](../linkos-test-queue/references/worktree-integration.md) 准备独立设计工作区，全部增改与测试在其中完成，验证最终候选后才快进 main；主线缺失/变化与未验收工作按该指导处理。磁盘文件优先于历史摘要。当前授权 Sprint 1–3，文件为双向互传；Sprint 4–6 规划不构成实施授权。
 
 按本轮功能读取 [功能指导](references/features.md) 对应小节：

@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+## 收件完成后呈现（2026-10-22）
+
+`app/transfer/ReceivedFilePresentation.kt`持有linkos-chat/open-after-receive（默认true）、只读enabled、进程内lastId与通知7302；LinkRuntime完成refreshReceived后在主线程交给completed。仅completed/receive/非clipboard/非空新ID触发，先消费ID再读开关，重新开启不重放。关闭只停呈现并清通知，不改变auto-receive或文件。原生适配器未锁屏且前台owner或悬浮权限时尝试MainActivity；普通可点击通知回退，拒绝权限/系统拦截不可承诺拉起，禁止唤醒解锁或自动执行收件。
+
+MainActivity一次消费receivedFiles extra并切tab1/page=null、隐藏IME、递增可保存请求号；ChatScreen按未处理序号选“收到的文件”，保留草稿与原手动分段。PhonePreferences.openAfterReceive只读，PhoneSetting.OpenAfterReceive调用原生适配器，PhoneLayout设置→同步与接收复用PhoneToggle。不要从传输core直接引用Activity/Compose，或把剪贴板媒体同步算作普通收件跳转。
+
+更新需保留协议/存储/信任边界及关闭后接收行为；FIFO运行core:test、双APK/lint、ReceiveFileOpenDeviceTest及PhoneLayoutDeviceTest。Switch名称在不可点击语义子节点，测试按contentDescription再向上查可点击父节点，不能选同名文字。实现bffa558，#793 API36六项与浅深色/大字预览通过，实际范围和历史失败见docs/verification/Receive_File_Open_2026-10-22.md；真实Explorer/后台/OEM/锁屏/通知权限待RD-086。
+
 2026-10-22右键发送/共享tracked句柄：`transfer::SendHandle`保留原安全连接live、独占取消token及Engine写入的单条只读进度；预留前失败属于本次ID，终态不被广播溢出/后续任务覆盖，clear/handle释放回收。普通Send与媒体save分流保持；入口/更新步骤和验证见[shell-send](shell-send.md)。
 
 ## 媒体按钮保存相册（2026-10-21）
