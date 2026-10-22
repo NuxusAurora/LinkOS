@@ -30,7 +30,8 @@ class CaptureProbeActivity : ComponentActivity() {
     private val consent = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (it.resultCode == Activity.RESULT_OK && it.data != null) {
             ContextCompat.startForegroundService(this, Intent(this, CaptureProbeService::class.java)
-                .putExtra("consent", it.data).putExtra("video",intent.getBooleanExtra("video",false)))
+                .putExtra("consent", it.data).putExtra("video",intent.getBooleanExtra("video",false))
+                .putExtra("mute",intent.getBooleanExtra("mute",false)))
         } else { CaptureProbe.result = "consent rejected"; CaptureProbe.complete.countDown() }
         finish()
     }
@@ -45,6 +46,7 @@ class CaptureProbeService : Service() {
     private var images:android.media.ImageReader?=null
     private var capture: PlaybackCapture? = null
     private var reader: Thread? = null
+    private var muteLease:MediaMuteLease?=null
     private val main = Handler(Looper.getMainLooper())
     override fun onBind(intent: Intent?) = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -62,6 +64,7 @@ class CaptureProbeService : Service() {
                 display=projection.createVirtualDisplay("LinkOS combined capture probe",256,256,resources.configuration.densityDpi,android.hardware.display.DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,images!!.surface,null,main)
             }
             val input = capture!!.input
+            val muteTest=intent.getBooleanExtra("mute",false)
             reader = Thread({
                 try {
                     val pcm = ByteArray(7680)
@@ -72,9 +75,31 @@ class CaptureProbeService : Service() {
                     var image:android.media.Image?=null
                     repeat(20){if(image==null){image=images?.acquireLatestImage();if(image==null)Thread.sleep(20)}}
                     val combined=if(display!=null){checkNotNull(image);check(valid);check(kotlin.math.abs(image!!.timestamp-stamp.nanoTime)<2_000_000_000L);";combined-monotonic"}else ""
-                    image?.close();CaptureProbe.result = "stereo-pcm:$n$combined"
+                    var muteResult=""
+                    if(muteTest) {
+                        fun peak():Int {
+                            var peak=0
+                            repeat(25) {
+                                val count=input.read(pcm,0,pcm.size,AudioRecord.READ_BLOCKING)
+                                check(count>0)
+                                for(offset in 0 until count-1 step 2) {
+                                    val value=((pcm[offset].toInt() and 255) or (pcm[offset+1].toInt() shl 8)).toShort().toInt()
+                                    peak=maxOf(peak,kotlin.math.abs(value))
+                                }
+                            }
+                            return peak
+                        }
+                        val before=peak();check(before>100){"Synthetic source missing: $before"}
+                        muteLease=MediaMuteLease.acquire(this)
+                        check(getSystemService(android.media.AudioManager::class.java).isStreamMute(android.media.AudioManager.STREAM_MUSIC))
+                        // Drain any pre-mute buffers before checking independent capture.
+                        peak()
+                        val after=peak();check(after>100){"Mute also silenced capture: $after"}
+                        muteResult=";mute-capture:$before/$after"
+                    }
+                    image?.close();CaptureProbe.result = "stereo-pcm:$n$combined$muteResult"
                     main.post { capture?.revokeProjection() }
-                } catch (e: Exception) { CaptureProbe.result = "failed:${e.javaClass.simpleName}"; main.post { stopSelf() } }
+                } catch (e: Exception) { CaptureProbe.result = "failed:${e.javaClass.simpleName}:${e.message}"; main.post { stopSelf() } }
             }, "capture-probe-reader").apply { start() }
         } catch (e: Exception) { CaptureProbe.result = "failed:${e.javaClass.simpleName}"; stopSelf() }
         return START_NOT_STICKY
@@ -84,6 +109,7 @@ class CaptureProbeService : Service() {
         val input = capture?.input
         display?.release();display=null;images?.close();images=null
         capture?.close(); capture = null
+        runCatching {muteLease?.close()};muteLease=null
         if (input?.state == AudioRecord.STATE_UNINITIALIZED) CaptureProbe.result += ";released"
         stopForeground(STOP_FOREGROUND_REMOVE); CaptureProbe.complete.countDown(); super.onDestroy()
     }

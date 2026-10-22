@@ -16,7 +16,7 @@ import kotlinx.coroutines.sync.withLock
 
 class LinkApplication:Application() {
     lateinit var runtime:LinkRuntime;private set
-    override fun onCreate(){super.onCreate();runtime=LinkRuntime(this)}
+    override fun onCreate(){super.onCreate();runCatching {dev.linkos.app.audio.MediaMuteLease.recover(this)};runtime=LinkRuntime(this)}
 }
 class LinkRuntime(val app:Application) {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)

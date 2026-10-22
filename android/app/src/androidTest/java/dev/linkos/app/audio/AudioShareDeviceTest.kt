@@ -15,6 +15,36 @@ import java.util.concurrent.TimeUnit
 /** ART/platform checks. Silent PCM is not evidence of physical headphones or audible mixing. */
 @RunWith(AndroidJUnit4::class)
 class AudioShareDeviceTest {
+    @Test fun mediaMuteRestoresAndPreservesOriginalMute() {
+        val c=InstrumentationRegistry.getInstrumentation().targetContext
+        val audio=c.getSystemService(AudioManager::class.java)
+        val original=audio.isStreamMute(AudioManager.STREAM_MUSIC)
+        try {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_UNMUTE,0)
+            val volume=audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+            val lease=MediaMuteLease.acquire(c)
+            assertTrue(audio.isStreamMute(AudioManager.STREAM_MUSIC))
+            lease.close();lease.close()
+            assertFalse(audio.isStreamMute(AudioManager.STREAM_MUSIC))
+            assertEquals(volume,audio.getStreamVolume(AudioManager.STREAM_MUSIC))
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_MUTE,0)
+            MediaMuteLease.acquire(c).close()
+            assertTrue(audio.isStreamMute(AudioManager.STREAM_MUSIC))
+        } finally {audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,if(original)AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,0)}
+    }
+    @Test fun mutedPhoneStillCapturesExternalSyntheticMedia() {
+        val i=InstrumentationRegistry.getInstrumentation()
+        val audio=i.targetContext.getSystemService(AudioManager::class.java)
+        val original=audio.isStreamMute(AudioManager.STREAM_MUSIC)
+        try {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,AudioManager.ADJUST_UNMUTE,0)
+            CaptureProbe.reset()
+            i.targetContext.startActivity(Intent(i.targetContext,CaptureProbeActivity::class.java).putExtra("mute",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            assertTrue("Approve system capture within 60 seconds",CaptureProbe.complete.await(60,TimeUnit.SECONDS))
+            assertTrue(CaptureProbe.result,CaptureProbe.result.contains(";mute-capture:") && CaptureProbe.result.endsWith(";revoked;released"))
+            assertFalse(audio.isStreamMute(AudioManager.STREAM_MUSIC))
+        } finally {audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,if(original)AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE,0)}
+    }
     @Test fun notificationStopTokensDoNotChangeOtherGenerations() {
         val c=InstrumentationRegistry.getInstrumentation().targetContext
         val flags=PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
