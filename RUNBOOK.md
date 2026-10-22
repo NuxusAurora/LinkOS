@@ -166,7 +166,7 @@ GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input
 
 ## 手机通知中心（2026-10-19第一阶段通过）
 
-2026-10-22通知球新增右键“纯净模式 / 接收模式 / 隐藏至托盘”；纯净显示未读红点、不自动预览，单击仍可阅读；模式按WebView保存。展开只留×回小球。源码/回归及系统菜单与托盘待验收范围见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-10-22-通知球右键模式)。
+2026-10-22通知球右键“纯净模式 / 详细模式 / 隐藏至托盘”；详细沿用旧receive偏好值。Tauri菜单项必须显式创建并保留资源，避免内联临时项释放后点击无回调；重开/失败/销毁释放。纯净显示未读红点、不自动预览，单击仍可阅读；模式按WebView保存。展开只留×回小球。FIFO后执行Node/TS/Vite及check-notification-center.mjs忠实Channel/资源生命周期回归；范围与限制见[本轮记录](docs/verification/Notification_Mode_Fix_2026-10-22.md)及[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-10-22-通知球右键模式)。
 
 电脑小球以铃铛/未读数呈现手机通知，来信预览八秒；单击进入通知列表，支持原回复/按钮/关闭。聊天位于次级页并显示通知未读，拖入文件继续走聊天发送。系统横幅由浮窗承接。864f9b9/#546第一阶段通过，#549已合入main，未替换日常客户端，实体待RD-065；具体摘要、换行核对更正、失败/限制与清理集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。本任务原始产物/证据已清理，后续按源码和配方重新构建。
 
@@ -1443,3 +1443,6 @@ AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data
 ### 2026-10-21 通知预览闪动维护
 
 windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_layout；scripts/check-notification-center.mjs连续3次revision应零额外native布局调用。先FIFO，在独立Vite夹具运行该脚本（现有Playwright、Edge）；#729前端27/Edge9/tsc与Vite通过，原生桌面/手机集中RD-065。详情见docs/verification/Phone_Notification_Center_2026-10-19.md；本轮无日常安装。
+
+
+2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。

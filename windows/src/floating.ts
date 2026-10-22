@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
-import { Menu } from "@tauri-apps/api/menu";
+import { CheckMenuItem, Menu, MenuItem } from "@tauri-apps/api/menu";
 import { mountChat } from "./chat";
 import { mountNotifications, type Item, type Snapshot } from "./notifications";
 import { createNotificationCenter } from "./notification-center.mjs";
@@ -28,7 +28,8 @@ const preferenceKey = "linkos-notification-ball-mode";
 let reception:"clean"|"receive" = "receive";
 try { if (localStorage.getItem(preferenceKey) === "clean") reception = "clean"; } catch { /* Storage is optional. */ }
 let unreadCount = 0;
-let contextMenu:Menu|undefined;
+type ContextMenu = {menu:Menu;items:(CheckMenuItem|MenuItem)[]};
+let contextMenu:ContextMenu|undefined;
 let openingMenu = false;
 document.body.dataset.reception = reception;
 
@@ -115,21 +116,35 @@ function chooseReception(value:typeof reception) {
   try { localStorage.setItem(preferenceKey,value); } catch { /* Keep the in-memory preference. */ }
   clearPreview();void setMode("ball");updateBadge(unreadCount);
 }
+async function closeContextMenu(value:ContextMenu|undefined) {
+  if (!value) return;
+  // Keep item resources (and their native action channels) alive with the menu.
+  try { await value.menu.close(); }
+  finally { await Promise.all(value.items.map(item => item.close())); }
+}
 ball.oncontextmenu = event => {
   event.preventDefault();pointer = undefined;
   if (openingMenu) return;
   openingMenu = true;
   void (async () => {
-    await contextMenu?.close();contextMenu = undefined;
-    const menu = await Menu.new({items:[
-      {id:"clean",text:"纯净模式",checked:reception === "clean",action:() => chooseReception("clean")},
-      {id:"receive",text:"接收模式",checked:reception === "receive",action:() => chooseReception("receive")},
-      {item:"Separator"},
-      {id:"hide",text:"隐藏至托盘",action:hideToTray},
-    ]});
-    if (disposed) { await menu.close();return; }
-    contextMenu = menu;
-    await menu.popup();
+    const previous=contextMenu;contextMenu=undefined;
+    await closeContextMenu(previous);
+    const items:ContextMenu["items"]=[];
+    let menu:Menu|undefined;
+    try {
+      // Inline menu options lose callbacks when Tauri drops temporary item wrappers.
+      items.push(await CheckMenuItem.new({id:"notification-mode-clean",text:"纯净模式",checked:reception === "clean",action:() => chooseReception("clean")}));
+      items.push(await CheckMenuItem.new({id:"notification-mode-receive",text:"详细模式",checked:reception === "receive",action:() => chooseReception("receive")}));
+      items.push(await MenuItem.new({id:"notification-hide-to-tray",text:"隐藏至托盘",action:hideToTray}));
+      menu=await Menu.new({items:[items[0],items[1],{item:"Separator"},items[2]]});
+      if (disposed) { await closeContextMenu({menu,items});return; }
+      contextMenu={menu,items};
+      await menu.popup();
+    } catch (error) {
+      contextMenu=undefined;
+      await Promise.allSettled([menu?.close(),...items.map(item => item.close())]);
+      throw error;
+    }
   })().catch(error => notice(String(error))).finally(() => { openingMenu = false; });
 };
 for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tab]"))) {
@@ -165,7 +180,7 @@ const unlistenControl = listen<string>("notification-center",event => {
 }).catch(error => { notice(String(error));return () => {}; });
 window.addEventListener("beforeunload",() => {
   disposed = true;clearTimeout(timeout);notifications.dispose();
-  void contextMenu?.close().catch(() => {});
+  void closeContextMenu(contextMenu).catch(() => {});contextMenu=undefined;
   window.removeEventListener("keydown",keydown);void unlisten.then(stop => stop());
   void unlistenControl.then(stop => stop());
   center.sync({device:null,ready:false,items:[]});

@@ -10,7 +10,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   host.innerHTML=`<header class="chat-header"><div><h2>聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
     <div class="chat-messages" role="log" aria-label="聊天记录"></div><div class="chat-file-status" aria-live="polite"></div>
     <div class="attachment-panel" hidden><div class="attachment-title"><strong>最近文件</strong><button class="attachment-close secondary" aria-label="关闭文件面板">×</button></div><small class="recent-scope"></small><div class="recent-files"></div><button type="button" class="system-picker secondary">选择文件</button></div>
-    <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片、视频或文件">＋</button><textarea class="chat-draft" rows="2" aria-label="消息或验证码" placeholder="输入消息"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
+    <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片、视频或文件">＋</button><textarea class="chat-draft" rows="1" aria-label="消息或验证码" placeholder="输入消息"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
   const el=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
   if(!compact){
     el(".chat-header h2").textContent="聊天";

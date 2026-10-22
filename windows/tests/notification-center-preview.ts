@@ -6,10 +6,17 @@ document.body.querySelector("script")?.remove();
 const state:Snapshot={device:"a".repeat(64),ready:true,detail:"通知同步中",items:[],pending:0};
 const calls:{command:string;args:Record<string,unknown>}[]=[];
 let next=1;
-let menuItems:{id?:string;text?:string;checked?:boolean;handler?:{onmessage:(id:string)=>void}}[]=[];
+type NativeItem = {id?:string;text?:string;checked?:boolean;handler?:{id:number}};
+let menuItems:NativeItem[]=[];
+const resources = new Map<number,NativeItem>();
+const handlers = new Map<string,{id:number}>();
+const callbacks = new Map<number,(value:unknown)=>void>();
+const messageIndexes = new Map<number,number>();
+const faults={menuCreation:false};
 Object.assign(window,{isTauri:true,__TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener:()=>{}},__TAURI_INTERNALS__:{
   metadata:{currentWindow:{label:"chat-ball"},currentWebview:{label:"chat-ball"}},
-  transformCallback:()=>next++,unregisterCallback:()=>{},
+  transformCallback:(callback:(value:unknown)=>void)=>{const id=next++;callbacks.set(id,callback);return id;},
+  unregisterCallback:(id:number)=>{callbacks.delete(id);},
   invoke:async(command:string,args:Record<string,unknown>={})=>{
     if(!command.endsWith("status"))calls.push({command,args});
     if(command === "notification_status")return structuredClone(state);
@@ -26,14 +33,32 @@ Object.assign(window,{isTauri:true,__TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterL
     }
     if(command === "plugin:event|listen")return next++;
     if(command === "plugin:menu|new") {
-      menuItems=(args.options as {items:typeof menuItems}).items;
-      return [next++,"ball-context"];
+      const options=args.options as NativeItem & {items?:([number,string]|NativeItem)[]};
+      const rid=next++;
+      const id=options.id??`native-${rid}`;
+      if(args.kind === "Menu") {
+        if(faults.menuCreation){faults.menuCreation=false;throw Error("测试菜单创建失败");}
+        // Tauri 2.12 drops temporary inline wrappers after appending them;
+        // their Drop removes MenuChannels. Only explicit resources keep handlers.
+        menuItems=(options.items??[]).map(item=>Array.isArray(item)?resources.get(item[0])!:{...item,handler:undefined});
+      } else {
+        const item={...options,id,handler:args.handler as {id:number}};
+        resources.set(rid,item);handlers.set(id,item.handler);
+      }
+      return [rid,id];
+    }
+    if(command === "plugin:resources|close") {
+      const item=resources.get(args.rid as number);
+      if(item?.id)handlers.delete(item.id);
+      resources.delete(args.rid as number);return;
     }
     return null;
   },
-},centerFixture:{state,calls,get menuItems(){return menuItems;},selectMenu(id:string){
-  const item=menuItems.find(item=>item.id===id);
-  if(!item?.handler)throw Error(`Missing menu action ${id}`);
-  item.handler.onmessage(id);
-}}});
+},centerFixture:{state,calls,faults,get menuItems(){return menuItems;},selectMenu(id:string){
+  const handler=handlers.get(id);
+  if(!handler)throw Error(`Missing native menu handler ${id}`);
+  const index=messageIndexes.get(handler.id)??0;
+  messageIndexes.set(handler.id,index+1);
+  callbacks.get(handler.id)!({index,message:id});
+},get liveMenuItems(){return resources.size;}}});
 await import("../src/floating");
