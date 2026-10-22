@@ -99,6 +99,12 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/ui/notification-center")=>serde_json::from_slice(body).map(Command::NotificationCenter).map_err(|_|400),
         ("GET","/v1/update")=>Ok(Command::UpdateStatus),
         ("PUT","/v1/update/configuration")=>serde_json::from_slice(body).map(Command::UpdateConfigure).map_err(|_|400),
+        ("POST","/v1/update/check")=>serde_json::from_slice::<EmptyRequest>(body).map(|_|Command::UpdateCheck).map_err(|_|400),
+        ("POST","/v1/update/install")=>{
+            let command:crate::desktop_control::UpdateInstall=serde_json::from_slice(body).map_err(|_|400u16)?;
+            if !crate::update_delta::version(&command.version){return Err(400)}
+            Ok(Command::UpdateInstall(command))
+        },
         ("GET","/v1/notifications")=>Ok(Command::NotificationStatus),
         ("PUT","/v1/notifications/configuration")=>serde_json::from_slice(body).map(Command::NotificationConfigure).map_err(|_|400),
         ("POST","/v1/notifications/action")=>serde_json::from_slice(body).map(Command::NotificationAction).map_err(|_|400),

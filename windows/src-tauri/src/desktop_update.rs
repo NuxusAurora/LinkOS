@@ -1,77 +1,89 @@
 //! Signed Tauri updates, independent of device trust and business controllers.
 use serde::{Deserialize,Serialize};
-use std::{path::PathBuf,sync::{Arc,Mutex},time::Duration};
+use std::{path::PathBuf,sync::{Arc,Mutex,atomic::{AtomicBool,Ordering}},time::Duration};
 use tauri::Manager;
 use tauri_plugin_updater::UpdaterExt;
 
-#[derive(Clone,Serialize)]pub struct Snapshot{pub enabled:bool,pub phase:String,pub version:String,pub detail:String,pub downloaded:u64,pub total:Option<u64>}
-pub struct Updates{state:Mutex<Snapshot>,path:Option<PathBuf>}
+#[derive(Clone,Serialize)]pub struct Snapshot{pub enabled:bool,pub phase:String,pub version:String,pub detail:String,pub downloaded:u64,pub total:Option<u64>,pub target_version:Option<String>,pub notice:u64}
+pub struct Updates{state:Mutex<Snapshot>,path:Option<PathBuf>,pending:Mutex<Option<tauri_plugin_updater::Update>>,busy:AtomicBool}
 #[derive(Deserialize,Serialize)]#[serde(deny_unknown_fields)]struct Settings{v:u8,enabled:bool}
 impl Updates{
-    pub fn disabled(detail:&str)->Arc<Self>{Arc::new(Self{state:Mutex::new(Snapshot{enabled:false,phase:"disabled".into(),version:env!("CARGO_PKG_VERSION").into(),detail:detail.into(),downloaded:0,total:None}),path:None})}
+    pub fn disabled(detail:&str)->Arc<Self>{Arc::new(Self{state:Mutex::new(Snapshot{enabled:false,phase:"disabled".into(),version:env!("CARGO_PKG_VERSION").into(),detail:detail.into(),downloaded:0,total:None,target_version:None,notice:0}),path:None,pending:Mutex::new(None),busy:AtomicBool::new(false)})}
     pub fn open(dir:&std::path::Path)->Result<Arc<Self>,String>{
         let path=dir.join("desktop-update-settings.json");crate::runtime_config::reject_links(&path)?;
         let enabled=if path.exists(){let bytes=std::fs::read(&path).map_err(|_|"更新设置无法读取")?;if bytes.len()>256{return Err("更新设置无效".into())}let settings:Settings=serde_json::from_slice(&bytes).map_err(|_|"更新设置无效")?;if settings.v!=1{return Err("更新设置版本无效".into())}settings.enabled}else{true};
-        Ok(Arc::new(Self{state:Mutex::new(Snapshot{enabled,phase:if enabled{"idle"}else{"disabled"}.into(),version:env!("CARGO_PKG_VERSION").into(),detail:if enabled{"等待检查更新"}else{"自动更新已关闭"}.into(),downloaded:0,total:None}),path:Some(path)}))
+        Ok(Arc::new(Self{state:Mutex::new(Snapshot{enabled,phase:if enabled{"idle"}else{"disabled"}.into(),version:env!("CARGO_PKG_VERSION").into(),detail:if enabled{"等待检查更新"}else{"自动更新已关闭"}.into(),downloaded:0,total:None,target_version:None,notice:0}),path:Some(path),pending:Mutex::new(None),busy:AtomicBool::new(false)}))
     }
     pub fn snapshot(&self)->Snapshot{self.state.lock().unwrap().clone()}
-    pub fn request_check(self:&Arc<Self>,app:tauri::AppHandle,sessions:crate::desktop_control::Sessions)->Result<(),String>{
-        if ["checking","downloading","rebuilding","verifying","waiting_idle","installing"].contains(&self.snapshot().phase.as_str()){return Err("更新任务正在进行".into())}
+    pub fn request_check(self:&Arc<Self>,app:tauri::AppHandle)->Result<(),String>{self.begin_check(app,true)}
+    fn begin_check(self:&Arc<Self>,app:tauri::AppHandle,manual:bool)->Result<(),String>{
+        if self.path.is_none(){return Err("更新服务不可用".into())}
+        if self.busy.swap(true,Ordering::SeqCst){return Err("更新任务正在进行".into())}
         self.status("checking","正在检查新版");
-        let updates=self.clone();tauri::async_runtime::spawn(async move{if let Err(error)=updates.check(&app,&sessions).await{updates.status("failed",&error);}});Ok(())
+        let updates=self.clone();tauri::async_runtime::spawn(async move{if let Err(error)=updates.check(&app,manual).await{updates.status("failed",&error);}updates.busy.store(false,Ordering::SeqCst);});Ok(())
     }
-    pub fn configure(&self,enabled:bool)->Result<Snapshot,String>{
+    pub fn configure(self:&Arc<Self>,enabled:bool,app:tauri::AppHandle)->Result<Snapshot,String>{
         let path=self.path.as_ref().ok_or("更新设置不可用")?;crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;
         let mut state=self.state.lock().map_err(|_|"更新状态不可用")?;
         crate::trust::atomic_write(path,&serde_json::to_vec(&Settings{v:1,enabled}).map_err(|_|"更新设置编码失败")?)?;
-        state.enabled=enabled;if !["checking","downloading","rebuilding","verifying","waiting_idle","installing"].contains(&state.phase.as_str()){state.detail=if enabled{"自动更新已开启"}else{"自动更新已关闭"}.into();}Ok(state.clone())
+        let just_enabled=enabled && !state.enabled;state.enabled=enabled;
+        if !self.busy.load(Ordering::SeqCst) && state.target_version.is_none(){state.phase=if enabled{"idle"}else{"disabled"}.into();state.detail=if enabled{"自动更新已开启"}else{"自动更新已关闭"}.into();}
+        drop(state);if just_enabled{let _=self.begin_check(app,false);}Ok(self.snapshot())
     }
     fn status(&self,phase:&str,detail:&str){let mut s=self.state.lock().unwrap();s.phase=phase.into();s.detail=detail.into();s.downloaded=0;s.total=None;}
     fn progress(&self,done:u64,total:Option<u64>){let mut s=self.state.lock().unwrap();s.downloaded=done;s.total=total.filter(|n|*n>0);}
-    pub fn start(self:&Arc<Self>,app:tauri::AppHandle,sessions:crate::desktop_control::Sessions){
+    pub fn start(self:&Arc<Self>,app:tauri::AppHandle){
         let updates=self.clone();tauri::async_runtime::spawn(async move{
             tokio::time::sleep(Duration::from_secs(30)).await;
             loop{
                 if updates.snapshot().enabled{
-                    if let Err(error)=updates.check(&app,&sessions).await{updates.status("failed",&error);}
+                    let _=updates.begin_check(app.clone(),false);
                 }
                 tokio::time::sleep(Duration::from_secs(6*60*60)).await;
             }
         });
     }
-    async fn check(&self,app:&tauri::AppHandle,sessions:&crate::desktop_control::Sessions)->Result<(),String>{
-        self.status("checking","正在检查新版");
+    async fn check(&self,app:&tauri::AppHandle,manual:bool)->Result<(),String>{
         let updater=app.updater_builder().timeout(Duration::from_secs(20)).build().map_err(|_|"更新服务不可用")?;
-        let Some(update)=updater.check().await.map_err(|_|"无法检查更新")? else{self.status("current","已是最新版本");return Ok(())};
+        let result=updater.check().await.map_err(|_|"无法检查更新")?;
+        if !manual && !self.snapshot().enabled{self.status("disabled","自动更新已关闭");return Ok(())}
+        let Some(update)=result else{*self.pending.lock().unwrap()=None;self.state.lock().unwrap().target_version=None;self.status("current","已是最新版本");return Ok(())};
         if !allowed_download(update.download_url.as_str()){return Err("更新地址无效".into())}
-        if !self.snapshot().enabled{self.status("available",&format!("发现新版本 {}，开启自动更新后下载",update.version));return Ok(())}
+        let version=update.version.clone();*self.pending.lock().unwrap()=Some(update);
+        {let mut state=self.state.lock().unwrap();state.target_version=Some(version.clone());state.notice=state.notice.saturating_add(1);}
+        self.status("available",&format!("已检测到新版本 {version}"));
+        if let Some(window)=app.get_webview_window("main"){let _=window.show();let _=window.unminimize();let _=window.set_focus();}
+        Ok(())
+    }
+    pub fn request_install(self:&Arc<Self>,version:String,app:tauri::AppHandle,sessions:crate::desktop_control::Sessions)->Result<(),String>{
+        if self.path.is_none(){return Err("更新服务不可用".into())}
+        if self.busy.swap(true,Ordering::SeqCst){return Err("更新任务正在进行".into())}
+        let update=self.pending.lock().unwrap().as_ref().filter(|u|u.version==version).cloned();
+        let Some(update)=update else{self.busy.store(false,Ordering::SeqCst);return Err("新版已变化，请重新检查更新".into())};
+        self.status("verifying","正在准备更新");
+        let updates=self.clone();tauri::async_runtime::spawn(async move{if let Err(error)=updates.install(&app,&sessions,update).await{updates.status("failed",&error);}updates.busy.store(false,Ordering::SeqCst);});Ok(())
+    }
+    async fn install(&self,app:&tauri::AppHandle,sessions:&crate::desktop_control::Sessions,update:tauri_plugin_updater::Update)->Result<(),String>{
+        if self.is_busy(app,sessions).await{return Err("请先结束传输或采集任务，再点击更新".into())}
         self.status("verifying","正在检查差分更新");
         let bytes=match self.delta(&update).await {
             Some(bytes)=>bytes,
             None=>{
-                if !self.snapshot().enabled{self.status("disabled","自动更新已关闭");return Ok(())}
                 self.status("downloading","正在下载新版");
                 let mut done=0u64;
                 update.download(|chunk,total|{done=done.saturating_add(chunk as u64);self.progress(done,total);},||self.status("verifying","正在校验新版")).await.map_err(|_|"下载或签名校验失败")?
             },
         };
-        self.status("waiting_idle","新版已就绪，空闲时自动安装");
-        let mut idle=IdleGate::default();
-        loop{
-            if !self.snapshot().enabled{self.status("disabled","自动更新已关闭");return Ok(())}
-            let hidden=app.get_webview_window("main").is_some_and(|w|!w.is_visible().unwrap_or(true) || w.is_minimized().unwrap_or(false));
-            let busy=business_busy(&*sessions.lock().await) || ["checking","preparing","installing"].contains(&app.state::<crate::phone_update::Updater>().snapshot().phase.as_str());
-            if idle.ready(hidden && !busy,30){
-                self.status("installing","正在安装新版");
-                let mut service=sessions.lock().await;
-                if business_busy(&service){self.status("waiting_idle","新版已就绪，空闲时自动安装");idle.ready(false,30);continue}
-                service.stop().await;drop(service);break
-            }
-            tokio::time::sleep(Duration::from_secs(1)).await;
-        }
+        if self.is_busy(app,sessions).await{return Err("任务进行中，请结束任务后再次点击更新".into())}
+        let mut service=sessions.lock().await;
+        if business_busy(&service){return Err("任务进行中，请结束任务后再次点击更新".into())}
+        self.status("installing","正在安装新版");service.stop().await;drop(service);
         // The plugin verifies the release signature. Only its own per-user installer replaces binaries.
         if update.install(bytes).is_err(){sessions.lock().await.restore_channels().await;return Err("新版安装未启动，已保留当前版本".into())}
         app.restart();
+    }
+    async fn is_busy(&self,app:&tauri::AppHandle,sessions:&crate::desktop_control::Sessions)->bool{
+        business_busy(&*sessions.lock().await) || ["checking","preparing","installing"].contains(&app.state::<crate::phone_update::Updater>().snapshot().phase.as_str())
     }
     async fn delta(&self,update:&tauri_plugin_updater::Update)->Option<Vec<u8>>{
         use crate::update_delta::{self,Offer};
@@ -109,8 +121,6 @@ pub fn allowed_download(raw:&str)->bool{
     url.scheme()=="https" && url.host_str()==Some("nuxusaurora.cn") && url.port().is_none() && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none()
         && url.path().starts_with("/updates/linkos/windows/") && url.path().ends_with("-setup.exe")
 }
-#[derive(Default)]struct IdleGate{seconds:u32}
-impl IdleGate{fn ready(&mut self,idle:bool,required:u32)->bool{if idle{self.seconds=self.seconds.saturating_add(1)}else{self.seconds=0}self.seconds>=required}}
 #[cfg(test)]mod tests{
     use super::*;
     #[test]fn stages_clear_old_download_counts_and_instances_are_isolated(){
@@ -135,7 +145,6 @@ impl IdleGate{fn ready(&mut self,idle:bool,required:u32)->bool{if idle{self.seco
         assert!(fetch("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nabc",5).await.0.is_err());
     }
     #[test]fn download_origin_and_product_are_fixed(){assert!(allowed_download("https://nuxusaurora.cn/updates/linkos/windows/0.2.1/LinkOS-setup.exe"));for raw in ["http://nuxusaurora.cn/updates/linkos/windows/0.2.1/LinkOS-setup.exe","https://evil.example/updates/linkos/windows/a-setup.exe","https://nuxusaurora.cn/updates/windows/a-setup.exe","https://user@nuxusaurora.cn/updates/linkos/windows/a-setup.exe","https://nuxusaurora.cn/updates/linkos/windows/a-setup.exe?other=1"]{assert!(!allowed_download(raw),"{raw}");}}
-    #[test]fn busy_or_visible_resets_idle(){let mut gate=IdleGate::default();assert!(!gate.ready(true,3));assert!(!gate.ready(true,3));assert!(!gate.ready(false,3));assert!(!gate.ready(true,3));assert!(!gate.ready(true,3));assert!(gate.ready(true,3));}
     #[test]#[ignore="requires the signed release candidate"]fn signed_installer_and_tamper_rejection(){
         use base64::{Engine,engine::general_purpose::STANDARD};
         let path=std::env::var("LINKOS_RELEASE_INSTALLER").expect("explicit release installer");let mut bytes=std::fs::read(&path).unwrap();

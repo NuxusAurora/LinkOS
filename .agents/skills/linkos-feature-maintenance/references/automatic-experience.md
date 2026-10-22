@@ -20,6 +20,8 @@ Android `AutomaticAudioPolicy` 是纯事件策略；`AutomaticAudio`组合AudioD
 
 ## 更新与发布
 
+2026-10-21用户改为仅自动检查并提示：开启立即检查，发现新版弹出“已检测到新版本”，不可自动安装。当前维护入口及验证见[更新指导](package-delta.md#用户确认更新2026-10-21)；以下旧空闲自动安装/自动下载描述已由本轮替代。
+
 0.2.1/code4完整包与差分扩展见[差分维护](package-delta.md)及protocol/package-delta-v1.json；原六字段Android清单和Tauri清单兼容0.2.0，差分元数据分离，当前状态以本轮证据为准。下方0.2.0/code3属于首次发布基线，后续不可复用版本路径。
 
 - 唯一契约 `protocol/app-update-v1.json`；版本0.2.0、Android code3，USB配套仍原Updater/签名与数据保留校验。升级版本同时维护Android、Cargo/lock、tauri、package/lock、phone_update常量、build.rs；package-phone-update从Gradle读取版本，禁止沿用旧SHA。

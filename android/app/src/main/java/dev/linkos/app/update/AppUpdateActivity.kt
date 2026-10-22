@@ -31,16 +31,16 @@ class AppUpdateActivity:ComponentActivity(){
         catch(_:Exception){problem="新版暂时无法安装，请重新检查更新"}
         finally{opening=false}
     }}
-    override fun onResume(){super.onResume();runtime.foregroundStarted(this,true);if(awaitingPermission){awaitingPermission=false;if(packageManager.canRequestPackageInstalls())install()}else if(intent.getBooleanExtra("install",false)){intent.removeExtra("install");if(runtime.appUpdates.state.value.ready)install()}}
+    override fun onResume(){super.onResume();runtime.foregroundStarted(this,true);if(awaitingPermission){awaitingPermission=false;if(packageManager.canRequestPackageInstalls())install()}}
     override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
     override fun onDestroy(){runtime.foregroundStarted(this,false);super.onDestroy()}
     override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);setContent {
         val state by runtime.appUpdates.state.collectAsStateWithLifecycle();var error by remember {mutableStateOf("")}
-        AppUpdateContent(state,error,problem,opening,::finish,{value->runCatching {runtime.appUpdates.setEnabled(value)}.onFailure {error="更新设置无法保存"}},{lifecycleScope.launch {runtime.appUpdates.checkForUpdate(manual=true)}},::install)
+        AppUpdateContent(state,error,problem,opening,::finish,{value->runCatching {runtime.appUpdates.setEnabled(value)}.onFailure {error="更新设置无法保存"}},{lifecycleScope.launch {runtime.appUpdates.checkForUpdate(manual=true)}},::install,{lifecycleScope.launch {runtime.appUpdates.downloadUpdate()}})
     }}
 }
 
-@Composable internal fun AppUpdateContent(state:UpdateState,error:String="",problem:String="",opening:Boolean=false,onBack:()->Unit,onEnabled:(Boolean)->Unit,onCheck:()->Unit,onInstall:()->Unit){
+@Composable internal fun AppUpdateContent(state:UpdateState,error:String="",problem:String="",opening:Boolean=false,onBack:()->Unit,onEnabled:(Boolean)->Unit,onCheck:()->Unit,onInstall:()->Unit,onDownload:()->Unit={}){
     PhoneTheme{Surface(Modifier.fillMaxSize()){Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
         PhoneHeader("应用更新",back=onBack)
         Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("自动更新",Modifier.weight(1f));Switch(state.enabled,onEnabled)}
@@ -61,6 +61,7 @@ class AppUpdateActivity:ComponentActivity(){
         if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
         if(problem.isNotEmpty())Text(problem,color=MaterialTheme.colorScheme.error)
         Button(onClick=onCheck,enabled=!state.working && !opening,modifier=Modifier.heightIn(min=48.dp)){Text("检查更新")}
+        if(state.available && !state.ready)Button(onClick=onDownload,enabled=!state.working && !opening,modifier=Modifier.heightIn(min=48.dp)){Text("下载更新")}
         if(state.ready)Button(onClick=onInstall,enabled=!opening,modifier=Modifier.heightIn(min=48.dp)){Text("安装新版")}
     }}}
 }
