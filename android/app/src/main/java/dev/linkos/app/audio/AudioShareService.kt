@@ -22,6 +22,7 @@ class AudioShareService:Service() {
     private var record:AudioRecord?=null
     private var track:AudioTrack?=null
     private var captureOwner:PlaybackCapture?=null
+    private var muteLease:MediaMuteLease?=null
     private var worker:Thread?=null
     private var headphone=-1
     private val devices=object:AudioDeviceCallback(){override fun onAudioDevicesRemoved(removed:Array<out AudioDeviceInfo>){if(removed.any {it.id==headphone})failed("耳机已断开，声音共享已停止")}}
@@ -44,6 +45,7 @@ class AudioShareService:Service() {
                 val generationId=id
                 captureOwner=PlaybackCapture.open(this,consent!!){if(id==generationId)failed("系统已结束声音共享")}
                 val input=captureOwner!!.input;record=input
+                muteLease=MediaMuteLease.acquire(this)
                 runtime.audio.activate(id);running.set(true);val generation=id
                 worker=Thread({val pcm=ByteArray(7680);try {while(running.get() && runtime.audio.current(generation)){val n=input.read(pcm,0,pcm.size,AudioRecord.READ_BLOCKING);check(n>0 && n%4==0);if(running.get())runtime.audio.media(generation,pcm.copyOf(n))}}catch(_:Exception){if(running.get())main.post {if(id==generation)failed("手机声音采集失败，请重新开始")}}},"LinkOS-media-capture").apply {start()}
             } else {
@@ -74,7 +76,9 @@ class AudioShareService:Service() {
     override fun onDestroy() {
         if(instance===this)instance=null
         running.set(false);runCatching {record?.stop()};runCatching {track?.stop()};worker?.join(1000)
-        captureOwner?.close();captureOwner=null;record=null;track?.release();track=null;queue.clear();getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(devices)
+        runCatching {captureOwner?.close()};captureOwner=null;record=null
+        runCatching {muteLease?.close()};muteLease=null
+        track?.release();track=null;queue.clear();getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(devices)
         runtime.audio.stop(id);unregisterReceiver(receiver);stopForeground(STOP_FOREGROUND_REMOVE);super.onDestroy()
     }
     companion object {
