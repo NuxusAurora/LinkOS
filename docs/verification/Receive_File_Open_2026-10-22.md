@@ -20,4 +20,4 @@
 
 设计使用ios-hig-design及accessibility参考：复用语义字号/主题颜色、56dp设置行与原生Switch无障碍名称；avoid-ai-design按现有组件局部检查，无新增装饰、引导、动效或布局重构。未修改卡片、胶囊或进度，无WidgetKit/ActivityKit新增适用面。
 
-本轮不安装日常双端、不发布、不推送。已核对无任务运行进程、无跟踪文件/重解析点，删除本worktree的.builds/receive-file-open、android/app/build、android/core/build、android/.gradle、android/.kotlin，五路径均确认不存在，共8610文件/3565079779逻辑字节；未测量物理净释放量。原始APK、Cargo/Gradle项目缓存、截图及报告不再可用，共享工具/下载缓存保持；后续集中测试从保存源码重建。
+本轮不安装日常双端、不发布、不推送。已核对无任务运行进程、无跟踪文件/重解析点，删除本worktree的.builds/receive-file-open、android/app/build、android/core/build、android/.gradle、android/.kotlin，五路径均确认不存在，首次8610文件/3565079779逻辑字节，集成复验另3文件/44174字节也已删除；未测量物理净释放量。原始APK、Cargo/Gradle项目缓存、截图及报告不再可用，共享工具/下载缓存保持；后续集中测试从保存源码重建。
