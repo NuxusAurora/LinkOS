@@ -30,3 +30,5 @@
 `received_history.rs`独占版本1 received-history.json元数据，Hub.load在原收件设置读取后初始化，成功普通receive提交后、completed广播前通过spawn_blocking写入。存储锁独立于会话/任务锁，原子写由trust::atomic_write提供；写失败保留文件/内存记录并显示detail，损坏文件禁止覆写。最多10000条/16MiB，超限明确提示，不静默删旧。仅元数据，不存缩略图；图片沿用按需安全解码。
 首次无存储时补录当前收件目录直接普通文件，跳过隐藏/system/reparse/partial/子目录，来源不可恢复时device_id为空、显示来源未记录。已有历史后不重复扫描；更改目录保留既有记录，已移动/缺失原件保留记录，动作错误沿用原提示。UI允许未知来源本地条目跨当前设备筛选呈现，history=true只作为列表不进入活动岛；其他已知来源仍按当前手机过滤。Tauri/HTTP仍按device/id精确查找，空device仅用于已持久化本地未知来源，不授予业务权限；测试实例路径仍限制received根。
 验证FIFO下received_history测试、transfer::two_real_receipts_survive_same_session_and_hub_restart_with_thumbnail、原photo_preview/transfer/desktop_operations回归、Node/TS/Vite/release build。`scripts/check-inbox-history-native.mjs <repo> <EXE> <独占输出>`真实两次冷启同一隔离profile，旧文件/稳定ID/图片恢复/缺失文件与无完成提示；原inbox-content/desktop-shell浏览器回归。来源与错误边界见docs/plans/Received_History.md，阶段见Received_History_2026-10-22验证记录。
+
+收件历史本轮实现cf80042/集成87facde：#839第一阶段与限定解耦通过，#848已更新日常电脑并验证29旧条目/真实缩略图跨冷启恢复，原数据保持；ActivityKit的历史不重建实时活动原则落实为history行不进入focused活动岛。RD-088剩余真实新收件/DPI/用户观感待集中。任务证据/缓存已删除并管理归档，准确SHA/命令/历史集中Received_History_2026-10-22，不把旧物理路径当作仍有原始证据。
