@@ -1,6 +1,9 @@
 import "./style.css";
 import {invoke,isTauri} from "@tauri-apps/api/core";
 import {getCurrentWindow} from "@tauri-apps/api/window";
+import {getCurrentWebviewWindow} from "@tauri-apps/api/webviewWindow";
+import {mountRecentFiles} from "./recent-files";
+import {createDeviceDrop} from "./device-drop.mjs";
 import {mountNotifications} from "./notifications";
 import "./notifications.css";
 import "./transfer.css";
@@ -40,13 +43,19 @@ const root=document.querySelector<HTMLDivElement>("#app")!;
 root.innerHTML=`
   <main id="main" class="phone-shell">
     <section id="devices" class="shell-page" aria-label="设备">
-      <header class="shell-header"><h1 tabindex="-1">设备</h1><button class="shell-text" data-add>＋ 添加</button></header>
-      <div class="shell-content">
-        <div class="home-device">
+      <header class="shell-header"><h1 tabindex="-1">设备</h1><button class="shell-text" data-add>＋ 添加手机</button></header>
+      <div class="shell-content home-workspace">
+        <div class="workspace-primary">
+        <div class="home-device" aria-label="当前接收手机">
           <button class="device-summary" data-open="pairing-page">${symbol("phone")}<span><strong id="device-name">添加手机</strong><small class="current-device-status" role="status" aria-live="polite">扫码或输入五位配对码</small></span><span class="shell-chevron" aria-hidden="true">›</span></button>
           <label class="device-choice" hidden>当前手机<select id="current-device" aria-label="当前手机"></select></label>
           <div class="home-send"><button data-send="image">发图片和视频</button><button class="secondary" data-send="file">发文件</button></div>
+          <p class="device-drop-status" role="status">连接手机后可拖入文件</p>
         </div>
+        <section class="home-recent" aria-labelledby="recent-title"><div class="workspace-heading"><h2 id="recent-title">最近文件</h2><button class="shell-text recent-refresh" aria-label="刷新最近文件">刷新</button></div><div id="home-recent-files"></div></section>
+        <div class="shell-group home-files">${row("收到的文件","files","folder")}</div>
+        </div>
+        <div class="workspace-secondary">
         <h2 class="shell-section-title">手机协同</h2>
         <div class="home-tools">
           <button data-open="screen-tools">${symbol("device")}<span>屏幕投屏</span></button>
@@ -56,7 +65,7 @@ root.innerHTML=`
         </div>
         <h2 class="shell-section-title">同步</h2>
         <div class="shell-group">${row("共享剪贴板","clipboard-tools","clipboard","读取中")}${row("通知同步","notifications","bell","读取中")}</div>
-        <div class="shell-group home-files">${row("收到的文件","files","folder")}</div>
+        </div>
       </div>
     </section>
     <section id="conversation" class="shell-page" aria-label="聊天" hidden>
@@ -72,13 +81,14 @@ root.innerHTML=`
       <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
     </section>
   </main>
-  <nav class="bottom-nav" aria-label="功能">${[["devices","设备","device"],["conversation","聊天","chat"],["settings","设置","settings"]].map(([view,title,icon])=>`<button data-view="${view}" ${view==="devices"?'aria-current="page"':''}>${symbol(icon)}<span>${title}</span></button>`).join("")}</nav>
+  <nav class="bottom-nav" aria-label="功能"><div class="shell-brand" aria-hidden="true"><span class="shell-brand-mark">L</span>LinkOS</div>${[["devices","设备","device"],["conversation","聊天","chat"],["settings","设置","settings"]].map(([view,title,icon])=>`<button data-view="${view}" ${view==="devices"?'aria-current="page"':''}>${symbol(icon)}<span>${title}</span></button>`).join("")}</nav>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
 function el<T extends HTMLElement>(selector:string){return document.querySelector<T>(selector)!;}
 const context=createPeerContext();
 const select=el<HTMLSelectElement>("#current-device");
 let view="devices",returnView="devices",lastTrigger:HTMLElement|null=null;
 let toastTimer:ReturnType<typeof setTimeout>,picking=false,available=false;
+let updateRecent=()=>{};
 function toast(message:string){clearTimeout(toastTimer);el("#toast").textContent=message;el("#toast").classList.add("is-open");toastTimer=setTimeout(()=>el("#toast").classList.remove("is-open"),4000);}
 function navigate(next:string){
   view=next;for(const id of ["devices","conversation","settings","detail"])el(`#${id}`).hidden=id!==next;
@@ -109,10 +119,14 @@ document.querySelectorAll<HTMLButtonElement>("[data-select-device]").forEach(b=>
 function renderDevice(){
   const {devices,selected}=context.snapshot(),peer=devices.find(d=>d.device_id===selected);
   el("#device-name").textContent=peer?.device_name??"添加手机";
+  el("#device-name").title=peer?.device_name??"添加手机";
   el(".current-device-status").textContent=!available&&isTauri()?"连接状态暂不可用":peer?.connected?`已连接 · ${peer.transport??"正在读取通道"}`:peer?"未连接":"扫码或输入五位配对码";
   el(".device-choice").hidden=devices.length<2;
   document.querySelectorAll<HTMLElement>(".target-switch").forEach(b=>b.textContent=peer?.device_name??"选择手机");
   document.querySelectorAll<HTMLButtonElement>("[data-send]").forEach(b=>b.disabled=!isTauri()||!available||!peer?.connected||picking);
+  el(".home-device").dataset.connected=String(available&&Boolean(peer?.connected));
+  if(!el(".home-device").classList.contains("drag-over"))el(".device-drop-status").textContent=available&&peer?.connected?"拖入文件，发送到此手机":"连接手机后可拖入文件";
+  updateRecent();
 }
 let peerKey="";
 context.subscribe(({devices,selected})=>{
@@ -136,7 +150,18 @@ const peripherals=mountPeripherals(el("#peripherals"),toast,context,()=>{
 });
 mountScreen(el("#screen-tools"),toast);mountAudioShare(el("#audio-tools"),toast);
 mountClipboard(el("#clipboard-tools"),toast,context,label=>summary("clipboard-tools",label));
-mountChat(el("#chat"),toast,false,undefined,()=>openTool("pairing-page"),context);
+const chat=mountChat(el("#chat"),toast,false,undefined,()=>openTool("pairing-page"),context);
+const recent=mountRecentFiles(el("#home-recent-files"),el<HTMLButtonElement>(".recent-refresh"),context,paths=>chat.dropped(paths),toast,()=>available);
+updateRecent=recent.update;
+const drop=createDeviceDrop({
+  target:()=>{const peer=context.snapshot();return view==="devices"&&!document.querySelector("dialog[open]")&&available&&peer.devices.some(d=>d.device_id===peer.selected&&d.connected)?peer.selected:"";},
+  bounds:()=>el(".home-device").getBoundingClientRect(),
+  scale:()=>window.devicePixelRatio,
+  highlight:active=>{el(".home-device").classList.toggle("drag-over",active);el(".device-drop-status").textContent=active?"松开发送到此手机":el(".home-device").dataset.connected==="true"?"拖入文件，发送到此手机":"连接手机后可拖入文件";},
+  send:async(paths,device)=>{if(context.snapshot().selected!==device){toast("接收手机已变化，请重新拖入");return;}await chat.dropped(paths,true);},
+  notify:toast
+});
+const stopDrop=isTauri()?getCurrentWebviewWindow().onDragDropEvent(event=>drop.handle(event.payload)).catch(e=>{toast(String(e));return()=>{};}):Promise.resolve(()=>{});
 document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   const trigger=disclosure.querySelector<HTMLButtonElement>(".t-acc-head")!,panel=disclosure.querySelector<HTMLElement>(".t-acc-panel")!;
   trigger.onclick=()=>{const open=disclosure.dataset.open!=="true";disclosure.dataset.open=String(open);trigger.setAttribute("aria-expanded",String(open));panel.inert=!open;panel.setAttribute("aria-hidden",String(!open));};
@@ -144,4 +169,4 @@ document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
 let reading=false,disposed=false;
 async function refreshDevices(){if(!isTauri()||reading)return;reading=true;try{const state=await invoke<{devices:{device_id:string;device_name:string;connected:boolean;transport:string|null}[]}>("session_status");if(!disposed){available=true;context.update(state.devices);renderDevice();}}catch{available=false;renderDevice();}finally{reading=false;}}
 void refreshDevices();const timer=setInterval(()=>void refreshDevices(),750);
-window.addEventListener("beforeunload",()=>{disposed=true;clearInterval(timer);clearTimeout(toastTimer);},{once:true});
+window.addEventListener("beforeunload",()=>{disposed=true;clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});

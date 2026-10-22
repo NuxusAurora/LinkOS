@@ -16,7 +16,7 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
 .phone-shell .device-summary { display:flex;align-items:center;gap:16px;width:100%;padding:20px;text-align:left;color:var(--shell-ink);background:transparent;border:0;border-radius:0; }
 .device-summary > .shell-symbol { width:42px;height:42px;flex-basis:42px; }
 .device-summary > span:first-of-type { flex:1;min-width:0; }
-.device-summary strong { display:block;font-size:22px;font-weight:600;overflow-wrap:anywhere; }
+.device-summary strong { display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:22px;font-weight:600;overflow-wrap:anywhere; }
 .device-summary small { display:block;margin-top:6px;color:var(--shell-secondary);font-size:12px;line-height:1.5; }
 .shell-chevron { color:var(--shell-secondary);font-size:22px;font-weight:400; }
 .home-send { display:flex;gap:10px;padding:0 20px 20px; }
@@ -61,6 +61,52 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
 #conversation .chat-draft { background:var(--shell-surface);color:var(--shell-ink); }
 .phone-shell ~ .toast { z-index:10;bottom:96px;margin-left:0;transform:translate(-50%,16px); }
 .phone-shell ~ .toast.is-open { transform:translate(-50%,0); }
+.shell-brand { display:none; }
+.workspace-primary,.workspace-secondary { min-width:0; }
+.device-drop-status { margin:0 20px 18px;color:var(--shell-secondary);font-size:12px;line-height:1.5; }
+.home-device { border:1px solid var(--shell-line);transition:border-color 120ms,background-color 120ms; }
+.home-device.drag-over { border:2px solid var(--shell-accent);background:var(--shell-tonal); }
+.home-device.drag-over .device-drop-status { color:var(--shell-accent);font-weight:600; }
+.home-device[data-connected="true"] .current-device-status { color:#267046; }
+.home-recent { margin-top:26px; }
+.workspace-heading { display:flex;align-items:center;gap:16px;min-height:44px;margin-bottom:6px; }
+.workspace-heading h2 { margin:0;flex:1;font-size:16px;line-height:1.5; }
+.recent-scope { margin:0 0 12px;color:var(--shell-secondary);font-size:12px;line-height:1.6; }
+.recent-empty { padding:24px 0;margin:0;border-block:1px solid var(--shell-line);color:var(--shell-secondary);font-size:13px; }
+.recent-file-row { display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 0;border-bottom:1px solid var(--shell-line); }
+.file-kind { display:grid;place-items:center;flex:0 0 40px;width:40px;height:46px;border:1px solid var(--shell-line);border-radius:5px;color:var(--shell-secondary);background:var(--shell-surface);font-size:9px;font-weight:650;letter-spacing:.3px; }
+.recent-file-info { flex:1;min-width:0; }
+.recent-file-info strong { display:block;font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.recent-file-info small { display:block;margin-top:5px;font-size:12px;color:var(--shell-secondary);font-variant-numeric:tabular-nums; }
+.history-heading { display:flex;align-items:baseline;justify-content:space-between;gap:16px; }
+.history-heading strong { min-width:0;overflow-wrap:anywhere; }
+.history-state { flex:0 0 auto;font-size:12px;color:var(--shell-secondary); }
+.history-state[data-phase="failed"] { color:#a33126; }
+.phone-shell .recent-send { min-width:56px;padding:8px 12px;font-size:12px;border-color:var(--shell-line);background:var(--shell-surface);color:var(--shell-ink); }
+.phone-shell .recent-send:hover:enabled { color:var(--shell-accent);background:var(--shell-tonal); }
+@media (min-width:860px) {
+  #app:has(.phone-shell) { padding-left:184px; }
+  main.phone-shell { max-width:1260px;padding:20px 12px 48px; }
+  .bottom-nav { top:0;right:auto;bottom:0;width:184px;padding:30px 16px;flex-direction:column;justify-content:flex-start;gap:8px;border-top:0;border-right:1px solid var(--shell-line); }
+  .shell-brand { display:flex;align-items:center;gap:10px;padding:6px 12px 34px;font-size:21px;font-weight:650;letter-spacing:-.5px; }
+  .shell-brand-mark { display:grid;place-items:center;width:28px;height:28px;background:var(--shell-ink);color:var(--shell-surface);border-radius:7px;font-size:19px; }
+  .bottom-nav button { width:100%;flex:0 0 auto;max-width:none;min-height:48px;flex-direction:row;gap:12px;padding:12px 16px;text-align:left;font-size:14px; }
+  .bottom-nav button .shell-symbol { width:21px;height:21px;flex-basis:21px; }
+  .shell-header { min-height:80px;padding-bottom:22px; }
+  .shell-header h1 { font-size:26px; }
+  .home-workspace { display:grid;grid-template-columns:minmax(0,1.35fr) minmax(240px,1fr);gap:28px;align-items:start; }
+  .workspace-secondary { padding-left:24px;border-left:1px solid var(--shell-line); }
+  .workspace-secondary .shell-section-title:first-child { padding-top:2px; }
+  .home-device,.shell-group { border-radius:12px; }
+  .phone-shell .home-tools { display:block;background:var(--shell-surface);border-radius:12px;overflow:hidden; }
+  .phone-shell .home-tools button { width:100%;flex-direction:row;align-items:center;justify-content:flex-start;min-height:64px;gap:14px;padding:16px;border-radius:0; }
+  .home-tools button + button { border-top:1px solid var(--shell-bg); }
+  .home-tools .shell-symbol { color:var(--shell-secondary);width:22px;height:22px;flex-basis:22px; }
+  .shell-group .shell-row { min-height:64px;font-size:14px; }
+  #conversation .chat-window { height:calc(100dvh - 170px); }
+  .phone-shell ~ .toast { left:calc(50% + 92px);bottom:32px; }
+}
+@media (prefers-reduced-motion:reduce) { .home-device { transition:none; } }
 @media (max-width:480px) {
   main.phone-shell { padding-top:4px; }
   .shell-header { padding:10px 20px;min-height:68px; }
@@ -82,4 +128,7 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
   .phone-shell .chat-message.outgoing { background:var(--shell-tonal); }
   .phone-shell .chat-copy,.phone-shell .file-browser-row { color:var(--shell-ink); }
   .phone-shell .chat-header small,.phone-shell .chat-notice,.phone-shell .chat-message small { color:var(--shell-secondary); }
+  .home-device[data-connected="true"] .current-device-status { color:#82cea1; }
+  .phone-shell .recent-send { color:var(--shell-ink)!important; }
+  .history-state[data-phase="failed"] { color:#ffb0a6; }
 }

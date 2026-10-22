@@ -1,5 +1,7 @@
 # 双向文件与动态界面更新指导
 
+2026-10-21电脑主窗设备卡拖入、首页最近五文件及收件降序/文字终态见[电脑工作台指导](desktop-workspace.md)。主窗拖入复用小球同一save用途，最近文件发送沿用send_file_path；原文件引擎/授权/只读手机目录保持，实体与原生OLE待唯一清单。
+
 ## 小球拖入保存与媒体用途（2026-10-20）
 
 `floating.ts`仅小球原生Drop调用`chat.dropped(paths,true)`；目标仍固定拖入时唯一已连接设备，20文件顺序等待complete，失败/断连停余项。主窗普通附件继续原收件行为。`save_file_path`及`POST /v1/files/save-to-phone`复用`desktop_operations::save_to_phone`→Hub.save_to_phone，保留本机loopback/DPAPI及测试fixture路径校验，不加入任意接收目录参数。content能力未协商明确提示双方更新，不把存入旧Received冒充相册保存。

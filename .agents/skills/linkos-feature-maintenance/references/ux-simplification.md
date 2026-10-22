@@ -1,5 +1,7 @@
 # 体验简化维护
 
+2026-10-21 Windows主窗桌面适配及直接文件操作的当前指导见[电脑工作台](desktop-workspace.md)。宽屏左侧导航/双区内容，窄屏保留紧凑导航；覆盖下文2026-10-18“电脑同手机布局”的排版描述，唯一目标/模块只挂载一次/业务权限边界保持。手机布局未变。
+
 2026-10-19任一端操作覆写历史双端启用提示：PhoneLayout/clipboard.ts显示“正在同步开关”，实际显式set与模式协商边界见clipboard.md“任一端开关”；PeripheralActivity提供手机主动入口并消费单次startId，无二次LinkOS采集确认，系统权限/快门/后台限制见phone-peripherals.md“任一端操作”。不恢复长介绍文案，不改变设备选择授权边界。
 
 2026-10-18用户要求修订首次权限、同步状态、收件操作、电脑导航/多手机目标、音频术语、配对码/重连、通知列表和外设下一步。计划docs/plans/UX_Simplification.md；独立codex/ux-simplification，基线29cb9b5。以下是源码指导，验证状态按本轮HANDOFF/verification及唯一真机清单，不因条目存在而声称通过。
