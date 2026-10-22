@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+聊天下方留白维护：chat.css的`.chat-notice:empty`仅压缩空提示，非空错误保持原显示；同仓库FIFO后运行必要TS/Vite/正式EXE构建与Edge空/错误/清空四组，禁止把夹具算作真实手机。最终源码/票据/日常安装/原数据检查与清理集中[记录](docs/verification/Chat_Bottom_Gap_2026-10-22.md)，实体仍RD-067。
+
 2026-10-22 收件历史由received_history.rs版本1 received-history.json保存，Hub合并实时任务与历史；首次补录配置收件目录直接文件，未知发送方留空。history=true不触发完成岛，原件缺失保留记录；列表/缩略图重启恢复，像素仍按需读取。FIFO验证脚本`node scripts/check-inbox-history-native.mjs <repo> <EXE> <独占输出>`会两次冷启显式隔离实例，不能指向日常数据。入口/配方/阶段与限额见[记录](docs/verification/Received_History_2026-10-22.md)和工作台指导；此前“本次运行记录”仅适用于旧版本。
 
 2026-10-22 当前日常电脑为含44px紧凑聊天栏的固定9a3bd8c运行输入，0.2.13，普通PID49340；#838原身份/绑定/48持久文件/29磁盘收件保持、原手机重连通过。沿用正常桌面API/精确进程/私有ACL备份/原子替换，持久文件核对排除local-api.json及独占desktop-profile.lock；#832仅必要TS/Vite/EXE与Edge四组，无大量回归。源码、复跑、SHA、未测RD-067及已删临时产物集中[本轮记录](docs/verification/Chat_Flatter_2026-10-22.md)；下方旧日常版本按历史阅读。
