@@ -1,5 +1,15 @@
 # 手机外设、拍照与只读文件夹
 
+## 应用内可选麦克风驱动入口（2026-10-22）
+
+实现 `e3518622c86645df8c1510de2b1ef235a3e93824`：应用和安装器明确“仅手机作为电脑麦克风需要虚拟音频驱动；其他功能无需此驱动，可以跳过”。共享耳机使用原 WASAPI，不依赖此驱动。VB-CABLE 仅为推荐；不捆绑、下载、安装或卸载驱动。
+
+Windows `peripherals.ts/css` 在 helper 可用且无已识别接收端/未手选时显示官网与安装后重检；多个已识别端只要求选择，不误报缺失。官网按钮显式调用 `peripheral_driver_website`，`audio_driver_help.rs` 在独立 STA COM 线程只打开固定供应商网址，COM 作用域释放，失败返回网址供重试；Tauri 与 loopback 共用服务，无任意 URL 参数。
+
+`media_bridge::availability` 的 `audio` 保留已识别虚拟接收端，`manual_audio` 提供其他 WinMM 输出供高级设置显式选择，不能自动默认。后者 ID 为名称+当前索引的 uint32 摘要 token（高位置一），不是原始系统索引；启动重新枚举并拒绝重排、索引复用、消失和当前碰撞。UI 刷新保持仍有效选择。仅 `Hub::request` 的显式桌面 audio 可进入适配器验证；手机参数/隐式选择仍限制在已识别列表，手选其他端不记为手机自动偏好。系统枚举不放 Hub 锁内；实际兼容须支持现有 48kHz/16bit/单声道，不能承诺所有驱动可用，会议软件自行选择对应录音端。
+
+回归：`media_bridge::unrecognized_outputs_are_manual_only`、`peripheral_tests::other_audio_driver_requires_an_explicit_desktop_choice`、`desktop_operations_tests`、`windows/tests/audio-driver-help.check.cjs`（配套 HTML/TS 只为组件夹具）。先取 FIFO，构建正式 custom-protocol EXE 并用独立 test-instance 验证设备快照/严格 URL 拒绝/固定官网打开；无驱动安装、供应商重启和其他驱动实收由 RD-087 集中。#809 第一阶段通过，准确命令、截图结论与限制集中 [本轮记录](../../../../docs/verification/Audio_Driver_Entry_2026-10-22.md)。
+
 ## 安装器音频驱动官方入口（2026-10-22）
 
 用户最终选择外部官方下载，暂停 SysVAD 自研方案，原 VB-CABLE 继续保留。`scripts/check-audio-driver.ps1` 只读检查 Win32_SoundDevice 的制造商/硬件产品名，0 已安装、10 缺失、20 查询失败；禁用/问题设备不等于未安装。`scripts/installer-hooks.nsh` 的 `LINKOS_AUDIO_DRIVER_PROMPT` 只在交互安装明确缺失时提供默认“否”的原生询问，选择后打开固定 `https://vb-audio.com/Cable/`；静默更新在查询前跳过，异常不猜测缺失、不阻止安装。`scripts/build-release.ps1` 必须将检测脚本映射到安装根，不捆绑或自动下载驱动，不改默认设备或代替供应商/系统确认。测试入口 `scripts/test-audio-driver.ps1 -OutputDirectory <新目录>`，先取 FIFO；状态/范围集中 `docs/verification/Audio_Driver_Link_2026-10-22.md`，普通完整安装/浏览器及重启后组件实际验收见 RD-087。不能把 LinkOS 不分发驱动等同于供应商对所有商业使用免费授权。
@@ -119,7 +129,7 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 - Android app `peripherals/PhonePeripherals.kt` 为控制器系统适配；`PhoneFolders.kt` 负责 SAF 权限；`CaptureService.kt` 负责 Camera2/AudioRecord、实际预览/拍照与前台服务；`PeripheralActivity.kt` 明确确认、快门、停止和目录选择。`LinkApplication` 注入展示回调，后台受 Android 限制时使用通知打开界面。
 - Windows `peripheral_protocol.rs` / `peripherals.rs` 为协议和请求 Hub；`session.rs` 将已认证连接附着 Hub，媒体先于文件分派。Tauri 的 status/request/devices/open/copy_photo 命令在 `main.rs`。`windows/src/peripherals.ts` 只消费快照，不持有手机 URI、原始文件路径、设备权限。
 - `media_bridge.rs` 封装子进程、队列、系统设备检测与清理。`windows/native-camera` 的原生 COM 源基于固定 Microsoft MIT 样例，只使用手机帧；无输入/输入超过 2 秒为黑屏。会话生命周期、当前用户虚拟摄像头由桥接器创建并在结束时移除。
-- DLL 需管理员执行 `scripts/install-camera.ps1` 注册；用户明确接受的外部已签名虚拟音频设备独立安装。Rust 适配器仅向界面提供 CABLE Input / Voicemeeter 等虚拟播放端，会议软件选对应录音端，不自动修改系统默认设备。
+- DLL 需管理员执行 `scripts/install-camera.ps1` 注册；外部已签名虚拟音频设备独立安装。Rust 适配器自动识别 CABLE Input / Voicemeeter 等虚拟播放端，其他端仅允许桌面高级设置显式选择；会议软件选对应录音端，不自动修改系统默认设备。
 - `transfer.rs` 的 verified commit 路径和广播进度、Android `TransferController.send` 的 transfer ID 回调供请求关联；不按“最近收到的文件”猜测。Windows `native_clipboard.rs` 在工作线程准备解码、方向、CF_DIB/PNG/CF_HDROP，在仍有效请求锁内提交剪贴板，禁用历史/云复制。
 
 ## 必须保留的行为

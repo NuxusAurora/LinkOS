@@ -1,5 +1,13 @@
 # Workbook
 
+## task: audio-driver-entry-20261022
+- 负责人：当前驱动官网下载入口聊天；状态：开发中。
+- 目标：麦克风驱动缺失提示旁提供推荐VB-CABLE官网入口/重检；说明其他虚拟驱动可自行接入，补核实际手动选择路径。
+- 基线：main 940e0f8bff356c0f83d63316be0bdd781e09cfa1；分支codex/audio-driver-entry，独立worktree C:/Users/jacky/.codex/worktrees/audio-driver-entry/LinkOS。
+- 范围：peripherals.ts/css、系统外设适配/固定官网打开服务及Tauri/loopback组合、相关契约/脚本/功能指导/验收；不改手机协议、共享耳机或驱动安装。
+- 独立缓存：D:/tool/LinkOS/.builds/audio-driver-entry-20261022；共享只读依赖复用，测试先取FIFO。
+- 解耦约定：系统适配拥有音频端点和固定URL打开；UI只消费快照/发显式命令，官网入口无任意URL参数；自动选择只保留已识别虚拟设备，其他设备须明确手选；失败保留重试，不安装/下载或修改默认设备。
+
 2026-10-22 receive-file-open-20261022结束：实现bffa558，#793第一阶段/#798集成及限定解耦通过，#799固定cd08644已快进main/运行输入核对通过，实体待RD-086；8613文件3565123953逻辑字节自有构建/截图/缓存已删，管理worktree已归档且磁盘/Git登记移除，共享工具保持。细节见docs/verification/Receive_File_Open_2026-10-22.md；#800仅三文档收尾，无日常安装/发布/推送。
 
 2026-10-22 shell-send-20261021结束：#780最终第一阶段、#781静态同步及#782固定7eb0df6快进main/输入核对通过；实体RD-085待集中。6069文件2379562852逻辑字节自有产物/证据/缓存/三个profile已删，junction移除且共享目标保持；管理worktree已归档，磁盘/Git登记移除，原始证据不可用。准确版本/失败/范围集中docs/verification/Shell_Send_2026-10-22.md；#783仅六文档收尾，移除活动登记，保留其他记录，未安装日常/发布/推送。

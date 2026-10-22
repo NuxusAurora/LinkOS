@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-22可选麦克风驱动入口：GET `/v1/peripherals/devices` 复用 media_bridge 只读快照，`audio` 为自动识别虚拟端、`manual_audio` 为高级设置显式选择的其他输出（高位 uint32 不透明 token，须按本次快照回传，启动重检）。POST `/v1/peripherals/driver-website` 严格空对象，仅请求打开固定 VB-CABLE 官网；不接受 url/install 等字段，不下载/安装/修改默认设备。Tauri 同服务、独立 STA COM，无 Sessions 锁内系统操作；认证/loopback/实例隔离保持。契约 desktop-api-v1、客户端 desktop-api.py 与路由拒绝测试同步；#809 实际隔离 EXE 枚举及严格字段/固定官网接受通过，实体安装/浏览器观感与第三方驱动收音仍 RD-087，维护见 [外设指导](phone-peripherals.md#应用内可选麦克风驱动入口2026-10-22)。
+
 2026-10-20默认正式目录的客户端反重定向与一次性有界返回见[桌面运行时](desktop-runtime.md)：`scripts/desktop-api.py`从包宿主启动时转交同用户正常桌面上下文，显式测试profile维持隔离。服务路由/认证/权限不扩展；安装/持久状态验证同样必须确认实际物理目录。
 
 2026-10-20镜像API：GET `/v1/mirror`，POST input/release/files/cancel-files/deliver/drag，PUT volume，均在`/v1/mirror/`；停止复用`/v1/screen/stop`。严格body、当前镜像ID/显示代际/编辑器token，files异步返回accepted+batch，GET批次显示真实手机交付结果，不能当消息已发送。drag仅已校验文件token、无任意路径读取；files仅明确本地文件并复用原传输。`mirror_commands.rs`组合至相同Hub/服务，不修改系统权限/发起新采集。协议desktop-api-v1、脚本desktop-api.py、完整源码/限制/验证见[交互维护](interactive-mirroring.md)。

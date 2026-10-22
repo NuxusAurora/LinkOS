@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+应用内麦克风驱动入口（2026-10-22）：仅“手机作为电脑麦克风”需要虚拟音频驱动，其他功能无需此驱动、可跳过。手机工具缺失提示旁可随时点“VB-CABLE 官网下载”或“安装后重新检测”；VB-CABLE 仅推荐，其他兼容虚拟驱动在高级音频设置选其接收端，会议软件选对应录音端。自动选择只使用已识别虚拟端；其他输出从不自动选择，不改系统默认。端点变化后重检重选，实际格式不支持会失败。新 API 为 GET `/v1/peripherals/devices`、POST `/v1/peripherals/driver-website` `{}`。FIFO 后运行 TS/Vite、Cargo release/custom-protocol tests/build、`audio-driver-help.check.cjs`（Vite fixture/Edge/独立输出环境变量），以 test-instance 验证真实快照及固定官网服务；具体配方/阶段见 [记录](docs/verification/Audio_Driver_Entry_2026-10-22.md)，供应商安装/其他驱动实收按 RD-087。未发布或替换日常应用。
+
 收件自动打开（2026-10-22）：手机设置→同步与接收→“收到文件后打开 LinkOS”默认开启，独立于自动接收。`transfer/ReceivedFilePresentation.kt`拥有偏好/去重/通知/系统拉起，LinkRuntime完成刷新后组合，MainActivity消费receivedFiles请求并让ChatScreen选收件分段；Windows标签在shell_registration.rs。先按FIFO运行Android core:test/双APK/lint、ReceiveFileOpenDeviceTest与PhoneLayoutDeviceTest，Windows shell_registration::tests；真实后台/OEM/锁屏及Explorer链路按RD-086。#793六项及预览/摘要见[记录](docs/verification/Receive_File_Open_2026-10-22.md)，不等于日常已安装。
 
 ## 安装器可选音频驱动链接（2026-10-22）
