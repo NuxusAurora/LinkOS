@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认。#775浅色组件/隔离EXE通过，主体029bbd8已保存，待main集成复验；真实菜单/手机/安装卸载归RD-085，范围/配方集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试用显式test-instance及独立输出，不修改日常菜单/身份。
+右键发送入口见[维护指导](.agents/skills/linkos-feature-maintenance/references/shell-send.md)和[计划](docs/plans/Shell_Send.md)。已安装版按偏好登记当前用户经典菜单，设置→系统集成可关闭；`--send-files -- <1..20本机文件>`只进入确认，按普通文件收件。集成863e2fa/#780 Edge27/更新避让/同源EXE/native15通过，Node31/Rust192沿用#779；待最终main快进。真实菜单/手机/DPI/安装卸载归RD-085，范围/配方集中[记录](docs/verification/Shell_Send_2026-10-22.md)。测试显式test-instance/独立输出，不修改日常菜单/身份。
 
-2026-10-21工作台首增量已随#751固定2e5d1f7合入main（集成59a9034保留公告发布器），#750 Node31及72项输入/双端/protocol一致性通过，原#739构建/Edge22证据复用；RD-082实体待测。任务缓存/dist/原始证据与清理脚本已删，管理worktree已归档，复跑从main源码按下段入口重新生成隔离产物；旧证据不再可取。不安装日常、不发布、不推送，公开安装包尚不含本批工作台界面。
+新增需求与优先级统一维护于[需求等级文档](docs/Requirements.md)。登记项的待细化状态不代表已具备运行入口；实施和验收仍按项目既有流程执行。
 
 2026-10-21更新流程改为用户确认：自动开启只立即检查/弹提示；电脑“更新”才下载并安装，手机“下载更新”后另点“安装新版”。本机API新增POST `/v1/update/check` `{}`和`/v1/update/install` `{"version":"精确候选版本"}`，原PUT配置使用同一立即检查入口。维护/复跑入口见[更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#用户确认更新2026-10-21)，当前阶段和未测项集中[本轮记录](docs/verification/Update_Consent_2026-10-21.md)；不得以旧空闲自动安装策略验收本轮。
 
