@@ -70,3 +70,5 @@ LinkOS 现状：Windows 主窗 `windows/src/main.ts` / `phone-shell.css` 为手�
 部署、发布和推送均不包含在本次推进中。每步实际完成后更新本表、对应维护指导、HANDOFF/RUNBOOK和唯一真机清单；不以计划文字作为实现或验收证据。
 
 当前准确证据、历史焦点失败与解耦结论见[本轮记录](../verification/Vivo_Workspace_2026-10-21.md)。原生/实体集中[唯一清单](../verification/Real_Device_Pending.md)RD-082；下一顺序为A4，不把它计入已完成项。
+
+2026-10-21恢复合入：main公告发布器同步提交`59a9034`；#750新跑Node31及72项输入一致性复核通过，Windows/Android/protocol保持#739已测内容，复用其TS/Vite/Edge22证据。等待独立main合入票，实体RD-082仍待集中。

@@ -32,6 +32,14 @@ A4右键发送未实现。只读追踪确认普通启动参数只接受`--test-i
 
 ## 合入与清理
 
+### 2026-10-21 恢复合入
+
+用户要求main空闲后按流程合入。恢复时main `bac2b62b9c3278736fef3118b1e773110b08d017`干净、FIFO空闲；新增仅公告发布器/测试和相关文档。按默认`merge --no-commit --no-ff main`同步，维护索引/HANDOFF/RUNBOOK三处新增段落冲突逐项保留双方；不改变任何Windows/Android/protocol内容。同步提交`59a903487ae552d911fa90b7f13996feb059125f`。
+
+#750对合并工作树核对72项LF规范化摘要仍为本文`9f6bd447...108f85`、Windows/Android/protocol与#739已测树无差异，并新跑Node31通过。公告发布器变化无客户端调用交集，复用#739 TS/Vite/Edge22证据，不重复构建或设备/视觉测试；不增加真机通过范围。Node已退出且票已释放，RD-082补记同步版本，固定候选按新的main合入票办理。
+
+### 上次等待记录（历史）
+
 候选`670ed00c64e228aacf0bad7c0c0ed164dc5b88f8`包含实现与本记录/唯一清单。#741取得main合入资格后，核对目标main仍`af923c3d7018d6b9992009e8efd8e62c49a90e6f`，但主目录workbook有其他`release-announcements-20261021`任务未提交活动登记；按规则未执行Git快进，票以not-run释放，无合入Git操作遗留。不stash、不提交或覆盖该任务登记，不能称本轮已进入main。
 
 设计分支/管理worktree保留等待主线干净；自有Vite/浏览器均退出，没有活动测试/合入票。任务缓存`D:/tool/LinkOS/.builds/vivo-workspace-20261021`（摘要/截图/复跑配置）与worktree dist暂留供未合入候选继续核对，共享node_modules仅本任务junction，目标未复制。主线条件满足后：先核main是否前进，必要时同步与按影响复验，再另领main合入票；快进并校验72项源摘要后释放票，更新记录，再清理独占缓存/dist并管理归档。当前未完成合入，不提前归档或删除仍需核对的摘要。任务完成时原始证据按既有规则删除，本文保留文字结论。
