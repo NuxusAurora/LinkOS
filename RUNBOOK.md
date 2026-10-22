@@ -1401,3 +1401,7 @@ API36先YuvPlanesDeviceTest及实际Camera2/TLS外设仪器；修复前基线#40
 AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data与-wipe-data当作安全隔离；#541实际清除了原userdata，错误保全备注已在#547更正。用户确认只有测试数据后#547在默认路径重建，API36/0.2.2 code5启动通过；旧数据未恢复。需要新数据的测试使用独立AVD定义，重置官方数据需相应授权。所有ADB指定序列号，不碰真实手机或借用运行实例。
 
 摄像头翻转#553已合入main 81ccd68，#550合并后Windows回归/宽窄组件及#541实际Camera2范围通过，实体待RD-064。独占产物与worktree已清理/归档，原日志和安装包不再可用；按源码重建匹配双端后验收，摘要/环境更正/清理范围集中docs/verification/Camera_Flip_2026-10-18.md。
+
+### 2026-10-21 通知预览闪动维护
+
+windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_layout；scripts/check-notification-center.mjs连续3次revision应零额外native布局调用。先FIFO，在独立Vite夹具运行该脚本（现有Playwright、Edge）；#729前端27/Edge9/tsc与Vite通过，原生桌面/手机集中RD-065。详情见docs/verification/Phone_Notification_Center_2026-10-19.md；本轮无日常安装。

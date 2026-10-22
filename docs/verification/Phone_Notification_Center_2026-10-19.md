@@ -29,3 +29,13 @@
 按用户新清理偏好，已删除任务根`D:/tool/LinkOS/.builds/phone-notification-center-20261019`（5267文件/6087274771逻辑字节）、worktree的windows/dist（16文件/140445字节）、三个独占`%LOCALAPPDATA%/LinkOS/TestInstances/notify-center[-b|-c]-20261019`（各152文件，共30017159字节）。总计**5739文件/6117432375逻辑字节，约5.70GiB**；未测量净磁盘增量。原始EXE、截图、日志、清单及临时脚本已不可用；必要测试配方仍在源码。
 
 清理前核对精确路径/无跟踪内容/无重解析点/三个profile合作停止和无实际依赖；只解除自有.tools与node_modules junction，共享目标保持。管理worktree`C:/Users/jacky/.codex/worktrees/phone-notification-center/LinkOS`已归档，archived_worktree附件、磁盘及Git登记移除均核对；共享Git源码/可恢复快照继续保留。#551仅文字收尾，移除本任务workbook活动项。日常客户端、真实手机、用户数据/密钥与其他任务保持。
+
+## 2026-10-21 通知预览更新闪动修复
+
+实现 9fb5b4f，基线 1c8a013。用户确认闪动位于电脑右下角小球/预览。旧代码在当前预览revision失效且同快照有新revision时，先setMode(ball)再setMode(peek)，每次更新引发两次native尺寸/位置调整；同模式也重复调整。#728在Edge夹具连续3次更新复现：ball_layout累计7次，预期仅初次1次。修复后新内容直接替换预览，同模式返回既有layout；断连/移除仍清内容并收起，8秒计时每次新预览刷新。
+
+第一阶段#729：前端27项、tsc/Vite构建及Edge9项通过（新增连续revision更新零额外ball_layout；原纯文本/焦点、回复/关闭、旧草稿失效、窄屏深色、断连和8秒收起）。静态截图已查看。浏览器native命令由夹具记录，不代表真实Tauri/Windows桌面或手机通过；本轮无Android改动，未启动AVD、未构建完整EXE、未安装日常或发布。
+
+限定解耦复查通过：仅floating组合层消费只读快照并管理mode/layout/timeout；Hub、协议、手机NLS及动作revision校验无变化；setMode同模式仍清定时器，showPreview重新设置8秒，unload继续清理。应用widgetkit/activitykit的稳定紧凑布局/内容就地更新与终态清理，HIG与avoid-ai-design按现有布局窄范围审查，无视觉重设计。
+
+后续实体桌面/真实应用连续更新、多屏DPI与动画按RD-065集中验收。Vite和Edge已退出；25文件230768逻辑字节的任务构建/原始截图和报告已删除，原始证据不再可用；共享node_modules保持。
