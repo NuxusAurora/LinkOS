@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-21 GitHub 安装包发布准备：用户指定 NuxusAurora/LinkOS_release，已核公开空仓库；源码保持私有，仅发布现有0.2.10正式包。实际状态集中 [发布记录](docs/verification/GitHub_Release_2026-10-21.md)。
+2026-10-21 GitHub 安装包已公开发布：[v0.2.10](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.10)。Windows/Android及校验文件服务端digest一致，匿名latest可见；源码保持私有且未推送。57,507,428逻辑字节任务缓存已删除，无新增构建/安装/功能验收；准确状态集中 [发布记录](docs/verification/GitHub_Release_2026-10-21.md)。
 
 0.2.10/code13已发布且日常电脑已更新：版本9603d62，#719必要构建/签名/差分、#720固定9cf11ed合入、#721一次发布/公网清单与HEAD/服务器SHA及正常桌面NSIS安装通过。实际EXE/API为0.2.10，身份、1绑定和22收件保留；不追加功能回归或AVD。准确摘要及清理集中 docs/verification/Release_0.2.10_2026-10-20.md，实体未测项仍唯一清单，不推送Git。
 
