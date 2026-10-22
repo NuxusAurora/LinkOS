@@ -1,5 +1,7 @@
 # 自动检查与用户确认更新（2026-10-21）
 
+2026-10-22交付收尾：#776将固定`9c4dd3c1c5c3203d234ca1f3e490134a2126de10`从main `05660315113bd573f4c4a589cf916b9854339d76`快进合入，主线实际473输入逐项SHA与#770一致、指针与干净状态通过，随后立即passed释放；未用合入票构建、安装或清理。独占任务产物/原始证据/缓存及`update-consent-765`测试profile共10563文件、7227335584逻辑字节已删除（非精确净磁盘释放量），`.builds/update-consent-20261021`确认不存在。三个已核对的依赖junction仅移除入口，共享npm/Gradle目标保持；管理worktree已归档，Git登记与磁盘源码目录均不存在，Git提交/恢复快照保留。原始APK/EXE/截图/日志/摘要清单/临时诊断脚本不再可用，复跑须从持久源码重新构建；日常安装、生产身份/密钥/收件及其他任务资源保持。#777仅HANDOFF、本记录与workbook静态收尾。未发布本实现、未替换日常两端、未推送。
+
 2026-10-22合入前：#774取得资格时main已前进至0566031（仅8份发布/交接文档），本票not-run释放，未修改main。设计分支再次merge --no-commit --no-ff main，逐项保留本轮新流程与主线实际0.2.12发布/清理事实，移除已结束发布任务登记且保留本轮和Shell活动记录；静态核对473项被测输入逐项SHA未变，沿用#770功能/构建/设备证据，无重复业务构建。
 
 范围：用户要求开启立即检查，发现新版弹出提示，禁止代用户安装。基线main f1f2d46，独立codex/update-consent。双端自动检查仅元数据；电脑明确“更新”，手机明确“下载更新”及“安装新版”。保留固定来源、差分/完整包签名、任务忙门槛及Android系统确认。
@@ -18,6 +20,6 @@
 
 被测473项输入（规范LF）聚合SHA256：`ff0e1ea705353ad27c33e683998514f40a6b4d35ee454d12f36b54777268a10d`。APK `760994c497aa354ae0762f6901ac9a5ad40861387b1fb2cadbd73f529266c44e`；测试APK `7479e115f4f44fe117d46f7846f76b3dc21cbaef705725207afef36a9118ea4b`；EXE `d5b138e29e9809b6851860387bca466e1ca99cd9bc7370a000c305cc3802843e`。隔离构建/命令配方：npm test/build；cargo test及cargo build --features tauri/custom-protocol；Gradle :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug；Edge tests/update-consent.check.cjs和update-progress.check.cjs；adb显式emulator-5580安装并am instrument运行上述三类。自有Vite/原生/模拟器已停，无reverse。
 
-限定解耦复查通过：检查函数不调用下载/安装，Windows业务会话只进入显式安装，候选版本与busy门闩唯一归属；Android提示订阅由UpdatePrompts解除并清空Activity/窗口引用，服务只发布快照与通知，安装由页面显式命令加系统确认拥有。保留现有签名/差分和通知PendingIntent系统适配依赖，无跨端协议握手变化。
+限定解耦复查通过：检查函数不调用下载/安装，Windows业务会话只进入显式安装，候选版本与busy门闩唯一归属；Android提示订阅由UpdatePrompts解除并清空Activity/窗口引用，服务只发布快照与通知，安装由页面显式命令加系统确认拥有。保留Tauri updater/主窗唤起与Android通知PendingIntent的必要平台适配依赖，差分/签名沿用，无跨端协议握手变化；不声称全仓库零耦合。
 
-真实桌面后台唤起/重启、真实签名下一版升级、OEM通知/未知来源及系统安装确认待RD-084用户集中测试。未发布、未安装日常、未推送。原始证据与可重建任务包在完成合入/解除依赖后按规则清理。
+真实桌面后台唤起/重启、真实签名下一版升级、OEM通知/未知来源及系统安装确认继续RD-084待用户集中测试；本轮源码修复不等于已发布安装版或真机升级成功。清理已完成，事实见开头收尾记录。
