@@ -8,6 +8,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+0.2.12/code15候选维护见[更新指导](references/package-delta.md)：6f9cbf5包含媒体相册修复与桌面工作台，#763/#764发布必要检查通过；实际官网/GitHub发布与仅电脑安装按Release_0.2.12_2026-10-21记录，不扩大为手机/实体功能验收。
+
 2026-10-21媒体按钮进相册修复：`send_file(image=true)`经Hub复用save用途，普通附件不变，格式筛选与不支持/旧端明确拒绝见[文件指导](references/files.md)。88c593b/#756第一阶段通过，实体RD-083待集中；范围与限制集中Media_Album_2026-10-21记录，未安装日常/发布。
 
 2026-10-21 vivo对标推进：可做/受限与顺序见`docs/plans/Vivo_Experience_Alignment.md`；Windows工作台/设备卡拖入/最近五文件/收件终态的入口、依赖与验证见[电脑工作台指导](references/desktop-workspace.md)。Shell右键发送尚未实现，阶段证据按对应记录及唯一真机清单。
