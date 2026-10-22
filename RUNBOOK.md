@@ -1445,4 +1445,4 @@ AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data
 windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_layout；scripts/check-notification-center.mjs连续3次revision应零额外native布局调用。先FIFO，在独立Vite夹具运行该脚本（现有Playwright、Edge）；#729前端27/Edge9/tsc与Vite通过，原生桌面/手机集中RD-065。详情见docs/verification/Phone_Notification_Center_2026-10-19.md；本轮无日常安装。
 
 
-2026-10-22 聊天输入栏压扁：chat.css统一输入框和按钮44px、上间距8px，chat.ts默认一行，多行内容在框内滚动。主窗/浮窗共用；按用户要求改完停止，未构建、回归、视觉验收或安装，未提交合入。仅呈现尺寸调整，发送/草稿/协议边界保持。
+2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。

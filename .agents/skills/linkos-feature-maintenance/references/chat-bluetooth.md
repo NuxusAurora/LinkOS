@@ -81,4 +81,4 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 平台依据：[Android SSLEngine](https://developer.android.com/reference/javax/net/ssl/SSLEngine)、[BluetoothSocket close 中断](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[Windows RFCOMM 广告](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.rfcomm.rfcommserviceprovider.startadvertising)。
 
 
-2026-10-22 聊天输入栏压扁：chat.css统一输入框和按钮44px、上间距8px，chat.ts默认一行，多行内容在框内滚动。主窗/浮窗共用；按用户要求改完停止，未构建、回归、视觉验收或安装，未提交合入。仅呈现尺寸调整，发送/草稿/协议边界保持。
+2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。
