@@ -23,4 +23,4 @@
 
 服务器本轮暂存/home/ubuntu/linkos-release-011-notifications-20261021及回滚备份/var/backups/nuxus-homepage/linkos-0.2.11-20261022045907在锁内核对归属/无链接后删除，共21文件75809576逻辑字节，正式新旧载荷保持。#733已释放，部署及SSH进程结束。
 
-本地任务缓存D:/tool/LinkOS/.builds/release-011-notifications-20261021及设计worktree内Android build/.gradle/.kotlin、Windows dist/gen/target共6776文件2410297122逻辑字节已核对无跟踪内容、重解析点和活动依赖后删除；原始包/基线/验证脚本及证据已不可用。两个共享依赖junction已解除，主工作区.tools/node_modules和实际安装/服务器正式载荷保持。文件逻辑大小不等于实测磁盘净释放量。工作区待保存本段后管理归档。
+本地任务缓存D:/tool/LinkOS/.builds/release-011-notifications-20261021及设计worktree内Android build/.gradle/.kotlin、Windows dist/gen/target共6776文件2410297122逻辑字节已核对无跟踪内容、重解析点和活动依赖后删除；原始包/基线/验证脚本及证据已不可用。两个共享依赖junction已解除，主工作区.tools/node_modules和实际安装/服务器正式载荷保持。文件逻辑大小不等于实测磁盘净释放量。管理worktree已归档，附件为archived_worktree，磁盘目录及Git登记移除；Git可恢复快照保留。#734发布记录15c895d已合入，#735仅文字收尾。
