@@ -1,12 +1,6 @@
 # Workbook
 
-## task: audio-driver-entry-20261022
-- 负责人：当前驱动官网下载入口聊天；状态：开发中。
-- 目标：麦克风驱动缺失提示旁提供推荐VB-CABLE官网入口/重检；说明其他虚拟驱动可自行接入，补核实际手动选择路径。
-- 基线：main 940e0f8bff356c0f83d63316be0bdd781e09cfa1；分支codex/audio-driver-entry，独立worktree C:/Users/jacky/.codex/worktrees/audio-driver-entry/LinkOS。
-- 范围：peripherals.ts/css、系统外设适配/固定官网打开服务及Tauri/loopback组合、相关契约/脚本/功能指导/验收；不改手机协议、共享耳机或驱动安装。
-- 独立缓存：D:/tool/LinkOS/.builds/audio-driver-entry-20261022；共享只读依赖复用，测试先取FIFO。
-- 解耦约定：系统适配拥有音频端点和固定URL打开；UI只消费快照/发显式命令，官网入口无任意URL参数；自动选择只保留已识别虚拟设备，其他设备须明确手选；失败保留重试，不安装/下载或修改默认设备。
+2026-10-22 audio-driver-entry-20261022结束：实现e351862/集成45f1b18，#809/#813第一阶段及限定解耦通过，#814固定05fa3d2已合入main并核对208输入一致；实体RD-087仍待集中。4482文件1,831,894,682逻辑字节自有产物/原始证据/缓存及14,206字节pyc已删，两依赖junction解除、共享目标保持；管理worktree归档且磁盘/Git登记移除，#815仅三文档收尾。准确范围/摘要/历史失败集中docs/verification/Audio_Driver_Entry_2026-10-22.md；原VB-CABLE/日常安装保持，不发布/推送，活动登记结束。
 
 notification-ball-modes-20261022结束：7cbc534/35f51f5，#811固定4cd7f9b已合入main并核对200输入；#807/#808第一阶段与限定解耦通过，实体RD-065待集中。48文件652364逻辑字节自有缓存/证据/构建已删，依赖junction解除、共享目标保持；管理worktree归档且磁盘/Git登记移除，#812仅三文档收尾。范围/摘要见docs/verification/Notification_Ball_Modes_2026-10-22.md；无日常安装/发布/推送，活动登记结束。
 2026-10-22 deploy-receive-file-20261022结束：用户取消手机，仅电脑从固定940e0f8更新，#801构建/native15、正常PID46920/原43持久文件/身份/绑定及29收件保持、原手机重连通过；原配套APK/组件保持。6825文件2740955504逻辑字节任务缓存/包/私有备份/证据已删，共享依赖保持，无手机安装/公开发布/Git推送。细节集中docs/verification/Desktop_Receive_Update_2026-10-22.md。

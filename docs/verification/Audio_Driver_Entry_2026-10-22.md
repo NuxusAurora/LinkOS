@@ -29,3 +29,11 @@ Edge headless 使用真实 peripherals.ts/css 组件、Tauri 命令夹具（不�
 #805同源回归/高位token/实际EXE枚举及固定官网打开通过后，发现多个已识别端时误显示缺失建议，按interrupted释放再修正隐藏条件并补测试；最终 #809 覆盖修正与最新文案、STA COM。最终实现均以 #809 为准。
 
 集成 `45f1b18` 同步 main `c871c1afab52b5fd394b5f13b6ec7c6e18ae48d0`：主线新增通知球前端与日常部署文档，5个顶部文档冲突逐项保留双方记录，无产品源码冲突。#813重新 Node31/TS/Vite、驱动组件/通知球13项 Edge 以及包含新页面的正式 custom-protocol EXE 构建通过。Rust、protocol、安装器与API客户端相对 e351862 无差异，复用 #809 后端/真实EXE/NSIS证据；无Android变化。208项受控 windows/protocol/相关构建与API脚本按路径排序、文件 CRLF→LF 后 SHA256，再对紧凑键排序JSON作SHA256：`94ebafc9b9d7b4598a12fed69226d8be0a7af94c2d6df56b5c2b8476ac0f79a6`。资源停止后已释放票；文档相对路径及冲突标记静态核对通过。
+
+## 合入与清理
+
+#814 从 `c871c1afab52b5fd394b5f13b6ec7c6e18ae48d0` 将固定候选 `05fa3d21ac65d405238a547e204b1f3cb4686230` 快进本地 main，实际 HEAD/干净状态/上述208项输入摘要一致，Git结束后立即释放；未推送/发布/安装。
+
+自有 EXE/Vite/Edge 测试均停止、无活动依赖后，精确核对归属/跟踪/重解析点并删除 `.builds/audio-driver-entry-20261022`、worktree 的 `windows/dist` 及隔离 `AppData/Local/LinkOS/TestInstances/audio-driver-entry`：4482文件、1,831,894,682逻辑字节；另一个自有 `scripts/__pycache__/desktop-api.cpython-314.pyc` 为14,206逻辑字节，共1,831,908,888逻辑字节（不是实测磁盘净释放量）。两条 `.tools`/`windows/node_modules` junction仅解除自身，共享D盘目标保持。原始日志/截图/清单/包已不可用，后续按源码与配方重建。
+
+管理工具已归档 `C:/Users/jacky/.codex/worktrees/audio-driver-entry/LinkOS`，archived_worktree附件、磁盘目录不存在及Git worktree登记移除均核对；源码分支/可恢复Git快照保持。日常安装、原VB-CABLE、用户数据和共享工具保持。#815仅三文档收尾/静态检查，移除本任务活动登记，不扩大测试通过范围。
