@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-22 日常电脑已更新为收件历史集成87facde的本地0.2.13（#848最终正常PID51636）。已恢复29条旧收件并核对再次冷启后的ID/元数据/真实缩略图，原文件/身份/绑定保留。入口「设备→收到的文件」无需重新发送；旧来源不可恢复的文件标为来源未记录，新普通收件自动保存历史。metadata文件为状态目录received-history.json，勿当缓存删除；原件丢失仍保留记录并明确报错。准确SHA/验证/限制和已删除的任务产物见[本轮记录](docs/verification/Received_History_2026-10-22.md)，旧日常版本条目按历史阅读。
+
 2026-10-22 收件历史由received_history.rs版本1 received-history.json保存，Hub合并实时任务与历史；首次补录配置收件目录直接文件，未知发送方留空。history=true不触发完成岛，原件缺失保留记录；列表/缩略图重启恢复，像素仍按需读取。FIFO验证脚本`node scripts/check-inbox-history-native.mjs <repo> <EXE> <独占输出>`会两次冷启显式隔离实例，不能指向日常数据。入口/配方/阶段与限额见[记录](docs/verification/Received_History_2026-10-22.md)和工作台指导；此前“本次运行记录”仅适用于旧版本。
 
 2026-10-22 当前日常电脑为含44px紧凑聊天栏的固定9a3bd8c运行输入，0.2.13，普通PID49340；#838原身份/绑定/48持久文件/29磁盘收件保持、原手机重连通过。沿用正常桌面API/精确进程/私有ACL备份/原子替换，持久文件核对排除local-api.json及独占desktop-profile.lock；#832仅必要TS/Vite/EXE与Edge四组，无大量回归。源码、复跑、SHA、未测RD-067及已删临时产物集中[本轮记录](docs/verification/Chat_Flatter_2026-10-22.md)；下方旧日常版本按历史阅读。
