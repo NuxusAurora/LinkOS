@@ -1,6 +1,6 @@
 # Workbook
 
-notification-ball-modes-20261022：7cbc534/35f51f5已验证、准备FIFO合入；#807/#808第一阶段与限定解耦通过，实体RD-065待集中。48文件652364逻辑字节自有缓存/证据/构建已删，依赖junction解除、共享目标保持。范围/摘要见docs/verification/Notification_Ball_Modes_2026-10-22.md；无日常安装/发布/推送。
+notification-ball-modes-20261022结束：7cbc534/35f51f5，#811固定4cd7f9b已合入main并核对200输入；#807/#808第一阶段与限定解耦通过，实体RD-065待集中。48文件652364逻辑字节自有缓存/证据/构建已删，依赖junction解除、共享目标保持；管理worktree归档且磁盘/Git登记移除，#812仅三文档收尾。范围/摘要见docs/verification/Notification_Ball_Modes_2026-10-22.md；无日常安装/发布/推送，活动登记结束。
 2026-10-22 deploy-receive-file-20261022结束：用户取消手机，仅电脑从固定940e0f8更新，#801构建/native15、正常PID46920/原43持久文件/身份/绑定及29收件保持、原手机重连通过；原配套APK/组件保持。6825文件2740955504逻辑字节任务缓存/包/私有备份/证据已删，共享依赖保持，无手机安装/公开发布/Git推送。细节集中docs/verification/Desktop_Receive_Update_2026-10-22.md。
 
 2026-10-22 receive-file-open-20261022结束：实现bffa558，#793第一阶段/#798集成及限定解耦通过，#799固定cd08644已快进main/运行输入核对通过，实体待RD-086；8613文件3565123953逻辑字节自有构建/截图/缓存已删，管理worktree已归档且磁盘/Git登记移除，共享工具保持。细节见docs/verification/Receive_File_Open_2026-10-22.md；#800仅三文档收尾，无日常安装/发布/推送。
