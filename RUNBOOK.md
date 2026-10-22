@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-0.2.13/code16发布维护（2026-10-22）：版本15776d4，#816已验证同签双端完整包/0.2.12实际差分、原pinned签名和包内EXE隔离API；生产发布仍用build-release.ps1→package-release.py --base-candidate→唯一上传目录/原publish-linkos.py，实际状态/摘要/命令及清理集中 [本轮记录](docs/verification/Release_0.2.13_2026-10-22.md)。不得覆盖0.2.12，不因发布代理日常安装；实体待测继续唯一清单。
+当前正式0.2.13/code16已更新服务器（2026-10-22）：版本15776d4，#816同签完整包/0.2.12实际差分/原pinned签名和包内EXE隔离API通过；#819合入/#820一次发布及四公网JSON/四完整下载SHA/服务器六SHA/官网卡片通过。复跑继续build-release.ps1→package-release.py --base-candidate→唯一上传目录/原publish-linkos.py，不覆盖旧版；任务包/缓存/原始证据已清理，准确摘要/配方/下载与限制集中 [本轮记录](docs/verification/Release_0.2.13_2026-10-22.md)。本轮无日常安装，实体仍唯一清单；下方各轮“未发布”为当时状态。
 
 应用内麦克风驱动入口（2026-10-22）：仅“手机作为电脑麦克风”需要虚拟音频驱动，其他功能无需此驱动、可跳过。手机工具缺失提示旁可随时点“VB-CABLE 官网下载”或“安装后重新检测”；VB-CABLE 仅推荐，其他兼容虚拟驱动在高级音频设置选其接收端，会议软件选对应录音端。自动选择只使用已识别虚拟端；其他输出从不自动选择，不改系统默认。端点变化后重检重选，实际格式不支持会失败。新 API 为 GET `/v1/peripherals/devices`、POST `/v1/peripherals/driver-website` `{}`。FIFO 后运行 TS/Vite、Cargo release/custom-protocol tests/build、`audio-driver-help.check.cjs`（Vite fixture/Edge/独立输出环境变量），以 test-instance 验证真实快照及固定官网服务；具体配方/阶段见 [记录](docs/verification/Audio_Driver_Entry_2026-10-22.md)，供应商安装/其他驱动实收按 RD-087。未发布或替换日常应用。
 

@@ -23,8 +23,20 @@ Python差分5/发布契约12通过；安装器8类检测、缺失/异常退出�
 
 ## 发布与后续
 
-当前已验证候选，发布状态待后续实际回执更新。沿用 scripts/build-release.ps1、package-release.py --base-candidate、server/publish-linkos.py；绑定#816 passing回执/实现SHA及四载荷SHA，唯一上传路径 `/home/ubuntu/linkos-release-013-driver-20261022`，发布复用aurora-release锁，失败不自动重发，旧0.2.12不可变。
+#819从main `b5d97068c298931643a5031f0e11e54969f1f699`将固定候选 `c2d3f077fa62e6e43e7da0ec427a7e1049ddf380` 快进合入，实际HEAD/干净状态及492项被测输入一致；Git结束后释放合入票。发布继续绑定实现15776d4、#816 passing回执与四载荷SHA，不以文档提交替代被测来源。
+
+#820沿用 scripts/build-release.ps1、package-release.py --base-candidate、server/publish-linkos.py，唯一上传 `/home/ubuntu/linkos-release-013-driver-20261022`，原aurora-release锁下一次执行返回published；UTC **2026-10-22 10:46:48**（洛杉矶 **10月22日03:46:48**）。两latest/两delta公网JSON与候选一致，四文件公网完整长度/SHA与上表一致，服务器四新载荷与两个旧0.2.12完整包SHA一致。公网官网tools-view下载卡片指向0.2.13/code16，公告入口保持；未重试或覆盖已发布版本，无GitHub发布/日常安装/驱动变更。
+
+下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.13/LinkOS-0.2.13-setup.exe) · [Android](https://nuxusaurora.cn/updates/linkos/android/16/LinkOS.apk)。
 
 真实NSIS全路径、缺失驱动环境/供应商安装/其他驱动实收仍RD-087；通知球/菜单、收件和更新确认等实体矩阵仍RD-065/084–086及原RD-059/060/066。仅“手机作为电脑麦克风”需要虚拟音频驱动，共享耳机及其他功能无需此驱动。VB-CABLE仅推荐，不捆绑/自动安装、不卸载原驱动。
 
 复跑：独立worktree/缓存，先FIFO，Android core:test/assembleDebug/lintDebug、build-media-bridge.ps1及native verify、build-release.ps1；Python两契约、生产pinned签名与真实差分、提取NSIS/隔离EXE API。原始产物清理后从源码和不可变服务器包恢复，不假设旧缓存仍存在。
+
+## 收尾
+
+验证完成后，同一aurora-release锁下核对归属、无符号链接和发布receipt，删除本轮上传目录及唯一回滚备份 `/var/backups/nuxus-homepage/linkos-0.2.13-20261022104648`，共21文件76,386,191逻辑字节，正式新旧版本保留。SSH/下载/部署均结束后#820释放。
+
+本地精确核对无Git跟踪/重解析点/活动占用，删除 `D:/tool/LinkOS/.builds/release-013-driver-20261022`、worktree的Android build/.gradle/.kotlin、Windows dist/gen/release-payload及专属 `AppData/Local/LinkOS/TestInstances/release013-driver`：8162文件2,502,877,772逻辑字节；两共享依赖junction仅移除入口，D盘实际工具/缓存保持。逻辑字节不等于实测物理净释放，原始包/日志/回执/清单已不可用，源码与正式载荷保持。
+
+管理worktree `C:/Users/jacky/.codex/worktrees/release-013-driver/LinkOS` 已归档，archived_worktree附件、磁盘目录不存在及Git worktree登记移除均核对，Git分支/恢复快照保留。#823仅七文档静态收尾并移除本任务活动登记，无新构建/业务或实体测试、日常安装、发布、推送。
