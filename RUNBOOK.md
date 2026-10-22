@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+聊天36px入口：chat.css的chat-draft与`.chat-window .chat-compose button`统一36px，后者须覆盖主窗默认44px；空提示归零保留，有错误正常显示。必要构建与主窗/浮窗宽窄浅深/多行/错误定向检查、准确源码/EXE及日常状态集中[记录](docs/verification/Chat_Slim_36_2026-10-22.md)，不扩大回归或将其算作实体/DPI验收。
+
 2026-10-22当前日常为固定cbbbd99运行输入/0.2.13，普通PID37676，主程序C:/Users/jacky/AppData/Local/LinkOS/linkos.exe；聊天空提示栏归零，悬浮面板底部约10px。#857原身份/绑定/49持久文件/29收件及持久历史ID保持、原手机重连；包含main收件历史和通知菜单修复。正常桌面更新须空闲API、精确进程句柄、私有ACL备份、原子替换并核SHA/数据，排除运行锁和API描述符，不能将received-history.json当缓存删除。必要检查/准确SHA/已删临时产物与未测范围集中[本轮记录](docs/verification/Chat_Bottom_Gap_2026-10-22.md)，以下日常版本为历史。
 
 聊天下方留白维护：chat.css的`.chat-notice:empty`仅压缩空提示，非空错误保持原显示；同仓库FIFO后运行必要TS/Vite/正式EXE构建与Edge空/错误/清空四组，禁止把夹具算作真实手机。最终源码/票据/日常安装/原数据检查与清理集中[记录](docs/verification/Chat_Bottom_Gap_2026-10-22.md)，实体仍RD-067。
