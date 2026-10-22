@@ -1,5 +1,13 @@
 # 通知同步与快捷操作
 
+## 2026-10-22 小球外观设置与移除关闭按钮
+
+用户授权小球/展开窗口尺寸、字号、间距设置，以及去掉“关闭手机通知”。`floating.html`新增外观tab；`floating-appearance.mjs`独占字段范围/默认值/损坏偏好归一化，WebView localStorage键`linkos-floating-appearance-v1`仅保存呈现偏好，不保存通知正文。直径48–112px（透明原生窗口加32px）、面板宽320–640/高420–900、字号12–22px、间距50–150%；范围均为逻辑/CSS单位，实际可见区域受系统缩放/工作区限制。`floating.ts`组合表单/恢复默认、CSS变量与原有串行布局队列；input即时预览，change保存和提交尺寸，存储失败保留内存效果并短报错。外观页不清通知未读，仍仅通知页清。
+
+`floating.rs::ball_layout`可选ballSize/panelWidth/panelHeight保持旧调用兼容，有限数值/范围校验后按监视器工作区钳制及原右下锚点定位。窗口最小尺寸80，正常启动仍96，页面加载后恢复保存值；不开放拖边缩放。CSS仅作用于悬浮WebView，保持系统字族/语义色、大字换行、可滚动设置和44px滑杆触区；聊天输入保持默认约36px，随字号增长。预览计时/未读、回复草稿、聊天传输与menu资源生命周期归属不变。`notifications.ts`共享列表去掉dismiss按钮及UI回调，主窗/浮窗均生效；原应用动作/回复仍保留，Hub/协议/API的既有dismiss契约不删除，不自动发送dismiss。
+
+预览高度由floating.ts按小球窗口+184加上增大字号/间距余量计算，交给ball_layout可选previewHeight，Rust限制240–560；默认仍360×280。受屏幕限制时CSS max-height限定余下视口并允许预览纵向滚动，避免大字长通知顶部裁切。修改时同步字段边界及Rust校验；新增呈现项不依赖通知Hub、网络或其他窗口控制器。FIFO后运行`npm test`、`npm run build`、`cargo test ... floating::tests`、完整Windows编译，再以Vite提供`tests/notification-center-preview.html`执行`scripts/check-floating-appearance.mjs`、`check-notification-center.mjs`及`check-notification-badge.mjs`。覆盖偏好重载/损坏/恢复、窄窗大字、角标透明度、回复原动作/关闭按钮缺席。夹具须等待.notification-status就绪才点击，DOM出现不等于动态import已完成。原生窗口尺寸/跨屏/DPI与日常实际观感列入RD-065；本轮准确票据/版本/限制集中`docs/verification/Ball_Appearance_2026-10-22.md`。
+
 ## 2026-10-22 角标透明绘制与缩放
 
 `floating.css`的chat-ball是min(96px,实际视口)透明画布，64px圆面用居中伪元素绘制，角标/红点相对圆心定位；focus/drag轮廓绘制于圆面。原生逻辑96px不保证CSS视口96px，本机缩放实测约81px；禁止以固定画布或深色矩形补裁切。改变圆面/角标前先FIFO运行`check-notification-badge.mjs`，覆盖81/96px、三个DPR、浅深色、2/99+/红点/展开与alpha，再查实际包内WebView浅底/透明截图。HIG/widgetkit落实紧凑可见尺寸和容纳边界，activitykit状态/计时仍由原控制器管理；无新增业务耦合。实现7d46c60/#872第一阶段，完整依据和限制见Release_0.2.14_2026-10-22.md；RD-065实体/DPI待集中。

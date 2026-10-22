@@ -20,3 +20,38 @@
 #center-unread{margin-left:6px;color:var(--badge);font-size:12px;font-weight:650}
 #notification-count.dot{min-width:12px;width:12px;height:12px;right:calc(50% - 29px);top:calc(50% - 29px);padding:0;font-size:0;line-height:0;border-radius:50%}
 .notification-settings .notification-toggle{justify-content:flex-start;gap:10px}
+
+/* Preferences only affect this WebView; shared notification/chat styles stay reusable. */
+:root{--ball-diameter:64px;--ball-window:96px;--text-size:14px;--spacing:1;font-size:var(--text-size)}
+#chat-ball{width:min(var(--ball-window),100vw);height:min(var(--ball-window),100dvh);--visible-ball:min(var(--ball-diameter),calc(100vw - 17px),calc(100dvh - 17px))}
+#chat-ball::before{width:var(--visible-ball);height:var(--visible-ball)}
+#chat-ball>svg{width:calc(var(--ball-diameter)*.422);height:calc(var(--ball-diameter)*.422)}
+#notification-count{right:calc(50% - var(--visible-ball)/2 - 3px);top:calc(50% - var(--visible-ball)/2 - 2px)}
+#notification-count.dot{right:calc(50% - var(--visible-ball)/2 + 3px);top:calc(50% - var(--visible-ball)/2 + 3px)}
+#notification-preview{bottom:calc(var(--ball-window) - 4px);max-height:max(44px,calc(100dvh - var(--ball-window) - 12px));overflow-y:auto}
+#floating-center{padding:0 calc(16px*var(--spacing))}
+.center-header h1{font-size:1.2143rem;overflow-wrap:anywhere}
+.center-tabs{gap:calc(20px*var(--spacing))}
+.notification-settings{gap:calc(8px*var(--spacing));margin:calc(16px*var(--spacing)) 0 calc(8px*var(--spacing))}
+.notification-settings label{flex-wrap:wrap}
+.notification-settings select{width:100%;max-width:100%;min-width:0}
+.notification-row{padding:calc(16px*var(--spacing)) 0}
+.notification-row h2{margin:calc(6px*var(--spacing)) 0}
+.notification-row p{margin:calc(6px*var(--spacing)) 0 calc(12px*var(--spacing))}
+.notification-actions,.notification-actions form{gap:calc(8px*var(--spacing))}
+.notification-status,#center-notice,#chat-pane .chat-header small,#preview-app,.preview-link{font-size:.8571rem}
+.notification-actions button,#preview-text{font-size:.9286rem}
+#preview-title{font-size:1rem}
+#preview-open{gap:calc(6px*var(--spacing))}
+#chat-pane .chat-peer-label,#chat-pane .file-browser-row{font-size:.9286rem}
+#chat-pane .chat-empty,#chat-pane .chat-draft,#chat-pane .chat-compose button{font-size:1rem}
+#chat-pane .chat-message small,#chat-pane .chat-copy{font-size:.7857rem!important}
+#chat-pane .chat-messages{gap:calc(10px*var(--spacing));padding-bottom:calc(16px*var(--spacing))}
+#chat-pane .chat-message{padding:calc(12px*var(--spacing)) calc(14px*var(--spacing))}
+#chat-pane .chat-draft{line-height:1.43;height:calc(1.43rem + 16px);min-height:calc(1.43rem + 16px);max-height:calc(1.43rem + 16px)}
+#chat-pane .chat-compose button{height:calc(1.43rem + 16px);min-height:calc(1.43rem + 16px)}
+#appearance-pane{min-height:0;flex:1;overflow:auto;padding:12px 0}
+#appearance-fields{display:grid;gap:16px;margin-bottom:20px}
+#appearance-fields label{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center}
+#appearance-fields output{font-variant-numeric:tabular-nums;color:var(--muted)}
+#appearance-fields input{grid-column:1/-1;width:100%;min-width:0;min-height:44px;margin:0;accent-color:var(--blue);cursor:pointer}

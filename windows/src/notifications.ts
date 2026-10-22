@@ -42,7 +42,6 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
           buttons.append(form);
         }else{const button=node("button",action.label);button.className="secondary";button.disabled=!snapshot.ready||item.used;button.onclick=()=>void act(item,action.id);buttons.append(button)}
       }
-      if(item.dismiss){const button=node("button","关闭手机通知");button.className="secondary";button.disabled=!snapshot.ready||item.used;button.onclick=()=>void act(item,"dismiss");buttons.append(button)}
       if(item.used)buttons.append(node("small","操作已提交或失效"));row.append(buttons);list.append(row);
     }
     if(focus){const input=Array.from(list.querySelectorAll("textarea")).find(e=>e.dataset.key===focus);if(input&&!input.disabled){input.focus();input.setSelectionRange(start,start)}}

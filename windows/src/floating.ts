@@ -5,6 +5,7 @@ import { CheckMenuItem, Menu, MenuItem } from "@tauri-apps/api/menu";
 import { mountChat } from "./chat";
 import { mountNotifications, type Item, type Snapshot } from "./notifications";
 import { createNotificationCenter } from "./notification-center.mjs";
+import { appearanceFields, appearanceKey, loadAppearance, normalizeAppearance } from "./floating-appearance.mjs";
 import "./chat.css";
 import "./notifications.css";
 import "./floating.css";
@@ -17,7 +18,7 @@ const badge = el("#notification-count");
 const notice = (text:string) => { el("#center-notice").textContent = text; };
 const center = createNotificationCenter();
 let mode:"ball"|"peek"|"center" = "ball";
-let tab:"notifications"|"chat" = "notifications";
+let tab:"notifications"|"chat"|"appearance" = "notifications";
 let previewItem:Item|null = null;
 let timeout:ReturnType<typeof setTimeout>|undefined;
 let layout = Promise.resolve();
@@ -31,6 +32,47 @@ let unreadCount = 0;
 type ContextMenu = {menu:Menu;items:(CheckMenuItem|MenuItem)[]};
 let contextMenu:ContextMenu|undefined;
 let openingMenu = false;
+let appearance = normalizeAppearance(null);
+try { appearance = loadAppearance(localStorage); } catch { /* Storage can be unavailable. */ }
+
+function resizeWindow() {
+  const next=mode;
+  const ballSize=appearance.ballSize+32;
+  const dimensions={ballSize,panelWidth:appearance.panelWidth,panelHeight:appearance.panelHeight,
+    previewHeight:ballSize+184+Math.max(0,appearance.fontSize-14)*12+Math.max(0,appearance.spacing-100)*.8};
+  layout=layout.then(async()=>{
+    if(!disposed)await invoke("ball_layout",{expanded:next === "center",preview:next === "peek",...dimensions});
+  }).catch(error=>notice(String(error)));
+  return layout;
+}
+function applyAppearance() {
+  const style=document.documentElement.style;
+  style.setProperty("--ball-diameter",`${appearance.ballSize}px`);
+  style.setProperty("--ball-window",`${appearance.ballSize+32}px`);
+  style.setProperty("--text-size",`${appearance.fontSize}px`);
+  style.setProperty("--spacing",String(appearance.spacing/100));
+  for(const [key,field] of Object.entries(appearanceFields)) {
+    el<HTMLInputElement>(`#appearance-${key}`).value=String(appearance[key]);
+    el<HTMLOutputElement>(`#appearance-value-${key}`).value=`${appearance[key]} ${field.unit}`;
+  }
+}
+function saveAppearance() {
+  try { localStorage.setItem(appearanceKey,JSON.stringify(appearance)); }
+  catch { notice("外观已应用，本次无法保存"); }
+}
+for(const [key,field] of Object.entries(appearanceFields)) {
+  const label=document.createElement("label");label.htmlFor=`appearance-${key}`;
+  const title=document.createElement("span");title.textContent=field.label;
+  const output=document.createElement("output");output.id=`appearance-value-${key}`;output.setAttribute("for",label.htmlFor);
+  const input=document.createElement("input");input.type="range";input.id=label.htmlFor;
+  input.min=String(field.min);input.max=String(field.max);input.step=String(field.step);
+  input.oninput=()=>{appearance=normalizeAppearance({...appearance,[key]:input.valueAsNumber});applyAppearance();};
+  input.onchange=()=>{saveAppearance();void resizeWindow();};
+  label.append(title,output,input);el("#appearance-fields").append(label);
+}
+el("#appearance-form").onsubmit=event=>event.preventDefault();
+el("#appearance-reset").onclick=()=>{appearance=normalizeAppearance(null);applyAppearance();saveAppearance();void resizeWindow();};
+applyAppearance();
 document.body.dataset.reception = reception;
 
 function updateBadge(count:number) {
@@ -55,15 +97,13 @@ function setMode(next:typeof mode) {
   ball.setAttribute("aria-expanded", String(next === "center"));
   if (next === "center" && tab === "notifications") { center.read();updateBadge(0); }
   // Serialize native resizes so a late preview cannot reopen a collapsed center.
-  layout = layout.then(async () => {
-    if (!disposed) await invoke("ball_layout",{expanded:next === "center",preview:next === "peek"});
-  }).catch(notice);
-  return layout;
+  return resizeWindow();
 }
 function chooseTab(value:typeof tab) {
   tab = value;
   el("#notifications-pane").hidden = value !== "notifications";
   el("#chat-pane").hidden = value !== "chat";
+  el("#appearance-pane").hidden = value !== "appearance";
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tab]"))) {
     button.setAttribute("aria-selected",String(button.dataset.tab === value));
     button.tabIndex = button.dataset.tab === value ? 0 : -1;
@@ -151,7 +191,9 @@ for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[d
   button.onclick = () => chooseTab(button.dataset.tab as typeof tab);
   button.onkeydown = event => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();chooseTab(tab === "notifications" ? "chat" : "notifications");
+      event.preventDefault();
+      const tabs=["notifications","chat","appearance"] as const;
+      chooseTab(tabs[(tabs.indexOf(tab)+(event.key === "ArrowRight" ? 1 : 2))%tabs.length]);
       el<HTMLButtonElement>(`[data-tab="${tab}"]`).focus();
     }
   };
@@ -186,3 +228,4 @@ window.addEventListener("beforeunload",() => {
   center.sync({device:null,ready:false,items:[]});
 },{once:true});
 updateBadge(0);
+void resizeWindow();

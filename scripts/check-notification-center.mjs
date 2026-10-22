@@ -50,8 +50,11 @@ try{
   await fixture(()=>{window.centerFixture.state.items[0].revision="f".repeat(32);window.centerFixture.state.items[0].used=false;});
   await wait(()=>!document.querySelector(".notification-actions textarea").disabled);
   assert.equal(await page.locator(".notification-actions textarea").inputValue(),"");
-  await page.getByRole("button",{name:"关闭手机通知",exact:true}).click();
-  await wait(()=>window.centerFixture.calls.some(c=>c.command==="notification_action"&&c.args.command.action==="dismiss"));checks.push("notification update clears old reply draft; dismiss uses original action command");
+  assert.equal(await page.getByRole("button",{name:"关闭手机通知",exact:true}).count(),0);
+  await page.getByRole("button",{name:"标为已读",exact:true}).click();
+  await wait(()=>window.centerFixture.calls.some(c=>c.command==="notification_action"&&c.args.command.action==="e".repeat(32)));
+  assert.equal(await fixture(()=>window.centerFixture.calls.some(c=>c.command==="notification_action"&&c.args.command.action==="dismiss")),false);
+  checks.push("notification update clears old reply draft; dismiss control absent and original actions preserved");
   await page.setViewportSize({width:320,height:480});await page.emulateMedia({colorScheme:"dark",reducedMotion:"reduce"});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:path.join(out,"center-dark-narrow.png")});checks.push("320x480 dark center fits and scrolls");

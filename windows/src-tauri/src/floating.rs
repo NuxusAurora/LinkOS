@@ -52,31 +52,55 @@ pub fn control(app:&tauri::AppHandle,action:crate::desktop_control::CenterAction
     w.emit("notification-center",action).map_err(|_|"无法更新通知窗口")?;
     Ok(serde_json::json!({"accepted":true}))
 }
-fn layout_size(expanded:bool,preview:bool,width:f64,height:f64)->LogicalSize<f64>{
-    let (w,h)=if expanded{(380_f64,600_f64)}else if preview{(360_f64,280_f64)}else{(BALL_WINDOW_SIZE,BALL_WINDOW_SIZE)};
+struct WindowDimensions {ball:f64,width:f64,height:f64,preview:f64}
+impl WindowDimensions {
+    fn checked(ball:Option<f64>,width:Option<f64>,height:Option<f64>,preview:Option<f64>)->Result<Self,String>{
+        let ball=ball.unwrap_or(BALL_WINDOW_SIZE);
+        let value=Self{ball,width:width.unwrap_or(380.),height:height.unwrap_or(600.),preview:preview.unwrap_or(ball+184.)};
+        if !value.ball.is_finite() || !(80. ..=144.).contains(&value.ball)
+            || !value.width.is_finite() || !(320. ..=640.).contains(&value.width)
+            || !value.preview.is_finite() || !(240. ..=560.).contains(&value.preview)
+            || !value.height.is_finite() || !(420. ..=900.).contains(&value.height){return Err("外观尺寸无效".into())}
+        Ok(value)
+    }
+}
+fn layout_size(expanded:bool,preview:bool,width:f64,height:f64,dimensions:&WindowDimensions)->LogicalSize<f64>{
+    let (w,h)=if expanded{(dimensions.width,dimensions.height)}else if preview{((dimensions.width-20.).max(320.),dimensions.preview)}else{(dimensions.ball,dimensions.ball)};
     LogicalSize::new(w.min(width),h.min(height))
 }
 fn anchor(position:f64,old:f64,new:f64,start:f64,available:f64)->f64{
     (position+old-new).min(start+available-new).max(start)
 }
-#[tauri::command]pub fn ball_layout(window:tauri::WebviewWindow,expanded:bool,preview:Option<bool>)->Result<(),String>{
+#[tauri::command]pub fn ball_layout(window:tauri::WebviewWindow,expanded:bool,preview:Option<bool>,ball_size:Option<f64>,panel_width:Option<f64>,panel_height:Option<f64>,preview_height:Option<f64>)->Result<(),String>{
     if window.label()!="chat-ball"{return Err("窗口无效".into())}
+    let dimensions=WindowDimensions::checked(ball_size,panel_width,panel_height,preview_height)?;
+    window.set_min_size(Some(LogicalSize::new(80.,80.))).map_err(|_|"无法调整最小尺寸")?;
     if let Some(m)=window.current_monitor().map_err(|_|"无法读取显示器")?{
         let p=window.outer_position().map_err(|_|"无法读取位置")?;
         let old=window.outer_size().map_err(|_|"无法读取窗口尺寸")?;
         let area=m.work_area();let scale=m.scale_factor();let width=area.size.width as f64/scale;let height=area.size.height as f64/scale;
-        let size=layout_size(expanded,preview.unwrap_or(false),width,height);
+        let size=layout_size(expanded,preview.unwrap_or(false),width,height,&dimensions);
         let x=anchor(p.x as f64/scale,old.width as f64/scale,size.width,area.position.x as f64/scale,width);
         let y=anchor(p.y as f64/scale,old.height as f64/scale,size.height,area.position.y as f64/scale,height);
         window.set_size(size).map_err(|_|"无法调整悬浮窗")?;
         window.set_position(LogicalPosition::new(x,y)).map_err(|_|"无法移动悬浮窗")?;
-    }else{window.set_size(layout_size(expanded,preview.unwrap_or(false),380.,600.)).map_err(|_|"无法调整悬浮窗")?;}
+    }else{window.set_size(layout_size(expanded,preview.unwrap_or(false),dimensions.width,dimensions.height,&dimensions)).map_err(|_|"无法调整悬浮窗")?;}
     Ok(())
 }
 #[tauri::command]pub fn hide_chat_ball(window:tauri::WebviewWindow)->Result<(),String>{if window.label()!="chat-ball"{return Err("窗口无效".into())}window.hide().map_err(|_|"无法隐藏悬浮窗".into())}
 #[tauri::command]pub fn drag_chat_ball(window:tauri::WebviewWindow)->Result<(),String>{if window.label()!="chat-ball"{return Err("窗口无效".into())}window.start_dragging().map_err(|_|"无法移动悬浮窗".into())}
 
 #[cfg(test)]mod tests{
-    #[test]fn sizes_fit_small_work_areas(){let s=super::layout_size(true,false,320.,480.);assert_eq!((s.width,s.height),(320.,480.));let p=super::layout_size(false,true,1920.,1080.);assert_eq!((p.width,p.height),(360.,280.));}
+    #[test]fn sizes_fit_small_work_areas(){let d=super::WindowDimensions::checked(None,None,None,None).unwrap();let s=super::layout_size(true,false,320.,480.,&d);assert_eq!((s.width,s.height),(320.,480.));let p=super::layout_size(false,true,1920.,1080.,&d);assert_eq!((p.width,p.height),(360.,280.));}
+    #[test]fn appearance_dimensions_are_bounded(){
+        for value in [f64::NAN,f64::INFINITY,79.,145.]{assert!(super::WindowDimensions::checked(Some(value),None,None,None).is_err());}
+        assert!(super::WindowDimensions::checked(None,Some(641.),None,None).is_err());
+        assert!(super::WindowDimensions::checked(None,None,Some(419.),None).is_err());
+        assert!(super::WindowDimensions::checked(None,None,None,Some(561.)).is_err());
+        let d=super::WindowDimensions::checked(Some(144.),Some(640.),Some(900.),Some(464.)).unwrap();
+        let s=super::layout_size(true,false,500.,700.,&d);assert_eq!((s.width,s.height),(500.,700.));
+        let b=super::layout_size(false,false,1920.,1080.,&d);assert_eq!((b.width,b.height),(144.,144.));
+        let p=super::layout_size(false,true,1920.,1080.,&d);assert_eq!((p.width,p.height),(620.,464.));
+    }
     #[test]fn expansion_and_collapse_preserve_bottom_right_anchor(){let expanded=super::anchor(1700.,96.,380.,0.,1920.);assert_eq!(super::anchor(expanded,380.,96.,0.,1920.),1700.);assert_eq!(super::anchor(-1900.,96.,380.,-1920.,1920.),-1920.);}
 }

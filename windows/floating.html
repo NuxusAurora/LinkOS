@@ -12,8 +12,9 @@
   </aside>
   <main id="floating-center" aria-label="手机通知中心" hidden>
     <header class="center-header"><div id="center-drag" title="拖动此处移动通知中心"><h1>手机通知中心</h1></div><button id="collapse-center" class="icon-button" aria-label="收起通知中心">×</button></header>
-    <div class="center-tabs" role="tablist" aria-label="悬浮窗口内容"><button id="notifications-tab" role="tab" data-tab="notifications" aria-controls="notifications-pane" aria-selected="true">手机通知<span id="center-unread" hidden></span></button><button id="chat-tab" role="tab" data-tab="chat" aria-controls="chat-pane" aria-selected="false" tabindex="-1">聊天</button></div>
+    <div class="center-tabs" role="tablist" aria-label="悬浮窗口内容"><button id="notifications-tab" role="tab" data-tab="notifications" aria-controls="notifications-pane" aria-selected="true">手机通知<span id="center-unread" hidden></span></button><button id="chat-tab" role="tab" data-tab="chat" aria-controls="chat-pane" aria-selected="false" tabindex="-1">聊天</button><button id="appearance-tab" role="tab" data-tab="appearance" aria-controls="appearance-pane" aria-selected="false" tabindex="-1">外观</button></div>
     <section id="notifications-pane" role="tabpanel" aria-labelledby="notifications-tab"></section>
+    <section id="appearance-pane" role="tabpanel" aria-labelledby="appearance-tab" hidden><form id="appearance-form"><div id="appearance-fields"></div><button type="button" id="appearance-reset" class="secondary">恢复默认</button></form></section>
     <section id="chat-pane" role="tabpanel" aria-labelledby="chat-tab" hidden></section>
     <p id="center-notice" role="status" aria-live="polite"></p>
   </main>
