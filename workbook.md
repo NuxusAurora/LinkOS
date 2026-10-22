@@ -1,5 +1,11 @@
 # Workbook
 
+## task: public-release-20261021
+- 状态：进行中；用户授权整理并发布 GitHub 公开安装包仓库。
+- 范围：NuxusAurora/LinkOS_release 的说明、0.2.10 Release 与正式安装包；私有源码不推送。
+- 独立缓存：D:/tool/LinkOS/.builds/public-release-20261021；复用官网正式包并校验既有 SHA256，不构建或安装。
+- 认证：SSH 可读空发布仓库；本机 Git Credential Manager 已有 GitHub HTTPS 凭据，仅在内存用于 API，不记录凭据。
+
 desktop029-install已完成：#699正式NSIS退出0，安装ProductVersion/FileVersion为0.2.9，日常PID12500已启动；没有功能测试，未删除应用数据。临时包D:/tool/LinkOS/.builds/desktop029-install/LinkOS-0.2.9-setup.exe的清理被执行环境策略拒绝，保留待清理；无活动安装任务。
 
 2026-10-20 release-028-flatten-20261020结束：版本71028123/0.2.8/code11含展平与新扫描UI，#690第一阶段及限定解耦通过，#691固定c98224d合入，#692一次发布/清单四份/HEAD四份/服务器四SHA及旧包保持通过；用户省略公网完整下载。#693固定e089ed7保存发布记录并核对459输入/四载荷。本地12889文件/6476402569逻辑字节产物、证据、缓存及唯一profile删除，两个依赖junction入口移除，共享目标保持；服务器21文件/76497818逻辑字节暂存/备份删除，正式载荷保持。管理worktree已归档且磁盘/Git登记移除，原始证据不再可用；准确摘要/未测范围集中docs/verification/Release_0.2.8_2026-10-20.md。#694仅四文档收尾并移除本条活动登记，无日常手动安装、推送或重发，其他任务保持。

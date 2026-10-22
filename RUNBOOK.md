@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；流程与实际状态见 [GitHub 发布记录](docs/verification/GitHub_Release_2026-10-21.md)。应用内更新继续使用官网服务。
+
 当前正式0.2.10/code13已发布，日常电脑已用同一签名NSIS更新：#719必要构建/签名/真实差分、#720合入、#721一次发布与实际安装核对通过，身份/绑定/收件保持。沿用 build-release.ps1、package-release.py、scripts/server/publish-linkos.py；桌面维护须经 standalone-process.py 正常上下文，核对真实EXE/状态与API，避免Codex/MSIX影子路径。用户要求不追加业务回归/AVD，准确摘要及清理见 docs/verification/Release_0.2.10_2026-10-20.md。
 
 0.2.10任务包/差分基线副本/原始证据/编译缓存及服务器暂存/备份已清理，管理worktree已归档并从磁盘/Git移除；复核须按源码重新构建，不引用已删除原始文件。#722保存发布记录，#723仅文字收尾；日常安装、生产数据、正式服务器载荷与实际更新运行基线保留。
