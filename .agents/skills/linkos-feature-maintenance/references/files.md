@@ -100,3 +100,5 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 2026-10-16旧分支整合：完成发送停留2.5秒后1.2秒淡出；有收件位置的完成任务保留main的8秒入口窗口，hover/focus时不移走操作。新任务/终态变化和卸载取消旧计时器，减少动态效果直接隐藏；Android Compose按任务/阶段管理visible，终态不写业务状态。整合证据见Legacy_Three_Integration_2026-10-16。
 
 2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。
+
+2026-10-22 Windows收件历史持久化/首次旧目录补录、成功提交/失败不丢文件与测试入口，见desktop-workspace.md“收件历史持久化”。不改变transfer-v1网络协议或Android；剪贴板媒体不进入收件历史。

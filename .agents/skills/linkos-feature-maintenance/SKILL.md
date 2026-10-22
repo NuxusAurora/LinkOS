@@ -166,3 +166,5 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 2026-10-16取景连续性第三轮94a6d87：CameraPreviewOutput直接Camera2输出、显示lease/可见性/TextureView方向，手机按钮与滑动已获用户确认正常；第一阶段#418通过、真实连续性待RD-051。维护与准确证据仍集中references/phone-peripherals.md及Camera_Preview_Performance_2026-10-16，不能把native模拟器出帧当实体30fps通过。
 
 2026-10-22 vivo A5 收件筛选、内容行与安全图片缩略图维护见[工作台指导](references/desktop-workspace.md)（A5节）及desktop-local-api.md；阶段按Inbox_Content_A5验证记录，不等于实体通过。
+
+2026-10-22收件历史持久化与旧文件补录更新见[工作台指导](references/desktop-workspace.md)的收件历史节；独立元数据/跨重启缩略图与阶段记录集中Received_History_2026-10-22。
