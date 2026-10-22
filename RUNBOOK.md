@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-22当前日常为固定cbbbd99运行输入/0.2.13，普通PID37676，主程序C:/Users/jacky/AppData/Local/LinkOS/linkos.exe；聊天空提示栏归零，悬浮面板底部约10px。#857原身份/绑定/49持久文件/29收件及持久历史ID保持、原手机重连；包含main收件历史和通知菜单修复。正常桌面更新须空闲API、精确进程句柄、私有ACL备份、原子替换并核SHA/数据，排除运行锁和API描述符，不能将received-history.json当缓存删除。必要检查/准确SHA/已删临时产物与未测范围集中[本轮记录](docs/verification/Chat_Bottom_Gap_2026-10-22.md)，以下日常版本为历史。
+
 聊天下方留白维护：chat.css的`.chat-notice:empty`仅压缩空提示，非空错误保持原显示；同仓库FIFO后运行必要TS/Vite/正式EXE构建与Edge空/错误/清空四组，禁止把夹具算作真实手机。最终源码/票据/日常安装/原数据检查与清理集中[记录](docs/verification/Chat_Bottom_Gap_2026-10-22.md)，实体仍RD-067。
 
 2026-10-22 日常电脑已更新为收件历史集成87facde的本地0.2.13（#848最终正常PID51636）。已恢复29条旧收件并核对再次冷启后的ID/元数据/真实缩略图，原文件/身份/绑定保留。入口「设备→收到的文件」无需重新发送；旧来源不可恢复的文件标为来源未记录，新普通收件自动保存历史。metadata文件为状态目录received-history.json，勿当缓存删除；原件丢失仍保留记录并明确报错。准确SHA/验证/限制和已删除的任务产物见[本轮记录](docs/verification/Received_History_2026-10-22.md)，旧日常版本条目按历史阅读。
