@@ -1012,3 +1012,6 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 
 2026-10-16 Wi-Fi缓存续清：#388删除归档任务旧.builds/wifi-physical-address，新增5份必要诊断产物/源码/元信息迁至旧Wi-Fi保留根external-build，与原12份证据SHA均一致；净逻辑回收约7.05MiB。#389文档收尾，清单和引用集中docs/verification/Old_Worktree_Release_2026-10-16.md的Wi-Fi缓存续清节；无新测试/部署/关机/推送。
+
+
+2026-10-22 聊天输入栏压扁：chat.css统一输入框和按钮44px、上间距8px，chat.ts默认一行，多行内容在框内滚动。主窗/浮窗共用；按用户要求改完停止，未构建、回归、视觉验收或安装，未提交合入。仅呈现尺寸调整，发送/草稿/协议边界保持。

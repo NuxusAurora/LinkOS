@@ -79,3 +79,6 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 - 初次 RFCOMM connect 失败时，临时尝试微软样例的允许发现广播；随后进入 TLS。修复 null host 后恢复原 StartAdvertising 也认证/收发成功，未能确定初次失败原因；试验改动与诊断日志撤回，不把广播选项宣称为修复。后续若复现，先按阶段收集 adapter/SDP/socket.connect 证据，不削弱加密或直接反复重新配对。
 
 平台依据：[Android SSLEngine](https://developer.android.com/reference/javax/net/ssl/SSLEngine)、[BluetoothSocket close 中断](https://developer.android.com/reference/android/bluetooth/BluetoothSocket)、[Windows RFCOMM 广告](https://learn.microsoft.com/en-us/uwp/api/windows.devices.bluetooth.rfcomm.rfcommserviceprovider.startadvertising)。
+
+
+2026-10-22 聊天输入栏压扁：chat.css统一输入框和按钮44px、上间距8px，chat.ts默认一行，多行内容在框内滚动。主窗/浮窗共用；按用户要求改完停止，未构建、回归、视觉验收或安装，未提交合入。仅呈现尺寸调整，发送/草稿/协议边界保持。
