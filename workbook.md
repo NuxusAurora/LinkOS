@@ -1,5 +1,11 @@
 # Workbook
 
+## task: chat-bottom-gap-20261022
+- 状态：进行中；用户要求缩小输入栏下方留白并更新电脑，不跑大量回归。
+- 范围：chat.css空提示栏收起及指导/交接；保留44px控件、错误文字与最新main收件历史。
+- 基线：87facde；独立chat-bottom-gap worktree。
+- 独立缓存：D:/tool/LinkOS/.builds/chat-bottom-gap-20261022；临时EXE/配套包/私有备份/界面截图。
+
 2026-10-22 chat-flatter-deploy结束：实现4d3a8cf、#832必要构建/Edge四组、#835固定9a3bd8c合入、#838日常0.2.13/PID49340及原数据/29收件/手机重连通过；未跑大量回归，实体/DPI仍RD-067。121文件710338108逻辑字节独占产物/私有备份/原始资料已删、依赖junction解除，worktree管理归档且磁盘/Git登记移除，共享依赖与旧A5缓存保持。准确范围集中docs/verification/Chat_Flatter_2026-10-22.md，#841仅五文档收尾，不更新手机/发布/推送，无本任务活动登记。
 
 
