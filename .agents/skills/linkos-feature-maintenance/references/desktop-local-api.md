@@ -47,3 +47,6 @@ desktop_operations.rs只解析既有文件/外设/投屏/剪贴板命令并调�
 2026-10-18摄像头翻转：原POST /v1/peripherals/request新增本机op=camera_flip，要求同会话streaming camera的entry、offset=0、audio=null。复用Hub，转换为协议camera+entry控制，原流不重新授权/重建Windows bridge；通过新控制ID查询completed/failed。严格参数、loopback/DPAPI及实例隔离保持。源码、回归和兼容集中phone-peripherals.md电脑端翻转节，证据Camera_Flip_2026-10-18，实体后续集中验收。
 
 2026-10-19 单端操作授权覆盖既有peripheral/request语义：photo自动完成一次高质量JPEG采集；camera/microphone保留Android系统权限、不再多一次LinkOS确认。接口、认证、只读目录与原会话校验不变。麦克风未指定audio可沿用本会话成功接收端；多虚拟端由操作端选择，不选扬声器。维护入口见phone-peripherals.md与Single_End_Controls.md。
+
+### A5 收件缩略图（2026-10-22）
+POST `/v1/files/thumbnail`严格`{device,id}`，由同一Hub解析完成收件，拒绝任意路径/额外字段；返回`{mime,data,width,height}`有界JPEG副本，继承loopback/DPAPI/实例隔离。不在GET文件快照放入像素，按需请求。脚本desktop-api.py同步允许路径；边界/限制及命令见desktop-workspace.md的A5节。

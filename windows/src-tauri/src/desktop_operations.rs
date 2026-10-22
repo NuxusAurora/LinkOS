@@ -5,7 +5,7 @@ use serde_json::{json,Value};
 use std::{path::PathBuf,sync::Arc};
 
 #[derive(Debug)]
-pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -30,6 +30,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/files/action")=>{let c:FileAction=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32) || !["accept","reject","cancel"].contains(&c.action.as_str()){return Err(400)}Command::FileAction(c)},
         ("POST","/v1/files/reveal")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Reveal(c)},
         ("POST","/v1/files/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Open(c)},
+        ("POST","/v1/files/thumbnail")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::Thumbnail(c)},
         ("POST","/v1/files/folder")=>{let _:Empty=decode(body)?;Command::ReceivedFolder},
         ("GET","/v1/peripherals")=>Command::Peripherals,
         ("GET","/v1/peripherals/devices")=>Command::PeripheralDevices,
@@ -51,6 +52,7 @@ pub async fn send_file(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Res
 pub async fn save_to_phone(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Result<(),String>{blocking(move||files.save_to_phone(&device,path)).await}
 pub async fn reveal(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::reveal_received(&files.received_location(&device,&id)?)).await}
 pub async fn open_file(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::open_received(&files.received_location(&device,&id)?)).await}
+pub async fn thumbnail(files:Arc<transfer::Hub>,device:String,id:String)->Result<crate::photo_preview::Preview,String>{blocking(move||files.thumbnail(&device,&id)).await}
 pub async fn open_folder(files:Arc<transfer::Hub>)->Result<(),String>{blocking(move||{
     let snapshot=files.snapshot();
     if snapshot.received_dir.is_empty(){return Err("收件文件夹设置不可用".into());}
@@ -74,6 +76,7 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::FileAction(c)=>{let hub=state.lock().await.files.clone();blocking(move||{let input=match c.action.as_str(){"accept"=>transfer::Input::Accept(c.id),"reject"=>transfer::Input::Reject(c.id),"cancel"=>transfer::Input::Cancel(c.id),_=>return Err("未知文件操作".into())};hub.request(&c.device,input)}).await?;Ok(json!({"accepted":true}))},
         Command::Reveal(c)=>{let hub=state.lock().await.files.clone();reveal(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Open(c)=>{let hub=state.lock().await.files.clone();open_file(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
+        Command::Thumbnail(c)=>{let hub=state.lock().await.files.clone();value(thumbnail(hub,c.device,c.id).await?)},
         Command::ReceivedFolder=>{let hub=state.lock().await.files.clone();open_folder(hub).await?;Ok(json!({"accepted":true}))},
         Command::Peripherals=>{let hub=state.lock().await.peripherals.clone();blocking(move||{let mut s=hub.snapshot();for r in &mut s.requests{r.preview.clear()}value(s)}).await},
         Command::PeripheralDevices=>blocking(||value(crate::media_bridge::availability())).await,

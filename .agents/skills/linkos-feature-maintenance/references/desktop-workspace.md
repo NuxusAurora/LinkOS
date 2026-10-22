@@ -18,3 +18,10 @@
 `tests/desktop-shell.check.cjs`对明确标记的`tests/ux-preview.html`夹具执行真实前端：侧栏/三入口、草稿与目标隔离、最近文件发送/失败/文本安全、原生事件适配、收件结果排序、360/720/1440、长名称、深浅/缩放/减少动态效果。PLAYWRIGHT_MODULE、LINKOS_BROWSER、LINKOS_UI_URL、LINKOS_UI_OUTPUT均使用本任务路径。夹具原生事件是模拟回调，不证明Windows OLE拖入/真手机实收通过；不得把夹具设备放入正式入口。
 
 每次改动核对：主窗无第二套聊天/文件Controller；选择目标不授予业务权限；发送绑定正确设备；切页不结束真实任务；无订阅或迟到异步更新泄漏。真实Explorer/DPI/缩放、手机相册与Download落点、多件/断连/忙碌及视觉集中到唯一清单。A4 Shell集成必须另行补齐命令转交、实例隔离、可关闭注册、卸载和真实验收，不能只写注册表后声称完成。
+
+## A5 收件内容（2026-10-22）
+
+`transfer.ts`仍消费同一快照/打开命令；接收设置使用原生details折叠，文件记录优先。范围与文件名搜索只过滤本地快照，保持最近在前、文字终态和device/id动作，不请求新目录权限。
+`inbox-content.ts`只管理可见行IntersectionObserver、两并发加载、最多60个显示副本内存缓存。key为device/id/updated_at，重绘清队列/observer并递增generation，迟到结果不更新旧行；beforeunload释放。错误/不支持类型显示扩展名；原件仍能按原动作打开/定位。新增样式限文件记录，不控制小球/活动岛；系统字体、内容优先、紧凑尺寸与深浅色及焦点按HIG/widgetkit/avoid-ai-design应用原则。
+后端 `Hub.thumbnail`仅解析完成receive任务路径，拒绝重解析点与非位图类型；复用`photo_preview::thumbnail`最长边160px、方向修正及原有32MiB/8192/25MP/128MiB解码界限，JPEG返回<=512KiB，不改原件、不持久缓存。Tauri `transfer_thumbnail`及POST `/v1/files/thumbnail`同用desktop_operations服务。已删除/损坏/不支持/超限降级类型标识，不承诺PDF/Office/视频内容缩略图；GIF只取首帧。
+验证：FIFO下Node/TS/Vite、Rust transfer缩略图/photo_preview/desktop_operations回归及release build；Edge `inbox-content.check.cjs`和`desktop-shell.check.cjs`，沿用PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT独立路径。仅夹具与本地图片，不证明真手机/DPI。进度见docs/verification/Inbox_Content_A5_2026-10-22.md。

@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.13/code16发布维护（2026-10-22）：版本15776d4，#816已验证同签双端完整包/0.2.12实际差分、原pinned签名和包内EXE隔离API；生产发布仍用build-release.ps1→package-release.py --base-candidate→唯一上传目录/原publish-linkos.py，实际状态/摘要/命令及清理集中 [本轮记录](docs/verification/Release_0.2.13_2026-10-22.md)。不得覆盖0.2.12，不因发布代理日常安装；实体待测继续唯一清单。
+
 应用内麦克风驱动入口（2026-10-22）：仅“手机作为电脑麦克风”需要虚拟音频驱动，其他功能无需此驱动、可跳过。手机工具缺失提示旁可随时点“VB-CABLE 官网下载”或“安装后重新检测”；VB-CABLE 仅推荐，其他兼容虚拟驱动在高级音频设置选其接收端，会议软件选对应录音端。自动选择只使用已识别虚拟端；其他输出从不自动选择，不改系统默认。端点变化后重检重选，实际格式不支持会失败。新 API 为 GET `/v1/peripherals/devices`、POST `/v1/peripherals/driver-website` `{}`。FIFO 后运行 TS/Vite、Cargo release/custom-protocol tests/build、`audio-driver-help.check.cjs`（Vite fixture/Edge/独立输出环境变量），以 test-instance 验证真实快照及固定官网服务；具体配方/阶段见 [记录](docs/verification/Audio_Driver_Entry_2026-10-22.md)，供应商安装/其他驱动实收按 RD-087。未发布或替换日常应用。
 
 当前日常电脑已于2026-10-22再次更新到固定main940e0f8（同版本0.2.12，含“发送到手机”标签），实际路径C:/Users/jacky/AppData/Local/LinkOS/linkos.exe、普通PID46920；#801原身份/绑定/43持久文件及29收件保持，原手机重连通过。用户取消手机更新，配套旧APK与组件保持；本次实际摘要和维护步骤见[电脑收件入口更新记录](docs/verification/Desktop_Receive_Update_2026-10-22.md)。下面950aebc替换为此前历史基线，不作为当前EXE摘要。

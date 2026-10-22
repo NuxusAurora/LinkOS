@@ -8,6 +8,14 @@ use std::{io::Read, path::Path};
 pub struct Preview { pub mime: &'static str, pub data: String, pub width: u32, pub height: u32 }
 
 pub fn read(path: &Path) -> Result<Preview, String> {
+    read_sized(path,1280)
+}
+
+pub fn thumbnail(path: &Path) -> Result<Preview, String> {
+    read_sized(path,160)
+}
+
+fn read_sized(path: &Path, edge:u32) -> Result<Preview, String> {
     let file=std::fs::File::open(path).map_err(|_|"照片无法读取，请打开原图重试")?;
     let metadata=file.metadata().map_err(|_|"照片无法读取")?;
     if !metadata.is_file() || metadata.len()>32*1024*1024 {return Err("照片不可读取或过大，请打开原图查看".into())}
@@ -23,7 +31,7 @@ pub fn read(path: &Path) -> Result<Preview, String> {
     let orientation=decoder.orientation().map_err(|_|"照片方向无法读取")?;
     let mut image=image::DynamicImage::from_decoder(decoder).map_err(|_|"照片无法解码")?;
     image.apply_orientation(orientation);
-    let image=if image.width()>1280 || image.height()>1280 {image.thumbnail(1280,1280)}else{image};
+    let image=if image.width()>edge || image.height()>edge {image.thumbnail(edge,edge)}else{image};
     let image=image.to_rgb8();
     for quality in [80,60,40,20] {
         let mut jpeg=Vec::new();

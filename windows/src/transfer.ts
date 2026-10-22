@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import {createInboxThumbnails,fileType} from "./inbox-content";
 import {createPeerContext} from "./peer-context.mjs";
 
 type Device = {device_id:string;device_name:string;connected:boolean;permissions:string[]};
@@ -9,9 +10,9 @@ const size = (b:number) => b>=1048576 ? `${(b/1048576).toFixed(1)} MB` : b>=1024
 const phone = `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="25" y="11" width="30" height="58" rx="8"/><path d="M34 18h12M36 62h8"/></svg>`;
 
 export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?:ReturnType<typeof createPeerContext>) {
-  host.innerHTML=`<div class="transfer-section-title"><h2>接收设置</h2><span id="file-device-count">已绑定设备</span></div><div id="file-devices" class="receive-policies"></div>
+  host.innerHTML=`<details class="inbox-settings"><summary>接收设置</summary><div class="transfer-section-title"><span id="file-device-count">已绑定设备</span></div><div id="file-devices" class="receive-policies"></div>
     <div class="received-settings"><div><h3>收件文件夹</h3><p id="received-path">正在读取…</p></div><button id="open-folder" class="secondary">打开文件夹</button><button id="choose-folder" class="secondary">更改</button></div>
-    <h3>文件记录</h3><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">单个文件最大 2 GiB。关闭自动接收后，每次询问。</p>`;
+    </details><div class="inbox-toolbar"><h3>文件记录</h3><label>范围<select id="history-scope"><option value="all">全部记录</option><option value="received">已接收</option></select></label><label class="inbox-search">搜索文件<input id="history-search" type="search" placeholder="文件名" maxlength="200"></label><span id="history-count"></span></div><div id="file-history" class="file-history" aria-live="polite"></div><p class="file-note">单个文件最大 2 GiB。关闭自动接收后，每次询问。</p>`;
   const island=document.createElement("aside");island.className="transfer-island t-resize";island.hidden=true;island.dataset.expanded="true";
   island.innerHTML=`<button class="island-toggle" aria-expanded="true"><span class="island-mark">L</span><strong id="island-title"></strong><span id="island-percent"></span></button><div class="island-expanded"><p id="island-file"></p><progress id="island-progress" max="100" value="0" aria-label="文件传输进度"></progress><div class="island-meta"><span id="island-bytes"></span><span id="island-time"></span></div><p id="island-detail"></p><button id="island-location" class="island-cancel" hidden aria-keyshortcuts="Alt+O" title="打开文件位置（Alt+O）">打开文件位置</button><button id="island-cancel" class="island-cancel">取消传输</button></div>`;
   document.body.append(island);
@@ -23,6 +24,10 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
   const el=<T extends HTMLElement>(id:string) => document.getElementById(id) as T;
   let devices:Device[]=[];let tasks:Task[]=[];let deviceKey="";let historyKey="";let busy=false;let focused:Task|undefined;let offered:Task|undefined;let terminalKey="";let collapse:ReturnType<typeof setTimeout>|undefined;let closeTimer:ReturnType<typeof setTimeout>|undefined;
   const native=isTauri();
+  const thumbnails=createInboxThumbnails(task=>invoke("transfer_thumbnail",{device:task.device_id,id:task.id}));
+  let query="",scope="all";
+  const filterHistory=()=>{query=el<HTMLInputElement>("history-search").value.trim().toLocaleLowerCase();scope=el<HTMLSelectElement>("history-scope").value;historyKey="";render(devices,latestFiles);};
+  el("history-search").oninput=filterHistory;el("history-scope").onchange=filterHistory;
   let latestFiles:Files={received_dir:"",tasks:[]};
   let dismiss:ReturnType<typeof setTimeout>|undefined;let dismissedKey="";
   function expand(value:boolean) {island.dataset.expanded=String(value);island.querySelector("button")!.setAttribute("aria-expanded",String(value));}
@@ -88,8 +93,8 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
       el("receive-title").textContent="接收文件";el("receive-from").textContent=`${offer.device_name} 想与你分享一个文件`;el("receive-name").textContent=offer.name;el("receive-size").textContent=size(offer.size);el("receive-location").textContent=`保存到 ${files.received_dir}`;
       offered=offer;if(!modal.open) {clearTimeout(closeTimer);modal.classList.remove("is-closing");modal.showModal();void modal.offsetWidth;modal.classList.add("is-open");}
     } else if(modal.open && !modal.classList.contains("is-closing")) {offered=undefined;closeModal();}
-    const history=tasks.filter(t=>t.id&&!active(t)&&(selected===undefined||t.device_id===selected)).sort((a,b)=>b.updated_at-a.updated_at);const h=JSON.stringify(history);if(h!==historyKey) {historyKey=h;const list=el("file-history");list.replaceChildren();if(!history.length)list.textContent="还没有文件记录";for(const t of history) {const row=document.createElement("div");row.className="transfer-history-row";const heading=document.createElement("div");heading.className="history-heading";const title=document.createElement("strong");title.textContent=t.name;const state=document.createElement("span");state.className="history-state";state.dataset.phase=t.phase;state.textContent=({completed:t.direction==="send"?"已发送":"已接收",failed:"未完成",cancelled:"已取消",rejected:"未接收"} as Record<string,string>)[t.phase]??t.phase;heading.append(title,state);const detail=document.createElement("small");detail.textContent=`${t.direction==="send"?"发送到":"来自"} ${t.device_name} · ${t.detail} · ${size(t.size)} · ${(t.elapsed_ms/1000).toFixed(1)} 秒`;row.append(heading,detail);
-      if(t.direction==="receive" && t.phase==="completed" && t.location){const actions=document.createElement("div");actions.className="history-actions";for(const [label,name]of [["打开文件","transfer_open_file"],["所在文件夹","transfer_open_location"]]){const button=document.createElement("button");button.className="secondary history-action";button.textContent=label;button.onclick=()=>void command(name,{device:t.device_id,id:t.id});actions.append(button);}row.append(actions);}
+    const history=tasks.filter(t=>t.id&&!active(t)&&(selected===undefined||t.device_id===selected)&&(scope!=="received"||(t.direction==="receive"&&t.phase==="completed"))&&t.name.toLocaleLowerCase().includes(query)).sort((a,b)=>b.updated_at-a.updated_at);const h=JSON.stringify(history);if(h!==historyKey) {historyKey=h;thumbnails.reset();const list=el("file-history");list.replaceChildren();el("history-count").textContent=`${history.length} 项`;if(!history.length)list.textContent=query||scope!=="all"?"没有匹配的文件":"还没有文件记录";for(const t of history) {const row=document.createElement("div");row.className="transfer-history-row";const heading=document.createElement("div");heading.className="history-heading";const title=document.createElement("strong");title.textContent=t.name;const state=document.createElement("span");state.className="history-state";state.dataset.phase=t.phase;state.textContent=({completed:t.direction==="send"?"已发送":"已接收",failed:"未完成",cancelled:"已取消",rejected:"未接收"} as Record<string,string>)[t.phase]??t.phase;heading.append(title,state);const detail=document.createElement("small");detail.textContent=`${t.direction==="send"?"发送到":"来自"} ${t.device_name} · ${t.detail} · ${size(t.size)} · ${(t.elapsed_ms/1000).toFixed(1)} 秒`;title.title=t.name;const thumbnail=document.createElement("div");thumbnails.attach(thumbnail,t);const content=document.createElement("div");content.className="inbox-content";const kind=document.createElement("span");kind.className="inbox-kind";kind.textContent=fileType(t.name);content.append(heading,kind,detail);row.append(thumbnail,content);
+      if(t.direction==="receive" && t.phase==="completed" && t.location){const actions=document.createElement("div");actions.className="history-actions";for(const [label,name]of [["打开文件","transfer_open_file"],["所在文件夹","transfer_open_location"]]){const button=document.createElement("button");button.className="secondary history-action";button.textContent=label;button.onclick=()=>void command(name,{device:t.device_id,id:t.id});actions.append(button);}content.append(actions);}
       list.append(row);}}
     controls();
   }
@@ -97,5 +102,5 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
   if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定手机后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
   const unsubscribe=context?.subscribe(()=>{deviceKey="";historyKey="";render(devices,latestFiles);});
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);
-  window.addEventListener("beforeunload",()=>{window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);unsubscribe?.();},{once:true});
+  window.addEventListener("beforeunload",()=>{thumbnails.dispose();window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);unsubscribe?.();},{once:true});
 }

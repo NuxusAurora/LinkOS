@@ -97,6 +97,14 @@ impl Hub {
         let task=s.tasks.values().find(|t|t.device_id==device && t.id==id && t.direction=="receive" && t.phase=="completed" && !t.location.is_empty()).ok_or("该文件尚未接收完成或记录已失效")?;
         Ok(PathBuf::from(&task.location))
     }
+    pub fn thumbnail(&self,device:&str,id:&str)->Result<crate::photo_preview::Preview,String> {
+        let path=self.received_location(device,id)?;
+        if !path.is_absolute(){return Err("收件路径无效".into())}
+        crate::runtime_config::reject_links(&path).map_err(|_|"收件文件已变更，无法预览")?;
+        let ext=path.extension().and_then(|s|s.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !["jpg","jpeg","png","gif","webp","bmp"].contains(&ext.as_str()){return Err("此类型请打开文件查看".into())}
+        crate::photo_preview::thumbnail(&path)
+    }
     pub fn directory(&self,path:PathBuf)->Result<(),String> {
         if self.configuration_error().is_some(){self.read_settings()?;}
         self.validate_directory(&path)?;
@@ -400,6 +408,22 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         let hub=Hub::new(dir.clone(),dir.join("received"));let(_guard,mut output)=hub.attach_content("s".into(),"phone".into(),"Phone".into(),true,true);
         hub.request("phone",Input::Content(dir.join("missing.png"),protocol::Content{purpose:"clipboard".into(),mime:"image/png".into()},Arc::new(||true),Some((7,8)))).unwrap();
         tokio::time::timeout(Duration::from_secs(3),async{loop{let rows=hub.snapshot().tasks;if let Some(p)=rows.iter().find(|p|p.phase=="failed"){assert_eq!(p.purpose,"clipboard");assert_eq!(p.source_tag,Some((7,8)));break}let _=output.try_recv();tokio::time::sleep(Duration::from_millis(10)).await;}}).await.unwrap();
+    }
+    #[test] fn thumbnail_is_scoped_bounded_and_preserves_original() {
+        let dir=std::env::temp_dir().join(format!("linkos-inbox-{}",crate::peripheral_protocol::random_id()));
+        std::fs::create_dir_all(&dir).unwrap();let path=dir.join("photo.png");
+        image::RgbImage::from_pixel(800,400,image::Rgb([20,80,140])).save(&path).unwrap();
+        let original=std::fs::read(&path).unwrap();let hub=Hub::new(dir.join("state"),dir.clone());
+        let task=Progress{id:"id".into(),device_id:"phone".into(),direction:"receive".into(),phase:"completed".into(),location:path.to_string_lossy().into(),..Default::default()};
+        hub.state.lock().unwrap().tasks.insert("session".into(),task.clone());
+        let p=hub.thumbnail("phone","id").unwrap();assert_eq!((p.width,p.height),(160,80));assert_eq!(std::fs::read(&path).unwrap(),original);
+        assert!(hub.thumbnail("other","id").is_err());assert!(hub.thumbnail("phone","../photo.png").is_err());
+        for phase in ["offered","transferring","failed"]{hub.state.lock().unwrap().tasks.get_mut("session").unwrap().phase=phase.into();assert!(hub.thumbnail("phone","id").is_err());}
+        hub.state.lock().unwrap().tasks.insert("session".into(),task);
+        std::fs::write(&path,b"broken").unwrap();assert!(hub.thumbnail("phone","id").is_err());
+        let file=std::fs::File::create(&path).unwrap();file.set_len(32*1024*1024+1).unwrap();drop(file);assert!(hub.thumbnail("phone","id").is_err());
+        hub.state.lock().unwrap().tasks.get_mut("session").unwrap().location=dir.join("document.svg").to_string_lossy().into();assert!(hub.thumbnail("phone","id").is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
     #[test] fn location_requires_a_completed_incoming_task() {
         let dir=std::env::temp_dir().join("linkos-location-policy");
