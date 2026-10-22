@@ -34,3 +34,5 @@ NSIS内EXE SHA256 `e5a34eb978fb92cd4b32cce50355b4be82ce711903cfd26c51d835c9530f7
 同一aurora-release锁下核对本轮receipt、目录归属、精确源SHA且无符号链接后，删除上传`/home/ubuntu/linkos-release-015-20261022`和唯一备份`/var/backups/nuxus-homepage/linkos-0.2.15-20261022145701`，共21文件76,204,938逻辑字节；正式新旧载荷保持。SSH/核验结束后释放#890。
 
 本地编译/验证/隔离EXE结束，源码保存后，核对精确绝对路径、无跟踪内容/重解析点和活动依赖，删除独占任务根、worktree Android app/core build与.gradle/.kotlin、Windows dist/gen/target、两处Python缓存、ignored SDK配置及隔离profile release015，共7091文件2,780,616,870逻辑字节，均确认不存在。两依赖junction已解除，共享Node/.tools/Gradle缓存/A5 target保留；未删除其他任务旧缓存。逻辑字节不等于物理净释放。原始包/截图/日志/回执和摘要清单已删除，复跑需依源码与正式不可变载荷重建；自有workbook活动登记已移除，其他记录保持。
+
+#891固定bfe4aa57发布及清理记录已快进main，运行内容保持。管理release-015 worktree已归档，archived_worktree附件、磁盘目录不存在和Git登记移除均核对；源码/分支/恢复快照保留，未验证恢复。#892仅本记录和HANDOFF静态收尾，不增加测试、部署、安装或源码推送。
