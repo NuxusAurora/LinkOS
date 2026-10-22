@@ -16,11 +16,16 @@
 
 | 载荷 | 字节 | SHA256 |
 | --- | ---: | --- |
-| Windows NSIS | 18365957 | d8e18189f8b9446bdadade102d34979f67fb41776fca0f12baae384e5eb9f452 |
-| Android APK | 39197151 | e024f1bba78a8caecef92a3f264ecfc50bedffb01a972200b91ab69dd8ee39a1 |
-| Windows from-0.2.13 | 18322123 | 09475a33751da229c1ad97499542106f3167f01c132070e673b6773f00cda5a5 |
-| Android from-0.2.13 | 42172 | 4fc6059dc64ea936485c7d677b90957f649878efbca196a18692cb138ca2b482 |
+| Windows NSIS | 18371791 | 6220ed42a65140c5532a5d8ce5f799ff7495fec10fcf583cc3e430454a169c9d |
+| Android APK | 39517735 | 4f9e1ffe3c084a5ad315c1fb7ff072efb796c2b1fa0425812fde3288b7b9eb8c |
+| Windows from-0.2.13 | 18328017 | 409c0284b8300a4fd8d1fdd8279479cd99e0f2a4cce189b561e36df7b5def5e6 |
+| Android from-0.2.13 | 287449 | eabf7e2bf104ff1bb0cbacf161d287ee392cebace149c967fcaf1233eca14399 |
 
 ## 发布与收尾
 
-待执行：固定候选按FIFO快进main；以实现7d46c60/#872和上表回执运行原package-release.py、publish-linkos.py一次发布，随后核对公网/服务器并清理本任务产物。此行不是发布完成证据。
+待执行：最终集成77adc44/#876按FIFO快进main，原发布器一次发布。上表为最终载荷，原7d46c60候选未发布。
+
+
+## 最新main同步与最终候选
+
+#875发现main已前进后未执行Git并释放；在设计分支merge --no-commit --no-ff main，逐项保留三处文档双方段落，无源码冲突。最终集成 `77adc44ba1ce4b19581c7bc03b5290eedaf33d57` 包含main `c578052368e9898fb4cffc6e48e2cf7b978d5e4a` 的共享耳机静音。#876 Android assemble/lint及内嵌新APK的Windows签名包重建、生产签名/篡改拒绝/精确差分/四资源一致性/实际包内API和81px透明角标复验通过，最终隔离PID44160已停止。EXE SHA256 `a22ab1338df5d1bb641b84a5b1476f117452ee3ba9d808caf3296013bd3341cf`；499项受控输入摘要 `eb0778ea62181ab9ac6eeee9772576892d99e870089d8d9dad1bb59669465069`，结束一致。八个静音Android文件摘要与#870实测完全相同（fcfdc56b6b770ac3ac16d18a59f68a5ff3f62d3fa55f56c9ec17febf20d94e94），复用其API36五项/core四项；Windows角标未变，复用#872定向矩阵。限定解耦保持原服务/租约与呈现边界，无新业务交叉依赖。RD-047本批静音实体听感亦待集中。
