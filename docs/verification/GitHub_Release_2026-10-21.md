@@ -1,5 +1,9 @@
 # GitHub 安装包发布
 
+## 0.2.12更新（本地2026-10-22）
+
+[v0.2.12](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.12)已正式发布，Release ID420402523，#769先上传Windows/Android/SHA256SUMS三个附件并逐项核对服务端digest与长度，再从草稿转正式，匿名读取通过。复用同一已验证官网载荷，完整SHA集中[0.2.12记录](Release_0.2.12_2026-10-21.md)，说明源docs/releases/0.2.12.md；旧v0.2.11/0.2.10保持，私有源码没有推送。GitHub连接器无Release附件操作，沿用原Credential Manager内存认证和REST/curl，不保存凭据；未下载GitHub附件重复验收。当前电脑已更新0.2.12及原数据保持，手机不安装，#769实际范围/公网续读与本轮原始资料清理同版本记录。
+
 ## 0.2.11首次发布基准公告
 
 用户指定当前基准说明为“首次发布”。正式[v0.2.11](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.11)，Release ID420338409；正文只有LinkOS功能与原官网下载链接，未新增安装包附件，未上传其他作品或私有源码。官网入口/projects/linkos/updates/，具体实现/验证/范围见[公告记录](LinkOS_Announcements_2026-10-21.md)。

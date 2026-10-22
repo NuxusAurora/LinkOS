@@ -8,11 +8,11 @@
 
 回归入口：Rust local_api_tests/desktop_update；前端`update-consent.check.cjs`和原update-progress.check；API36 `UpdateConsentDeviceTest`（立即检查/只提示/稍后/并发/关闭后迟到结果）及UpdateProgressDeviceTest/UpdateSettingsDeviceTest。本轮票号、准确结果、源码摘要和实体限制集中`docs/verification/Update_Consent_2026-10-21.md`；第一阶段未完成前不得称已通过。真实桌面安装重启/OEM通知与系统安装待唯一真机清单；本轮不发布/不替换日常安装。
 
-0.2.12/code15相册修复与电脑工作台候选：6f9cbf5，#763构建/17契约、#764原签名与篡改拒绝/双端真实差分/正式EXE隔离API通过。复用八处版本更新、build-release/package-release及原publisher，不新增协议/权限；发布、当前电脑安装与清理结果集中`docs/verification/Release_0.2.12_2026-10-21.md`，只更新电脑不代理手机，实体仍RD-082/083及原清单。
+当前正式0.2.12/code15已发布并更新日常电脑：6f9cbf5包含相册修复与电脑工作台，#763构建/17契约、#764原签名/双端实际差分/隔离API、#767固定候选合入通过；#769原publisher一次发布、四公网JSON/四完整下载SHA/服务器六SHA、GitHub420402523三附件digest及正常电脑NSIS/真实EXE/API0.2.12、1绑定29收件保持通过。沿用原构建/签名/发布及正常桌面维护，代理下载慢速问题以TLS直连断点续读补齐，无重发。摘要/缓存清理与限制集中`docs/verification/Release_0.2.12_2026-10-21.md`，只更新电脑不代理手机，实体仍RD-082/083及原清单。
 
 2026-10-21 LinkOS官网/GitHub首次基准公告已发布，维护源docs/releases/0.2.11.md；自身发布器tool_card须保留/projects/linkos/updates/入口、data-project-announcement及linkos-download稳定ID，公告位于copy区域而非受游客下载限制的action区域。a32aa69/#744发布器12通过，#745公告上线、#747–748官网对应下载定位通过；准确边界/链接见docs/verification/LinkOS_Announcements_2026-10-21.md。其他项目内容仅放官网工程，不进入LinkOS仓库。
 
-当前正式0.2.11/code14已发布：ed50e20，#731签名/篡改拒绝/Python5+11及0.2.10双端实际差分通过；#732合入，#733一次发布及4公网JSON/4HEAD/6服务器SHA通过。通知功能#729沿用；Windows预校验Linux发布器用Python UTF8。准确SHA/本地与服务器清理集中docs/verification/Release_0.2.11_2026-10-21.md；无手动日常安装，真实桌面/手机与安装仍待唯一清单。
+此前正式0.2.11/code14已发布：ed50e20，#731签名/篡改拒绝/Python5+11及0.2.10双端实际差分通过；#732合入，#733一次发布及4公网JSON/4HEAD/6服务器SHA通过。通知功能#729沿用；Windows预校验Linux发布器用Python UTF8。准确SHA/本地与服务器清理集中docs/verification/Release_0.2.11_2026-10-21.md；当轮无手动日常安装，真实桌面/手机与安装仍待唯一清单。
 
 GitHub 公开安装包入口：`NuxusAurora/LinkOS_release`。仅说明、更新记录及附件，源码保持私有；复用已验证正式载荷，完整SHA/长度及GitHub服务端digest一致后转正式。认证、失败恢复和当前发布状态见 `docs/verification/GitHub_Release_2026-10-21.md`；不改变官网自动更新和原签名边界。
 
