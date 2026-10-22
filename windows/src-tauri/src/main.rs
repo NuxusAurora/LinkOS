@@ -153,10 +153,11 @@ async fn file_auto_receive(id:String,enabled:bool,state:tauri::State<'_,Sessions
 async fn send_file(window:tauri::WebviewWindow,device:String,image:Option<bool>,state:tauri::State<'_,Business>)->Result<bool,String> {
     let files=state.files.clone();
     let picker=rfd::AsyncFileDialog::new().set_parent(&window);
-    let picker=if image.unwrap_or(false) {picker.set_title("选择发送到手机的图片和视频").add_filter("图片和视频", &["jpg","jpeg","png","gif","webp","bmp","heic","heif","avif","mp4","mov","m4v","mkv","avi","webm","3gp","3g2","mpeg","mpg","wmv","ts","mts","m2ts"])} else {picker.set_title("选择发送到手机的文件")};
+    let media=image.unwrap_or(false);
+    let picker=if media {picker.set_title("选择发送到手机的图片和视频").add_filter("图片和视频", &["jpg","jpeg","png","gif","webp","bmp","mp4","m4v","webm","3gp"])} else {picker.set_title("选择发送到手机的文件")};
     let Some(file)=picker.pick_file().await else {return Ok(false)};
     if device.is_empty(){return Err("先连接并选择接收手机".into())}
-    files.request(&device,transfer::Input::Send(file.path().to_path_buf()))?;Ok(true)
+    files.send_selected_path(&device,file.path().to_path_buf(),media)?;Ok(true)
 }
 #[tauri::command]
 async fn choose_received_dir(state:tauri::State<'_,Business>)->Result<(),String> {

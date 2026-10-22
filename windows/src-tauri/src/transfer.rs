@@ -65,6 +65,15 @@ impl Hub {
         self.validate_send_path(&path)?;
         self.request(device,Input::Send(path))
     }
+    pub fn send_selected_path(&self,device:&str,path:PathBuf,media:bool)->Result<(),String> {
+        if media {
+            let name=path.file_name().and_then(|n|n.to_str()).ok_or("文件名称无效")?;
+            if protocol::Content::for_name(name,"save").mime=="application/octet-stream" {
+                return Err("此格式暂不支持保存到相册，请使用发文件".into());
+            }
+            self.save_to_phone(device,path)
+        } else { self.send_path(device,path) }
+    }
     fn validate_send_path(&self,path:&Path)->Result<(),String>{
         if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
         if let Some(root)=&self.confined {
@@ -337,6 +346,30 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[tokio::test]async fn selected_media_uses_album_save_and_regular_files_keep_legacy_offers(){
+        let dir=std::env::temp_dir().join(format!("linkos-selected-media-{}",crate::peripheral_protocol::random_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (name,media,mime) in [("photo.PNG",true,Some("image/png")),("clip.mp4",true,Some("video/mp4")),("photo.png",false,None),("notes.txt",false,None)] {
+            let source=dir.join(name);std::fs::write(&source,b"fixture").unwrap();
+            let hub=Hub::new(dir.clone(),dir.join("received"));let(guard,mut wire)=hub.attach_content("s".into(),"phone".into(),"Phone".into(),true,true);
+            hub.send_selected_path("phone",source,media).unwrap();
+            let message=tokio::time::timeout(Duration::from_secs(3),wire.recv()).await.unwrap().unwrap();
+            match Control::parse(message.to_text().unwrap()).unwrap() {
+                Control::Offer{content,..}=>assert_eq!(content,mime.map(|mime|protocol::Content{purpose:"save".into(),mime:mime.into()})),
+                other=>panic!("Expected offer, got {}",other.text()),
+            }
+            drop(guard);
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[tokio::test]async fn selected_media_rejects_unsupported_formats_and_legacy_peers_without_fallback(){
+        let dir=std::env::temp_dir().join(format!("linkos-selected-reject-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir_all(&dir).unwrap();
+        let hub=Hub::new(dir.clone(),dir.join("received"));let(guard,mut wire)=hub.attach("s".into(),"phone".into(),"Phone".into(),true);
+        for name in ["clip.mov","photo.heic","photo.png"] {
+            let path=dir.join(name);std::fs::write(&path,b"fixture").unwrap();assert!(hub.send_selected_path("phone",path,true).is_err());
+        }
+        assert!(wire.try_recv().is_err());assert!(hub.snapshot().tasks.is_empty());drop(guard);std::fs::remove_dir_all(dir).unwrap();
+    }
     #[tokio::test]async fn completed_owned_send_cannot_cancel_the_following_incoming_file(){
         let dir=std::env::temp_dir().join(format!("linkos-completed-send-{}",crate::peripheral_protocol::random_id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();let source=dir.join("empty.txt");std::fs::write(&source,b"").unwrap();let hub=Hub::new(dir.clone(),received.clone());let (guard,mut wire)=hub.attach("session".into(),"phone".into(),"phone".into(),true);
         async fn next(wire:&mut mpsc::Receiver<Message>)->Control{let m=tokio::time::timeout(Duration::from_secs(3),wire.recv()).await.unwrap().unwrap();Control::parse(m.to_text().unwrap()).unwrap()}
