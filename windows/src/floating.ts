@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { listen } from "@tauri-apps/api/event";
+import { Menu } from "@tauri-apps/api/menu";
 import { mountChat } from "./chat";
 import { mountNotifications, type Item, type Snapshot } from "./notifications";
 import { createNotificationCenter } from "./notification-center.mjs";
@@ -23,14 +24,23 @@ let layout = Promise.resolve();
 let disposed = false;
 let dragged = false;
 let pointer:{x:number;y:number}|undefined;
+const preferenceKey = "linkos-notification-ball-mode";
+let reception:"clean"|"receive" = "receive";
+try { if (localStorage.getItem(preferenceKey) === "clean") reception = "clean"; } catch { /* Storage is optional. */ }
+let unreadCount = 0;
+let contextMenu:Menu|undefined;
+let openingMenu = false;
+document.body.dataset.reception = reception;
 
 function updateBadge(count:number) {
+  unreadCount = count;
   badge.textContent = count > 99 ? "99+" : String(count);
   badge.hidden = count === 0;
   el("#center-unread").textContent=badge.textContent;
   el("#center-unread").hidden=count===0;
   ball.setAttribute("aria-label", count ? `手机通知中心，${count} 条未读通知` : "打开手机通知中心");
   ball.title = count ? `${count} 条未读手机通知` : "手机通知中心";
+  badge.classList.toggle("dot",reception === "clean");
 }
 function setMode(next:typeof mode) {
   clearTimeout(timeout);
@@ -84,7 +94,7 @@ const notifications = mountNotifications(el("#notifications-pane"),notice,undefi
     const stale=previewItem && (!value.ready || !value.items.some(item=>item.id===previewItem!.id&&item.revision===previewItem!.revision));
     if (mode === "center") return;
     // Replace an outdated preview directly; never queue ball -> peek for one snapshot.
-    if (state.latest) showPreview(state.latest);
+    if (state.latest && reception === "receive") showPreview(state.latest);
     else if(stale){clearPreview();if(mode === "peek")void setMode("ball");}
   },
 });
@@ -96,8 +106,31 @@ ball.onclick = () => { if (dragged) { dragged = false;return; }openCenter(); };
 el("#preview-open").onclick = openCenter;
 el("#preview-close").onclick = () => { clearPreview();void setMode("ball"); };
 el("#collapse-center").onclick = () => { void setMode("ball").then(() => ball.focus()); };
-el("#hide-center").onclick = () => {
+function hideToTray() {
   clearPreview();void setMode("ball").then(() => invoke("hide_chat_ball")).catch(notice);
+}
+function chooseReception(value:typeof reception) {
+  reception = value;
+  document.body.dataset.reception = value;
+  try { localStorage.setItem(preferenceKey,value); } catch { /* Keep the in-memory preference. */ }
+  clearPreview();void setMode("ball");updateBadge(unreadCount);
+}
+ball.oncontextmenu = event => {
+  event.preventDefault();pointer = undefined;
+  if (openingMenu) return;
+  openingMenu = true;
+  void (async () => {
+    await contextMenu?.close();contextMenu = undefined;
+    const menu = await Menu.new({items:[
+      {id:"clean",text:"纯净模式",checked:reception === "clean",action:() => chooseReception("clean")},
+      {id:"receive",text:"接收模式",checked:reception === "receive",action:() => chooseReception("receive")},
+      {item:"Separator"},
+      {id:"hide",text:"隐藏至托盘",action:hideToTray},
+    ]});
+    if (disposed) { await menu.close();return; }
+    contextMenu = menu;
+    await menu.popup();
+  })().catch(error => notice(String(error))).finally(() => { openingMenu = false; });
 };
 for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>("[data-tab]"))) {
   button.onclick = () => chooseTab(button.dataset.tab as typeof tab);
@@ -132,6 +165,7 @@ const unlistenControl = listen<string>("notification-center",event => {
 }).catch(error => { notice(String(error));return () => {}; });
 window.addEventListener("beforeunload",() => {
   disposed = true;clearTimeout(timeout);notifications.dispose();
+  void contextMenu?.close().catch(() => {});
   window.removeEventListener("keydown",keydown);void unlisten.then(stop => stop());
   void unlistenControl.then(stop => stop());
   center.sync({device:null,ready:false,items:[]});

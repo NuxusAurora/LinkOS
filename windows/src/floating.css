@@ -16,4 +16,5 @@
 @media(max-width:320px){#floating-center{padding:0 12px}.center-header h1{font-size:15px}.center-tabs{gap:16px}.notification-settings select{max-width:170px}}
 #preview-app{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #center-unread{margin-left:6px;color:var(--badge);font-size:12px;font-weight:650}
+#notification-count.dot{min-width:12px;width:12px;height:12px;right:2px;top:2px;padding:0;font-size:0;line-height:0;border-radius:50%}
 .notification-settings .notification-toggle{justify-content:flex-start;gap:10px}

@@ -156,6 +156,8 @@ GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input
 
 ## 手机通知中心（2026-10-19第一阶段通过）
 
+2026-10-22通知球新增右键“纯净模式 / 接收模式 / 隐藏至托盘”；纯净显示未读红点、不自动预览，单击仍可阅读；模式按WebView保存。展开只留×回小球。源码/回归及系统菜单与托盘待验收范围见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-10-22-通知球右键模式)。
+
 电脑小球以铃铛/未读数呈现手机通知，来信预览八秒；单击进入通知列表，支持原回复/按钮/关闭。聊天位于次级页并显示通知未读，拖入文件继续走聊天发送。系统横幅由浮窗承接。864f9b9/#546第一阶段通过，#549已合入main，未替换日常客户端，实体待RD-065；具体摘要、换行核对更正、失败/限制与清理集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。本任务原始产物/证据已清理，后续按源码和配方重新构建。
 
 源码、状态归属、回归步骤与限制集中[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)。窗口API：`desktop-api.py --path /v1/ui/notification-center`只读可见/逻辑尺寸；POST JSON action=open/collapse/hide只控制本实例窗口，不开启通知同步。浏览器渲染夹具`windows/tests/notification-center-preview.html`只用于隔离验收，脚本`scripts/check-notification-center.mjs`；原生测试须custom-protocol EXE显式--test-instance及独立profile，结束按runtime.json合作退出。

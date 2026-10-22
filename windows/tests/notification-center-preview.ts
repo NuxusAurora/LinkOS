@@ -6,7 +6,8 @@ document.body.querySelector("script")?.remove();
 const state:Snapshot={device:"a".repeat(64),ready:true,detail:"通知同步中",items:[],pending:0};
 const calls:{command:string;args:Record<string,unknown>}[]=[];
 let next=1;
-Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
+let menuItems:{id?:string;text?:string;checked?:boolean;handler?:{onmessage:(id:string)=>void}}[]=[];
+Object.assign(window,{isTauri:true,__TAURI_EVENT_PLUGIN_INTERNALS__:{unregisterListener:()=>{}},__TAURI_INTERNALS__:{
   metadata:{currentWindow:{label:"chat-ball"},currentWebview:{label:"chat-ball"}},
   transformCallback:()=>next++,unregisterCallback:()=>{},
   invoke:async(command:string,args:Record<string,unknown>={})=>{
@@ -24,7 +25,15 @@ Object.assign(window,{isTauri:true,__TAURI_INTERNALS__:{
       document.documentElement.dataset.layout=JSON.stringify(args);return;
     }
     if(command === "plugin:event|listen")return next++;
+    if(command === "plugin:menu|new") {
+      menuItems=(args.options as {items:typeof menuItems}).items;
+      return [next++,"ball-context"];
+    }
     return null;
   },
-},centerFixture:{state,calls}});
+},centerFixture:{state,calls,get menuItems(){return menuItems;},selectMenu(id:string){
+  const item=menuItems.find(item=>item.id===id);
+  if(!item?.handler)throw Error(`Missing menu action ${id}`);
+  item.handler.onmessage(id);
+}}});
 await import("../src/floating");
