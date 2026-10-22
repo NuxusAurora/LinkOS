@@ -32,6 +32,12 @@ A4右键发送未实现。只读追踪确认普通启动参数只接受`--test-i
 
 ## 合入与清理
 
+最终结果：#751将固定`2e5d1f71489c98b8947b3724f469b11cf94f40ce`由main `bac2b62b9c3278736fef3118b1e773110b08d017`快进，合后main恰为候选、工作区干净，72项LF规范化摘要一致；票已立即passed释放。之后main仅新增其他任务媒体相册修复的workbook登记`e2d4ad3`，本轮纯文档收尾按#754读取最新状态并保留该登记，不将本轮结果扩展为其后续源码验证。
+
+缓存清理在合入锁释放后执行：核对精确绝对路径、无跟踪内容/重解析点/活动占用/5197监听，删除本任务`.builds/vivo-workspace-20261021`的31文件634076逻辑字节与worktree `windows/dist`的17文件164894逻辑字节；另删除自有清理脚本1文件3069字节，共49文件802039逻辑字节，不宣称等量净磁盘释放。自有node_modules junction仅解除自身，主目录共享依赖仍存在。管理归档附件已为archived_worktree，`C:/Users/jacky/.codex/worktrees/vivo-workspace/LinkOS`磁盘目录与Git worktree登记均已移除，Git分支/可恢复快照保留；源码已在main。
+
+原始截图、source.json、浏览器报告和dist已删除，不再可取；本文72项摘要/票号及验证结论保持。没有新EXE/APK、安装/发布/推送，RD-082及原实体项继续待集中；A4下一步从main创建/复用其新任务工作区，当前并未实现。
+
 ### 2026-10-21 恢复合入
 
 用户要求main空闲后按流程合入。恢复时main `bac2b62b9c3278736fef3118b1e773110b08d017`干净、FIFO空闲；新增仅公告发布器/测试和相关文档。按默认`merge --no-commit --no-ff main`同步，维护索引/HANDOFF/RUNBOOK三处新增段落冲突逐项保留双方；不改变任何Windows/Android/protocol内容。同步提交`59a903487ae552d911fa90b7f13996feb059125f`。
