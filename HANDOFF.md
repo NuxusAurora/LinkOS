@@ -1,5 +1,7 @@
 # Handoff
 
+2026-10-21 0.2.11/code14通知修复发布准备：ed50e20，#731签名双端完整包/真实差分/签名篡改拒绝及发布检查通过，功能#729沿用；服务器状态与清理集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)，实体RD-065/059/060待集中，无手动日常安装。
+
 2026-10-21 通知预览闪动：9fb5b4f修复同一快照更新先收后展与同模式重复缩放；#728已复现、#729前端27/Edge9/TS构建通过。真实桌面/手机待RD-065，日常未安装；详情集中[通知中心记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。
 
 2026-10-21 GitHub 安装包已公开发布：[v0.2.10](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.10)。Windows/Android及校验文件服务端digest一致，匿名latest可见；源码保持私有且未推送。57,507,428逻辑字节任务缓存已删除，无新增构建/安装/功能验收；准确状态集中 [发布记录](docs/verification/GitHub_Release_2026-10-21.md)。

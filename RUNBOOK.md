@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.11/code14通知修复：ed50e20/#731签名完整包及从0.2.10实际差分重建通过；沿用build-release.ps1/package-release.py/publish-linkos.py，Linux发布器在Windows预校验用Python -X utf8。服务器状态、SHA、限制和清理集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)，真实桌面/手机与安装仍唯一清单。
+
 GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；流程与实际状态见 [GitHub 发布记录](docs/verification/GitHub_Release_2026-10-21.md)。应用内更新继续使用官网服务。
 
 当前正式0.2.10/code13已发布，日常电脑已用同一签名NSIS更新：#719必要构建/签名/真实差分、#720合入、#721一次发布与实际安装核对通过，身份/绑定/收件保持。沿用 build-release.ps1、package-release.py、scripts/server/publish-linkos.py；桌面维护须经 standalone-process.py 正常上下文，核对真实EXE/状态与API，避免Codex/MSIX影子路径。用户要求不追加业务回归/AVD，准确摘要及清理见 docs/verification/Release_0.2.10_2026-10-20.md。
