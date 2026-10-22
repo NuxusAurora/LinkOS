@@ -1,5 +1,11 @@
 # GitHub 安装包发布
 
+## 0.2.11首次发布基准公告
+
+用户指定当前基准说明为“首次发布”。正式[v0.2.11](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.11)，Release ID420338409；正文只有LinkOS功能与原官网下载链接，未新增安装包附件，未上传其他作品或私有源码。官网入口/projects/linkos/updates/，具体实现/验证/范围见[公告记录](LinkOS_Announcements_2026-10-21.md)。
+
+## 0.2.10安装包发布（历史记录）
+
 用户于 2026-10-21 授权发布到公开仓库 `NuxusAurora/LinkOS_release`；源码仓库保持私有，本轮不推送源码。公开仓库只放使用说明、更新记录及 Release 附件，不添加开源许可证。
 
 目标为现有正式 0.2.10 / Android code13；复用官网不可变载荷，下载后对照 [原发布记录](Release_0.2.10_2026-10-20.md) 核对完整 SHA256 与长度，不重新构建、安装或增加功能验收结论。GitHub 附件另用服务端 digest 对照本地 SHA256。

@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+LinkOS公告入口为/projects/linkos/updates/；GitHub v0.2.11已正式发布首次基准公告（仅正文/原官网下载链接），旧v0.2.10附件保持。后续publish-linkos.py::tool_card必须保留data-project-announcement、linkos-download ID、copy区域公告链接；tests/release-publication.test.py覆盖后续版本保留。官网通用公告/导航源码仅在官网工程，维护与实际范围集中[公告记录](docs/verification/LinkOS_Announcements_2026-10-21.md)。
+
 当前正式0.2.11/code14已发布：ed50e20/#731签名完整包及0.2.10差分通过，#732合入/#733一次发布和公网清单/HEAD及服务器SHA通过。沿用build-release.ps1/package-release.py/publish-linkos.py，Windows预校验用Python -X utf8。准确SHA、限制/清理集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)，真实桌面/手机和安装仍唯一清单；本轮未手动更新日常。
 
 GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；流程与实际状态见 [GitHub 发布记录](docs/verification/GitHub_Release_2026-10-21.md)。应用内更新继续使用官网服务。
