@@ -12,7 +12,9 @@
 
 2026-10-18本轮体验简化的源码入口、权限/状态/目标边界与验证步骤集中见[体验简化维护](ux-simplification.md)；本轮界面入口优先按该指导，实际通过范围以交接和唯一真机清单为准。
 
-2026-10-18独立自动更新状态/偏好：GET `/v1/update`、PUT `/v1/update/configuration`（仅enabled），复用DPAPI/loopback/实例隔离；测试实例不检查或安装。音频devices增加真实headphones/default标记，显式endpoint选择按audio-settings.json持久保存；自动环境与生命周期见[自动体验指导](automatic-experience.md)，契约与客户端同步desktop-api-v1.json/desktop-api.py。本轮尚待第一阶段，不沿用旧API证据。
+2026-10-21用户确认更新：GET `/v1/update`保留当前version，另含target_version和notice；PUT `/v1/update/configuration`开启立即检查。新增POST `/v1/update/check`严格空对象、POST `/v1/update/install`严格仅version且须精确匹配已检测候选。自动检查不能到下载/安装，显式安装仍有业务忙/签名门槛，忙时拒绝后由用户重试。main组合层复用Updates，原loopback/DPAPI/实例隔离及有界请求不变；测试实例三操作均拒绝。契约、调用脚本、路由拒绝和完整EXE隔离结果见[更新指导](package-delta.md#用户确认更新2026-10-21)与Update_Consent记录。
+
+2026-10-18历史：GET更新状态/PUT偏好初次接入；音频devices增加真实headphones/default标记，显式endpoint选择按audio-settings.json持久保存；自动环境与生命周期见[自动体验指导](automatic-experience.md)。更新操作当前以2026-10-21指导为准。
 
 2026-10-17第一阶段#449通过：GET /v1/peripherals的请求行新增只读audio_dropped_packets累计计数，由媒体桥队列拥有并经原Hub快照返回。该值表示淘汰的过时待播PCM包，不证明实际播放或音质；无新操作/权限/媒体读取接口，客户端脚本仍按原GET调用，正式EXE隔离实例的认证读取/loopback启停与合作退出已验证。最终第一阶段#459、实体单项#460已通过，原GET读取累计计数及真实CABLE信号分开验证；准确范围见外设指导及docs/verification/Media_Output_Recovery_2026-10-17.md。
 

@@ -1,6 +1,7 @@
 package dev.linkos.app.update
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +31,9 @@ class UpdateConsentDeviceTest{
             while(System.currentTimeMillis()<deadline && nodes(ins.uiAutomation.rootInActiveWindow).none {it.text?.toString()=="已检测到新版本"})Thread.sleep(50)
             assertEquals(1,calls.get());assertEquals("available",updates.state.value.phase)
             assertTrue(updates.state.value.available);assertFalse(updates.state.value.ready);assertEquals(0L,updates.state.value.downloaded)
+            assertTrue("New-version prompt must be visible",nodes(ins.uiAutomation.rootInActiveWindow).any {it.text?.toString()=="已检测到新版本"})
+            ins.waitForIdleSync();Thread.sleep(100)
+            val shot=checkNotNull(ins.uiAutomation.takeScreenshot());java.io.File(app.filesDir,"update-consent-prompt.png").outputStream().use {shot.compress(Bitmap.CompressFormat.PNG,100,it)};shot.recycle()
             val later=nodes(ins.uiAutomation.rootInActiveWindow).first {it.text?.toString()=="稍后"}
             assertTrue(later.performAction(AccessibilityNodeInfo.ACTION_CLICK));ins.waitForIdleSync();Thread.sleep(600)
             assertTrue(nodes(ins.uiAutomation.rootInActiveWindow).none {it.text?.toString()=="已检测到新版本"})

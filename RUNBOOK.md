@@ -2,6 +2,8 @@
 
 2026-10-21更新流程改为用户确认：自动开启只立即检查/弹提示；电脑“更新”才下载并安装，手机“下载更新”后另点“安装新版”。本机API新增POST `/v1/update/check` `{}`和`/v1/update/install` `{"version":"精确候选版本"}`，原PUT配置使用同一立即检查入口。维护/复跑入口见[更新指导](.agents/skills/linkos-feature-maintenance/references/package-delta.md#用户确认更新2026-10-21)，当前阶段和未测项集中[本轮记录](docs/verification/Update_Consent_2026-10-21.md)；不得以旧空闲自动安装策略验收本轮。
 
+0.2.12/code15候选6f9cbf5包含相册修复与电脑工作台；#763/#764必要构建、原签名与实际差分/正式EXE隔离API通过。沿用build-release/package-release及原publisher，正常电脑维护经standalone-process；实际官网/GitHub发布及只更新电脑状态/摘要集中[0.2.12记录](docs/verification/Release_0.2.12_2026-10-21.md)，手机不安装、实体仍唯一待测清单。
+
 电脑首页「发图片和视频」现走Hub.send_selected_path→已有save用途，手机写Pictures/LinkOS或Movies/LinkOS；普通文件/聊天附件保持原收件。媒体筛选限现有支持格式，不支持格式用发文件，旧端能力不足明确报错。维护入口references/files.md，FIFO下Rust transfer定向回归及API36 MediaAlbumDeviceTest命令/夹具见[相册修复记录](docs/verification/Media_Album_2026-10-21.md)；#756第一阶段通过，实体/真实选择器链路按RD-083待集中，未部署。
 
 2026-10-21工作台首增量已随#751固定2e5d1f7合入main（集成59a9034保留公告发布器），#750 Node31及72项输入/双端/protocol一致性通过，原#739构建/Edge22证据复用；RD-082实体待测。任务缓存/dist/原始证据与清理脚本已删，管理worktree已归档，复跑从main源码按下段入口重新生成隔离产物；旧证据不再可取。不安装日常、不发布、不推送，公开安装包尚不含本批工作台界面。
