@@ -26,6 +26,17 @@ try{
   assert.equal(await page.evaluate(()=>document.activeElement.id),"");
   await page.setViewportSize({width:360,height:280});
   await page.screenshot({path:path.join(out,"preview-light.png")});checks.push("new notification previews without HTML execution or focus stealing");
+  const previewLayouts=await fixture(()=>window.centerFixture.calls.filter(c=>c.command==="ball_layout").length);
+  for(const revision of ["5","6","7"]){
+    await page.evaluate(revision=>{const row=window.centerFixture.state.items[0];row.revision=revision.repeat(32);row.title=`更新 ${revision}`;},revision);
+    await page.waitForFunction(revision=>document.querySelector("#preview-title").textContent===`更新 ${revision}`,revision);
+    assert.equal(await page.locator("#notification-preview").isVisible(),true);
+  }
+  assert.equal(await fixture(()=>window.centerFixture.calls.filter(c=>c.command==="ball_layout").length),previewLayouts);
+  // Restore the action contract used by the checks below.
+  await fixture(()=>window.centerFixture.state.items[0].revision="c".repeat(32));
+  await page.waitForFunction(()=>document.querySelector(".notification-actions textarea").dataset.key.endsWith("c".repeat(32)));
+  checks.push("successive preview revisions update in place without native collapse, expansion or resize");
   await page.locator("#preview-open").click();await wait(()=>document.body.dataset.mode==="center");
   await page.setViewportSize({width:380,height:600});
   assert.equal(await page.locator("#notification-count").isVisible(),false);

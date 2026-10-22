@@ -34,6 +34,8 @@ function updateBadge(count:number) {
 }
 function setMode(next:typeof mode) {
   clearTimeout(timeout);
+  // Content updates keep the current native geometry and opening animation.
+  if (next === mode) return layout;
   mode = next;
   panel.hidden = next !== "center";
   preview.hidden = next !== "peek";
@@ -80,9 +82,10 @@ const notifications = mountNotifications(el("#notifications-pane"),notice,undefi
     const state = center.sync(value,mode === "center" && tab === "notifications");
     updateBadge(state.unread);
     const stale=previewItem && (!value.ready || !value.items.some(item=>item.id===previewItem!.id&&item.revision===previewItem!.revision));
-    if(stale){clearPreview();if(mode === "peek")void setMode("ball");}
     if (mode === "center") return;
+    // Replace an outdated preview directly; never queue ball -> peek for one snapshot.
     if (state.latest) showPreview(state.latest);
+    else if(stale){clearPreview();if(mode === "peek")void setMode("ball");}
   },
 });
 // Composition only: chat retains its own state, commands and file-drop lifecycle.
