@@ -2,6 +2,8 @@
 
 应用内麦克风驱动入口（2026-10-22）：仅“手机作为电脑麦克风”需要虚拟音频驱动，其他功能无需此驱动、可跳过。手机工具缺失提示旁可随时点“VB-CABLE 官网下载”或“安装后重新检测”；VB-CABLE 仅推荐，其他兼容虚拟驱动在高级音频设置选其接收端，会议软件选对应录音端。自动选择只使用已识别虚拟端；其他输出从不自动选择，不改系统默认。端点变化后重检重选，实际格式不支持会失败。新 API 为 GET `/v1/peripherals/devices`、POST `/v1/peripherals/driver-website` `{}`。FIFO 后运行 TS/Vite、Cargo release/custom-protocol tests/build、`audio-driver-help.check.cjs`（Vite fixture/Edge/独立输出环境变量），以 test-instance 验证真实快照及固定官网服务；具体配方/阶段见 [记录](docs/verification/Audio_Driver_Entry_2026-10-22.md)，供应商安装/其他驱动实收按 RD-087。未发布或替换日常应用。
 
+当前日常电脑已于2026-10-22再次更新到固定main940e0f8（同版本0.2.12，含“发送到手机”标签），实际路径C:/Users/jacky/AppData/Local/LinkOS/linkos.exe、普通PID46920；#801原身份/绑定/43持久文件及29收件保持，原手机重连通过。用户取消手机更新，配套旧APK与组件保持；本次实际摘要和维护步骤见[电脑收件入口更新记录](docs/verification/Desktop_Receive_Update_2026-10-22.md)。下面950aebc替换为此前历史基线，不作为当前EXE摘要。
+
 收件自动打开（2026-10-22）：手机设置→同步与接收→“收到文件后打开 LinkOS”默认开启，独立于自动接收。`transfer/ReceivedFilePresentation.kt`拥有偏好/去重/通知/系统拉起，LinkRuntime完成刷新后组合，MainActivity消费receivedFiles请求并让ChatScreen选收件分段；Windows标签在shell_registration.rs。先按FIFO运行Android core:test/双APK/lint、ReceiveFileOpenDeviceTest与PhoneLayoutDeviceTest，Windows shell_registration::tests；真实后台/OEM/锁屏及Explorer链路按RD-086。#793六项及预览/摘要见[记录](docs/verification/Receive_File_Open_2026-10-22.md)，不等于日常已安装。
 
 ## 安装器可选音频驱动链接（2026-10-22）
@@ -157,6 +159,8 @@ GET `/v1/mirror`查询能力/音频/批次；`scripts/desktop-api.py`同步input
 继续使用原build-release.ps1/package-release.py/publish-linkos.py，不覆盖已发布版本。共享Nginx片段曾再次丢失LinkOS include，原发布器在首次部署补回，其他配置保持；后续维护必须保留该引用。准确版本/四SHA/大小、准备错误与清理集中[0.2.3记录](docs/verification/Release_0.2.3_2026-10-19.md)。本轮本地候选、缓存、原始证据及服务器暂存/回滚副本已清理，工作区已归档；复跑从源码和不可变下载地址恢复精确基线，不能沿用已删除目录。真实系统安装、通知/DPI和摄像头硬件仍RD-059/060/064/065待集中，macOS等环境。本轮未代理安装或推送Git。
 
 ## 手机通知中心（2026-10-19第一阶段通过）
+
+2026-10-22通知球新增右键“纯净模式 / 接收模式 / 隐藏至托盘”；纯净显示未读红点、不自动预览，单击仍可阅读；模式按WebView保存。展开只留×回小球。源码/回归及系统菜单与托盘待验收范围见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-10-22-通知球右键模式)。
 
 电脑小球以铃铛/未读数呈现手机通知，来信预览八秒；单击进入通知列表，支持原回复/按钮/关闭。聊天位于次级页并显示通知未读，拖入文件继续走聊天发送。系统横幅由浮窗承接。864f9b9/#546第一阶段通过，#549已合入main，未替换日常客户端，实体待RD-065；具体摘要、换行核对更正、失败/限制与清理集中[本轮记录](docs/verification/Phone_Notification_Center_2026-10-19.md)。本任务原始产物/证据已清理，后续按源码和配方重新构建。
 
