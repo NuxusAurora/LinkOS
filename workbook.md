@@ -1,5 +1,17 @@
 # Workbook
 
+## task: media-album-20261021
+- 负责人：当前媒体相册修复聊天
+- 开始：2026-10-21T22:53:00-07:00
+- 状态：进行中
+- 正在做：独立worktree修复电脑媒体按钮仍走普通收件的问题。
+- 为什么：用户要求图片和视频发送后进入手机相册。
+- 涉及范围：Windows媒体发送入口/Hub与回归、files指导、HANDOFF/RUNBOOK/真机清单。
+- 共享资源：测试FIFO与emulator-5580；不修改日常安装。
+- 独立缓存区：本任务worktree/.builds/media-album。
+- 解耦约定：选择器仅选择路径；Hub复用save用途；AndroidFileAccess拥有MediaStore分类/回滚；普通文件、协议、取消与状态归属保持。
+- 协作提示：基线为最新main2e5d1f7；#752登记命令失败，实际无提交，其passed备注不准确，本票更正。
+
 
 desktop029-install已完成：#699正式NSIS退出0，安装ProductVersion/FileVersion为0.2.9，日常PID12500已启动；没有功能测试，未删除应用数据。临时包D:/tool/LinkOS/.builds/desktop029-install/LinkOS-0.2.9-setup.exe的清理被执行环境策略拒绝，保留待清理；无活动安装任务。
 
