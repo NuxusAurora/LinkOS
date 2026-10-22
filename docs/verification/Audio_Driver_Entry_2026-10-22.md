@@ -27,3 +27,5 @@ Edge headless 使用真实 peripherals.ts/css 组件、Tauri 命令夹具（不�
 首次#802：TS/Vite、Node31、Rust lib10/主测试集204（含ignored实体项）、release和native构建、驱动入口及照片浏览器回归、NSIS夹具通过。Vite首次从仓库根调用因既有相对input找不到index.html，改为windows目录执行后通过；无源码修复。静态审查发现手选WinMM索引热插拔复用风险，未执行实际EXE验收，按interrupted释放再补身份token。截图逐张检查，360/760宽无截断、按钮≥44px；系统深色偏好下应用沿用既有浅色主题，不声称深色主题通过。后续以最终票和候选为准。
 
 #805同源回归/高位token/实际EXE枚举及固定官网打开通过后，发现多个已识别端时误显示缺失建议，按interrupted释放再修正隐藏条件并补测试；最终 #809 覆盖修正与最新文案、STA COM。最终实现均以 #809 为准。
+
+集成 `45f1b18` 同步 main `c871c1afab52b5fd394b5f13b6ec7c6e18ae48d0`：主线新增通知球前端与日常部署文档，5个顶部文档冲突逐项保留双方记录，无产品源码冲突。#813重新 Node31/TS/Vite、驱动组件/通知球13项 Edge 以及包含新页面的正式 custom-protocol EXE 构建通过。Rust、protocol、安装器与API客户端相对 e351862 无差异，复用 #809 后端/真实EXE/NSIS证据；无Android变化。208项受控 windows/protocol/相关构建与API脚本按路径排序、文件 CRLF→LF 后 SHA256，再对紧凑键排序JSON作SHA256：`94ebafc9b9d7b4598a12fed69226d8be0a7af94c2d6df56b5c2b8476ac0f79a6`。资源停止后已释放票；文档相对路径及冲突标记静态核对通过。
