@@ -20,7 +20,7 @@
 
 ## 后续
 
-最终第一阶段通过后立即提交实现，登记唯一真机清单，再申请main合入；真实手机收件、系统关联、DPI及大批量滚动集中验收。未安装日常、未发布或推送本轮功能。
+实现已于#822释放后提交9cbb16c，唯一真机清单RD-088已登记；真实手机收件、系统关联、DPI及大批量滚动集中验收。未安装日常、未发布或推送本轮功能。
 
 ## 最终第一阶段 #822
 
@@ -29,3 +29,7 @@ Node31/0、TS、Vite生产构建；Rust release/custom-protocol lib10+主集185�
 命令：windows目录`node --test tests/*.test.mjs`、`node node_modules/typescript/bin/tsc --noEmit`、`node node_modules/vite/bin/vite.js build --configLoader runner`；设置独立CARGO_TARGET_DIR后`cargo test --release --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`及对应`cargo build`。Vite configFile:false于127.0.0.1:1447；PLAYWRIGHT_MODULE使用当前runtime的playwright、LINKOS_BROWSER为系统Edge，LINKOS_UI_URL与LINKOS_UI_OUTPUT独立，运行两check.cjs。所有进程/Vite已退出后释放#822。
 
 171项运行输入规范化摘要`0dce5331e28aa2a66022c7305851eaaf7976442047146f77b280ab8a780f30bb`，测试前后均一致；EXE SHA256 `58625161a1022aa2a605ba54e52c451831d629bcdd388eed4f9d89aaee139a58`，22,730,240字节。原始证据/构建仅在任务缓存，收尾按规则删除，届时仅本文文字保留。
+
+后续同步main af0f1d2仅七份发布/交接文档，运行输入未变化时复用#822，最终集成核对另记。
+
+#824同步复核通过：main af0f1d2仅七文档，171项运行输入与#822完全一致，复用原阶段证据，无新运行/设备进程。RD-088仍待集中。
