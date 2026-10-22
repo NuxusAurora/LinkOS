@@ -2,7 +2,9 @@
 
 ## 2026-10-22 通知球右键模式
 
-`floating.ts`拥有纯呈现偏好 `linkos-notification-ball-mode`（WebView localStorage，默认receive，存储不可用时内存降级），不持久化正文/未读，不更改Hub/手机同步权限。小球contextmenu通过Tauri Menu显示互斥勾选的“纯净模式 / 接收模式”及“隐藏至托盘”；系统菜单不受96px小球窗口裁切。纯净只把未读数视觉降为红点、抑制自动八秒预览，仍允许显式单击阅读；切换立即清预览/计时并收回。接收模式保持原逻辑，不重播已接收旧revision。展开标题只留×（保留collapse-center ID）回小球，不隐藏；隐藏只在右键菜单或既有托盘/API执行。旧菜单在下次弹出前释放，销毁释放菜单/计时/订阅。drag/drop、未读清除、回复/原通知操作保持原归属。
+2026-10-22切换失效修复：菜单改名“纯净模式 / 详细模式”，详细模式仍保存receive以兼容旧偏好。Tauri 2.12的内联菜单项临时Rust wrapper释放会移除MenuChannels，即使菜单可见也不再分派点击；必须用CheckMenuItem.new/MenuItem.new显式创建、以资源引用组装Menu并保留到下一次弹出/窗口销毁，创建失败也释放已建资源。菜单ID使用notification前缀，避免托盘hide等ID冲突。夹具模拟此原生生命周期，并通过Channel的transformCallback/index消息链分派，不直接调用handler.onmessage绕过资源问题。#836已复现旧代码Missing native menu handler clean；修复验证与限制见docs/verification/Notification_Mode_Fix_2026-10-22.md。
+
+`floating.ts`拥有纯呈现偏好 `linkos-notification-ball-mode`（WebView localStorage，默认receive，存储不可用时内存降级），不持久化正文/未读，不更改Hub/手机同步权限。小球contextmenu通过Tauri Menu显示互斥勾选的“纯净模式 / 详细模式”及“隐藏至托盘”；系统菜单不受96px小球窗口裁切。纯净只把未读数视觉降为红点、抑制自动八秒预览，仍允许显式单击阅读；切换立即清预览/计时并收回。详细模式保持原逻辑，不重播已接收旧revision。展开标题只留×（保留collapse-center ID）回小球，不隐藏；隐藏只在右键菜单或既有托盘/API执行。旧菜单和显式菜单项在下次弹出前释放，销毁释放菜单/计时/订阅。drag/drop、未读清除、回复/原通知操作保持原归属。
 
 先FIFO运行原npm test/tsc/Vite及`check-notification-center.mjs`，覆盖模式勾选、红点、无自动展开、手动阅读、×不调用hide、偏好重载、接收恢复、清理预览和hide命令；浏览器夹具只替代native菜单IPC，不代表系统菜单视觉通过。真实系统右键菜单、托盘恢复/DPI列入RD-065集中验收。界面应用widgetkit紧凑/展开层级、activitykit切换计时清理/减少动效、HIG 44px×与语义标签、avoid-ai-design简短三操作；不扩展Apple API。
 
