@@ -4,7 +4,7 @@ name: linkos-feature-maintenance
 description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会话、界面、构建工具及后续 V1 功能的维护入口、约束和验证指导。
 ---
 
-0.2.16/code19发布准备：34662a5/#911双APK/lint、原签名NSIS/差分/原公钥与API36定向4项、包内EXE隔离版本通过，沿用既有发布器。公告源docs/releases/0.2.16.md，实际合入/发布/清理集中docs/verification/Release_0.2.16_2026-10-23.md；RD-059/060/066及RD-088/089实体未测/失败状态保持，不宣称Chrome自动复制已修复。
+0.2.16/code19已发布服务器：34662a5/#911必要双端签名/差分与API36定向4项、#912导出、#913固定6eed154合入、#914原发布器一次发布和同版本双平台公告通过；四公网完整SHA/四JSON/官网卡片及公告字节一致。服务器25文件76,646,516、本地8730文件3,066,955,923逻辑字节任务包/备份/原始资料/缓存已删，管理worktree归档且磁盘/Git登记移除；共享依赖/正式载荷保持。公告源docs/releases/0.2.16.md，准确状态集中docs/verification/Release_0.2.16_2026-10-23.md，#915仅六文档收尾；未安装日常/推送Git，实体仍唯一清单，Chrome自动复制仍失败待兼容复测。
 
 
 扫描展平更新入口：[document-scan.md](references/document-scan.md)，DocumentGeometry/PaperOutline/DocumentWarpTest、拍照二级菜单与草稿边界；#687第一阶段通过，RD-069实体待测。
