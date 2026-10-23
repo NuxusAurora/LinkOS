@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-23手机耳机电话控制实现e9481a8：电脑电话优先卡片、当前原接听/拒接/挂断按钮及GET /v1/calls、POST /v1/calls/action；声音固定手机，不换拨号器。第一阶段最终#953两次官方API36冷启动、真实NLS→固定TLS→DPAPI API→Telecom接听ACTIVE/挂断/拒接/旧revision409通过，复用#950适配2/core146/双APK/lint及#941 Rust221/Node36/UI19；限定解耦通过。旧式持续电话通知兼容已补，来电元数据不表示真实Active或耳机已连。准确失败/范围/摘要见[本轮记录](docs/verification/Phone_Control_2026-10-23.md)，真实耳机/OEM/锁屏/连续来电/蓝牙和送达见RD-092，消息原RD-091保留。未替换日常、发布或推送；当前候选待main队列合入。
+2026-10-23手机耳机电话控制实现e9481a8：电脑电话优先卡片、当前原接听/拒接/挂断按钮及GET /v1/calls、POST /v1/calls/action；声音固定手机，不换拨号器。#953独立冷启动真实接听/拒接/挂断/旧revision通过；集成db1e135包含main4ca5626，#956 Rust226/Node36/TS-Vite/完整EXE/Edge4与真实电话API复验通过，复用未变Android/core146/双APK/lint/适配2；限定解耦通过。准确失败/范围/摘要集中[本轮记录](docs/verification/Phone_Control_2026-10-23.md)，真实耳机/OEM/锁屏/连续来电/蓝牙见RD-092，消息原RD-091保留。来电元数据不表示Active或耳机已连；未更新日常、发布或推送，待main队列合入及清理。
 
 2026-10-23用户已要求并完成含相册功能的双端本地安装#939（固定1e256f1、同版本0.2.16/code19；数据保全及17原生UI/Android build/lint通过），原件未清理；准确摘要及已删除原始证据见[安装记录](docs/verification/Album_Daily_Update_2026-10-23.md)。用户真实批次8064项已开始、只观察到部分通过，RD-090未标整批通过。后续追加读取进度、日期后逐项选择、暂停/继续与暂停后显式清理，实现59d15b0，第一阶段#952及#949有效子范围通过，见[控制记录](docs/verification/Album_Controls_2026-10-23.md)、[计划](docs/plans/Album_Backup_Controls.md)及相册维护入口。当前日常原版本尚未包含这些新增控制，不中断用户运行中的旧备份。
 
