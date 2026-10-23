@@ -273,7 +273,7 @@
     {
       "method": "GET",
       "path": "/v1/notifications",
-        "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status. Each item adds result: idle/pending/submitted/dismissed/locked/expired/disabled/failed/unknown, bound to its current revision. submitted is not delivery; unknown after 10 seconds prevents resend. No message body or reply is persisted."
+      "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status. Each item adds result: idle/pending/submitted/dismissed/locked/expired/disabled/failed/unknown, bound to its current revision. submitted is not delivery; unknown after 10 seconds prevents resend. No message body or reply is persisted."
     },
     {
       "method": "PUT",
@@ -430,6 +430,71 @@
       "method": "GET",
       "path": "/v1/album-backup",
       "result": "Read-only current album backup batch, progress, errors, directory and can_cleanup; never starts cleanup."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/scan",
+      "body": {
+        "device": "trusted connected device ID"
+      },
+      "result": "Reads a fresh session-scoped catalog without transferring or selecting files; returns batch ID. Snapshot listed counts discovered items; listing has unknown total."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/catalog",
+      "body": {
+        "id": "batch ID",
+        "offset": "0..20000, default 0",
+        "from": "optional modified epoch seconds inclusive",
+        "to": "optional modified epoch seconds exclusive"
+      },
+      "result": "Read-only page of <=100 metadata rows with selected flags, filtered total and selected counts. No phone paths or pixels. Date filters use file modification time, not capture time."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/select",
+      "body": {
+        "id": "batch ID",
+        "entries": "1..100 exact current catalog handles",
+        "selected": true
+      },
+      "result": "Changes only explicit listed IDs while selecting; validates the entire command before applying."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/select-range",
+      "body": {
+        "id": "batch ID",
+        "from": "optional inclusive modified epoch seconds",
+        "to": "optional exclusive modified epoch seconds",
+        "selected": true
+      },
+      "result": "Selects/deselects known catalog rows within the range, preserves choices outside it. Defaults to none on scan. No file transfer or deletion."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/begin",
+      "body": {
+        "id": "batch ID",
+        "directory": "existing absolute PC directory"
+      },
+      "result": "Starts backup of the frozen nonempty selection to an independent batch directory. Legacy explicit full-album start remains compatible."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/pause",
+      "body": {
+        "id": "batch ID"
+      },
+      "result": "Requests pause at the next listing page or fully copied/verified/persisted file boundary. pause_requested is pending until phase=paused; never claims an in-flight file paused immediately."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/resume",
+      "body": {
+        "id": "batch ID"
+      },
+      "result": "Continues the same process/session batch only from paused. Invalidates pending cleanup confirmation. Paused cleanup uses existing prepare/confirm and returns to paused; no unverified item can delete."
     },
     {
       "method": "POST",

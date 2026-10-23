@@ -2,7 +2,7 @@
 use crate::{peripherals::{Hub as Phone, ResultRow}, peripheral_protocol::{random_id, Entry}};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{fs::{self, File, OpenOptions}, io::{Read, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{collections::HashSet, fs::{self, File, OpenOptions}, io::{Read, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Saved { pub entry:String, pub name:String, pub size:u64, pub sha256:String, pub path:String, pub cleaned:bool }
@@ -11,8 +11,28 @@ pub struct Snapshot {
     pub id:String, pub device:String, pub directory:String, pub phase:String, pub detail:String,
     pub total:usize, pub completed:usize, pub failed:usize, pub cleaned:usize, pub bytes:u64,
     pub current:String, pub errors:Vec<String>, pub can_cleanup:bool,
+    pub listed:usize, pub selected:usize, pub pause_requested:bool,
 }
-struct Job { view:Snapshot, files:Vec<Saved>, cancelled:bool, request:String, token:String }
+struct Job { view:Snapshot, files:Vec<Saved>, entries:Vec<Entry>, selected:HashSet<String>, cancelled:bool, request:String, token:String, worker:bool, cleaning:bool, paused_from:String, cleaning_from_pause:bool }
+#[derive(Clone,Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CatalogQuery {pub id:String,#[serde(default)]pub offset:usize,pub from:Option<u64>,pub to:Option<u64>}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Selection {pub id:String,pub entries:Vec<String>,pub selected:bool}
+impl Selection {pub fn valid(&self)->bool{crate::peripheral_protocol::valid_id(&self.id) && !self.entries.is_empty() && self.entries.len()<=100 && self.entries.iter().all(|s|crate::peripheral_protocol::valid_id(s))}}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RangeSelection {pub id:String,pub from:Option<u64>,pub to:Option<u64>,pub selected:bool}
+impl RangeSelection {pub fn query(&self)->CatalogQuery{CatalogQuery{id:self.id.clone(),offset:0,from:self.from,to:self.to}}}
+impl CatalogQuery {
+    pub fn valid(&self)->bool {crate::peripheral_protocol::valid_id(&self.id) && self.offset<=20000 && self.from.unwrap_or(0)<self.to.unwrap_or(u64::MAX)}
+    fn matches(&self,e:&Entry)->bool {self.from.is_none_or(|n|e.modified>=n) && self.to.is_none_or(|n|e.modified<n)}
+}
+#[derive(Serialize)]
+pub struct CatalogRow {#[serde(flatten)]pub entry:Entry,pub selected:bool}
+#[derive(Serialize)]
+pub struct CatalogPage {pub entries:Vec<CatalogRow>,pub total:usize,pub next:Option<usize>,pub selected:usize,pub selected_filtered:usize}
 pub struct Hub { phone:Arc<Phone>, job:Mutex<Option<Job>>, confined:Option<PathBuf> }
 #[derive(Serialize)]
 pub struct Confirmation { pub token:String, pub count:usize, pub bytes:u64, pub directory:String }
@@ -42,22 +62,79 @@ impl Hub {
     pub fn new(phone:Arc<Phone>)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:None})}
     pub fn confined(phone:Arc<Phone>,root:PathBuf)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:Some(root)})}
     pub fn snapshot(&self)->Snapshot {self.job.lock().unwrap().as_ref().map(|j|j.view.clone()).unwrap_or_default()}
-    pub fn start(self:&Arc<Self>,device:String,directory:PathBuf)->Result<String,String>{
+    fn available(&self)->Result<(),String>{
+        if self.job.lock().unwrap().as_ref().is_some_and(|j|j.worker || j.cleaning || matches!(j.view.phase.as_str(),"selecting"|"paused"|"cleaning")) {return Err("已有相册任务，请先停止".into())}Ok(())
+    }
+    fn initialize(&self,device:String,directory:String,id:String)->Result<String,String>{
         if device.len()!=64 || !device.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b)){return Err("请选择可信手机".into())}
+        let mut lock=self.job.lock().unwrap();
+        if lock.as_ref().is_some_and(|j|j.worker || j.cleaning || matches!(j.view.phase.as_str(),"selecting"|"paused"|"cleaning")){return Err("已有相册任务，请先停止".into())}
+        let view=Snapshot{id:id.clone(),device,directory,phase:"listing".into(),detail:"正在读取图片和视频".into(),..Default::default()};
+        *lock=Some(Job{view,files:vec![],entries:vec![],selected:HashSet::new(),cancelled:false,request:String::new(),token:String::new(),worker:true,cleaning:false,paused_from:String::new(),cleaning_from_pause:false});Ok(id)
+    }
+    pub fn scan(self:&Arc<Self>,device:String)->Result<String,String>{
+        let id=self.initialize(device,String::new(),random_id())?;let hub=self.clone();
+        tokio::spawn(async move{match hub.read_catalog().await{Ok(())=>hub.update(|j|{j.worker=false;j.view.pause_requested=false;j.view.phase=if j.cancelled{"cancelled"}else{"selecting"}.into();j.view.detail=if j.cancelled{"已停止，手机原文件保留"}else{"请选择要备份的项目"}.into();}),Err(e)=>hub.end(Err(e),false)}});Ok(id)
+    }
+    pub fn catalog(&self,q:&CatalogQuery)->Result<CatalogPage,String>{
+        if !q.valid(){return Err("相册筛选无效".into())}
+        let lock=self.job.lock().unwrap();let j=lock.as_ref().filter(|j|j.view.id==q.id && !j.cancelled).ok_or("相册清单已失效")?;
+        let rows:Vec<_>=j.entries.iter().filter(|e|q.matches(e)).collect();
+        let entries=rows.iter().skip(q.offset).take(100).map(|e|CatalogRow{entry:(*e).clone(),selected:j.selected.contains(&e.id)}).collect();
+        Ok(CatalogPage{entries,total:rows.len(),next:(q.offset+100<rows.len()).then_some(q.offset+100),selected:j.selected.len(),selected_filtered:rows.iter().filter(|e|j.selected.contains(&e.id)).count()})
+    }
+    pub fn select(&self,id:&str,ids:&[String],selected:bool)->Result<(),String>{
+        if ids.is_empty() || ids.len()>100{return Err("每次最多选择100项".into())}
+        let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.view.phase=="selecting" && !j.worker && !j.cancelled).ok_or("当前不能修改选择")?;
+        let known:HashSet<_>=j.entries.iter().map(|e|e.id.as_str()).collect();
+        if ids.iter().any(|id|!known.contains(id.as_str())){return Err("相册条目已失效".into())}
+        for id in ids {if selected {j.selected.insert(id.clone());}else{j.selected.remove(id);}}
+        j.view.selected=j.selected.len();Ok(())
+    }
+    pub fn select_range(&self,q:&CatalogQuery,selected:bool)->Result<(),String>{
+        if !q.valid() || q.offset!=0{return Err("相册筛选无效".into())}
+        let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==q.id && j.view.phase=="selecting" && !j.worker && !j.cancelled).ok_or("当前不能修改选择")?;
+        for e in j.entries.iter().filter(|e|q.matches(e)){if selected {j.selected.insert(e.id.clone());}else{j.selected.remove(&e.id);}}
+        j.view.selected=j.selected.len();Ok(())
+    }
+    fn directory(&self,directory:PathBuf,id:&str)->Result<PathBuf,String>{
         if !directory.is_absolute() || !directory.is_dir(){return Err("请选择已有的电脑备份文件夹".into())}
         let base=directory.canonicalize().map_err(|_|"备份目录不可用")?;
         if let Some(root)=&self.confined {let root=root.canonicalize().map_err(|_|"测试实例目录不可用")?;if !base.starts_with(root){return Err("测试实例只能写入本实例目录".into())}}
-        let mut lock=self.job.lock().unwrap();
-        if lock.as_ref().is_some_and(|j|active(&j.view.phase)){return Err("已有相册任务".into())}
-        let id=random_id();let dir=base.join(format!("LinkOS-Album-{id}"));fs::create_dir(&dir).map_err(|_|"无法创建备份文件夹")?;
-        let view=Snapshot{id:id.clone(),device,directory:dir.to_string_lossy().into(),phase:"listing".into(),detail:"正在读取图片和视频".into(),..Default::default()};
-        *lock=Some(Job{view,files:vec![],cancelled:false,request:String::new(),token:String::new()});drop(lock);
+        let dir=base.join(format!("LinkOS-Album-{id}"));fs::create_dir(&dir).map_err(|_|"无法创建备份文件夹")?;Ok(dir)
+    }
+    pub fn begin(self:&Arc<Self>,id:&str,directory:PathBuf)->Result<(),String>{
+        let entries:Vec<Entry>={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.view.phase=="selecting" && !j.worker && !j.cancelled).ok_or("相册选择已失效")?;
+            if j.selected.is_empty(){return Err("请至少选择一项".into())}j.worker=true;j.entries.iter().filter(|e|j.selected.contains(&e.id)).cloned().collect()};
+        let dir=match self.directory(directory,id){Ok(dir)=>dir,Err(e)=>{self.update(|j|{j.worker=false;if j.cancelled{j.view.phase="cancelled".into();}});return Err(e)}};
+        let cancelled={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().unwrap();if j.cancelled{j.worker=false;j.view.phase="cancelled".into();true}else{j.view.directory=dir.to_string_lossy().into();j.view.total=entries.len();j.view.phase="backing_up".into();false}};
+        if cancelled{let _=fs::remove_dir(&dir);return Err("已停止，手机原文件保留".into())}
+        let hub=self.clone();tokio::spawn(async move{let result=hub.backup_entries(entries).await;hub.end(result,false);});Ok(())
+    }
+    pub fn pause(&self,id:&str)->Result<(),String>{
+        let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.worker && !j.cancelled && matches!(j.view.phase.as_str(),"listing"|"backing_up"|"verifying"|"paused")).ok_or("当前任务不能暂停")?;
+        j.view.pause_requested=true;if j.view.phase!="paused"{j.view.detail="正在暂停，等待当前项目完成校验".into();}Ok(())
+    }
+    pub fn resume(&self,id:&str)->Result<(),String>{
+        let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.view.phase=="paused" && j.worker && !j.cancelled).ok_or("当前任务不能继续")?;
+        j.view.pause_requested=false;j.view.can_cleanup=false;j.view.phase=std::mem::take(&mut j.paused_from);j.token.clear();Ok(())
+    }
+    async fn checkpoint(&self,phase:&str)->Result<(),String>{
+        loop {self.check()?;let paused={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().unwrap();if j.view.pause_requested {
+            if j.view.phase!="cleaning"{j.paused_from=phase.into();j.view.phase="paused".into();j.view.detail=if j.view.cleaned>0{"已暂停，电脑备份保留"}else{"已暂停，手机原文件保留"}.into();j.view.can_cleanup=j.files.iter().any(|f|!f.cleaned);}
+            true
+        }else{false}};if !paused{return Ok(())}tokio::time::sleep(Duration::from_millis(100)).await;}
+    }
+    pub fn start(self:&Arc<Self>,device:String,directory:PathBuf)->Result<String,String>{
+        if device.len()!=64 || !device.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b)){return Err("请选择可信手机".into())}
+        self.available()?;let id=random_id();let dir=self.directory(directory,&id)?;
+        let id=self.initialize(device,dir.to_string_lossy().into(),id)?;
         let hub=self.clone();tokio::spawn(async move{let result=hub.backup().await;hub.end(result,false);});Ok(id)
     }
     fn check(&self)->Result<(),String>{if self.job.lock().unwrap().as_ref().is_some_and(|j|!j.cancelled){Ok(())}else{Err("已取消，手机原文件保留".into())}}
     fn update(&self,f:impl FnOnce(&mut Job)){if let Some(j)=self.job.lock().unwrap().as_mut(){f(j)}}
     pub fn cancel(&self,id:&str)->Result<(),String>{
-        let (device,request)={let mut s=self.job.lock().unwrap();let j=s.as_mut().filter(|j|j.view.id==id).ok_or("备份任务已失效")?;j.cancelled=true;j.token.clear();j.view.can_cleanup=false;(j.view.device.clone(),j.request.clone())};
+        let (device,request)={let mut s=self.job.lock().unwrap();let j=s.as_mut().filter(|j|j.view.id==id).ok_or("备份任务已失效")?;j.cancelled=true;j.token.clear();j.view.can_cleanup=false;j.view.pause_requested=false;if !j.worker && j.view.phase!="cleaning"{j.view.phase="cancelled".into();j.view.detail="已停止，手机原文件保留".into();}(j.view.device.clone(),j.request.clone())};
         if !request.is_empty(){let _=self.phone.request(&device,"stop",&request,0,None);}Ok(())
     }
     async fn request(&self,op:&str,entry:&str,offset:u32,digest:&str,ready:bool)->Result<ResultRow,String>{
@@ -73,7 +150,7 @@ impl Hub {
             tokio::time::sleep(Duration::from_millis(150)).await;
         }
     }
-    async fn backup(self:&Arc<Self>)->Result<(),String>{
+    async fn read_catalog(&self)->Result<(),String>{
         // Authentication can publish connected before the extension hello is routed.
         // Wait for readiness without sending/retrying any mutating operation.
         let device=self.snapshot().device;let deadline=Instant::now()+Duration::from_secs(15);
@@ -82,19 +159,28 @@ impl Hub {
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
         let mut entries=Vec::new();let mut offset=0;
-        loop {let page=self.request("album","",offset,"",false).await?;
+        loop {self.checkpoint("listing").await?;let page=self.request("album","",offset,"",false).await?;
             for e in page.entries {if e.directory || !(e.mime.starts_with("image/") || e.mime.starts_with("video/")) || entries.iter().any(|x:&Entry|x.id==e.id){return Err("手机相册清单无效".into())}entries.push(e)}
+            self.update(|j|{j.view.listed=entries.len();j.view.detail="正在读取图片和视频".into();});
             match page.next{Some(n) if n>offset && n<=20000=>offset=n,None=>break,_=>return Err("相册分页无效".into())}
             if entries.len()>20000{return Err("相册超过本次上限".into())}
         }
-        self.update(|j|{j.view.total=entries.len();j.view.phase="backing_up".into()});
+        entries.sort_by(|a,b|b.modified.cmp(&a.modified).then_with(||a.id.cmp(&b.id)));
+        self.update(|j|j.entries=entries);self.checkpoint("listing").await?;Ok(())
+    }
+    async fn backup(self:&Arc<Self>)->Result<(),String>{
+        self.read_catalog().await?;
+        let entries={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().unwrap();j.selected=j.entries.iter().map(|e|e.id.clone()).collect();j.view.selected=j.selected.len();j.view.total=j.entries.len();j.entries.clone()};
+        self.backup_entries(entries).await
+    }
+    async fn backup_entries(&self,entries:Vec<Entry>)->Result<(),String>{
         for entry in entries {
-            self.check()?;self.update(|j|{j.view.current=entry.name.clone();j.view.detail="正在备份到电脑".into();j.view.phase="backing_up".into()});
+            self.checkpoint("backing_up").await?;self.update(|j|{j.view.current=entry.name.clone();j.view.detail="正在备份到电脑".into();j.view.phase="backing_up".into()});
             if let Err(error)=self.save(&entry).await {
                 self.check()?;self.update(|j|{j.view.failed+=1;if j.view.errors.len()<20{j.view.errors.push(format!("{}：{}",entry.name,error));}});
             }
         }
-        self.persist().await?;Ok(())
+        self.checkpoint("backing_up").await?;self.persist().await?;Ok(())
     }
     async fn save(&self,entry:&Entry)->Result<(),String>{
         if entry.size>2_147_483_648{return Err("超过单文件 2 GiB 上限，手机原文件保留".into())}
@@ -128,6 +214,9 @@ impl Hub {
     }
     fn end(&self,result:Result<(),String>,cleanup:bool){self.update(|j|{
         j.request.clear();j.view.current.clear();j.token.clear();
+        if cleanup{j.cleaning=false;}
+        if cleanup && j.cleaning_from_pause && !j.cancelled {j.cleaning_from_pause=false;j.view.phase="paused".into();j.view.detail=result.err().unwrap_or("已暂停，清理结束，电脑备份保留".into());j.view.can_cleanup=j.files.iter().any(|f|!f.cleaned);return;}
+        if !cleanup{j.worker=false;}j.view.pause_requested=false;
         j.view.phase=if j.cancelled{"cancelled"}else if result.is_err(){"failed"}else if cleanup{"cleaned"}else{"completed"}.into();
         j.view.detail=result.err().unwrap_or_else(||if cleanup{"清理结束，电脑备份保留"}else if j.view.failed>0{"备份结束，部分项目失败；手机原文件保留"}else{"备份并校验完成，手机原文件保留"}.into());
         j.view.can_cleanup=!j.cancelled && j.files.iter().any(|f|!f.cleaned);
@@ -138,7 +227,7 @@ impl Hub {
     }
     pub fn cleanup(self:&Arc<Self>,id:&str,token:&str)->Result<(),String>{
         let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && !active(&j.view.phase) && !j.cancelled && !j.token.is_empty() && j.token==token).ok_or("清理确认已失效")?;
-        j.token.clear();j.view.can_cleanup=false;j.view.phase="cleaning".into();j.view.detail="请在手机完成系统确认".into();drop(lock);
+        j.cleaning=true;j.cleaning_from_pause=j.view.phase=="paused";j.token.clear();j.view.can_cleanup=false;j.view.phase="cleaning".into();j.view.detail="请在手机完成系统确认".into();drop(lock);
         let hub=self.clone();tokio::spawn(async move{let result=hub.clean().await;hub.end(result,true);});Ok(())
     }
     async fn clean(&self)->Result<(),String>{
@@ -161,13 +250,15 @@ mod tests {
     use super::*;
     use crate::transfer_protocol::{self as fp,Control};
     use tokio_tungstenite::tungstenite::Message;
-    async fn fixture()->(PathBuf,Arc<Hub>,tokio::task::JoinHandle<()>) {
+    async fn fixture()->(PathBuf,Arc<Hub>,tokio::task::JoinHandle<()>) {fixture_mode(false).await}
+    async fn fixture_mode(pause_after_first:bool)->(PathBuf,Arc<Hub>,tokio::task::JoinHandle<()>) {
         let root=std::env::temp_dir().join(random_id());fs::create_dir_all(&root).unwrap();
         let files=crate::transfer::Hub::new(root.join("state"),root.join("received"));let phone=Phone::new(root.join("state"),files.clone());
         let (file_guard,mut file_out)=files.attach("album-test".into(),"a".repeat(64),"Phone".into(),false);
         let (guard,mut controls)=phone.attach("album-test".into(),"a".repeat(64),"Wi-Fi");
         phone.route("album-test",r#"{"v":1,"type":"peripheral_hello","features":["folders"]}"#).unwrap();
         let hub=Hub::new(phone.clone());
+        let workflow=hub.clone();
         let responder=tokio::spawn(async move {
             let _guards=(guard,file_guard);
             while let Some(message)=controls.recv().await {
@@ -186,7 +277,7 @@ mod tests {
                         files.route("album-test",Message::Binary(fp::chunk(&tid,0,data).unwrap().into())).unwrap();file_out.recv().await.unwrap();
                         files.route("album-test",Message::Text(Control::Finish{v:1,id:tid}.text().into())).unwrap();file_out.recv().await.unwrap();
                     }
-                    "album_verify"=>{assert_eq!(j["sha256"],format!("{:x}",Sha256::digest(b"abc")));phone.route("album-test",&reply("completed")).unwrap();}
+                    "album_verify"=>{assert_eq!(j["sha256"],format!("{:x}",Sha256::digest(b"abc")));if pause_after_first && workflow.snapshot().completed==0{workflow.pause(&workflow.snapshot().id).unwrap();}phone.route("album-test",&reply("completed")).unwrap();}
                     "album_delete"=>{phone.route("album-test",&reply("ready")).unwrap();}
                     "album_commit"=>{phone.route("album-test",&reply("completed")).unwrap();let original=j["entry"].as_str().unwrap();phone.route("album-test",&serde_json::json!({"v":1,"type":"peripheral_state","id":original,"op":"album_delete","phase":"completed","detail":"cleaned"}).to_string()).unwrap();}
                     "stop"=>{},
@@ -197,6 +288,50 @@ mod tests {
         (root,hub,responder)
     }
     async fn settled(h:&Hub){tokio::time::timeout(Duration::from_secs(15),async{while active(&h.snapshot().phase){tokio::time::sleep(Duration::from_millis(25)).await;}}).await.unwrap();}
+    #[tokio::test] async fn catalog_selection_starts_empty_filters_dates_and_only_transfers_selected(){
+        let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();settled(&h).await;
+        assert_eq!(h.snapshot().phase,"selecting");assert_eq!(h.snapshot().listed,2);assert_eq!(h.snapshot().selected,0);assert!(h.begin(&id,root.clone()).is_err());
+        let q=CatalogQuery{id:id.clone(),offset:0,from:Some(1),to:Some(2)};
+        let page=h.catalog(&q).unwrap();assert_eq!(page.total,2);assert_eq!(page.selected,0);
+        assert!(h.select(&id,&["d".repeat(32)],true).is_err());
+        h.select_range(&q,true).unwrap();assert_eq!(h.snapshot().selected,2);
+        h.select(&id,&["c".repeat(32)],false).unwrap();assert_eq!(h.snapshot().selected,1);
+        let empty=CatalogQuery{from:Some(2),to:Some(3),..q.clone()};assert_eq!(h.catalog(&empty).unwrap().total,0);
+        let inverted=CatalogQuery{from:Some(2),to:Some(2),..q.clone()};assert!(h.catalog(&inverted).is_err());
+        h.begin(&id,root.clone()).unwrap();assert!(h.select_range(&q,false).is_err());settled(&h).await;
+        assert_eq!(h.snapshot().completed,1);assert_eq!(h.snapshot().total,1);assert_eq!(h.snapshot().cleaned,0);
+        let fetches=h.phone.snapshot().requests.into_iter().filter(|r|r.op=="album_fetch").collect::<Vec<_>>();assert_eq!(fetches.len(),1);assert_eq!(fetches[0].entry,"b".repeat(32));
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test] async fn pause_waits_for_verified_copy_cleanup_stays_paused_and_resume_keeps_remaining(){
+        let(root,h,responder)=fixture_mode(true).await;let id=h.start("a".repeat(64),root.clone()).unwrap();settled(&h).await;
+        assert_eq!(h.snapshot().phase,"paused");assert_eq!(h.snapshot().completed,1);assert!(h.snapshot().can_cleanup);
+        assert!(h.scan("a".repeat(64)).is_err());tokio::time::sleep(Duration::from_millis(180)).await;
+        assert_eq!(h.phone.snapshot().requests.iter().filter(|r|r.op=="album_fetch").count(),1);
+        let c=h.prepare(&id).unwrap();assert_eq!(c.count,1);h.cleanup(&id,&c.token).unwrap();assert!(h.resume(&id).is_err());settled(&h).await;
+        assert_eq!(h.snapshot().phase,"paused");assert_eq!(h.snapshot().cleaned,1);assert!(!h.snapshot().can_cleanup);
+        tokio::time::sleep(Duration::from_millis(150)).await;assert_eq!(h.snapshot().detail,"已暂停，电脑备份保留");
+        h.resume(&id).unwrap();settled(&h).await;assert_eq!(h.snapshot().completed,2);assert_eq!(h.snapshot().cleaned,1);
+        assert!(h.cleanup(&id,&c.token).is_err());
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test] async fn catalog_pages_are_bounded_and_range_selection_preserves_other_dates(){
+        let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();settled(&h).await;
+        h.update(|j|{j.entries=(0..205).map(|n|Entry{id:format!("{n:032x}"),name:format!("{n}.jpg"),directory:false,size:1,mime:"image/jpeg".into(),modified:n}).collect();j.view.listed=205;});
+        let q=CatalogQuery{id:id.clone(),offset:0,from:None,to:None};let page=h.catalog(&q).unwrap();assert_eq!(page.entries.len(),100);assert_eq!(page.next,Some(100));
+        let tail=h.catalog(&CatalogQuery{offset:200,..q.clone()}).unwrap();assert_eq!(tail.entries.len(),5);assert_eq!(tail.next,None);
+        h.select(&id,&[format!("{:032x}",1)],true).unwrap();let range=CatalogQuery{from:Some(100),to:Some(120),..q.clone()};h.select_range(&range,true).unwrap();assert_eq!(h.snapshot().selected,21);
+        let selected=h.catalog(&range).unwrap();assert_eq!(selected.total,20);assert_eq!(selected.selected_filtered,20);h.select_range(&range,false).unwrap();assert_eq!(h.snapshot().selected,1);
+        h.cancel(&id).unwrap();responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test] async fn listing_pause_can_cancel_without_sending_requests_or_blocking_next_batch(){
+        let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();h.pause(&id).unwrap();settled(&h).await;
+        assert_eq!(h.snapshot().phase,"paused");assert_eq!(h.snapshot().listed,0);assert!(!h.snapshot().can_cleanup);
+        h.cancel(&id).unwrap();tokio::time::timeout(Duration::from_secs(2),async{while h.job.lock().unwrap().as_ref().unwrap().worker{tokio::time::sleep(Duration::from_millis(20)).await;}}).await.unwrap();
+        assert_eq!(h.snapshot().phase,"cancelled");assert!(h.resume(&id).is_err());
+        let next=h.scan("a".repeat(64)).unwrap();settled(&h).await;assert!(h.catalog(&CatalogQuery{id,offset:0,from:None,to:None}).is_err());h.cancel(&next).unwrap();
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
     #[tokio::test] async fn connected_before_extension_hello_waits_without_sending_early_request(){
         let root=std::env::temp_dir().join(random_id());fs::create_dir(&root).unwrap();let files=crate::transfer::Hub::new(root.join("state"),root.join("received"));
         let phone=Phone::new(root.join("state"),files);let(_guard,mut controls)=phone.attach("late".into(),"a".repeat(64),"Wi-Fi");let h=Hub::new(phone.clone());h.start("a".repeat(64),root.clone()).unwrap();
