@@ -11,8 +11,8 @@ android {
         applicationId = "dev.linkos.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.2.15"
+        versionCode = 19
+        versionName = "0.2.16"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
