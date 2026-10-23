@@ -23,8 +23,20 @@
 
 `transfer.ts`仍消费同一快照/打开命令；接收设置使用原生details折叠，文件记录优先。范围与文件名搜索只过滤本地快照，保持最近在前、文字终态和device/id动作，不请求新目录权限。
 `inbox-content.ts`只管理可见行IntersectionObserver、两并发加载、最多60个显示副本内存缓存。key为device/id/updated_at，重绘清队列/observer并递增generation，迟到结果不更新旧行；beforeunload释放。错误/不支持类型显示扩展名；原件仍能按原动作打开/定位。新增样式限文件记录，不控制小球/活动岛；系统字体、内容优先、紧凑尺寸与深浅色及焦点按HIG/widgetkit/avoid-ai-design应用原则。
-后端 `Hub.thumbnail`仅解析完成receive任务路径，拒绝重解析点与非位图类型；复用`photo_preview::thumbnail`最长边160px、方向修正及原有32MiB/8192/25MP/128MiB解码界限，JPEG返回<=512KiB，不改原件、不持久缓存。Tauri `transfer_thumbnail`及POST `/v1/files/thumbnail`同用desktop_operations服务。已删除/损坏/不支持/超限降级类型标识，不承诺PDF/Office/视频内容缩略图；GIF只取首帧。
+后端 `Hub.thumbnail`仅解析完成receive任务路径，拒绝重解析点；图片复用`photo_preview::thumbnail`最长边160px、方向修正及原有32MiB/8192/25MP/128MiB解码界限，JPEG返回<=512KiB，不改原件、不持久缓存。Tauri `transfer_thumbnail`及POST `/v1/files/thumbnail`同用desktop_operations服务。文档/视频现由下节content_thumbnail适配器生成；已删除/损坏/不支持/超限降级类型标识，GIF只取首帧。
 验证：FIFO下Node/TS/Vite、Rust transfer缩略图/photo_preview/desktop_operations回归及release build；Edge `inbox-content.check.cjs`和`desktop-shell.check.cjs`，沿用PLAYWRIGHT_MODULE/LINKOS_BROWSER/LINKOS_UI_URL/LINKOS_UI_OUTPUT独立路径。仅夹具与本地图片，不证明真手机/DPI。进度见docs/verification/Inbox_Content_A5_2026-10-22.md。
+
+## A5 文档与视频缩略图（2026-10-22）
+
+`content_thumbnail.rs`只接Hub已解析的完成收件/持久历史路径，分派PDF第一页、视频MediaComposition靠前帧/比例缩放及Shell回退、Office系统内容图/LibreOffice私有副本转PDF。系统Office纯色空图不算内容，回退文档引擎。前端`inbox-content.ts`扩白名单与短错误/无障碍描述，仍只消费Preview，不接任意路径，不复制历史/传输控制器。
+
+用户选择复用已有Office/LibreOffice，不下载/捆绑引擎。发现入口仅App Paths及已知安装根有限枚举；Office宏扩展名不接入，LO私有配置禁宏/活动内容/不可信来源链接及自动更新。PDF/Office128MiB、视频2GiB；输出再经原photo_preview界限压到160px/512KiB。父进程最多两worker，gate后才进入作业，768MiB单进程/8进程/kill-on-close；PDF/视频24秒、Office90秒，先等待作业归零再清私有临时目录。UI退役只丢结果，已开始后台在预算内收尾；组件安装后需重启清掉原失败缓存。原件、信任和received-history版本不变。
+
+`main.rs`私有worker入口在身份/单实例/Tauri前结束；`transfer.rs`只做路径授权及调用，`photo_preview.rs`继续独占输出编码。`local_api.rs`只有`Operations(Thumbnail)`放宽至100秒；`scripts/desktop-api.py`该路径105秒/正式上下文子进程110秒，其他原预算不变。契约同步`protocol/desktop-api-v1.json`，没有新增手机协议或网络权限。
+
+更新时核对：白名单前后端一致、文件头/限额、来源完整、不把图标/空黑图当内容，正常/损坏/加密/缺组件/解码失败、超时/子树/目录清理、两个请求和退役行；不在渲染器依赖UI、Session或直接读取任意路径。原打开/定位、图片方向和历史查找均保留。系统Shell具有位置/组件差异，视频不能只用D盘夹具证明AppData真实收件可用。
+
+FIFO后按[本轮记录](../../../../docs/verification/A5_Content_Thumbnails_2026-10-22.md)运行Rust相关模块、Node/TS/Vite/release、前端content-thumbnails/inbox-content检查及`scripts/make-content-thumbnail-fixtures.py`→`check-content-thumbnails-native.mjs`。后者支持第五参数精确夹具名，定向复验必须记录哪些未变子范围复用；校验实际像素/原件SHA/错误设备/临时清理，并查看原生截图，不只检查img加载成功。第一阶段#897通过，#893–896失败与子范围见记录；实体/其他引擎或编解码器/DPI继续RD-088，不代表已安装日常。
 
 ## 收件历史持久化（2026-10-22）
 `received_history.rs`独占版本1 received-history.json元数据，Hub.load在原收件设置读取后初始化，成功普通receive提交后、completed广播前通过spawn_blocking写入。存储锁独立于会话/任务锁，原子写由trust::atomic_write提供；写失败保留文件/内存记录并显示detail，损坏文件禁止覆写。最多10000条/16MiB，超限明确提示，不静默删旧。仅元数据，不存缩略图；图片沿用按需安全解码。
