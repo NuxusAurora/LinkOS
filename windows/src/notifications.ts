@@ -7,7 +7,7 @@ export type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[
 type Options={compact?:boolean;onSnapshot?:(snapshot:Snapshot)=>void};
 export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void,options:Options={}){
   const native="__TAURI_INTERNALS__" in window;
-  root.innerHTML=`<h1>通知</h1><div class="notification-settings"><label>手机<select aria-label="同步通知的手机"></select></label><label class="notification-toggle"><input type="checkbox">同步通知</label></div><p class="notification-status" role="status" aria-live="polite">通知同步已关闭</p><div class="notification-list"></div>`;
+  root.innerHTML=`<h1>通知</h1><div class="notification-settings"><label class="notification-device-label"><span class="notification-field-label">手机</span><select aria-label="同步通知的手机"></select></label><label class="notification-toggle"><span>同步通知</span><input type="checkbox" role="switch" aria-label="同步通知"></label></div><p class="notification-status" role="status" aria-live="polite">通知同步已关闭</p><div class="notification-list"></div>`;
   const select=root.querySelector("select")!;const toggle=root.querySelector<HTMLInputElement>("input")!;
   if(options.compact)root.querySelector("h1")!.hidden=true;
   const status=root.querySelector<HTMLElement>(".notification-status")!;const list=root.querySelector<HTMLElement>(".notification-list")!;
