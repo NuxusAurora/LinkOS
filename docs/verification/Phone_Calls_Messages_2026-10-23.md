@@ -21,6 +21,12 @@
 | #926 | 视觉首版：Node35、TS/Vite、custom-protocol Windows构建、Edge通知15/回复6/外观6/角标矩阵通过。预览后改进字体栈及次要文字对比度。 |
 | #927 | 最终视觉：TS/Vite/custom-protocol构建、Edge通知15/回复6/外观6/角标矩阵通过，复用#926未变Node35；实看浅深400×620、320px/22px与长文本滚动，CDP实际字体Microsoft YaHei UI。 |
 | #928 | b5a87ab的共享样式补查：主窗口notification-preview夹具1000/320px无横向溢出、原回复仅发一次、同步开关可达；未改代码。 |
+| #930 | 带身份桌面探针等待5秒、21次核对，IsRegistered始终false；参数测试1通过。排除仅为立即读取过早，电话门禁failed。 |
+| #931 | 直接启动与IApplicationActivationManager系统激活均取得正确Package/AUMID和AccessAllowed，注册仍false；参数测试2通过。两进程退出、自有开发包移除，电话门禁failed。 |
+| #932–933 | UWP开发包注册但启动失败；补已安装VC运行库依赖仍失败。仅宿主失败，不能作为电话API结论；自有包均移除。 |
+| #934 | 修正CoreApplication入口为MTA后，标准UWP/CoreWindow成功激活、枚举并写出报告；工作线程RequestAccess返回DeniedBySystem。退出码1，电话门禁failed；临时包移除。 |
+| #935 | UWP经CoreDispatcher在实际HasThreadAccess=true线程发起授权、保持事件处理，仍DeniedBySystem；报告ready=false，退出1，电话门禁failed。未注册/连接，进程退出、临时包移除。 |
+| #936 | 带身份桌面探针在Allowed后先ConnectAsync再RegisterApp：connected=false、路由CannotRouteToLocalDevice，注册21次仍false；参数测试2通过。电话门禁failed，进程退出、自有包移除。 |
 
 最后Windows custom-protocol EXE SHA256：`c8417918de1fbae3c9dbd0f75a00e14f8e1663c455e02d27eafc42b0da7cad53`。有既有未使用代码警告，未扩展修订。浏览器均为独立夹具和headless Edge，不生成产品假在线设备，不发送真实消息。1438预览与自有浏览器/构建进程均已结束，所有本票已释放；没有实体听感或真实应用送达回执。
 
@@ -34,7 +40,15 @@
 
 ## 电话未完成项与续接
 
-标准电话路径的本机注册未成功，原因尚未确认，不能推断所有第三方/所有系统都不支持。探针接口的paired=false不证明父蓝牙手机未配对；未擅自重配、改驱动或清用户设置。设计分支另有未提交调查改动：增加真实蓝牙父设备只读枚举、注册后最多5秒有界复查，已编译但**尚未执行该修订的系统验证**；不把它计入上述已通过版本，也不纳入本次视觉交付提交。继续前先检查实际diff，另取票验证，必要时准备最小复现供Windows支持确认；未获明确授权不得对外提交支持工单。
+标准电话路径的本机注册未成功，原因尚未确认，不能推断所有第三方/所有系统都不支持。已实际排除注册读取延迟、缺少AUMID/未系统激活、只有桌面宿主及授权不在UI线程、连接顺序这几种局部假设。Windows电话/蓝牙服务PhoneSvc、BTAGService、bthserv当时运行；没有启动/停止服务。Bluetooth已配对筛选器能枚举目标手机，但接口的Pairing=false不是父设备是否已配对的证据，输出已改成selected_by_paired_filter；没有重配、改驱动或清用户设置。
+
+设计分支保留未提交的实验诊断源码：独立crate的Cargo.toml/lock、build.rs、src/main.rs、src/uwp.rs及package/UwpManifest.xml。包括AppInfo/AUMID、21次有界复查、create_new绝对报告路径、明确候选的connect-first及可选uwp-probe宿主；不依赖产品Tauri/UI/通知或媒体服务。两种宿主均编译，参数测试2项通过；UWP成功运行但退出1，且所有实际电话门禁失败，**不作为已通过电话功能提交/合入**。本次只提交调查文字，main仍无电话Hub/API或通话控制。
+
+当前实验源集合摘要`f1ac9048a457f8dc58be52e17340fc94128f633505b0a5b6f2de99b565eb84c5`，按上述六个相对路径的`路径:文件SHA256小写`依次以LF连接后作UTF-8 SHA256，仅标识交接时磁盘内容，不将不同宿主历次测试冒充同一版本。限定解耦复核：实验crate/可选宿主不被产品引用，命令参数显式选择候选，报告不覆盖既有文件，开发身份与报告归本探针；功能门禁未通过、UWP退出1仍为保留项，不能作为产品平台适配器使用。
+
+最小复现边界：Win11企业版10.0.26300/x64；独立开发身份仅声明phoneCall/phoneLineTransportManagement，桌面宿主另有runFullTrust/unvirtualizedResources，UWP另有bluetooth。桌面设置LINKOS_CALL_PROBE_IDENTITY=1构建，UWP以`cargo build --locked --offline --features uwp-probe --manifest-path windows/phone-calls/Cargo.toml`构建；分别使用独立CARGO_TARGET_DIR。只在既有开发模式下注册自有开发包，保留准确候选sha256，不放入真实设备名/设备ID。系统激活使用PackageFamilyName!Probe及AO_NOERRORUI，不用设计模式或私有API；完成检查后注销仅本探针新建注册、移除自有包。下一步需要确认Windows受支持的调用契约或在其他兼容Windows/蓝牙环境验证；无证据时不补虚构能力令牌、不假设增加任意权限可修复，不向外提交未经授权的支持工单。
+
+官方依据：[包身份](https://learn.microsoft.com/en-us/windows/apps/desktop/modernize/grant-identity-to-nonpackaged-apps)、[系统应用激活](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nf-shobjidl_core-iapplicationactivationmanager-activateapplication)、[CoreApplication与MTA入口](https://learn.microsoft.com/en-us/uwp/api/windows.applicationmodel.core.coreapplication)、[能力声明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations)。这些文档不能替代本机注册或双向声音的成功证据。
 
 方案保留`docs/plans/Phone_Calls_Messages.md`，新产品电话入口/API及双向声音尚无交付。消息真实送达与OEM后台/锁屏不能靠模拟器或submitted证明，按唯一清单后续集中验收。
 
@@ -42,4 +56,6 @@
 
 交付预览保存在本聊天visualizations目录，作为用户查看的新版界面参考，不是运行中客户端截图。已核对无活动占用、无跟踪内容及重解析点后，删除5775文件/7,891,594,073逻辑字节：桌面target、dist、Vite独占缓存、原始截图/日志与临时诊断包。原始证据不再可用，上述版本/票号/关键摘要为保留结论；两张用户交付预览保留。自有node_modules junction已解除，共享依赖目标保持；初次共享依赖预构建缓存没有删除。
 
-未完成电话调查仍实际依赖`D:/tool/LinkOS/.builds/phone-calls-messages-20261023/probe-target`和同根`exercise-identity.ps1`执行下一步有界复查，暂保留；独立工作区有两项未提交诊断改动，不归档或丢弃。无主线安装、生产身份、用户收件或共享依赖改动。
+未解决的电话故障仍依赖`D:/tool/LinkOS/.builds/phone-calls-messages-20261023`下probe-target、uwp-target及exercise/compare复现脚本，暂保留用于确认平台契约；独立工作区的实验源码不归档或丢弃。无主线安装、生产身份、用户收件或共享依赖改动。
+
+续查收尾另删除12文件/2,106,707逻辑字节：两个已移除临时包的本地文件副本及本轮JSON原始报告；已核对无本任务进程/包、无Git跟踪或重解析点，目录实际不存在。#930–936原始报告不再可用，保留本节文字结果；未删除尚用于该未解决故障的两个隔离编译目录和4份复现脚本。

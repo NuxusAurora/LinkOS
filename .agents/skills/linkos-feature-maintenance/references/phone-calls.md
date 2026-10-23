@@ -1,6 +1,6 @@
 # 电脑电话调查与通知回复
 
-2026-10-23用户已确认普通电话蓝牙及通知原生回复范围；方案/官方依据在`docs/plans/Phone_Calls_Messages.md`。消息反馈f618367、简约界面b5a87ab第一阶段通过，维护notifications.md，实体RD-091待集中。**电脑接听和双向电话音频尚未实现**：Win11 build26300下独立带身份探针#923访问Allowed，RegisterApp后IsRegistered仍false。准确状态集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`。
+2026-10-23用户已确认普通电话蓝牙及通知原生回复范围；方案/官方依据在`docs/plans/Phone_Calls_Messages.md`。消息反馈f618367、简约界面b5a87ab第一阶段通过，维护notifications.md，实体RD-091待集中。**电脑接听和双向电话音频尚未实现**：Win11 build26300下#930–936桌面正确身份/系统激活/先连接仍注册失败；标准UWP界面线程授权DeniedBySystem。准确状态集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`。
 
 先验证Windows PhoneLineTransportDevice能力、实际应用注册和电话音频路由。phoneLineTransportManagement及phoneCall能力、包身份、用户访问和注册是独立条件，不能用Allowed替代IsRegistered、路由及实际双向听感。现有裸EXE/NSIS尚无相关能力；必要时评估带身份伴随组件，不能自动安装证书、改驱动、移除Phone Link或假设系统一定支持。
 
@@ -12,4 +12,8 @@
 
 复现须另领FIFO并使用独立CARGO_TARGET_DIR，普通`cargo build --offline --manifest-path windows/phone-calls/Cargo.toml`不嵌入身份。对带身份开发探针，设置`LINKOS_CALL_PROBE_IDENTITY=1`构建，复制exe、package/AppxManifest.xml和图标到任务专属目录；仅已有开发模式下按受支持Add-AppxPackage -Register/-ExternalLocation建立自有开发身份。事先拒绝覆盖同名已有包，运行结束先确认自有进程退出/注册释放，再Remove-AppxPackage移除自己创建的包并核对；不导入证书或改变开发模式。模板CN仅开发身份，不得当正式签名或发布包。
 
-设计工作区当前另有未提交的后续调查改动（父蓝牙配对信息及最多5秒注册复查），已编译但未重新系统验证；继续先读diff、撤/清旧票后独立取号，不把旧#923当新代码通过。若需要微软支持，只准备最小复现，向外发送工单需用户明确授权。后续真正电话Hub/API/音频入口按实际实现更新，不能把拟建路径当作现有功能。真实电话/HFP/听感未测，通知真实送达统一RD-091，不冒用旧通知证据证明电话能力。
+设计工作区保留未提交实验源码，不在main：`src/main.rs`新增AUMID、create_new绝对报告、最多5秒/21次注册复查、`--exercise-connect-first <候选sha256>`；Bluetooth配对筛选输出不等于接口Pairing状态。`src/uwp.rs`及`package/UwpManifest.xml`为可选`uwp-probe`开发宿主，CoreApplication主入口MTA、CoreWindow事件循环、UI线程发起授权、固定本包LocalState报告；build.rs仅此feature加APPCONTAINER且不嵌桌面身份。它们不被产品引用，不能当作可交付伴随组件。
+
+#930–936已实际对照：21次注册复查、桌面直接/系统激活均注册false；UWP修正MTA后成功激活，但工作/UI线程授权均DeniedBySystem、退出1；桌面先ConnectAsync再RegisterApp仍connected=false/registered=false。两种宿主编译、参数2测试通过不等于电话第一阶段通过；所有电话门禁failed，临时包/进程清理，自有代码未提交、不合入。准确失败/复现及剩余限制集中上述验证记录，继续先读diff、重新FIFO；不要重复把这些已排除假设当待做工作。
+
+下一步需确认受支持Windows调用契约或兼容环境，未确认前不堆产品电话Hub/API/UI。若需要微软支持，只准备最小复现，向外发送工单需用户明确授权。后续真正电话Hub/API/音频入口按实际实现更新，不能把拟建路径当作现有功能。真实电话/HFP/听感未测，通知真实送达统一RD-091，不冒用旧通知证据证明电话能力。

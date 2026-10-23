@@ -227,10 +227,10 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 ## task: phone-calls-messages-20261023
 - 负责人：当前电脑接听与消息回复聊天
 - 开始：2026-10-23T06:05:53-07:00
-- 状态：简约界面b5a87ab已提交，#927/#928第一阶段通过，RD-091待实体；原电话目标仍受注册阻塞，保留独立工作区和未提交诊断改动。
+- 状态：#930–936电话门禁均未通过；延迟/激活/UWP宿主及UI线程/先连接顺序已对照，实验源码保留未提交；仅提交调查文字。
 - 目标：实现电脑接听/麦克风耳机通话和消息回复；先验证系统电话能力。
-- 范围：当前重做windows/floating.html、floating.css、notifications.css及通知设置呈现；保留回复状态/同步/小球/外观偏好，独立预览并补维护/验收文档。原电话探针未提交改动保留。
+- 范围：windows/phone-calls诊断及必要受支持伴随组件；当前先做平台注册/宿主验证，不改已完成界面。
 - 工作区：C:/Users/jacky/.codex/worktrees/phone-calls-messages/LinkOS；codex/phone-calls-messages；基线7d65688。
-- 共享资源：本任务#922–928均已关闭，自有1438预览/测试/临时身份已清理；无实际电话/业务消息、无日常安装/发布/推送。
-- 独立缓存区：D:/tool/LinkOS/.builds/phone-calls-messages-20261023；已删5775文件/7,891,594,073逻辑字节UI产物/原始证据，解除依赖junction；仅暂留电话下一步依赖的probe-target/exercise-identity.ps1。两张用户交付预览在visualizations目录保留。
-- 下一步：原消息f618367/#925与视觉b5a87ab/#927–928结果集中docs/verification/Phone_Calls_Messages_2026-10-23.md；电话#923注册失败，后续另取票验证已编译未测试的异步注册/父设备诊断，不持测试票改代码。
+- 共享资源：本任务#922–936均已关闭，自有1438预览/探针/临时身份已清理；无实际电话/业务消息、无日常安装/发布/推送。
+- 独立缓存区：D:/tool/LinkOS/.builds/phone-calls-messages-20261023；已删5775文件/7,891,594,073逻辑字节UI产物/原始证据，解除依赖junction；暂留未解决平台故障所需probe-target、uwp-target及exercise/compare复现脚本。两张用户交付预览在visualizations目录保留。
+- 下一步：确认Windows受支持调用契约或兼容系统/蓝牙环境；准确最小复现与剩余限制集中docs/verification/Phone_Calls_Messages_2026-10-23.md。当前实验源码/构建仍为该未解决故障依赖，保留工作区，不将参数/编译通过当电话成功。
