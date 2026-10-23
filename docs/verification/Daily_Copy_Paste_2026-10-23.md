@@ -17,3 +17,13 @@ Huawei PLA-AL10/API31，明确目标3EV0225618004634；原0.2.14/code17，同证
 实现 `2edfc14f1f24885e43ba2b46d40d225f3529a970`，第一阶段#905通过并释放：JDK21/共享Gradle依赖、独立worktree assembleDebug成功；官方LinkOS_API36/emulator-5580（Android16/API36，headless、2GiB/2核）安装本轮主APK，复用已装测试APK前拉取核对SHA256与#901的 `a63082c3673f19d53831652c662b8efc26b59aab29a912932b655f65dc8d2617` 完全相同，未变测试源码再次跑CopyGestureDeviceTest OK(2)。核对只改ChatService呈现，core144/原生文本路径等未变范围复用#901，不重跑整套回归。关闭自有AVD/进程、恢复overlay app-op default并删除设备截图后释放。
 
 本轮主APK SHA256 `233d766fc01e7cd86671351b9e43e727c21a4c5fa7b8775cd111455d15a868f3`；日常覆盖/文字预览待执行，临时备份仍为后续安装依赖，结束后按默认清理。
+
+## 最终交互增量
+
+#906中间标签包同签覆盖成功，运行时对比6份偏好仍完全相同，电脑共享ready；首张Home截图处于“正在连接”，只证明安装/数据保持，不作为就绪标签视觉通过。用户追加展开点胶囊收起、粘贴不展开、成功显示“粘贴成功”，按最终需求另做实现 `0521ddaa59cce69836689e6689978e8cb31eb84a`。
+
+ChatService拥有展开/反馈：展开胶囊显示“点击收起”且单击收起；共享ready单击仅短焦点同步，空/重复/失败显示短“未粘贴”并保持收起，不再回退打开聊天。共享未就绪仍可点开聊天；已展开的历史双击开主窗手势由这次单击收起取代，附件选择等原主窗路径保持。原电脑applied ACK/媒体完成的detail才映射“粘贴成功”，本地读/发送接受不算成功；1800ms后回动作提示。renderPanel同步contentDescription，隐藏/销毁取消Job与本地短覆盖文字，窗口/几何/core/协议不新增依赖或状态写入。限定解耦复查通过本次与直接调用链。
+
+第一阶段#907：双APK构建成功，API36本轮新测试APK执行CopyGestureDeviceTest OK(2)，覆盖真实短焦点与释放、手动复制/重复不展开、ACK前不报成功及applied后成功文字、展开点胶囊收起、关闭/隐藏。实际“粘贴成功”胶囊截图已查看，原App仍可见，无主窗/聊天展开；这是协议适配器ACK，不能代替真电脑实收。首设备子运行因SystemUI ANR挡启动而失败，查看系统窗口确认后选择Wait并热启动，同APK完整重跑通过，未改源码。旧Windows联调IslandClipboardScenario同步无新内容不展开的契约及关闭共享时检查草稿，本轮未重跑该整段Windows联调。
+
+最终主APK SHA256 `0a771ea5895d3ec8c35effb5764e31264c32657d6acb8ea77c5c612695860c4f`；下一阶段仅覆盖日常和就绪/手动提示实看，不重跑已失败的Chrome自动触发。

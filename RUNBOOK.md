@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-23最新胶囊动作：展开时点胶囊收起；共享ready时点“点击粘贴至电脑”只同步，不因空/重复/失败展开聊天，原applied ACK（或媒体完成）后短显示“粘贴成功”。未就绪仍可点开聊天，历史展开双击开主窗由此次单击收起替代。ChatService统一反馈与renderPanel描述；0521dda/#907双APK及API36增强CopyGestureDeviceTest2、成功截图通过。真实日常覆盖/原设置保持状态集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)，不将Chrome自动触发记为通过。
+
 胶囊手动粘贴提示（2026-10-23）：共享ready且无短反馈时显示“点击粘贴至电脑”，contentDescription同义；点击复用原真实焦点读取、立即释放/原ACK状态，无新内容仍展开聊天。入口ChatService.updateIslandLabel，仅呈现变化；实现2edfc14/#905第一阶段通过。日常Huawei已安装本轮基线0.2.15，原绑定/设置保持；Chrome自动触发#904未通过，手动路径真实实收通过，RD-089自动项不能称通过。准确本轮提示覆盖/视觉结果集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)。
 
 手机复制自动同步（2026-10-23）：在用户启用现有LinkOS无障碍、共享剪贴板已就绪且手机已解锁、紧凑胶囊可见时，精确复制按钮事件触发短焦点，仅同步新文本并立即释放；不打开主界面、不展开聊天、不恢复隐藏，识别不到仍可手动轻点胶囊。无障碍系统确认由用户完成；功能不要求启动投屏。入口为ClipboardCopyGesture/MirrorAccessibilityService/ChatService/AndroidClipboard，维护见[剪贴板指导](.agents/skills/linkos-feature-maintenance/references/clipboard.md#无障碍复制触发胶囊2026-10-23)。FIFO后构建core/双APK/lint，显式API36 emulator-5580运行CopyGestureDeviceTest（2项）和ClipboardDeviceTest#nativeClipboardWriteSensitivityAndProtocolGates（1项）；#901第一阶段通过，实际配对电脑实收/常用App/OEM/键盘与取消矩阵待RD-089，准确命令/摘要/失败与清理见[记录](docs/verification/Copy_Gesture_Focus_2026-10-23.md)。不自动安装日常版本。
