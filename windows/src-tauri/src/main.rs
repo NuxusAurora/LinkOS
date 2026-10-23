@@ -17,6 +17,7 @@ mod notifications;
 mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
+mod album_backup;
 mod photo_preview;
 mod content_thumbnail;
 mod media_bridge;
@@ -83,8 +84,23 @@ struct Business {
     chat:std::sync::Arc<chat::Hub>,
     clipboard:std::sync::Arc<clipboard::Hub>,
     peripherals:std::sync::Arc<peripherals::Hub>,
+    album:std::sync::Arc<album_backup::Hub>,
 }
 
+#[tauri::command]
+fn album_status(state:tauri::State<'_,Business>)->album_backup::Snapshot{state.album.snapshot()}
+#[tauri::command]
+async fn album_start(device:String,state:tauri::State<'_,Business>)->Result<Option<String>,String>{
+    let hub=state.album.clone();
+    let selected=rfd::AsyncFileDialog::new().set_title("选择相册备份文件夹").pick_folder().await;
+    match selected {Some(folder)=>hub.start(device,folder.path().to_path_buf()).map(Some),None=>Ok(None)}
+}
+#[tauri::command]
+fn album_prepare(id:String,state:tauri::State<'_,Business>)->Result<album_backup::Confirmation,String>{state.album.prepare(&id)}
+#[tauri::command]
+fn album_cleanup(id:String,token:String,state:tauri::State<'_,Business>)->Result<(),String>{state.album.cleanup(&id,&token)}
+#[tauri::command]
+fn album_cancel(id:String,state:tauri::State<'_,Business>)->Result<(),String>{state.album.cancel(&id)}
 #[tauri::command]
 async fn peripheral_status(state:tauri::State<'_,Business>)->Result<peripherals::Snapshot,String>{let hub=state.peripherals.clone();tauri::async_runtime::spawn_blocking(move||hub.snapshot()).await.map_err(|_|"手机工具状态不可用".into())}
 #[tauri::command]
@@ -277,7 +293,7 @@ fn main() {
             tauri::async_runtime::spawn(async move{loop{match media_progress.recv().await{Ok(row)=>clipboard_progress.media_progress(&row),Err(tokio::sync::broadcast::error::RecvError::Lagged(_))=>continue,Err(_)=>break}}});
             if config.testing() {tauri::async_runtime::block_on(service.start("127.0.0.1".into())).map_err(std::io::Error::other)?;}
             let endpoint=service.snapshot().wifi_endpoint;
-            app.manage(Business{files:service.files.clone(),chat:service.chat.clone(),clipboard:service.clipboard.clone(),peripherals:service.peripherals.clone()});
+            app.manage(Business{files:service.files.clone(),chat:service.chat.clone(),clipboard:service.clipboard.clone(),peripherals:service.peripherals.clone(),album:service.album.clone()});
                         let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
             let api_sessions=sessions.clone();
             let api_dir=state_dir.clone();
@@ -341,7 +357,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![album_status,album_start,album_prepare,album_cleanup,album_cancel,shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

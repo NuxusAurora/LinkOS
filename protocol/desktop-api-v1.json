@@ -425,6 +425,45 @@
       },
       "result": "Completed incoming task only; device/id resolve saved path. Reject reparse points. JPEG/PNG/GIF first frame/WebP/BMP retain 32 MiB source, 8192 per dimension, 25 MP and 128 MiB decode allocation limits. PDF first page via Windows.Data.Pdf; DOC/DOCX/XLS/XLSX/PPT/PPTX/ODT/ODS/ODP via system content thumbnail or installed LibreOffice private-copy PDF conversion; MP4/M4V/MOV/MKV/AVI/WEBM/WMV/3GP via Windows MediaComposition bounded frame extraction with system content thumbnail fallback/codec. PDF/Office source <=128 MiB, video <=2 GiB. Two bounded workers, 24-second PDF/video and 90-second Office timeout, 100-second thumbnail-only HTTP budget and kill-on-close process jobs. Missing component/codec, encrypted, malformed or oversized files fail explicitly; never return a type icon as content. Orientation-correct JPEG display copy <=160px, <=512 KiB; no original path input, mutation or persistent preview cache.",
       "legacy_history": "device may be empty only for a locally imported existing inbox entry with unknown sender; exact persisted id lookup required, never an arbitrary path or network grant."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/album-backup",
+      "result": "Read-only current album backup batch, progress, errors, directory and can_cleanup; never starts cleanup."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/start",
+      "body": {
+        "device": "64 lowercase hex trusted phone ID",
+        "directory": "existing absolute local destination folder"
+      },
+      "result": "Creates independent batch subdirectory and returns id; always preserves phone originals."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/prepare-cleanup",
+      "body": {
+        "id": "32 lowercase hex batch ID"
+      },
+      "result": "One-shot confirmation token with exact verified count, bytes and destination. Preparation does not delete."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/confirm-cleanup",
+      "body": {
+        "id": "32 lowercase hex batch ID",
+        "token": "one-shot token returned by prepare-cleanup after explicit user confirmation"
+      },
+      "result": "Optional cleanup only; rechecks final computer copy, phone content and Android system write grant; cancelled, changed, missing, disconnected and unverified items never delete."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/cancel",
+      "body": {
+        "id": "32 lowercase hex batch ID"
+      },
+      "result": "Cancels future work and current phone request; verified backup files remain."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",

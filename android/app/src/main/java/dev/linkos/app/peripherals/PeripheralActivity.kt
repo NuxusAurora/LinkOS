@@ -137,6 +137,7 @@ class PeripheralActivity:ComponentActivity() {
     private fun releaseIfStopped(){if(!started && permissionId==null && sharingPeer==null && !permissionSetup.busy)runtime.foregroundStarted(this,false)}
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
+        if(r.op=="album_delete"){startActivity(Intent(this,AlbumCleanupActivity::class.java).putExtra("id",id));return}
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
         if(checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED)startCapture(id)else{permissionId=id;permission.launch(name)}
     }

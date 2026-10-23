@@ -128,6 +128,7 @@ pub struct SessionService {
     pub clipboard: Arc<crate::clipboard::Hub>,
     pub notifications: Arc<crate::notifications::Hub>,
     pub peripherals: Arc<crate::peripherals::Hub>,
+    pub album: Arc<crate::album_backup::Hub>,
     pub screen: Arc<crate::screen::Hub>,
     pub video: Arc<crate::screen_video::Hub>,
     pub mirror: Arc<crate::mirror::Hub>,
@@ -149,7 +150,8 @@ impl SessionService {
     pub fn with_received_dir(dir:PathBuf,received:PathBuf)->Self {
         let files=crate::transfer::Hub::new(dir.clone(),received);
         let video=Arc::new(crate::screen_video::Hub::default());let mirror=crate::mirror::Hub::new(video.clone());
-        Self { notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
+        let peripherals=crate::peripherals::Hub::new(dir.clone(),files.clone());let album=crate::album_backup::Hub::new(peripherals.clone());
+        Self { album, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals,files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new(), waiting_for_wifi:false }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -198,7 +200,8 @@ impl SessionService {
         let mut service=Self::with_received_dir(dir.clone(),received.clone());
         service.port=0;service.loopback_only=true;
         service.files=crate::transfer::Hub::confined(dir.clone(),received);
-        service.peripherals=crate::peripherals::Hub::new(dir,service.files.clone());
+        service.peripherals=crate::peripherals::Hub::new(dir.clone(),service.files.clone());
+        service.album=crate::album_backup::Hub::confined(service.peripherals.clone(),dir.parent().unwrap_or(&dir).to_path_buf());
         service
     }
     pub fn snapshot(&self) -> Snapshot {

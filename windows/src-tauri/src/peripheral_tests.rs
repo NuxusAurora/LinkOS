@@ -1,6 +1,22 @@
 use super::*;
 use sha2::{Digest, Sha256};
 #[tokio::test]
+async fn album_shared_requests_preserve_digests_and_reject_invalid_parameters(){
+    let dir=temp();let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
+    let(_guard,mut output)=h.attach("s".into(),"d".into(),"Wi-Fi");hello(&h,"s");
+    let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/album-backup-v1.json")).unwrap();
+    for vector in contract["vectors"]["validRequests"].as_array().unwrap(){
+        let j:serde_json::Value=serde_json::from_str(vector.as_str().unwrap()).unwrap();let op=j["op"].as_str().unwrap();let entry=j["entry"].as_str().unwrap_or("");let digest=j["sha256"].as_str().unwrap_or("");
+        let id=h.album_request("d",op,entry,0,digest).unwrap();let actual:serde_json::Value=serde_json::from_str(output.recv().await.unwrap().to_text().unwrap()).unwrap();
+        assert_eq!(actual["op"],j["op"]);assert_eq!(actual["entry"].as_str().unwrap(),entry);assert_eq!(actual["sha256"].as_str().unwrap_or(""),digest);
+        h.route("s",&serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":"failed","detail":"end fixture"}).to_string()).unwrap();
+    }
+    let entry="b".repeat(32);let digest="c".repeat(64);
+    assert!(h.album_request("d","album_verify",&entry,0,"").is_err());assert!(h.album_request("d","album_verify",&entry,1,&digest).is_err());
+    assert!(h.album_request("d","album_delete",&entry,0,&"C".repeat(64)).is_err());assert!(h.album_request("d","album_fetch",&entry,0,&digest).is_err());
+    assert!(h.album_request("d","album",&entry,0,"").is_err());assert!(h.album_request("d","album_commit","content://private",0,&digest).is_err());
+}
+#[tokio::test]
 async fn service_shutdown_waits_for_inflight_bridge_start_cleanup(){
     let dir=temp();let mut service=crate::session::SessionService::isolated(dir.clone(),dir.join("received"));
     let (entered,waiting)=tokio::sync::oneshot::channel();let entered=Mutex::new(Some(entered));

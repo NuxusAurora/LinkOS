@@ -32,7 +32,12 @@
       "roots",
       "list",
       "fetch",
-      "stop"
+      "stop",
+      "album",
+      "album_fetch",
+      "album_verify",
+      "album_delete",
+      "album_commit"
     ],
     "id": "16 random bytes as lower hex",
     "entry": "opaque session-scoped entry or stopped request ID; never a path",
@@ -165,5 +170,6 @@
       "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}]}",
       "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"Virtual receiver\"}],\"extra\":true}"
     ]
-  }
+  },
+  "albumBackup": "See album-backup-v1.json; ordinary hello stays compatible with older desktops. Album operations require updated peers; never changes folder read-only behavior."
 }

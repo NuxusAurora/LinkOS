@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-23相册图片/视频备份与独立可选清理第一阶段#920通过、实体RD-090待集中，默认保留手机原文件；入口、契约、校验/确认/系统授权及验证见[相册备份指导](references/album-backup.md)。
+
 2026-10-23用户授权无障碍识别复制按钮、胶囊短焦点文本同步后立即释放、不打开主界面。维护入口见[剪贴板指导](references/clipboard.md#无障碍复制触发胶囊2026-10-23)，实际阶段集中 `docs/verification/Copy_Gesture_Focus_2026-10-23.md`；不承诺所有App事件可识别。
 
 2026-10-22 A5补齐PDF、Word/Excel/PPT及视频内容缩略图，私有worker/系统渲染/已有Office依赖/空图回退/预算与清理入口见[电脑工作台指导](references/desktop-workspace.md#a5-文档与视频缩略图2026-10-22)。实现c3255b6，第一阶段#897及有效子范围复用见A5_Content_Thumbnails_2026-10-22记录；实体扩展RD-088待集中，未安装日常/发布。

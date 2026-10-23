@@ -10,6 +10,8 @@ import kotlinx.coroutines.*
 class PhonePeripherals(private val context:Context,private val files:TransferController,private val fileAccess:AndroidFileAccess,private val scope:CoroutineScope,val open:()->PendingIntent,private val present:(PeripheralRequest)->Unit):PeripheralAccess {
     lateinit var controller:PeripheralController
     val folders=PhoneFolders(context)
+    val album=AlbumMedia(context){folders.allEnabled(it)}
+    val albumAuthorized=java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val workers=java.util.concurrent.ConcurrentHashMap<String,Job>()
     private data class Delivery(val transfer:String,val job:Job,val cleanup:()->Unit)
     private val deliveries=java.util.concurrent.ConcurrentHashMap<String,Delivery>()
@@ -22,6 +24,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             return
         }
         when(request.op) {
+            "album_delete" -> {controller.status(request.id,"waiting","请在手机确认清理已备份内容");present(request)}
             "camera","microphone","photo" -> {controller.status(request.id,"waiting",if(request.op=="photo")"正在打开拍照界面" else "正在开启手机采集");present(request)}
             "stop" -> {
                 runCatching {context.startService(Intent(context,CaptureService::class.java).putExtra("stopId",request.entry))}
@@ -33,6 +36,23 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                 val job=scope.launch(Dispatchers.IO,start=CoroutineStart.LAZY) {
                 try {
                     when(request.op) {
+                        "album" -> {
+                            val(rows,next)=album.list(peer,request.offset)
+                            ensureActive();check(controller.active(request.id))
+                            controller.listing(request.id,rows,next);controller.finish(request.id,"completed","相册已读取")
+                        }
+                        "album_fetch" -> withContext(Dispatchers.Main.immediate){deliver(request.id,fileAccess.selected(album.file(peer,request.entry)))}
+                        "album_verify" -> {
+                            album.verify(peer,request.entry,request.sha256){controller.active(request.id)}
+                            controller.finish(request.id,"completed","备份内容校验成功，手机原文件保留")
+                        }
+                        "album_commit" -> {
+                            val original=controller.current(request.entry)?:error("清理请求已失效")
+                            check(original.op=="album_delete" && original.sha256==request.sha256 && albumAuthorized.remove(original.id))
+                            album.delete(peer,original.entry,request.sha256){controller.active(request.id) && controller.active(original.id)}
+                            controller.finish(original.id,"completed","对应原文件已清理")
+                            controller.finish(request.id,"completed","对应原文件已清理")
+                        }
                         "roots","list" -> {
                             val (rows,next)=if(request.op=="roots")PeripheralProtocol.listingPage(folders.roots(peer),request.offset) else folders.list(peer,request.entry,request.offset)
                             ensureActive();if(!controller.active(request.id))return@launch
@@ -44,7 +64,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                             withContext(Dispatchers.Main.immediate){deliver(request.id,fileAccess.selected(uri))}
                         }
                     }
-                } catch(e:CancellationException){throw e} catch(e:Exception){controller.finish(request.id,"failed",if(e is FolderFailure)e.message?:"目录读取失败" else "手机目录读取失败，请重新授权或重试")}
+                } catch(e:CancellationException){throw e} catch(e:Exception){controller.finish(request.id,"failed",if(request.op.startsWith("album"))"相册操作失败，请检查权限、文件变化和 2 GiB 上限；未完成项目保留" else if(e is FolderFailure)e.message?:"目录读取失败" else "手机目录读取失败，请重新授权或重试")}
                 finally {workers.remove(request.id)}
             }
                 workers[request.id]=job;job.start()
@@ -73,14 +93,15 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
         }}catch(e:Exception){release();throw e}
     }
     override fun close() {
-        workers.values.toList().forEach {it.cancel()};workers.clear();folders.clearSession()
+        workers.values.toList().forEach {it.cancel()};workers.clear();folders.clearSession();album.clear();albumAuthorized.clear()
         deliveries.values.toList().forEach {it.job.cancel();it.cleanup()};deliveries.clear()
         pendingCleanups.values.toList().forEach {it()};pendingCleanups.clear()
         context.stopService(Intent(context,CaptureService::class.java))
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(7301)
     }
     fun unshare(peer:String) {
-        if(controller.state.value.connectedId==peer)controller.state.value.requests.filter {it.op in setOf("roots","list","fetch")}.forEach {r->
+        album.clear();albumAuthorized.clear()
+        if(controller.state.value.connectedId==peer)controller.state.value.requests.filter {it.op in setOf("roots","list","fetch","album","album_fetch","album_verify","album_delete")}.forEach {r->
             controller.finish(r.id,"failed","手机已撤回目录共享")
             workers.remove(r.id)?.cancel()
             deliveries.remove(r.id)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}

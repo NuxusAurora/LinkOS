@@ -12,7 +12,7 @@ import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
 import java.io.StringReader
 
-data class PeripheralRequest(val id:String,val op:String,val entry:String="",val offset:Int=0,val local:Boolean=false) {
+data class PeripheralRequest(val id:String,val op:String,val entry:String="",val offset:Int=0,val local:Boolean=false,val sha256:String="") {
     val cameraFlip:Boolean get()=op=="camera" && entry.isNotEmpty()
 }
 data class PeripheralEntry(val id:String,val name:String,val directory:Boolean,val size:Long,val mime:String,val modified:Long)
@@ -40,7 +40,7 @@ object PeripheralProtocol {
         check(index>offset || index>=entries.size) {"单个目录条目超出会话限制"}
         return rows to if(index<entries.size)index else null
     }
-    val operations=setOf("camera","microphone","photo","roots","list","fetch","stop")
+    val operations=setOf("camera","microphone","photo","roots","list","fetch","stop","album","album_fetch","album_verify","album_delete","album_commit")
     fun id()=ByteArray(16).also {SecureRandom().nextBytes(it)}.joinToString("") {"%02x".format(it)}
     fun validId(value:String)=value.matches(Regex("[0-9a-f]{32}"))
     fun parseStart(text:String):PeripheralRequest {
@@ -84,14 +84,17 @@ object PeripheralProtocol {
         JsonReader(StringReader(text)).use {reader->
             reader.strictness=Strictness.STRICT;reader.beginObject()
             while(reader.hasNext()){
-                val key=reader.nextName();require(key in setOf("v","type","id","op","entry","offset") && !values.containsKey(key))
+                val key=reader.nextName();require(key in setOf("v","type","id","op","entry","offset","sha256") && !values.containsKey(key))
                 if(key in setOf("v","offset")){require(reader.peek()==JsonToken.NUMBER);val n=reader.nextString();require(n.matches(Regex("0|[1-9][0-9]*")) && n.toIntOrNull()!=null);values[key]=n}
                 else {require(reader.peek()==JsonToken.STRING);values[key]=reader.nextString()}
             }
             reader.endObject();require(reader.peek()==JsonToken.END_DOCUMENT)
         }
         require(values["v"]=="1" && values["type"]=="peripheral_request")
-        val r=PeripheralRequest(values["id"]?:error("缺少请求 ID"),values["op"]?:error("缺少操作"),values["entry"]?:"",values["offset"]?.toInt()?:0)
+        val r=PeripheralRequest(values["id"]?:error("缺少请求 ID"),values["op"]?:error("缺少操作"),values["entry"]?:"",values["offset"]?.toInt()?:0,sha256=values["sha256"]?:"")
+        require(if(r.op in setOf("album_verify","album_delete","album_commit"))r.sha256.matches(Regex("[0-9a-f]{64}")) else "sha256" !in values)
+        require(r.op !in setOf("album_fetch","album_verify","album_delete","album_commit") || (validId(r.entry) && r.offset==0))
+        require(r.op!="album" || r.entry.isEmpty())
         require(validId(r.id) && r.op in operations && (r.entry.isEmpty() || validId(r.entry)) && r.offset in 0..20000)
         require(r.op !in setOf("list","fetch","stop") || validId(r.entry))
         require(!r.cameraFlip || r.offset==0)

@@ -766,3 +766,38 @@ async fn blocked_writer_keeps_reader_and_revocation_responsive(){
     timeout(Duration::from_millis(700),task).await.expect("write stall blocked revocation").unwrap().unwrap();
     drop(ws);drop(service);drop(shared);std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[tokio::test]
+#[ignore = "First-stage real API36 AlbumBackupBridgeDeviceTest, queue required"]
+async fn android_album_backup_host() {
+    let root=bridge_root("album-backup-device");std::fs::create_dir_all(&root).unwrap();
+    std::fs::create_dir_all(root.join("received")).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),root.join("received"));
+    service.port=bridge_port();service.start("127.0.0.1".into()).await.unwrap();service.qr("Album Backup Test PC".into()).unwrap();
+    let qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    println!("ANDROID_ALBUM_BACKUP_READY");
+    let result=tokio::time::timeout(Duration::from_secs(180),async{
+        let device=loop{if let Some(d)=service.snapshot().devices.into_iter().find(|d|d.connected){break d.device.device_id}tokio::time::sleep(Duration::from_millis(100)).await;};
+        service.album.start(device.clone(),root.clone()).unwrap();
+        loop{let s=service.album.snapshot();if s.phase=="completed"{assert_eq!(s.failed,0,"{:?}",s.errors);break}assert_ne!(s.phase,"failed","{}",s.detail);tokio::time::sleep(Duration::from_millis(100)).await;}
+        let s=service.album.snapshot();assert!(s.completed>=2);assert_eq!(s.cleaned,0);
+        let manifest:serde_json::Value=serde_json::from_slice(&std::fs::read(PathBuf::from(&s.directory).join("manifest.json")).unwrap()).unwrap();
+        for name in ["LinkOSAlbumBridge-image.jpg","LinkOSAlbumBridge-video.mp4"] {
+            let f=manifest["files"].as_array().unwrap().iter().find(|f|f["name"]==name).unwrap();
+            let (size,hash)=crate::album_backup::hash(std::path::Path::new(f["path"].as_str().unwrap())).unwrap();
+            assert_eq!(f["size"].as_u64().unwrap(),size);assert_eq!(f["sha256"].as_str().unwrap(),hash);
+        }
+        service.chat.send(&device,"album-default-preserved".into()).unwrap();
+        loop{if service.chat.snapshot().iter().any(|m|m.text=="album-originals-checked"){break}tokio::time::sleep(Duration::from_millis(100)).await;}
+        // Fail closed on any pre-existing emulator media: only these two owned fixtures may delete.
+        assert_eq!(s.completed,2,"cleanup test requires fixture-only MediaStore");
+        let confirmation=service.album.prepare(&s.id).unwrap();assert_eq!(confirmation.count,2);
+        service.album.cleanup(&s.id,&confirmation.token).unwrap();
+        loop{let c=service.album.snapshot();if c.phase=="cleaned"{assert_eq!(c.cleaned,2);break}assert_ne!(c.phase,"failed","{}",c.detail);tokio::time::sleep(Duration::from_millis(100)).await;}
+        service.chat.send(&device,"album-test-done".into()).unwrap();
+        crate::trust::atomic_write(&root.join("result.json"),&serde_json::to_vec(&serde_json::json!({"phase":"cleaned","completed":s.completed,"cleaned":2,"real_tls":true,"phone_originals":"verified unchanged BEFORE optional cleanup","deletion":"only owned image+video fixtures, explicit token and Android system grant, reverified commit"})).unwrap()).unwrap();
+        tokio::time::sleep(Duration::from_secs(2)).await;
+    }).await;
+    service.stop().await;assert!(result.is_ok(),"album bridge timed out");
+}

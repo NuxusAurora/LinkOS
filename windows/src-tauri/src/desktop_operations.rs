@@ -4,8 +4,14 @@ use serde::Deserialize;
 use serde_json::{json,Value};
 use std::{path::PathBuf,sync::Arc};
 
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlbumStart {pub device:String,pub directory:String}
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { AlbumStatus, AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -32,6 +38,11 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/files/open")=>{let c:Task=decode(body)?;if (!c.device.is_empty()&&!hex(&c.device,64)) || !hex(&c.id,32){return Err(400)}Command::Open(c)},
         ("POST","/v1/files/thumbnail")=>{let c:Task=decode(body)?;if (!c.device.is_empty()&&!hex(&c.device,64)) || !hex(&c.id,32){return Err(400)}Command::Thumbnail(c)},
         ("POST","/v1/files/folder")=>{let _:Empty=decode(body)?;Command::ReceivedFolder},
+        ("GET","/v1/album-backup")=>Command::AlbumStatus,
+        ("POST","/v1/album-backup/start")=>{let c:AlbumStart=decode(body)?;if !hex(&c.device,64) || c.directory.is_empty() || c.directory.len()>4096 || c.directory.chars().any(char::is_control){return Err(400)}Command::AlbumStart(c)},
+        ("POST","/v1/album-backup/prepare-cleanup")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::AlbumPrepare(c)},
+        ("POST","/v1/album-backup/confirm-cleanup")=>{let c:AlbumCleanup=decode(body)?;if !hex(&c.id,32) || !hex(&c.token,32){return Err(400)}Command::AlbumCleanup(c)},
+        ("POST","/v1/album-backup/cancel")=>{let c:Id=decode(body)?;if !hex(&c.id,32){return Err(400)}Command::AlbumCancel(c)},
         ("GET","/v1/peripherals")=>Command::Peripherals,
         ("GET","/v1/peripherals/devices")=>Command::PeripheralDevices,
         ("POST","/v1/peripherals/driver-website")=>{let _:Empty=decode(body)?;Command::DriverWebsite},
@@ -70,6 +81,12 @@ pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {
+        Command::AlbumStatus=>value(state.lock().await.album.snapshot()),
+        Command::AlbumStart(c)=>{let hub=state.lock().await.album.clone();let id=hub.start(c.device,c.directory.into())?;Ok(json!({"id":id}))},
+        Command::AlbumPrepare(c)=>value(state.lock().await.album.prepare(&c.id)?),
+        Command::AlbumCleanup(c)=>{state.lock().await.album.cleanup(&c.id,&c.token)?;Ok(json!({"accepted":true}))},
+        Command::AlbumCancel(c)=>{state.lock().await.album.cancel(&c.id)?;Ok(json!({"accepted":true}))},
+
         Command::Files=>{let hub=state.lock().await.files.clone();blocking(move||value(hub.snapshot())).await},
         Command::Send(c)=>{let hub=state.lock().await.files.clone();send_file(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},
         Command::SaveToPhone(c)=>{let hub=state.lock().await.files.clone();save_to_phone(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},

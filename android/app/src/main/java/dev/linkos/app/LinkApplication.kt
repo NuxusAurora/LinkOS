@@ -52,7 +52,7 @@ class LinkRuntime(val app:Application) {
         val manager=app.getSystemService(android.app.NotificationManager::class.java)
         manager.createNotificationChannel(android.app.NotificationChannel("linkos-peripheral-request","电脑外设请求",android.app.NotificationManager.IMPORTANCE_HIGH))
         val pending=android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(7301,androidx.core.app.NotificationCompat.Builder(app,"linkos-peripheral-request").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle(if(r.op=="photo")"手机拍照" else "使用手机${if(r.op=="camera")"摄像头" else "麦克风"}").setContentText("点此打开 LinkOS").setContentIntent(pending).setAutoCancel(true).build())
+        manager.notify(7301,androidx.core.app.NotificationCompat.Builder(app,"linkos-peripheral-request").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle(if(r.op=="album_delete")"清理已备份相册内容" else if(r.op=="photo")"手机拍照" else "使用手机${if(r.op=="camera")"摄像头" else "麦克风"}").setContentText("点此打开 LinkOS").setContentIntent(pending).setAutoCancel(true).build())
     }
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "scope": "Authenticated trusted session. Optional image/video album backup to PC; keep phone originals by default. Ordinary folders stay read-only.",
+  "operations": {
+    "album": "MediaStore images+videos, exclude pending/trashed, all-files access plus per-peer sharing enabled; paged <=4096 UTF-8 bytes, <=50 rows, <=20000 items (overflow fails before transfer). offset=0 refreshes session-scoped random handles.",
+    "album_fetch": "entry is session media handle. Transfer-v1 exact request/transfer binding and verified atomic receive, <=2 GiB/file.",
+    "album_verify": "sha256 lowercase 64 hex; hashes phone current bytes and size. Only matching verified handles can enter cleanup.",
+    "album_delete": "User separately confirmed exact batch and one-shot token on desktop. Hash PC copy first; Android system WRITE request grants only this item, no deletion yet; ready means permission granted, not deleted.",
+    "album_commit": "entry addresses ready album_delete request ID, matching sha256. Computer rehashes final copy AFTER Android grant, then phone hashes current media AGAIN before resolver.delete. Complete both request IDs. Disconnect/cancel/revoke/changed/missing/unverified fail closed."
+  },
+  "lifecycle": "No automatic cleanup. Rights and IDs expire on session close/revoke; restart requires new backup. Desktop final files and manifest persist. Cancellation retains successful backups and stops subsequent operations; already committed deletion cannot be undone.",
+  "compatibility": "Ordinary peripheral_hello unchanged so updated phone does not break existing tools on old desktop. Album workflow needs both updated clients. No raw phone paths/URIs on wire.",
+  "vectors": {
+    "validRequests": [
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_fetch\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_delete\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_commit\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
+    ],
+    "invalidRequests": [
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"offset\":1}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"content://media/x\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"unknown\":1}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"sha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+      "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
+      "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album_fetch\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
+    ]
+  }
+}

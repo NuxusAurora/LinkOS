@@ -254,14 +254,25 @@ impl Hub {
         offset: u32,
         audio: Option<u32>,
     ) -> Result<String, String> {
-        self.request_bound(device,op,entry,offset,audio,None)
+        self.request_bound_digest(device,op,entry,offset,audio,None,"")
     }
     fn request_bound(self:&Arc<Self>,device:&str,op:&str,entry:&str,offset:u32,audio:Option<u32>,binding:Option<(&str,&str)>)->Result<String,String> {
+        self.request_bound_digest(device,op,entry,offset,audio,binding,"")
+    }
+    pub(crate) fn album_request(self:&Arc<Self>,device:&str,op:&str,entry:&str,offset:u32,digest:&str)->Result<String,String>{
+        if !["album","album_fetch","album_verify","album_delete", "album_commit"].contains(&op) {return Err("相册操作无效".into());}
+        if (op=="album" && !entry.is_empty()) || (op!="album" && (offset!=0 || !protocol::valid_id(entry))) {return Err("相册参数无效".into());}
+        self.request_bound_digest(device,op,entry,offset,None,None,digest)
+    }
+    fn request_bound_digest(self:&Arc<Self>,device:&str,op:&str,entry:&str,offset:u32,audio:Option<u32>,binding:Option<(&str,&str)>,digest:&str)->Result<String,String>{
+        let needs_digest=["album_verify","album_delete", "album_commit"].contains(&op);
+        if (needs_digest && !(digest.len()==64 && digest.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))) || (!needs_digest && !digest.is_empty()) {return Err("备份摘要无效".into());}
         if ![
             "camera",
             "camera_flip",
             "microphone",
             "photo",
+            "album", "album_fetch", "album_verify", "album_delete", "album_commit",
             "roots",
             "list",
             "fetch",
@@ -312,7 +323,7 @@ impl Hub {
             result?;
             return Ok(entry.into());
         }
-        if ["list", "fetch"].contains(&op) && !protocol::valid_id(entry) {
+        if ["list", "fetch", "album_fetch", "album_verify", "album_delete", "album_commit"].contains(&op) && !protocol::valid_id(entry) {
             return Err("请先选择手机文件夹或文件".into());
         }
         if ["camera", "microphone"].contains(&op) && p.transport != "Wi-Fi" {
@@ -322,8 +333,8 @@ impl Hub {
             t.row.device == device
                 && live(&t.row.phase)
                 && (t.row.op == op
-                    || (["photo", "fetch"].contains(&op)
-                        && ["photo", "fetch"].contains(&t.row.op.as_str())))
+                    || (["photo", "fetch", "album_fetch"].contains(&op)
+                        && ["photo", "fetch", "album_fetch"].contains(&t.row.op.as_str())))
         }) {
             return Err("已有同类请求，请完成或停止后重试".into());
         }
@@ -369,7 +380,7 @@ impl Hub {
                 row,
                 session:session.clone(),
                 deadline: Instant::now()
-                    + Duration::from_secs(if op == "photo" { 300 } else if op=="camera_flip" {15} else { 60 }),
+                    + Duration::from_secs(if op == "photo" || op=="album_delete" || op=="album_commit" || op=="album_verify" { 600 } else if op=="camera_flip" {15} else { 60 }),
                 last_seq: None,
                 last_time: 0,
                 last_frame: Instant::now(),
@@ -380,6 +391,7 @@ impl Hub {
         // A stop/revoke during startup invalidates this reservation.
         self.starting.fetch_add(1,std::sync::atomic::Ordering::AcqRel);
         drop(s);
+        let digest=digest.to_string();
         let args=(id.clone(),session.clone(),device.to_string(),op.to_string(),output.clone(),entry.to_string());
         if binding.is_some() {
             // Reserve synchronously so a following cancellation always finds the task;
@@ -390,7 +402,7 @@ impl Hub {
             match std::thread::Builder::new().name("linkos-peripheral-start".into()).spawn(move||{
                 let _starting=Starting(&hub);
                 let (id,session,device,op,output,entry)=args;
-                if let Err(error)=hub.start_reserved(id.clone(),session.clone(),device,op.clone(),output,entry,offset,audio,false) {
+                if let Err(error)=hub.start_reserved(id.clone(),session.clone(),device,op.clone(),output,entry,offset,audio,false,&digest) {
                     let s=hub.state.lock().unwrap();
                     if s.peers.contains_key(&session) {let _=send(&failure_output,serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":"failed","detail":error.chars().take(200).collect::<String>()}));}
                 }
@@ -406,10 +418,10 @@ impl Hub {
         }
         let _starting=Starting(self);
         let (request_id,session,device,op,output,entry)=args;
-        self.start_reserved(request_id,session,device,op,output,entry,offset,audio,true)?;
+        self.start_reserved(request_id,session,device,op,output,entry,offset,audio,true,&digest)?;
         Ok(id)
     }
-    fn start_reserved(self:&Arc<Self>,id:String,session:String,device:String,op:String,output:mpsc::Sender<Message>,entry:String,offset:u32,audio:Option<u32>,desktop_selection:bool)->Result<(),String> {
+    fn start_reserved(self:&Arc<Self>,id:String,session:String,device:String,op:String,output:mpsc::Sender<Message>,entry:String,offset:u32,audio:Option<u32>,desktop_selection:bool,digest:&str)->Result<(),String> {
         {
             let s=self.state.lock().map_err(|_|"手机工具状态不可用")?;
             if !s.peers.contains_key(&session) || !s.tasks.get(&id).is_some_and(|t|live(&t.row.phase)){return Err("请求已取消或连接关闭".into());}
@@ -452,7 +464,7 @@ impl Hub {
         if let Err(e) = send(
             &output,
             // Existing peers safely reject this addressed camera request as a duplicate.
-            serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":if op=="camera_flip" {"camera"} else {op.as_str()},"entry":entry,"offset":offset}),
+            {let mut wire=serde_json::json!({"v":1,"type":"peripheral_request","id":id,"op":if op=="camera_flip" {"camera"} else {op.as_str()},"entry":entry,"offset":offset});if !digest.is_empty(){wire["sha256"]=serde_json::json!(digest);}wire},
         ) {
             let bridge=s.tasks.remove(&id).and_then(|t|t.bridge);drop(s);if let Some(bridge)=bridge {self.retire(bridge);}
             return Err(e);
@@ -491,12 +503,12 @@ impl Hub {
                 if v != 1
                     || features.len() > 8
                     || features.iter().any(|f| {
-                        !["camera", "microphone", "photo", "folders"].contains(&f.as_str())
+                        !["camera", "microphone", "photo", "folders", "album_backup"].contains(&f.as_str())
                     })
                 {
                     return Err("手机工具版本不兼容".into());
                 }
-                s.peers.get_mut(session).ok_or("连接已关闭")?.ready = true;
+                s.peers.get_mut(session).ok_or("连接已关闭")?.ready=true;
             }
             Control::Status {
                 v,
@@ -533,7 +545,7 @@ impl Hub {
                 if phase == "streaming" && !["camera", "microphone"].contains(&t.row.op.as_str()) {
                     return Err("手机状态不匹配".into());
                 }
-                if ["photo", "fetch"].contains(&op.as_str()) && phase == "completed" {
+                if ["photo", "fetch", "album_fetch"].contains(&op.as_str()) && phase == "completed" {
                     return Ok(());
                 }
                 t.row.phase = phase.clone();
@@ -560,7 +572,7 @@ impl Hub {
                     .filter(|t| t.session == session)
                     .ok_or("目录请求不存在")?;
                 if v != 1
-                    || !["roots", "list"].contains(&t.row.op.as_str())
+                    || !["roots", "list", "album"].contains(&t.row.op.as_str())
                     || entries.len() > 50
                     || next.is_some_and(|n| n > 20000)
                     || entries.iter().any(|e| {
@@ -585,7 +597,7 @@ impl Hub {
                     .ok_or("下载请求不存在")?;
                 if v != 1
                     || !protocol::valid_id(&transfer)
-                    || !["photo", "fetch"].contains(&t.row.op.as_str())
+                    || !["photo", "fetch", "album_fetch"].contains(&t.row.op.as_str())
                     || !t.row.transfer.is_empty()
                 {
                     return Err("文件请求关联无效".into());

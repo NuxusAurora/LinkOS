@@ -1,4 +1,11 @@
 use super::*;
+#[test] fn album_cleanup_routes_require_exact_batch_and_confirmation_token(){
+    let id="a".repeat(32);let token="b".repeat(32);
+    assert!(route("GET","/v1/album-backup",b"").is_ok());
+    assert!(route("POST","/v1/album-backup/prepare-cleanup",&body(json!({"id":id}))).is_ok());
+    assert!(route("POST","/v1/album-backup/confirm-cleanup",&body(json!({"id":id,"token":token}))).is_ok());
+    for payload in [json!({"id":id}),json!({"id":id,"token":""}),json!({"id":id,"token":token,"delete_all":true})]{assert!(route("POST","/v1/album-backup/confirm-cleanup",&body(payload)).is_err());}
+}
 fn body(extra:Value)->Vec<u8>{serde_json::to_vec(&extra).unwrap()}
 #[test]
 fn operation_routes_reject_ambiguous_or_unbounded_commands(){
