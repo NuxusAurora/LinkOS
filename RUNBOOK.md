@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+胶囊手动粘贴提示（2026-10-23）：共享ready且无短反馈时显示“点击粘贴至电脑”，contentDescription同义；点击复用原真实焦点读取、立即释放/原ACK状态，无新内容仍展开聊天。入口ChatService.updateIslandLabel，仅呈现变化；实现2edfc14/#905第一阶段通过。日常Huawei已安装本轮基线0.2.15，原绑定/设置保持；Chrome自动触发#904未通过，手动路径真实实收通过，RD-089自动项不能称通过。准确本轮提示覆盖/视觉结果集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)。
+
 手机复制自动同步（2026-10-23）：在用户启用现有LinkOS无障碍、共享剪贴板已就绪且手机已解锁、紧凑胶囊可见时，精确复制按钮事件触发短焦点，仅同步新文本并立即释放；不打开主界面、不展开聊天、不恢复隐藏，识别不到仍可手动轻点胶囊。无障碍系统确认由用户完成；功能不要求启动投屏。入口为ClipboardCopyGesture/MirrorAccessibilityService/ChatService/AndroidClipboard，维护见[剪贴板指导](.agents/skills/linkos-feature-maintenance/references/clipboard.md#无障碍复制触发胶囊2026-10-23)。FIFO后构建core/双APK/lint，显式API36 emulator-5580运行CopyGestureDeviceTest（2项）和ClipboardDeviceTest#nativeClipboardWriteSensitivityAndProtocolGates（1项）；#901第一阶段通过，实际配对电脑实收/常用App/OEM/键盘与取消矩阵待RD-089，准确命令/摘要/失败与清理见[记录](docs/verification/Copy_Gesture_Focus_2026-10-23.md)。不自动安装日常版本。
 
 A5文档/视频缩略图（2026-10-22）：`content_thumbnail.rs`接完成收件路径，PDF用系统第一页渲染、视频直接媒体抽帧并保留Shell回退；Office用系统内容图或已装LibreOffice的独立配置/私有副本，纯色系统图回退重渲染。缺组件显示短状态；安装组件后重启可清掉失败内存缓存。原件/历史与打开保持；thumbnail API单独100秒，其余API保持30秒。源码、格式、限额、FIFO和生成夹具/原生复跑集中[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md#a5-文档与视频缩略图2026-10-22)和[验收记录](docs/verification/A5_Content_Thumbnails_2026-10-22.md)；第一阶段#897通过，实体待RD-088。本轮未替换日常/发布。
