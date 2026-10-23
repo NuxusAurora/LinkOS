@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-电话默认手机音频（e9481a8）：耳机直接连接手机，双端开启可信通知同步，电话通知按能力协商显示真实原按钮。GET `/v1/calls`只读当前电话视图（audio=phone），POST `/v1/calls/action`严格接收device/id/revision/action，只执行当前原button；调用仍用`scripts/desktop-api.py --path ... --method POST --json ...`，不接受号码/任意Intent/回复文本。UI共用通知Hub，缺少按钮在手机处理；旧式通知锁屏仍需解锁，不显示虚假计时/耳机连接。完整入口、兼容/生命周期和重跑命令见[电话指导](.agents/skills/linkos-feature-maintenance/references/phone-calls.md)。最终#953第一阶段通过（复用#950/#941子范围），真实耳机/OEM/锁屏/连续来电与蓝牙承载待RD-092；准确失败及摘要见`docs/verification/Phone_Control_2026-10-23.md`。当前未更新日常安装/发布/推送。
+电话默认手机音频（e9481a8）：耳机直接连接手机，双端开启可信通知同步，电话通知按能力协商显示真实原按钮。GET `/v1/calls`只读当前电话视图（audio=phone），POST `/v1/calls/action`严格接收device/id/revision/action，只执行当前原button；调用仍用`scripts/desktop-api.py --path ... --method POST --json ...`，不接受号码/任意Intent/回复文本。UI共用通知Hub，缺少按钮在手机处理；旧式通知锁屏仍需解锁，不显示虚假计时/耳机连接。完整入口、兼容/生命周期和重跑命令见[电话指导](.agents/skills/linkos-feature-maintenance/references/phone-calls.md)。最终#953第一阶段通过（复用#950/#941子范围），真实耳机/OEM/锁屏/连续来电与蓝牙承载待RD-092；准确失败及摘要见`docs/verification/Phone_Control_2026-10-23.md`。本地main已含eb837e9并经#960核对，工作区/任务缓存已清理；本轮电话功能尚未更新日常安装/发布/推送。
 
 2026-10-23双端含相册版本先由#939本地安装，新增读取动效、修改日期/逐项选择、暂停/继续与暂停后显式清理实现59d15b0，#952/#949适用第一阶段通过、#954已合入，#955日常电脑EXE87551c37/业务PID12272已更新。入口在电脑：“读取相册→修改日期/逐项选择→选择位置并备份所选”；暂停等待当前文件校验，清理只限本次已校验项目且默认保留，须明确确认及手机系统授权。手机原相册协议未变；当时手机离线，重新连接后测试，实体新增范围仍RD-090。源码、复跑和交付/清理状态集中[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)及[控制记录](docs/verification/Album_Controls_2026-10-23.md)。实际收件、F:/111备份和手机原件是用户数据，任务清理不得删除；原始测试资料已按记录删除，后续从源码重建。
 

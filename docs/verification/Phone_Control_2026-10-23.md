@@ -35,3 +35,9 @@ UI实际应用HIG层级和44px原按钮、widgetkit紧凑/展开/窄窗大字与
 集成实现提交`db1e135f578379cdaac46715f3bafedb1127ff88`，双亲保留电话89e203c与main4ca5626历史；RD-092已更新此待测版本。后续仅文字更新可复用#956，运行输入改变需重新取号。
 
 合入申请#958因前序#957将main更新为8daeb17而主动撤回，未操作main。同步8daeb17只涉及7个Markdown文档：保留最新相册安装/清理事实、电话当前实现和各自真机状态，未把旧“电话仅设计”或旧“相册未安装”覆盖回来。529运行输入逐项哈希仍与#956相同，纯文字同步复用原验证，不重复设备测试。
+
+最终本地main为`eb837e9cb2fb65c73eccf0c751d6afb10a1a5dcf`：#959将8daeb17快进到此SHA，但合后原始字节哈希检查因两文本行尾而failed，未回退。核对仅android/gradlew.bat、scripts/desktop-api.py存在CRLF/LF差异，无非换行内容差异；#960在干净main对同SHA幂等快进核验passed，527文件原始字节相同、2文本规范化相同，529输入规范化摘要`d8c9cc4ea0f902add35603ceaab29cef1e3dc4076e810ebadd12e87ee4d2fda9`。两票均已立即释放，不把#959检查失败隐藏或当功能失败；运行结果沿用#956，真机仍RD-092待集中。
+
+收尾已删除自有D:/tool/LinkOS/.builds/phone-control-20261023（预检21,807文件/8,874,862,316逻辑字节，随后新增237字节核验JSON也已删除），另22文件/649,975字节的本工作区生成物，合计21,830文件/8,875,512,528逻辑字节；非磁盘净释放测量。首次删除遇旧失败构建的日志壳31084占用，已验证归属并关闭；再删93文件/1,088,421字节含前次剩余71文件/438,446字节，不重复累计。android/.kotlin、android/build、windows/dist、windows/src-tauri/gen及独立缓存均已不存在；仅解除自有windows/node_modules junction，共享目标保留。APK/EXE/截图/XML/日志/清单/原始核验资料不再可用，后续从源码配方重建。
+
+管理worktree已归档，磁盘路径与Git worktree登记均已移除；本聊天archived_worktree身份`C:\Users\jacky\.codex\worktrees\phone-calls-messages\LinkOS`，附件01a169bc-a302-7833-93d0-93d7801c01eb。旧Windows HFP/UWP未提交实验保存为可恢复快照，未夹带main，不删除恢复引用；共享依赖、日常安装和用户数据保持。本任务workbook活动条目已移除，#961仅上述六文档静态收尾，无新构建/实体/发布/推送。

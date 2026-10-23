@@ -1074,7 +1074,7 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 
 实现 `e9481a82abfc9548d1027bb4cb0014b5b833e207`；第一阶段最终#953通过：两次独立官方API36冷启动的真实NLS→固定TLS→DPAPI本机API原按钮→Telecom接听ACTIVE/挂断/拒接/旧revision409，共4检查、Android桥接各1/Rust宿主各1。复用#950 core146/双APK/lint0/真实通知适配2与#941 Rust221/Node36/浏览器19及Windows构建，准确摘要和历史失败见[专项记录](Phone_Control_2026-10-23.md)。本轮不采集电话音频，旧Windows HFP探针失败不作为本方案前置。消息真实送达继续原RD-091，本条不把submitted当送达。
 
-集成待测版本 `db1e135f578379cdaac46715f3bafedb1127ff88` 包含main4ca5626相册更新；#956合并工作树复验通过，Rust226/Node36/TS-Vite/完整Windows构建、Edge4及真实API接听/挂断/旧revision3检查通过。手机/电话领域运行输入不变，复用上述#953独立拒接及#950适配/构建结果；实体状态仍待用户集中，未把新主线或同版本已安装旧包算作本轮已部署。
+本地main待测版本 `eb837e9cb2fb65c73eccf0c751d6afb10a1a5dcf`（db1e135运行实现加纯文档同步）包含main8daeb17；#956合并工作树复验通过，Rust226/Node36/TS-Vite/完整Windows构建、Edge4及真实API接听/挂断/旧revision3检查通过。手机/电话领域运行输入不变，复用上述#953独立拒接及#950适配/构建结果；实体状态仍待用户集中，未把新主线或同版本已安装旧包算作本轮已部署。
 
 | ID | 范围/异常 | 准备 | 步骤/命令 | 通过标准 | 用户操作 | 状态 |
 | --- | --- | --- | --- | --- | --- | --- |

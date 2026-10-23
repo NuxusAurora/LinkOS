@@ -37,7 +37,7 @@ UI用scripts/check-phone-cards.mjs、check-notification-center.mjs及既有回�
 
 复现须另领FIFO并使用独立CARGO_TARGET_DIR，普通`cargo build --offline --manifest-path windows/phone-calls/Cargo.toml`不嵌入身份。对带身份开发探针，设置`LINKOS_CALL_PROBE_IDENTITY=1`构建，复制exe、package/AppxManifest.xml和图标到任务专属目录；仅已有开发模式下按受支持Add-AppxPackage -Register/-ExternalLocation建立自有开发身份。事先拒绝覆盖同名已有包，运行结束先确认自有进程退出/注册释放，再Remove-AppxPackage移除自己创建的包并核对；不导入证书或改变开发模式。模板CN仅开发身份，不得当正式签名或发布包。
 
-设计工作区保留未提交实验源码，不在main：`src/main.rs`新增AUMID、create_new绝对报告、最多5秒/21次注册复查、`--exercise-connect-first <候选sha256>`；Bluetooth配对筛选输出不等于接口Pairing状态。`src/uwp.rs`及`package/UwpManifest.xml`为可选`uwp-probe`开发宿主，CoreApplication主入口MTA、CoreWindow事件循环、UI线程发起授权、固定本包LocalState报告；build.rs仅此feature加APPCONTAINER且不嵌桌面身份。它们不被产品引用，不能当作可交付伴随组件。
+旧实验源码未进入产品提交，已随本聊天管理worktree保存为可恢复归档（身份和收尾见Phone_Control记录）；恢复后再独立取号调查：`src/main.rs`新增AUMID、create_new绝对报告、最多5秒/21次注册复查、`--exercise-connect-first <候选sha256>`；Bluetooth配对筛选输出不等于接口Pairing状态。`src/uwp.rs`及`package/UwpManifest.xml`为可选`uwp-probe`开发宿主，CoreApplication主入口MTA、CoreWindow事件循环、UI线程发起授权、固定本包LocalState报告；build.rs仅此feature加APPCONTAINER且不嵌桌面身份。它们不被产品引用，不能当作可交付伴随组件。
 
 #930–936已实际对照：21次注册复查、桌面直接/系统激活均注册false；UWP修正MTA后成功激活，但工作/UI线程授权均DeniedBySystem、退出1；桌面先ConnectAsync再RegisterApp仍connected=false/registered=false。两种宿主编译、参数2测试通过不等于电话第一阶段通过；所有电话门禁failed，临时包/进程清理，自有代码未提交、不合入。准确失败/复现及剩余限制集中上述验证记录，继续先读diff、重新FIFO；不要重复把这些已排除假设当待做工作。
 
