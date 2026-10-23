@@ -22,3 +22,5 @@
 限定解耦复查通过：版本仅沿既有打包/签名契约进入构建；业务与协议无变化，现有发布器拥有固定集合/摘要/原子切换/回滚。公告只从本仓库同版本Markdown生成新article，保留旧公告与资源/样式；有界单页指纹守卫部署独立使用aurora-release锁，不修改其他作品或通用官网源码。旧官网首次入口部署器不重复执行。
 
 任务独占根D:/tool/LinkOS/.builds/release-016-20261023；Cargo缓存从A5 target复制后只写本任务target，共享Node/.tools为junction，JDK/Gradle下载复用。实际导出、合入、发布和清理以本记录后续段为准，当前待执行。
+
+#912最终导出通过：package-release.py绑定34662a5/#911及上表四SHA，再生成并精确重建双patch、publisher.validate通过；同版本公告新增article后去掉该article，原官网页面逐字节保持。旧公告原SHA51afaff8d0dc0c0164f538788e991d4affc146134a256374c8ed537dc832e2cf，新公告SHA6da2bc46aaf1bd5a38d5fc680d1b70ddea4e47572910f95d5825ce703cf33381，Markdown源SHA0b59abd7e1b71c125183c802ea87cdcc0a9dfc0d9701d648164065759d00db94。发布不重跑官网首次入口脚本，单页采用原版本目录/页面摘要守卫、同锁备份/原子替换/HTTPS校验及失败回滚。
