@@ -2,7 +2,7 @@
 
 电话默认手机音频（e9481a8）：耳机直接连接手机，双端开启可信通知同步，电话通知按能力协商显示真实原按钮。GET `/v1/calls`只读当前电话视图（audio=phone），POST `/v1/calls/action`严格接收device/id/revision/action，只执行当前原button；调用仍用`scripts/desktop-api.py --path ... --method POST --json ...`，不接受号码/任意Intent/回复文本。UI共用通知Hub，缺少按钮在手机处理；旧式通知锁屏仍需解锁，不显示虚假计时/耳机连接。完整入口、兼容/生命周期和重跑命令见[电话指导](.agents/skills/linkos-feature-maintenance/references/phone-calls.md)。最终#953第一阶段通过（复用#950/#941子范围），真实耳机/OEM/锁屏/连续来电与蓝牙承载待RD-092；准确失败及摘要见`docs/verification/Phone_Control_2026-10-23.md`。当前未更新日常安装/发布/推送。
 
-2026-10-23双端含相册版本已本地安装，固定1e256f1/0.2.16/code19，实际SHA/数据保全/缓存清理集中[安装记录](docs/verification/Album_Daily_Update_2026-10-23.md)。相册当前入口在电脑；手机提供原可信会话的访问。用户新要求读取时读条、日期后逐项勾选、暂停/继续与暂停后显式清理，入口及测试见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)和[计划](docs/plans/Album_Backup_Controls.md)；实现59d15b0/第一阶段#952及#949有效子范围通过，交付与未测集中docs/verification/Album_Controls_2026-10-23.md；不能把已安装的旧全量版当作新控制已部署。实际备份目录是用户数据，任务清理不得删除；手机原件默认保留。
+2026-10-23双端含相册版本先由#939本地安装，新增读取动效、修改日期/逐项选择、暂停/继续与暂停后显式清理实现59d15b0，#952/#949适用第一阶段通过、#954已合入，#955日常电脑EXE87551c37/业务PID12272已更新。入口在电脑：“读取相册→修改日期/逐项选择→选择位置并备份所选”；暂停等待当前文件校验，清理只限本次已校验项目且默认保留，须明确确认及手机系统授权。手机原相册协议未变；当时手机离线，重新连接后测试，实体新增范围仍RD-090。源码、复跑和交付/清理状态集中[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)及[控制记录](docs/verification/Album_Controls_2026-10-23.md)。实际收件、F:/111备份和手机原件是用户数据，任务清理不得删除；原始测试资料已按记录删除，后续从源码重建。
 
 通知简约界面b5a87ab/逐条回复f618367：#927/#928及实体RD-091保留原范围；原通知直接回复仍须用户显式发送，submitted仅交给手机应用，unknown不自动重发，无能力显示手机回复。原Windows电脑音频#930–936失败记录是历史调查，不作为本轮手机音频控制的前置门槛，禁止将媒体共享当电话上下行音频。
 
