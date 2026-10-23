@@ -14,3 +14,7 @@ test("unsupported or older snapshots preserve conservative feedback",()=>{
   assert.equal(replyStatus({used:true}),"操作已提交或失效");
   assert.equal(replyStatus({used:true,result:"future-unknown"}),"操作已提交或失效");
 });
+test("call acknowledgements never claim connection and locked feedback names the operation",()=>{
+  assert.equal(replyStatus({used:true,result:"submitted",call:"ringing"}),"已请求手机处理");
+  assert.equal(replyStatus({used:false,result:"locked",call:"ongoing"}),"请先解锁手机，再点击操作");
+});

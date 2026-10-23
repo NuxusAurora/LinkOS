@@ -72,7 +72,7 @@ class PhoneNotificationListener:NotificationListenerService(){
     private val access get()=runtime.notificationAccess
     private val controller get()=runtime.notifications
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private data class Entry(val key:String,val id:String,val revision:String,val signature:String,val actions:Map<String,Notification.Action>,val at:Long,var used:Boolean=false)
+    private data class Entry(val key:String,val id:String,val revision:String,val signature:String,val actions:Map<String,Notification.Action>,val at:Long,val call:String?,var used:Boolean=false)
     private val entries=linkedMapOf<String,Entry>()
     private val pending=linkedMapOf<String,StatusBarNotification?>()
     private var pump:Job?=null
@@ -100,7 +100,7 @@ class PhoneNotificationListener:NotificationListenerService(){
     }
     private fun startPump(){if(pump?.isActive==true)return;pump=scope.launch {
         while(pending.isNotEmpty() && controller.ready()){
-            val key=pending.keys.first();val sbn=pending.remove(key)
+            val key=pending.entries.firstOrNull {it.value?.let {sbn->PhoneCallNotice.state(sbn.notification,this@PhoneNotificationListener,sbn.packageName)}!=null}?.key?:pending.keys.first();val sbn=pending.remove(key)
             removed.remove(key)?.let {controller.publish(NotificationControl(type="notification_remove",id=it))}
             if(sbn!=null)publish(sbn)
             delay(125)
@@ -113,42 +113,44 @@ class PhoneNotificationListener:NotificationListenerService(){
     private fun eligible(sbn:StatusBarNotification):Boolean{
         val n=sbn.notification
         if(sbn.user!=android.os.Process.myUserHandle() || !access.isAllowed(sbn.packageName) || sbn.packageName==packageName || n.visibility==Notification.VISIBILITY_SECRET || n.flags and Notification.FLAG_GROUP_SUMMARY!=0)return false
-        val content="${n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()}"
+        val content="${PhoneCallNotice.title(n)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()} ${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()}"
         return OtpExtractor.extract(content)==null && !Regex("验证码|校验码|动态码|驗證碼|verification.?code|security.?code|one.time|\\botp\\b",RegexOption.IGNORE_CASE).containsMatchIn(content)
     }
     private fun signature(sbn:StatusBarNotification):String{
         val n=sbn.notification
-        val raw="${sbn.postTime}|${n.`when`}|${n.flags}|${n.visibility}|${n.extras.getCharSequence(Notification.EXTRA_TITLE)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}|${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)}|${n.actions?.map {it.title.toString() to it.actionIntent.hashCode()}}"
+        val raw="${sbn.postTime}|${n.`when`}|${n.flags}|${n.visibility}|${n.category}|${PhoneCallNotice.state(n,this,sbn.packageName)}|${PhoneCallNotice.title(n)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}|${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)}|${n.actions?.map {it.title.toString() to it.actionIntent.hashCode()}}"
         return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}
     }
     private fun publish(sbn:StatusBarNotification){
         if(!eligible(sbn)){entries.remove(sbn.key)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))};return}
         if(entries.size>=100 && sbn.key !in entries){val oldest=entries.keys.first();entries.remove(oldest)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))}}
         val n=sbn.notification;val old=entries[sbn.key];val id=old?.id?:NotificationProtocol.id();val revision=NotificationProtocol.id()
-        val actions=n.actions.orEmpty().filter {a->a.actionIntent!=null && clean(a.title,80).isNotBlank() && (a.remoteInputs.isNullOrEmpty() || a.remoteInputs.size==1 && a.remoteInputs[0].allowFreeFormInput)}.take(3)
+        val actions=n.actions.orEmpty().filter {a->a.actionIntent!=null && clean(a.title,80).isNotBlank() && (a.remoteInputs.isNullOrEmpty() || a.remoteInputs.size==1 && a.remoteInputs[0].allowFreeFormInput)}.sortedBy {if(PhoneCallNotice.isControl(n,it.actionIntent))0 else 1}.take(3)
         val mapped=actions.associateBy {NotificationProtocol.id()};val rows=mapped.entries.toList()
         fun aid(i:Int)=rows.getOrNull(i)?.key.orEmpty()
         fun label(i:Int)=rows.getOrNull(i)?.value?.let {clean(it.title,80)}.orEmpty()
         fun kind(i:Int)=rows.getOrNull(i)?.value?.let {if(it.remoteInputs.isNullOrEmpty())"button" else "reply"}.orEmpty()
         val name=runCatching {packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName,0)).toString()}.getOrDefault(sbn.packageName)
-        val c=NotificationControl(type="notification_upsert",id=id,revision=revision,app=clean(name,128).ifBlank {"应用"},title=clean(n.extras.getCharSequence(Notification.EXTRA_TITLE),256),
+        val c=NotificationControl(type="notification_upsert",id=id,revision=revision,app=clean(name,128).ifBlank {"应用"},title=clean(PhoneCallNotice.title(n),256),
             text=clean(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT),1024),dismiss=if(sbn.isClearable)"yes" else "no",
-            a0=aid(0),l0=label(0),k0=kind(0),a1=aid(1),l1=label(1),k1=kind(1),a2=aid(2),l2=label(2),k2=kind(2))
-        entries[sbn.key]=Entry(sbn.key,id,revision,signature(sbn),mapped,SystemClock.elapsedRealtime())
+            a0=aid(0),l0=label(0),k0=kind(0),a1=aid(1),l1=label(1),k1=kind(1),a2=aid(2),l2=label(2),k2=kind(2),call=if(controller.callNotifications())PhoneCallNotice.state(n,this,sbn.packageName) else null)
+        entries[sbn.key]=Entry(sbn.key,id,revision,signature(sbn),mapped,SystemClock.elapsedRealtime(),c.call)
         if(!controller.publish(c))reset()
     }
     fun act(c:NotificationControl):String {
         if(!controller.ready() || !access.available())return "disabled"
         val entry=entries.values.find {it.id==c.id && it.revision==c.revision}?:return "expired"
-        if(entry.used || SystemClock.elapsedRealtime()-entry.at>=600000)return "expired"
+        if(entry.used || SystemClock.elapsedRealtime()-entry.at>=if(entry.call in setOf("ongoing","unknown"))86400000 else 600000)return "expired"
         val sbn=runCatching {getActiveNotifications(arrayOf(entry.key))?.singleOrNull()}.getOrNull()?:return "expired"
         if(!eligible(sbn) || signature(sbn)!=entry.signature)return "expired"
-        if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return "locked"
+        val locked=getSystemService(KeyguardManager::class.java).isDeviceLocked
         if(c.action=="dismiss"){
+            if(locked)return "locked"
             if(!sbn.isClearable || !c.text.isNullOrEmpty())return "failed"
             entry.used=true;cancelNotification(entry.key);return "dismissed"
         }
         val action=entry.actions[c.action]?:return "expired"
+        if(locked && (!c.text.isNullOrEmpty() || !PhoneCallNotice.allowsLocked(this,sbn.packageName,sbn.notification,action)))return "locked"
         val input=action.remoteInputs.orEmpty();val intent=Intent()
         if(input.isNotEmpty()){
             if(input.size!=1 || !input[0].allowFreeFormInput || c.text.isNullOrBlank())return "failed"

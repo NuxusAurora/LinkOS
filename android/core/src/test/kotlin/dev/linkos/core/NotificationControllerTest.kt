@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class NotificationControllerTest {
-    private class Socket:SecureConnection {
+    private class Socket(override val callNotificationsV1:Boolean=false):SecureConnection {
         val sent=mutableListOf<String>();override val serverPublicKey=byteArrayOf()
         override suspend fun receive()=error("unused");override fun send(text:String){sent+=text};override fun close(){}
     }
@@ -14,6 +14,13 @@ class NotificationControllerTest {
     private fun frame(c:NotificationControl)=SessionFrame.Text(NotificationProtocol.encode(c))
     private val mode=NotificationControl(type="notification_mode",enabled="on")
     private val command=NotificationControl(type="notification_action",request="a".repeat(32),id="b".repeat(32),revision="c".repeat(32),action="d".repeat(32),text="回复")
+    @Test fun callMetadataOnlyLeavesOnANegotiatedConnection()=runTest {
+        val call=NotificationControl(type="notification_upsert",id="b".repeat(32),revision="c".repeat(32),app="电话",title="来电",text="",dismiss="no",a0="d".repeat(32),l0="接听",k0="button",a1="",l1="",k1="",a2="",l2="",k2="",call="ringing")
+        for(supported in listOf(false,true)){
+            val c=NotificationController(Port());val socket=Socket(supported);c.configure(true,true);c.connected(target,socket);c.frame(frame(mode));assertTrue(c.publish(call));
+            assertEquals(if(supported)"ringing" else null,NotificationProtocol.parse(socket.sent.last()).call)
+        }
+    }
     @Test fun automaticDefaultsWaitForNewCapabilityOrLegacyOptIn()=runTest{
         val p=Port();val c=NotificationController(p);val old=Socket();c.configure(true,true,requireExperience=true);c.connected(target,old);assertTrue(old.sent.isEmpty());assertFalse(c.ready())
         c.frame(frame(mode));assertTrue(c.ready());assertEquals("on",NotificationProtocol.parse(old.sent.last()).enabled)

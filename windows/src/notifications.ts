@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import {createPeerContext} from "./peer-context.mjs";
 import {replyStatus} from "./notification-reply.mjs";
 type Action={id:string;label:string;kind:string};
-export type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean;result?:string};
+export type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean;result?:string;call?:"ringing"|"ongoing"|"unknown"|null};
 export type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
 type Options={compact?:boolean;onSnapshot?:(snapshot:Snapshot)=>void};
 export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void,options:Options={}){
@@ -32,7 +32,8 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
     const keys=new Set(snapshot.items.map(i=>i.id+i.revision));for(const key of drafts.keys())if(!keys.has(key))drafts.delete(key);
     if(!snapshot.items.length){list.append(node("p",snapshot.ready?"暂无通知":"连接手机并开启通知同步"));return}
     for(const item of snapshot.items){
-      const row=document.createElement("article");row.className="notification-row";row.append(node("small",item.app),node("h2",item.title),node("p",item.text));
+      const row=document.createElement("article");row.className="notification-row";row.append(node("small",item.app),node("h2",item.call&&!item.title.trim()?(item.call==="ringing"?"未知来电":"电话"):item.title),node("p",item.text));
+      if(item.call){row.classList.add("notification-call");const state=node("strong",item.call==="ringing"?"来电":item.call==="ongoing"?"电话进行中":"通话通知");state.className="notification-call-state";row.prepend(state);row.append(node("small","声音由手机处理"));}
       const busy=sending.has(item.id+item.revision);
       const buttons=document.createElement("div");buttons.className="notification-actions";
       for(const action of item.actions){
@@ -45,7 +46,8 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
           buttons.append(form);
         }else{const button=node("button",action.label);button.className="secondary";button.disabled=!snapshot.ready||item.used||busy;button.onclick=()=>void act(item,action.id);buttons.append(button)}
       }
-      if(!item.actions.some(a=>a.kind==="reply"))buttons.append(node("small","请在手机回复"));
+      if(item.call){if(!item.actions.some(a=>a.kind==="button"))buttons.append(node("small","请在手机处理"));}
+      else if(!item.actions.some(a=>a.kind==="reply"))buttons.append(node("small","请在手机回复"));
       const feedback=busy?"等待手机确认":replyStatus(item);
       if(feedback){const label=node("small",feedback);label.className="notification-result";label.setAttribute("role","status");buttons.append(label)}row.append(buttons);list.append(row);
     }

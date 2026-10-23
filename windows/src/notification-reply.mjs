@@ -1,6 +1,8 @@
 // Presentation labels only. Request/session/revision validation belongs to the Hub.
-/** @param {{result?:string,used:boolean}} item */
+/** @param {{result?:string,used:boolean,call?:string|null}} item */
 export function replyStatus(item) {
+  if(item.call && item.result==="locked")return "请先解锁手机，再点击操作";
+  if(item.call && item.result==="submitted")return "已请求手机处理";
   const labels = {
     idle:"", pending:"等待手机确认", submitted:"已提交给手机应用", dismissed:"已请求关闭通知",
     locked:"请先解锁手机，再点击回复", disabled:"手机通知同步已关闭", expired:"通知已更新或过期",

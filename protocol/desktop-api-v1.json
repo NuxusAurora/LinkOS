@@ -273,7 +273,7 @@
     {
       "method": "GET",
       "path": "/v1/notifications",
-        "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status. Each item adds result: idle/pending/submitted/dismissed/locked/expired/disabled/failed/unknown, bound to its current revision. submitted is not delivery; unknown after 10 seconds prevents resend. No message body or reply is persisted."
+      "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status. Each item adds result: idle/pending/submitted/dismissed/locked/expired/disabled/failed/unknown, bound to its current revision. submitted is not delivery; unknown after 10 seconds prevents resend. No message body or reply is persisted."
     },
     {
       "method": "PUT",
@@ -464,6 +464,22 @@
         "id": "32 lowercase hex batch ID"
       },
       "result": "Cancels future work and current phone request; verified backup files remain."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/calls",
+      "result": "Read-only view of the selected notification Hub: device, ready, detail, audio=phone, pending and current call notification items. call is ringing/ongoing/unknown from the phone notification, not proof of connected audio or headset. No separate mutable call state."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/calls/action",
+      "body": {
+        "device": "current trusted device ID",
+        "id": "current notification ID, 32 lowercase hex",
+        "revision": "current revision, 32 lowercase hex",
+        "action": "advertised original button ID, 32 lowercase hex"
+      },
+      "result": "request ID only. Requires exactly one matching enabled session, negotiated call metadata and current call notification button. No text, number, arbitrary intent or dismiss. Observe revision/result changes; never auto retry. Audio always stays on the phone."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",

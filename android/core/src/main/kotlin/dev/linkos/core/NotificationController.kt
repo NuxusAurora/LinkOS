@@ -8,7 +8,7 @@ import java.security.SecureRandom
 data class NotificationControl(val v:Int=1,val type:String,val enabled:String?=null,val id:String?=null,val revision:String?=null,
     val app:String?=null,val title:String?=null,val text:String?=null,val dismiss:String?=null,
     val a0:String?=null,val l0:String?=null,val k0:String?=null,val a1:String?=null,val l1:String?=null,val k1:String?=null,val a2:String?=null,val l2:String?=null,val k2:String?=null,
-    val request:String?=null,val action:String?=null,val status:String?=null)
+    val request:String?=null,val action:String?=null,val status:String?=null,val call:String?=null)
 object NotificationProtocol {
     fun id()=ByteArray(16).also {SecureRandom().nextBytes(it)}.joinToString(""){"%02x".format(it)}
     fun validId(s:String?)=s?.matches(Regex("[0-9a-f]{32}"))==true
@@ -28,7 +28,8 @@ object NotificationProtocol {
                 require(validText(f.getValue("text"),1024))
             }
             "notification_upsert"->{
-                require(f.keys==base+setOf("id","revision","app","title","text","dismiss","a0","l0","k0","a1","l1","k1","a2","l2","k2"))
+                val fields=base+setOf("id","revision","app","title","text","dismiss","a0","l0","k0","a1","l1","k1","a2","l2","k2")
+                require(f.keys==fields || f.keys==fields+"call" && f["call"] in setOf("ringing","ongoing","unknown"))
                 require(validId(f["id"]) && validId(f["revision"]) && f["dismiss"] in setOf("yes","no"))
                 require(f.getValue("app").isNotBlank() && validText(f.getValue("app"),128) && validText(f.getValue("title"),256) && validText(f.getValue("text"),1024))
                 val ids=mutableSetOf<String>();for(i in 0..2){val a=f.getValue("a$i");val l=f.getValue("l$i");val k=f.getValue("k$i")
@@ -74,7 +75,8 @@ class NotificationController(private val port:NotificationPort,private val now:(
     private fun send(c:NotificationControl):Boolean{if(requiresExperience && !peerSpoke && socket?.experienceV1!=true)return false; return try{socket?.send(NotificationProtocol.encode(c))?:return false;true}catch(_:Exception){
         socket?.close();socket=null;port.reset();mutable.value=state.value.copy(connected=false,peerEnabled=false,detail="通知连接已中断");false
     }}
-    fun publish(c:NotificationControl):Boolean=ready() && send(c)
+    fun callNotifications()=socket?.callNotificationsV1==true
+    fun publish(c:NotificationControl):Boolean=ready() && send(if(callNotifications())c else c.copy(call=null))
     fun failClosed(){socket?.close();socket=null;port.reset();results.clear();mutable.value=state.value.copy(connected=false,peerEnabled=false,detail="通知过多，请重新连接")}
     override suspend fun frame(frame:SessionFrame){
         val c=NotificationProtocol.parse((frame as SessionFrame.Text).value)

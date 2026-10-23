@@ -35,6 +35,11 @@ fn notification_routes_are_explicit_and_strict(){
     for body in [r#"{"device":"p","enabled":"yes"}"#,r#"{"device":"p","enabled":true,"enabled":false}"#,r#"{"device":"p","enabled":true,"intent":"bad"}"#]{assert!(route(&request("PUT","/v1/notifications/configuration",body),body.as_bytes()).is_err());}
     assert!(route(&request("POST","/v1/notifications/action",r#"{"device":"p","id":"x"}"#),br#"{"device":"p","id":"x"}"#).is_err());
 }
+#[test]fn call_routes_never_accept_reply_text_or_an_intent(){
+    let request=parse_header(b"POST /v1/calls/action HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    assert!(matches!(route(&request,br#"{"device":"p","id":"b","revision":"c","action":"d"}"#),Ok(Command::CallAction(_))));
+    for body in [br#"{"device":"p","id":"b","revision":"c","action":"d","text":"reply"}"#.as_slice(),br#"{"device":"p","id":"b","revision":"c","action":"d","intent":"tel:123"}"#.as_slice()]{assert!(route(&request,body).is_err());}
+}
 #[test]fn notification_center_only_accepts_bounded_presentation_commands(){
     let request=parse_header(b"POST /v1/ui/notification-center HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 17\r\n\r\n").unwrap();
     for body in [r#"{"action":"open"}"#,r#"{"action":"collapse"}"#,r#"{"action":"hide"}"#]{assert!(matches!(route(&request,body.as_bytes()),Ok(Command::NotificationCenter(_))));}

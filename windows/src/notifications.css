@@ -28,6 +28,9 @@
 .notification-actions>.secondary { background:transparent; border:0; color:var(--muted,#73737e); padding-left:0; }
 .notification-actions small { font-size:.8125rem; color:var(--muted,#73737e); line-height:1.6; }
 .notification-result { flex-basis:100%; }
+.notification-call-state { display:block; font-size:.8125rem; line-height:1.5; font-weight:600; margin-bottom:6px; color:var(--ink,#202024); }
+.notification-call>.notification-actions { margin-top:12px; }
+.notification-call .notification-actions>.secondary { border:1px solid var(--border,#e8e8ed); padding:9px 18px; color:var(--ink,#202024); }
 .notification-settings input:focus-visible,.notification-settings select:focus-visible { outline:2px solid var(--blue,#0066cc); outline-offset:4px; }
 @media(max-width:600px) { .notification-settings { gap:12px; } }
 @media(prefers-reduced-motion:reduce) { .notification-toggle input,.notification-toggle input::after,.notification-actions form { transition:none; } }

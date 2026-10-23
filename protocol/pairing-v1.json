@@ -366,5 +366,6 @@
         "valid": false
       }
     ]
-  }
+  },
+  "call_notification_capability": "Optional pinned Wi-Fi control X-LinkOS-Call-Notifications: 1 request/echo or Bluetooth TLS ALPN linkos-call-notifications-v1 (implies content/name sync). Only after authenticated ready may notification-v1 call metadata be sent. Not on media sockets; older peers retain original notification fields and actions."
 }

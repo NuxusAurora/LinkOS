@@ -106,6 +106,8 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
             Ok(Command::UpdateInstall(command))
         },
         ("GET","/v1/notifications")=>Ok(Command::NotificationStatus),
+        ("GET","/v1/calls")=>Ok(Command::CallStatus),
+        ("POST","/v1/calls/action")=>serde_json::from_slice(body).map(Command::CallAction).map_err(|_|400),
         ("PUT","/v1/notifications/configuration")=>serde_json::from_slice(body).map(Command::NotificationConfigure).map_err(|_|400),
         ("POST","/v1/notifications/action")=>serde_json::from_slice(body).map(Command::NotificationAction).map_err(|_|400),
         ("GET","/v1/chat")=>Ok(Command::ChatStatus),

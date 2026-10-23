@@ -10,12 +10,13 @@ use tokio_tungstenite::tungstenite::Message;
 pub enum Control {
     #[serde(rename="notification_mode")] Mode{v:u8,enabled:String},
     #[serde(rename="notification_clear")] Clear{v:u8},
-    #[serde(rename="notification_upsert")] Upsert{v:u8,id:String,revision:String,app:String,title:String,text:String,dismiss:String,a0:String,l0:String,k0:String,a1:String,l1:String,k1:String,a2:String,l2:String,k2:String},
+    #[serde(rename="notification_upsert")] Upsert{v:u8,id:String,revision:String,app:String,title:String,text:String,dismiss:String,a0:String,l0:String,k0:String,a1:String,l1:String,k1:String,a2:String,l2:String,k2:String,#[serde(default,skip_serializing_if="Option::is_none",deserialize_with="call_field")]call:Option<String>},
     #[serde(rename="notification_remove")] Remove{v:u8,id:String},
     #[serde(rename="notification_action")] Action{v:u8,request:String,id:String,revision:String,action:String,text:String},
     #[serde(rename="notification_result")] Result{v:u8,request:String,status:String},
 }
 pub fn valid_id(s:&str)->bool{crate::transfer_protocol::valid_id(s)}
+fn call_field<'de,D:serde::Deserializer<'de>>(d:D)->Result<Option<String>,D::Error>{String::deserialize(d).map(Some)}
 fn text(s:&str,max:usize)->bool{s.len()<=max && !s.chars().any(|c|c.is_control() && c!='\n' && c!='\t')}
 impl Control {
     pub fn parse(raw:&str)->Result<Self,String>{
@@ -27,9 +28,9 @@ impl Control {
             Self::Remove{v,id}=>*v==1 && valid_id(id),
             Self::Result{v,request,status}=>*v==1 && valid_id(request) && ["submitted","dismissed","expired","disabled","locked","failed"].contains(&status.as_str()),
             Self::Action{v,request,id,revision,action,text:t}=>*v==1 && valid_id(request) && valid_id(id) && valid_id(revision) && (action=="dismiss" || valid_id(action)) && text(t,1024),
-            Self::Upsert{v,id,revision,app,title,text:t,dismiss,a0,l0,k0,a1,l1,k1,a2,l2,k2}=>{
+            Self::Upsert{v,id,revision,app,title,text:t,dismiss,a0,l0,k0,a1,l1,k1,a2,l2,k2,call}=>{
                 let mut ids=std::collections::BTreeSet::new();
-                *v==1 && valid_id(id) && valid_id(revision) && !app.trim().is_empty() && text(app,128) && text(title,256) && text(t,1024) && ["yes","no"].contains(&dismiss.as_str()) &&
+                *v==1 && valid_id(id) && valid_id(revision) && !app.trim().is_empty() && text(app,128) && text(title,256) && text(t,1024) && ["yes","no"].contains(&dismiss.as_str()) && call.as_ref().is_none_or(|v|["ringing","ongoing","unknown"].contains(&v.as_str())) &&
                 [(a0,l0,k0),(a1,l1,k1),(a2,l2,k2)].into_iter().all(|(a,l,k)|if a.is_empty(){l.is_empty() && k.is_empty()}else{valid_id(a) && ids.insert(a) && !l.trim().is_empty() && text(l,80) && ["button","reply"].contains(&k.as_str())})
             }
         };if !valid{return Err("通知字段无效".into())}Ok(c)
@@ -38,8 +39,9 @@ impl Control {
 }
 pub fn handles(raw:&str)->bool{serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v|v["type"].as_str().map(|t|t.starts_with("notification_"))).unwrap_or(false)}
 #[derive(Clone,Serialize)] pub struct Action {pub id:String,pub label:String,pub kind:String}
-#[derive(Clone,Serialize)] pub struct Item {pub id:String,pub revision:String,pub app:String,pub title:String,pub text:String,pub dismiss:bool,pub actions:Vec<Action>,pub used:bool,pub result:String,#[serde(skip)] at:Instant}
-struct Peer {device:String,output:mpsc::Sender<Message>,enabled:bool,items:BTreeMap<String,Item>,rate:usize,at:Instant}
+#[derive(Clone,Serialize)] pub struct Item {pub id:String,pub revision:String,pub app:String,pub title:String,pub text:String,pub dismiss:bool,pub actions:Vec<Action>,pub used:bool,pub result:String,pub call:Option<String>,#[serde(skip)] at:Instant}
+impl Item {fn fresh(&self)->bool{self.at.elapsed()<Duration::from_secs(if matches!(self.call.as_deref(),Some("ongoing"|"unknown")){86400}else{600})}}
+struct Peer {device:String,output:mpsc::Sender<Message>,enabled:bool,calls:bool,items:BTreeMap<String,Item>,rate:usize,at:Instant}
 struct Pending {session:String,id:String,revision:String,at:Instant}
 struct State {device:Option<String>,automatic:bool,peers:BTreeMap<String,Peer>,pending:BTreeMap<String,Pending>,detail:String}
 // A timed-out request may already have reached the phone. Never make it resendable.
@@ -78,13 +80,16 @@ impl Hub {
         self.attach_experience(session,device,false)
     }
     pub fn attach_experience(self:&Arc<Self>,session:String,device:String,experience:bool)->(Guard,mpsc::Receiver<Message>){
+        self.attach_calls(session,device,experience,false)
+    }
+    pub fn attach_calls(self:&Arc<Self>,session:String,device:String,experience:bool,calls:bool)->(Guard,mpsc::Receiver<Message>){
         let (tx,rx)=mpsc::channel(32);let mut s=self.state.lock().unwrap();
         if s.automatic && experience && (s.device.is_none() || !s.peers.values().any(|p|Some(&p.device)==s.device.as_ref())) {
             s.device=Some(device.clone());s.pending.clear();s.detail="等待手机通知权限".into();
             for p in s.peers.values_mut(){p.items.clear();let _=p.output.try_send(Control::Mode{v:1,enabled:"off".into()}.message().unwrap());}
         }
         if s.device.as_ref()==Some(&device) && (!s.automatic || experience){let _=tx.try_send(Control::Mode{v:1,enabled:"on".into()}.message().unwrap());}
-        s.peers.insert(session.clone(),Peer{device,output:tx,enabled:false,items:BTreeMap::new(),rate:0,at:Instant::now()});
+        s.peers.insert(session.clone(),Peer{device,output:tx,enabled:false,calls,items:BTreeMap::new(),rate:0,at:Instant::now()});
         (Guard{hub:self.clone(),session},rx)
     }
     pub fn route(&self,session:&str,raw:&str)->Result<(),String>{
@@ -100,12 +105,13 @@ impl Hub {
                 if !p.enabled{s.pending.retain(|_,v|v.session!=session);}s.detail="通知设置已更新".into();},
             Control::Clear{..}=>{p.items.clear();s.pending.retain(|_,v|v.session!=session);},
             Control::Remove{id,..}=>{p.items.remove(&id);s.pending.retain(|_,v|v.session!=session || v.id!=id);},
-            Control::Upsert{id,revision,app,title,text,dismiss,a0,l0,k0,a1,l1,k1,a2,l2,k2,..}=>{
+            Control::Upsert{id,revision,app,title,text,dismiss,a0,l0,k0,a1,l1,k1,a2,l2,k2,call,..}=>{
                 if selected.as_ref()!=Some(&p.device) || !p.enabled{return Err("通知同步未开启".into())}
+                if call.is_some() && !p.calls{return Err("未协商电话通知".into())}
                 if p.items.get(&id).is_some_and(|i|i.revision==revision){return Ok(())}
                 if p.items.len()>=100 && !p.items.contains_key(&id){return Err("通知数量超限".into())}
                 let actions=[(a0,l0,k0),(a1,l1,k1),(a2,l2,k2)].into_iter().filter(|(a,_,_)|!a.is_empty()).map(|(id,label,kind)|Action{id,label,kind}).collect();
-                p.items.insert(id.clone(),Item{id:id.clone(),revision,app:app.clone(),title:title.clone(),text,dismiss:dismiss=="yes",actions,used:false,result:"idle".into(),at:Instant::now()});
+                p.items.insert(id.clone(),Item{id:id.clone(),revision,app:app.clone(),title:title.clone(),text,dismiss:dismiss=="yes",actions,used:false,result:"idle".into(),call,at:Instant::now()});
                 s.pending.retain(|_,pending|pending.session!=session || pending.id!=id);
             },
             Control::Result{request,status,..}=>{
@@ -123,12 +129,20 @@ impl Hub {
         }Ok(())
     }
     pub fn action(&self,device:&str,id:&str,revision:&str,action:&str,text:String)->Result<String,String>{
+        self.action_inner(device,id,revision,action,text,false)
+    }
+    pub fn call_action(&self,device:&str,id:&str,revision:&str,action:&str)->Result<String,String>{
+        self.action_inner(device,id,revision,action,String::new(),true)
+    }
+    fn action_inner(&self,device:&str,id:&str,revision:&str,action:&str,text:String,calls_only:bool)->Result<String,String>{
         let request=crate::session_protocol::random()?;use sha2::{Digest,Sha256};let request=Sha256::digest(request.as_bytes())[..16].iter().map(|b|format!("{b:02x}")).collect::<String>();
         let c=Control::Action{v:1,request:request.clone(),id:id.into(),revision:revision.into(),action:action.into(),text:text.clone()};let message=c.message()?;
         let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;expire_pending(&mut s);if s.device.as_deref()!=Some(device){return Err("未开启此手机通知".into())}
         if s.pending.len()>=20{return Err("通知操作尚未完成".into())}
+        if s.peers.values().filter(|p|p.device==device && p.enabled).count()!=1{return Err("手机会话不明确，请重新连接".into())}
         let (session,p)=s.peers.iter_mut().find(|(_,p)|p.device==device && p.enabled).ok_or("手机未连接")?;
-        let item=p.items.get_mut(id).filter(|i|i.revision==revision && !i.used && i.at.elapsed()<Duration::from_secs(600)).ok_or("通知已更新或过期")?;
+        let item=p.items.get_mut(id).filter(|i|i.revision==revision && !i.used && i.fresh()).ok_or("通知已更新或过期")?;
+        if calls_only && (!p.calls || item.call.is_none() || !item.actions.iter().any(|a|a.id==action && a.kind=="button")){return Err("电话操作不可用".into())}
         if action=="dismiss"{if !item.dismiss || !text.is_empty(){return Err("通知不可关闭".into())}}
         else{let a=item.actions.iter().find(|a|a.id==action).ok_or("操作已失效")?;if (a.kind=="reply" && text.trim().is_empty()) || (a.kind=="button" && !text.is_empty()){return Err("回复内容无效".into())}}
         p.output.try_send(message).map_err(|_|"通知队列已满")?;item.used=true;item.result="pending".into();let session=session.clone();
@@ -137,17 +151,24 @@ impl Hub {
     pub fn snapshot(&self)->Snapshot{
         let mut s=self.state.lock().unwrap();expire_pending(&mut s);
         let ready=s.peers.values().any(|p|s.device.as_ref()==Some(&p.device) && p.enabled);
-        let mut items:Vec<_>=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{if i.at.elapsed()>=Duration::from_secs(600){i.used=true;if i.result=="idle"{i.result="expired".into();}}i}).collect();
-        items.sort_by(|a,b|b.at.cmp(&a.at).then_with(||a.id.cmp(&b.id)));
+        let mut items:Vec<_>=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{if !i.fresh(){i.used=true;if i.result=="idle"{i.result="expired".into();}}i}).collect();
+        let priority=|i:&Item|match i.call.as_deref(){Some("ringing")=>0,Some(_)=>1,None=>2};
+        items.sort_by(|a,b|priority(a).cmp(&priority(b)).then_with(||b.at.cmp(&a.at)).then_with(||a.id.cmp(&b.id)));
         Snapshot{device:s.device.clone(),ready,detail:s.detail.clone(),items,pending:s.pending.len()}
     }
     pub fn revoke(&self,device:&str)->Result<(),String>{
         {let mut s=self.state.lock().unwrap();s.peers.retain(|_,p|p.device!=device);s.pending.clear();}
         if self.snapshot().device.as_deref()==Some(device){self.select(None)?;}Ok(())
     }
+    pub fn calls_snapshot(&self)->serde_json::Value{
+        let mut snapshot=self.snapshot();let s=self.state.lock().unwrap();
+        snapshot.ready=snapshot.ready && s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).count()==1 && s.peers.values().any(|p|s.device.as_ref()==Some(&p.device) && p.enabled && p.calls);
+        snapshot.items.retain(|i|i.call.is_some());
+        serde_json::json!({"device":snapshot.device,"ready":snapshot.ready,"detail":if snapshot.ready{"声音由手机处理"}else{"连接手机并开启通知同步；双方需支持电话通知"},"audio":"phone","items":snapshot.items,"pending":snapshot.pending})
+    }
     pub fn allows_output(&self,session:&str,message:&Message)->bool{
         let Message::Text(raw)=message else{return false};
         let Ok(Control::Action{id,revision,request,..})=Control::parse(raw) else{return true};
-        let s=self.state.lock().unwrap();s.pending.get(&request).is_some_and(|p|p.session==session && p.id==id && p.revision==revision && p.at.elapsed()<Duration::from_secs(10)) && s.peers.get(session).is_some_and(|p|p.enabled && s.device.as_ref()==Some(&p.device) && p.items.get(&id).is_some_and(|i|i.revision==revision && i.at.elapsed()<Duration::from_secs(600)))
+        let s=self.state.lock().unwrap();s.pending.get(&request).is_some_and(|p|p.session==session && p.id==id && p.revision==revision && p.at.elapsed()<Duration::from_secs(10)) && s.peers.get(session).is_some_and(|p|p.enabled && s.device.as_ref()==Some(&p.device) && p.items.get(&id).is_some_and(|i|i.revision==revision && i.fresh()))
     }
 }

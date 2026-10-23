@@ -8,6 +8,7 @@ pub const MAX_MESSAGE: usize = 4096;
 pub const QR_TTL: u64 = 120;
 pub const NAME_SYNC_ALPN: &[u8] = b"linkos-name-sync-v1";
 pub const CONTENT_ALPN: &[u8] = b"linkos-content-v1";
+pub const CALL_NOTIFICATIONS_ALPN: &[u8] = b"linkos-call-notifications-v1";
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DeviceName {pub v:u8,#[serde(rename="type")] pub kind:String,pub name:String}

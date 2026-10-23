@@ -22,6 +22,14 @@
 
 依据：[TelecomManager控制及废弃说明](https://developer.android.com/reference/android/telecom/TelecomManager)、[InCallService支持边界](https://developer.android.com/reference/android/telecom/InCallService)。
 
+### 手机音频方案实施（用户要求完成，2026-10-23）
+
+在同一设计worktree推进：通知源仍拥有真实PendingIntent和revision，新增可协商的`call`元数据（ringing/ongoing/unknown）及电话优先卡片，NotificationHub为唯一远端状态/请求拥有者；`/v1/calls`只是其电话只读视图，`/v1/calls/action`严格限当前电话条目的原按钮、无任意号码/Intent/回复文本。音频固定phone，不新增音频服务或存储；不显示未确认耳机连接/已接通计时。UI与API共用Hub，不建立第二份通话状态。
+
+兼容通过Wi-Fi控制升级头`X-LinkOS-Call-Notifications: 1`请求/回显，蓝牙新增可回退ALPN `linkos-call-notifications-v1`（含既有content/name能力）；未协商不发送call字段，旧普通通知/消息保持。严格解析、共享向量、两端门控同时更新。call来源只作呈现，不扩大信任；锁屏动作例外仅限系统默认拨号器或拥有MODIFY_PHONE_STATE的电话应用、标准CallStyle中明确给出的answer/decline/hangup PendingIntent且creator身份匹配；普通通知/回复保持解锁门控，不靠按钮文案猜测或使用废弃全局endCall。
+
+生命周期由原通知撤回/更新驱动；先使旧revision失效，来电优先发布，提交/未知不自动重试。通话持续时原按钮允许至24小时但每次重查真实通知、签名和权限；多个同设备会话不明确时拒绝控制。断开/撤销/关闭只清电脑操作，不挂电话。第一阶段用API36模拟来电的真实系统拨号器→NLS→固定TLS→电脑API→原电话按钮验证接听/拒接/挂断和状态撤回，辅以协议、锁屏白名单、过期/旧revision/重复/会话隔离、旧版本兼容和浅深/窄窗/键盘UI检查；不拨打真实业务电话。实际耳机听说/OEM/双SIM/来电等待列第二阶段，缺少按钮时保留手机处理状态，不冒充全部机型已支持。
+
 ## 原电脑音频方案（历史与可选研究，不作为当前默认）
 
 以下章节保留原设计和Windows调查的上下文；其电脑音频、系统蓝牙配对、电话适配器和验收要求均只适用于将来另行启用电脑音频的工作，当前交付以“当前手机音频方案”为准。

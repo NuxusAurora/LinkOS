@@ -17,6 +17,7 @@ interface SecureConnection {
     val contentV1:Boolean get()=false
     val nameSyncV1:Boolean get()=false
     val experienceV1:Boolean get()=false
+    val callNotificationsV1:Boolean get()=false
     val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()
     suspend fun receiveFrame():SessionFrame = SessionFrame.Text(receive())
     fun sendBinary(bytes:ByteArray) {error("此连接不支持文件传输")}

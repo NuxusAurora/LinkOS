@@ -6,7 +6,7 @@ use super::*;
     h.select(None).unwrap();drop(g);drop(h);let reopened=Hub::open(dir.clone()).unwrap();let(_g,mut rx)=reopened.attach("new".into(),"a".repeat(64));assert!(rx.try_recv().is_err());assert!(reopened.snapshot().device.is_none());std::fs::remove_dir_all(dir).unwrap();
 }
 fn mode()->String{serde_json::to_string(&Control::Mode{v:1,enabled:"on".into()}).unwrap()}
-fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32),app:"App".into(),title:"<script>".into(),text:"通知".into(),dismiss:"yes".into(),a0:"d".repeat(32),l0:"回复".into(),k0:"reply".into(),a1:String::new(),l1:String::new(),k1:String::new(),a2:String::new(),l2:String::new(),k2:String::new()}}
+fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32),app:"App".into(),title:"<script>".into(),text:"通知".into(),dismiss:"yes".into(),a0:"d".repeat(32),l0:"回复".into(),k0:"reply".into(),a1:String::new(),l1:String::new(),k1:String::new(),a2:String::new(),l2:String::new(),k2:String::new(),call:None}}
 #[test]fn notification_center_receives_latest_update_first(){
     let h=Hub::new();h.select(Some("phone".into())).unwrap();let(_g,_rx)=h.attach("s".into(),"phone".into());h.route("s",&mode()).unwrap();
     h.route("s",&raw(&item())).unwrap();
@@ -16,6 +16,27 @@ fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32
     h.route("s",&raw(&update)).unwrap();assert_eq!(h.snapshot().items[0].revision,"f".repeat(32));
 }
 fn raw(c:&Control)->String{serde_json::to_string(c).unwrap()}
+fn call_item(state:&str)->Control{let mut c=item();if let Control::Upsert{call,k0,l0,..}=&mut c{*call=Some(state.into());*k0="button".into();*l0="接听".into()}c}
+#[test]fn calls_require_negotiation_and_original_button_and_are_prioritized(){
+    let(h,_guard,_rx)=reply_fixture();assert!(h.route("s",&raw(&call_item("ringing"))).is_err());
+    let h=Hub::new();h.select(Some("phone".into())).unwrap();let(_g,_rx)=h.attach_calls("s".into(),"phone".into(),false,true);h.route("s",&mode()).unwrap();
+    h.route("s",&raw(&call_item("ringing"))).unwrap();
+    let mut notice=item();if let Control::Upsert{id,..}=&mut notice{*id="e".repeat(32)}h.route("s",&raw(&notice)).unwrap();
+    assert_eq!(h.snapshot().items[0].call.as_deref(),Some("ringing"));assert_eq!(h.calls_snapshot()["audio"],"phone");assert_eq!(h.calls_snapshot()["items"].as_array().unwrap().len(),1);
+    assert!(h.call_action("phone",&"e".repeat(32),&"c".repeat(32),&"d".repeat(32)).is_err());
+    assert!(h.call_action("phone",&"b".repeat(32),&"c".repeat(32),"dismiss").is_err());
+    h.call_action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32)).unwrap();
+    assert!(h.call_action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32)).is_err());
+}
+#[test]fn ongoing_call_survives_ten_minutes_but_stale_and_ambiguous_calls_are_rejected(){
+    let h=Hub::new();h.select(Some("phone".into())).unwrap();let(_g,_rx)=h.attach_calls("s".into(),"phone".into(),false,true);h.route("s",&mode()).unwrap();h.route("s",&raw(&call_item("ongoing"))).unwrap();
+    h.state.lock().unwrap().peers.get_mut("s").unwrap().items.get_mut(&"b".repeat(32)).unwrap().at=Instant::now()-Duration::from_secs(601);
+    assert!(!h.snapshot().items[0].used);
+    let(other,_rx2)=h.attach_calls("other".into(),"phone".into(),false,true);h.route("other",&mode()).unwrap();
+    assert!(!h.calls_snapshot()["ready"].as_bool().unwrap());assert!(h.call_action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32)).is_err());drop(other);
+    assert!(h.call_action("phone",&"b".repeat(32),&"e".repeat(32),&"d".repeat(32)).is_err());
+    h.call_action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32)).unwrap();
+}
 
 fn reply_fixture()->(Arc<Hub>,Guard,mpsc::Receiver<Message>){
     let h=Hub::new();h.select(Some("phone".into())).unwrap();
