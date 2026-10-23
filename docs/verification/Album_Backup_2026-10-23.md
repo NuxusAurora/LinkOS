@@ -1,6 +1,6 @@
 # 相册备份与可选清理
 
-2026-10-23；基线 main `83aa07e82d37347a47c121750697391f2d4e5c43`，独立 `codex/album-backup` worktree。用户授权图片和视频备份到电脑、校验后可选清理，默认保留手机原文件；实现及维护见 [方案](../plans/Album_Backup.md) 与 [维护指导](../../.agents/skills/linkos-feature-maintenance/references/album-backup.md)。
+2026-10-23；基线 main `83aa07e82d37347a47c121750697391f2d4e5c43`，独立 `codex/album-backup` worktree；实现 `0fec95b219021ff41f90eef40bfa94b51336275a`。用户授权图片和视频备份到电脑、校验后可选清理，默认保留手机原文件；实现及维护见 [方案](../plans/Album_Backup.md) 与 [维护指导](../../.agents/skills/linkos-feature-maintenance/references/album-backup.md)。
 
 ## 已验证
 
@@ -36,4 +36,4 @@
 
 真实OEM相册、常用视频格式和长视频、实际Wi-Fi/蓝牙、系统拒绝、权限撤回/后台/锁屏、磁盘满及大相册表现统一由RD-090集中验收。日常两端、版本号、服务器下载/公告及Git远端未改。
 
-测试自有进程、临时安装、ADB reverse及本轮启动AVD均已清理；构建/原始证据缓存的最终清理结果在收尾补记。
+测试自有进程、临时安装、ADB reverse及本轮启动AVD均已清理。已删除本任务 .builds/album-backup-20261023、worktree内Android app/core build、.gradle/.kotlin、Windows dist/gen及唯一album-backup-917测试profile，共12337文件、7,951,275,719逻辑字节；八个精确目录实际不存在，未测量磁盘净释放量。原始包、日志、截图和测试回执均不再可用，后续须从源码重建；共享工具/依赖、日常身份/收件/安装及其他任务目录保留。

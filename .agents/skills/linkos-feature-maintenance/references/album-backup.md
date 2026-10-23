@@ -1,6 +1,6 @@
 # 相册备份与可选清理
 
-2026-10-23 用户授权 REQ-002，设计见 `docs/plans/Album_Backup.md`。第一阶段#920通过（Rust202/core145/Node33/桌面UI与真实API36 TLS及系统授权清理，范围与失败历史见 docs/verification/Album_Backup_2026-10-23.md）；实体待RD-090，未安装日常或发布。
+2026-10-23 用户授权 REQ-002，设计见 `docs/plans/Album_Backup.md`。实现0fec95b，第一阶段#920通过（Rust202/core145/Node33/桌面UI与真实API36 TLS及系统授权清理，范围与失败历史见 docs/verification/Album_Backup_2026-10-23.md）；实体待RD-090，未安装日常或发布。
 
 ## 入口与归属
 
@@ -24,3 +24,5 @@
 先更新契约及共享向量、核心参数和状态，再更新适配器、Hub 和 UI/API。修改删除路径须检查 system grant → ready → 电脑再验 → commit → 手机再验 → delete 顺序及各步取消/断连。不得把权限对话框返回 OK 当作文件已删除。
 
 取 FIFO 后运行 core AlbumBackupProtocolTest/PeripheralControllerTest、Rust album_backup/peripheral/desktop_operations 回归、TS/Vite、双 APK/lint；API36 `AlbumMediaDeviceTest` 验证图片/视频、peer隔离/原件变化/取消/能力失效，`android_album_backup_host` 配合 `AlbumBackupBridgeDeviceTest` 验证真实 pinned TLS 备份和默认保留。host 通过 LINKOS_BRIDGE_OUTPUT/PORT=0 隔离，QR 写入手机私有 album-qr.json，所有 ADB 必须明确模拟器序列号。UI 验证窄屏、深浅色、确认框默认保留、失败列表。真实大视频/OEM图库/系统授权确认集中登记唯一真机清单。
+
+联调宿主会自行创建受隔离策略要求的received目录；若冷启动SystemUI未就绪，先等待系统恢复并预热MainActivity，不能把系统ANR下的握手超时当作功能通过。当前系统授权按项执行，大量真实媒体仍按RD-090验收。
