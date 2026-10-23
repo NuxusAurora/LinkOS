@@ -38,6 +38,8 @@ FIFO资格下，Windows目录`npm test`、`npm run build`；Cargo定向`content_
 
 ## 合入与清理
 
-第一阶段通过后立即提交实现，随后另提交RD-088与维护文档；最终合入/工作区归档在收尾补充。
+第一阶段通过后立即提交实现c3255b6，409e5a67保存RD-088与维护文档。#898将main从`29130437d206ab5701e7b216bdcf7817367d1e90`快进固定候选`409e5a67e5831651ee122e75c4236921250febc7`；HEAD/分支/工作区干净，windows/scripts/protocol与已验收实现Git对象一致，检查后立即释放。未推送。
 
 已清理19个确切目录、13,918文件/9,755,336,651逻辑字节：自有`.builds/a5-document-thumbnails-20261022`、worktree前端dist、四个明确隔离thumb实例及13个自有诊断/失败worker临时目录；全部目标确认不存在。递归前逐项核对绝对路径、无重解析点/活动进程/跟踪源码，node_modules junction仅解除入口，共享依赖/日常安装/用户数据保持。未测净磁盘释放量；原始截图、日志、夹具、源码摘要JSON和EXE已删除，不再可用，复跑从已提交源码重建。自有workbook活动记录移除时逐项确认之前内容与HEAD一致，其他记录保持。
+
+管理worktree `C:/Users/jacky/.codex/worktrees/a5-document-thumbnails/LinkOS`已归档；附件为archived_worktree、磁盘目录不存在且Git worktree登记移除均已核对，Git历史/恢复快照及共享依赖保持，未验证归档恢复。#899仅本记录与HANDOFF两文档静态收尾，不追加运行/设备验收。
