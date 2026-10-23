@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-2026-10-23双端含相册版本已本地安装，固定1e256f1/0.2.16/code19，实际SHA/数据保全/缓存清理集中[安装记录](docs/verification/Album_Daily_Update_2026-10-23.md)。相册当前入口在电脑；手机提供原可信会话的访问。用户新要求读取时读条、日期后逐项勾选、暂停/继续与暂停后显式清理，入口及测试见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)和[计划](docs/plans/Album_Backup_Controls.md)；实现59d15b0/第一阶段#952及#949有效子范围通过，交付与未测集中docs/verification/Album_Controls_2026-10-23.md；不能把已安装的旧全量版当作新控制已部署。实际备份目录是用户数据，任务清理不得删除；手机原件默认保留。
+2026-10-23双端含相册版本先由#939本地安装，新增读取动效、修改日期/逐项选择、暂停/继续与暂停后显式清理实现59d15b0，#952/#949适用第一阶段通过、#954已合入，#955日常电脑EXE87551c37/业务PID12272已更新。入口在电脑：“读取相册→修改日期/逐项选择→选择位置并备份所选”；暂停等待当前文件校验，清理只限本次已校验项目且默认保留，须明确确认及手机系统授权。手机原相册协议未变；当时手机离线，重新连接后测试，实体新增范围仍RD-090。源码、复跑和交付/清理状态集中[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)及[控制记录](docs/verification/Album_Controls_2026-10-23.md)。实际收件、F:/111备份和手机原件是用户数据，任务清理不得删除；原始测试资料已按记录删除，后续从源码重建。
 
 电话当前默认（2026-10-23用户调整）：耳机直接连接手机并启用通话，LinkOS不切配对或音频路由；电脑控制不依赖Windows HFP注册。既有通知同步/原始按钮及notification_action可复用，缺失按钮时在手机操作；独立电话控制尚未实现/验收。方案、解耦与新的验收边界见`docs/plans/Phone_Calls_Messages.md`“当前手机音频方案”，维护phone-calls.md；本轮仅文档调整，无新运行参数或产品默认设置。
 
