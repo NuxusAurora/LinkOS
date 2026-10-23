@@ -1,5 +1,15 @@
 # 电脑电话调查与通知回复
 
+## 当前默认：耳机连接手机（2026-10-23用户调整）
+
+普通电话收音/播放由手机及其耳机负责；电脑只提醒和发显式控制，消息仍用原通知回复。不自动换耳机配对、改变手机路由或启用电脑电话采集。此默认方案不依赖Windows HFP注册；旧实验失败不作为控制方案门槛。完整边界与解耦/验收见`docs/plans/Phone_Calls_Messages.md`的“当前手机音频方案”。本轮仅设计调整，未新增可执行默认设置或独立电话Hub/API，不能称电脑接听已完成。
+
+现有入口：Android `notifications/PhoneNotifications.kt`按真实通知最多3个原动作映射随机ID；core `NotificationController.kt`负责可信会话及去重；Windows `notifications.rs`拥有只读条目/逐条结果，`notifications.ts`呈现手机实际按钮，原本机API notification_action复用同一Hub。既有路径已覆盖通知按钮的一般能力，电话应用是否提供接听/拒接/挂断及真机执行尚未验收；无按钮时手机操作，不根据文案生成动作。保留锁屏、敏感过滤、逐应用关闭、revision、单次执行、10秒未知不重试；submitted不是已接通，不增加虚假通话计时或“耳机已连接”。
+
+独立控制若继续开发，先验证受支持Android InCallService及系统授权；不要把废弃TelecomManager.endCall当精准拒接，不冒充watch/静默改默认拨号器或绕过系统确认。后续电话真实控制/手机耳机上下行待实际实现版本单独登记，原RD-091消息/界面范围不扩大。
+
+## 原Windows音频实验（历史）
+
 2026-10-23用户已确认普通电话蓝牙及通知原生回复范围；方案/官方依据在`docs/plans/Phone_Calls_Messages.md`。消息反馈f618367、简约界面b5a87ab第一阶段通过，维护notifications.md，实体RD-091待集中。**电脑接听和双向电话音频尚未实现**：Win11 build26300下#930–936桌面正确身份/系统激活/先连接仍注册失败；标准UWP界面线程授权DeniedBySystem。准确状态集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`。
 
 先验证Windows PhoneLineTransportDevice能力、实际应用注册和电话音频路由。phoneLineTransportManagement及phoneCall能力、包身份、用户访问和注册是独立条件，不能用Allowed替代IsRegistered、路由及实际双向听感。现有裸EXE/NSIS尚无相关能力；必要时评估带身份伴随组件，不能自动安装证书、改驱动、移除Phone Link或假设系统一定支持。
