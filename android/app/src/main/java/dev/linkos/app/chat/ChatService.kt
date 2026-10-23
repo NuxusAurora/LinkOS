@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.*
 import android.view.inputmethod.InputMethodManager
@@ -43,11 +44,25 @@ class ChatService:Service() {
     private var islandBackground:ConnectionIslandDrawable?=null
     private var connectionPhase=IslandConnectionPhase.IDLE
     private var clipboardTapPending=false
+    private var automaticCopyAfter:Long?=null
+    private var automaticCopyEpoch=0L
+    private val copyListener=object:dev.linkos.app.clipboard.ClipboardCopyGesture.Listener {
+        override fun copied(notBefore:Long){
+            if(expanded || island==null || !runtime.backgroundEnabled.value || !runtime.clipboard.ready() || !unlocked())return
+            beginClipboardFocus(notBefore)
+        }
+        override fun cancel(){cancelClipboardTap()}
+    }
+    private val screenReceiver=object:BroadcastReceiver(){
+        override fun onReceive(context:Context?,intent:Intent?){cancelClipboardTap()}
+    }
     private var clipboardFocusTimeout:Job?=null
     private var clipboardFeedback:Job?=null
     private var showingClipboardFeedback=false
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate(){super.onCreate();windows=getSystemService(WindowManager::class.java)
+        runtime.clipboardCopyGesture.listener=copyListener
+        androidx.core.content.ContextCompat.registerReceiver(this,screenReceiver,IntentFilter(Intent.ACTION_SCREEN_OFF),androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         val notifications=getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(NotificationChannel("chat","设备聊天连接",NotificationManager.IMPORTANCE_LOW))
         val open=PendingIntent.getActivity(this,1,Intent(this,MainActivity::class.java).putExtra("chat",true),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -56,6 +71,7 @@ class ChatService:Service() {
         startForeground(30,NotificationCompat.Builder(this,"chat").setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle("LinkOS 后台聊天").setContentText("点此打开聊天 · 可停止后台服务").setContentIntent(open).setOngoing(true).addAction(0,"显示胶囊",show).addAction(0,"停止连接",stop).build())
         runtime.backgroundStarted(true)
         scope.launch {combine(runtime.controller.state,runtime.chat.state,runtime.clipboard.state) {pairing,chat,clipboard->Triple(pairing,chat,clipboard)}.collect {(pairing,_,_)->
+            if(!runtime.clipboard.ready() && clipboardTapPending)cancelClipboardTap()
             val nextPhase=when {pairing.busy->IslandConnectionPhase.CONNECTING;pairing.connectedId!=null->IslandConnectionPhase.CONNECTED;else->IslandConnectionPhase.IDLE}
             if(nextPhase!=connectionPhase){connectionPhase=nextPhase;islandBackground?.setPhase(nextPhase)}
             header?.text=panelTitle()
@@ -86,13 +102,21 @@ class ChatService:Service() {
     private fun expandOrSyncClipboard(){
         if(expanded || clipboardTapPending)return
         if(!runtime.clipboard.ready()){expanded=true;renderPanel();return}
+        beginClipboardFocus(null)
+    }
+    private fun unlocked()=getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    private fun beginClipboardFocus(notBefore:Long?){
+        if(clipboardTapPending || !unlocked())return
         val anchor=island?:return
+        automaticCopyAfter=notBefore
+        automaticCopyEpoch=runtime.clipboard.epoch
         clipboardTapPending=true
         clipboardFocusTimeout=scope.launch {
             delay(1200)
             if(clipboardTapPending){
+                val automatic=automaticCopyAfter!=null
                 cancelClipboardTap()
-                Toast.makeText(this@ChatService,"未取得窗口焦点，请再点一次灵动岛",Toast.LENGTH_SHORT).show()
+                if(!automatic)Toast.makeText(this@ChatService,"未取得窗口焦点，请再点一次灵动岛",Toast.LENGTH_SHORT).show()
             }
         }
         islandWindows?.setCompactFocusable(true)
@@ -102,8 +126,11 @@ class ChatService:Service() {
     }
     private fun completeClipboardTap(){
         if(!clipboardTapPending)return
-        val sent=runCatching {runtime.clipboardAccess.captureFromFocusedWindow(island?.hasWindowFocus()==true)}.getOrDefault(false)
-        cancelClipboardTap()
+        val automatic=automaticCopyAfter!=null
+        val sent=try {
+            unlocked() && (!automatic || automaticCopyEpoch==runtime.clipboard.epoch) &&
+                runtime.clipboardAccess.captureFromFocusedWindow(island?.hasWindowFocus()==true,automaticCopyAfter)
+        } catch(_:Exception){false} finally {cancelClipboardTap()}
         if(sent){
             clipboardFeedback?.cancel()
             showingClipboardFeedback=true
@@ -114,10 +141,11 @@ class ChatService:Service() {
                 delay(1800)
                 showingClipboardFeedback=false;updateIslandLabel()
             }
-        } else {expanded=true;renderPanel()}
+        } else if(!automatic){expanded=true;renderPanel()}
     }
     private fun cancelClipboardTap(){
         clipboardTapPending=false
+        automaticCopyAfter=null
         clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null
         islandWindows?.setCompactFocusable(false)
     }
@@ -254,8 +282,8 @@ class ChatService:Service() {
         islandWindows?.setExpanded(expanded)
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
-    private fun removePanel(){clipboardTapPending=false;clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null;clipboardFeedback?.cancel();clipboardFeedback=null;showingClipboardFeedback=false;editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
-    override fun onDestroy(){removePanel();scope.cancel();runtime.backgroundStarted(false);super.onDestroy()}
+    private fun removePanel(){cancelClipboardTap();clipboardFeedback?.cancel();clipboardFeedback=null;showingClipboardFeedback=false;editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
+    override fun onDestroy(){if(runtime.clipboardCopyGesture.listener===copyListener)runtime.clipboardCopyGesture.listener=null;unregisterReceiver(screenReceiver);removePanel();scope.cancel();runtime.backgroundStarted(false);super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){
     val clip=ClipData.newPlainText("LinkOS 消息",text)

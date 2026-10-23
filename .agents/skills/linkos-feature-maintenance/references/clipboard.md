@@ -1,5 +1,15 @@
 # 共享文本剪贴板与短信验证码维护
 
+## 无障碍复制触发胶囊（2026-10-23）
+
+用户明确授权识别复制操作后仅胶囊短暂获得焦点同步文本、完成立即释放、不打开主界面，替代本功能此前“不接入无障碍”的限制；不扩大投屏控制授权。入口 `ClipboardCopyGesture.kt`、`MirrorAccessibilityService.kt`、`ChatService.kt`、`AndroidClipboard.kt`，组合层 `LinkRuntime.clipboardCopyGesture` 只连接无正文、无重放的信号。
+
+服务仅接收已暴露的 `TYPE_VIEW_CLICKED`、有限控件类及精确中英文复制标签；拒绝自身、密码、过期/重复、选择/提示事件。不读取节点树，保持 `canRetrieveWindowContent=false`，不抓取页面文本。无通用“复制完成”无障碍事件，未暴露标签、其他语言/自绘菜单/快捷键可能不覆盖，保留单击胶囊路径，不声称检测所有App复制。180ms等待系统写入后，仅原共享epoch、就绪且有现存可见紧凑胶囊才尝试；不启动后台服务、恢复隐藏或打开Activity。
+
+ChatService拥有单次1200ms焦点上限；真实焦点回调内只读取事件附近的新单条plain-text（剪贴板时间戳容差300ms），不自动媒体同步。读取后finally立即释放，不等待网络ACK；成功短状态复用原Controller回执。自动失败/空/重复不展开聊天，手动点击的原聊天回退保持。锁屏/关共享/断连/拖动/隐藏/服务销毁及无障碍中断取消，延迟回调校验监听者和epoch。禁止以定时抢焦点、Toast或文本选择冒充复制。
+
+FIFO内构建core/双APK/lint，API36 `CopyGestureDeviceTest` 覆盖精确识别拒绝、独立UID真实复制事件、真实胶囊焦点与释放、重复/旧剪贴板/关闭。该设备测试使用明确的协议适配socket，不能据此声称实际配对电脑实收。真实常用App/OEM、键盘/IME、触控和网络实收按本轮唯一真机清单。准确阶段见 `docs/verification/Copy_Gesture_Focus_2026-10-23.md`。
+
 ## 双向图片/视频（2026-10-20）
 
 用户已选择沿用现有共享开关自动同步媒体；设计`docs/plans/Media_Clipboard.md`，实际阶段见`docs/verification/Media_Clipboard_2026-10-20.md`。Android后台仍须Activity或胶囊实际焦点，不接入输入法/无障碍。支持PNG/JPEG/WebP/GIF/BMP图片与MP4/WebM/3GP视频，目标App须接受图片/文件/URI；不承诺所有App都有视频粘贴入口。

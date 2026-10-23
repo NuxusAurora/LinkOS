@@ -38,11 +38,16 @@ class AndroidClipboard(private val context:Context):ClipboardPort {
     }
     /** One explicit overlay tap; the caller supplies the actual window focus callback.
      * Does not grant a lasting read lease or alter the Activity's focus state. */
-    fun captureFromFocusedWindow(hasFocus:Boolean):Boolean {
+    fun captureFromFocusedWindow(hasFocus:Boolean,textCopiedAfter:Long?=null):Boolean {
         val controller=controller?:return false
         if(!hasFocus || !controller.ready())return false
         try {
             val clip=manager.primaryClip
+            // Automatic gestures only synchronize a fresh plain-text copy; never
+            // fall through to an older clip or start a media capture.
+            if(textCopiedAfter!=null && (clip==null || clip.description.timestamp<textCopiedAfter ||
+                    clip.itemCount!=1 || clip.getItemAt(0).uri!=null ||
+                    !clip.description.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)))return false
             if(clip==null){if(lastMediaKey!="empty"){revision++;lastMediaKey="empty";expectedUri=null};controller.baseline(null);return false}
             if(clip.itemCount!=1){val key="other:${clip.description.timestamp}:${clip.itemCount}";if(lastMediaKey!=key){revision++;lastMediaKey=key};controller.baseline(null);expectedUri=null;return false}
             if(clip.itemCount==1) {

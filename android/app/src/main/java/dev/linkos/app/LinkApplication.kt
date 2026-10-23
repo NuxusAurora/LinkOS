@@ -37,6 +37,7 @@ class LinkRuntime(val app:Application) {
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
     val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)},onStopped={id->mirror.stop(id)})
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
+    val clipboardCopyGesture=dev.linkos.app.clipboard.ClipboardCopyGesture()
     val clipboard=ClipboardController(clipboardAccess,persist={enabled,pending->
         check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
     }).apply {restore(preferences.getBoolean("clipboard-enabled",false),preferences.getBoolean("clipboard-pending",false))}

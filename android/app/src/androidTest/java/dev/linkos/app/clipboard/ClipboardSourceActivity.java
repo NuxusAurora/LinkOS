@@ -33,10 +33,12 @@ public final class ClipboardSourceActivity extends Activity {
         title.setText("独立应用剪贴板测试");
         root.addView(title);
         Button copy = new Button(this);
-        copy.setText("复制测试文本");
+        boolean automatic = getIntent().getBooleanExtra("automatic", false);
+        copy.setText(automatic ? "复制" : "复制测试文本");
         copy.setOnClickListener(view -> {
-            getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Test source", text));
-            copy.setText("已复制测试文本");
+            if (!getIntent().getBooleanExtra("stale", false))
+                getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Test source", text));
+            if (!automatic) copy.setText("已复制测试文本");
         });
         root.addView(copy);
         setContentView(root);
