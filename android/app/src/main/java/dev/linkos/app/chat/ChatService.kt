@@ -94,9 +94,13 @@ class ChatService:Service() {
         return when {pairing.busy->"L  正在连接…";pairing.connectedId==null->"L  等待连接";last!=null->"L  ${last.text.take(20)}";else->"L  设备已连接"}
     }
     private fun updateIslandLabel(){
-        island?.label=if(showingClipboardFeedback)"L  ${runtime.clipboard.state.value.detail}" else panelTitle()
+        island?.label=when {
+            showingClipboardFeedback->"L  ${runtime.clipboard.state.value.detail}"
+            runtime.clipboard.ready()->"L  点击粘贴至电脑"
+            else->panelTitle()
+        }
         island?.contentDescription=if(!expanded && runtime.clipboard.ready())
-            "LinkOS 灵动岛，轻点同步新复制文本，无新文本时展开聊天，拖动可移至屏幕四边"
+            "LinkOS 灵动岛，点击粘贴至电脑，无新内容时展开聊天，拖动可移至屏幕四边"
             else "LinkOS 灵动岛，轻点展开聊天，展开后双击打开软件，拖动可移至屏幕四边"
     }
     private fun expandOrSyncClipboard(){
