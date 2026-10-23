@@ -11,7 +11,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
-2026-10-23通知逐条回复反馈f618367、简约面板b5a87ab第一阶段#925/#927及主窗#928通过，实体RD-091待集中；维护[通知指导](references/notifications.md)。用户将电话默认调整为耳机连接手机、电脑仅提醒与显式控制；原Windows音频实验不再是此方案门槛。当前只调整设计，独立电话控制尚未实现/验收；现有通知可复用手机实际原动作，入口[电话指导](references/phone-calls.md)、`docs/plans/Phone_Calls_Messages.md`。
+2026-10-23手机耳机电话通知控制e9481a8，最终#953真实API36接听/拒接/挂断/旧revision及限定解耦通过；call元数据协商、旧式持续通知、原按钮/锁屏白名单、GET /v1/calls及POST /v1/calls/action、电话优先卡片入口见[电话指导](references/phone-calls.md)，实体RD-092待集中。声音固定手机，缺少原按钮仍在手机处理。消息反馈f618367/简约面板b5a87ab与RD-091维护[通知指导](references/notifications.md)；Windows HFP历史失败不作为当前方案门槛。
 
 2026-10-23相册图片/视频备份与独立可选清理第一阶段#920通过、实体RD-090待集中，默认保留手机原文件；入口、契约、校验/确认/系统授权及验证见[相册备份指导](references/album-backup.md)。
 
@@ -137,6 +137,7 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 | 共享文本/验证码、双向图片/视频剪贴板、胶囊单击同步、小球媒体/文件分流保存 | [剪贴板指导](references/clipboard.md)、[文件指导](references/files.md) | 2026-10-20用户授权媒体自动同步与显式保存；本轮阶段/源码/限制见Media_Clipboard计划及验证记录 |
 | 手机应用升级：USB自动准备、配套APK与覆盖安装 | [应用升级指导](references/phone-app-update.md) | 6d5b797兼容Huawei API31包级安装记录；#221自动/AVD及限定解耦通过，#222已合入main，#223真实Huawei产品按钮升级/原数据信任摘要/启动和正常电脑部署通过；原绑定实际认证及RD-044异常/OEM矩阵待集中验收，证据USB_Update_API31_2026-10-11 |
 | 通知同步、直接回复、原通知操作与本机API | [通知指导](references/notifications.md) | 2026-10-15用户授权；第一阶段#322补齐，复用#320原生/TLS及#316Rust；真机见RD-048 |
+| 手机耳机普通电话通知控制与电话API | [电话指导](references/phone-calls.md) | e9481a8；最终#953第一阶段通过，实体RD-092待集中；声音由手机处理，仅原通知按钮 |
 | 远控 | 后续功能 | 规格规划，未验收、未授权实施 |
 | Android 四边灵动岛、竖排文字、双窗展开、键盘、拖尾、四边拖动与应用内蓝圈 | [灵动岛窗口指导](references/island-overlay.md) | 后台四边证据见 Island_Perimeter；应用内共享边线、生命周期与验证入口见该指导和 InApp_Island_Ring verification |
 

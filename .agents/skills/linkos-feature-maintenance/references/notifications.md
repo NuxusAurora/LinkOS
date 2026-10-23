@@ -1,5 +1,9 @@
 # 通知同步与快捷操作
 
+## 2026-10-23 手机耳机电话卡片
+
+e9481a8新增可协商call元数据，PhoneCallNotice/PhoneNotifications只保有原通知及原动作；Windows通知Hub拥有唯一条目/结果，calls只读API与UI复用它。电话在列表优先、原按钮44px，状态只来自通知，声音标手机；无按钮手机处理。锁屏例外只限精确标准CallStyle且可信来源/creator匹配，旧式电话和普通回复需解锁；持续通知24小时仍重验签名/权限。协议/旧端回退/Android旧式持续计时通知与完整重跑见[电话指导](phone-calls.md)，最终#953通过和实体RD-092集中Phone_Control_2026-10-23记录，不扩大原RD-091真实消息送达结论。
+
 ## 2026-10-23 简约面板与逐条回复结果
 
 消息实现f618367，视觉b5a87ab。`notifications.rs`每条revision增加result，`expire_pending`在route/action/snapshot统一将10秒无回执标unknown并禁止重发，匹配原session/id/revision；旧revision更新同时取消旧pending，迟到回执不改新通知状态。`notification-reply.mjs`仅映射保守文案，submitted不表示送达；UI保留原revision草稿、即时发送防重复，无RemoteInput显示手机回复提示。不改手机notification-v1/Android执行器；桌面API快照附加字段见desktop-api-v1。

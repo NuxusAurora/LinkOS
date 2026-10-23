@@ -1,0 +1,29 @@
+# 手机音频电话控制与通知回复（2026-10-23）
+
+实现 `e9481a82abfc9548d1027bb4cb0014b5b833e207`；第一阶段最终#953通过；真机RD-092待用户集中。
+
+基线1e256f1b951422855cecef2877e9050fc97cc888，codex/phone-calls-messages。手机及其耳机负责音频；无电脑电话采集/注入、无拨号器替换。消息f618367/界面b5a87ab及RD-091保留，本轮新增电话通知控制。
+
+第一阶段：官方LinkOS_API36 / emulator-5580，Android16/API36，sdk_phone64_x86_64 BE2A.250530.026.D1，系统默认com.android.dialer。无真实业务呼叫/消息和物理音频验收。#941 Rust lib10+bin211通过（22个依赖设备的测试忽略），Node36、TS/Vite、完整tauri/custom-protocol debug EXE、core146、双APK/lint0错通过；API36 PhoneCallNotice/Notification适配2测试，真实跨UID RemoteInput/原按钮/更新/撤回/关闭/OTP过滤；Edge电话卡片4+通知中心15检查通过并实际查看浅深/320px/大字截图。Windows测试保留既有warning；Android保留既有弃用/kapt警告，均未当功能成功。
+
+#941电话桥接JUnit非void入口失败，#944模拟器SDK大小写导致假定跳过，均未当通过；修正测试。#945原通知Answer经固定TLS和DPAPI本机API已使Telecom REQUEST_ACCEPT→SET_ANSWERED→SET_ACTIVE；旧emu gsm list在接听后为空，验证脚本改以当前Telecom调用集合判定。#946–947真实接听通过但挂断链路未过；AOSP前台撤下通知，HOME后持续通知实际有Hang up/ONGOING_EVENT/showChronometer，却没有CATEGORY_CALL。修复为默认拨号器或MODIFY_PHONE_STATE电话应用的持续计时通知仅呈现unknown；不猜文案、不增加锁屏权限。
+
+#950排队时误提前启动自有隔离Gradle和AVD，尚无安装/测试；CLI33628/daemon9376/emulator12224/qemu3696均已停止，早启动结果不采纳，恢复冻结等待前序资格。后续正式资格及结果见下文。
+
+边界：PhoneNotifications拥有真实PendingIntent/签名/revision；NotificationController拥有能力与可信会话；Windows NotificationHub唯一拥有条目/结果/幂等；/v1/calls为其只读投影，/v1/calls/action仅当前电话原button，UI复用同一Hub。Wi-Fi X-LinkOS-Call-Notifications请求/回显、蓝牙call ALPN优先并回退content/name/无ALPN；旧端不发call。call=null/非法值拒绝，两端共享向量通过。多个同设备会话拒绝；旧revision/过期/重复/断连/撤权不能重放；10秒unknown不重试。持续通知24小时仍逐次核对原通知与权限；call不作为真实Active/耳机连接证明。
+
+解耦复查范围：上述直接链路，UI与本机API无第二份可变电话状态，不依赖UI的Android系统适配器、core/Rust无反向或循环业务依赖；断连/撤回清条目与pending，原通知决定动作生命周期，停止不会结束手机电话。未引入音频资源/通话存储。限定通过，不代表全库零耦合。
+
+UI实际应用HIG层级和44px原按钮、widgetkit紧凑/展开/窄窗大字与缺少动作状态、activitykit按原通知revision过渡和断连撤下、avoid-ai-design沿用简约面板。无伪造计时或耳机已连状态。浏览器截图与实体DPI/听感结论分开。
+
+第二阶段：真实手机/OEM/锁屏及标准CallStyle、旧式通知需解锁、双SIM/等待来电、实际耳机听说/断开、通知按钮缺失/撤回/长期通话和Wi-Fi/蓝牙、真实应用消息送达，登记新的唯一真机条目。submitted仅请求提交；通知缺少动作或通话界面抑制通知时手机处理，不承诺全部机型。
+
+#950正式资格于16:35:51Z取得，新增旧式通知修复已重做core146/双APK/lint0错及API36适配2测试通过；实际原Answer使Telecom ACTIVE、旧revision409、原Hang up使Telecom当前mCalls/电脑卡片清空均通过。连续第二模拟GSM呼入TC@2在RINGING卡住、系统无任何电话通知并记录STATE_TIMEOUT，因此整票failed，不将缺通知当成功。诊断独立bridge950b同样无系统通知，已清理自建TC@2并等Telecom空、两宿主及AVD退出，恢复空的listener user0。
+
+最终#953通过：两次独立官方AVD冷启动，`--scenario decline`1检查、`--scenario answer-hangup`3检查，分别真实原Decline→Telecom当前mCalls为空、Answer→ACTIVE、旧revision HTTP409、原Hang up→电话/电脑卡片移除。两次Android桥接各OK(1 test)、Rust host各1通过；实际安装APK与本轮SHA一致。复用#950未变Android产品输入、#941未变Windows/core/Node/UI输入的有效子范围。各轮测试号码5550101/5550102只为模拟呼入，无真实业务呼叫。全程`-no-audio`，不测实体声音。两宿主、电话、模拟器及监听授权均已清理恢复。
+
+最终冻结30文件摘要（路径→文件SHA256的sort_keys JSON再SHA256，含测试/计划）：`3a5593df4817021115ca0b09fb17f10a909b1001850f85f536df342846a6abc1`；验收后只更新文字指导/清单，不改变运行输入。产品APK 39,489,043字节，SHA256 `81b1567052661e7b8e506ead0ea02c29a11e529e9d46db71540a367a223e52ad`；instrumentation APK 2,473,125字节，`26c3530c454b31d0ba96ed2dc930b0100c603020aefb1218d7507ece59c7e32e`；Windows custom-protocol debug EXE 38,316,032字节，`f2bffd68e2eb59f23991cff9fe65ae1d77f788aa8da3e32567a2f096ee2b912d`。
+
+复现入口见维护phone-calls.md。Gradle使用JDK21、独立userhome/project/build与只读modules-2缓存，`--offline --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`；原共享脚本缓存magic value错误通过独立可写home避开，不改共享缓存。Rust使用独立CARGO_TARGET_DIR，`cargo test --locked --offline -- --test-threads=2`、`cargo build --features tauri/custom-protocol --locked --offline`；早期误用custom-protocol裸feature无此feature，已修正为依赖feature并成功。Vite/browser为renderer夹具，只有真实桥接证明电话动作。
+
+本轮未替换日常安装、发布或推送。旧windows/phone-calls未提交实验不纳入实现。main合入与产物清理结果在收尾补记；原始测试资料按用户空间规则删除后不再可用。

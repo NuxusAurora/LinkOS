@@ -1,8 +1,8 @@
 # Handoff
 
-2026-10-23用户改定电话默认：耳机连接手机，音频由手机处理，电脑仅提醒/显式控制和消息回复。已更新[当前方案](docs/plans/Phone_Calls_Messages.md)，不再以Windows HFP音频注册阻塞该方案；仅方案变更，独立电话控制未新增/验收。现有通知能呈现手机实际原动作，但电话应用按钮、耳机实际听说仍需真机验证；不静默改拨号器或将电脑冒充手表申请权限。旧Windows实验源码保留未提交，以下失败记录为旧电脑音频方案历史。
+2026-10-23手机耳机电话控制实现e9481a8：电脑电话优先卡片、当前原接听/拒接/挂断按钮及GET /v1/calls、POST /v1/calls/action；声音固定手机，不换拨号器。第一阶段最终#953两次官方API36冷启动、真实NLS→固定TLS→DPAPI API→Telecom接听ACTIVE/挂断/拒接/旧revision409通过，复用#950适配2/core146/双APK/lint及#941 Rust221/Node36/UI19；限定解耦通过。旧式持续电话通知兼容已补，来电元数据不表示真实Active或耳机已连。准确失败/范围/摘要见[本轮记录](docs/verification/Phone_Control_2026-10-23.md)，真实耳机/OEM/锁屏/连续来电/蓝牙和送达见RD-092，消息原RD-091保留。未替换日常、发布或推送；当前候选待main队列合入。
 
-2026-10-23通知回复f618367、用户要求的简约面板b5a87ab：#925消息回归、#927最终浅深/窄窗/22px/构建及#928主窗检查通过，实体RD-091待集中。准确范围/版本/失败与电话限制集中[本轮记录](docs/verification/Phone_Calls_Messages_2026-10-23.md)。继续调查#930–936：桌面21次注册、正确AUMID/系统激活及先连接均失败；标准UWP修正MTA后成功激活，但工作/UI线程授权均DeniedBySystem、退出1。接听/双向声音尚未实现；独立worktree保留未提交实验源码/复现依赖，仅调查文字提交，不把电话门禁failed当功能通过。临时包/进程及各票已清理；下一步需确认Windows调用契约或兼容环境。未替换日常、发布或推送，main仍无电话Hub/API。
+原电脑音频调查及消息/简约面板历史集中[旧记录](docs/verification/Phone_Calls_Messages_2026-10-23.md)。#930–936 Windows桌面注册/先连接失败、UWP界面线程授权DeniedBySystem，只说明该电脑音频路径未通过；当前手机音频方案不依赖它。实验源码未夹带本轮提交，临时包/进程已清理，保留归档恢复来源；消息f618367/面板b5a87ab和RD-091证据保持原范围。
 
 2026-10-23相册备份实现0fec95b，第一阶段#920通过：REQ-002图片/视频备份到电脑，默认保留原文件；清理需独立确认、电脑/手机重验及系统授权。入口与命令见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)，设计见[方案](docs/plans/Album_Backup.md)。真实API36 TLS图片/视频备份、默认保留及系统授权后的重验清理通过；准确范围/失败/摘要集中[本轮记录](docs/verification/Album_Backup_2026-10-23.md)，实体RD-090待集中；未安装日常/发布。
 

@@ -1,12 +1,27 @@
-# 电脑电话调查与通知回复
+# 手机电话控制与通知回复
 
-## 当前默认：耳机连接手机（2026-10-23用户调整）
+## 当前默认：手机及其耳机处理声音
 
-普通电话收音/播放由手机及其耳机负责；电脑只提醒和发显式控制，消息仍用原通知回复。不自动换耳机配对、改变手机路由或启用电脑电话采集。此默认方案不依赖Windows HFP注册；旧实验失败不作为控制方案门槛。完整边界与解耦/验收见`docs/plans/Phone_Calls_Messages.md`的“当前手机音频方案”。本轮仅设计调整，未新增可执行默认设置或独立电话Hub/API，不能称电脑接听已完成。
+2026-10-23用户要求完成此方案。电脑经可信会话呈现电话通知，显式执行原接听/拒接/挂断按钮，消息继续单RemoteInput直接回复。电话声音固定phone；没有实际路由证据不显示耳机已连接或接通计时。不调用Windows HFP注册，不改变默认拨号器/系统蓝牙配对，不采集或注入电话音频。
 
-现有入口：Android `notifications/PhoneNotifications.kt`按真实通知最多3个原动作映射随机ID；core `NotificationController.kt`负责可信会话及去重；Windows `notifications.rs`拥有只读条目/逐条结果，`notifications.ts`呈现手机实际按钮，原本机API notification_action复用同一Hub。既有路径已覆盖通知按钮的一般能力，电话应用是否提供接听/拒接/挂断及真机执行尚未验收；无按钮时手机操作，不根据文案生成动作。保留锁屏、敏感过滤、逐应用关闭、revision、单次执行、10秒未知不重试；submitted不是已接通，不增加虚假通话计时或“耳机已连接”。
+### 源码与依赖
 
-独立控制若继续开发，先验证受支持Android InCallService及系统授权；不要把废弃TelecomManager.endCall当精准拒接，不冒充watch/静默改默认拨号器或绕过系统确认。后续电话真实控制/手机耳机上下行待实际实现版本单独登记，原RD-091消息/界面范围不扩大。
+- Android `notifications/PhoneCallNotice.kt`只识别CallStyle/CATEGORY_CALL元数据和受信任电话应用的旧式持续计时通知（无category仍显示unknown）；标题可取标准CallStyle Person。phonePackage限系统默认拨号器或MODIFY_PHONE_STATE持有者。呈现分类不授予控制权限。
+- `PhoneNotifications.kt`独占真实通知key/PendingIntent、签名、随机id/revision、活跃通知重验；优先发布电话。最多3个原动作，标准CallStyle控制优先；不按label猜控制，不新增任意Intent。普通/响铃10分钟，持续/unknown24小时，但每次仍重验权限/通知/签名/一次执行。
+- 锁屏仅标准CallStyle精确answer/decline/hangup PendingIntent、可信电话包与creatorUid匹配且无RemoteInput可例外；旧式通知/普通回复仍需解锁并重新点击。不能把此白名单扩大为全部默认拨号器按钮或借用其他UID。
+- core `NotificationController.kt`拥有协商和可信会话；Wi-Fi `PairingClient.kt`请求/回显X-LinkOS-Call-Notifications:1；蓝牙 `BluetoothClient.kt`及Rust session优先linkos-call-notifications-v1，回退content/name/旧无ALPN。旧端不发call字段。
+- Rust `notifications.rs`唯一Hub持有条目/会话/逐条结果；`calls_snapshot`只读投影，`call_action`共用action_inner且只允许当前call原button。多会话拒绝，不另建可变电话Hub。`desktop_control.rs/local_api.rs`提供GET /v1/calls、POST /v1/calls/action，保留loopback/DPAPI/严格字段/有界请求与实例隔离。
+- `notifications.ts/css`复用主窗和浮窗列表，电话优先、44px原按钮、浅深和窄窗大字；缺少button显示手机处理。replyStatus的submitted仅请求已提交，unknown不自动重发，锁屏需重新操作。原通知移除/更新决定卡片与旧命令失效；断连/撤销只撤下电脑操作，不结束手机电话。
+
+### 更新与验证
+
+同步notification-v1、pairing-v1、bluetooth-session-v1、desktop-api-v1与双端契约/向量、scripts/desktop-api.py。call只允许ringing/ongoing/unknown，显式null非法，未协商不得发送；分类不是Active或路由证明。不要把旧实验windows/phone-calls接入产品或夹带未提交实验。
+
+同FIFO冻结候选，隔离Gradle build/project/userhome与Cargo target。Rust notifications/local_api/session_call，core NotificationController共享向量及旧端剥离，Node reply反馈，TS/Vite、双APK/lint。API36 PhoneCallNoticeDeviceTest/NotificationDeviceTest验证真实CallStyle和跨UID原动作；完整桥接运行忽略测试session::call_tests::android_phone_call_host（LINKOS_BRIDGE_OUTPUT独立目录），把qr.json推入app/files/phone-call-bridge.json，启动PhoneCallBridgeDeviceTest，再scripts/check-phone-control.py --adb <绝对adb> --output <相同目录> --ticket <活动票> --owner <本任务> --scenario <answer-hangup或decline>。只操作emulator-5580的5550101/5550102模拟呼入，以Telecom当前mCalls判实际ACTIVE/结束；旧emu gsm list接听后可空，不能据此判成功/失败。AOSP通话页面前台抑制通知时，测试用户HOME后验证持续通知原Hang up；按钮缺失不制造控制。
+
+UI用scripts/check-phone-cards.mjs、check-notification-center.mjs及既有回复回归，Vite独立cacheDir，实际查看浅深/320px/22px截图。当前准确票号/摘要/失败/证据复用与实体限制集中docs/verification/Phone_Control_2026-10-23.md，真机条目在唯一Real_Device_Pending.md。真实OEM电话按钮、锁屏、双SIM/来电等待、蓝牙承载、耳机听说和真实消息送达不可由模拟器代替。
+
+实现e9481a8，第一阶段最终#953通过（复用#950/#941未变子范围）；持续第二GSM来电无系统通知的模拟器限制及真实音频/OEM未测均如实保留，RD-092待集中。沿用原通知开关/逐应用选择和可信选择持久化，不另存电话号码、音频或通话状态。
 
 ## 原Windows音频实验（历史）
 
