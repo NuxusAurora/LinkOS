@@ -1,5 +1,13 @@
 # 通知同步与快捷操作
 
+## 2026-10-23 简约面板与逐条回复结果
+
+消息实现f618367，视觉b5a87ab。`notifications.rs`每条revision增加result，`expire_pending`在route/action/snapshot统一将10秒无回执标unknown并禁止重发，匹配原session/id/revision；旧revision更新同时取消旧pending，迟到回执不改新通知状态。`notification-reply.mjs`仅映射保守文案，submitted不表示送达；UI保留原revision草稿、即时发送防重复，无RemoteInput显示手机回复提示。不改手机notification-v1/Android执行器；桌面API快照附加字段见desktop-api-v1。
+
+`floating.html`标题改LinkOS、页签精简；`notifications.ts`仅增加字段span/class及原生checkbox的switch语义，原查询入口及命令保持。共享`notifications.css`为主窗/浮窗提供细分隔、输入面、深色回复按钮与原生开关样式；`floating.css`只负责悬浮容器、字体/间距/浅深色及紧凑适配，保持小球透明几何、角标、外观偏好和36px聊天输入。中文实际字体Microsoft YaHei UI；不要恢复大标题/重复堆叠的设置行，保留44px操作及可滚动大字状态。
+
+FIFO验证命令/通过与限制集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`，#925消息、#927最终界面及#928主窗共享样式通过；实体送达/原生DPI归RD-091。构建和夹具不证明电话接听；Windows电话注册阻塞另见phone-calls.md。更新界面时复跑check-notification-center/replies/floating-appearance/notification-badge及主窗notification-preview，Vite cacheDir指向独立任务路径，不能共用可变构建输出。
+
 ## 2026-10-22 小球外观设置与移除关闭按钮
 
 用户授权小球/展开窗口尺寸、字号、间距设置，以及去掉“关闭手机通知”。`floating.html`新增外观tab；`floating-appearance.mjs`独占字段范围/默认值/损坏偏好归一化，WebView localStorage键`linkos-floating-appearance-v1`仅保存呈现偏好，不保存通知正文。直径48–112px（透明原生窗口加32px）、面板宽320–640/高420–900、字号12–22px、间距50–150%；范围均为逻辑/CSS单位，实际可见区域受系统缩放/工作区限制。`floating.ts`组合表单/恢复默认、CSS变量与原有串行布局队列；input即时预览，change保存和提交尺寸，存储失败保留内存效果并短报错。外观页不清通知未读，仍仅通知页清。

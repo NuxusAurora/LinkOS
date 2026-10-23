@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-23电脑电话/消息：独立`codex/phone-calls-messages`基线7d65688，完成[方案](docs/plans/Phone_Calls_Messages.md)及[维护入口](.agents/skills/linkos-feature-maintenance/references/phone-calls.md)。用户授权实施；普通电话拟走系统蓝牙、消息沿用通知RemoteInput，范围待确认。Windows权限/注册/双向电话音频尚待能力探针；业务源码未修改，未构建/测试/安装/发布/推送，未合入main。继续时先读取方案及workbook同任务登记。
+2026-10-23通知回复f618367、用户要求的简约面板b5a87ab：#925消息回归、#927最终浅深/窄窗/22px/构建及#928主窗检查通过，实体RD-091待集中。准确范围/版本/失败与电话限制集中[本轮记录](docs/verification/Phone_Calls_Messages_2026-10-23.md)。普通电话已授权，但#923带身份探针注册仍false，接听/双向声音尚未实现；独立worktree保留两项未提交的后续诊断改动（已编译未系统验证），继续先读记录和diff。未替换日常、发布或推送；当前本地设计分支，合入状态随后登记。
 
 2026-10-23相册备份实现0fec95b，第一阶段#920通过：REQ-002图片/视频备份到电脑，默认保留原文件；清理需独立确认、电脑/手机重验及系统授权。入口与命令见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)，设计见[方案](docs/plans/Album_Backup.md)。真实API36 TLS图片/视频备份、默认保留及系统授权后的重验清理通过；准确范围/失败/摘要集中[本轮记录](docs/verification/Album_Backup_2026-10-23.md)，实体RD-090待集中；未安装日常/发布。
 

@@ -1,6 +1,6 @@
-# 电脑电话接听与消息回复（设计中，未实现）
+# 电脑电话调查与通知回复
 
-2026-10-23用户授权设计和实现；方案及官方依据集中在`docs/plans/Phone_Calls_Messages.md`。基线7d65688，独立分支`codex/phone-calls-messages`；业务源码未修改，未构建/测试，尚待确认普通电话蓝牙依赖及应用消息范围。
+2026-10-23用户已确认普通电话蓝牙及通知原生回复范围；方案/官方依据在`docs/plans/Phone_Calls_Messages.md`。消息反馈f618367、简约界面b5a87ab第一阶段通过，维护notifications.md，实体RD-091待集中。**电脑接听和双向电话音频尚未实现**：Win11 build26300下独立带身份探针#923访问Allowed，RegisterApp后IsRegistered仍false。准确状态集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`。
 
 先验证Windows PhoneLineTransportDevice能力、实际应用注册和电话音频路由。phoneLineTransportManagement及phoneCall能力、包身份、用户访问和注册是独立条件，不能用Allowed替代IsRegistered、路由及实际双向听感。现有裸EXE/NSIS尚无相关能力；必要时评估带身份伴随组件，不能自动安装证书、改驱动、移除Phone Link或假设系统一定支持。
 
@@ -8,4 +8,8 @@
 
 电话走系统蓝牙电话路径，不在既有audio-v1媒体链路采集/注入电话音频。手机与电脑须明确关联到已有可信设备；附近BLE/同名不能授予电话权限。默认关闭，不录音、不保存号码或正文；停止/断连不能自动挂断手机通话，不自动外放或重新接听。电话争用媒体资源由组合层显式协调，不让电话模块穿透通知或共享耳机内部状态。
 
-下一步按方案先完成能力探针；产品范围确认前不启动实际系统注册、安装或电话测试。后续代码、API契约和协议入口以实际实现更新本指导，不能将拟建入口当作现有功能。第一阶段按FIFO验证状态/失败清理、真实NLS/RemoteInput和UI；真实HFP/通话声音/应用送达单列唯一真机清单。当前无新真机测试条目，不冒用旧RD-048或RD-065结果。
+独立开发工具`windows/phone-calls`含Cargo.toml/lock、src/main.rs及package/模板。默认只读枚举、不接听/拨号/录音；`--request-access <候选sha256>`显式请求访问，`--exercise-registration <候选sha256>`才注册/核对/连接，Registration guard只撤销本探针新建注册。API访问、配对接口标志、注册及音频路由各自独立，输出ready固定false，不能将探针成功退出当实际通话成功。参数只接受白名单及准确小写hex64。
+
+复现须另领FIFO并使用独立CARGO_TARGET_DIR，普通`cargo build --offline --manifest-path windows/phone-calls/Cargo.toml`不嵌入身份。对带身份开发探针，设置`LINKOS_CALL_PROBE_IDENTITY=1`构建，复制exe、package/AppxManifest.xml和图标到任务专属目录；仅已有开发模式下按受支持Add-AppxPackage -Register/-ExternalLocation建立自有开发身份。事先拒绝覆盖同名已有包，运行结束先确认自有进程退出/注册释放，再Remove-AppxPackage移除自己创建的包并核对；不导入证书或改变开发模式。模板CN仅开发身份，不得当正式签名或发布包。
+
+设计工作区当前另有未提交的后续调查改动（父蓝牙配对信息及最多5秒注册复查），已编译但未重新系统验证；继续先读diff、撤/清旧票后独立取号，不把旧#923当新代码通过。若需要微软支持，只准备最小复现，向外发送工单需用户明确授权。后续真正电话Hub/API/音频入口按实际实现更新，不能把拟建路径当作现有功能。真实电话/HFP/听感未测，通知真实送达统一RD-091，不冒用旧通知证据证明电话能力。

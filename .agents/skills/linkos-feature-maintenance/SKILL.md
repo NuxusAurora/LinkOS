@@ -11,7 +11,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
-2026-10-23电脑接听手机电话与消息回复已完成方案，尚未实现：入口[电话指导](references/phone-calls.md)、`docs/plans/Phone_Calls_Messages.md`。先验证Windows蓝牙电话能力/注册/双向音频；消息受通知原生回复能力限制。
+2026-10-23通知逐条回复反馈f618367、简约面板b5a87ab第一阶段#925/#927及主窗#928通过，实体RD-091待集中；维护[通知指导](references/notifications.md)。普通电话方案已接受，但Windows独立带身份探针#923注册未通过，电脑接听/电话声音尚未实现；入口[电话指导](references/phone-calls.md)、`docs/plans/Phone_Calls_Messages.md`。
 
 2026-10-23相册图片/视频备份与独立可选清理第一阶段#920通过、实体RD-090待集中，默认保留手机原文件；入口、契约、校验/确认/系统授权及验证见[相册备份指导](references/album-backup.md)。
 

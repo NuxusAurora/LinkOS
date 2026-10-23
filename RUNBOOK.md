@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-电脑电话/消息（2026-10-23，设计中）：方案`docs/plans/Phone_Calls_Messages.md`，维护`.agents/skills/linkos-feature-maintenance/references/phone-calls.md`。暂无产品电话入口或命令；先验证Windows蓝牙电话访问、注册及实际双向声音。现有通知回复入口继续有效，共享耳机/投屏命令不用于电话音频。
+通知简约界面b5a87ab/逐条回复f618367（2026-10-23）：#927最终构建/Edge呈现及#928主窗通过，实体RD-091待集中。LinkOS面板内通知/聊天/外观，设备与同步开关同排；原API `/v1/notifications`每条新增result，submitted只表示交给手机应用、unknown不自动重发。维护入口notifications.md，复跑和准确限制集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`；未替换日常。普通电话#923系统注册阻塞，暂无产品电话命令，不使用媒体共享代替；方案与续接见phone-calls.md。
 
 2026-10-23相册备份实现0fec95b，第一阶段#920通过：REQ-002图片/视频备份到电脑，默认保留原文件；清理需独立确认、电脑/手机重验及系统授权。入口与命令见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)，设计见[方案](docs/plans/Album_Backup.md)。真实API36 TLS图片/视频备份、默认保留及系统授权后的重验清理通过；准确范围/失败/摘要集中[本轮记录](docs/verification/Album_Backup_2026-10-23.md)，实体RD-090待集中；未安装日常/发布。
 

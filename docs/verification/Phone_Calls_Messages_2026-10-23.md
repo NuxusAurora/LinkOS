@@ -1,0 +1,45 @@
+# 电话平台调查、通知回复与面板重做
+
+## 当前结论
+
+基线`7d65688dfb8f03a9ce73a67d1e300737b98df422`；消息实现`f61836766bbd310a81cb9fd8df810d1e15ea8cba`；用户要求的简约视觉重做`b5a87ab551553a61e38992b21f13db3ebae621a0`。通知回复反馈与界面第一阶段通过；**电脑接听及双向电话音频尚未实现**，平台注册前置验证失败，不能将本轮消息/界面通过算作电话通过。未替换日常客户端、未发布或推送。实体新增范围统一见RD-091。
+
+## 已实现
+
+- 通知Hub为每条revision暴露`result`：idle、pending、submitted、dismissed、locked、expired、disabled、failed、unknown。10秒超时不能自动重发；不依赖UI轮询才判超时，迟到/旧revision/其他session回执不会改成成功；输出命令增加session/id/revision精确匹配。
+- UI按条显示反馈、发送期间防重复，保留当前revision草稿；无原生直接回复动作提示手机回复。submitted只表示交给手机应用，不宣称送达。原手机协议和Android执行器未改；新增字段仅为桌面快照，已更新desktop-api-v1。
+- 简约界面沿用现有模块：LinkOS标题、通知/聊天/外观短入口，设备与开关同排，细分隔和留白，浅灰回复输入区、深色发送按钮、圆角与浅深色对应。使用实际Microsoft YaHei UI中文字体，保持48–112px小球、22px字号/150%间距、约36px聊天输入、原菜单/草稿/未读生命周期。
+
+## 检查与失败记录
+
+| 票号 | 实际范围和结果 |
+| --- | --- |
+| #922 | Win11企业版10.0.26300只读WinRT探针退出0；API可枚举1电话候选，裸进程无包身份。仅探针检查通过。 |
+| #923 | 裸EXE RequestAccess返回DeniedBySystem；独立开发包身份及phoneCall/phoneLineTransportManagement下返回Allowed，但RegisterApp后IsRegistered仍false，未执行Connect或真实电话。登记failed；探针退出，自有包及注册移除，未导入证书/移除Phone Link/更改系统配对。 |
+| #924 | 预期红测：新增逐条结果测试在旧实现缺少result处失败，编译成功；退出释放后修复。 |
+| #925 | 消息子范围：Node35、通知Rust11、chat1、clipboard13（1项既有真实剪贴板用例忽略）、transfer12、探针参数1通过；TS/Vite及Windows debug构建通过。Edge通知中心15、回复6与浅深/320px/22px检查通过；补拍首次定位textarea歧义，限定通知选择器后通过，未改产品修复该测试命令。 |
+| #926 | 视觉首版：Node35、TS/Vite、custom-protocol Windows构建、Edge通知15/回复6/外观6/角标矩阵通过。预览后改进字体栈及次要文字对比度。 |
+| #927 | 最终视觉：TS/Vite/custom-protocol构建、Edge通知15/回复6/外观6/角标矩阵通过，复用#926未变Node35；实看浅深400×620、320px/22px与长文本滚动，CDP实际字体Microsoft YaHei UI。 |
+| #928 | b5a87ab的共享样式补查：主窗口notification-preview夹具1000/320px无横向溢出、原回复仅发一次、同步开关可达；未改代码。 |
+
+最后Windows custom-protocol EXE SHA256：`c8417918de1fbae3c9dbd0f75a00e14f8e1663c455e02d27eafc42b0da7cad53`。有既有未使用代码警告，未扩展修订。浏览器均为独立夹具和headless Edge，不生成产品假在线设备，不发送真实消息。1438预览与自有浏览器/构建进程均已结束，所有本票已释放；没有实体听感或真实应用送达回执。
+
+复跑：在独立worktree和输出目录先FIFO，`npm test`、`npm run build`、`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml notifications::tests`；原消息检查补chat/clipboard/transfer相关过滤。最终包内UI用`cargo build --offline --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`。Vite通过createServer显式cacheDir指向任务目录，随后运行`check-notification-center.mjs`、`check-notification-replies.mjs`、`check-floating-appearance.mjs`及`check-notification-badge.mjs`，URL为测试夹具。初次Vite曾使用共享node_modules/.vite依赖预构建，后续已隔离；不删除共享依赖缓存。
+
+## 解耦与设计复核
+
+消息状态仍只归notifications Hub；展示函数notification-reply.mjs只映射文案，不拥有网络、系统权限或持久化状态，UI/API共用同一快照。CSS及设置markup仅影响既有主窗/浮窗调用方，ID、命令及路由未变。手机仍只执行本地PendingIntent，未把Windows电话接口耦合到通知或媒体Hub。限定检查通过，不代表未实现电话模块已通过解耦验收。
+
+已读HIG、widgetkit及advanced参考、activitykit及patterns参考、avoid-ai-design及目录参考；实际落实信息层级、44px操作、窄窗/大字、紧凑/展开状态及减少动效，采用既有设计系统内的局部调整。浅深色及大字已实际预览；Windows原生DPI/多屏、真实手机/消息应用仍待RD-091，未做Apple API或平台原生评分。
+
+## 电话未完成项与续接
+
+标准电话路径的本机注册未成功，原因尚未确认，不能推断所有第三方/所有系统都不支持。探针接口的paired=false不证明父蓝牙手机未配对；未擅自重配、改驱动或清用户设置。设计分支另有未提交调查改动：增加真实蓝牙父设备只读枚举、注册后最多5秒有界复查，已编译但**尚未执行该修订的系统验证**；不把它计入上述已通过版本，也不纳入本次视觉交付提交。继续前先检查实际diff，另取票验证，必要时准备最小复现供Windows支持确认；未获明确授权不得对外提交支持工单。
+
+方案保留`docs/plans/Phone_Calls_Messages.md`，新产品电话入口/API及双向声音尚无交付。消息真实送达与OEM后台/锁屏不能靠模拟器或submitted证明，按唯一清单后续集中验收。
+
+## 产物与空间
+
+交付预览保存在本聊天visualizations目录，作为用户查看的新版界面参考，不是运行中客户端截图。已核对无活动占用、无跟踪内容及重解析点后，删除5775文件/7,891,594,073逻辑字节：桌面target、dist、Vite独占缓存、原始截图/日志与临时诊断包。原始证据不再可用，上述版本/票号/关键摘要为保留结论；两张用户交付预览保留。自有node_modules junction已解除，共享依赖目标保持；初次共享依赖预构建缓存没有删除。
+
+未完成电话调查仍实际依赖`D:/tool/LinkOS/.builds/phone-calls-messages-20261023/probe-target`和同根`exercise-identity.ps1`执行下一步有界复查，暂保留；独立工作区有两项未提交诊断改动，不归档或丢弃。无主线安装、生产身份、用户收件或共享依赖改动。
