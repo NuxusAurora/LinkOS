@@ -1,5 +1,15 @@
 # 相册备份与可选清理
 
+2026-10-23用户追加读取动效、修改日期筛选后逐项勾选、暂停/继续及暂停时显式清理已校验项目；设计与解耦边界见 `docs/plans/Album_Backup_Controls.md`。实现59d15b0，最终第一阶段#952及#949有效子范围通过，准确证据/限制/交付状态集中 `docs/verification/Album_Controls_2026-10-23.md`。此前双端本地安装#939与手机原件保留、真实8064项批次进展集中 `docs/verification/Album_Daily_Update_2026-10-23.md`，不等于新增控制已安装。
+
+## 范围与暂停维护（本轮）
+
+- `album_backup.rs` Hub独占entries/selected/worker/cleaning/pause_requested/paused_from；scan仅枚举，初始不选，catalog按100项分页，select为1–100精确句柄原子校验，select_range按modified秒边界批量选择。begin冻结非空选择后才创建目录/发起原传输；旧显式全量start保留兼容。筛选日期是文件修改日期，结束日UI转换为次日零点排他边界。
+- 快照仅增加listed/selected/pause_requested计数/状态；不能把整本相册塞入每700ms快照。目录创建/文件I/O不持Hub互斥，worker或cleaning未结束时不得覆盖当前Job；取消读取末尾必须进入cancelled，不能复活selecting。UI有界分页、原生复选框及文本节点呈现文件名，保持跨页选择；迟到catalog回复按批次/序号丢弃。
+- 读取页、完整复制/源重验/manifest持久后才checkpoint；pause先pending，phase=paused后不发新fetch。resume仅同进程当前批次，清空token，不承诺重连/重启恢复。暂停清理保持备份worker等待，cleaning期间禁止resume，原安全删除链不变，清理结束回paused。cleaning独立生命周期防止取消后旧清理回调覆盖新批次。
+- Tauri与本机API复用上述Hub，新增scan/catalog/select/select-range/begin/pause/resume路由；严格参数见desktop-api-v1及客户端。album-backup-v1只补本地工作流说明，手机线上帧/权限未改变。
+- 回归入口：Rust album_backup/desktop_operations；`session_tests::android_album_backup_host`与原API36设备夹具现在覆盖scan默认不选、单选/范围选择、暂停/继续及原保留/系统确认清理；夹具仍仅删除测试模拟器自有两媒体，严禁用于用户日常相册。UI `windows/tests/album-preview` + `scripts/check-album-controls.mjs`覆盖读取动效、分页/日期、浅深320px大字、暂停边界与默认保留。先FIFO；真实相册/长视频/暂停等待/手机系统确认继续RD-090。
+
 2026-10-23 用户授权 REQ-002，设计见 `docs/plans/Album_Backup.md`。实现0fec95b，第一阶段#920通过（Rust202/core145/Node33/桌面UI与真实API36 TLS及系统授权清理，范围与失败历史见 docs/verification/Album_Backup_2026-10-23.md）；实体待RD-090，未安装日常或发布。
 
 ## 入口与归属

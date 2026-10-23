@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-23双端含相册版本已本地安装，固定1e256f1/0.2.16/code19，实际SHA/数据保全/缓存清理集中[安装记录](docs/verification/Album_Daily_Update_2026-10-23.md)。相册当前入口在电脑；手机提供原可信会话的访问。用户新要求读取时读条、日期后逐项勾选、暂停/继续与暂停后显式清理，入口及测试见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)和[计划](docs/plans/Album_Backup_Controls.md)；实现59d15b0/第一阶段#952及#949有效子范围通过，交付与未测集中docs/verification/Album_Controls_2026-10-23.md；不能把已安装的旧全量版当作新控制已部署。实际备份目录是用户数据，任务清理不得删除；手机原件默认保留。
+
 电话当前默认（2026-10-23用户调整）：耳机直接连接手机并启用通话，LinkOS不切配对或音频路由；电脑控制不依赖Windows HFP注册。既有通知同步/原始按钮及notification_action可复用，缺失按钮时在手机操作；独立电话控制尚未实现/验收。方案、解耦与新的验收边界见`docs/plans/Phone_Calls_Messages.md`“当前手机音频方案”，维护phone-calls.md；本轮仅文档调整，无新运行参数或产品默认设置。
 
 通知简约界面b5a87ab/逐条回复f618367（2026-10-23）：#927最终构建/Edge呈现及#928主窗通过，实体RD-091待集中。LinkOS面板内通知/聊天/外观，设备与同步开关同排；原API `/v1/notifications`每条新增result，submitted只表示交给手机应用、unknown不自动重发。维护入口notifications.md，复跑和准确限制集中`docs/verification/Phone_Calls_Messages_2026-10-23.md`；未替换日常。普通电话#930–936对照后仍阻塞：桌面注册/先连接失败、标准UWP界面线程授权DeniedBySystem；实验源码未提交，暂无产品电话命令，不使用媒体共享代替。受支持调用契约/兼容环境确认及最小复现见phone-calls.md和本轮记录。
