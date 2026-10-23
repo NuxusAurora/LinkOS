@@ -423,7 +423,7 @@
         "device": "64 lowercase hex trusted ID",
         "id": "32 lowercase hex completed received task ID"
       },
-      "result": "Completed incoming task only; device/id resolve saved path. Reject reparse points. JPEG/PNG/GIF first frame/WebP/BMP only, 32 MiB source, 8192 per dimension, 25 MP and 128 MiB decode allocation limits. Orientation-correct JPEG display copy <=160px, <=512 KiB; no original path input, mutation, persistent cache or remote loading.",
+      "result": "Completed incoming task only; device/id resolve saved path. Reject reparse points. JPEG/PNG/GIF first frame/WebP/BMP retain 32 MiB source, 8192 per dimension, 25 MP and 128 MiB decode allocation limits. PDF first page via Windows.Data.Pdf; DOC/DOCX/XLS/XLSX/PPT/PPTX/ODT/ODS/ODP via system content thumbnail or installed LibreOffice private-copy PDF conversion; MP4/M4V/MOV/MKV/AVI/WEBM/WMV/3GP via Windows MediaComposition bounded frame extraction with system content thumbnail fallback/codec. PDF/Office source <=128 MiB, video <=2 GiB. Two bounded workers, 24-second PDF/video and 90-second Office timeout, 100-second thumbnail-only HTTP budget and kill-on-close process jobs. Missing component/codec, encrypted, malformed or oversized files fail explicitly; never return a type icon as content. Orientation-correct JPEG display copy <=160px, <=512 KiB; no original path input, mutation or persistent preview cache.",
       "legacy_history": "device may be empty only for a locally imported existing inbox entry with unknown sender; exact persisted id lookup required, never an arbitrary path or network grant."
     }
   ],

@@ -68,7 +68,7 @@ def call(state_dir, method, path, body=None, *, _standalone=False):
                 if body is not None:
                     argv += ["--json", json.dumps(body, ensure_ascii=False, separators=(",", ":"))]
                 with runtime.launch(argv) as child:
-                    if child.wait(60) != 0:
+                    if child.wait(110 if path == '/v1/files/thumbnail' else 60) != 0:
                         raise ValueError("Standalone desktop API request failed; do not repeat mutations automatically")
                 if output.stat().st_size > 1048576:
                     raise ValueError("API response too large")
@@ -89,7 +89,7 @@ def call(state_dir, method, path, body=None, *, _standalone=False):
     request = urllib.request.Request(base + path, data=data, method=method, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
     # Never leak the credential through a configured proxy or HTTP redirect.
     client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
-    with client.open(request, timeout=35) as response:
+    with client.open(request, timeout=105 if path == '/v1/files/thumbnail' else 35) as response:
         raw = response.read(1048577)
         if len(raw) > 1048576:
             raise ValueError("API response too large")

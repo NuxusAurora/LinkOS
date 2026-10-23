@@ -18,6 +18,7 @@ mod native_clipboard;
 mod peripheral_protocol;
 mod peripherals;
 mod photo_preview;
+mod content_thumbnail;
 mod media_bridge;
 mod audio_driver_help;
 mod screen;
@@ -202,6 +203,7 @@ mod desktop_runtime;
 #[tauri::command]fn desktop_update_check(app:tauri::AppHandle,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<(),String>{state.request_check(app)}
 #[tauri::command]fn desktop_update_install(version:String,app:tauri::AppHandle,sessions:tauri::State<'_,Sessions>,state:tauri::State<'_,std::sync::Arc<desktop_update::Updates>>)->Result<(),String>{state.request_install(version,app,sessions.inner().clone())}
 fn main() {
+    if content_thumbnail::worker_entry() { return; }
     let local=std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from).unwrap_or_default();
     let (startup_args,desktop_child)=desktop_runtime::arguments(std::env::args_os().skip(1).collect()).unwrap_or_else(|e|{eprintln!("{e}");std::process::exit(2)});
     if shell_launch::drop_mode(&startup_args){if let Err(error)=shell_drop::run().and_then(shell_launch::handoff_or_launch){shell_launch::error(&error);std::process::exit(1)}return;}

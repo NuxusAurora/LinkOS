@@ -120,9 +120,7 @@ impl Hub {
         let path=self.received_location(device,id)?;
         if !path.is_absolute(){return Err("收件路径无效".into())}
         crate::runtime_config::reject_links(&path).map_err(|_|"收件文件已变更，无法预览")?;
-        let ext=path.extension().and_then(|s|s.to_str()).unwrap_or("").to_ascii_lowercase();
-        if !["jpg","jpeg","png","gif","webp","bmp"].contains(&ext.as_str()){return Err("此类型请打开文件查看".into())}
-        crate::photo_preview::thumbnail(&path)
+        crate::content_thumbnail::read(&path)
     }
     pub fn directory(&self,path:PathBuf)->Result<(),String> {
         if self.configuration_error().is_some(){self.read_settings()?;}
