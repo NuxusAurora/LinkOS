@@ -59,6 +59,7 @@ class ChatService:Service() {
     private var clipboardFocusTimeout:Job?=null
     private var clipboardFeedback:Job?=null
     private var showingClipboardFeedback=false
+    private var clipboardFeedbackMessage:String?=null
     override fun onBind(intent:Intent?):IBinder?=null
     override fun onCreate(){super.onCreate();windows=getSystemService(WindowManager::class.java)
         runtime.clipboardCopyGesture.listener=copyListener
@@ -95,16 +96,23 @@ class ChatService:Service() {
     }
     private fun updateIslandLabel(){
         island?.label=when {
-            showingClipboardFeedback->"L  ${runtime.clipboard.state.value.detail}"
+            expanded->"L  点击收起"
+            showingClipboardFeedback->"L  ${clipboardFeedbackMessage?:when(val detail=runtime.clipboard.state.value.detail){
+                "已同步到电脑","已同步到电脑，可以粘贴"->"粘贴成功"
+                else->detail
+            }}"
             runtime.clipboard.ready()->"L  点击粘贴至电脑"
             else->panelTitle()
         }
-        island?.contentDescription=if(!expanded && runtime.clipboard.ready())
-            "LinkOS 灵动岛，点击粘贴至电脑，无新内容时展开聊天，拖动可移至屏幕四边"
-            else "LinkOS 灵动岛，轻点展开聊天，展开后双击打开软件，拖动可移至屏幕四边"
+        island?.contentDescription=when {
+            expanded->"LinkOS 灵动岛，点击收起聊天，拖动可移至屏幕四边"
+            runtime.clipboard.ready()->"LinkOS 灵动岛，点击粘贴至电脑，拖动可移至屏幕四边"
+            else->"LinkOS 灵动岛，轻点展开聊天，拖动可移至屏幕四边"
+        }
     }
     private fun expandOrSyncClipboard(){
-        if(expanded || clipboardTapPending)return
+        if(expanded){collapsePanel();return}
+        if(clipboardTapPending)return
         if(!runtime.clipboard.ready()){expanded=true;renderPanel();return}
         beginClipboardFocus(null)
     }
@@ -135,17 +143,22 @@ class ChatService:Service() {
             unlocked() && (!automatic || automaticCopyEpoch==runtime.clipboard.epoch) &&
                 runtime.clipboardAccess.captureFromFocusedWindow(island?.hasWindowFocus()==true,automaticCopyAfter)
         } catch(_:Exception){false} finally {cancelClipboardTap()}
-        if(sent){
-            clipboardFeedback?.cancel()
-            showingClipboardFeedback=true
-            updateIslandLabel()
-            clipboardFeedback=scope.launch {
-                // Only the protocol ACK may say "已同步"; keep the read window unfocused while waiting.
-                withTimeoutOrNull(11000){runtime.clipboard.state.first {it.detail!="剪贴板同步中"}}
-                delay(1800)
-                showingClipboardFeedback=false;updateIslandLabel()
-            }
-        } else if(!automatic){expanded=true;renderPanel()}
+        if(sent)showClipboardFeedback()
+        else if(!automatic)showClipboardFeedback("未粘贴")
+    }
+    private fun showClipboardFeedback(message:String?=null){
+        clipboardFeedback?.cancel()
+        clipboardFeedbackMessage=message;showingClipboardFeedback=true
+        updateIslandLabel()
+        clipboardFeedback=scope.launch {
+            // Focus is already released. Only the original applied ACK/completed
+            // media state may become "粘贴成功", never the local read/send result.
+            if(message==null)withTimeoutOrNull(11000){runtime.clipboard.state.first {
+                it.detail !in setOf("剪贴板同步中","正在准备媒体剪贴板","正在同步媒体剪贴板")
+            }}
+            delay(1800)
+            showingClipboardFeedback=false;clipboardFeedbackMessage=null;updateIslandLabel()
+        }
     }
     private fun cancelClipboardTap(){
         clipboardTapPending=false
@@ -153,11 +166,10 @@ class ChatService:Service() {
         clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null
         islandWindows?.setCompactFocusable(false)
     }
-    private fun headerGestures(title:View, openOnDoubleTap:Boolean=false){
+    private fun headerGestures(title:View){
         val slop=ViewConfiguration.get(this).scaledTouchSlop
         var pointer=MotionEvent.INVALID_POINTER_ID;var originX=0f;var originY=0f
         var lastX=0;var lastY=0;var dragging=false
-        var lastTap=0L;var lastTapX=0f;var lastTapY=0f
         title.setOnTouchListener {view,event->
             when(event.actionMasked){
                 MotionEvent.ACTION_DOWN->{
@@ -169,30 +181,17 @@ class ChatService:Service() {
                     val index=event.findPointerIndex(pointer)
                     if(index>=0){
                         val dx=event.getRawX(index)-originX;val dy=event.getRawY(index)-originY
-                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;lastTap=0;view.isPressed=false;cancelClipboardTap()}
+                        if(!dragging && (abs(dx)>slop || abs(dy)>slop)){dragging=true;view.isPressed=false;cancelClipboardTap()}
                         if(dragging){val x=dx.roundToInt();val y=dy.roundToInt();islandWindows?.moveBy(x-lastX,y-lastY);lastX=x;lastY=y}
                     }
                 }
-                MotionEvent.ACTION_POINTER_DOWN->{dragging=true;lastTap=0;view.isPressed=false}
+                MotionEvent.ACTION_POINTER_DOWN->{dragging=true;view.isPressed=false}
                 MotionEvent.ACTION_POINTER_UP->if(event.getPointerId(event.actionIndex)==pointer){pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false}
                 MotionEvent.ACTION_UP->{
-                    if(pointer!=MotionEvent.INVALID_POINTER_ID && !dragging){
-                        val now=event.eventTime
-                        val doubleTap=openOnDoubleTap && expanded && lastTap>0 &&
-                            now-lastTap<=ViewConfiguration.getDoubleTapTimeout() &&
-                            abs(event.rawX-lastTapX)<=slop*2 && abs(event.rawY-lastTapY)<=slop*2
-                        if(doubleTap){lastTap=0;openChat()}
-                        else {
-                            // Only taps that began with the panel expanded can open the app.
-                            val wasExpanded=expanded
-                            view.performClick()
-                            lastTap=if(wasExpanded)now else 0
-                            lastTapX=event.rawX;lastTapY=event.rawY
-                        }
-                    }
+                    if(pointer!=MotionEvent.INVALID_POINTER_ID && !dragging)view.performClick()
                     pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false
                 }
-                MotionEvent.ACTION_CANCEL->{pointer=MotionEvent.INVALID_POINTER_ID;lastTap=0;view.isPressed=false}
+                MotionEvent.ACTION_CANCEL->{pointer=MotionEvent.INVALID_POINTER_ID;view.isPressed=false}
             }
             true
         }
@@ -237,7 +236,7 @@ class ChatService:Service() {
             onWindowFocus={focused->if(focused)completeClipboardTap() else if(clipboardTapPending)cancelClipboardTap()}
             setOnClickListener{expandOrSyncClipboard()}
         }
-        headerGestures(anchor,openOnDoubleTap=true)
+        headerGestures(anchor)
         val container=IslandContentView(this).apply {addView(root)}
         panel=root;island=anchor;content=container;islandBackground=decoration
         val manager=IslandWindowManager(this,windows,ScreenGeometryProvider(this,windows),islandPosition) {
@@ -284,9 +283,10 @@ class ChatService:Service() {
             updateHistory()
         }
         islandWindows?.setExpanded(expanded)
+        updateIslandLabel()
     }
     override fun onConfigurationChanged(newConfig:Configuration){super.onConfigurationChanged(newConfig);if(panel!=null)renderPanel()}
-    private fun removePanel(){cancelClipboardTap();clipboardFeedback?.cancel();clipboardFeedback=null;showingClipboardFeedback=false;editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
+    private fun removePanel(){cancelClipboardTap();clipboardFeedback?.cancel();clipboardFeedback=null;showingClipboardFeedback=false;clipboardFeedbackMessage=null;editor?.let {draft=it.text.toString()};editor=null;islandBackground?.dispose();islandBackground=null;islandWindows?.let {islandPosition=it.position;it.dispose()};islandWindows=null;panel=null;island=null;content=null;header=null;history=null;historyScroll=null;attachmentsExpanded=false;expanded=false}
     override fun onDestroy(){if(runtime.clipboardCopyGesture.listener===copyListener)runtime.clipboardCopyGesture.listener=null;unregisterReceiver(screenReceiver);removePanel();scope.cancel();runtime.backgroundStarted(false);super.onDestroy()}
 }
 fun copyMessage(context:Context,text:String){

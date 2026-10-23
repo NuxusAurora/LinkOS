@@ -89,7 +89,11 @@ object IslandClipboardScenario {
             assertFalse("Sync must not open the chat editor",nodes().any {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName})
             save("island-after-tap.png")
             hostCheck("await_island_pc")
-            // Same text falls back to the original chat and preserves its draft.
+            // A ready paste tap never expands, including a duplicate/no-op.
+            tap(node("LinkOS 灵动岛"));delay(350)
+            assertFalse(nodes().any {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName})
+            // Chat remains available when sharing is off, with its existing draft.
+            withContext(Dispatchers.Main){runtime.setClipboard(false)}
             tap(node("LinkOS 灵动岛"));node("发送")
             val input=nodes().first {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName}
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {
@@ -99,6 +103,8 @@ object IslandClipboardScenario {
             tap(node("LinkOS 灵动岛"));node("发送")
             assertTrue(nodes().any {it.text?.toString()=="island draft"})
             tap(node("收起"));delay(350)
+            withContext(Dispatchers.Main){runtime.setClipboard(true)}
+            withTimeout(10000){runtime.clipboard.state.first {it.enabled && it.connected && it.peerEnabled}}
             // Dragging the capsule is not consent to share a newly copied value.
             source("island drag must not sync")
             tap(node("复制测试文本"))

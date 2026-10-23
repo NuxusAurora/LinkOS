@@ -2,7 +2,7 @@
 
 ## 无障碍复制触发胶囊（2026-10-23）
 
-日常Huawei单项#904已同签0.2.14/code17→本源码0.2.15/code18、原6偏好/1绑定与身份保持；用户系统重启用无障碍。Chrome标准复制的自动触发未通过，手动轻点胶囊完整文本经原Wi-Fi实收到Windows，不能据模拟器结果宣称OEM通过。用户随后要求就绪胶囊显示“点击粘贴至电脑”：ChatService.updateIslandLabel仅在ready且无短反馈时显示动作，发送/ACK状态优先，未就绪保留原连接状态；contentDescription同步。原手动短焦点、无新内容聊天回退及自动识别边界不变，未新增全局监控或配置。准确候选/复验/安装与限制集中 `docs/verification/Daily_Copy_Paste_2026-10-23.md`。
+日常Huawei单项#904已同签0.2.14/code17→本源码0.2.15/code18、原6偏好/1绑定与身份保持；用户系统重启用无障碍。Chrome标准复制的自动触发未通过，手动轻点胶囊完整文本经原Wi-Fi实收到Windows，不能据模拟器结果宣称OEM通过。用户随后要求就绪胶囊显示“点击粘贴至电脑”、展开点胶囊收起、粘贴不展开及成功短状态“粘贴成功”：ChatService.updateIslandLabel以展开/短反馈/ready/连接状态排序；已就绪的粘贴点击无内容/重复/失败保持收起并显示“未粘贴”，共享未就绪仍可点开聊天；展开时点击收起，不保留历史展开双击开主窗。只有原detail为已同步到电脑（含媒体完成）才映射“粘贴成功”，发送接受不算成功，1800ms后恢复动作；反馈Job/覆盖文字在隐藏销毁时清理。原真实短焦点/自动识别边界不变，未新增全局监控或配置。准确候选/复验/安装与限制集中 `docs/verification/Daily_Copy_Paste_2026-10-23.md`。
 
 用户明确授权识别复制操作后仅胶囊短暂获得焦点同步文本、完成立即释放、不打开主界面，替代本功能此前“不接入无障碍”的限制；不扩大投屏控制授权。入口 `ClipboardCopyGesture.kt`、`MirrorAccessibilityService.kt`、`ChatService.kt`、`AndroidClipboard.kt`，组合层 `LinkRuntime.clipboardCopyGesture` 只连接无正文、无重放的信号。
 

@@ -119,6 +119,7 @@ class CopyGestureDeviceTest {
                 val sent=messages.last {it.type=="clipboard"}
                 runBlocking {runtime.clipboard.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_ack",id=sent.id,status="applied"))))}
             }
+            waitFor("applied ACK did not show paste success"){allNodes().any {it.stateDescription?.toString()=="粘贴成功"}}
             ui.takeScreenshot()?.let {bitmap->
                 java.io.File(context.getExternalFilesDir(null),"copy-gesture-review.png").outputStream().use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
@@ -126,21 +127,39 @@ class CopyGestureDeviceTest {
             }
             Thread.sleep(600);tapCopy();Thread.sleep(700)
             assertEquals("duplicate text resent",1,messages.count {it.type=="clipboard"});assertReleased()
+            tapLabel("LinkOS 灵动岛");Thread.sleep(250)
+            assertReleased()
+            assertEquals("paste-only tap resent duplicate",1,messages.count {it.type=="clipboard"})
+            assertTrue("no-op paste feedback missing",allNodes().any {it.stateDescription?.toString()=="未粘贴"})
             source("old unsynchronized fixture",automatic=false);tapLabel("复制测试文本");Thread.sleep(800)
             source("unchanged",stale=true);Thread.sleep(800);tapCopy();Thread.sleep(700)
             assertEquals("stale clipboard resent",1,messages.count {it.type=="clipboard"});assertReleased()
+            source("manual paste fixture",automatic=false);tapLabel("复制测试文本");Thread.sleep(250)
+            tapLabel("LinkOS 灵动岛")
+            waitFor("manual capsule paste not sent"){messages.any {it.type=="clipboard" && it.text=="manual paste fixture"}}
+            assertReleased()
+            assertFalse("unacknowledged send showed success",allNodes().any {it.stateDescription?.toString()=="粘贴成功"})
+            i.runOnMainSync {
+                val sent=messages.last {it.type=="clipboard"}
+                runBlocking {runtime.clipboard.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_ack",id=sent.id,status="applied"))))}
+            }
+            waitFor("manual applied ACK did not show paste success"){allNodes().any {it.stateDescription?.toString()=="粘贴成功"}}
             i.runOnMainSync {runtime.clipboard.setEnabled(false)}
             source("disabled copy");Thread.sleep(600);tapCopy();Thread.sleep(700)
-            assertEquals("disabled sharing sent data",1,messages.count {it.type=="clipboard"});assertReleased()
+            assertEquals("disabled sharing sent data",2,messages.count {it.type=="clipboard"});assertReleased()
             tapLabel("LinkOS 灵动岛")
             waitFor("manual fallback lost chat"){allNodes().any {it.text?.toString()=="隐藏"}}
+            tapLabel("LinkOS 灵动岛")
+            waitFor("expanded capsule tap did not collapse"){allNodes().none {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName}}
+            tapLabel("LinkOS 灵动岛")
+            waitFor("chat reopen missing"){allNodes().any {it.text?.toString()=="隐藏"}}
             tapLabel("隐藏")
             i.runOnMainSync {
                 runtime.clipboard.setEnabled(true)
                 runBlocking {runtime.clipboard.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled="on"))))}
             }
             source("hidden copy");Thread.sleep(600);tapCopy();Thread.sleep(700)
-            assertEquals("hidden capsule sent data",1,messages.count {it.type=="clipboard"})
+            assertEquals("hidden capsule sent data",2,messages.count {it.type=="clipboard"})
             assertFalse("copy restored hidden capsule",allNodes().any {it.contentDescription?.startsWith("LinkOS 灵动岛")==true})
             assertReleased()
         } finally {

@@ -1,5 +1,7 @@
 # Android 四边灵动岛维护
 
+2026-10-23最新用户交互覆盖下方历史手势：展开时单击胶囊收起（显示“点击收起”），不再使用展开双击打开主窗；共享ready时收起胶囊为“点击粘贴至电脑”，粘贴/空/重复/失败不展开正文，未就绪仍可点开聊天。成功仅原电脑applied ACK/媒体完成后显示“粘贴成功”，本地读取/发送接受不算成功；状态停留后回动作提示。ChatService拥有短反馈/取消，窗口与几何层不读ClipboardController，44dp触区及尺寸/动效不改。相关CopyGestureDeviceTest覆盖ACK前后、手动成功/空重复、展开点收起，IslandClipboardScenario草稿改在关闭共享时验证；准确证据集中Daily_Copy_Paste_2026-10-23记录，未据此修复RD-089的Chrome自动触发失败。
+
 2026-10-16同步main b3c2770后的实现b211801与#336证据见 docs/verification/Island_Slim_Integration_2026-10-16.md。24dp可见面与44dp触区分离、同一Drawable动画/状态归属保持；AVD四边及字号/交互已复验，真实IME/OEM与状态组合仍待RD-046。
 
 ## 应用内蓝圈（2026-09-28）
