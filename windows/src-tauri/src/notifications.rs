@@ -38,10 +38,20 @@ impl Control {
 }
 pub fn handles(raw:&str)->bool{serde_json::from_str::<serde_json::Value>(raw).ok().and_then(|v|v["type"].as_str().map(|t|t.starts_with("notification_"))).unwrap_or(false)}
 #[derive(Clone,Serialize)] pub struct Action {pub id:String,pub label:String,pub kind:String}
-#[derive(Clone,Serialize)] pub struct Item {pub id:String,pub revision:String,pub app:String,pub title:String,pub text:String,pub dismiss:bool,pub actions:Vec<Action>,pub used:bool,#[serde(skip)] at:Instant}
+#[derive(Clone,Serialize)] pub struct Item {pub id:String,pub revision:String,pub app:String,pub title:String,pub text:String,pub dismiss:bool,pub actions:Vec<Action>,pub used:bool,pub result:String,#[serde(skip)] at:Instant}
 struct Peer {device:String,output:mpsc::Sender<Message>,enabled:bool,items:BTreeMap<String,Item>,rate:usize,at:Instant}
 struct Pending {session:String,id:String,revision:String,at:Instant}
 struct State {device:Option<String>,automatic:bool,peers:BTreeMap<String,Peer>,pending:BTreeMap<String,Pending>,detail:String}
+// A timed-out request may already have reached the phone. Never make it resendable.
+fn expire_pending(s:&mut State){
+    let expired:Vec<_>=s.pending.iter().filter(|(_,p)|p.at.elapsed()>=Duration::from_secs(10)).map(|(id,_)|id.clone()).collect();
+    for request in expired {
+        let Some(pending)=s.pending.remove(&request) else {continue};
+        if let Some(item)=s.peers.get_mut(&pending.session).and_then(|p|p.items.get_mut(&pending.id)).filter(|i|i.revision==pending.revision){
+            item.result="unknown".into();item.used=true;s.detail="结果未知，请在手机核对".into();
+        }
+    }
+}
 pub struct Hub {state:Mutex<State>,path:Option<PathBuf>}
 #[derive(Serialize)]pub struct Snapshot {pub device:Option<String>,pub ready:bool,pub detail:String,pub items:Vec<Item>,pub pending:usize}
 pub struct Guard {hub:Arc<Hub>,session:String}
@@ -79,6 +89,7 @@ impl Hub {
     }
     pub fn route(&self,session:&str,raw:&str)->Result<(),String>{
         let c=Control::parse(raw)?;let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;
+        expire_pending(&mut s);
         if s.automatic && s.device.is_none() && matches!(&c,Control::Mode{enabled,..} if enabled=="on"){if let Some(p)=s.peers.get(session){s.device=Some(p.device.clone());}}
         let selected=s.device.clone();
         let p=s.peers.get_mut(session).ok_or("未认证的通知")?;
@@ -94,10 +105,19 @@ impl Hub {
                 if p.items.get(&id).is_some_and(|i|i.revision==revision){return Ok(())}
                 if p.items.len()>=100 && !p.items.contains_key(&id){return Err("通知数量超限".into())}
                 let actions=[(a0,l0,k0),(a1,l1,k1),(a2,l2,k2)].into_iter().filter(|(a,_,_)|!a.is_empty()).map(|(id,label,kind)|Action{id,label,kind}).collect();
-                p.items.insert(id.clone(),Item{id,revision,app:app.clone(),title:title.clone(),text,dismiss:dismiss=="yes",actions,used:false,at:Instant::now()});
+                p.items.insert(id.clone(),Item{id:id.clone(),revision,app:app.clone(),title:title.clone(),text,dismiss:dismiss=="yes",actions,used:false,result:"idle".into(),at:Instant::now()});
+                s.pending.retain(|_,pending|pending.session!=session || pending.id!=id);
             },
             Control::Result{request,status,..}=>{
-                if s.pending.get(&request).is_some_and(|p|p.session==session){if let Some(pending)=s.pending.remove(&request){if status=="locked" || status=="disabled"{if let Some(item)=s.peers.get_mut(session).and_then(|p|p.items.get_mut(&pending.id)).filter(|i|i.revision==pending.revision){item.used=false;}}}s.detail=match status.as_str(){"submitted"=>"已提交给手机应用","dismissed"=>"已请求关闭通知","locked"=>"请先解锁手机","expired"=>"通知已更新或过期","disabled"=>"手机通知同步已关闭",_=>"手机未能执行操作"}.into();}
+                if s.pending.get(&request).is_some_and(|p|p.session==session){
+                    if let Some(pending)=s.pending.remove(&request){
+                        if let Some(item)=s.peers.get_mut(session).and_then(|p|p.items.get_mut(&pending.id)).filter(|i|i.revision==pending.revision){
+                            item.result=status.clone();
+                            if status=="locked" || status=="disabled"{item.used=false;}
+                            s.detail=match status.as_str(){"submitted"=>"已提交给手机应用","dismissed"=>"已请求关闭通知","locked"=>"请先解锁手机","expired"=>"通知已更新或过期","disabled"=>"手机通知同步已关闭",_=>"手机未能执行操作"}.into();
+                        }
+                    }
+                }
             },
             _=>return Err("通知方向无效".into()),
         }Ok(())
@@ -105,19 +125,19 @@ impl Hub {
     pub fn action(&self,device:&str,id:&str,revision:&str,action:&str,text:String)->Result<String,String>{
         let request=crate::session_protocol::random()?;use sha2::{Digest,Sha256};let request=Sha256::digest(request.as_bytes())[..16].iter().map(|b|format!("{b:02x}")).collect::<String>();
         let c=Control::Action{v:1,request:request.clone(),id:id.into(),revision:revision.into(),action:action.into(),text:text.clone()};let message=c.message()?;
-        let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;if s.device.as_deref()!=Some(device){return Err("未开启此手机通知".into())}
+        let mut s=self.state.lock().map_err(|_|"通知状态不可用")?;expire_pending(&mut s);if s.device.as_deref()!=Some(device){return Err("未开启此手机通知".into())}
         if s.pending.len()>=20{return Err("通知操作尚未完成".into())}
         let (session,p)=s.peers.iter_mut().find(|(_,p)|p.device==device && p.enabled).ok_or("手机未连接")?;
         let item=p.items.get_mut(id).filter(|i|i.revision==revision && !i.used && i.at.elapsed()<Duration::from_secs(600)).ok_or("通知已更新或过期")?;
         if action=="dismiss"{if !item.dismiss || !text.is_empty(){return Err("通知不可关闭".into())}}
         else{let a=item.actions.iter().find(|a|a.id==action).ok_or("操作已失效")?;if (a.kind=="reply" && text.trim().is_empty()) || (a.kind=="button" && !text.is_empty()){return Err("回复内容无效".into())}}
-        p.output.try_send(message).map_err(|_|"通知队列已满")?;item.used=true;let session=session.clone();
+        p.output.try_send(message).map_err(|_|"通知队列已满")?;item.used=true;item.result="pending".into();let session=session.clone();
         s.pending.insert(request.clone(),Pending{session,id:id.into(),revision:revision.into(),at:Instant::now()});s.detail="正在等待手机确认".into();Ok(request)
     }
     pub fn snapshot(&self)->Snapshot{
-        let mut s=self.state.lock().unwrap();let expired=s.pending.values().any(|p|p.at.elapsed()>=Duration::from_secs(10));s.pending.retain(|_,p|p.at.elapsed()<Duration::from_secs(10));if expired{s.detail="操作未确认，请在手机查看".into();}
+        let mut s=self.state.lock().unwrap();expire_pending(&mut s);
         let ready=s.peers.values().any(|p|s.device.as_ref()==Some(&p.device) && p.enabled);
-        let mut items:Vec<_>=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{i.used|=i.at.elapsed()>=Duration::from_secs(600);i}).collect();
+        let mut items:Vec<_>=s.peers.values().filter(|p|s.device.as_ref()==Some(&p.device) && p.enabled).flat_map(|p|p.items.values()).cloned().map(|mut i|{if i.at.elapsed()>=Duration::from_secs(600){i.used=true;if i.result=="idle"{i.result="expired".into();}}i}).collect();
         items.sort_by(|a,b|b.at.cmp(&a.at).then_with(||a.id.cmp(&b.id)));
         Snapshot{device:s.device.clone(),ready,detail:s.detail.clone(),items,pending:s.pending.len()}
     }
@@ -128,6 +148,6 @@ impl Hub {
     pub fn allows_output(&self,session:&str,message:&Message)->bool{
         let Message::Text(raw)=message else{return false};
         let Ok(Control::Action{id,revision,request,..})=Control::parse(raw) else{return true};
-        let s=self.state.lock().unwrap();s.pending.get(&request).is_some_and(|p|p.at.elapsed()<Duration::from_secs(10)) && s.peers.get(session).is_some_and(|p|p.enabled && s.device.as_ref()==Some(&p.device) && p.items.get(&id).is_some_and(|i|i.revision==revision && i.at.elapsed()<Duration::from_secs(600)))
+        let s=self.state.lock().unwrap();s.pending.get(&request).is_some_and(|p|p.session==session && p.id==id && p.revision==revision && p.at.elapsed()<Duration::from_secs(10)) && s.peers.get(session).is_some_and(|p|p.enabled && s.device.as_ref()==Some(&p.device) && p.items.get(&id).is_some_and(|i|i.revision==revision && i.at.elapsed()<Duration::from_secs(600)))
     }
 }

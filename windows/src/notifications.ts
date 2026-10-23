@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import {createPeerContext} from "./peer-context.mjs";
+import {replyStatus} from "./notification-reply.mjs";
 type Action={id:string;label:string;kind:string};
-export type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean};
+export type Item={id:string;revision:string;app:string;title:string;text:string;dismiss:boolean;actions:Action[];used:boolean;result?:string};
 export type Snapshot={device:string|null;ready:boolean;detail:string;items:Item[];pending:number};
 type Options={compact?:boolean;onSnapshot?:(snapshot:Snapshot)=>void};
 export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,context?:ReturnType<typeof createPeerContext>,onSummary?:(label:string)=>void,options:Options={}){
@@ -11,18 +12,19 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
   if(options.compact)root.querySelector("h1")!.hidden=true;
   const status=root.querySelector<HTMLElement>(".notification-status")!;const list=root.querySelector<HTMLElement>(".notification-list")!;
   if(context)select.closest("label")!.hidden=true;
-  const drafts=new Map<string,string>();let snapshot:Snapshot={device:null,ready:false,detail:"通知同步已关闭",items:[],pending:0};let signature="";let loading=false;let disposed=false;
+  const drafts=new Map<string,string>();const sending=new Set<string>();let snapshot:Snapshot={device:null,ready:false,detail:"通知同步已关闭",items:[],pending:0};let signature="";let loading=false;let disposed=false;
   function node<K extends keyof HTMLElementTagNameMap>(tag:K,text:string){const e=document.createElement(tag);e.textContent=text;return e}
   async function act(item:Item,action:string,text=""){
-    if(!snapshot.device || (context && context.snapshot().selected!==snapshot.device))return;const device=snapshot.device;
-    try{await invoke("notification_action",{command:{device,id:item.id,revision:item.revision,action,text}});notice("操作已发送，等待手机确认");await refresh()}catch(e){notice(String(e))}
+    if(disposed||!snapshot.ready||!snapshot.device || (context && context.snapshot().selected!==snapshot.device))return;const device=snapshot.device;const key=item.id+item.revision;
+    if(item.used||sending.has(key))return;sending.add(key);render();
+    try{await invoke("notification_action",{command:{device,id:item.id,revision:item.revision,action,text}});if(!disposed)notice("操作已发送，等待手机确认");await refresh()}catch(e){if(!disposed)notice(String(e))}finally{sending.delete(key);if(!disposed){render();void refresh();}}
   }
   function render(){
     const selected=context?.snapshot().selected??select.value;
     const peer=context?.snapshot().devices.find(d=>d.device_id===selected);
     onSummary?.(!selected||selected!==snapshot.device?"未开启":context&&!peer?.connected?"等待连接":snapshot.ready?"已就绪":"等待手机授权");
     const matches=!context||selected===snapshot.device;
-    const next=JSON.stringify([selected,snapshot.device,snapshot.ready,snapshot.items]);if(next===signature)return;signature=next;
+    const next=JSON.stringify([selected,snapshot.device,snapshot.ready,snapshot.items,[...sending]]);if(next===signature)return;signature=next;
     const focus=document.activeElement instanceof HTMLTextAreaElement?document.activeElement.dataset.key:undefined;
     const start=document.activeElement instanceof HTMLTextAreaElement?document.activeElement.selectionStart:0;
     list.replaceChildren();
@@ -31,18 +33,21 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
     if(!snapshot.items.length){list.append(node("p",snapshot.ready?"暂无通知":"连接手机并开启通知同步"));return}
     for(const item of snapshot.items){
       const row=document.createElement("article");row.className="notification-row";row.append(node("small",item.app),node("h2",item.title),node("p",item.text));
+      const busy=sending.has(item.id+item.revision);
       const buttons=document.createElement("div");buttons.className="notification-actions";
       for(const action of item.actions){
         if(action.kind==="reply"){
           const form=document.createElement("form");const input=document.createElement("textarea");const key=item.id+item.revision;
           input.rows=2;input.maxLength=1024;input.placeholder="回复";input.setAttribute("aria-label",`${item.app}：${action.label}`);input.dataset.key=key;input.value=drafts.get(key)||"";
-          input.disabled=!snapshot.ready||item.used;input.oninput=()=>drafts.set(key,input.value);
+          input.disabled=!snapshot.ready||item.used||busy;input.oninput=()=>drafts.set(key,input.value);
           const button=node("button",action.label);button.disabled=input.disabled;
           form.append(input,button);form.onsubmit=e=>{e.preventDefault();if(!input.value.trim()){input.focus();return}if(new TextEncoder().encode(input.value).length>1024){notice("回复最多 1024 字节");return}void act(item,action.id,input.value)};
           buttons.append(form);
-        }else{const button=node("button",action.label);button.className="secondary";button.disabled=!snapshot.ready||item.used;button.onclick=()=>void act(item,action.id);buttons.append(button)}
+        }else{const button=node("button",action.label);button.className="secondary";button.disabled=!snapshot.ready||item.used||busy;button.onclick=()=>void act(item,action.id);buttons.append(button)}
       }
-      if(item.used)buttons.append(node("small","操作已提交或失效"));row.append(buttons);list.append(row);
+      if(!item.actions.some(a=>a.kind==="reply"))buttons.append(node("small","请在手机回复"));
+      const feedback=busy?"等待手机确认":replyStatus(item);
+      if(feedback){const label=node("small",feedback);label.className="notification-result";label.setAttribute("role","status");buttons.append(label)}row.append(buttons);list.append(row);
     }
     if(focus){const input=Array.from(list.querySelectorAll("textarea")).find(e=>e.dataset.key===focus);if(input&&!input.disabled){input.focus();input.setSelectionRange(start,start)}}
   }
@@ -60,7 +65,7 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
   const unsubscribe=context?.subscribe(state=>{toggle.checked=Boolean(state.selected)&&snapshot.device===state.selected;toggle.disabled=!state.selected;status.textContent=toggle.checked?snapshot.detail:"当前手机未开启通知同步";signature="";render();void refresh();});
   toggle.onchange=async()=>{const enabled=toggle.checked,device=context?.snapshot().selected??select.value;toggle.disabled=true;try{await invoke("notification_enable",{device,enabled});await refresh()}catch(e){notice(String(e));await refresh()}};
   let timer:ReturnType<typeof setInterval>|undefined;
-  function dispose(){disposed=true;clearInterval(timer);unsubscribe?.();drafts.clear()}
+  function dispose(){disposed=true;clearInterval(timer);unsubscribe?.();drafts.clear();sending.clear()}
   if(native){void refresh();timer=setInterval(()=>void refresh(),750);window.addEventListener("beforeunload",dispose,{once:true})}
   else{select.disabled=true;toggle.disabled=true;status.textContent="未连接 · 界面预览";render()}
   return {refresh,dispose};

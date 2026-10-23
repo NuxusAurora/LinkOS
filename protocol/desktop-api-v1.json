@@ -273,7 +273,7 @@
     {
       "method": "GET",
       "path": "/v1/notifications",
-      "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status."
+        "result": "Memory-only notification snapshot, selected device, readiness, pending count and short operation status. Each item adds result: idle/pending/submitted/dismissed/locked/expired/disabled/failed/unknown, bound to its current revision. submitted is not delivery; unknown after 10 seconds prevents resend. No message body or reply is persisted."
     },
     {
       "method": "PUT",

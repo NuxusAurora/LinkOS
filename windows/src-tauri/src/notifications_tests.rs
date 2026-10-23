@@ -16,6 +16,52 @@ fn item()->Control {Control::Upsert{v:1,id:"b".repeat(32),revision:"c".repeat(32
     h.route("s",&raw(&update)).unwrap();assert_eq!(h.snapshot().items[0].revision,"f".repeat(32));
 }
 fn raw(c:&Control)->String{serde_json::to_string(c).unwrap()}
+
+fn reply_fixture()->(Arc<Hub>,Guard,mpsc::Receiver<Message>){
+    let h=Hub::new();h.select(Some("phone".into())).unwrap();
+    let(g,rx)=h.attach("s".into(),"phone".into());h.route("s",&mode()).unwrap();h.route("s",&raw(&item())).unwrap();(h,g,rx)
+}
+fn reply(h:&Hub)->String{h.action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32),"hello".into()).unwrap()}
+fn result(h:&Hub,session:&str,request:String,status:&str){h.route(session,&raw(&Control::Result{v:1,request,status:status.into()})).unwrap();}
+fn item_result(h:&Hub)->String{serde_json::to_value(h.snapshot()).unwrap()["items"][0]["result"].as_str().expect("per-notification result").into()}
+
+#[test]fn reply_results_are_per_revision_and_do_not_claim_delivery(){
+    for status in ["submitted","locked","disabled","expired","failed","dismissed"] {
+        let(h,_g,_rx)=reply_fixture();let request=reply(&h);
+        assert_eq!(item_result(&h),"pending");
+        result(&h,"s",request,status);
+        assert_eq!(item_result(&h),status);
+        assert_eq!(h.snapshot().pending,0);
+        assert_eq!(h.snapshot().items[0].used,!matches!(status,"locked"|"disabled"));
+        assert!(!h.snapshot().detail.contains("送达"));
+    }
+}
+#[test]fn reply_timeout_blocks_resend_and_late_result_cannot_claim_success(){
+    let(h,_g,_rx)=reply_fixture();let request=reply(&h);
+    h.state.lock().unwrap().pending.get_mut(&request).unwrap().at=Instant::now()-Duration::from_secs(11);
+    assert_eq!(item_result(&h),"unknown");assert!(h.snapshot().items[0].used);
+    assert!(h.action("phone",&"b".repeat(32),&"c".repeat(32),&"d".repeat(32),"again".into()).is_err());
+    result(&h,"s",request,"submitted");assert_eq!(item_result(&h),"unknown");
+}
+#[test]fn old_revision_and_other_session_results_cannot_update_a_current_reply(){
+    let(h,_g,_rx)=reply_fixture();let old=reply(&h);
+    let(_other,_other_rx)=h.attach("other".into(),"other-phone".into());
+    result(&h,"other",old.clone(),"submitted");assert_eq!(item_result(&h),"pending");
+    let mut update=item();if let Control::Upsert{revision,..}=&mut update{*revision="e".repeat(32)}
+    h.route("s",&raw(&update)).unwrap();assert_eq!(h.snapshot().pending,0);
+    result(&h,"s",old,"submitted");assert_eq!(item_result(&h),"idle");
+}
+#[test]fn timed_out_result_is_not_accepted_without_a_snapshot_poll(){
+    let(h,_g,_rx)=reply_fixture();let request=reply(&h);
+    h.state.lock().unwrap().pending.get_mut(&request).unwrap().at=Instant::now()-Duration::from_secs(11);
+    result(&h,"s",request,"submitted");assert_eq!(item_result(&h),"unknown");
+}
+#[test]fn queued_reply_cannot_be_sent_on_a_different_session(){
+    let(h,_g,mut rx)=reply_fixture();reply(&h);
+    let message=loop{let message=rx.try_recv().unwrap();if matches!(&message,Message::Text(t) if matches!(Control::parse(t),Ok(Control::Action{..}))){break message}};
+    let(_new,_new_rx)=h.attach("new".into(),"phone".into());h.route("new",&mode()).unwrap();h.route("new",&raw(&item())).unwrap();
+    assert!(h.allows_output("s",&message));assert!(!h.allows_output("new",&message));
+}
 #[test]fn shared_vectors(){let v:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/notification-v1.json")).unwrap();for s in v["vectors"]["valid"].as_array().unwrap(){Control::parse(s.as_str().unwrap()).unwrap();}for s in v["vectors"]["invalid"].as_array().unwrap(){assert!(Control::parse(s.as_str().unwrap()).is_err(),"{}",s);}}
 #[test]fn consent_exact_revision_once_and_lifecycle(){
     let h=Hub::new();let (guard,mut rx)=h.attach("session".into(),"phone".into());assert!(rx.try_recv().is_err());
