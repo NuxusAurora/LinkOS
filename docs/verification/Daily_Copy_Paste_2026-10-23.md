@@ -16,7 +16,7 @@ Huawei PLA-AL10/API31，明确目标3EV0225618004634；原0.2.14/code17，同证
 
 实现 `2edfc14f1f24885e43ba2b46d40d225f3529a970`，第一阶段#905通过并释放：JDK21/共享Gradle依赖、独立worktree assembleDebug成功；官方LinkOS_API36/emulator-5580（Android16/API36，headless、2GiB/2核）安装本轮主APK，复用已装测试APK前拉取核对SHA256与#901的 `a63082c3673f19d53831652c662b8efc26b59aab29a912932b655f65dc8d2617` 完全相同，未变测试源码再次跑CopyGestureDeviceTest OK(2)。核对只改ChatService呈现，core144/原生文本路径等未变范围复用#901，不重跑整套回归。关闭自有AVD/进程、恢复overlay app-op default并删除设备截图后释放。
 
-本轮主APK SHA256 `233d766fc01e7cd86671351b9e43e727c21a4c5fa7b8775cd111455d15a868f3`；日常覆盖/文字预览待执行，临时备份仍为后续安装依赖，结束后按默认清理。
+中间标签主APK SHA256 `233d766fc01e7cd86671351b9e43e727c21a4c5fa7b8775cd111455d15a868f3`；其后已由最终交互包覆盖，临时备份随下述收尾清理。
 
 ## 最终交互增量
 
@@ -35,3 +35,11 @@ ChatService拥有展开/反馈：展开胶囊显示“点击收起”且单击�
 已查看实体Home胶囊“点击粘贴至电脑”；单击当前无新内容时短显示“未粘贴”且保持收起，未展开聊天。未额外复制用户内容或覆盖电脑较新剪贴板；最终版实体新文本实收成功文字、展开收起组合及IME/OEM矩阵仍留RD-089，不能把#907适配器ACK截图当真实电脑实收。本票不重跑Chrome自动触发，#904失败保持。无新设备观察进程/远端临时文件，日常两端与用户数据保持，#908按该安装/预览范围passed释放。
 
 实际应用既已读取的ios-hig-design/widgetkit/activitykit原则：单一短动作提示、点击反馈保持紧凑、展开状态单击收起、只按真实终态显示成功并有界恢复；没有新增Apple API或改变技术栈。功能与解耦结论独立，边界仍是ChatService只读业务快照并持有瞬时呈现。
+
+## 合入与清理
+
+#909固定候选 `5ecba0a398c2b35df82eae047b7a26f422ef2044` 从main `f6c12a07fddfab8ad1d7ff5ab6558de69a9e17aa` 快进；main HEAD、干净状态、android/protocol运行树与候选一致，未增加设备验收范围。首次释放子进程因Python启动器路径未找到失败，随后核对Git操作已结束并直接释放，未持票执行清理。
+
+无活动进程/测试依赖后，删除任务worktree内 `.builds/daily-copy-deploy`（包/原手机APK与私有数据/剪贴板备份、截图及原始资料）、android/.gradle、android/app/build、android/core/build共4011文件/266,078,485逻辑字节，另删除自有pyc13,737字节；合计266,092,222逻辑字节，不等于测得净磁盘释放量。删除前精确路径/重解析点检查通过，清单均ignored；脚本Git跟踪复查的正则转义报错但未阻断删除，之后独立git ls-files确认上述目录无跟踪内容。原始证据不再可用。
+
+管理工具已归档本任务worktree，目录和Git worktree登记均确认移除；Git历史/恢复快照、共享JDK/Gradle依赖与日常安装/用户数据保持。#910仅本记录、HANDOFF、workbook静态收尾并移除自有活动登记；无远端推送、服务器发布或电脑更新。
