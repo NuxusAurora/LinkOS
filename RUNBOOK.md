@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.16/code19发布准备：34662a5/#911双APK/lint、原签名NSIS/差分/原公钥与API36定向4项、包内EXE隔离版本通过，沿用既有发布器。公告源docs/releases/0.2.16.md，实际合入/发布/清理集中docs/verification/Release_0.2.16_2026-10-23.md；RD-059/060/066及RD-088/089实体未测/失败状态保持，不宣称Chrome自动复制已修复。
+
 2026-10-23最新胶囊动作：展开时点胶囊收起；共享ready时点“点击粘贴至电脑”只同步，不因空/重复/失败展开聊天，原applied ACK（或媒体完成）后短显示“粘贴成功”。未就绪仍可点开聊天，历史展开双击开主窗由此次单击收起替代。ChatService统一反馈与renderPanel描述；0521dda/#907双APK及API36增强CopyGestureDeviceTest2、成功截图通过。真实日常覆盖/原设置保持状态集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)，不将Chrome自动触发记为通过。
 
 胶囊手动粘贴提示（2026-10-23）：共享ready且无短反馈时显示“点击粘贴至电脑”，contentDescription同义；点击复用原真实焦点读取、立即释放/原ACK状态，无新内容显示“未粘贴”且保持收起。最终0521dda/#908已同签覆盖日常Huawei，原绑定/设置/无障碍保持，动作提示及无新内容不展开已实体预览；成功文字及展开收起的最终版实体组合待RD-089。Chrome自动触发#904未通过，手动路径真实实收通过，RD-089自动项不能称通过。准确版本/视觉结果集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)。

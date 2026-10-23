@@ -1,5 +1,7 @@
 ---
 
+0.2.16/code19发布准备：34662a5/#911双APK/lint、原签名NSIS/差分/原公钥与API36定向4项、包内EXE隔离版本通过，沿用既有发布器。公告源docs/releases/0.2.16.md，实际合入/发布/清理集中docs/verification/Release_0.2.16_2026-10-23.md；RD-059/060/066及RD-088/089实体未测/失败状态保持，不宣称Chrome自动复制已修复。
+
 name: linkos-feature-maintenance
 description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会话、界面、构建工具及后续 V1 功能的维护入口、约束和验证指导。
 ---
