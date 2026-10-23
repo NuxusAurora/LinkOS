@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-23电脑接听手机电话与消息回复已完成方案，尚未实现：入口[电话指导](references/phone-calls.md)、`docs/plans/Phone_Calls_Messages.md`。先验证Windows蓝牙电话能力/注册/双向音频；消息受通知原生回复能力限制。
+
 2026-10-23相册图片/视频备份与独立可选清理第一阶段#920通过、实体RD-090待集中，默认保留手机原文件；入口、契约、校验/确认/系统授权及验证见[相册备份指导](references/album-backup.md)。
 
 2026-10-23用户授权无障碍识别复制按钮、胶囊短焦点文本同步后立即释放、不打开主界面。维护入口见[剪贴板指导](references/clipboard.md#无障碍复制触发胶囊2026-10-23)，实际阶段集中 `docs/verification/Copy_Gesture_Focus_2026-10-23.md`；不承诺所有App事件可识别。
