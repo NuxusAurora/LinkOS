@@ -27,3 +27,7 @@ UI实际应用HIG层级和44px原按钮、widgetkit紧凑/展开/窄窗大字与
 复现入口见维护phone-calls.md。Gradle使用JDK21、独立userhome/project/build与只读modules-2缓存，`--offline --no-daemon --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process`；原共享脚本缓存magic value错误通过独立可写home避开，不改共享缓存。Rust使用独立CARGO_TARGET_DIR，`cargo test --locked --offline -- --test-threads=2`、`cargo build --features tauri/custom-protocol --locked --offline`；早期误用custom-protocol裸feature无此feature，已修正为依赖feature并成功。Vite/browser为renderer夹具，只有真实桥接证明电话动作。
 
 本轮未替换日常安装、发布或推送。旧windows/phone-calls未提交实验不纳入实现。main合入与产物清理结果在收尾补记；原始测试资料按用户空间规则删除后不再可用。
+
+同步主线4ca5626b1d51e2cb91eafdad99342c22f8dd91b5：以merge --no-commit --no-ff保留相册更新历史。逐项合并双方文档摘要/活动登记，desktop-api.py白名单保留calls与相册scan/catalog/select/select-range/begin/pause/resume全部路由；desktop-api-v1自动合并后核对两类接口均在。手机/电话领域与协议运行输入未变，复用#953/#950对应证据；合并工作树的Windows构建/Rust/前端/实际API桥接另取票复验后补结果。
+
+合并复验#956通过：529个运行/配置/测试输入（排除旧phone-calls实验）的路径→SHA256排序JSON摘要`4598425f3cddbf9c7cefd606685677d876669740420b45b3988f7a4a15dc6a00`前后相同。Rust lib10+bin216通过/22忽略，Node36/TS/Vite和完整custom-protocol EXE通过；Edge电话卡片4及实际预览通过，合并后的原本机API/脚本真实桥接Answer→Telecom ACTIVE、Hang up→系统电话/卡片移除、旧revision409共3检查，Android桥接1/Rust宿主1通过。Android与独立拒接/通知回复运行输入未变，沿用#953/#950对应范围。已恢复空listener user0并确认电话、宿主、AVD、Vite全部退出。合并不改变原手机耳机及真实连续来电未测限制。

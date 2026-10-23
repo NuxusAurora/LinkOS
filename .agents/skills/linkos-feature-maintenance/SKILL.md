@@ -13,6 +13,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-23手机耳机电话通知控制e9481a8，最终#953真实API36接听/拒接/挂断/旧revision及限定解耦通过；call元数据协商、旧式持续通知、原按钮/锁屏白名单、GET /v1/calls及POST /v1/calls/action、电话优先卡片入口见[电话指导](references/phone-calls.md)，实体RD-092待集中。声音固定手机，缺少原按钮仍在手机处理。消息反馈f618367/简约面板b5a87ab与RD-091维护[通知指导](references/notifications.md)；Windows HFP历史失败不作为当前方案门槛。
 
+2026-10-23相册读取动效、修改日期筛选/逐项勾选、页/文件边界暂停与暂停后显式清理实现59d15b0，第一阶段#952通过并复用#949有效TLS子范围；维护入口[相册指导](references/album-backup.md)，准确证据/未测/安装状态集中docs/verification/Album_Controls_2026-10-23.md。#939是旧全量版双端安装，不能算作本轮控制已部署；实体新增范围统一RD-090。
+
 2026-10-23相册图片/视频备份与独立可选清理第一阶段#920通过、实体RD-090待集中，默认保留手机原文件；入口、契约、校验/确认/系统授权及验证见[相册备份指导](references/album-backup.md)。
 
 2026-10-23用户授权无障碍识别复制按钮、胶囊短焦点文本同步后立即释放、不打开主界面。维护入口见[剪贴板指导](references/clipboard.md#无障碍复制触发胶囊2026-10-23)，实际阶段集中 `docs/verification/Copy_Gesture_Focus_2026-10-23.md`；不承诺所有App事件可识别。

@@ -779,7 +779,14 @@ async fn android_album_backup_host() {
     println!("ANDROID_ALBUM_BACKUP_READY");
     let result=tokio::time::timeout(Duration::from_secs(180),async{
         let device=loop{if let Some(d)=service.snapshot().devices.into_iter().find(|d|d.connected){break d.device.device_id}tokio::time::sleep(Duration::from_millis(100)).await;};
-        service.album.start(device.clone(),root.clone()).unwrap();
+        let batch=service.album.scan(device.clone()).unwrap();
+        loop{let s=service.album.snapshot();if s.phase=="selecting"{break}assert_ne!(s.phase,"failed","{}",s.detail);tokio::time::sleep(Duration::from_millis(100)).await;}
+        let query=crate::album_backup::CatalogQuery{id:batch.clone(),offset:0,from:None,to:None};
+        let page=service.album.catalog(&query).unwrap();assert_eq!(page.selected,0);assert_eq!(page.total,2,"fixture-only MediaStore required");
+        service.album.select(&batch,&[page.entries[0].entry.id.clone()],true).unwrap();assert_eq!(service.album.snapshot().selected,1);
+        service.album.select_range(&query,true).unwrap();service.album.begin(&batch,root.clone()).unwrap();service.album.pause(&batch).unwrap();
+        loop{let s=service.album.snapshot();if s.phase=="paused"{break}assert_ne!(s.phase,"failed","{}",s.detail);tokio::time::sleep(Duration::from_millis(50)).await;}
+        assert_eq!(service.album.snapshot().cleaned,0);service.album.resume(&batch).unwrap();
         loop{let s=service.album.snapshot();if s.phase=="completed"{assert_eq!(s.failed,0,"{:?}",s.errors);break}assert_ne!(s.phase,"failed","{}",s.detail);tokio::time::sleep(Duration::from_millis(100)).await;}
         let s=service.album.snapshot();assert!(s.completed>=2);assert_eq!(s.cleaned,0);
         let manifest:serde_json::Value=serde_json::from_slice(&std::fs::read(PathBuf::from(&s.directory).join("manifest.json")).unwrap()).unwrap();

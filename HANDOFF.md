@@ -2,6 +2,8 @@
 
 2026-10-23手机耳机电话控制实现e9481a8：电脑电话优先卡片、当前原接听/拒接/挂断按钮及GET /v1/calls、POST /v1/calls/action；声音固定手机，不换拨号器。第一阶段最终#953两次官方API36冷启动、真实NLS→固定TLS→DPAPI API→Telecom接听ACTIVE/挂断/拒接/旧revision409通过，复用#950适配2/core146/双APK/lint及#941 Rust221/Node36/UI19；限定解耦通过。旧式持续电话通知兼容已补，来电元数据不表示真实Active或耳机已连。准确失败/范围/摘要见[本轮记录](docs/verification/Phone_Control_2026-10-23.md)，真实耳机/OEM/锁屏/连续来电/蓝牙和送达见RD-092，消息原RD-091保留。未替换日常、发布或推送；当前候选待main队列合入。
 
+2026-10-23用户已要求并完成含相册功能的双端本地安装#939（固定1e256f1、同版本0.2.16/code19；数据保全及17原生UI/Android build/lint通过），原件未清理；准确摘要及已删除原始证据见[安装记录](docs/verification/Album_Daily_Update_2026-10-23.md)。用户真实批次8064项已开始、只观察到部分通过，RD-090未标整批通过。后续追加读取进度、日期后逐项选择、暂停/继续与暂停后显式清理，实现59d15b0，第一阶段#952及#949有效子范围通过，见[控制记录](docs/verification/Album_Controls_2026-10-23.md)、[计划](docs/plans/Album_Backup_Controls.md)及相册维护入口。当前日常原版本尚未包含这些新增控制，不中断用户运行中的旧备份。
+
 原电脑音频调查及消息/简约面板历史集中[旧记录](docs/verification/Phone_Calls_Messages_2026-10-23.md)。#930–936 Windows桌面注册/先连接失败、UWP界面线程授权DeniedBySystem，只说明该电脑音频路径未通过；当前手机音频方案不依赖它。实验源码未夹带本轮提交，临时包/进程已清理，保留归档恢复来源；消息f618367/面板b5a87ab和RD-091证据保持原范围。
 
 2026-10-23相册备份实现0fec95b，第一阶段#920通过：REQ-002图片/视频备份到电脑，默认保留原文件；清理需独立确认、电脑/手机重验及系统授权。入口与命令见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md)，设计见[方案](docs/plans/Album_Backup.md)。真实API36 TLS图片/视频备份、默认保留及系统授权后的重验清理通过；准确范围/失败/摘要集中[本轮记录](docs/verification/Album_Backup_2026-10-23.md)，实体RD-090待集中；未安装日常/发布。

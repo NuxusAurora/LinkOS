@@ -1,4 +1,18 @@
 use super::*;
+#[test] fn album_selection_routes_are_bounded_and_do_not_accept_paths_or_unknown_fields(){
+    let id="a".repeat(32);let device="b".repeat(64);
+    for(path,payload) in [
+        ("scan",json!({"device":device})),("catalog",json!({"id":id,"offset":0,"from":1,"to":2})),
+        ("select",json!({"id":id,"entries":[id],"selected":true})),("select-range",json!({"id":id,"from":1,"to":2,"selected":true})),
+        ("begin",json!({"id":id,"directory":"C:/Album"})),("pause",json!({"id":id})),("resume",json!({"id":id})),
+    ]{assert!(route("POST",&format!("/v1/album-backup/{path}"),&body(payload)).is_ok());}
+    for(path,payload) in [
+        ("catalog",json!({"id":id,"offset":20001})),("catalog",json!({"id":id,"from":2,"to":1})),
+        ("select",json!({"id":id,"entries":vec![id.clone();101],"selected":true})),("select",json!({"id":id,"entries":["content://media/x"],"selected":true})),
+        ("select-range",json!({"id":id,"selected":true,"delete_all":true})),("pause",json!({"id":id,"path":"C:/Album"})),
+        ("begin",json!({"id":id,"directory":"x".repeat(4097)})),
+    ]{assert!(matches!(route("POST",&format!("/v1/album-backup/{path}"),&body(payload)),Err(400)));}
+}
 #[test] fn album_cleanup_routes_require_exact_batch_and_confirmation_token(){
     let id="a".repeat(32);let token="b".repeat(32);
     assert!(route("GET","/v1/album-backup",b"").is_ok());

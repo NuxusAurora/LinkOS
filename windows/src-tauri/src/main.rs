@@ -90,6 +90,23 @@ struct Business {
 #[tauri::command]
 fn album_status(state:tauri::State<'_,Business>)->album_backup::Snapshot{state.album.snapshot()}
 #[tauri::command]
+fn album_scan(device:String,state:tauri::State<'_,Business>)->Result<String,String>{state.album.scan(device)}
+#[tauri::command]
+fn album_catalog(query:album_backup::CatalogQuery,state:tauri::State<'_,Business>)->Result<album_backup::CatalogPage,String>{state.album.catalog(&query)}
+#[tauri::command]
+fn album_select(selection:album_backup::Selection,state:tauri::State<'_,Business>)->Result<(),String>{if !selection.valid(){return Err("相册选择无效".into())}state.album.select(&selection.id,&selection.entries,selection.selected)}
+#[tauri::command]
+fn album_select_range(selection:album_backup::RangeSelection,state:tauri::State<'_,Business>)->Result<(),String>{state.album.select_range(&selection.query(),selection.selected)}
+#[tauri::command]
+async fn album_begin(id:String,state:tauri::State<'_,Business>)->Result<bool,String>{
+    let hub=state.album.clone();let selected=rfd::AsyncFileDialog::new().set_title("选择相册备份文件夹").pick_folder().await;
+    match selected{Some(folder)=>{hub.begin(&id,folder.path().to_path_buf())?;Ok(true)},None=>Ok(false)}
+}
+#[tauri::command]
+fn album_pause(id:String,state:tauri::State<'_,Business>)->Result<(),String>{state.album.pause(&id)}
+#[tauri::command]
+fn album_resume(id:String,state:tauri::State<'_,Business>)->Result<(),String>{state.album.resume(&id)}
+#[tauri::command]
 async fn album_start(device:String,state:tauri::State<'_,Business>)->Result<Option<String>,String>{
     let hub=state.album.clone();
     let selected=rfd::AsyncFileDialog::new().set_title("选择相册备份文件夹").pick_folder().await;
@@ -357,7 +374,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![album_status,album_start,album_prepare,album_cleanup,album_cancel,shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![album_scan,album_catalog,album_select,album_select_range,album_begin,album_pause,album_resume,album_status,album_start,album_prepare,album_cleanup,album_cancel,shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {

@@ -30,5 +30,10 @@
       "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
       "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album_fetch\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
     ]
+  },
+  "desktop_workflow": {
+    "selection": "Scan to session catalog; unknown-length reading indicator and listed count; default none; modified-date range and <=100-row metadata/checkbox pages; begin freezes explicit selection. Legacy explicit full-album start API remains supported.",
+    "pause": "Page or fully verified/persisted file boundary, pending flag then paused; same in-memory batch resume. No cross-reconnect/restart resume promise.",
+    "paused_cleanup": "Only verified completed files; original one-shot confirmation, PC rehash, Android system WRITE grant, PC rehash and phone rehash/commit unchanged. Return to paused, invalidate token on resume. Cancel never deletes originals."
   }
 }
