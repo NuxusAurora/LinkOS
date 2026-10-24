@@ -19,3 +19,5 @@
 限定解耦复查通过：首页和管理只组合纯呈现Row、只读快照与原回调；各自原重连启用条件保留，无业务、权限、协议或资源生命周期耦合新增。真实蓝牙/双端/系统DPI及完整Activity观感仍待用户集中真机验收，见RD-094布局补充；不发布或替换日常安装。
 
 收尾：本任务模拟器/测试/编译进程已结束、#1006已释放，设备自有截图与诊断已删，夜间原设置yes保持。本worktree的 `.builds/connection-inline`、Android app/core build、`.gradle`、`.kotlin`及误建的空`android/.builds`已逐项核对归属/无跟踪与重解析点后删除并确认不存在，共3645文件、147,254,595逻辑字节；原始APK/截图/日志/报告不再可用，保留本摘要和共享工具/下载依赖。
+
+#1007已将固定候选574fc6e286e918b708aa57f14a962c6d59351033从3c7deac7c1a743c2aaada42577432a0e2bf4dcf2快进本地main，合后指针/干净状态及三份被测源码规范化内容一致，票已释放。合入前workbook仅CRLF变化、规范化与HEAD相同，刷新索引stat后无内容/暂存变化，没有丢弃他人内容。管理归档被“The task's primary checkout cannot be removed.”拒绝，未绕过保护；源码worktree `C:/Users/jacky/.codex/worktrees/connection-inline/LinkOS` 与分支保留，所有前述任务产物已清理。本轮不推送、不发布、不替换日常安装。
