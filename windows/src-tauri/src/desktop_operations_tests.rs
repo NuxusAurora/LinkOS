@@ -1,4 +1,11 @@
 use super::*;
+#[test]fn relay_routes_do_not_accept_arbitrary_open_targets(){
+    let device="a".repeat(64);let id="b".repeat(32);
+    assert!(route("GET","/v1/relay",b"").is_ok());
+    assert!(route("POST","/v1/relay/send",&body(json!({"device":device,"url":"https://example.com"}))).is_ok());
+    assert!(route("POST","/v1/relay/open",&body(json!({"device":device,"id":id}))).is_ok());
+    for (path,value) in [("send",json!({"device":device,"url":"file:///C:/x"})),("open",json!({"device":device,"id":id,"url":"https://example.com"})),("open",json!({"device":"","id":id})),("send",json!({"device":device,"url":"https://example.com","automatic":true}))]{assert!(route("POST",&format!("/v1/relay/{path}"),&body(value)).is_err());}
+}
 #[test] fn album_selection_routes_are_bounded_and_do_not_accept_paths_or_unknown_fields(){
     let id="a".repeat(32);let device="b".repeat(64);
     for(path,payload) in [

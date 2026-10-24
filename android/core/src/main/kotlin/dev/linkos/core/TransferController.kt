@@ -37,6 +37,9 @@ class TransferController(private val destination:ReceiveDestination,private val 
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
         mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，未完成文件已清理" else state.value.detail)
     }
+    fun sendTo(peerId:String,file:SelectedFile,started:(String)->Unit={})=synchronized(lifecycle) {
+        check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"};send(file,started)
+    }
     fun send(file:SelectedFile,started:(String)->Unit={})=synchronized(lifecycle) {
         val current=engine?:error("请先建立安全连接，再传输文件")
         check(!state.value.active && current.sendPending.compareAndSet(false,true)) {"已有文件任务，请完成后再发送"}

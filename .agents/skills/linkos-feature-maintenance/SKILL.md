@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+轻量任务接力维护入口：[任务接力](references/task-relay.md)。复用聊天/文件的HTTP链接与显式分享profile，双端入口和本机API、阶段/限制见该指导及Task_Relay记录。
+
 2026-10-24两端设置更新页的离线公告、本次更新提示/下载说明、版本绑定/旧Android清单兼容及发布notes入口见[公告维护](references/package-delta.md#应用内公告与本次更新说明2026-10-24)；实际阶段按Update_Announcements_2026-10-24与唯一真机清单，不以接入当验收。
 
 Windows防火墙状态及用户确认放行维护：[防火墙指导](references/firewall.md)，第一阶段/实体结果按本轮记录。

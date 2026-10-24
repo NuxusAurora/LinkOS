@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "profile": "User initiated content continuation over unmodified chat-v1 text and transfer-v1 ordinary files. No new wire type. HTTP/HTTPS links only; receiver opens only after its user clicks. ACK confirms in-memory receipt, not browser launch. Link history follows chat lifetime. Files use existing completed, hash-verified receipts and receive settings. No offline queue, page fetch, private app state or automatic execution.",
+  "limits": {"url_utf8_bytes":2048,"share_text_bytes":4096,"files_per_share":20},
+  "valid_urls":["https://example.com","http://example.com:8080/a?q=1#section","https://example.com/%E4%B8%AD%E6%96%87","http://127.0.0.1:8080/","https://[::1]/"],
+  "invalid_urls":["javascript:alert(1)","file:///C:/secret.pdf","intent://example","https:example.com","https:///example.com","https://","https://user:pass@example.com","https://@example.com","https://example.com\\evil","https://example.com/a b","https://example.com/%0Aevil","https://example.com/%00","https://example.com:99999/","https://example.com\nhttps://other.example","HTTPS://example.com"]
+}

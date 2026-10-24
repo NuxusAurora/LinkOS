@@ -15,7 +15,9 @@ pub struct AlbumBegin {pub id:String,pub directory:String}
 #[serde(deny_unknown_fields)]
 pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+#[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
+pub struct RelaySend{pub device:String,pub url:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 struct Empty {}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -34,6 +36,9 @@ fn hex(s:&str,n:usize)->bool{s.len()==n && s.bytes().all(|b|b.is_ascii_digit() |
 fn decode<T:serde::de::DeserializeOwned>(body:&[u8])->Result<T,u16>{serde_json::from_slice(body).map_err(|_|400)}
 pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
     Ok(match (method,path) {
+        ("GET","/v1/relay")=>Command::RelayStatus,
+        ("POST","/v1/relay/send")=>{let c:RelaySend=decode(body)?;if !hex(&c.device,64) || crate::task_relay::url(&c.url).is_none(){return Err(400)}Command::RelaySend(c)},
+        ("POST","/v1/relay/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::RelayOpen(c)},
         ("GET","/v1/files")=>Command::Files,
         ("POST","/v1/files/send")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::Send(c)},
         ("POST","/v1/files/save-to-phone")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::SaveToPhone(c)},
@@ -74,6 +79,7 @@ pub async fn send_file(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Res
 pub async fn save_to_phone(files:Arc<transfer::Hub>,device:String,path:PathBuf)->Result<(),String>{blocking(move||files.save_to_phone(&device,path)).await}
 pub async fn reveal(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::reveal_received(&files.received_location(&device,&id)?)).await}
 pub async fn open_file(files:Arc<transfer::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::local_files::open_received(&files.received_location(&device,&id)?)).await}
+pub async fn open_link(chat:Arc<crate::chat::Hub>,device:String,id:String)->Result<(),String>{blocking(move||crate::task_relay::open(&chat,&device,&id)).await}
 pub async fn thumbnail(files:Arc<transfer::Hub>,device:String,id:String)->Result<crate::photo_preview::Preview,String>{blocking(move||files.thumbnail(&device,&id)).await}
 pub async fn open_folder(files:Arc<transfer::Hub>)->Result<(),String>{blocking(move||{
     let snapshot=files.snapshot();
@@ -92,6 +98,9 @@ pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {
+        Command::RelayStatus=>value(crate::task_relay::snapshot(&state.lock().await.chat)),
+        Command::RelaySend(c)=>{crate::task_relay::send(&state.lock().await.chat,&c.device,&c.url)?;Ok(json!({"accepted":true}))},
+        Command::RelayOpen(c)=>{let hub=state.lock().await.chat.clone();open_link(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::AlbumStatus=>value(state.lock().await.album.snapshot()),
         Command::AlbumScan(c)=>{let hub=state.lock().await.album.clone();value(hub.scan(c.device)?)},
         Command::AlbumCatalog(c)=>value(state.lock().await.album.catalog(&c)?),

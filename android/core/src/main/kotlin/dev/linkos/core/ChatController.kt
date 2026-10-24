@@ -36,6 +36,7 @@ class ChatController(private val now:()->Long=System::currentTimeMillis):Session
         if(this.connection!==connection)return
         this.connection=null;mutable.value=state.value.copy(connectedId=null,messages=state.value.messages.map {if(it.status=="sending")it.copy(status="failed")else it},detail="连接已断开")
     }
+    @Synchronized fun sendTo(peerId:String,text:String):String {check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"};send(text);return state.value.messages.last().id}
     @Synchronized fun send(text:String) {
         require(ChatProtocol.validText(text)) {"消息需为 1–2048 字节"}
         val peer=state.value.connectedId?:error("请先连接设备");val socket=connection?:error("连接已断开")
