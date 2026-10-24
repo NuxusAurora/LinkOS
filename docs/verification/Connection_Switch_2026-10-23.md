@@ -36,3 +36,5 @@ Android PairingController.switchTransport 唯一拥有策略与安全会话交�
 测试脚本后续提交c664784仅把Vite cacheDir放入本任务输出；#981四组合及对比度再次通过。早期Vite依赖优化缓存可能写入共享node_modules/.vite，作为共享依赖缓存保留，不扩大清理。Gradle/Cargo共享下载依赖保持；本任务构建/日志目录曾被本次创建的Gradle/Kotlin daemon继承句柄占用，确认本轮父子PID33472/31492后停止，原Gradle命令最终返回0；先前票的“进程结束”仅对执行测试而言，此处补正后台编译进程实际结束时点。
 
 本worktree的.builds、Android app/core build/.gradle/.kotlin、windows/dist已核不存在；APK/EXE/原始日志截图报告及临时状态已删除，原始文件不再可用。自有.tools与windows/node_modules junction已解除，共享目标仍在；第一次删除日志占用和Windows PowerShell5 junction删除异常后，仅处理本任务精确路径并核验最终结果。清理中未保存完整字节汇总，不报告精确释放量。workbook本任务活动条目已移除，其他记录保持；源码工作区合入后用管理归档，实际归档结果以本轮交付为准。
+
+main合入#982通过：ce699e09b9ca5aaa40c4aa737cfc5c60e771918e以ff-only更新到固定e935a6284f4e8ad3f6d3c27cca575712b9e8c5d2，指针一致/干净/运行树diff为空，释放票后调用管理归档被“The task's primary checkout cannot be removed.”拒绝。未绕过保护；源码worktree C:/Users/jacky/.codex/worktrees/connection-switch/LinkOS 与分支codex/connection-switch保留，目录和Git登记仍在，所有前述自有构建产物/缓存已删除。未推送/发布/安装日常。

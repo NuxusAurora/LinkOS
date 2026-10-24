@@ -1069,3 +1069,5 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。
 
 连接处直接切换实现c03621d：手机首页/设备管理与电脑连接状态处可点通道；#977有效子范围/#978/#980第一阶段及限定解耦通过，RD-094待用户集中真机测试。准确范围/失败更正集中 docs/verification/Connection_Switch_2026-10-23.md；未安装日常/发布/推送。
+
+连接切换最终e935a62已通过#982快进main，RD-094待集中；本轮原始产物/缓存已删。管理归档因主checkout保护拒绝，干净源码worktree connection-switch保留，未绕过；准确票号/失败更正/清理集中Connection_Switch_2026-10-23记录。
