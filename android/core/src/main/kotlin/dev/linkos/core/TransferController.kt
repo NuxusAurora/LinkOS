@@ -51,10 +51,10 @@ class TransferController(private val destination:ReceiveDestination,private val 
     fun message(detail:String) {mutable.value=state.value.copy(detail=detail)}
     private fun enqueue(input:Input) {if(engine?.queue?.trySend(input)?.isSuccess!=true) message("请先建立安全连接，再传输文件")}
     private inner class Engine(val connection:SecureConnection) {
-        val queue=Channel<Input>(8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
+        val queue=Channel<Input>(if(connection.transferWindowV1)32 else 8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
         var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
         var selected:SelectedFile?=null
-        var offset=0L;var awaiting=0L;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
+        var offset=0L;var awaiting=0L;var acknowledged=0L;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
         fun live()=engine===this && socket===connection
         fun publish(phase:String,bytes:Long=offset,detail:String,location:String=state.value.location)=synchronized(lifecycle) {
             if(!live())return
@@ -63,7 +63,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         fun emit(c:FileControl)=synchronized(lifecycle) {check(live());connection.send(TransferProtocol.encode(c))}
         fun cleanup() {
             val oldSource=source;val oldPending=pending;val oldSelected=selected;selected=null
-            source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;finished=false
+            source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;acknowledged=0;finished=false
             try {oldSource?.close()} finally {try{oldPending?.discard()}finally{oldSelected?.release()}}
         }
         fun end(phase:String,detail:String) {publish(phase,detail=detail);cleanup()}
@@ -76,7 +76,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
             }} finally {runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send)runCatching{queued.file.release()}}}
         }
         fun begin(o:FileControl,direction:String) {
-            check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;finished=false;started=nanos();deadline=nanos()+120_000_000_000
+            check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;acknowledged=0;finished=false;started=nanos();deadline=nanos()+120_000_000_000
             synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=o.content?.purpose?:"")}
         }
         suspend fun handle(input:Input) {
@@ -115,7 +115,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
             val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}
             when(c.type) {
                 "accept" -> {require(source!=null && offset==0L && awaiting==0L && !finished);pump()}
-                "ack" -> {require(source!=null && c.offset==awaiting && c.offset>offset && !finished) {"文件确认偏移无效"};offset=c.offset;publish("transferring",detail="正在发送");pump()}
+                "ack" -> {require(source!=null && !finished && TransferProtocol.validAck(c.offset,offset,awaiting,o.size,connection.transferWindowV1)) {"文件确认偏移无效"};offset=c.offset;publish("transferring",detail="正在发送");pump()}
                 "finish" -> finish()
                 "complete" -> {require(source!=null && finished);publish("completed",o.size,"发送完成 · 校验一致");cleanup()}
                 "reject" -> end("rejected","对方未接收此文件")
@@ -128,15 +128,20 @@ class TransferController(private val destination:ReceiveDestination,private val 
             val o=offer!!;val stream=source?:error("非发送任务");check(live() && selected?.valid()!=false){"复制内容已变化，请重新复制"};if(cancelled.get())return
             deadline=nanos()+30_000_000_000
             if(offset==o.size) {require(stream.read()==-1) {"文件已变化，请重新选择"};finished=true;emit(FileControl("finish",o.id));publish("verifying",o.size,"对方正在校验文件");return}
-            val buffer=ByteArray((o.size-offset).coerceAtMost(TransferProtocol.CHUNK.toLong()).toInt());var n=0
-            while(n<buffer.size) {val read=stream.read(buffer,n,buffer.size-n);require(read>=0) {"文件已变化或读取失败"};n+=read}
-            awaiting=offset+buffer.size;synchronized(lifecycle) {check(live());if(!cancelled.get())connection.sendBinary(TransferProtocol.chunk(o.id,offset,buffer))}
+            val window=if(connection.transferWindowV1)TransferProtocol.WINDOW_BYTES.toLong() else TransferProtocol.CHUNK.toLong()
+            while(awaiting<o.size && awaiting-offset<window) {
+                check(live() && selected?.valid()!=false){"复制内容已变化，请重新复制"};if(cancelled.get())return
+                val buffer=ByteArray((o.size-awaiting).coerceAtMost(TransferProtocol.CHUNK.toLong()).toInt());var n=0
+                while(n<buffer.size) {val read=stream.read(buffer,n,buffer.size-n);require(read>0) {"文件已变化或读取失败"};n+=read}
+                val sent=awaiting;synchronized(lifecycle) {check(live());if(cancelled.get())return;connection.sendBinary(TransferProtocol.chunk(o.id,sent,buffer))};awaiting+=buffer.size
+            }
         }
         fun receive(chunk:TransferProtocol.Chunk) {
             val o=offer?:error("未确认接收");val file=pending?:error("未确认接收")
             require(chunk.id==o.id && chunk.offset==offset && offset+chunk.payload.size<=o.size) {"文件分块偏移无效"}
             check(live() && !cancelled.get());file.stream.write(chunk.payload);check(live() && !cancelled.get());hash!!.update(chunk.payload);offset+=chunk.payload.size;deadline=nanos()+30_000_000_000
-            publish("transferring",detail="正在接收");emit(FileControl("ack",o.id,offset=offset))
+            publish("transferring",detail="正在接收")
+            if(!connection.transferWindowV1 || offset==o.size || offset-acknowledged>=TransferProtocol.ACK_BYTES) {emit(FileControl("ack",o.id,offset=offset));acknowledged=offset}
         }
         fun finish() {
             val o=offer!!;val file=pending?:error("未确认接收")

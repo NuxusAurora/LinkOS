@@ -10,7 +10,30 @@
     "error": ["v", "type", "id", "code"]
   },
   "binary": "32 ASCII bytes transfer id + unsigned 64-bit big-endian offset + 1..65536 payload bytes; WebSocket binary message, no Base64",
-  "flow": "offer -> accept (trusted peers default automatic, opt-out requires user confirmation) -> one binary chunk -> ack(next offset) -> next chunk; finish after final ack -> receiver verifies length+SHA256 and commits without overwrite -> complete. Empty files finish immediately after accept. Only complete means sender success. Every message rechecks live session. Cancel, reject, error or disconnect cleans staging; no resume. Duplicate offsets, wrong id and unexpected states fail closed.",
+  "flow": "offer -> accept (trusted peers default automatic, opt-out requires user confirmation) -> binary chunks with acknowledged offsets. Default is one chunk then ack; negotiated Wi-Fi uses the bounded cumulative window below. finish only after all bytes are acknowledged -> receiver verifies length+SHA256 and commits without overwrite -> complete. Empty files finish immediately after accept. Only complete means sender success. Every message rechecks live session. Cancel, reject, error or disconnect cleans staging; no resume. Duplicate offsets, wrong id and unexpected states fail closed.",
+  "window": {
+    "negotiation": "Optional X-LinkOS-Transfer-Window: 1 request and echo on pinned TLS Wi-Fi /linkos control upgrade. No media or Bluetooth negotiation. Only used after authenticated ready; no new trust or permission. Missing/unknown capability retains one-chunk stop-and-wait in both directions; wire message formats unchanged.",
+    "in_flight_bytes": 1048576,
+    "ack_bytes": 262144,
+    "flow": "Send full 65536-byte chunks except file tail; sent minus confirmed <=1048576. Receiver emits ack only after writes/hash updates covering >=262144 bytes since previous ack, or immediately at file tail. ACK must advance confirmed, not exceed sent, and end on a 65536-byte boundary or exact file size. Legacy ACK must equal the last sent offset. No finish before final ACK. Input queues bounded to 32 frames in negotiated mode; output backpressure retained. Cancel/disconnect/timeout still abort staging and release sources.",
+    "ack_vector_columns": ["confirmed", "sent", "size", "offset", "window", "valid"],
+    "ack_vectors": [
+      [0, 1048576, 2000000, 262144, true, true],
+      [262144, 1310720, 2000000, 524288, true, true],
+      [0, 17, 17, 17, true, true],
+      [196608, 200001, 200001, 200001, true, true],
+      [0, 1048576, 2000000, 0, true, false],
+      [262144, 1048576, 2000000, 262144, true, false],
+      [262144, 1048576, 2000000, 65536, true, false],
+      [0, 1048576, 2000000, 1048577, true, false],
+      [0, 1048576, 2000000, 1, true, false],
+      [0, 1048576, 2000000, 2000000, true, false],
+      [0, 65536, 2000000, 65536, false, true],
+      [65536, 131072, 2000000, 131072, false, true],
+      [0, 65536, 2000000, 1, false, false],
+      [0, 131072, 2000000, 65536, false, false]
+    ]
+  },
   "content": {
     "negotiation": "Optional pinned Wi-Fi control upgrade X-LinkOS-Content: 1 request/echo, or Bluetooth TLS ALPN linkos-content-v1 (also implies name sync). No media socket capability. Absent negotiation: original offer only, no new content field.",
     "offer_extension": {"content":{"purpose":"clipboard|save","mime":"image/png|image/jpeg|image/webp|image/gif|image/bmp|video/mp4|video/webm|video/3gpp|application/octet-stream (save only)"}},

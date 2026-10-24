@@ -4,6 +4,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TransferProtocolTest {
+    @Test fun sharedWindowAckVectors() {
+        val w=JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText()).asJsonObject["window"].asJsonObject
+        assertEquals(w["in_flight_bytes"].asInt,TransferProtocol.WINDOW_BYTES);assertEquals(w["ack_bytes"].asInt,TransferProtocol.ACK_BYTES)
+        w["ack_vectors"].asJsonArray.forEach { val r=it.asJsonArray;assertEquals(it.toString(),r[5].asBoolean,TransferProtocol.validAck(r[3].asLong,r[0].asLong,r[1].asLong,r[2].asLong,r[4].asBoolean)) }
+    }
     @Test fun sharedVectorsAndMaliciousInputs() {
         val v=JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText()).asJsonObject["vectors"].asJsonObject
         v["valid_names"].asJsonArray.forEach { assertTrue(TransferProtocol.validName(it.asString)) }

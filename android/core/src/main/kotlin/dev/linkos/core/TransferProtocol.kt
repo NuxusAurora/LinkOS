@@ -20,6 +20,10 @@ data class FileContent(val purpose:String,val mime:String) {
 data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "",val content:FileContent?=null)
 object TransferProtocol {
     const val CHUNK = 65536
+    const val WINDOW_BYTES = 16 * CHUNK
+    const val ACK_BYTES = 4 * CHUNK
+    fun validAck(offset:Long,confirmed:Long,sent:Long,size:Long,window:Boolean) =
+        offset>confirmed && offset<=sent && (if(window) offset%CHUNK==0L || offset==size else offset==sent)
     const val HEADER = 40
     const val MAX_FILE = 2147483648L
     fun validId(id: String) = id.matches(Regex("[0-9a-f]{32}"))

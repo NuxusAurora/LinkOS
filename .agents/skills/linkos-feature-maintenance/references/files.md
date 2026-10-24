@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+## Wi-Fi 传输窗口（2026-10-24）
+
+设计见 `docs/plans/Transfer_Window.md`，实际验证集中 `docs/verification/Transfer_Window_2026-10-24.md`。`TransferProtocol`/`transfer_protocol` 持有窗口 1048576 字节、确认批次 262144 字节及纯 `validAck/valid_ack`；协议仍使用原二进制块和文本 ACK。`PairingClient` 与 `session.rs::connection` 仅在固定 TLS Wi-Fi 控制 upgrade 请求/回显 `X-LinkOS-Transfer-Window: 1`；认证 ready 后将只读能力传入 `SecureConnection.transferWindowV1` / `Hub.attach_window`，媒体和蓝牙不协商，旧端默认 false。
+
+Engine 分离已确认 offset 与已发送 awaiting；最多 16 个 64KiB 块在途，接收流写入并更新哈希后累计 4 块确认、尾块立即确认。新模式 ACK 必须递增、不超过已发送边界且为合法块边界或文件尾；旧模式必须等于上一块尾。全部确认后才 finish，最终长度/哈希/发布成功才 complete。输入队列新模式 32、旧模式 8，输出仍有界并施加背压；不扩大媒体/目录权限，不绕过保存校验，不依赖 UI。取消/断线/超时保留原引擎归属及来源/暂存清理。
+
+更新须同步 `protocol/transfer-v1.json` 和 `protocol/pairing-v1.json`。FIFO 后运行 Kotlin `TransferWindowTest`/`TransferProtocolTest`、Rust `transfer::window_tests`/`transfer_protocol`/`session::tests::transfer_window_tests` 及直接调用链回归；共享 ACK 向量为 transfer-v1 的 window.ack_vectors。`TransferDeviceTest` 通过真实客户端断言协商后双向 100MiB/最终 SHA；受控 ACK 延迟基准只证明调度收益，不能等同真实 Wi-Fi。实际状态及实体待测 ID 以专项记录和唯一清单为准。
+
 ## 收件完成后呈现（2026-10-22）
 
 `app/transfer/ReceivedFilePresentation.kt`持有linkos-chat/open-after-receive（默认true）、只读enabled、进程内lastId与通知7302；LinkRuntime完成refreshReceived后在主线程交给completed。仅completed/receive/非clipboard/非空新ID触发，先消费ID再读开关，重新开启不重放。关闭只停呈现并清通知，不改变auto-receive或文件。原生适配器未锁屏且前台owner或悬浮权限时尝试MainActivity；普通可点击通知回退，拒绝权限/系统拦截不可承诺拉起，禁止唤醒解锁或自动执行收件。

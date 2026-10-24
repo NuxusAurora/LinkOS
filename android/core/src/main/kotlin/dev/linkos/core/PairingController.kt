@@ -15,6 +15,7 @@ sealed interface SessionFrame { data class Text(val value:String):SessionFrame; 
 interface SecureConnection {
     val mirrorV1:Boolean get()=false
     val contentV1:Boolean get()=false
+    val transferWindowV1:Boolean get()=false
     val nameSyncV1:Boolean get()=false
     val experienceV1:Boolean get()=false
     val callNotificationsV1:Boolean get()=false

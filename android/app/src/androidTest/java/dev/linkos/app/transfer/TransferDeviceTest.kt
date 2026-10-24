@@ -32,7 +32,10 @@ class TransferDeviceTest {
                 override fun abort()=delegate.abort()
             }
         },scope)
-        val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),PairingClient(),scope,extension=files)
+        val transport=object:PairingTransport {
+            override suspend fun open(target:PairingTarget)=PairingClient().open(target).also {assertTrue("Wi-Fi transfer window must be negotiated",it.transferWindowV1)}
+        }
+        val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),transport,scope,extension=files)
         val baseline=android.os.Debug.getPss()
         val peak=java.util.concurrent.atomic.AtomicLong(baseline)
         val sample=scope.launch(Dispatchers.IO) {while(isActive) {peak.updateAndGet {value -> maxOf(value,android.os.Debug.getPss())};delay(100)}}
