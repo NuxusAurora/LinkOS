@@ -32,6 +32,17 @@
     "signature": "APK package, versionCode, versionName and complete current-signer set must match expected values; nonempty original signer set; system installer remains the final verifier",
     "install": "Automatic metadata check at startup and every 6h; enabling immediately checks. Foreground dismissible prompt/background notification only opens the update page. User explicitly downloads, then explicitly chooses install; Android unknown-source and install confirmations remain required."
   },
+  "announcements": {
+    "source": "docs/releases/<version>.md; bundled into both clients for offline history and copied into Tauri manifest notes at release packaging",
+    "remote": "Windows uses detected updater body. Android optionally reads https://nuxusaurora.cn/updates/linkos/windows/<detected-version>/latest.json with exact version matching. Android latest.json retains its six original keys for strict legacy clients.",
+    "limits": "UTF-8 manifest <=16384 bytes, notes <=8192 bytes, plain text with no HTML execution; Android fixed HTTPS, no redirects, optional read timeout 5s. Missing/invalid/wrong-version notes do not block signed updates.",
+    "snapshot": "notes stays paired with target version through download/rebuild/verify/install; cleared when no newer candidate. Prompts and progress page show this-update notes independently of bundled history; reading never downloads/installs."
+  },
+  "announcement_vectors": [
+    {"valid":true,"version":"9.0.0","text":"{\"version\":\"9.0.0\",\"notes\":\"修复连接\"}","notes":"修复连接"},
+    {"valid":false,"version":"9.0.0","text":"{\"version\":\"8.0.0\",\"notes\":\"旧版\"}"},
+    {"valid":false,"version":"9.0.0","text":"{\"version\":\"9.0.0\",\"notes\":null}"}
+  ],
   "android_vectors": [
     {
       "valid": true,

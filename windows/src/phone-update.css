@@ -6,12 +6,20 @@
 .phone-update label{display:flex;align-items:center;gap:8px;align-self:start;min-height:44px;white-space:nowrap;margin:0}
 .phone-update label input{width:20px;height:20px;flex:0 0 20px;padding:0;margin:0;accent-color:var(--blue)}
 .phone-update [data-current-version]{color:var(--muted);font-variant-numeric:tabular-nums}
-.update-dialog{width:340px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:14px;padding:24px;color:inherit;background:#fff}
+.update-dialog{width:340px;max-width:calc(100vw - 32px);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--shell-ink,#1d1d1f);background:var(--shell-surface,#fff)}
 .update-dialog::backdrop{background:#0005}.update-dialog h2{font-size:20px;margin:0 0 12px}.update-dialog p{color:var(--muted);overflow-wrap:anywhere}
 .update-dialog-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:24px}.update-dialog-actions button{min-height:44px;min-width:80px}
 .update-dialog-actions [data-later]{background:#f1f1f3;color:#1d1d1f}
+.update-dialog-actions [data-update]{background:var(--blue);color:var(--shell-surface,#fff)}
 .update-dialog button:focus-visible{outline:3px solid #80baff;outline-offset:3px}
 .update-progress{margin-top:12px;min-width:0}.update-progress[hidden]{display:none}
 .update-progress progress{display:block;width:100%;height:8px;accent-color:var(--blue)}
 .phone-update .update-progress-value{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.release-notes{border-top:1px solid var(--line);margin-top:24px;padding-top:20px;min-width:0}
+.release-notes h3{margin:0 0 12px}.release-notes details{border-bottom:1px solid var(--line)}
+.release-notes summary{cursor:pointer;padding:14px 0;min-height:44px;box-sizing:border-box;font-weight:600}
+.release-notes summary:focus-visible{outline:3px solid #80baff;outline-offset:3px}
+.release-notes-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:0 0 20px;max-width:72ch}
+.target-release-notes h4{margin:16px 0 8px;font-size:14px}.target-release-notes .release-notes-body{font-size:14px}
+.update-dialog-notes{max-height:40vh;overflow:auto}.update-dialog-notes h3{font-size:14px;margin:12px 0 8px}.update-dialog .release-notes-body{color:inherit;line-height:1.65}
 @media(max-width:760px){.phone-update{grid-template-columns:1fr}.update-actions{justify-content:start}}

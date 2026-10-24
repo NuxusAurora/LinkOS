@@ -6,6 +6,14 @@ def sha(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
+def announcement(root,version):
+    if not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',version):raise ValueError('Invalid announcement version')
+    text=(root/'docs/releases'/f'{version}.md').read_text(encoding='utf-8-sig').strip()
+    title=text.splitlines()[0] if text else ''
+    if title!=f'# LinkOS {version}' and not title.startswith(f'# LinkOS {version} · '):raise ValueError('Announcement version differs')
+    if len(text.encode('utf-8'))>8192 or any(ord(c)<32 and c not in '\n\r\t' or ord(c)==127 for c in text):raise ValueError('Announcement too large or invalid')
+    return text
+
 def package(candidate,output,commit,verification,base_candidate=None):
     if not re.fullmatch(r'[0-9a-f]{40}',commit):raise ValueError('Exact source commit required')
     receipt=json.loads(verification.read_text('utf-8'))
@@ -20,9 +28,10 @@ def package(candidate,output,commit,verification,base_candidate=None):
     if not any(line.endswith('\tversion:'+version) for line in trusted.splitlines()):raise ValueError('Signature has no matching signed version')
     for path in [installer,candidate/'phone-package/LinkOS.apk']:
         if receipt.get('artifacts',{}).get(path.name)!=sha(path):raise ValueError('Validated artifact differs: '+path.name)
+    notes=announcement(root,version)
     output.mkdir(parents=True,exist_ok=False)
     name=f'LinkOS-{version}-setup.exe';shutil.copyfile(installer,output/name);shutil.copyfile(candidate/'phone-package/LinkOS.apk',output/'LinkOS.apk')
-    win={'version':version,'notes':'按功能授权、设备导航与双端差分更新','pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}'}}}
+    win={'version':version,'notes':notes,'pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}'}}}
     android={'package':'dev.linkos.app','version':version,'version_code':code,'size':(output/'LinkOS.apk').stat().st_size,'sha256':sha(output/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}
     release={'version':version,'version_code':code,'source_commit':commit,'installer':name,'first_stage_ticket':receipt['ticket']}
     if base_candidate is not None:

@@ -4,15 +4,15 @@ use std::{path::PathBuf,sync::{Arc,Mutex,atomic::{AtomicBool,Ordering}},time::Du
 use tauri::Manager;
 use tauri_plugin_updater::UpdaterExt;
 
-#[derive(Clone,Serialize)]pub struct Snapshot{pub enabled:bool,pub phase:String,pub version:String,pub detail:String,pub downloaded:u64,pub total:Option<u64>,pub target_version:Option<String>,pub notice:u64}
+#[derive(Clone,Serialize)]pub struct Snapshot{pub enabled:bool,pub phase:String,pub version:String,pub detail:String,pub downloaded:u64,pub total:Option<u64>,pub target_version:Option<String>,pub notice:u64,pub notes:String}
 pub struct Updates{state:Mutex<Snapshot>,path:Option<PathBuf>,pending:Mutex<Option<tauri_plugin_updater::Update>>,busy:AtomicBool}
 #[derive(Deserialize,Serialize)]#[serde(deny_unknown_fields)]struct Settings{v:u8,enabled:bool}
 impl Updates{
-    pub fn disabled(detail:&str)->Arc<Self>{Arc::new(Self{state:Mutex::new(Snapshot{enabled:false,phase:"disabled".into(),version:env!("CARGO_PKG_VERSION").into(),detail:detail.into(),downloaded:0,total:None,target_version:None,notice:0}),path:None,pending:Mutex::new(None),busy:AtomicBool::new(false)})}
+    pub fn disabled(detail:&str)->Arc<Self>{Arc::new(Self{state:Mutex::new(Snapshot{enabled:false,phase:"disabled".into(),version:env!("CARGO_PKG_VERSION").into(),detail:detail.into(),downloaded:0,total:None,target_version:None,notice:0,notes:String::new()}),path:None,pending:Mutex::new(None),busy:AtomicBool::new(false)})}
     pub fn open(dir:&std::path::Path)->Result<Arc<Self>,String>{
         let path=dir.join("desktop-update-settings.json");crate::runtime_config::reject_links(&path)?;
         let enabled=if path.exists(){let bytes=std::fs::read(&path).map_err(|_|"更新设置无法读取")?;if bytes.len()>256{return Err("更新设置无效".into())}let settings:Settings=serde_json::from_slice(&bytes).map_err(|_|"更新设置无效")?;if settings.v!=1{return Err("更新设置版本无效".into())}settings.enabled}else{true};
-        Ok(Arc::new(Self{state:Mutex::new(Snapshot{enabled,phase:if enabled{"idle"}else{"disabled"}.into(),version:env!("CARGO_PKG_VERSION").into(),detail:if enabled{"等待检查更新"}else{"自动更新已关闭"}.into(),downloaded:0,total:None,target_version:None,notice:0}),path:Some(path),pending:Mutex::new(None),busy:AtomicBool::new(false)}))
+        Ok(Arc::new(Self{state:Mutex::new(Snapshot{enabled,phase:if enabled{"idle"}else{"disabled"}.into(),version:env!("CARGO_PKG_VERSION").into(),detail:if enabled{"等待检查更新"}else{"自动更新已关闭"}.into(),downloaded:0,total:None,target_version:None,notice:0,notes:String::new()}),path:Some(path),pending:Mutex::new(None),busy:AtomicBool::new(false)}))
     }
     pub fn snapshot(&self)->Snapshot{self.state.lock().unwrap().clone()}
     pub fn request_check(self:&Arc<Self>,app:tauri::AppHandle)->Result<(),String>{self.begin_check(app,true)}
@@ -47,10 +47,10 @@ impl Updates{
         let updater=app.updater_builder().timeout(Duration::from_secs(20)).build().map_err(|_|"更新服务不可用")?;
         let result=updater.check().await.map_err(|_|"无法检查更新")?;
         if !manual && !self.snapshot().enabled{self.status("disabled","自动更新已关闭");return Ok(())}
-        let Some(update)=result else{*self.pending.lock().unwrap()=None;self.state.lock().unwrap().target_version=None;self.status("current","已是最新版本");return Ok(())};
+        let Some(update)=result else{*self.pending.lock().unwrap()=None;{let mut state=self.state.lock().unwrap();state.target_version=None;state.notes.clear();}self.status("current","已是最新版本");return Ok(())};
         if !allowed_download(update.download_url.as_str()){return Err("更新地址无效".into())}
-        let version=update.version.clone();*self.pending.lock().unwrap()=Some(update);
-        {let mut state=self.state.lock().unwrap();state.target_version=Some(version.clone());state.notice=state.notice.saturating_add(1);}
+        let version=update.version.clone();let notes=announcement_notes(update.body.as_deref());*self.pending.lock().unwrap()=Some(update);
+        {let mut state=self.state.lock().unwrap();state.target_version=Some(version.clone());state.notes=notes;state.notice=state.notice.saturating_add(1);}
         self.status("available",&format!("已检测到新版本 {version}"));
         if let Some(window)=app.get_webview_window("main"){let _=window.show();let _=window.unminimize();let _=window.set_focus();}
         Ok(())
@@ -105,6 +105,9 @@ impl Updates{
         self.status("verifying","正在校验新版");update.verify(&bytes).ok()?;Some(bytes)
     }
 }
+fn announcement_notes(raw:Option<&str>)->String{
+    raw.filter(|text|text.len()<=8192 && !text.chars().any(|c|(c<' ' && !['\n','\r','\t'].contains(&c)) || c=='\u{7f}')).unwrap_or("").trim().to_owned()
+}
 async fn bounded_download(client:&reqwest::Client,url:&str,limit:u64,mut progress:impl FnMut(u64))->Result<Vec<u8>,String>{
     let mut response=client.get(url).send().await.map_err(|_|"下载失败")?;
     if !response.status().is_success() || response.content_length().is_some_and(|n|n>limit){return Err("下载大小无效".into())}
@@ -123,6 +126,15 @@ pub fn allowed_download(raw:&str)->bool{
 }
 #[cfg(test)]mod tests{
     use super::*;
+    #[test]fn announcement_is_bounded_plain_text_and_survives_download_stages(){
+        assert_eq!(announcement_notes(Some(" 更新说明 \n")),"更新说明");
+        assert_eq!(announcement_notes(Some("<b>文字</b>")),"<b>文字</b>");
+        for invalid in ["x".repeat(8193),"坏\0字符".into(),"坏\u{7f}字符".into()]{assert_eq!(announcement_notes(Some(&invalid)),"");}
+        assert_eq!(announcement_notes(None),"");let updates=Updates::disabled("test");
+        {let mut state=updates.state.lock().unwrap();state.target_version=Some("9.0.0".into());state.notes="修复连接".into();}
+        for phase in ["downloading","rebuilding","verifying","installing","failed"]{updates.status(phase,phase);assert_eq!(updates.snapshot().notes,"修复连接");assert_eq!(updates.snapshot().target_version.as_deref(),Some("9.0.0"));}
+        assert!(Updates::disabled("other").snapshot().notes.is_empty());
+    }
     #[test]fn stages_clear_old_download_counts_and_instances_are_isolated(){
         let a=Updates::disabled("test");let b=Updates::disabled("test");
         a.status("downloading","差分");a.progress(5,Some(10));assert_eq!(a.snapshot().downloaded,5);assert_eq!(b.snapshot().downloaded,0);

@@ -4,6 +4,11 @@ plugins {
     kotlin("kapt")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+// Keep announcements identical to the website's versioned source; no network at runtime.
+val releaseNoteAssets = tasks.register<Sync>("syncReleaseNotes") {
+    from(rootProject.file("../docs/releases")) { include("*.md"); into("releases") }
+    into(layout.buildDirectory.dir("generated/releaseNoteAssets"))
+}
 android {
     namespace = "dev.linkos.app"
     compileSdk = 36
@@ -16,9 +21,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/releaseNoteAssets"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes { release { isMinifyEnabled = false } }
 }
+tasks.named("preBuild") { dependsOn(releaseNoteAssets) }
 kotlin { jvmToolchain(21) }
 kapt { arguments { arg("room.schemaLocation", "$projectDir/schemas") } }
 dependencies {

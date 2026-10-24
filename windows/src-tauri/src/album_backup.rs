@@ -74,7 +74,8 @@ impl Hub {
     }
     pub fn scan(self:&Arc<Self>,device:String)->Result<String,String>{
         let id=self.initialize(device,String::new(),random_id())?;let hub=self.clone();
-        tokio::spawn(async move{match hub.read_catalog().await{Ok(())=>hub.update(|j|{j.worker=false;j.view.pause_requested=false;j.view.phase=if j.cancelled{"cancelled"}else{"selecting"}.into();j.view.detail=if j.cancelled{"已停止，手机原文件保留"}else{"请选择要备份的项目"}.into();}),Err(e)=>hub.end(Err(e),false)}});Ok(id)
+        // Synchronous Tauri commands run on the UI thread without a Tokio context.
+        tauri::async_runtime::spawn(async move{match hub.read_catalog().await{Ok(())=>hub.update(|j|{j.worker=false;j.view.pause_requested=false;j.view.phase=if j.cancelled{"cancelled"}else{"selecting"}.into();j.view.detail=if j.cancelled{"已停止，手机原文件保留"}else{"请选择要备份的项目"}.into();}),Err(e)=>hub.end(Err(e),false)}});Ok(id)
     }
     pub fn catalog(&self,q:&CatalogQuery)->Result<CatalogPage,String>{
         if !q.valid(){return Err("相册筛选无效".into())}
@@ -109,7 +110,7 @@ impl Hub {
         let dir=match self.directory(directory,id){Ok(dir)=>dir,Err(e)=>{self.update(|j|{j.worker=false;if j.cancelled{j.view.phase="cancelled".into();}});return Err(e)}};
         let cancelled={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().unwrap();if j.cancelled{j.worker=false;j.view.phase="cancelled".into();true}else{j.view.directory=dir.to_string_lossy().into();j.view.total=entries.len();j.view.phase="backing_up".into();false}};
         if cancelled{let _=fs::remove_dir(&dir);return Err("已停止，手机原文件保留".into())}
-        let hub=self.clone();tokio::spawn(async move{let result=hub.backup_entries(entries).await;hub.end(result,false);});Ok(())
+        let hub=self.clone();tauri::async_runtime::spawn(async move{let result=hub.backup_entries(entries).await;hub.end(result,false);});Ok(())
     }
     pub fn pause(&self,id:&str)->Result<(),String>{
         let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.worker && !j.cancelled && matches!(j.view.phase.as_str(),"listing"|"backing_up"|"verifying"|"paused")).ok_or("当前任务不能暂停")?;
@@ -129,7 +130,7 @@ impl Hub {
         if device.len()!=64 || !device.bytes().all(|b|b.is_ascii_digit() || (b'a'..=b'f').contains(&b)){return Err("请选择可信手机".into())}
         self.available()?;let id=random_id();let dir=self.directory(directory,&id)?;
         let id=self.initialize(device,dir.to_string_lossy().into(),id)?;
-        let hub=self.clone();tokio::spawn(async move{let result=hub.backup().await;hub.end(result,false);});Ok(id)
+        let hub=self.clone();tauri::async_runtime::spawn(async move{let result=hub.backup().await;hub.end(result,false);});Ok(id)
     }
     fn check(&self)->Result<(),String>{if self.job.lock().unwrap().as_ref().is_some_and(|j|!j.cancelled){Ok(())}else{Err("已取消，手机原文件保留".into())}}
     fn update(&self,f:impl FnOnce(&mut Job)){if let Some(j)=self.job.lock().unwrap().as_mut(){f(j)}}
@@ -228,7 +229,7 @@ impl Hub {
     pub fn cleanup(self:&Arc<Self>,id:&str,token:&str)->Result<(),String>{
         let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && !active(&j.view.phase) && !j.cancelled && !j.token.is_empty() && j.token==token).ok_or("清理确认已失效")?;
         j.cleaning=true;j.cleaning_from_pause=j.view.phase=="paused";j.token.clear();j.view.can_cleanup=false;j.view.phase="cleaning".into();j.view.detail="请在手机完成系统确认".into();drop(lock);
-        let hub=self.clone();tokio::spawn(async move{let result=hub.clean().await;hub.end(result,true);});Ok(())
+        let hub=self.clone();tauri::async_runtime::spawn(async move{let result=hub.clean().await;hub.end(result,true);});Ok(())
     }
     async fn clean(&self)->Result<(),String>{
         let files=self.job.lock().unwrap().as_ref().unwrap().files.clone();let dir=PathBuf::from(self.snapshot().directory);
@@ -288,6 +289,19 @@ mod tests {
         (root,hub,responder)
     }
     async fn settled(h:&Hub){tokio::time::timeout(Duration::from_secs(15),async{while active(&h.snapshot().phase){tokio::time::sleep(Duration::from_millis(25)).await;}}).await.unwrap();}
+    #[tokio::test] async fn workflow_launchers_accept_threads_without_a_tokio_runtime(){
+        let(root,h,responder)=fixture().await;
+        let hub=h.clone();let id=std::thread::spawn(move||{assert!(tokio::runtime::Handle::try_current().is_err());hub.scan("a".repeat(64)).unwrap()}).join().unwrap();
+        settled(&h).await;assert_eq!(h.snapshot().phase,"selecting");assert_eq!(h.snapshot().listed,2);
+        h.select(&id,&["b".repeat(32)],true).unwrap();
+        let hub=h.clone();let batch=id.clone();let directory=root.clone();std::thread::spawn(move||hub.begin(&batch,directory).unwrap()).join().unwrap();
+        settled(&h).await;assert_eq!(h.snapshot().phase,"completed");assert_eq!(h.snapshot().completed,1);assert_eq!(h.snapshot().cleaned,0);
+        let confirmation=h.prepare(&id).unwrap();let hub=h.clone();std::thread::spawn(move||hub.cleanup(&id,&confirmation.token).unwrap()).join().unwrap();
+        settled(&h).await;assert_eq!(h.snapshot().phase,"cleaned");assert_eq!(h.snapshot().cleaned,1);
+        let hub=h.clone();let directory=root.clone();std::thread::spawn(move||hub.start("a".repeat(64),directory).unwrap()).join().unwrap();
+        settled(&h).await;assert_eq!(h.snapshot().completed,2);assert_eq!(h.snapshot().cleaned,0);
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
     #[tokio::test] async fn catalog_selection_starts_empty_filters_dates_and_only_transfers_selected(){
         let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();settled(&h).await;
         assert_eq!(h.snapshot().phase,"selecting");assert_eq!(h.snapshot().listed,2);assert_eq!(h.snapshot().selected,0);assert!(h.begin(&id,root.clone()).is_err());

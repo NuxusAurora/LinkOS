@@ -1,5 +1,14 @@
 # 双端完整包与差分更新
 
+## 应用内公告与本次更新说明（2026-10-24）
+
+- 唯一源为 `docs/releases/<version>.md`。Windows `release-notes-source.ts` 以 Vite raw glob 随 EXE 内联，`release-notes.mjs` 只用 textContent 展示；Android `syncReleaseNotes` 经 preBuild 显式依赖复制至生成 assets/releases，`ReleaseNotes.kt` 在 IO 线程只读并展示。更新页独立“更新公告”，按数字版本倒序、默认展开最新，其余折叠；兼容首次发布标题后缀和无平台标题旧公告。不要加入第二份公告文案或远程 HTML。
+- `package-release.py::announcement` 要求当前版本公告存在、标题版本相符、UTF-8≤8192字节，写入原 Tauri `notes`；发布器原样保留每个 Windows 版本的 latest.json。**Android latest.json 仍为原六字段**，旧版解析会拒绝多余字段，不能直接增加 notes。下次发布先写对应版本公告，再构建两端，检查同一源的包内资源、公开公告与目标版本清单。
+- Windows `desktop_update.rs` 独占候选版本及 notes，只读快照/API `/v1/update` 同步暴露，下载/合成/校验/安装继续保留，确认无新版时成对清空。Android `AppUpdateNotes` 仅解析目标版本的 Windows 不可变清单 notes，版本必须相等、JSON≤16384字节、正文≤8192字节；AppUpdates 固定HTTPS/无重定向/五秒可选读取，缺失/非法/失败不影响原 offer。元数据注入与 notesSource 供边界测试；自动关闭后不能发布迟到说明。
+- 两端新版提示和下载页显示“本次更新 · 目标版本”，纯文本；进度/操作优先，长公告可滚动，空说明用短状态。UpdatePrompts 仍只查看，电脑安装和手机下载/安装仍需用户点击，签名、信任、系统确认与业务忙检查不变。公告是说明元数据，不能作为安装授权或包真实性证明。
+- 直接调用链/生命周期：现有 Updates/AppUpdates 拥有状态；展示模块无服务反向依赖，Android读取随Composition取消、更新检查继续归app scope，未新增监听或后台轮询。构建摘要现在必须包含 `docs/releases/*.md`；不可只按windows/android树声称输入一致。
+- 回归：Node `release-notes.test.mjs`、Edge `release-notes.check.cjs` 与原 update-consent/update-progress；Python `scripts/check-release-announcements.py`；core AppUpdateNotesTest共享契约向量、Android ReleaseNotesDeviceTest/UpdateConsentDeviceTest/UpdateProgressDeviceTest。精确阶段/票号/限制集中 `docs/verification/Update_Announcements_2026-10-24.md`；本轮未发布或覆盖日常安装，实体待唯一清单。
+
 0.2.16/code19已发布服务器：34662a5/#911必要双端签名/差分与API36定向4项、#912导出、#913固定6eed154合入、#914原发布器一次发布和同版本双平台公告通过；四公网完整SHA/四JSON/官网卡片及公告字节一致。服务器25文件76,646,516、本地8730文件3,066,955,923逻辑字节任务包/备份/原始资料/缓存已删，管理worktree归档且磁盘/Git登记移除；共享依赖/正式载荷保持。公告源docs/releases/0.2.16.md，准确状态集中docs/verification/Release_0.2.16_2026-10-23.md，#915仅六文档收尾；未安装日常/推送Git，实体仍唯一清单，Chrome自动复制仍失败待兼容复测。
 
 0.2.15/code18已发布：4785aca八处版本递增，含小球外观设置与关闭按钮移除；#887必要双端/原签名/精确0.2.14差分和包内原生几何、#888导出、#889合入及#890一次发布/四公网完整SHA通过，功能#883复用。SDK本地properties冒号须转义，修正后lint旧报告可能up-to-date，对lint分析/报告任务显式`--rerun`；Windows预校验Linux publisher用`py -X utf8`。官网卡片位于tools-view.js，按index/app/tools公开模块链核对。无发布协议变化/大量回归/日常手动安装/源码推送；原始包/证据/任务缓存已清理，正式新旧载荷与共享依赖保持。准确摘要/清理集中docs/verification/Release_0.2.15_2026-10-22.md；实体安装仍RD-059/060/066，真实通知/跨屏/DPI仍RD-065待集中。

@@ -20,7 +20,7 @@ class UpdatePrompts(private val app:Application,scope:CoroutineScope,private val
         val host=activity?:return;val state=updates.state.value
         if(host.isFinishing || host.isDestroyed || !state.available || state.notice<=shown || state.working)return
         shown=state.notice;dialog?.dismiss()
-        dialog=AlertDialog.Builder(host).setTitle("已检测到新版本").setMessage("LinkOS ${state.version}")
+        dialog=AlertDialog.Builder(host).setTitle("已检测到新版本").setMessage("LinkOS ${state.version}\n\n本次更新\n${releaseNoteText(state.notes).ifBlank {"本次更新暂无说明"}}")
             .setNegativeButton("稍后",null).setPositiveButton("查看更新"){_,_->if(host !is AppUpdateActivity)host.startActivity(Intent(host,AppUpdateActivity::class.java))}.create().also {it.show()}
     }
     override fun onActivityResumed(value:Activity){activity=value;present()}

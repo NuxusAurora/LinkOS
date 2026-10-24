@@ -63,5 +63,10 @@ class AppUpdateActivity:ComponentActivity(){
         Button(onClick=onCheck,enabled=!state.working && !opening,modifier=Modifier.heightIn(min=48.dp)){Text("检查更新")}
         if(state.available && !state.ready)Button(onClick=onDownload,enabled=!state.working && !opening,modifier=Modifier.heightIn(min=48.dp)){Text("下载更新")}
         if(state.ready)Button(onClick=onInstall,enabled=!opening,modifier=Modifier.heightIn(min=48.dp)){Text("安装新版")}
+        if(state.available){
+            Text("本次更新 · ${state.version}",style=MaterialTheme.typography.titleSmall)
+            Text(releaseNoteText(state.notes).ifBlank {"本次更新暂无说明"},style=MaterialTheme.typography.bodyMedium)
+        }
+        ReleaseNotesSection()
     }}}
 }

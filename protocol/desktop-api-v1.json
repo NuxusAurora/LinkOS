@@ -178,7 +178,7 @@
     {
       "method": "GET",
       "path": "/v1/update",
-      "result": "Independent updater snapshot: enabled, phase, current version, detail, downloaded, total, target_version (detected candidate or null), notice (monotonic prompt generation). Test instances never check/download/install."
+      "result": "Independent updater snapshot: enabled, phase, current version, detail, downloaded, total, target_version (detected candidate or null), notice (monotonic prompt generation), notes (bounded display text paired with target_version, retained through download/install stages). Test instances never check/download/install."
     },
     {
       "method": "PUT",
