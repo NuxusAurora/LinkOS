@@ -43,4 +43,4 @@ UI实际使用ios-hig-design的层级/44px/系统确认/状态反馈及avoid-ai-
 
 ## 合入与清理
 
-实现a51f5bc、真机登记62d348a已本地提交，准备FIFO固定候选合入。未发布、未替换日常、未推送。第一阶段结束且无活动依赖后，实际删除独占.task-cache、windows/dist、两个已stopped且API清单不存在的测试profile：5612文件、7,019,864,568逻辑字节，精确路径均已不存在；未测量文件系统实际净释放量。自有node_modules junction已解除，共享目标与缓存保留。PowerShell5删除junction报NullReferenceException，改用当前pwsh原生Remove-Item后核对无junction且共享目录存在。原始EXE/截图/日志/清单已不可用，仅本记录保留摘要；源测试脚本保留。管理worktree待合入后归档。
+实现a51f5bc、真机登记62d348a、清理fd5253a已本地提交；#965将固定候选fd5253aa0faab3114ef81e3a439334875c68b2c1从0b63f315f2eb47e14540adb011c7c51007a53ecb精确快进main，合后14项规范化摘要与被测候选一致、两工作区干净，合入票已释放。未发布、未替换日常、未推送。第一阶段结束且无活动依赖后，实际删除独占.task-cache、windows/dist、两个已stopped且API清单不存在的测试profile：5612文件、7,019,864,568逻辑字节，精确路径均已不存在；未测量文件系统实际净释放量。自有node_modules junction已解除，共享目标与缓存保留。PowerShell5删除junction报NullReferenceException，改用当前pwsh原生Remove-Item后核对无junction且共享目录存在。原始EXE/截图/日志/清单已不可用，仅本记录保留摘要；源测试脚本保留。管理archive_worktree返回“The task's primary checkout cannot be removed.”，未归档；不绕过保护或手工删除。源码worktree C:/Users/jacky/.codex/worktrees/firewall-consent/LinkOS与已合入分支保留，缓存/安装包/原始证据已清理，无活动测试或依赖进程。后续仅在应用不再将其视为primary且无依赖时由管理工具归档。#966仅两文档静态收尾，不追加业务测试。
