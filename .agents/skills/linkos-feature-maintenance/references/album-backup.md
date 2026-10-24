@@ -1,5 +1,7 @@
 # 相册备份与可选清理
 
+2026-10-23“读取相册”桌面闪退修复0b47e46：同步Tauri入口不能依赖调用线程的Tokio运行时，Hub四个任务启动统一用`tauri::async_runtime::spawn`。普通线程回归覆盖scan/begin/start/cleanup，原取消、校验及系统确认不变。实际IPC脚本`scripts/check-album-runtime-native.mjs`必须经desktop_runtime正常桌面上下文运行，显式隔离实例；离线诊断不伪造在线手机。#1001最终通过，失败/安装与限制集中`docs/verification/Album_Read_Crash_2026-10-23.md`；完整用户相册仍RD-090。
+
 2026-10-23用户追加读取动效、修改日期筛选后逐项勾选、暂停/继续及暂停时显式清理已校验项目；设计与解耦边界见 `docs/plans/Album_Backup_Controls.md`。实现59d15b0，最终第一阶段#952及#949有效子范围通过，#954已合入，#955日常电脑EXE87551c37已安装/数据保全通过；准确证据、换行核验更正、清理与限制集中 `docs/verification/Album_Controls_2026-10-23.md`。此前双端本地安装#939及用户旧8064项批次进展集中 `docs/verification/Album_Daily_Update_2026-10-23.md`；手机原件未清理，新增控制实体仍按RD-090，不把安装或自有模拟器删除当作日常删除验收。
 
 ## 范围与暂停维护（本轮）
