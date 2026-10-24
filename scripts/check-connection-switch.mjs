@@ -14,7 +14,7 @@ window.fixture={calls:[],fail:false,delay:0,state:{running:true,server_id:'fixtu
 window.__TAURI_INTERNALS__={invoke:async(name,args)=>{const f=window.fixture;if(name==='firewall_status')return {configured:true};if(name==='session_status')return structuredClone(f.state);f.calls.push({name,args});if(name!=='select_transport')throw Error(name);await new Promise(r=>setTimeout(r,f.delay));if(f.fail)throw Error('目标通道不可用');const bt=args.selection.transport==='bluetooth';f.state.devices[0].transport=bt?'蓝牙':'Wi-Fi';f.state.wifi_running=!bt;f.state.bluetooth_running=bt;return structuredClone(f.state);}};
 const {mountPairing}=await import('/src/pairing.ts');mountPairing(document.querySelector('#fixture'),message=>document.querySelector('#notice').textContent=message);
 </script></body></html>`;
-const server=await createServer({root:path.join(root,"windows"),configFile:false,server:{host:"127.0.0.1",port:0},plugins:[{name:"connection-fixture",configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=="/connection-fixture")return next();res.setHeader("Content-Type","text/html;charset=utf-8");res.end(html);});}}]});
+const server=await createServer({root:path.join(root,"windows"),cacheDir:path.join(out,"vite-cache"),configFile:false,server:{host:"127.0.0.1",port:0},plugins:[{name:"connection-fixture",configureServer(s){s.middlewares.use((req,res,next)=>{if(req.url!=="/connection-fixture")return next();res.setHeader("Content-Type","text/html;charset=utf-8");res.end(html);});}}]});
 await mkdir(out,{recursive:true});await server.listen();
 const browser=await chromium.launch({headless:true,channel:"msedge"});
 try {
