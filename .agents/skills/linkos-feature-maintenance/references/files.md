@@ -2,6 +2,8 @@
 
 ## Wi-Fi 传输窗口（2026-10-24）
 
+日常双端0.2.20/code23优化安装#1058已完成，固定构建6f64a94、原签名/真实EXE与APK/数据保持、同版本区别及清理见 docs/verification/Transfer_Deploy_2026-10-24.md；用户本轮只安装，RD-097重连/吞吐仍待集中，不覆盖服务器正式包。
+
 设计见 `docs/plans/Transfer_Window.md`，实际验证集中 `docs/verification/Transfer_Window_2026-10-24.md`。`TransferProtocol`/`transfer_protocol` 持有窗口 1048576 字节、确认批次 262144 字节及纯 `validAck/valid_ack`；协议仍使用原二进制块和文本 ACK。`PairingClient` 与 `session.rs::connection` 仅在固定 TLS Wi-Fi 控制 upgrade 请求/回显 `X-LinkOS-Transfer-Window: 1`；认证 ready 后将只读能力传入 `SecureConnection.transferWindowV1` / `Hub.attach_window`，媒体和蓝牙不协商，旧端默认 false。
 
 Engine 分离已确认 offset 与已发送 awaiting；最多 16 个 64KiB 块在途，接收流写入并更新哈希后累计 4 块确认、尾块立即确认。新模式 ACK 必须递增、不超过已发送边界且为合法块边界或文件尾；旧模式必须等于上一块尾。全部确认后才 finish，最终长度/哈希/发布成功才 complete。输入队列新模式 32、旧模式 8，输出仍有界并施加背压；不扩大媒体/目录权限，不绕过保存校验，不依赖 UI。取消/断线/超时保留原引擎归属及来源/暂存清理。
