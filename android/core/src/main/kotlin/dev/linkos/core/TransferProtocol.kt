@@ -19,6 +19,7 @@ data class FileContent(val purpose:String,val mime:String) {
 }
 data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "",val content:FileContent?=null)
 object TransferProtocol {
+    fun handles(frame:SessionFrame)=frame is SessionFrame.Binary || SessionRouter.controlType(frame) in setOf("offer","accept","reject","ack","finish","complete","cancel","error")
     const val CHUNK = 65536
     const val WINDOW_BYTES = 16 * CHUNK
     const val ACK_BYTES = 4 * CHUNK

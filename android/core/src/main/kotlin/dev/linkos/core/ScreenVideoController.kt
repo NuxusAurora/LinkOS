@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withTimeout
 
 /** Independent control owner. A media socket is accepted only while its original control handle lives. */
-interface ScreenVideoConnection : SecureConnection { val queuedBytes: Long }
+interface ScreenVideoConnection : SecureConnection { override val queuedBytes: Long }
 data class ScreenVideoAction(val quality:ScreenVideoQuality,val restart:Boolean)
 class ScreenVideoController(private val closeCapture: (String) -> Unit, private val now: () -> Long = {System.nanoTime()/1_000_000}, private val onEnded:(String,String)->Unit={_,_->},private val onStopped:(String)->Unit={}) : SessionExtension {
     private val lock=Any()

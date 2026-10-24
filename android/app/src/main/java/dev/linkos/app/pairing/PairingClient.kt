@@ -2,6 +2,8 @@ package dev.linkos.app.pairing
 
 import dev.linkos.core.*
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import okhttp3.*
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -11,7 +13,7 @@ import javax.net.ssl.*
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-class PairingClient(private val app: android.content.Context? = null, private val onFailure:(Throwable,Boolean)->Unit={_,_->}) : PairingTransport {
+class PairingClient(private val app: android.content.Context? = null, private val onFailure:(Throwable,Boolean)->Unit={_,_->},private val socketFactory:javax.net.SocketFactory?=null) : PairingTransport {
     override suspend fun open(target: PairingTarget): SecureConnection {
         PairingProtocol.validateEndpoint(target.endpoint)
         if (target.endpoint.startsWith("bt://")) return BluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
@@ -24,6 +26,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         val trust = PinnedTrust(target.serverId, java.net.URI(target.endpoint).host)
         val context = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf<TrustManager>(trust), null) }
         val client = OkHttpClient.Builder()
+            .apply {this@PairingClient.socketFactory?.let {socketFactory(it)}}
             .sslSocketFactory(context.socketFactory, trust)
             // Keep OkHttp's default hostname verifier: the numeric address must match an IP SAN.
             .connectionSpecs(listOf(ConnectionSpec.Builder(ConnectionSpec.MODERN_TLS).tlsVersions(TlsVersion.TLS_1_3).cipherSuites(CipherSuite.TLS_AES_256_GCM_SHA384).build()))
@@ -34,19 +37,22 @@ class PairingClient(private val app: android.content.Context? = null, private va
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
-        if(!video){request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1")}
+        if(!video){request.header("X-LinkOS-Android-Peer","1");request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1");request.header("X-LinkOS-Transfer-Stream","1")}
         if(mirrorAudio)request.header("X-LinkOS-Mirror-Audio","1")
         val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 try {
                     val handshake = response.handshake ?: error("没有 TLS 握手")
                     require(handshake.tlsVersion == TlsVersion.TLS_1_3 && handshake.cipherSuite == CipherSuite.TLS_AES_256_GCM_SHA384)
-                    peer = (handshake.peerCertificates.first() as X509Certificate).publicKey.encoded
+                    val certificates=handshake.peerCertificates.map {it as X509Certificate}
+                    peer = if(certificates.size==2)PeerTlsCertificate.identity(certificates,target.serverId) else certificates.first().publicKey.encoded
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
+                        override val androidPeerV1=!video && response.header("X-LinkOS-Android-Peer")=="1"
                         override val mirrorV1=!video && response.header("X-LinkOS-Mirror")=="1"
                         override val contentV1 = !video && response.header("X-LinkOS-Content")=="1"
                         override val transferWindowV1 = !video && response.header("X-LinkOS-Transfer-Window")=="1"
+                        override val transferStreamV1 = !video && response.header("X-LinkOS-Transfer-Stream")=="1"
                         override val nameSyncV1 = !video && response.header("X-LinkOS-Name-Sync")=="1"
                         override val experienceV1 = !video && response.header("X-LinkOS-Experience")=="1"
                         override val callNotificationsV1 = !video && response.header("X-LinkOS-Call-Notifications")=="1"
@@ -54,6 +60,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                         override val serverPublicKey get() = peer.copyOf()
                         override suspend fun receive() = (messages.receive() as? SessionFrame.Text)?.value ?: error("认证需要文本消息")
                         override suspend fun receiveFrame() = messages.receive()
+                        override suspend fun flush() {withTimeout(1_000){while(webSocket.queueSize()>0)delay(5)}}
                         override fun send(text: String) { require(text.toByteArray().size <= (if(video)24576 else 4096)); if(!webSocket.send(text))throw TransportUnavailableException("发送通道暂时不可用") }
                         // Frame-specific lower bounds belong to each protocol decoder (audio can be 32 bytes).
                         override fun sendBinary(bytes:ByteArray) {require(bytes.size in 1..TransferProtocol.HEADER+TransferProtocol.CHUNK);if(!webSocket.send(okio.ByteString.of(*bytes)))throw TransportUnavailableException("二进制发送通道暂时不可用")}
@@ -89,6 +96,10 @@ internal class PinnedTrust(private val expected: String, private val expectedHos
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) { throw CertificateException("不支持客户端证书") }
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+        if(expectedHost.isNotEmpty() && chain?.size==2) {
+            try {PeerTlsCertificate.identity(chain.toList(),expected);return}
+            catch(error:Exception){throw CertificateException("安卓接收端身份链无效",error)}
+        }
         if (chain == null || chain.size != 1) throw CertificateException("需要固定身份的自签证书")
         val cert = chain[0]
         cert.checkValidity()

@@ -7,6 +7,33 @@ fn control(hub:&Hub,c:Control){hub.route("s",Message::Text(c.text().into())).unw
 fn root()->PathBuf {let p=std::env::temp_dir().join(format!("linkos-window-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir_all(&p).unwrap();p}
 
 #[tokio::test]
+async fn stream_sends_beyond_window_and_finish_without_ack_but_requires_complete(){
+    let dir=root();let source=dir.join("stream.bin");let size=CHUNK*49+17;std::fs::write(&source,vec![7;size]).unwrap();
+    let hub=Hub::new(dir.join("state"),dir.join("received"));let(guard,mut wire)=hub.attach_stream("s".into(),"phone".into(),"Phone".into(),true,false,false,true);
+    let handle=hub.send_tracked("phone",source).unwrap();next(&mut wire).await;
+    assert!(tokio::time::timeout(Duration::from_millis(30),wire.recv()).await.is_err());control(&hub,Control::Accept{v:1,id:handle.id.clone()});
+    let mut offset=0;while offset<size {let frame=next(&mut wire).await;let bytes=frame.into_data();let(_,at,payload)=protocol::decode(&bytes).unwrap();assert_eq!(at,offset as u64);offset+=payload.len();}
+    assert!(matches!(Control::parse(next(&mut wire).await.to_text().unwrap()).unwrap(),Control::Finish{..}));
+    assert_eq!(handle.snapshot().unwrap().phase,"verifying");control(&hub,Control::Ack{v:1,id:handle.id.clone(),offset:size as u64});
+    tokio::time::sleep(Duration::from_millis(20)).await;assert_eq!(handle.snapshot().unwrap().phase,"verifying");
+    control(&hub,Control::Complete{v:1,id:handle.id.clone()});tokio::time::timeout(Duration::from_secs(3),async{while handle.snapshot().unwrap().phase!="completed"{tokio::time::sleep(Duration::from_millis(2)).await;}}).await.unwrap();
+    drop(handle);drop(guard);std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn stream_bounded_queues_do_not_drop_a_burst_or_depend_on_ack_delivery(){
+    let dir=root();let a=Hub::new(dir.join("a"),dir.join("a-in"));let b=Hub::new(dir.join("b"),dir.join("b-in"));
+    let(ga,mut wa)=a.attach_stream("s".into(),"phone".into(),"Phone".into(),true,false,false,true);let(gb,mut wb)=b.attach_stream("s".into(),"pc".into(),"PC".into(),true,false,false,true);
+    let receiver=b.clone();let forward=tokio::spawn(async move{while let Some(m)=wa.recv().await{tokio::time::sleep(Duration::from_millis(1)).await;receiver.route_wait("s",m).await.unwrap();}});
+    let sender=a.clone();let backwards=tokio::spawn(async move{while let Some(m)=wb.recv().await {if let Message::Text(t)=&m{if matches!(Control::parse(t).unwrap(),Control::Ack{..}){continue}}sender.route_wait("s",m).await.unwrap();}});
+    for size in [0,7,CHUNK*100+13]{let data:Vec<_>=(0..size).map(|n|(n%251) as u8).collect();let path=dir.join("file.bin");std::fs::write(&path,&data).unwrap();let h=a.send_tracked("phone",path).unwrap();
+        tokio::time::timeout(Duration::from_secs(10),async{loop{let p=h.snapshot().unwrap();assert_ne!(p.phase,"failed","{}",p.detail);if p.phase=="completed"{break}tokio::time::sleep(Duration::from_millis(2)).await;}}).await.unwrap();
+        let path=b.snapshot().tasks.iter().find(|p|p.id==h.id).map(|p|b.received_location("pc",&p.id).unwrap()).unwrap();assert_eq!(std::fs::read(path).unwrap(),data);drop(h);
+    }
+    drop(ga);drop(gb);forward.await.unwrap();backwards.await.unwrap();std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn sender_window_is_bounded_refills_after_cumulative_ack_and_cancel_stops_it(){
     for window in [false,true] {
         let dir=root();let source=dir.join("source.bin");std::fs::write(&source,vec![7;CHUNK*40]).unwrap();

@@ -1,0 +1,29 @@
+# Android 手机与平板互连
+
+用户于2026-10-24确认可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/解耦约定：`docs/plans/Android_Peers.md`；契约：`protocol/pairing-v1.json`的android_peer；当前阶段以交接和唯一真机清单为准。
+
+整合main的transfer-window时保留客户端请求/回显能力；安卓监听端本轮不回显该可选能力，双向沿兼容逐块模式，不能把一端开启窗口造成16帧突发与8帧有界队列冲突。通用连接/二维码错误/本机名称与无障碍连接动作使用“设备/对端”；电脑专属5位码和蓝牙选择入口仍明确电脑。
+
+## 入口与归属
+
+- core `PairingController`复用唯一可信库和选中会话；`PeerPairingTicket`持有短期二维码令牌及单调过期；incoming和主动连接共用receiveSession、解绑及名称同步。旧Room schema2表名不代表限制对端平台。`PeerSessionRouter`只按已协商能力选原桌面路由或安卓的聊天/文件/剪贴板路由。
+- `PeerTlsCertificate.chain/identity`通过PhoneIdentity.sign生成短期IP SAN叶证书及pathLen0的原身份根；app `PhoneKey.tls`只在RAM生成P-256 TLS密钥，原Keystore别名/私钥/授权不变，仅签署证书，禁止导出或替换原身份。客户端验证两张证书、原根公钥pin、签名/有效期/用途/数值IP SAN；仍把原身份公钥交给Controller。旧Windows单自签证书路径不变，蓝牙不接受此新链。接收端专用BCJSSE context/bctls1.86（与core BC族相同），不全局注册provider；保持TLS1.3/AES256，握手后再次核对实际协议/套件。不要用启用TLS1.2、取消hostname校验、扩展旧Keystore密钥摘要权限来绕过系统适配。客户端仅在能力回显后发送peer_endpoint。
+- app `AndroidPeerListener`只负责Wi-Fi IPv4 TCP53317和UDP53318路由提示、TLS/WebSocket有界I/O；监听随LinkRuntime原前后台owner和Wi-Fi偏好启停，网络地址变化重建证书。正式不监听loopback；测试构造参数可指定两个loopback地址/独立身份，不是产品假在线设备。
+- `PeerWebSocket`校验HTTP/协商和masked final帧；不提供通用HTTP、任意路径、媒体socket或分片功能。最多2个socket、20次TLS连接/分钟、15秒认证、8帧输出/8帧输入；EOF、超长、错误掩码、队列满及取消关闭原socket；writer在IO，不阻塞主线程。
+- PairingScreen/PeerPairingDialog与MainActivity仅显示快照及发命令：添加设备→显示二维码；另一端扫码。二维码不进SavedState/Room/日志。安卓主机本轮只提供二维码，不提供5位码/蓝牙接收；旧电脑5位码及蓝牙客户端入口保留。
+- 新链接的peer_endpoint只能指向观察到的TCP源IPv4；只有签名/票据或原可信公钥验证后才写入。UDP只提供路由提示。两端同时连接按低fingerprint作为发起方选路；一个已有无关设备不会被入站替换。暂停/新选择/关通道的generation变化阻止迟到认证。
+- 继续复用AndroidFileAccess/MediaStore目的地、原接收开关与AndroidClipboard焦点/锁屏限制。Android接收路由不启用通知、外设、投屏、声音或远控；主设备页在安卓会话隐藏电脑协同/通知入口。应用设置保留本机原偏好。
+
+## 更新与验证
+
+先改契约/协商与两端兼容，再改监听与组合层；不要把accept写进UI或绕过PairingController写Room。变更取消/选路须核对feature-isolation指导。新业务只注册明确协议路由，禁止恢复安卓通配分派到外设。
+
+按共用FIFO，在所属worktree执行core:test、assembleDebug、assembleDebugAndroidTest、lintDebug；API36明确目标运行pairing.AndroidPeerDeviceTest、ui.PeerPairingUiDeviceTest及PinnedTrustDeviceTest、原ClipboardDeviceTest native单项。AndroidPeerDeviceTest用两个临时Keystore别名/独立内存Room和生产TLS双角色、真实MediaStore，验证双向聊天、普通大文件/图片/视频、剪贴板协议、错pin、断开重连、双方解绑；临时身份和输出finally清理。需预先提供私有files/album-test.mp4有效短视频夹具，不将包或凭据提交。
+
+核心反例：PeerPairingTest/PeerWebSocketTest及原PairingControllerTest、TransferControllerTest、ClipboardControllerTest；身份链须拒绝错pin、伪造叶、伪造根、过期、缺根、多证书和倒序。构建依赖新增bctls-jdk18on1.86/bcutil1.86，首次联网解析后可离线复现；仅排除Android不用的重复OSGi manifest。UI仪器需在真实添加页生成并从实际截图解码QR；窄屏/平板横屏/大字/深浅色的截图只作临时视觉证据，交付后清理。
+
+BCJSSE适配必须向SSLContext.init显式传入Android平台SecureRandom（null会查找不存在的DEFAULT算法），KeyManager只接受EC或EC/secp256r1；保留并合并重复LICENSE.md。OkHttp发送撤销回执后必须有界flush再关闭，避免硬取消丢失ACK；native覆盖两端发起解绑及监听重建/换RAM密钥后原pin重连。二维码编码必须显式UTF-8，实际截图解码须与原邀请全文一致，断言不得输出令牌。官方AVD若Wi-Fi关闭先记录并临时开启，结束恢复原值；系统ANR或更新弹窗阻挡时记录并关闭后同源复验。
+
+incoming认证Job由Controller登记；解绑先取消并join迟到可信库写入，再删除信任，防止撤销后复活。claim前完成快照读取，claim后至会话发布不挂起。自动拨号保留pending incoming并用已认证同peer身份及稳定fingerprint仲裁；显式暂停/取消/关闭owner仍取消pending。对应非可取消存储及双向拨号竞态有core反例。
+
+真机集中验收：小米手机/vivo平板两端都装新APK，同Wi-Fi互换显示/扫码角色，绑定、双向聊天/文件/相册媒体/剪贴板开关、锁屏/后台/网络恢复/解绑。AP隔离与OEM权限不以loopback测试代替；本轮不声称可绕过系统剪贴板限制。

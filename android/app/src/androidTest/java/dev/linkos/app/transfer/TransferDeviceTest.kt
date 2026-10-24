@@ -33,7 +33,7 @@ class TransferDeviceTest {
             }
         },scope)
         val transport=object:PairingTransport {
-            override suspend fun open(target:PairingTarget)=PairingClient().open(target).also {assertTrue("Wi-Fi transfer window must be negotiated",it.transferWindowV1)}
+            override suspend fun open(target:PairingTarget)=PairingClient().open(target).also {assertTrue("Wi-Fi transfer window must be negotiated",it.transferWindowV1);assertTrue("Wi-Fi continuous stream must be negotiated",it.transferStreamV1)}
         }
         val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),transport,scope,extension=files)
         val baseline=android.os.Debug.getPss()

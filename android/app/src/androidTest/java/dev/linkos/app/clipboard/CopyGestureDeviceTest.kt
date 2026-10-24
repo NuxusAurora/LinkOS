@@ -153,6 +153,13 @@ class CopyGestureDeviceTest {
             waitFor("expanded capsule tap did not collapse"){allNodes().none {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName}}
             tapLabel("LinkOS 灵动岛")
             waitFor("chat reopen missing"){allNodes().any {it.text?.toString()=="隐藏"}}
+            assertTrue("open app action missing",allNodes().any {it.text?.toString()=="打开" && it.contentDescription?.toString()=="打开 LinkOS"})
+            assertFalse("old collapse action remains",allNodes().any {it.text?.toString()=="收起"})
+            tapLabel("打开 LinkOS")
+            waitFor("open did not enter LinkOS"){ui.rootInActiveWindow?.packageName?.toString()==context.packageName && allNodes().any {it.text?.toString()=="设置"}}
+            source("return from LinkOS",automatic=false)
+            tapLabel("LinkOS 灵动岛")
+            waitFor("capsule did not reopen after app handoff"){allNodes().any {it.text?.toString()=="隐藏"}}
             tapLabel("隐藏")
             i.runOnMainSync {
                 runtime.clipboard.setEnabled(true)

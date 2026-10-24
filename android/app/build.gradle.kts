@@ -21,6 +21,11 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
+    // OSGi manifests are not Android runtime resources (BC provider/tls/util jars share it).
+    packaging {
+        resources.excludes += "META-INF/versions/9/OSGI-INF/MANIFEST.MF"
+        resources.merges += "META-INF/LICENSE.md"
+    }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/releaseNoteAssets"))
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes { release { isMinifyEnabled = false } }
@@ -33,6 +38,8 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation(project(":core"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Private server TLS context only; keep the existing BC family used by :core.
+    implementation("org.bouncycastle:bctls-jdk18on:1.86")
     implementation("androidx.room:room-runtime:2.8.4")
     implementation("androidx.room:room-ktx:2.8.4")
     kapt("androidx.room:room-compiler:2.8.4")

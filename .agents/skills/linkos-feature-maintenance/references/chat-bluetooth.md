@@ -94,3 +94,7 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 
 2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。
+
+## 2026-10-24 胶囊面板打开应用
+
+ChatService.renderPanel原44dp收起操作改为打开，无障碍名称打开LinkOS；复用openChat(showChat=false)只负责主界面接续，取消短焦点/收面板和草稿归属不变，其他附件仍showChat=true，标题/胶囊原收起手势保持。适用HIG/widgetkit/activitykit原则为明确操作、单一触控目标及状态接续，不使用Apple API。FIFO后CopyGestureDeviceTest验证按钮语义、点击进入MainActivity及再回胶囊，实际预览/限制集中docs/verification/Transfer_Stream_2026-10-24.md；不以静态改字当视觉/行为通过。

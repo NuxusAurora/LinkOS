@@ -24,7 +24,9 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
     ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true,
-    onTransport:(TrustedComputer,Boolean)->Unit={_,_->}) {
+    onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onShowPairing:()->Unit={},onHidePairing:()->Unit={}) {
+    if(state.pairingQr.isNotEmpty())PeerPairingDialog(state.pairingQr,onHidePairing)
+    DisposableEffect(Unit){onDispose(onHidePairing)}
     var settings by rememberSaveable { mutableStateOf(false) }
     var removing by remember {mutableStateOf<String?>(null)}
     state.devices.firstOrNull{it.deviceId==removing}?.let {device->
@@ -80,12 +82,13 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onScan, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
                 OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("输入配对码") }
+                OutlinedButton(onClick=onShowPairing,enabled=!state.busy && state.loaded && state.policy.wifi){Text("显示二维码")}
                 if(state.devices.isNotEmpty()) TextButton(onClick = if(state.automaticPaused) onAutomatic else onDisconnect) {
                     Text(if(state.automaticPaused) "恢复自动连接" else "暂停连接")
                 }
             }
         }
-        if(state.devices.isEmpty()) item { Text("未绑定电脑", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if(state.devices.isEmpty()) item { Text("未绑定设备", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         items(state.devices, key = { it.deviceId }) { device ->
             var details by rememberSaveable(device.deviceId) { mutableStateOf(false) }
             var troubleshooting by rememberSaveable(device.deviceId) { mutableStateOf(false) }
@@ -127,7 +130,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             var name by rememberSaveable(ownName){mutableStateOf(ownName)}
             Column {
                 OutlinedTextField(name,{name=it},label={Text("手机名称")},singleLine=true,modifier=Modifier.fillMaxWidth().semantics {contentDescription="手机名称输入"},enabled=!state.busy,
-                    isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"用于电脑端显示，下次连接时同步" else "请输入较短的单行名称")})
+                    isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"用于对端显示，下次连接时同步" else "请输入较短的单行名称")})
                 TextButton(onClick={onOwnName(name)},enabled=!state.busy && name!=ownName && PairingProtocol.validName(name)){Text("保存手机名称")}
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Wi-Fi", Modifier.weight(1f))

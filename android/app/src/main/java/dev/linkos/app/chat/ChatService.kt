@@ -196,10 +196,10 @@ class ChatService:Service() {
             true
         }
     }
-    private fun openChat(pickFile:Boolean=false,pickImage:Boolean=false){
+    private fun openChat(pickFile:Boolean=false,pickImage:Boolean=false,showChat:Boolean=true){
         cancelClipboardTap()
         collapsePanel()
-        startActivity(Intent(this,MainActivity::class.java).putExtra("chat",true).putExtra("pickFile",pickFile).putExtra("pickImage",pickImage)
+        startActivity(Intent(this,MainActivity::class.java).putExtra("chat",showChat).putExtra("pickFile",pickFile).putExtra("pickImage",pickImage)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
     private fun hidePanel(){
@@ -272,7 +272,7 @@ class ChatService:Service() {
             actions.getChildAt(0).stateDescription=if(attachmentsExpanded)"已展开" else "已收起"
             actions.getChildAt(0).contentDescription=if(attachmentsExpanded)"收起图片、视频和文件选项" else "展开图片、视频和文件选项"
             action("发送"){try{runtime.chat.send(input.text.toString());input.setText("")}catch(e:Exception){Toast.makeText(this,e.message,Toast.LENGTH_SHORT).show()}}
-            action("收起"){collapsePanel()}
+            action("打开","打开 LinkOS"){openChat(showChat=false)}
             action("隐藏"){hidePanel()};root.addView(actions)
             fun attachment(label:String,image:Boolean){attachmentOptions.addView(text(label,14f).apply {
                 gravity=Gravity.CENTER;minHeight=dp(44);isClickable=true;isFocusable=true

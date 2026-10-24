@@ -1,5 +1,13 @@
 # 双向文件与动态界面更新指导
 
+## 连续流式传输（2026-10-24）
+
+当前状态集中 `docs/verification/Transfer_Stream_2026-10-24.md`。`PairingClient`/`session.rs::connection`精确请求/回显 `X-LinkOS-Transfer-Stream: 1`，固定TLS Wi-Fi控制通道ready后使用。`SecureConnection.transferStreamV1`/只读`queuedBytes`及`Hub.attach_stream`向原Engine传能力；缺省继续窗口/单块，蓝牙/媒体不协商。契约 `transfer-v1.stream` / `pairing-v1.transfer_stream_capability`，消息字段不变。
+
+ACK只为进度，发送不受确认offset约束；Android按1MiB真实WebSocket预算、Windows按8帧输出容量逐块调度。输入32帧满时 `TransferController.frame`/`Hub.route_wait`挂起；Windows等待期间必须继续轮询writer和撤销事件，不能持Hub/Sessions锁等待或排出无界队列。Engine仍独占文件/偏移/取消，最终EOF/长度/SHA/commit/complete不变；迟到ACK不回退verifying，不把网络入队当完成。预哈希保留。
+
+FIFO：`TransferStreamTest`、Rust window_tests新stream场景及旧窗口/媒体/取消/存储回滚、TLS能力头；API36 `TransferDeviceTest`断言新流并双向100MiB/SHA。真实连续性/慢存储/混合业务/OEM仍须实体，不把协议缓冲当进程内存上限。
+
 ## Wi-Fi 传输窗口（2026-10-24）
 
 日常双端0.2.20/code23优化安装#1058已完成，固定构建6f64a94、原签名/真实EXE与APK/数据保持、同版本区别及清理见 docs/verification/Transfer_Deploy_2026-10-24.md；用户本轮只安装，RD-097重连/吞吐仍待集中，不覆盖服务器正式包。

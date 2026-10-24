@@ -118,7 +118,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                     Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                         PhoneSymbol("device",Modifier.size(42.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(target?.deviceName?:"添加电脑",style=MaterialTheme.typography.titleLarge)
+                            Text(target?.deviceName?:"添加设备",style=MaterialTheme.typography.titleLarge)
                             Text(when{state.busy->"正在连接…";connected!=null->"已连接 · "+if(state.activeEndpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi";target==null->"扫码或输入五位配对码";state.automaticPaused->"连接已暂停";else->"未连接"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("›",color=MaterialTheme.colorScheme.onSurfaceVariant)
@@ -132,7 +132,8 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                 }
             }
             if(state.connectedId==null && state.message!="等待设备连接")Text(state.message,Modifier.padding(top=8.dp),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-            if(state.devices.size>1)TextButton(onClick={onAction(PhoneAction.Devices)}){Text("管理 ${state.devices.size} 台电脑")}
+            if(state.devices.size>1)TextButton(onClick={onAction(PhoneAction.Devices)}){Text("管理 ${state.devices.size} 台设备")}
+            if(!state.androidPeer) {
             PhoneSection("电脑协同")
             val tools=listOf(Triple(PhoneAction.Screen,"屏幕投屏","device"),Triple(PhoneAction.Audio,"共享耳机","audio"),Triple(PhoneAction.Peripheral,"摄像头与麦克风","camera"),Triple(PhoneAction.Folders,"共享文件夹","folder"))
             tools.chunked(2).forEach {row->
@@ -144,13 +145,16 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                     }
                 }
             }
+            }
             PhoneSection("同步")
             PhoneGroup {
                 PhoneRow("任务接力","","folder"){onAction(PhoneAction.Relay)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("共享剪贴板",clipboardLabel(clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
-                HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
-                PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
+                if(!state.androidPeer) {
+                    HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
+                    PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
+                }
             }
         }
     }
@@ -161,7 +165,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
     Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(state.connectedId!=device.deviceId) {
             TextButton(onClick=onReconnect,enabled=reconnectEnabled,
-                modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=if(state.busy)"正在连接电脑" else "重新连接电脑"},contentPadding=PaddingValues(horizontal=4.dp)) {
+                modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=if(state.busy)"正在连接设备" else "重新连接设备"},contentPadding=PaddingValues(horizontal=4.dp)) {
                 Text(if(state.busy)"正在连接…" else "重新连接",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         } else {
