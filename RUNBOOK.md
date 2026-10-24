@@ -1504,3 +1504,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 切换回归：按FIFO执行 Android :core:test、ConnectionSwitchDeviceTest（仅UI夹具）；Windows cargo test --release --config profile.release.package.linkos.opt-level=0 transport_selection，以及 LINKOS_PLAYWRIGHT_PATH 指向现有playwright后 node scripts/check-connection-switch.mjs <repo> <独占输出>。最终#980前端/Edge与#978 API2/API36 UI1、#977 core149和双端构建有效子范围通过；RD-094真实双端待集中，准确边界见专项记录。
 
 2026-10-23最新本地构建入口/文件/摘要：docs/verification/Latest_Local_Build_2026-10-23.md；原build-release.ps1流程不变，交付根D:/tool/LinkOS/.builds/latest-local-5cff17a/delivery。同版本本地包勿覆盖官网正式0.2.17；本轮只构建未安装。
+
+0.2.18/code21发布沿用build-release.ps1→package-release.py --base-candidate <正式0.2.17>→原publisher及同版本双平台公告核验；本轮状态见Release_0.2.18_2026-10-23.md。
