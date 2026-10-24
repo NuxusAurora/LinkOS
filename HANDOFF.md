@@ -1,5 +1,7 @@
 # Handoff
 
+2026-10-24测试队列规则及脚本改进实现4077ae4：外部占用独立阻塞/安全schema3、v1/v2资源表、工作区校验及显式关闭恢复、py入口与三个直接调用方门禁同步。#1077队列16+启动器/调用方8通过，限定解耦通过；当前待同步最新main及排队合入，不推送、不操作日常/设备。准确摘要、首轮测试代码失败及限制集中[队列记录](docs/verification/Test_Queue_Safety_2026-10-24.md)，真机清单仅登记工具维护，不关闭历史RD。
+
 2026-10-24用户要求的小米/vivo安装APK已由#1070从固定main72fa73f同签导出，0.2.20/code23，C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk（40875495字节）；未代装/发布，RD-098仍待用户试用。校验/完整SHA及本轮114663623逻辑字节中间件清理集中[安卓互连记录](docs/verification/Android_Peers_2026-10-24.md#用户手动安装包)。APK是本次固定源码测试包，不包含随后main的连续流/胶囊打开改动；用户安装依赖保留。
 
 2026-10-24连续流与胶囊打开实现cd8a50b，包含main72fa73；#1069 Rust238/Kotlin171、双APK/lint、API36真实TLS双向100MiB/SHA及胶囊打开/原生安卓互连通过，限定解耦通过。准确结果/实际预览/限制集中docs/verification/Transfer_Stream_2026-10-24.md；实体RD-097/099待集中，日常本轮安装待执行，不发布或推送。
