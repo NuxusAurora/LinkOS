@@ -11,7 +11,7 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
-2026-10-24 Wi-Fi 文件传输窗口优化入口见 [文件指导](references/files.md#wi-fi-传输窗口2026-10-24)，受控基准、兼容与真实 API36 双向验证状态集中 `docs/verification/Transfer_Window_2026-10-24.md`，未测试不视为通过。
+2026-10-24 Wi-Fi文件传输窗口d2735f8：#1050及文档同步复核#1052通过，1MiB在途/256KiB累计ACK；API36双向100MiB最终SHA一致，实体RD-097待集中。入口见[文件指导](references/files.md#wi-fi-传输窗口2026-10-24)，准确基准/环境/限制及清理集中 `docs/verification/Transfer_Window_2026-10-24.md`，不把模拟器当Wi-Fi；未安装日常/发布/推送。
 
 轻量任务接力维护入口：[任务接力](references/task-relay.md)。复用聊天/文件的HTTP链接与显式分享profile，双端入口和本机API、阶段/限制见该指导及Task_Relay记录。
 
