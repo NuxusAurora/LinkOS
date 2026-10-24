@@ -4,6 +4,8 @@
 
 当前状态集中 `docs/verification/Transfer_Stream_2026-10-24.md`。`PairingClient`/`session.rs::connection`精确请求/回显 `X-LinkOS-Transfer-Stream: 1`，固定TLS Wi-Fi控制通道ready后使用。`SecureConnection.transferStreamV1`/只读`queuedBytes`及`Hub.attach_stream`向原Engine传能力；缺省继续窗口/单块，蓝牙/媒体不协商。契约 `transfer-v1.stream` / `pairing-v1.transfer_stream_capability`，消息字段不变。
 
+实现cd8a50b/#1069第一阶段、#1071合入通过；#1073用户仅更新日常电脑，原手机仍旧窗口，完整连续流须两端均含本实现。实际签名/数据保持/限制和原始资料删除见上述记录，实体RD-097待集中。
+
 ACK只为进度，发送不受确认offset约束；Android按1MiB真实WebSocket预算、Windows按8帧输出容量逐块调度。输入32帧满时 `TransferController.frame`/`Hub.route_wait`挂起；Windows等待期间必须继续轮询writer和撤销事件，不能持Hub/Sessions锁等待或排出无界队列。Engine仍独占文件/偏移/取消，最终EOF/长度/SHA/commit/complete不变；迟到ACK不回退verifying，不把网络入队当完成。预哈希保留。
 
 FIFO：`TransferStreamTest`、Rust window_tests新stream场景及旧窗口/媒体/取消/存储回滚、TLS能力头；API36 `TransferDeviceTest`断言新流并双向100MiB/SHA。真实连续性/慢存储/混合业务/OEM仍须实体，不把协议缓冲当进程内存上限。

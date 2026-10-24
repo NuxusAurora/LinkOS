@@ -21,6 +21,31 @@ CopyGestureDeviceTest两项原生测试通过，包含打开按钮进入MainActi
 
 解耦审查：传输状态及文件资源仍由原Engine独占；TLS适配只暴露只读能力/实际队列及有界路由，不依赖UI。Windows挂起路由期间仍处理writer/撤销；Android取消沿原输入队列和清理路径。胶囊只复用现有Activity启动适配，不把UI导航放入core。功能测试与上述依赖边界结论分开成立。
 
-缓存独占 `D:/tool/LinkOS/.builds/transfer-stream-20261024`。本轮日常安装尚未执行；实体Wi-Fi持续平滑性、厂商后台、实际慢盘与长文件留唯一清单集中测试。无发布或推送。
+实体Wi-Fi持续平滑性、厂商后台、实际慢盘与长文件留唯一清单RD-097，手机胶囊RD-099集中测试。手机本轮未安装；无发布或推送。
 
 整合main72fa73的安卓互连后统一测试；#1067在构建/测试/设备操作前按not-run释放。自有未提交改动以patch和新文件摘要保全，恢复原文件后合入main，再逐项恢复并解决三个文档与PairingClient头部冲突；保留Android-Peer头、身份链/SocketFactory和新Stream头，无整批选边或未验证功能提交。
+
+## 提交、合入及电脑安装
+
+第一阶段释放后立即提交实现/集成`cd8a50b`，实体清单另提交`021b07c63c086cafc4ecfebac2461770220f5d96`。#1071将main72fa73精确快进021b07c，工作区干净。原始逐字节检查发现PairingClient在main checkout为CRLF、被测worktree为LF；辅助脚本在此断言后仍关闭了合入票，随即重新核对全部差异只有换行、归一化源码完全一致。没有修改程序或把未核对差异算通过，原票说明中的匹配应按此归一化结论理解。
+
+用户原双端更新授权续接#1073；USB目标缺失后用户明确“先只更新电脑”，因此没有安装或操作手机数据。构建固定021b07c，保持0.2.20/code23；复用#1069精确APK，但APK仅用于正式电脑包内原手机更新载荷，不能称手机已更新。原签名参考改用已核对留在Downloads的72fa73f安卓互连APK（SHA `7e30271260a232bb5a6016af8595a2c6bb240a1675c8aa5fa93637b62f429d47`），其原证书fc39e241…通过原package-phone-update校验；未改签名身份，也未清理该他任务交付件。
+
+`scripts/build-release.ps1`、隔离CARGO_TARGET_DIR、离线正常优化release及原签名NSIS成功，release编译9m04s。前端正式构建通过。正常桌面复制的原生helper/DLL与上轮已核对SHA保持；原公钥验证Minisign预哈希/全局签名及受签版本0.2.20，篡改拒绝。包内NSS EXE与交付UNK EXE仅原Tauri三字节标记不同，其余完全一致；两原生组件包内字节保持。
+
+| 实际载荷 | 字节 | SHA-256 |
+| --- | ---: | --- |
+| NSIS | 19,045,383 | `379cc93b60dd90f487b0a092a7a5dfb54eca52a3ee79af8633127762e48d3444` |
+| 包内/实际运行EXE | 74,314,240 | `162b9d4304b9d1379ea5269379f3d627429d058f5e25cc92fc52b82bed0a1bf0` |
+
+安装前本机API确认没有活跃文件/音频/投屏/相册备份/更新任务；当前用户/SYSTEM私有ACL内临时备份原EXE和9个持久文件，登记实际收件目录87文件/236517318字节的逐项SHA。通过standalone-process正常桌面只执行一次NSIS `/S`，exit0，再启动实际安装EXE；旧PID12636→新PID49412，CIM证实 `C:/Users/jacky/AppData/Local/LinkOS/linkos.exe`，物理文件SHA与上表包内NSS完全相同，API0.2.20，update-cache/current-installer.exe与本轮NSIS一致。
+
+原server_id c530…保持，1条原绑定/公钥/权限语义保持（仅忽略last_seen）；8个其他持久文件完整SHA、87个原收件路径/大小/SHA逐项保持。后续API实际观察原手机connected=true、transport=Wi-Fi；只证明本轮新电脑程序恢复原可信连接，不等于新双端流式或实体吞吐通过。旧手机继续协商窗口模式；完整连续流与胶囊打开须手机之后安装包含实现的APK。电脑仅后端传输变更，未声称本轮电脑新视觉验收。
+
+辅助准备首次Python别名不可用、一次PS/内联Python查询引号问题未执行产品操作，改实际Python路径/正确参数后继续。正常桌面安装前路径辅助断言未去掉Windows扩展前缀而失败，备份和安装标记均未建立；改用仓库原redirected检查后一次安装成功，不是重复安装。
+
+## 收尾
+
+#1073按实际电脑子范围通过释放，构建/NSIS/维护子进程已结束，只有用户日常LinkOS留运行。核对精确绝对路径、无Git跟踪内容/重解析点及活动依赖后，删除整个 `D:/tool/LinkOS/.builds/transfer-stream-20261024`（安装包、临时备份、原始日志/截图/XML/摘要、Cargo目标和诊断脚本），及本worktree的android/.gradle、.kotlin、app/build、core/build，windows/dist、src-tauri/gen、src-tauri/target、scripts/lib/__pycache__，逐项核对不存在。原始资料和本轮APK已不可用，只留本文文字结论/源码配方；需手机更新时重新构建。
+
+自有windows/node_modules junction已仅解除链接，共享目标仍存在；日常实际安装/生产身份/收件和他任务Downloads APK保持。清理脚本在全部删除及不存在检查完成后，最后用Measure-Object汇总OrderedDictionary的属性失败，未输出精确总文件数/逻辑大小；再次独立核对所有目标确已不存在，不虚报净释放空间。管理归档再次因“The task's primary checkout cannot be removed.”拒绝，干净源码worktree保留，不绕过保护删除。自身workbook活动登记移除。#1076仅文档收尾，不扩展已测范围。
