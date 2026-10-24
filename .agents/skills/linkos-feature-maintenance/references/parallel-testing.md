@@ -1,5 +1,7 @@
 # 测试多实例与资源队列
 
+2026-10-24队列规则改进：按队列技能的操作→资源表申请完整并集，桌面/剪贴板占desktop-ui，main票全局独占。外部占用阻塞时ready=false，启动器start拒绝，原活动票stop仍核对owner/worktree/槽位及进程身份后允许清理；等待票不能清理。queue的poll/cancel/finish核对原工作区，跨worktree关闭恢复必须显式原路径与停止证明；启动器不接受此恢复绕过。外部阻塞详情及安全schema3仅由reserve.py管理，应用不读取队列。
+
 2026-10-20媒体联调避免复用槽位历史身份：`test-instance.py start/stop --lane a --instance media-clip-<唯一号>`在全局独占票下使用独立identity/state/WebView/fixtures/lease，lane仍只决定emulator-5580；不改变默认lane-a/b，不复制/删除既有测试身份。自定义ID严格对齐RuntimeConfig的1–32小写/数字/短横线及保留名拒绝，非global票拒绝自定义身份；进程创建戳/EXE摘要/动态端口/合作退出和reverse归属保持。`scripts/check-test-instance.py`增加ID/资格回归；阶段与恢复限制见Media_Clipboard_2026-10-20。
 入口：Windows `runtime_config.rs`（显式启动配置/目录锁）、`runtime_status.rs`（脱敏就绪清单/合作退出）、`single_instance.rs`（内核锁）、`main.rs`（组合）、`session.rs`（注入端口/loopback）、`transfer.rs`（收件目录限制）；`scripts/test-instance.py` 管理已取号槽位的 EXE 和 reverse；队列 `reserve.py` 管理 v1/v2 资格，不启动应用。
 

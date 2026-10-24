@@ -11,7 +11,8 @@ def main():
     args=p.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     q=subprocess.run([sys.executable,'-B',str(ROOT/'.agents/skills/linkos-test-queue/scripts/reserve.py'),'status'],cwd=ROOT,capture_output=True,text=True,check=True)
     ticket=next(t for t in json.loads(q.stdout)['tickets'] if t['ticket']==args.ticket and t['owner']==args.owner)
-    assert ticket['state']=='active' and Path(ticket['worktree']).resolve()==ROOT.resolve()
+    if ticket['state']!='active' or not ticket.get('ready') or Path(ticket['worktree']).resolve()!=ROOT.resolve():
+        raise RuntimeError('Active ready reservation for this worktree required')
     assert ticket.get('resources')==['global-exclusive'],'This driver needs a global-exclusive reservation'
     adb=str(Path(os.environ['LOCALAPPDATA'])/'Android/Sdk/platform-tools/adb.exe')
     def call(*argv,check=True):

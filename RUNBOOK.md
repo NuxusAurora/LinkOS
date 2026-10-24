@@ -785,7 +785,7 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-ca
 Set-Location 'D:/tool/LinkOS'
 rtk git status --short --branch
 rtk git worktree list
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py status
 ```
 
 `.worktrees/` 和 `.builds/` 在本地 `.git/info/exclude` 排除，不将 nested worktree 或缓存加入 main。主线 Windows target 已启用 NTFS 压缩，摘要一致；普通运行/构建入口沿用本文。系统 SDK、AVD 和个人应用状态沿用原本机位置。
@@ -911,30 +911,32 @@ main 再次前进导致不能快进时，保留主线，回到设计 worktree me
 
 ## 测试申请与排队
 
-项目默认技能：`.agents/skills/linkos-test-queue/SKILL.md`；执行入口为其 `scripts/reserve.py`，需要 Python 3 与 Git。第一阶段虚拟机/自动回归、第二阶段真机、手动功能/视觉验收、双端联调与队列自身回归共用一个 FIFO；scope/command 写明阶段和实际目标，既有授权不再次询问。纯静态/编译遵循共享资源边界。
+项目默认技能：[测试队列](.agents/skills/linkos-test-queue/SKILL.md)；入口 `scripts/reserve.py`，需要支持SQLite serialize的Python 3.11+与Git。本机先核 `rtk proxy py -3 --version`（本轮3.14.6）；不用命中Store别名的python。v1全局FIFO，v2相交资源FIFO/最多两活动，完整操作→资源表及分项示例以技能为准；main票全局独占。各阶段scope/command写明实际目标，授权内直接执行。纯静态/编译遵循共享资源边界。
+
+未登记外部占用用 `block-external --owner <观察者唯一ID> --note <PID/启动时间/资源来源>` 暂停授予；不是普通测试票，不改变既有FIFO。ready=false时不开始下一项，原活动票可清理关闭；原占用停止核实后 `unblock-external --block <编号> --owner <原owner> --note <停止证据> --confirm-stopped`，最后关闭恢复原模式。持久化schema3仅为安全阻塞，旧入口会拒绝，改用新版并明确--project，不能删库；不自动并发迁移、不自动超时恢复。poll/cancel/finish核对原worktree；关闭恢复例外和审计参数见技能。回归入口为 `check_queue.py` 和 `scripts/check-test-instance.py`，仅用临时仓库/合成状态，不要求启动AVD或业务构建。
 
 从被测设计 worktree 的仓库根目录执行；`chat-id` 换成聊天 ID 或一次生成后沿用的 UUID，票号换成申请实际返回值。从其他目录调用时，在 action 前加 `--project "被测 worktree 绝对路径"`，确保票据记录真实工作区及候选 HEAD：
 
 ```powershell
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py status
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "第一阶段：Windows 本轮自动回归" --command "scripts/dev.ps1 windows-check"
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py status
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "第一阶段：Windows 本轮自动回归" --command "scripts/dev.ps1 windows-check"
 # 等候时仅查询自己已提交的申请，不修改代码或先运行测试：
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket 1 --owner "chat-id"
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket 1 --owner "chat-id"
 # 仅在 ready=true、state=active、退出码 0 后执行原命令：
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev.ps1 windows-check
 # 测试进程结束且测试资源清理后释放（失败填 failed，中断填 interrupted，未执行填 not-run）：
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 1 --owner "chat-id" --result passed --note "实际结果及证据路径；进程/资源已清理" --confirm-stopped
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket 1 --owner "chat-id" --result passed --note "实际结果及证据路径；进程/资源已清理" --confirm-stopped
 # 等待时要改代码或取消，先撤回申请；之后开发完重新申请，不能保留旧排位：
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel --ticket 1 --owner "chat-id" --note "撤回申请，调整实现后重新排队"
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py cancel --ticket 1 --owner "chat-id" --note "撤回申请，调整实现后重新排队"
 ```
 
 同一仓库/关联 worktree 共用 Git common-dir 下 `linkos-test-queue/queue.sqlite3`，自动建库，不进入提交。SQLite 事务原子发号，严格 FIFO；无活动申请且自己是队首时立即获得资格，否则退出码 2、`ready=false`。释放后队首通过 `poll` 取得资格，新申请不会插队。退出码 1 为错误，参数错误可能为 2，始终同时核对 JSON 状态。跨目录调用在 action 前加 `--project "仓库或 worktree 路径"`。
 
 等待约每 15–30 秒查询一次，单次等待不超过 60 秒；报告票号/排位，不在等待期间编辑、格式化、生成或还原代码/配置/协议/资源，不切分支/合并，也不安装产物、占用测试端口或更改设备状态。轮到后核对源码/产物，再执行本轮测试。需要修复时先结束并释放资格，开发后重新排队。
 
-未登记的外部测试不会自动检测，首次申请前核对现有测试日志/进程/占用信息；有未登记测试时先登记其占用，再排自己的申请，细节按技能执行。聊天/工具进程退出不自动释放活动票，以免其测试子进程还在运行。没有超时抢占：原占用确认全部停止且清理后，按票号及 owner 取消等待票或用 `finish --result interrupted --confirm-stopped` 关闭活动票；数据库异常不删除或重建。代码冻结由技能协作规则落实，脚本不拦截文件写入。
+未登记外部测试不会自动检测，首次申请前核对日志/进程/占用；发现后先登记独立外部阻塞，不能用普通等待票冒充占用。聊天/工具退出不自动释放原票或阻塞，没有超时抢占；确认原进程和资源停止后分别关闭。数据库异常不删库，代码冻结仍由协作规则落实。
 
-队列工具回归：取得本项目测试资格后执行 `rtk proxy python -B .agents/skills/linkos-test-queue/scripts/check_queue.py`。它仅创建临时 Git 仓库，验证跨进程 FIFO、8 个并发申请仅一个活动、取消/失败释放、错误 owner/提前释放拒绝、重复申请幂等及关联 worktree 共享；不使用应用数据或手机，不代替应用回归/实际协作等待验收。
+队列工具回归：取得本项目测试资格后执行 `rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/check_queue.py` 与 `rtk proxy py -3 -B scripts/check-test-instance.py`。覆盖v1单活动/v2双活动、资源FIFO/屏障、事务并发、外部阻塞及最后关闭恢复、旧入口拒绝、工作区校验/显式关闭恢复，以及槽位阻塞下启动拒绝/原票清理。仅临时Git仓库与合成状态/自有Python进程，不使用应用数据或手机，不代替业务/实体或实际多聊天验收。
 
 | 功能/场景 | 准备条件 | 步骤或命令 | 通过标准 | 用户配合 | 状态/证据 |
 | --- | --- | --- | --- | --- | --- |
@@ -1372,7 +1374,7 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 
 以下从被测worktree执行，替换票号和owner；同一候选两槽联调可使用一张 global-exclusive 票。启动器不代取票、不启动AVD，要求指定模拟器已boot_completed=1。直接启动EXE不会创建reverse，完整联调使用启动器：
 
-    rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner my-test --scope "第一阶段：双实例" --command "两台AVD/真实EXE双向联调"
+    rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner my-test --scope "第一阶段：双实例" --command "两台AVD/真实EXE双向联调"
     rtk proxy python scripts/test-instance.py start --lane a --ticket 42 --owner my-test --exe windows/src-tauri/target/release/linkos.exe
     rtk proxy python scripts/test-instance.py start --lane b --ticket 42 --owner my-test --exe windows/src-tauri/target/release/linkos.exe
     rtk proxy python scripts/test-instance.py status --lane a
@@ -1396,7 +1398,7 @@ A：LinkOS_API36 / emulator-5580，原配置保留。B：LinkOS_API36_B / emulat
 
 队列切换：status显示schema_version=1时仍全局FIFO；新版兼容v1。所有使用中的checkout先同步新脚本/规则，核对无活动/等待票及外部测试占用，再执行：
 
-    rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py migrate --confirm-idle
+    rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py migrate --confirm-idle
 
 工具创建备份、保留历史，升级到v2；当前共享库尚未执行。旧入口会拒绝v2，不能删库、绕过或猜测占用。迁移后request一次声明全部资源，例如 --resource slot:a --resource desktop-ui；互不相交的两张票可并发，相交资源FIFO。构建声明build-heavy，物理蓝牙声明bluetooth-adapter。不传resource仍全局独占。出现问题先停止新申请，保留现库与备份，全部占用清理后处理，不能在线回退丢失新票。
 

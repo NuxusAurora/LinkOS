@@ -146,7 +146,7 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 | 配对协议、二维码、密钥、信任存储、WSS、重连、撤销 | [绑定专项指导](references/pairing.md) | 自动测试、USB 真机互通、实际扫码及 Wi-Fi 重启重连通过；设备矩阵限制见验收记录 |
 | Compose / Tauri 页面、卡片、倒计时和错误恢复 | 界面、绑定专项指导的两端界面 | 已接入绑定页面；视觉与功能验收分别记录 |
 | 构建、图标、ADB、官方 Android 模拟器、协议向量与证据 | 开发工具 | 官方 AVD 为后续默认可覆盖测试环境；配置/命令与真实硬件待测边界见 RUNBOOK |
-| 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | 第一阶段虚拟机通过即提交并登记清单；第二阶段由用户统一验收，当前证据见 HANDOFF |
+| 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | v1/v2资源表、外部阻塞/安全schema3、工作区校验与显式关闭恢复及py入口见技能；队列工具回归仅临时仓库，不扩展业务/设备证据 |
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |
 | 聊天、后台胶囊、电脑小球/托盘/拖入、最近文件/系统文件选择、收件打开、仅蓝牙、可信自动接收 | [聊天与蓝牙指导](references/chat-bluetooth.md) | 本轮自动回归、Wi-Fi 聊天/后台/附件/图片打开、手机 Wi-Fi 关闭的蓝牙双向消息/文件通过；混合分派/null host 缺陷已修复，剩余设备/视觉/异常矩阵见最新 verification |
 | 共享文本/验证码、双向图片/视频剪贴板、胶囊单击同步、小球媒体/文件分流保存 | [剪贴板指导](references/clipboard.md)、[文件指导](references/files.md) | 2026-10-20用户授权媒体自动同步与显式保存；本轮阶段/源码/限制见Media_Clipboard计划及验证记录 |

@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][int]$Ticket,[Parameter(Mandatory)][string]$Owner,[P
 $ErrorActionPreference='Stop'
 $repo=Split-Path $PSScriptRoot -Parent
 $status=(& py -3 -B "$repo/.agents/skills/linkos-test-queue/scripts/reserve.py" --project $repo status | ConvertFrom-Json)
-$active=@($status.tickets | Where-Object {$_.ticket -eq $Ticket -and $_.owner -eq $Owner -and $_.state -eq 'active' -and [IO.Path]::GetFullPath($_.worktree) -eq [IO.Path]::GetFullPath($repo)})
+$active=@($status.tickets | Where-Object {$_.ticket -eq $Ticket -and $_.owner -eq $Owner -and $_.state -eq 'active' -and $_.ready -eq $true -and [IO.Path]::GetFullPath($_.worktree) -eq [IO.Path]::GetFullPath($repo)})
 if($active.Count -ne 1){throw 'Current worktree active FIFO ticket required'}
 if($Serial -notmatch '^emulator-558[02]$'){throw 'Explicit dedicated API36 emulator required'}
 $adb=Join-Path $env:LOCALAPPDATA 'Android/Sdk/platform-tools/adb.exe'

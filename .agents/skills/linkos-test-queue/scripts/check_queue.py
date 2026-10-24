@@ -1,9 +1,11 @@
 """Verify queue behavior using temporary Git repositories, never app resources."""
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import json
 from pathlib import Path
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -162,6 +164,115 @@ class QueueChecks(unittest.TestCase):
         self.assertEqual(sum(r["ready"] for r in rows),2)
         self.assertEqual(len({r["ticket"] for r in rows}),8)
         self.resource_request("bad","slot:c",code=1)
+
+    def linked_worktree(self):
+        other = Path(self.temporary.name) / "other-worktree"
+        self.git("worktree", "add", "--quiet", "--detach", str(other), "HEAD")
+        return other
+
+    def block(self, owner="observer", project=None):
+        return self.call("block-external", "--owner", owner, "--note",
+                         "Observed external PID and start time; no process changes", project=project)
+
+    def unblock(self, row, *extra, project=None, code=0):
+        return self.call("unblock-external", "--block", row["block"], "--owner", row["owner"],
+                         "--note", "Exact process and resources verified stopped", *extra,
+                         project=project, code=code)
+
+    def test_external_block_preserves_v1_fifo_and_requires_stop_confirmation(self):
+        active = self.request("active")
+        waiting = self.request("waiting", code=2)
+        guard = self.block()
+        self.assertEqual(self.block()["block"], guard["block"])
+        paused = self.call("poll", "--ticket", active["ticket"], "--owner", "active", code=2)
+        self.assertEqual(paused["state"], "active")
+        self.assertFalse(paused["ready"])
+        self.assertTrue(paused["blocked_by"])
+        self.finish(active, result="interrupted")
+        self.call("poll", "--ticket", waiting["ticket"], "--owner", "waiting", code=2)
+        later = self.request("later", code=2)
+        self.call("migrate", "--confirm-idle", code=1)
+        self.unblock(guard, code=1)
+        self.unblock(guard, "--confirm-stopped")
+        self.assertEqual(self.call("status")["storage_schema_version"], 1)
+        self.call("poll", "--ticket", later["ticket"], "--owner", "later", code=2)
+        self.assertTrue(self.call("poll", "--ticket", waiting["ticket"], "--owner", "waiting")["ready"])
+
+    def test_external_blocks_gate_v2_across_worktrees_and_restore_after_last_close(self):
+        self.call("migrate", "--confirm-idle")
+        other = self.linked_worktree()
+        a = self.resource_request("a", "slot:a")
+        b = self.resource_request("b", "slot:b")
+        first = self.block()
+        second = self.block("other-observer", project=other)
+        self.finish(a); self.finish(b)
+        waiting = self.resource_request("next", "slot:a", code=2)
+        self.unblock(first, "--confirm-stopped")
+        self.call("poll", "--ticket", waiting["ticket"], "--owner", "next", code=2)
+        self.unblock(second, "--confirm-stopped", project=other)
+        self.assertEqual(self.call("status")["storage_schema_version"], 2)
+        self.call("poll", "--ticket", waiting["ticket"], "--owner", "next")
+        self.resource_request("parallel", "slot:b")
+
+    def test_external_guard_fails_closed_for_legacy_schema_readers(self):
+        guard = self.block()
+        status = self.call("status")
+        self.assertEqual(status["schema_version"], 1)
+        self.assertEqual(status["storage_schema_version"], 3)
+        self.assertEqual(len(status["external_blocks"]), 1)
+        with closing(sqlite3.connect(status["database"])) as connection, connection:
+            self.assertNotIn(connection.execute("PRAGMA user_version").fetchone()[0], (0, 1, 2))
+        waiting = self.request("legacy-candidate", code=2)
+        with closing(sqlite3.connect(status["database"])) as connection, connection:
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("UPDATE tickets SET state='active' WHERE ticket=?", (waiting["ticket"],))
+            with self.assertRaises(sqlite3.IntegrityError):
+                connection.execute("INSERT INTO tickets(owner,scope,command,worktree,revision,submitted_at,state) VALUES ('legacy','fixture','fixture','fixture','fixture','fixture','active')")
+        self.unblock(guard, "--confirm-stopped")
+        self.assertEqual(self.call("status")["external_blocks"], [])
+
+    def test_ticket_actions_reject_other_worktree_and_recovery_only_closes(self):
+        other = self.linked_worktree()
+        active = self.request("active")
+        waiting = self.request("waiting", code=2)
+        for row, action, extras in ((active, "poll", ()), (waiting, "cancel", ("--note", "wrong tree")),
+                                    (active, "finish", ("--result", "interrupted", "--note", "wrong tree", "--confirm-stopped"))):
+            self.call(action, "--ticket", row["ticket"], "--owner", row["owner"], *extras, project=other, code=1)
+        self.call("cancel", "--ticket", waiting["ticket"], "--owner", "waiting", "--note", "recover",
+                  "--recover-from", str(self.project), project=other, code=1)
+        self.call("cancel", "--ticket", waiting["ticket"], "--owner", "waiting", "--note", "recover",
+                  "--recover-from", str(self.project), "--confirm-stopped", project=other)
+        self.call("finish", "--ticket", active["ticket"], "--owner", "active", "--result", "interrupted",
+                  "--note", "recover", "--recover-from", str(other), "--confirm-stopped", project=other, code=1)
+        closed = self.call("finish", "--ticket", active["ticket"], "--owner", "active", "--result", "interrupted",
+                           "--note", "recover", "--recover-from", str(self.project), "--confirm-stopped", project=other)
+        self.assertIn("recovered-from=", closed["note"])
+
+    def test_external_block_owner_worktree_and_recovery_validation(self):
+        other = self.linked_worktree()
+        guard = self.block()
+        self.call("unblock-external", "--block", guard["block"], "--owner", "wrong",
+                  "--note", "stopped", "--confirm-stopped", code=1)
+        self.unblock(guard, "--confirm-stopped", project=other, code=1)
+        closed = self.unblock(guard, "--confirm-stopped", "--recover-from", str(self.project), project=other)
+        self.assertIn("recovered-from=", closed["close_note"])
+        self.unblock(guard, "--confirm-stopped", code=1)
+
+    def test_external_guard_refuses_corrupt_metadata_without_reset(self):
+        self.block()
+        status = self.call("status")
+        with closing(sqlite3.connect(status["database"])) as connection, connection:
+            connection.execute("DELETE FROM queue_guard")
+        self.call("status", code=1)
+        with closing(sqlite3.connect(status["database"])) as connection, connection:
+            self.assertEqual(connection.execute("PRAGMA user_version").fetchone()[0], 3)
+
+    def test_main_scope_requires_global_exclusive_even_in_v2(self):
+        self.call("migrate", "--confirm-idle")
+        self.call("request", "--owner", "main", "--scope", "main 合入: fixture", "--command", "fixed SHA",
+                  "--resource", "slot:a", code=1)
+        main = self.call("request", "--owner", "main", "--scope", "main 合入: fixture", "--command", "fixed SHA")
+        self.assertEqual(main["resources"], ["global-exclusive"])
 
 
 if __name__ == "__main__":

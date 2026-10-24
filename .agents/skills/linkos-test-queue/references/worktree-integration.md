@@ -39,19 +39,21 @@
 
 同仓库所有项目任务、分支、worktree 和聊天共用现有 FIFO；合入与测试串行，不新建手工票库。单个申请也须领号，不能用 `status` 显示空闲代替取得资格。此机制是协作约定，不拦截绕过队列的 Git 命令；不同仓库独立排队。
 
+main票始终全局独占（省略resource或显式global-exclusive），v2也不得用槽位/实例资源绕过与测试串行。外部阻塞时即使本票active也ready=false，先保留主线、核对并恢复阻塞再poll；旧脚本未知安全schema3时改用新版入口且--project指向候选工作区，不删库、不自动迁移。票据工作区校验与原路径关闭恢复只按技能执行。
+
 1. 完成必要验证和文档提交，关闭自己的测试票，记录候选完整 SHA、分支、设计 worktree、main checkout、申请时 main SHA 与验证证据。纯文档候选只需静态核对。候选或范围改变时撤票重领，不保留旧排位。
 2. 从候选 worktree 申请，替换以下占位内容为实际值；command 记录固定 SHA 与目标绝对路径，脚本不会自动执行命令。报告票号和排位，等待期间不得修改候选、切分支或更新 main。
 
 ```powershell
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "main 合入：任务名；候选完整SHA；申请时main完整SHA" --command "git -C <main绝对路径> merge --ff-only <候选完整SHA>；来源分支与worktree；验证证据路径"
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket <票号> --owner "chat-id"
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py request --owner "chat-id" --scope "main 合入：任务名；候选完整SHA；申请时main完整SHA" --command "git -C <main绝对路径> merge --ff-only <候选完整SHA>；来源分支与worktree；验证证据路径"
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py poll --ticket <票号> --owner "chat-id"
 ```
 
 3. 仅 request/poll 返回 `state=active`、`ready=true`、退出码 0 后，重查 main 与候选 SHA，确认候选未变、包含最新 main、证据有效、目标仍为 main 分支、checkout 干净且无运行占用，再执行固定 SHA 的 `--ff-only`。main 已等于候选则记录“已合入”。发现分叉、脏工作区、占用或证据不足时不更新 main：未执行用 `not-run` 释放，命令失败用 `failed`；随后同步、解决冲突、按测试 FIFO 复验并重新申请合入票。不能持合入票申请/等待测试票，也不能在测试票内合入 main。
 4. Git 操作结束后核对 main 恰为候选 SHA、工作区干净，记录票号、owner、前后 SHA、候选/测试证据、命令结果和时间；可先写独立记录，释放后再更新交接。成功用 `passed` 释放；本票只证明合入，不增加虚拟机/真机验收范围。
 
 ```powershell
-rtk proxy python -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket <票号> --owner "chat-id" --result passed --note "main前后SHA、候选SHA、证据；Git操作已结束" --confirm-stopped
+rtk proxy py -3 -B .agents/skills/linkos-test-queue/scripts/reserve.py finish --ticket <票号> --owner "chat-id" --result passed --note "main前后SHA、候选SHA、证据；Git操作已结束" --confirm-stopped
 ```
 
 5. 取消等待票用 `cancel`；活动票中断先核对实际 main、Git 进程与工作区，确认操作停止后用 `finish --result interrupted --confirm-stopped`，保留已发生的快进并如实记录。无法确认时保留占用，不因超时删库、抢占或回退 main。

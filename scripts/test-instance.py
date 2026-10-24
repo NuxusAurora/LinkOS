@@ -82,7 +82,8 @@ def save(path, value):
 def reservation(args):
     state = json.loads(execute(sys.executable, "-B", QUEUE, "--project", ROOT, "status"))
     row = next((r for r in state["tickets"] if r["ticket"] == args.ticket and r["owner"] == args.owner), None)
-    if not row or not row["ready"] or Path(row["worktree"]).resolve() != ROOT:
+    cleanup = getattr(args, "action", None) == "stop" and row and row.get("state") == "active"
+    if not row or (not row["ready"] and not cleanup) or Path(row["worktree"]).resolve() != ROOT:
         raise ValueError("An active ticket owned by this worktree is required")
     allowed = row.get("resources", ["global-exclusive"])
     if getattr(args,"instance",None) and "global-exclusive" not in allowed:

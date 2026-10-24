@@ -5,6 +5,7 @@ import subprocess
 import sys
 import unittest
 import json
+import tempfile
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -13,6 +14,36 @@ launcher=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
 
 class ProcessIdentityTests(unittest.TestCase):
+    def test_relay_driver_rejects_paused_ticket_before_device_access(self):
+        spec=importlib.util.spec_from_file_location('relay_driver',Path(__file__).with_name('task-relay-device-test.py'))
+        driver=importlib.util.module_from_spec(spec);spec.loader.exec_module(driver)
+        row=dict(ticket=1,owner='test',state='active',ready=False,worktree=str(driver.ROOT),resources=['global-exclusive'])
+        with tempfile.TemporaryDirectory(prefix='relay-guard-') as output:
+            with patch.object(sys,'argv',['relay','--ticket','1','--owner','test','--out',output]), patch.object(driver.subprocess,'run',return_value=SimpleNamespace(stdout=json.dumps({'tickets':[row]}))) as run:
+                with self.assertRaisesRegex(RuntimeError,'Active ready'):driver.main()
+                self.assertEqual(run.call_count,1)
+
+    def test_single_end_driver_rejects_paused_ticket_before_device_access(self):
+        root=Path(__file__).resolve().parents[1]
+        row=dict(ticket=1,owner='test',state='active',ready=False,worktree=str(root),resources=['global-exclusive'])
+        status=json.dumps({'tickets':[row]}).replace("'","''")
+        script=str(root/'scripts/single-end-device-test.ps1').replace("'","''")
+        # Invalid serial is a second boundary: a missed queue gate still cannot reach ADB.
+        code=f"function py {{ '{status}' }}; & '{script}' -Ticket 1 -Owner test -HostTestBinary unused -OutputDirectory unused -Serial blocked-probe"
+        result=subprocess.run(['powershell','-NoProfile','-NonInteractive','-Command',code],capture_output=True,text=True)
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('active FIFO ticket required',result.stdout+result.stderr)
+
+    def test_external_guard_blocks_start_but_allows_owned_active_cleanup(self):
+        args=SimpleNamespace(ticket=1,owner='test',lane='a',instance=None,action='start')
+        row=dict(ticket=1,owner='test',ready=False,state='active',worktree=str(launcher.ROOT),resources=['slot:a'])
+        with patch.object(launcher,'execute',return_value=json.dumps({'tickets':[row]})) as execute:
+            with self.assertRaises(ValueError):launcher.reservation(args)
+            args.action='stop'
+            launcher.reservation(args)
+            row['state']='waiting'
+            execute.return_value=json.dumps({'tickets':[row]})
+            with self.assertRaises(ValueError):launcher.reservation(args)
     def test_unique_identity_paths_are_bounded_and_legacy_lane_is_unchanged(self):
         self.assertEqual(launcher.instance_name('a'),'lane-a')
         self.assertEqual(launcher.instance_name('b','media-clip-123'),'media-clip-123')
