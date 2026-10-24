@@ -39,3 +39,13 @@ Hub的scan/begin/start/cleanup四个启动改用 `tauri::async_runtime::spawn`�
 已在正常桌面及重定向上下文核对并删除本轮7个album-runtime/album-diagnose测试profile，共1162文件、60,122,951逻辑字节。随后核对精确绝对路径、Git未跟踪、无运行依赖/重解析点，删除 `D:/tool/LinkOS/.builds/album-read-crash-20261023`（含构建、APK/EXE、私有备份、日志及原始资料）、本worktree的windows/dist、windows/src-tauri/gen、scripts/lib/__pycache__；五个目标加依赖junction均已核实不存在。共享node_modules目标保持。删除脚本同缓存一起移除，最终汇总输出未返回，故不声称上述其余目录的精确字节或物理净释放量。原始证据/候选包不再可用，后续按源码重建。
 
 普通实际安装、原手机与87收件/F:/111用户备份不在清理范围；没有源码推送或服务器发布。
+
+## 2026-10-24 · 同步main后合入续接
+
+用户要求等待其他任务完成后合入。复核main `980204d44dbb2ed2660e9ee28b258cb03e96c5fe`已干净、FIFO空闲且无源目录构建/运行占用；新增内容仅为Android连接行及其记录。按规则在原分支执行 `merge --no-commit --no-ff main`，逐项保留HANDOFF/RUNBOOK顶端的相册修复与连接行两份摘要，其余自动合并后检查。集成提交 **3647a81a2d9cd9a10cc824c1c0d69dec6f035fe3** 保留双方历史。
+
+候选Windows、scripts、protocol三个Git树与已验7b38515分别精确相同：`f95a73bd832d47b2956302441e9e0079cd5a852b`、`1764c16d0db1f93d5b602e130d5fd20098ec92e0`、`aaa686794add4baaba86c58d1e93480c67dce4af`；Android树 `daa2ae4afd37cc23027a361b944518f7d14f6f76`与已验main980204d/#1006精确相同。因此复用#998/#1001有效构建/Rust证据及原Android布局证据，不做重复完整构建或手机安装。
+
+#1009正常桌面隔离EXE原生IPC读取/离线失败/重试/取消三组通过，实际EXE完整SHA仍14441284，测试进程已合作退出；Node32通过但两个测试文件因上轮已清理的node_modules入口缺typescript而失败，整票failed。关闭票后恢复既有共享依赖junction，不安装新依赖、不改锁文件或源码，#1010 **Node36全部通过**，四个运行输入树在测试期间保持一致。相册Hub职责与运行时边界复核通过；Android上游内容保持，没有引入跨功能引用或第二份状态。第一阶段范围通过，实际用户相册/RD-090待测状态不变。
+
+当前准备以固定候选进入独立main合入票，合后检查包括main SHA/干净状态、包含原修复及新main、四个运行输入树一致。未发布、未推送、未替换日常EXE；最终票号与清理结果后续补充。
