@@ -2,6 +2,14 @@
 
 范围由用户确认：可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/边界见`docs/plans/Android_Peers.md`，维护入口`references/android-peers.md`。实现4c481d9，整合baa7a4684141e18ef268a905a38a0933e39cfce6包含main0ac6dea；第一阶段通过，实体RD-098待集中。不安装日常/发布/推送。
 
+## 本地主线与清理
+
+#1065在干净main将0ac6dea8e66a898a1c7335699526f439c2152d72以`merge --ff-only`快进固定928f65fe7985d37c4c9f383f082c31621b18f6c3（含已测baa7a46和静态核对文档），核对HEAD精确相等、Git结束且工作区干净后立即释放。合后353输入路径相同，逐文件归一化内容无差异；仅1项原始换行差异，main原始汇总900607536ed8a9322a0800548b1a7afbae68ee0528880686c3beca43e71f0a2d，双方归一化清单摘要ac8c5a9af2c4e066155e44c9c1bb9af674bbbc5f86a7708f28447951ffe19dd6。票据备注“已静态比对”细化为本次合后归一化比较，不复用原始总SHA宣称字节完全相同；未新增运行/设备测试，未推送。
+
+合入并释放后核对本任务无活动构建/测试：仅早期失效rtk/pwsh包装进程35212/42800无实际子构建，已结束包装，未停止共享Java守护进程。Windows精确路径、无跟踪内容/重解析点校验后，删除自身worktree android/app/build（3972文件154574606字节）、android/core/build（989文件7306268字节）、空android/.kotlin，以及D:/tool/LinkOS/.builds/android-peers-20261024（60文件10709916字节），合计5021文件172590790逻辑字节；这些原始日志/截图/XML/APK/摘要及诊断脚本现不可用。仅移除自身.tools junction，D:/tool/LinkOS/.tools共享依赖及已安装AVD应用/原身份/用户收件保留，不声称精确净磁盘释放量。
+
+管理archive_worktree返回`The task's primary checkout cannot be removed.`，因此未强删管理元数据或源码checkout；C:/Users/jacky/.codex/worktrees/android-peers/LinkOS与codex/android-peers保持干净、已被main包含。活动workbook登记已结束，保留本摘要；#1066只维护本轮交接/计划/此记录/workbook，静态核对，不增加业务验收范围。
+
 ## 整合主线的最终验证
 
 #1064验证未提交合并树后保存为baa7a46；353个Android/protocol/scripts输入SHA256 `f2700d83dccd4141d7e6c5c08c0f28d97723720cacb1e6b0c46b7e05753a5010`，前后一致（不含公告源，不将该摘要扩展为全仓库）。主线0.2.20/code23与文件窗口保留；PairingClient请求合并两种能力，旧电脑路径保留transferWindowV1；安卓接收本轮不回显可选window，原8帧有界队列和兼容逐块双向传输保持。通用连接消息/无障碍和本机名说明改“设备/对端”，电脑专属5位码/蓝牙入口仍明确电脑。冲突逐项保留双方指导、交接、清单及协议，不覆盖主线历史。

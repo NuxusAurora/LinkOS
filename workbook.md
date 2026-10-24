@@ -1,17 +1,6 @@
 # Workbook
 
-## task: android-peers-20261024
-- 负责人：安卓手机/平板互连当前聊天；主代理执行。
-- 开始：2026-10-24（America/Los_Angeles）
-- 状态：实现4c481d9/整合baa7a46已通过第一阶段#1064；core168/双APK/lint0/原生互连安全QR及连接UI通过，实体RD-098待集中。准备FIFO快进main及清理。准确范围集中Android_Peers_2026-10-24。
-- 正在做：为同一 Android APK 增加 Wi-Fi 可信接收端，复用原业务控制器及身份。
-- 涉及范围：android/core 配对会话；android/app pairing/网络回调/组合层/添加设备入口；protocol；功能指导、计划与交接。
-- 共享资源：测试前按共用 FIFO 取号；不操作日常安装，不推送或发布。
-- 构建隔离：本worktree的.tools junction仅指向D:/tool/LinkOS/.tools既有工具/Gradle依赖缓存；本轮构建输出位于本worktree android/*/build及任务缓存，不覆盖main或其他worktree产物。共享Gradle缓存仅在全局活动测试票下使用。
-- 独立工作区：C:/Users/jacky/.codex/worktrees/android-peers/LinkOS，codex/android-peers；基线2df31b5。
-- 独立缓存区：D:/tool/LinkOS/.builds/android-peers-20261024（按需创建）。
-- 解耦约定：网络适配器只拥有TLS/WebSocket监听与有界I/O；PairingController唯一拥有认证、可信存储、选中会话及取消；只把已认证会话交给现有聊天/文件/剪贴板路由。UI只消费只读快照及命令。监听随连接活动/Wi-Fi偏好启停；票据一次使用、120秒单调过期；故障关闭/解绑/切换清理原会话。限制安卓互连业务路由，不开放外设、投屏或通知控制。验证双向消息/文件媒体/剪贴板、错误pin/令牌/重放/解绑/重连及电脑兼容。
-- 协作提示：保留其他活动条目；main保持只读，完成第一阶段后再按队列合入。
+2026-10-24 android-peers-20261024登记结束：4c481d9/baa7a46经#1064第一阶段、#1065固定928f65f快进main，实体RD-098待集中；限定解耦通过。5021文件172590790逻辑字节任务缓存/构建及自有工具junction已清，primary保护拒绝归档，干净源码worktree保留。准确证据/限制/清理集中docs/verification/Android_Peers_2026-10-24.md；#1066仅文档收尾，不安装日常/发布/推送。
 
 2026-10-22 0.2.14/code17已发布并完成收尾：77adc44/#876，#877合入、#878一次发布及公网完整哈希通过，#879保存发布记录；角标真实81px WebView透明/浅底已验证，36px输入保持。3705文件982,877,361逻辑字节任务产物/原始证据/缓存与五隔离profile已删，管理worktree归档且磁盘/Git登记移除；共享依赖/正式新旧载荷保持。原始证据不可用，未测实体仍唯一清单；无大量回归/日常手动安装/源码推送。自有活动登记结束，#880仅六文档收尾，准确结论集中docs/verification/Release_0.2.14_2026-10-22.md。
 
