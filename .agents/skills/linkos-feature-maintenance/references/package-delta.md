@@ -1,5 +1,7 @@
 # 双端完整包与差分更新
 
+0.2.19/code22发布候选实现415c167：原八处版本入口与新公告同步，公告测试按实际版本/篇数取数；#1024签名完整包/精确0.2.18差分/API36四项及#1025原exporter/notes与公告一致性通过。当前发布/核验/清理事实集中 `docs/verification/Release_0.2.19_2026-10-24.md`，实体沿用RD-059/060/066/090/094/095，原更新与发布边界保持。
+
 ## 应用内公告与本次更新说明（2026-10-24）
 
 - 唯一源为 `docs/releases/<version>.md`。Windows `release-notes-source.ts` 以 Vite raw glob 随 EXE 内联，`release-notes.mjs` 只用 textContent 展示；Android `syncReleaseNotes` 经 preBuild 显式依赖复制至生成 assets/releases，`ReleaseNotes.kt` 在 IO 线程只读并展示。更新页独立“更新公告”，按数字版本倒序、默认展开最新，其余折叠；兼容首次发布标题后缀和无平台标题旧公告。不要加入第二份公告文案或远程 HTML。
