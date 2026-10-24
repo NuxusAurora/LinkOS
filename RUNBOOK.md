@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.20/code23第一阶段#1038通过，包含任务接力b956a86与八份同源公告；固定签名包/0.2.19差分/实际NSIS EXE和API36六项通过。发布/日常安装及清理准确状态集中[发布记录](docs/verification/Release_0.2.20_2026-10-24.md)，实体仍RD-096及更新相关唯一清单。
+
 轻量任务接力：手机系统分享→LinkOS 接力；两端设备→任务接力，电脑可发链接回手机并打开收到的链接/PDF/图片。维护入口[task-relay](.agents/skills/linkos-feature-maintenance/references/task-relay.md)，构建/真实TLS/API36/原生和浏览器复跑集中[记录](docs/verification/Task_Relay_2026-10-24.md)。GET /v1/relay、POST /v1/relay/send {device,url}、POST /v1/relay/open {device,id}沿用scripts/desktop-api.py和原认证；文件仍用/v1/files。第一阶段#1034通过，实体RD-096待集中，原始产物按本轮清理结果不能继续引用。
 
 0.2.19/code22已发布服务器及对应官网公告，#1024/#1025原签名/精确0.2.18差分、七公告与API36通过，#1027四公网完整SHA通过；版本说明Nginx白名单修正7ec2c97经#1031实际应用及公网精确读取通过。后续发布须保留`windows/<数字三段版本>/latest.json`只读路由，不能用根latest可读代替该端点验证。命令、摘要、历史检查更正与清理集中[发布记录](docs/verification/Release_0.2.19_2026-10-24.md)，不把模拟器或发布当实体通过。
