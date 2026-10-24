@@ -1502,3 +1502,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 连接处切换：手机设备首页/设备管理直接点 Wi-Fi 或蓝牙；电脑设备连接状态旁选择。PUT /v1/connection/transport，JSON {"transport":"wifi"} 或 {"transport":"bluetooth"}，可用 scripts/desktop-api.py 调用；目标开启失败保留原电脑通道，实际状态轮询 /v1/status。维护和限制见双通道指导，阶段见 docs/verification/Connection_Switch_2026-10-23.md。
 
 切换回归：按FIFO执行 Android :core:test、ConnectionSwitchDeviceTest（仅UI夹具）；Windows cargo test --release --config profile.release.package.linkos.opt-level=0 transport_selection，以及 LINKOS_PLAYWRIGHT_PATH 指向现有playwright后 node scripts/check-connection-switch.mjs <repo> <独占输出>。最终#980前端/Edge与#978 API2/API36 UI1、#977 core149和双端构建有效子范围通过；RD-094真实双端待集中，准确边界见专项记录。
+
+2026-10-23最新本地构建入口/文件/摘要：docs/verification/Latest_Local_Build_2026-10-23.md；原build-release.ps1流程不变，交付根D:/tool/LinkOS/.builds/latest-local-5cff17a/delivery。同版本本地包勿覆盖官网正式0.2.17；本轮只构建未安装。
