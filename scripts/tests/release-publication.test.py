@@ -1,5 +1,5 @@
 """Offline publication contract checks; never connects to the release server."""
-import base64, importlib.util, json, pathlib, tempfile, unittest
+import base64, importlib.util, json, pathlib, re, tempfile, unittest
 from unittest.mock import patch
 from subprocess import CompletedProcess
 
@@ -8,6 +8,16 @@ spec=importlib.util.spec_from_file_location('publisher',ROOT/'scripts/server/pub
 publisher=importlib.util.module_from_spec(spec);spec.loader.exec_module(publisher)
 
 class PublicationTest(unittest.TestCase):
+    def test_versioned_announcement_manifest_has_a_bounded_json_route(self):
+        text=(ROOT/'scripts/server/linkos-updates.conf').read_text(encoding='utf-8')
+        routes=re.findall(r'location ~ "([^"\n]+)"\s*\{([^}]+)\}',text)
+        matches=[(pattern,body) for pattern,body in routes if re.fullmatch(pattern,'/updates/linkos/windows/0.2.19/latest.json')]
+        self.assertEqual(1,len(matches));pattern,body=matches[0]
+        self.assertIn('alias /opt/linkos-updates/windows/$1/$2;',body)
+        self.assertIn('default_type application/json;',body)
+        self.assertIn('immutable',body);self.assertIn('nosniff',body)
+        for invalid in ['/updates/linkos/windows/latest.json','/updates/linkos/windows/../latest.json','/updates/linkos/windows/v0.2.19/latest.json','/updates/linkos/android/22/latest.json','/updates/linkos/windows/0.2.19/other.json','/updates/linkos/windows/0.2.19/latest.json/extra']:
+            self.assertIsNone(re.fullmatch(pattern,invalid),invalid)
     def test_future_releases_keep_announcement_entry_and_versioned_downloads(self):
         for version,code in [('0.2.11',14),('0.2.12',15)]:
             card=publisher.tool_card(version,code,f'LinkOS-{version}-setup.exe')

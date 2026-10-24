@@ -6,6 +6,7 @@
 
 - 唯一源为 `docs/releases/<version>.md`。Windows `release-notes-source.ts` 以 Vite raw glob 随 EXE 内联，`release-notes.mjs` 只用 textContent 展示；Android `syncReleaseNotes` 经 preBuild 显式依赖复制至生成 assets/releases，`ReleaseNotes.kt` 在 IO 线程只读并展示。更新页独立“更新公告”，按数字版本倒序、默认展开最新，其余折叠；兼容首次发布标题后缀和无平台标题旧公告。不要加入第二份公告文案或远程 HTML。
 - `package-release.py::announcement` 要求当前版本公告存在、标题版本相符、UTF-8≤8192字节，写入原 Tauri `notes`；发布器原样保留每个 Windows 版本的 latest.json。**Android latest.json 仍为原六字段**，旧版解析会拒绝多余字段，不能直接增加 notes。下次发布先写对应版本公告，再构建两端，检查同一源的包内资源、公开公告与目标版本清单。
+- Nginx `scripts/server/linkos-updates.conf` 必须单独允许数字三段版本的 `/updates/linkos/windows/<version>/latest.json`，别名固定到该版本latest.json，JSON/nosniff/immutable；只有磁盘文件存在不代表HTTP可读。0.2.19补充核验发现旧白名单仅允许完整包/差分而使此说明URI404，已补限域规则与publication回归。发布须额外从公网读取该不可变说明清单，和notes/目标版本匹配后才算通过；不扩大为任意文件或改Android六字段。
 - Windows `desktop_update.rs` 独占候选版本及 notes，只读快照/API `/v1/update` 同步暴露，下载/合成/校验/安装继续保留，确认无新版时成对清空。Android `AppUpdateNotes` 仅解析目标版本的 Windows 不可变清单 notes，版本必须相等、JSON≤16384字节、正文≤8192字节；AppUpdates 固定HTTPS/无重定向/五秒可选读取，缺失/非法/失败不影响原 offer。元数据注入与 notesSource 供边界测试；自动关闭后不能发布迟到说明。
 - 两端新版提示和下载页显示“本次更新 · 目标版本”，纯文本；进度/操作优先，长公告可滚动，空说明用短状态。UpdatePrompts 仍只查看，电脑安装和手机下载/安装仍需用户点击，签名、信任、系统确认与业务忙检查不变。公告是说明元数据，不能作为安装授权或包真实性证明。
 - 直接调用链/生命周期：现有 Updates/AppUpdates 拥有状态；展示模块无服务反向依赖，Android读取随Composition取消、更新检查继续归app scope，未新增监听或后台轮询。构建摘要现在必须包含 `docs/releases/*.md`；不可只按windows/android树声称输入一致。
