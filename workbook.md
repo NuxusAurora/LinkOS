@@ -3,7 +3,7 @@
 ## task: android-peers-20261024
 - 负责人：安卓手机/平板互连当前聊天；主代理执行。
 - 开始：2026-10-24（America/Los_Angeles）
-- 状态：第一阶段#1061有效业务/安全及core163、#1063最终二维码UI/双APK/lint通过；保存实现，随后同步最新main并复验。实体待集中，准确范围集中Android_Peers_2026-10-24。
+- 状态：实现4c481d9/整合baa7a46已通过第一阶段#1064；core168/双APK/lint0/原生互连安全QR及连接UI通过，实体RD-098待集中。准备FIFO快进main及清理。准确范围集中Android_Peers_2026-10-24。
 - 正在做：为同一 Android APK 增加 Wi-Fi 可信接收端，复用原业务控制器及身份。
 - 涉及范围：android/core 配对会话；android/app pairing/网络回调/组合层/添加设备入口；protocol；功能指导、计划与交接。
 - 共享资源：测试前按共用 FIFO 取号；不操作日常安装，不推送或发布。

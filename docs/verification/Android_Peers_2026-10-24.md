@@ -1,6 +1,16 @@
 # Android 手机/平板互连验证
 
-范围由用户确认：可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/边界见`docs/plans/Android_Peers.md`，维护入口`references/android-peers.md`。原设计第一阶段已通过；同步main复验和实体测试状态在下文分别记录。不安装日常/发布/推送。
+范围由用户确认：可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/边界见`docs/plans/Android_Peers.md`，维护入口`references/android-peers.md`。实现4c481d9，整合baa7a4684141e18ef268a905a38a0933e39cfce6包含main0ac6dea；第一阶段通过，实体RD-098待集中。不安装日常/发布/推送。
+
+## 整合主线的最终验证
+
+#1064验证未提交合并树后保存为baa7a46；353个Android/protocol/scripts输入SHA256 `f2700d83dccd4141d7e6c5c08c0f28d97723720cacb1e6b0c46b7e05753a5010`，前后一致（不含公告源，不将该摘要扩展为全仓库）。主线0.2.20/code23与文件窗口保留；PairingClient请求合并两种能力，旧电脑路径保留transferWindowV1；安卓接收本轮不回显可选window，原8帧有界队列和兼容逐块双向传输保持。通用连接消息/无障碍和本机名说明改“设备/对端”，电脑专属5位码/蓝牙入口仍明确电脑。冲突逐项保留双方指导、交接、清单及协议，不覆盖主线历史。
+
+命令：在本worktree Android目录，JDK21/SDK36/共享现有Gradle依赖及独立project-cache，`gradlew.bat :core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon --console=plain`；core168/0失败、双APK及lint0错误通过。app APK SHA256 `81d11d6bb08751698c3350b0a54fc50488a1b599baa31a0d6b485e302f6f5d59`，test APK `a4743b751e96383621a3c0c6aa16f7862e6c594e01ecaae442d2ac0ea65c8122`。
+
+官方API36/5580安装两APK后，`am instrument -w -r -e class <classes> dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`：AndroidPeerDeviceTest2、PinnedTrustDeviceTest2、ClipboardDeviceTest#nativeClipboardWriteSensitivityAndProtocolGates1、PeerPairingUiDeviceTest1通过。ConnectionSwitchDeviceTest首轮在compact读取bounds380/405不一致，原因未确证（疑为重组期间多次无障碍快照）；同源码/同APK独立重跑完整默认/320dp-font1.3/忙碌/已连checked/管理页1项通过，无修改放宽断言。已实际查看最终QR及compact截图：连接行/控件等高；fixture无系统insets不能当主产品顶部验收。最终QR包含原生剪贴板系统提示但未遮挡二维码/关闭，成功解码。未变tablet/font1.5沿#1063有效视觉子范围，未变Windows源码/配方沿main#1050/#1058，不重复宣称本轮Windows实测。
+
+清理仪器临时身份/Room/收件和自身QR/连接截图，恢复原Wi-Fi关闭；本人AVD及Gradle进程结束，#1064 passed释放后立即提交整合。限定解耦审查复核：能力只影响原连接接口/适配器与业务协商，UI不依赖套接字；原身份/单会话/受限路由/取消归属与计划一致。实体仍未执行。
 
 ## 第一阶段结论与解耦复核
 
