@@ -1,6 +1,6 @@
 # 测试队列规则与配套脚本改进 · 2026-10-24
 
-实现 `4077ae4743c22c13cd5a38ed23141529c77c4b7c`，基线 `b54f54eb03b5003c61a6272eb785d24172244997`。用户授权本地合入main，不推送；当前实现已提交，待同步最新main并按FIFO合入。
+实现 `4077ae4743c22c13cd5a38ed23141529c77c4b7c`，基线 `b54f54eb03b5003c61a6272eb785d24172244997`；同步main `62c948e8302fa597422e2925bab2c26a80412dde`后的集成 `61f933b9257abca2e6b6de7deb1dda699bab3db4`。用户授权本地合入main，不推送；集成已复验并提交，待FIFO快进合入。
 
 ## 变更与边界
 
@@ -25,6 +25,8 @@ FIFO #1074等待期间静态复查发现两个直接调用方漏查ready，主�
 6. `scripts/single-end-device-test.ps1`
 
 执行：`rtk proxy py -3 -X utf8 -B`运行上述两个回归入口；通过包装器将TEMP/TMP及tempfile.tempdir限定为本worktree的 `.builds/test-queue-safety`。回归在自己的临时Git仓库做迁移/阻塞，不修改生产队列模式。Python AST、`git diff --check`、队列技能相对链接及官方quick_validate通过；validator需`-X utf8`，未指定时其默认GBK读取中文失败，未改动全局validator。
+
+同步main时仅合入其他任务7份文档，无冲突，双方内容保留。#1078在合并待提交工作树完整复验：队列16/16（37.767秒）、启动器/调用方8/8（0.447秒），六脚本摘要仍为上值；TEMP为空、运行器与自有子进程已结束，passed释放后立即提交集成61f933b。
 
 ## 静态场景与解耦复查
 

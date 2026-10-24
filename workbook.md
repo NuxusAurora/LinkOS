@@ -3,7 +3,7 @@
 ## task: test-queue-safety-20261024
 - 负责人：测试队列规则改进聊天
 - 开始：2026-10-24T07:36:00-07:00
-- 状态：实现4077ae4，#1077的16+8回归通过；待同步main及取合入票，不推送。
+- 状态：实现4077ae4、集成61f933b；#1077/#1078各16+8通过，待取main合入票，不推送。
 - 正在做：落实外部占用阻塞、v1/v2规则、资源示例、工作区校验及Python入口；验证后排队合入main，不推送。
 - 涉及范围：队列技能/脚本/回归、槽位启动器与single-end/task-relay设备脚本ready门禁、AGENTS及维护索引、HANDOFF/RUNBOOK和验证摘要。
 - 独立缓存区：C:/Users/jacky/.codex/worktrees/test-queue-safety/LinkOS/.builds/test-queue-safety（仅本轮临时测试目录，结束清理）

@@ -911,7 +911,7 @@ main 再次前进导致不能快进时，保留主线，回到设计 worktree me
 
 ## 测试申请与排队
 
-2026-10-24规则/工具改进实现4077ae4，#1077队列16+启动器/调用方8通过；精确摘要、失败修正、恢复与未测边界集中[队列记录](docs/verification/Test_Queue_Safety_2026-10-24.md)。没有生产schema迁移或设备/业务验收。
+2026-10-24规则/工具改进实现4077ae4、集成61f933b，#1077/#1078各队列16+启动器/调用方8通过；精确摘要、失败修正、恢复与未测边界集中[队列记录](docs/verification/Test_Queue_Safety_2026-10-24.md)。没有生产schema迁移或设备/业务验收。
 
 项目默认技能：[测试队列](.agents/skills/linkos-test-queue/SKILL.md)；入口 `scripts/reserve.py`，需要支持SQLite serialize的Python 3.11+与Git。本机先核 `rtk proxy py -3 --version`（本轮3.14.6）；不用命中Store别名的python。v1全局FIFO，v2相交资源FIFO/最多两活动，完整操作→资源表及分项示例以技能为准；main票全局独占。各阶段scope/command写明实际目标，授权内直接执行。纯静态/编译遵循共享资源边界。
 
