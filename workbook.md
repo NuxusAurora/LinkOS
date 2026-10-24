@@ -1,14 +1,6 @@
 # Workbook
 
-## task: test-queue-safety-20261024
-- 负责人：测试队列规则改进聊天
-- 开始：2026-10-24T07:36:00-07:00
-- 状态：实现4077ae4、集成61f933b；#1077/#1078各16+8通过，待取main合入票，不推送。
-- 正在做：落实外部占用阻塞、v1/v2规则、资源示例、工作区校验及Python入口；验证后排队合入main，不推送。
-- 涉及范围：队列技能/脚本/回归、槽位启动器与single-end/task-relay设备脚本ready门禁、AGENTS及维护索引、HANDOFF/RUNBOOK和验证摘要。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/test-queue-safety/LinkOS/.builds/test-queue-safety（仅本轮临时测试目录，结束清理）
-- 解耦约定：reserve.py独占SQLite调度及阻塞状态，只依赖标准库/Git；CLI调用方负责进程和停止证明，不导入业务模块、不操作设备。保持v1/v2 FIFO/幂等/资源容量，恢复例外只用于关闭且记录来源。以临时仓库多进程回归及直接调用方回归验证。
-- 协作提示：保留其他任务及日常实例；不迁移生产队列并发模式，不安装、不发布。
+2026-10-24 test-queue-safety-20261024结束：实现4077ae4/集成61f933b，#1077/#1078各16+8回归及限定解耦通过；#1079固定1de23e7已快进main并核对六脚本。自有缓存已清，primary保护拒绝归档，干净源码worktree保留；准确摘要/失败/清理集中docs/verification/Test_Queue_Safety_2026-10-24.md。#1080仅四文档收尾，无生产并发迁移、设备操作、安装、发布或推送；其他任务记录保持。
 
 2026-10-24 android-peers-apk-20261024登记结束：#1070固定72fa73f离线重建并核原签名/包名版本/ZIP及互连接收端入口；仅保留Downloads的用户待安装APK，2629文件114663623逻辑字节中间件已清，共享依赖保持。用户自行装小米/vivo，未代装/发布/推送，RD-098仍待测。#1072只更新五份相关文档；准确SHA/限制集中docs/verification/Android_Peers_2026-10-24.md，不扩展#1064功能证据为本包真机通过。
 
