@@ -42,3 +42,5 @@
 源worktree仍因本聊天主checkout保护保留，不绕过管理工具已明确的保护；本轮本地缓存/原始包/日志/截图/临时脚本/测试profile按下述实际结果清理。此前用户请求保留的本地0.2.17交付不属于本轮发布缓存，不扩展删除范围。
 
 本地清理未完成：首次命令解析失败，随后递归清理被自动审批审查拒绝，未执行删除；保留 D:/tool/LinkOS/.builds/release-018-20261023、worktree 构建中间件及隔离测试 profile，后续按精确路径复核后清理。服务器清理结果不受影响。
+
+2026-10-24 用户明确要求继续清理后完成：删除本轮 D:/tool/LinkOS/.builds/release-018-20261023、release018-20261023 隔离测试 profile，以及本worktree android/app/build、android/core/build、android/.gradle、android/.kotlin、windows/dist、windows/src-tauri/target、windows/src-tauri/gen，共9048文件、2576713561逻辑字节（约2.40GiB），逐路径确认不存在；原始包/日志/截图/回执随之删除，现不可用。删除前核对绝对路径、全部子项无重解析点/嵌套Git、无跟踪内容、无活动队列和依赖进程；解除两共享junction且共享目标及旧0.2.17用户交付目录仍在。未改源码、日常安装、服务器或实体验收结论。主checkout保护仍保留源worktree；本项取代上段本地清理未完成状态。未测量磁盘净空闲变化。
