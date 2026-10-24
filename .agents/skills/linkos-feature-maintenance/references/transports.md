@@ -57,6 +57,7 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 普通认证、控制及手机目录响应的完整UTF-8信封均为4096字节；目录通过next偏移分页。Android `SessionTextLimits` 同时约束Wi-Fi与蓝牙出站，入站也保持原限制。修改须同步peripheral-v1、bluetooth-session-v1及两端边界回归，不能恢复历史65536/60000大页例外。2026-10-16整合证据见Feature_Isolation_Integration_2026-10-16；旧#143仅为历史。
 
 ## 连接处直接切换（2026-10-23）
+- 手机连接行布局：`ConnectionTransportRow` 供首页和设备管理复用，左侧重新连接/正在连接（已连时为状态），右侧 `ConnectionTransportPicker` Wi-Fi/蓝牙；同一Row、不换行，按钮统一48dp高，左侧弹性宽度、短标签单行，busy禁用。首页/管理保留各自原重连可用条件，通道选择仍只看认证快照。布局修改须检查320dp/1.3倍字体、正常/连接中/已连与深浅色；定向入口 `ConnectionSwitchDeviceTest`，准确证据见 `docs/verification/Connection_Inline_2026-10-23.md`。
 - 手机 `PhoneLayout.kt::ConnectionTransportPicker` 同时供 DeviceHome 与 PairingScreen 使用；MainActivity 负责系统蓝牙选择/权限，LinkRuntime.switchTransport 持久化成功接受的选择，PairingController.switchTransport 独占策略和会话交接。选择 Wi-Fi/蓝牙是排他通道偏好，原设置页仍可恢复双开自动选路。busy 时禁用操作；缺蓝牙地址在系统已配对列表选择，取消/缺权限不先断开。目标不可用时保留信任、显示原控制器错误，不能悄悄换回另一通道。
 - Windows `pairing.ts` 连接状态旁提供 Wi-Fi/蓝牙按钮；Tauri select_transport 与 PUT /v1/connection/transport 共用 desktop_control.select_transport，在 Sessions 锁内先启动目标 listener，成功后持久化排他偏好、停止另一路。目标启动失败保留旧 listener 和原偏好；保存失败时旧 listener 保持，新 listener 可能已开启，以快照为准。这是本电脑全局通道操作，手机必须允许目标通道且已有地址/权限/系统配对；并非给手机下发任意控制。运行/实际连接始终以只读快照为准，不提前显示切换成功。
 - 沿用认证、generation、旧 extension 断开、传输/投屏等业务停止和不自动重放约束。没有协议线上新消息、信任迁移或免系统确认。桌面 API 复用 loopback/DPAPI/严格字段/实例限制，脚本 desktop-api.py 已列入路径。

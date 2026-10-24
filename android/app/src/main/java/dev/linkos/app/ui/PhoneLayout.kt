@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -123,8 +124,8 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                         Text("›",color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if(target!=null && connected==null)TextButton(onClick={onReconnect(target)},enabled=!state.busy,modifier=Modifier.padding(horizontal=12.dp)){Text(if(state.busy)"正在连接…" else "重新连接")}
-                if(target!=null) ConnectionTransportPicker(state,target,onTransport,Modifier.padding(horizontal=16.dp))
+                if(target!=null) ConnectionTransportRow(state,target,{onReconnect(target)},onTransport,
+                    Modifier.padding(horizontal=16.dp).padding(bottom=8.dp))
                 Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片和视频")}
                     FilledTonalButton(onClick={onPick(false)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发文件")}
@@ -153,12 +154,28 @@ internal fun clipboardLabel(state:ClipboardState)=when {
     }
 }
 
+@Composable internal fun ConnectionTransportRow(state:PairingState,device:TrustedComputer,onReconnect:()->Unit,
+    onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier,reconnectEnabled:Boolean=!state.busy) {
+    Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+        if(state.connectedId!=device.deviceId) {
+            TextButton(onClick=onReconnect,enabled=reconnectEnabled,
+                modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=if(state.busy)"正在连接电脑" else "重新连接电脑"},contentPadding=PaddingValues(horizontal=4.dp)) {
+                Text(if(state.busy)"正在连接…" else "重新连接",maxLines=1,overflow=TextOverflow.Ellipsis)
+            }
+        } else {
+            Text("已连接",Modifier.weight(1f).height(48.dp).wrapContentHeight(),
+                style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
+        }
+        ConnectionTransportPicker(state,device,onTransport)
+    }
+}
+
 @Composable internal fun ConnectionTransportPicker(state:PairingState,device:TrustedComputer,onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier) {
-    Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    Row(modifier,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         listOf(false to "Wi-Fi",true to "蓝牙").forEach {(bluetooth,label)->
             FilterChip(selected=state.connectedId==device.deviceId && state.activeEndpoint.startsWith("bt://")==bluetooth,
                 onClick={onTransport(device,bluetooth)},enabled=state.loaded && !state.busy,
-                label={Text(label)},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="切换到$label"})
+                label={Text(label,maxLines=1)},modifier=Modifier.height(48.dp).semantics{contentDescription="切换到$label"})
         }
     }
 }
