@@ -30,3 +30,9 @@ Android PairingController.switchTransport 唯一拥有策略与安全会话交�
 - `.builds/connection-switch/cargo-target/release/linkos.exe` SHA256 `c636286d341ce9d0b2ca6500ddc5a786f9a3e589b0fba00347847b561062ffae`
 
 第二阶段 RD-094 **待用户集中真机测试**。本轮不生成新正式版本/安装包、不替换日常应用，不能把模拟器/浏览器夹具算作真实蓝牙或双端联通通过。
+
+## 收尾
+
+测试脚本后续提交c664784仅把Vite cacheDir放入本任务输出；#981四组合及对比度再次通过。早期Vite依赖优化缓存可能写入共享node_modules/.vite，作为共享依赖缓存保留，不扩大清理。Gradle/Cargo共享下载依赖保持；本任务构建/日志目录曾被本次创建的Gradle/Kotlin daemon继承句柄占用，确认本轮父子PID33472/31492后停止，原Gradle命令最终返回0；先前票的“进程结束”仅对执行测试而言，此处补正后台编译进程实际结束时点。
+
+本worktree的.builds、Android app/core build/.gradle/.kotlin、windows/dist已核不存在；APK/EXE/原始日志截图报告及临时状态已删除，原始文件不再可用。自有.tools与windows/node_modules junction已解除，共享目标仍在；第一次删除日志占用和Windows PowerShell5 junction删除异常后，仅处理本任务精确路径并核验最终结果。清理中未保存完整字节汇总，不报告精确释放量。workbook本任务活动条目已移除，其他记录保持；源码工作区合入后用管理归档，实际归档结果以本轮交付为准。
