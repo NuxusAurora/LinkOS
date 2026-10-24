@@ -34,4 +34,8 @@ Hub的scan/begin/start/cleanup四个启动改用 `tauri::async_runtime::spawn`�
 
 ## 收尾
 
-本轮独占缓存与原始资料清理结果后续补充；未合入前保留源码工作区，日常安装及用户文件保持。
+#1004申请将固定c5baf1d快进main；等待时复核main仍有phone-headphones-first及connection-inline的workbook未提交登记，因此撤回，没有执行合入。实现与交接已本地提交，保留 `codex/album-read-crash` 和源码worktree，待main干净、包含最新主线且按规则复核/取号后合入；不归档未合入的工作区，不覆盖他人登记。本任务的main/worktree活动登记已移除。
+
+已在正常桌面及重定向上下文核对并删除本轮7个album-runtime/album-diagnose测试profile，共1162文件、60,122,951逻辑字节。随后核对精确绝对路径、Git未跟踪、无运行依赖/重解析点，删除 `D:/tool/LinkOS/.builds/album-read-crash-20261023`（含构建、APK/EXE、私有备份、日志及原始资料）、本worktree的windows/dist、windows/src-tauri/gen、scripts/lib/__pycache__；五个目标加依赖junction均已核实不存在。共享node_modules目标保持。删除脚本同缓存一起移除，最终汇总输出未返回，故不声称上述其余目录的精确字节或物理净释放量。原始证据/候选包不再可用，后续按源码重建。
+
+普通实际安装、原手机与87收件/F:/111用户备份不在清理范围；没有源码推送或服务器发布。
