@@ -20,6 +20,7 @@ test('every bundled version uses the canonical website announcement',()=>{
   const documents=Object.fromEntries(readdirSync(root).filter(n=>n.endsWith('.md')).map(n=>[n,readFileSync(new URL(n,root),'utf8')]));
   const notes=releaseNotes(documents);
   assert.equal(notes.length,Object.keys(documents).length);
+  assert.equal(notes[0].version,JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version);
   assert(notes[0].text.includes('Wi-Fi'));
   assert(notes.find(n=>n.version==='0.2.13')?.text.includes('麦克风驱动'));
 });

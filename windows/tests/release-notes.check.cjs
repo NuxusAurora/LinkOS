@@ -1,5 +1,8 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict'),path=require('node:path');
+const fs=require('node:fs');
+const count=fs.readdirSync(path.join(__dirname,'../../docs/releases')).filter(n=>/^\d+\.\d+\.\d+\.md$/.test(n)).length;
+const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),'utf8')).version;
 (async()=>{
  const browser=await chromium.launch({headless:true,executablePath:process.env.LINKOS_BROWSER});
  try{
@@ -9,10 +12,10 @@ const assert=require('node:assert/strict'),path=require('node:path');
    await page.goto(`${process.env.LINKOS_UI_URL}/tests/update-progress-preview.html`);
    await page.evaluate(async()=>{await import('/src/phone-shell.css');document.querySelector('body>div').classList.add('phone-shell');});
    const section=page.locator('#desktop .release-notes');await section.waitFor();
-   const items=section.locator('details');assert.equal(await items.count(),6);
+   const items=section.locator('details');assert.equal(await items.count(),count);
    assert.equal(await items.first().getAttribute('open'),'');
-   assert.match(await items.first().innerText(),/LinkOS 0\.2\.18[\s\S]*Wi-Fi/);
-   const previous=items.nth(1);assert.equal(await previous.getAttribute('open'),null);
+   assert((await items.first().innerText()).includes(`LinkOS ${version}`));assert.match(await items.first().innerText(),/Wi-Fi/);
+   const previous=section.locator('summary').filter({hasText:/^LinkOS 0\.2\.17$/}).locator('..');assert.equal(await previous.getAttribute('open'),null);
    await previous.locator('summary').click();assert.match(await previous.innerText(),/防火墙/);
    await previous.locator('summary').click();assert.equal(await previous.getAttribute('open'),null);
    await section.locator('summary').first().focus();await page.keyboard.press('Enter');

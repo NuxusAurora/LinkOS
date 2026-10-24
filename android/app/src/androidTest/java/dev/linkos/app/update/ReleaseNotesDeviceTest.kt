@@ -14,9 +14,11 @@ class ReleaseNotesDeviceTest {
     @Test fun packagedAnnouncementsMatchWebsiteAndOpenOffline(){
         val ins=InstrumentationRegistry.getInstrumentation();val context=ins.targetContext
         val notes=readReleaseNotes(context.assets)
-        assertEquals(6,notes.size);assertEquals("0.2.18",notes.first().version)
+        val version=context.packageManager.getPackageInfo(context.packageName,0).versionName.orEmpty()
+        val bodyMarker=notes.first().text.lineSequence().first {it.isNotBlank()}
+        assertEquals(context.assets.list("releases").orEmpty().count {it.endsWith(".md")},notes.size);assertEquals(version,notes.first().version)
         assertTrue(notes.first().text.contains("Wi-Fi"));assertTrue(notes.first().text.contains("Android"))
-        assertTrue(notes[1].text.contains("防火墙"))
+        assertTrue(notes.first {it.version=="0.2.17"}.text.contains("防火墙"))
         val activity=ins.startActivitySync(Intent(context,AppUpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         fun find(node:AccessibilityNodeInfo?,text:String):AccessibilityNodeInfo? {
             if(node==null)return null
@@ -27,16 +29,16 @@ class ReleaseNotesDeviceTest {
         fun click(node:AccessibilityNodeInfo){var target:AccessibilityNodeInfo?=node;while(target!=null && !target.isClickable)target=target.parent;assertTrue(target?.performAction(AccessibilityNodeInfo.ACTION_CLICK)==true);ins.waitForIdleSync()}
         fun awaitBody(visible:Boolean){
             val deadline=System.currentTimeMillis()+5000
-            while(System.currentTimeMillis()<deadline && (find(ins.uiAutomation.rootInActiveWindow,"连接处可直接选择")!=null)!=visible)Thread.sleep(50)
-            assertEquals(visible,find(ins.uiAutomation.rootInActiveWindow,"连接处可直接选择")!=null)
+            while(System.currentTimeMillis()<deadline && (find(ins.uiAutomation.rootInActiveWindow,bodyMarker)!=null)!=visible)Thread.sleep(50)
+            assertEquals(visible,find(ins.uiAutomation.rootInActiveWindow,bodyMarker)!=null)
         }
         try{
             val deadline=System.currentTimeMillis()+10000
-            while(System.currentTimeMillis()<deadline && find(ins.uiAutomation.rootInActiveWindow,"LinkOS 0.2.18")==null)Thread.sleep(100)
+            while(System.currentTimeMillis()<deadline && find(ins.uiAutomation.rootInActiveWindow,"LinkOS $version")==null)Thread.sleep(100)
             assertNotNull(find(ins.uiAutomation.rootInActiveWindow,"更新公告"))
-            click(checkNotNull(find(ins.uiAutomation.rootInActiveWindow,"LinkOS 0.2.18")))
+            click(checkNotNull(find(ins.uiAutomation.rootInActiveWindow,"LinkOS $version")))
             awaitBody(false)
-            click(checkNotNull(find(ins.uiAutomation.rootInActiveWindow,"LinkOS 0.2.18")))
+            click(checkNotNull(find(ins.uiAutomation.rootInActiveWindow,"LinkOS $version")))
             awaitBody(true)
         }finally{ins.runOnMainSync {activity.finish()}}
     }
