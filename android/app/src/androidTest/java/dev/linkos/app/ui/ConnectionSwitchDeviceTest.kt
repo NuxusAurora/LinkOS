@@ -70,16 +70,16 @@ class ConnectionSwitchDeviceTest {
             val wifi=button("切换到Wi-Fi");val bluetooth=button("切换到蓝牙")
             assertTrue(wifi.isEnabled);assertTrue(bluetooth.isEnabled)
             assertTrue(Rect().also(wifi::getBoundsInScreen).height()>0)
-            sameRow("重新连接电脑")
+            sameRow("重新连接设备")
             assertTrue(bluetooth.performAction(AccessibilityNodeInfo.ACTION_CLICK));instrument.waitForIdleSync();assertEquals(true,selected)
             assertTrue(button("切换到Wi-Fi").performAction(AccessibilityNodeInfo.ACTION_CLICK));instrument.waitForIdleSync();assertEquals(false,selected)
             screenshot("connection-switch.png")
-            show(true);sameRow("正在连接电脑");assertFalse(button("切换到Wi-Fi").isEnabled);assertFalse(button("切换到蓝牙").isEnabled)
-            show(false,compact=true);sameRow("重新连接电脑");screenshot("connection-inline-compact.png")
-            show(true,compact=true);sameRow("正在连接电脑");screenshot("connection-inline-busy.png")
+            show(true);sameRow("正在连接设备");assertFalse(button("切换到Wi-Fi").isEnabled);assertFalse(button("切换到蓝牙").isEnabled)
+            show(false,compact=true);sameRow("重新连接设备");screenshot("connection-inline-compact.png")
+            show(true,compact=true);sameRow("正在连接设备");screenshot("connection-inline-busy.png")
             // Material3 FilterChip exposes the Checkbox role to Android accessibility.
             show(false,connected=true);screenshot("connection-inline-connected.png");assertTrue(button("切换到Wi-Fi"){it.isChecked}.isChecked)
-            show(false,compact=true,management=true);sameRow("重新连接电脑");screenshot("connection-inline-management.png")
+            show(false,compact=true,management=true);sameRow("重新连接设备");screenshot("connection-inline-management.png")
         } finally {instrument.runOnMainSync {activity.finish()}}
     }
 }

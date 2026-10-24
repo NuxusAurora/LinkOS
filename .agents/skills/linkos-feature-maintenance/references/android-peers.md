@@ -2,6 +2,8 @@
 
 用户于2026-10-24确认可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/解耦约定：`docs/plans/Android_Peers.md`；契约：`protocol/pairing-v1.json`的android_peer；当前阶段以交接和唯一真机清单为准。
 
+整合main的transfer-window时保留客户端请求/回显能力；安卓监听端本轮不回显该可选能力，双向沿兼容逐块模式，不能把一端开启窗口造成16帧突发与8帧有界队列冲突。通用连接/二维码错误/本机名称与无障碍连接动作使用“设备/对端”；电脑专属5位码和蓝牙选择入口仍明确电脑。
+
 ## 入口与归属
 
 - core `PairingController`复用唯一可信库和选中会话；`PeerPairingTicket`持有短期二维码令牌及单调过期；incoming和主动连接共用receiveSession、解绑及名称同步。旧Room schema2表名不代表限制对端平台。`PeerSessionRouter`只按已协商能力选原桌面路由或安卓的聊天/文件/剪贴板路由。

@@ -1,5 +1,10 @@
 use serde::{Deserialize, Serialize};
 pub const CHUNK: usize = 65536;
+pub const WINDOW_BYTES: u64 = 16 * CHUNK as u64;
+pub const ACK_BYTES: u64 = 4 * CHUNK as u64;
+pub fn valid_ack(offset:u64,confirmed:u64,sent:u64,size:u64,window:bool)->bool {
+    offset>confirmed && offset<=sent && if window {offset%CHUNK as u64==0 || offset==size} else {offset==sent}
+}
 pub const HEADER: usize = 40;
 pub const MAX_FILE: u64 = 2 * 1024 * 1024 * 1024;
 
@@ -74,6 +79,11 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn shared_window_ack_vectors(){
+        let j:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();let w=&j["window"];
+        assert_eq!(w["in_flight_bytes"].as_u64().unwrap(),WINDOW_BYTES);assert_eq!(w["ack_bytes"].as_u64().unwrap(),ACK_BYTES);
+        for row in w["ack_vectors"].as_array().unwrap(){assert_eq!(valid_ack(row[3].as_u64().unwrap(),row[0].as_u64().unwrap(),row[1].as_u64().unwrap(),row[2].as_u64().unwrap(),row[4].as_bool().unwrap()),row[5].as_bool().unwrap(),"{row}");}
+    }
     #[test] fn shared_content_vectors_and_legacy_encoding(){
         let j:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
         for v in j["media_vectors"]["valid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_ok(),"{v}")}

@@ -130,7 +130,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             var name by rememberSaveable(ownName){mutableStateOf(ownName)}
             Column {
                 OutlinedTextField(name,{name=it},label={Text("手机名称")},singleLine=true,modifier=Modifier.fillMaxWidth().semantics {contentDescription="手机名称输入"},enabled=!state.busy,
-                    isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"用于电脑端显示，下次连接时同步" else "请输入较短的单行名称")})
+                    isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"用于对端显示，下次连接时同步" else "请输入较短的单行名称")})
                 TextButton(onClick={onOwnName(name)},enabled=!state.busy && name!=ownName && PairingProtocol.validName(name)){Text("保存手机名称")}
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Wi-Fi", Modifier.weight(1f))

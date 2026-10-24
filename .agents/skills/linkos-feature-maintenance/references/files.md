@@ -1,5 +1,15 @@
 # 双向文件与动态界面更新指导
 
+## Wi-Fi 传输窗口（2026-10-24）
+
+日常双端0.2.20/code23优化安装#1058已完成，固定构建6f64a94、原签名/真实EXE与APK/数据保持、同版本区别及清理见 docs/verification/Transfer_Deploy_2026-10-24.md；用户本轮只安装，RD-097重连/吞吐仍待集中，不覆盖服务器正式包。
+
+设计见 `docs/plans/Transfer_Window.md`，实际验证集中 `docs/verification/Transfer_Window_2026-10-24.md`。`TransferProtocol`/`transfer_protocol` 持有窗口 1048576 字节、确认批次 262144 字节及纯 `validAck/valid_ack`；协议仍使用原二进制块和文本 ACK。`PairingClient` 与 `session.rs::connection` 仅在固定 TLS Wi-Fi 控制 upgrade 请求/回显 `X-LinkOS-Transfer-Window: 1`；认证 ready 后将只读能力传入 `SecureConnection.transferWindowV1` / `Hub.attach_window`，媒体和蓝牙不协商，旧端默认 false。
+
+Engine 分离已确认 offset 与已发送 awaiting；最多 16 个 64KiB 块在途，接收流写入并更新哈希后累计 4 块确认、尾块立即确认。新模式 ACK 必须递增、不超过已发送边界且为合法块边界或文件尾；旧模式必须等于上一块尾。全部确认后才 finish，最终长度/哈希/发布成功才 complete。输入队列新模式 32、旧模式 8，输出仍有界并施加背压；不扩大媒体/目录权限，不绕过保存校验，不依赖 UI。取消/断线/超时保留原引擎归属及来源/暂存清理。
+
+更新须同步 `protocol/transfer-v1.json` 和 `protocol/pairing-v1.json`。FIFO 后运行 Kotlin `TransferWindowTest`/`TransferProtocolTest`、Rust `transfer::window_tests`/`transfer_protocol`/`session::tests::transfer_window_tests` 及直接调用链回归；共享 ACK 向量为 transfer-v1 的 window.ack_vectors。`TransferDeviceTest` 通过真实客户端断言协商后双向 100MiB/最终 SHA；受控 ACK 延迟基准只证明调度收益，不能等同真实 Wi-Fi。实际状态及实体待测 ID 以专项记录和唯一清单为准。
+
 ## 收件完成后呈现（2026-10-22）
 
 `app/transfer/ReceivedFilePresentation.kt`持有linkos-chat/open-after-receive（默认true）、只读enabled、进程内lastId与通知7302；LinkRuntime完成refreshReceived后在主线程交给completed。仅completed/receive/非clipboard/非空新ID触发，先消费ID再读开关，重新开启不重放。关闭只停呈现并清通知，不改变auto-receive或文件。原生适配器未锁屏且前台owner或悬浮权限时尝试MainActivity；普通可点击通知回退，拒绝权限/系统拦截不可承诺拉起，禁止唤醒解锁或自动执行收件。
@@ -52,7 +62,7 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 
 - Rust `windows/src-tauri/src/transfer_protocol.rs` / Kotlin `android/core/src/main/kotlin/dev/linkos/core/TransferProtocol.kt` 纯校验，不能依赖 UI、BLE 或存储；两端读取同一契约向量。改字段先改契约、两端实现与测试，不单边升级。
 - id 为 32 位小写十六进制；offer 含名称、大小、SHA-256；控制文本最多 4096 字节，拒绝重复/未知字段与错误类型。二进制头为 32 ASCII id + 8 字节大端偏移，负载 1–65536 字节。文件最多 2 GiB，offset 必须连续；接受前不发数据、不创建收件。
-- 发送：preparing（流式哈希）→ waiting → transferring（逐块 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
+- 发送：preparing（流式哈希）→ waiting → transferring（旧端/蓝牙逐块 ACK，协商Wi-Fi累计 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
 - 120 秒决定超时、30 秒块超时；每连接一个任务，Windows 全局两个许可；输入/输出 Channel 8。不做恢复/断点续传。对端 busy/错误不能被解释成接受。
 - 拒绝穿越/绝对路径、控制字符、Windows 保留设备名、尾随空格/点；叶名称上限 180 UTF-8 字节。目录只由本地用户/系统适配器提供。重名另存；不覆盖、不自动打开、不执行。
 

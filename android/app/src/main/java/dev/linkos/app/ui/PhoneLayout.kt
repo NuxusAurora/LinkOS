@@ -165,7 +165,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
     Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(state.connectedId!=device.deviceId) {
             TextButton(onClick=onReconnect,enabled=reconnectEnabled,
-                modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=if(state.busy)"正在连接电脑" else "重新连接电脑"},contentPadding=PaddingValues(horizontal=4.dp)) {
+                modifier=Modifier.weight(1f).height(48.dp).semantics{contentDescription=if(state.busy)"正在连接设备" else "重新连接设备"},contentPadding=PaddingValues(horizontal=4.dp)) {
                 Text(if(state.busy)"正在连接…" else "重新连接",maxLines=1,overflow=TextOverflow.Ellipsis)
             }
         } else {

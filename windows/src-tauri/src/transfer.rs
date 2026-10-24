@@ -162,10 +162,13 @@ impl Hub {
         self.attach_content(session,device,name,auto_receive,false)
     }
     pub fn attach_content(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool)->(Guard,mpsc::Receiver<Message>) {
-        let (tx,rx)=mpsc::channel(8);let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
+        self.attach_window(session,device,name,auto_receive,content_v1,false)
+    }
+    pub fn attach_window(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool)->(Guard,mpsc::Receiver<Message>) {
+        let (tx,rx)=mpsc::channel(if window_v1 {32}else{8});let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
         {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone(),content_v1});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1};
+        let engine=Engine {tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
@@ -176,7 +179,7 @@ impl Drop for Guard {fn drop(&mut self) {
     let mut s=self.hub.state.lock().unwrap();s.peers.remove(&self.session);s.sequence+=1;let sequence=s.sequence;
     if let Some(task)=s.tasks.get_mut(&self.session){if ["preparing","waiting","offered","transferring","verifying"].contains(&task.phase.as_str()){task.phase="failed".into();task.detail="连接已断开，未完成文件已清理".into();task.updated_at=sequence;}}
 } }
-struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64 }
+struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64,acknowledged:u64 }
 impl Drop for Receiving {fn drop(&mut self) {self.file.take(); let _=std::fs::remove_file(&self.temp);} }
 struct Published {path:PathBuf,keep:bool}
 impl Drop for Published {fn drop(&mut self){if !self.keep {let _=std::fs::remove_file(&self.path);}}}
@@ -190,7 +193,7 @@ async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,
 }
 struct Sending {file:File,offset:u64,awaiting:u64,finished:bool}
 struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant,source_valid:Option<SourceValid>,source_tag:Option<(u64,u32)>,content_lease:Option<Arc<dyn ContentLease>>}
-struct Engine {tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool}
+struct Engine {tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=self.tracked_progress.as_ref().and_then(|p|p.lock().ok().and_then(|p|p.clone())).or_else(||s.tasks.get(&self.session).cloned()).unwrap_or_default();
@@ -283,8 +286,9 @@ impl Engine {
         match c {
             Control::Accept{..} if a.send.as_ref().is_some_and(|s|s.offset==0 && s.awaiting==0 && !s.finished)=>self.pump().await?,
             Control::Ack{offset,..} if a.send.is_some()=> {
+                let size=match a.offer {Control::Offer{size,..}=>size,_=>0};
                 let s=self.active.as_mut().unwrap().send.as_mut().unwrap();
-                if offset!=s.awaiting || offset<=s.offset || s.finished {return Err("文件确认偏移无效".into());}s.offset=offset;
+                if s.finished || !protocol::valid_ack(offset,s.offset,s.awaiting,size,self.window_v1) {return Err("文件确认偏移无效".into());}s.offset=offset;
                 self.progress("transferring",offset,"正在发送");self.pump().await?;
             },
             Control::Finish{..} if a.receive.is_some()=>self.finish().await?,
@@ -304,25 +308,29 @@ impl Engine {
             if content_dir.is_none(){hub.validate_directory(&dir)?;}else{crate::runtime_config::reject_links(&dir)?;}std::fs::create_dir_all(&dir).map_err(|_|"无法创建收件目录")?;
             let temp=dir.join(format!(".linkos-{task_id}.partial"));
             let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
-            Ok(Receiving{file:Some(file),temp,dir,hash:Sha256::new(),offset:0})
+            Ok(Receiving{file:Some(file),temp,dir,hash:Sha256::new(),offset:0,acknowledged:0})
         }).await?;
         self.active.as_mut().unwrap().receive=Some(receiving);
         self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
         self.emit(Control::Accept {v:1,id}).await?;self.progress("transferring",0,"正在接收");Ok(())
     }
     async fn pump(&mut self)->Result<(),String> {
-        if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {return Err("传输已取消".into());}
-        let a=self.active.as_mut().ok_or("任务已结束")?;let size=match a.offer {Control::Offer{size,..}=>size,_=>0};let id=a.offer.id().to_string();
-        if a.source_valid.as_ref().is_some_and(|v|!v()){return Err("复制内容已变化，请重新复制".into())}
-        let s=a.send.as_mut().ok_or("非发送任务")?;
-        a.deadline=Instant::now()+Duration::from_secs(30);
-        if s.offset==size {
-            let mut extra=[0u8;1];if s.file.read(&mut extra).await.map_err(|_|"读取文件失败")?!=0 {return Err("文件已变化".into());}
-            s.finished=true;self.emit(Control::Finish {v:1,id}).await?;self.progress("verifying",size,"对方正在校验文件");
-        } else {
-            let mut data=vec![0u8;(size-s.offset).min(CHUNK as u64) as usize];s.file.read_exact(&mut data).await.map_err(|_|"文件已变化或读取失败")?;s.awaiting=s.offset+data.len() as u64;
-            let frame=protocol::chunk(&id,s.offset,&data)?;self.output.send(Message::Binary(frame.into())).await.map_err(|_|"连接已关闭")?;
-        } Ok(())
+        let window=if self.window_v1 {protocol::WINDOW_BYTES}else{CHUNK as u64};
+        loop {
+            if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) || !*self.live.lock().map_err(|_|"会话不可用")? {return Err("传输已取消".into());}
+            let a=self.active.as_mut().ok_or("任务已结束")?;let size=match a.offer {Control::Offer{size,..}=>size,_=>0};let id=a.offer.id().to_string();
+            if a.source_valid.as_ref().is_some_and(|v|!v()){return Err("复制内容已变化，请重新复制".into())}
+            let s=a.send.as_mut().ok_or("非发送任务")?;
+            a.deadline=Instant::now()+Duration::from_secs(30);
+            if s.offset==size {
+                let mut extra=[0u8;1];if s.file.read(&mut extra).await.map_err(|_|"读取文件失败")?!=0 {return Err("文件已变化".into());}
+                s.finished=true;self.emit(Control::Finish {v:1,id}).await?;self.progress("verifying",size,"对方正在校验文件");return Ok(());
+            }
+            if s.awaiting==size || s.awaiting-s.offset>=window {return Ok(())}
+            let mut data=vec![0u8;(size-s.awaiting).min(CHUNK as u64) as usize];s.file.read_exact(&mut data).await.map_err(|_|"文件已变化或读取失败")?;
+            let frame=protocol::chunk(&id,s.awaiting,&data)?;s.awaiting+=data.len() as u64;
+            self.output.send(Message::Binary(frame.into())).await.map_err(|_|"连接已关闭")?;
+        }
     }
     async fn receive(&mut self,data:&[u8])->Result<(),String> {
         let (id,offset,payload)=protocol::decode(data)?;let a=self.active.as_mut().ok_or("未确认接收")?;
@@ -331,12 +339,14 @@ impl Engine {
         let mut r=a.receive.take().ok_or("未确认接收")?;
         if offset!=r.offset || offset+payload.len() as u64>size {return Err("文件分块偏移无效".into());}
         let bytes=payload.to_vec();
-        let r=file_work(self.live.clone(),self.cancel.clone(),move||{
+        let mut r=file_work(self.live.clone(),self.cancel.clone(),move||{
             r.file.as_mut().ok_or("收件文件已关闭")?.write_all(&bytes).map_err(|_|"写入失败，请检查磁盘空间与权限")?;
             r.hash.update(&bytes);r.offset+=bytes.len() as u64;Ok(r)
         }).await?;
-        let next=r.offset;self.active.as_mut().unwrap().receive=Some(r);self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
-        self.progress("transferring",next,"正在接收");self.emit(Control::Ack{v:1,id:id.into(),offset:next}).await
+        let next=r.offset;let acknowledge=!self.window_v1 || next==size || next-r.acknowledged>=protocol::ACK_BYTES;
+        if acknowledge {r.acknowledged=next;}
+        self.active.as_mut().unwrap().receive=Some(r);self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
+        self.progress("transferring",next,"正在接收");if acknowledge {self.emit(Control::Ack{v:1,id:id.into(),offset:next}).await?;}Ok(())
     }
     async fn finish(&mut self)->Result<(),String> {
         let a=self.active.as_mut().ok_or("任务已失效")?;let (mut name,size,sha256)=match &a.offer {Control::Offer{name,size,sha256,..}=>(name.clone(),*size,sha256.clone()),_=>unreachable!()};let id=a.offer.id().to_string();
@@ -379,6 +389,7 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
     } Err("同名文件过多，请更换目录".into())
 }
 
+#[cfg(test)] #[path="transfer_window_tests.rs"] mod window_tests;
 #[cfg(test)] mod tests {
     use super::*;
     #[tokio::test]async fn two_real_receipts_survive_same_session_and_hub_restart_with_thumbnail(){
@@ -506,7 +517,7 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         std::fs::write(dir.join("same.txt"),b"old").unwrap();let temp=dir.join(".partial");std::fs::write(&temp,b"new").unwrap();
         assert_eq!(commit(&temp,&dir,"same.txt").unwrap(),dir.join("same (1).txt"));assert_eq!(std::fs::read(dir.join("same.txt")).unwrap(),b"old");
         assert!(commit(&temp,&dir,"../escape").is_err());
-        std::fs::write(&temp,b"pending").unwrap();drop(Receiving {file:None,temp:temp.clone(),dir:dir.clone(),hash:Sha256::new(),offset:0});assert!(!temp.exists());
+        std::fs::write(&temp,b"pending").unwrap();drop(Receiving {file:None,temp:temp.clone(),dir:dir.clone(),hash:Sha256::new(),offset:0,acknowledged:0});assert!(!temp.exists());
         std::fs::remove_file(dir.join("same.txt")).unwrap();std::fs::remove_file(dir.join("same (1).txt")).unwrap();std::fs::remove_dir(dir).unwrap();
     }
 }

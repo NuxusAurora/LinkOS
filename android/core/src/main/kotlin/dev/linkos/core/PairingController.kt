@@ -16,6 +16,7 @@ interface SecureConnection {
     val androidPeerV1:Boolean get()=false
     val mirrorV1:Boolean get()=false
     val contentV1:Boolean get()=false
+    val transferWindowV1:Boolean get()=false
     val nameSyncV1:Boolean get()=false
     val experienceV1:Boolean get()=false
     val callNotificationsV1:Boolean get()=false
@@ -218,7 +219,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }.toList()
     fun pair(qr: String) {
         if (!state.value.loaded || removing) return
-        try { val target = PairingProtocol.parseQr(qr, now()); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在电脑重新生成") }
+        try { val target = PairingProtocol.parseQr(qr, now()); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在对端重新生成") }
     }
     fun pairKey(input: String) {
         if (!state.value.loaded || removing || state.value.busy) return
@@ -294,7 +295,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (candidates.isEmpty() && !(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null)) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
         activeTarget = target
         val current = generation
-        mutable.value = state.value.copy(busy = true, message = "正在验证电脑身份…")
+        mutable.value = state.value.copy(busy = true, message = "正在验证设备身份…")
         job = scope.launch {
           // Only already trusted identities are eligible. Discovery cannot grant trust or permissions.
           val discovered = if(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null) {
@@ -310,7 +311,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
           if(routes.isEmpty()) {
               if(generation==current) {
                   activeTarget=null
-                  mutable.value=state.value.copy(busy=false,message="暂未找到电脑，等待网络恢复后重连")
+                  mutable.value=state.value.copy(busy=false,message="暂未找到设备，等待网络恢复后重连")
               }
               return@launch
           }
@@ -331,7 +332,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 val key = withContext(cryptoDispatcher) { identity.publicKey(devices.isNotEmpty()) }
                 val socket = withTimeout(15_000) { transport.open(route) }; opened = socket; connection = socket
                 // Transport guarantees certificate validation; enforce identity again at the domain boundary.
-                require(PairingProtocol.fingerprint(socket.serverPublicKey) == route.serverId) { "电脑身份不匹配" }
+                require(PairingProtocol.fingerprint(socket.serverPublicKey) == route.serverId) { "设备身份不匹配" }
                 withTimeout(15_000) {
                     val challenge = PairingProtocol.fields(socket.receive())
                     require(challenge.keys == setOf("v","type","server_id","challenge") && challenge["v"] == "1" && challenge["type"] == "challenge" && challenge["server_id"] == target.serverId)
@@ -363,16 +364,16 @@ class PairingController(private val store: ComputerStore, private val identity: 
             } catch (_: TimeoutCancellationException) {
                 retry = !credentialsSent
                 if (generation == current && !retry) automaticBlocked.add(target.serverId)
-                if (generation == current) message("连接或身份验证超时，请检查电脑服务与网络")
+                if (generation == current) message("连接或身份验证超时，请检查对端与网络")
             } catch (e: CancellationException) { throw e }
             catch (error: Exception) {
                 retry = !removing && error is TransportUnavailableException && (!credentialsSent || authenticated)
                 if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message(when(error) {
                     is TransportUnavailableException -> if(retry) "设备暂不可达，等待重连" else "验证未完成，请重试连接"
-                    is SessionAuthenticationException -> "电脑身份或 TLS 校验失败；已停止连接，请检查绑定"
+                    is SessionAuthenticationException -> "设备身份或 TLS 校验失败；已停止连接，请检查绑定"
                     is SessionProtocolException -> "会话协议或消息无效；已停止连接，请检查两端版本"
-                    else -> "连接已结束或验证失败。请检查电脑服务、网络、二维码有效期及是否已解绑"
+                    else -> "连接已结束或验证失败。请检查对端、网络、二维码有效期及是否已解绑"
                 })
             } finally {
                 if (attached) opened?.let { extension?.disconnected(it) }
@@ -418,7 +419,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if (state.value.connectedId == id || socket != null) closeConnection()
                 store.remove(id)
                 extension?.removed(id)
-                mutable.value = state.value.copy(devices = checkedDevices(), message = if (remote) "双方已解除绑定" else "本机已移除；请同时在电脑端移除此手机")
+                mutable.value = state.value.copy(devices = checkedDevices(), message = if (remote) "双方已解除绑定" else "本机已移除；请同时在对端移除此设备")
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { closeConnection(); message("无法删除可信记录；会话已关闭，请检查存储") }
             finally { revoked = null; removing = false }

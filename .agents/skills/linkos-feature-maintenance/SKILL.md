@@ -13,6 +13,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 2026-10-24安卓手机/平板可信互连（用户确认聊天、文件/图片/视频、共享剪贴板）的源码、Wi-Fi接收端、二维码、身份/生命周期与验证维护见[安卓互连](references/android-peers.md)。阶段按本轮交接/唯一真机清单，不能把源码接入当作小米/vivo实体通过。
 
+2026-10-24 Wi-Fi文件传输窗口d2735f8已由#1054固定1fdbc4f合入：#1050/#1052通过，1MiB在途/256KiB累计ACK；API36双向100MiB最终SHA一致，实体RD-097待集中。入口见[文件指导](references/files.md#wi-fi-传输窗口2026-10-24)，准确基准/环境/限制/原始缓存已清及primary保护保留集中 `docs/verification/Transfer_Window_2026-10-24.md`，不把模拟器当Wi-Fi；双端日常已由#1058本地同版本覆盖，安装/保全见docs/verification/Transfer_Deploy_2026-10-24.md，未发布/推送。
+
 轻量任务接力维护入口：[任务接力](references/task-relay.md)。复用聊天/文件的HTTP链接与显式分享profile，双端入口和本机API、阶段/限制见该指导及Task_Relay记录。
 
 2026-10-24两端设置更新页的离线公告、本次更新提示/下载说明、版本绑定/旧Android清单兼容及发布notes入口见[公告维护](references/package-delta.md#应用内公告与本次更新说明2026-10-24)；实际阶段按Update_Announcements_2026-10-24与唯一真机清单，不以接入当验收。
