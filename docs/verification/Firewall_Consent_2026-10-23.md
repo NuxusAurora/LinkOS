@@ -12,7 +12,7 @@
 - #963：Node36、TS/Vite、Rust223通过/22按既有硬件/签名/夹具条件忽略；防火墙6项涵盖固定范围/路径引用、短期helper参数、test-instance拒绝、两脚本解析、真实只读COM、真实FWRule setter干跑（替换唯一持久Add调用，不写入规则）。HTTP严格空对象与端口/程序/脚本/数组/null拒绝通过。完整嵌入EXE和实际认证HTTP的GET快照、授权409（测试实例）、任意端口400及合作退出/清单删除通过。Edge自动状态检查通过，但人工视觉发现深色悬停对比与connection模式隐藏旧类名，整票按失败释放。
 - #964最终通过：只改独立firewall.css及前端操作区类名、夹具/对应断言；复用未变#963后端223/22忽略与Node36。`npm run build`通过；`cargo build --manifest-path windows/src-tauri/Cargo.toml --bin linkos --features tauri/custom-protocol`生成完整嵌入前端的debug EXE。Edge `windows/tests/firewall.check.cjs`通过未配置/配置/受限/关闭/失败、等待禁用、取消后重检、connection选择器下按钮可见、760px浅色及360px深色悬停/44px/无横向溢出；两截图实际检查通过。最终EXE实例`firewall-consent-964`实际GET四字段、测试实例POST空对象409且无弹窗、任意端口400及合作退出/API清单删除通过。原#963实例也已退出；全部自有Vite/EXE与端口释放。
 
-命令环境：`CARGO_HOME=D:/tool/LinkOS/.tools/cargo`、`RUSTUP_HOME=D:/tool/LinkOS/.tools/rustup`、本worktree独占`.task-cache/cargo-target`、共享只读windows/node_modules junction；Edge使用系统已装路径，Playwright来自当前工作依赖。没有写入真实防火墙规则、没有安装日常EXE或修改手机。
+命令环境：`CARGO_HOME=D:/tool/LinkOS/.tools/cargo`、`RUSTUP_HOME=D:/tool/LinkOS/.tools/rustup`、本worktree独占`.task-cache/cargo-target`、共享windows/node_modules junction（Vite依赖缓存实际随junction写入共享node_modules/.vite，本轮无并发Vite；该共享缓存保留，不声称完全缓存隔离）；Edge使用系统已装路径，Playwright来自当前工作依赖。没有写入真实防火墙规则、没有安装日常EXE或修改手机。
 
 最终EXE SHA256 `872fdf5ddc87d32f56307a4f518553abcba4da604ebbe16aff9c0de999f32d20`，38760448字节。14项本轮运行/契约/测试输入按路径排序、CRLF→LF规范化后各SHA256的紧凑JSON聚合SHA256：`b2dfd172db2968a2b86908c5a30f0ca9cddfc287a881fea3e0ecc3a71004e039`。清单如下，合后对同一组输入复核，不将换行转换当源码改变：
 
@@ -43,4 +43,4 @@ UI实际使用ios-hig-design的层级/44px/系统确认/状态反馈及avoid-ai-
 
 ## 合入与清理
 
-待本地实现提交、真机清单文档提交及FIFO固定候选合入。未发布、未替换日常、未推送。原始包/日志/截图/测试profile及独占Cargo缓存会在无依赖收尾删除，仅本记录保留文字结论和摘要；删除完成后另记实际结果。
+实现a51f5bc、真机登记62d348a已本地提交，准备FIFO固定候选合入。未发布、未替换日常、未推送。第一阶段结束且无活动依赖后，实际删除独占.task-cache、windows/dist、两个已stopped且API清单不存在的测试profile：5612文件、7,019,864,568逻辑字节，精确路径均已不存在；未测量文件系统实际净释放量。自有node_modules junction已解除，共享目标与缓存保留。PowerShell5删除junction报NullReferenceException，改用当前pwsh原生Remove-Item后核对无junction且共享目录存在。原始EXE/截图/日志/清单已不可用，仅本记录保留摘要；源测试脚本保留。管理worktree待合入后归档。
