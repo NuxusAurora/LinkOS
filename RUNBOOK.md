@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+新版连续流/胶囊打开手动安装包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Stream-Open-80044bc.apk，Android12+、原签名0.2.20/code23可同版本覆盖；同一包含#1069的实际测试APK，亦含安卓互连，可与当前已更新电脑协商Stream。用户自行安装，手机实体尚未确认；#1081导出与SHA/清理/限制集中[记录](docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包)，RD-097/099待集中，不以本地导出代替服务器发布。
+
 小米/vivo手动试用包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，0.2.20/code23同版本本地测试包，沿原签名可覆盖安装；两端都用此包，Android12+、同Wi-Fi，一端添加设备→显示二维码，另一端扫码。固定源码72fa73f，未包含之后连续流改动，也非官网正式0.2.20字节；完整SHA/校验与限制见[打包记录](docs/verification/Android_Peers_2026-10-24.md#用户手动安装包)，RD-098保持待测。
 
 2026-10-24连续流与胶囊打开实现cd8a50b/#1071固定021b07c合入：FIFO后复用窗口节全回归/双APK-lint/API36双向100MiB入口，另运行TransferStreamTest、CopyGestureDeviceTest及AndroidPeerDeviceTest；#1069第一阶段通过。#1073仅日常电脑原签名正常桌面覆盖/实际EXE162b9d43与原数据保持、原手机Wi-Fi恢复；用户先只更新电脑，手机未装，完整流式/打开按钮须之后手机更新。准确构建安装配方、签名/协商/背压/EOF约束、预览与原始资料已清限制集中docs/verification/Transfer_Stream_2026-10-24.md；实体RD-097/099待集中，不发布或推送。

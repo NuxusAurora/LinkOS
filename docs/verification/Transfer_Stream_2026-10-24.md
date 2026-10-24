@@ -1,5 +1,13 @@
 # 连续流式传输与胶囊打开（2026-10-24）
 
+## 用户手动安装包
+
+用户后续要求提供新版手机APK自行安装。#1081固定源码`80044bcbf090f6133eb199b1ce65ad5f748ebb18`，Android树与已测实现cd8a50b无差异；离线JDK21/Gradle assembleDebug成功（1m19s），不改业务/协议/依赖，无新解耦边界。保留一份 `C:/Users/jacky/Downloads/LinkOS-0.2.20-Stream-Open-80044bc.apk`，40875495字节、SHA256 `807c323b5851005592f4875f95074490e08ce297682239db1bc0a0e3ec767d81`，与#1069实际通过功能/胶囊测试的APK逐字节相同。
+
+apksigner原证书SHA256 `fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783`通过，aapt确认dev.linkos.app、0.2.20/code23、minSDK31/target36；ZIP CRC与DEX的Stream协商/胶囊打开/AndroidPeerListener入口核对通过，导出副本SHA一致。可原签名同版本覆盖，Android12+；本地测试包包含连续流、胶囊打开及安卓互连，并非官网正式0.2.20载荷。本轮不代装、不操作ADB、不发布/推送，不把导出算实体通过，RD-097/099仍待用户安装及集中真机测试。
+
+#1081释放后，核精确路径/无跟踪文件/无重解析点/无活动依赖，清除本worktree android/app/build（2117文件108892616字节）、core/build（501文件3981186字节）、空android/.kotlin及整个 `D:/tool/LinkOS/.builds/transfer-stream-apk-20261024`（16文件1835306字节），合计2634文件114709108逻辑字节，逐项确认不存在。原始日志/回执/脚本不可用，保留本文摘要与唯一Downloads安装依赖；共享工具、旧的他任务APK和日常电脑保持。沿既有primary保护保留干净源码checkout。#1082仅文档收尾，活动登记结束。
+
 基线main `0ac6dea8e66a898a1c7335699526f439c2152d72`，复用本聊天独立 `codex/transfer-window`。用户反馈窗口版明显提速但仍间歇停顿，授权边传边校验、不主动等待分块确认；追加胶囊展开面板的收起改为打开并进入LinkOS。
 
 ## 边界和实现
