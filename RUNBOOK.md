@@ -2,6 +2,8 @@
 
 2026-10-23相册任务四个启动入口使用应用运行时，不能假定同步Tauri命令的UI线程有Tokio上下文。普通线程回归在album_backup.rs，实际IPC回归为`scripts/check-album-runtime-native.mjs <repo> <exe> <output> [--expect-crash]`，先FIFO并用desktop_runtime.launch从正常桌面启动Node；EXE始终显式独立test-instance。修复/日常安装/未测范围见[专项记录](docs/verification/Album_Read_Crash_2026-10-23.md)。
 
+APK连接行（2026-10-23，78a40b4）：首页和设备管理共用ConnectionTransportRow，左侧重新连接/正在连接/已连接，右侧Wi-Fi/蓝牙，同一行48dp；原回调/启用条件保持。FIFO下运行ConnectionSwitchDeviceTest，覆盖同行等高、320dp字体1.3、忙碌禁用和管理页；已连需等待实际checked，不能读取旧无障碍快照。#1006最终通过，深色截图须显式核对系统uiMode=0x21，不能只看文件名。详见[本轮记录](docs/verification/Connection_Inline_2026-10-23.md)与[通道指导](.agents/skills/linkos-feature-maintenance/references/transports.md)，实体RD-094布局补充待集中；不代表已替换日常APK。
+
 2026-10-23普通电脑已通过应用内实际差分更新至0.2.17：#972真实PID29760/安装记录/API及正式NSIS提取EXE SHA一致，原身份/1绑定/9持久配置SHA及87收件236,517,318字节保持，自动更新true不变；手机前后离线，实际重连/防火墙UAC仍待集中。24文件72,419,169逻辑字节本轮私有备份/原始资料已清理，正式更新缓存保留；准确范围/更正见[电脑更新记录](docs/verification/Desktop_Update_0.2.17_2026-10-23.md)。无新源码、手机安装、服务器变更或推送。
 
 正式0.2.17/code20已发布服务器：584e261/#967/#968必要双端签名/精确0.2.16差分/API36更新及包内EXE通过，#969固定0786bd3合入，#970原发布器一次发布与四公网完整SHA/四JSON/同版本双平台公告/官网入口核验通过。服务器暂存备份及约5.91GB本地预核任务产物已清理，共享依赖保持，源码worktree因既有primary保护保留；未安装日常/发布GitHub/推送。准确失败更正、版本/摘要/清理及实体限制集中[发布记录](docs/verification/Release_0.2.17_2026-10-23.md)，真实UAC/蓝牙/电话/相册及更新仍唯一清单。

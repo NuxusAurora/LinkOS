@@ -98,10 +98,10 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                         Text(if(state.connectedId == device.deviceId) "已连接 · " + if(state.activeEndpoint.startsWith("bt://")) "蓝牙" else "Wi-Fi" else "未连接",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if(state.connectedId!=device.deviceId)TextButton(onClick={onConnect(device,device.endpoint)},enabled=!state.busy && (state.policy.wifi || state.policy.bluetooth)){Text("重新连接")}
                     TextButton(onClick = { details = !details }, modifier = Modifier.semantics { contentDescription = "${device.deviceName} 设备详情" }) { Text(if(details) "收起" else "详情") }
                 }
-                ConnectionTransportPicker(state,device,onTransport)
+                ConnectionTransportRow(state,device,{onConnect(device,device.endpoint)},onTransport,
+                    reconnectEnabled=!state.busy && (state.policy.wifi || state.policy.bluetooth))
                 if(details) {
                     OutlinedTextField(name,{name=it},label={Text("设备名称")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.busy,
                         isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"仅更改本机显示名称" else "请输入较短的单行名称")})
