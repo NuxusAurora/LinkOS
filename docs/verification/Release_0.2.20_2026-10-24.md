@@ -27,7 +27,17 @@ Edge公告360/1000px深浅四组、本次更新、键盘/折叠/纯文本等检�
 
 唯一源docs/releases/0.2.20.md随两端包及Tauri notes；Android清单保持原六字段。官网只追加同版本双平台文章，移除新article后旧页精确保持，未改共享样式/其他作品；Edge真实官方样式360/1000预览无横溢出且截图已查看。旧页面SHAf7533f8ed5ca2a493c042584fb41329b19f3d427353d1d864f4417a01daa1ab9，新页面SHA90c582df20804fcf00dff2486681b472fc25d60a1e5cb73a821634130cb3959b。原publisher、aurora-release锁、SHA守卫及单次上传策略沿用。
 
-当前仅第一阶段通过，尚未发布；发布及公网校验以本记录后续结果为准。实体任务接力RD-096、更新/拒绝中断/系统安装与数据保持RD-059/060/066、公告/OEM RD-095沿原条目继续待用户集中真机测试。无USB不冒充手机已安装。
+**已发布0.2.20/code23，双端日常已更新。** #1046将固定328f348a85d3d07bb18be0f7e2f686958822cec3快进main并核对573项输入一致、干净后释放；#1047仅一次SCP及原publisher/公告SHA守卫发布，两latest、两个delta及Windows不可变版本说明共五JSON逐字节一致，notes对应唯一公告源；官网公告SHA90c582df与候选一致，旧文章保全，首页下载/版本缓存链通过。四公网完整载荷SHA与上表一致；服务器新四/旧两载荷完整SHA也保持。Windows版本清单SHA9da04b3459d73f06d3a838bca40eab6c8ad0057f72d721eb61fa153906545a24，Android清单SHAf56ba8449ed96ec27172ef05023c720f1fae6893e05192fa10d80780dfe2938f。
+
+公网APK两次urllib完整读取先中途断流、后超时，首轮urllib分段亦超时；没有重发服务器。其他三载荷已各完整读回并核对SHA；APK改用curl有界分段，逐段206/Content-Range/大小核对，38段覆盖全部39,384,519字节后整体SHA与正式APK一致。只重试只读请求，不修改服务器网络或客户端下载策略。
+
+日常Windows：升级前0.2.18/PID41896，原API显式check后目标0.2.20；install请求一次返回通用失败而无成功回执，未自动重试或再次运行安装器。随后实际普通桌面PID45132、路径C:/Users/jacky/AppData/Local/LinkOS/linkos.exe、API当前0.2.20及任务接力API可用；在真实桌面进程上下文读取的安装EXE SHAea9899ed42e4c8676466a753285499fbf025fc526994333d6c386b634c1a1b6f，与NSIS提取程序精确一致，故确认升级后的实际状态，不能声称原install响应成功。identity等八个持久文件、87个收件原字节保持，API原server_id/一绑定/名称/权限保持且Wi-Fi重连。trusted_devices.json摘要随运行变化，不能称其逐字节相同；仅确认上述可见绑定/权限保持，未据摘要猜测具体字段变化。
+
+手机由用户本聊天明确回复“已更新到0.2.20”；这是用户确认版本，未通过USB核对安装APK字节或签名。RD-096任务接力、RD-059/060/066拒绝中断及异常安装、RD-095目标公告/OEM沿原条目继续待用户集中真机测试，不把版本确认或服务器发布算作完整实体功能验收。
+
+下载：[Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.20/LinkOS-0.2.20-setup.exe)、[Android](https://nuxusaurora.cn/updates/linkos/android/23/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。
+
+服务器本次上传/两公告辅助文件及两临时备份已删除，24文件/77,395,913逻辑字节；正式新旧载荷/公告保持。本地清理8,937文件/2,586,886,610逻辑字节：D:/tool/LinkOS/.builds/release-020-20261024、relay-daily-20261024、worktree自有Gradle/Kotlin/APK/Rust/dist/gen/pyc及隔离r020-3df33748-ea2实际profile；两junction仅解除链接，共享依赖/日常安装/生产用户数据与密钥保持。均先核精确绝对路径、无跟踪/重解析点和活动依赖，删除后确认不存在。原始包/日志/截图/回执/辅助脚本已不可用，复核按受控源码配方重建；逻辑字节数不等于精确磁盘净释放。管理工具此前明确拒绝本聊天primary checkout归档，保留干净小型源码工作区，不手工绕过保护。#1049仅本次纯文档收尾。
 
 #1044取得资格后重新运行原exporter绑定13ed8c4/#1038回执：双端确定性差分、四SHA、publisher.validate、573项输入、同源notes和Android六字段通过。此前在等待票时误提前启动的一次仅本地导出已丢弃，不计验收，无服务器/设备写入；正式导出重新完成。Windows静态读取Linux发布器须显式Python `-X utf8`，首次默认GBK失败后正确重跑，产品源码未改。
 
