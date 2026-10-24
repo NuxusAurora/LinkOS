@@ -1,8 +1,8 @@
 # LinkOS 运行与验证
 
-0.2.19/code22候选的原签名/精确0.2.18差分、包内七公告/目标说明与对应官网公告已验证，尚未服务器发布；可复跑原build-release、package-release及publisher流程。实际阶段与摘要集中[发布记录](docs/verification/Release_0.2.19_2026-10-24.md)，不把模拟器或发布当实体通过。
+0.2.19/code22已发布服务器及对应官网公告，#1024/#1025原签名/精确0.2.18差分、七公告与API36通过，#1027四公网完整SHA通过；版本说明Nginx白名单修正7ec2c97经#1031实际应用及公网精确读取通过。后续发布须保留`windows/<数字三段版本>/latest.json`只读路由，不能用根latest可读代替该端点验证。命令、摘要、历史检查更正与清理集中[发布记录](docs/verification/Release_0.2.19_2026-10-24.md)，不把模拟器或发布当实体通过。
 
-2026-10-24应用内公告：唯一源`docs/releases/<version>.md`随EXE内联、APK生成assets/releases；两端设置更新页独立历史，新版提示/下载说明复用对应版本Tauri notes。发布先写当前版本公告，Android latest.json六字段保持兼容；构建摘要须包含公告源。入口/预算/命令集中[维护](.agents/skills/linkos-feature-maintenance/references/package-delta.md#应用内公告与本次更新说明2026-10-24)与[验证记录](docs/verification/Update_Announcements_2026-10-24.md)，实体RD-095待集中，未发布/替换日常。
+2026-10-24应用内公告：唯一源`docs/releases/<version>.md`随EXE内联、APK生成assets/releases；两端设置更新页独立历史，新版提示/下载说明复用对应版本Tauri notes。发布先写当前版本公告，Android latest.json六字段保持兼容；构建摘要须包含公告源。入口/预算/命令集中[维护](.agents/skills/linkos-feature-maintenance/references/package-delta.md#应用内公告与本次更新说明2026-10-24)与[验证记录](docs/verification/Update_Announcements_2026-10-24.md)，已随0.2.19发布，实体RD-095待集中，未替换日常安装。
 
 2026-10-23相册任务四个启动入口使用应用运行时，不能假定同步Tauri命令的UI线程有Tokio上下文。普通线程回归在album_backup.rs，实际IPC回归为`scripts/check-album-runtime-native.mjs <repo> <exe> <output> [--expect-crash]`，先FIFO并用desktop_runtime.launch从正常桌面启动Node；EXE始终显式独立test-instance。2026-10-24集成3647a81同步main980204d，#1010及#1009有效子项通过，#1011固定b257a02已合入main；Node复跑需恢复现有共享依赖入口。修复/日常安装/清理及未测范围见[专项记录](docs/verification/Album_Read_Crash_2026-10-23.md)。
 

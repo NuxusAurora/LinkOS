@@ -27,10 +27,16 @@ APK七份assets/releases与源逐字节一致；Edge四组360/1000px深浅公告
 
 ## 发布状态与边界
 
-当前：正式签名候选与公告已验证，尚未上传/发布。下一步按main FIFO合入后释放，再以原publisher唯一一次上传/发布；公告沿用同aurora-release锁、旧页面SHA守卫和原子追加，最后核验四公网完整载荷/四JSON/公告及官网对应链接。
+已发布 **0.2.19/code22**。#1026将固定778ec74快进main并核对560项输入与四载荷；释放合入锁后，#1027仅一次SCP及原publisher发布，官网公告用同aurora-release锁、旧页面SHA守卫原子追加。四公网完整载荷的SHA与上表一致；两latest/two delta清单逐字节一致，官网页面SHA为上述f7533f8e，旧article保全、对应平台下载及首页版本缓存链均通过。没有重复上传或重发安装包。
+
+补充核验发现Android读取的`/updates/linkos/windows/0.2.19/latest.json`返回404：文件已发布，但旧Nginx白名单漏掉版本说明路由。**#1027 note误将此额外端点列为通过，现明确更正**；该票四载荷/四JSON/官网公告的有效证据不变。配置实现`7ec2c97feec7d6de2fba68c5b5dfa045697f2102`仅新增三段数字Windows版本latest.json只读白名单、回归及指导，#1028发布回归13/公告3及服务器独立nginx-t通过，#1030快进main；客户端、公告源及四载荷未变，不重构建。#1031单次应用配置、nginx-t/reload后，公网该端点200、application/json/nosniff/immutable、逐字节匹配本版本manifest，notes精确等于公告源strip；manifest SHA `99e4e3826927860d16d25cbb1b1bca40859e711ac790536a50b43b0c0a17dd00`。四原JSON/官网页面与首页再次读取一致，四下载HEAD大小正常，服务器新四/旧两载荷完整SHA保持。实际配置SHA `6c6ce0e37ba62487b3e15c63d8124b4880121f7d97cace9ffb9c741540a033b4`。这证明公开说明地址可读，仍不代替真实Android系统安装/OEM验收。
+
+下载：[Windows EXE](https://nuxusaurora.cn/updates/linkos/windows/0.2.19/LinkOS-0.2.19-setup.exe)、[Android APK](https://nuxusaurora.cn/updates/linkos/android/22/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。
 
 首次默认SSH身份的只读预检认证失败，未上传或改服务器；随后确认用户现有service PEM，通过显式身份只读检查/sudo及旧载荷/公告SHA，不修改SSH配置、密钥或连接。实际上传/发布若失败立即停止，不重试或修连接；本轮不发布GitHub、不推送源码、不覆盖日常EXE/手机。
 
 **限定解耦复核通过**：仅原版本门槛/元数据与唯一公告源；测试从实际构建版本/资源清单取数，不再把六篇/0.2.18写死。原更新/签名/系统确认/发布器/信任职责和协议不变；新公告渲染只为本次已授权官网内容，发布辅助脚本不进入客户端或共享模块。真实下一版本下载/拒绝中断/系统安装/OEM仍RD-059/060/066/095，手机连接行仍RD-094，相册用户数据与大批次仍RD-090，全部按唯一清单集中验收。
 
-缓存 `D:/tool/LinkOS/.builds/release-019-20261024` 当前是本次发布依赖，暂保留签名候选/基线/包/原始核验资料；完成后按规则清理，只在本记录保留简短结论与关键摘要。正式服务器新旧载荷、公告、用户数据/密钥及日常安装不属于清理范围。已有primary checkout归档保护不绕过。
+服务器本轮上传目录与两临时备份已删除：27文件/77,349,151逻辑字节；路由检查/回滚临时目录另5文件/5,492逻辑字节已删除，新旧正式载荷/公告保持。本地已删除9,248文件/2,654,426,425逻辑字节：`D:/tool/LinkOS/.builds/release-019-20261024`签名包/基线/导出/公网副本/原始资料，任务worktree内Gradle/Kotlin/app/core构建、dist/target/gen/test-instance，以及MSIX实际隔离profile `LocalCache/Local/LinkOS/TestInstances/release019-20261024`。先核精确绝对路径、无跟踪文件/重解析点、自有lease停止与PID无占用；两依赖junction仅移除链接，共享工具/node_modules保持。上述原始日志、截图、回执与包副本均已不可用，后续按源码配方重建。逻辑字节数不等于精确磁盘净增。
+
+正式服务器新旧载荷、公告、用户数据/密钥及日常安装均保留。管理工具此前明确拒绝归档本聊天primary checkout，故仅保留干净小型源码工作区`C:/Users/jacky/.codex/worktrees/update-announcements/LinkOS`，不绕过保护或直接删Git登记。任务活动条目清除，后续只需唯一清单集中真机验收。
