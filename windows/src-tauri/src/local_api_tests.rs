@@ -18,6 +18,22 @@ async fn call(port:u16,token:&str,method:&str,path:&str,body:&str,extra:&str)->S
 }
 fn json_body(reply:&str)->Value{serde_json::from_str(reply.split_once("\r\n\r\n").unwrap().1).unwrap()}
 
+#[test]fn transport_selection_rejects_unknown_or_ambiguous_input(){
+    let request=parse_header(b"PUT /v1/connection/transport HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    for body in [r#"{"transport":"wifi"}"#,r#"{"transport":"bluetooth"}"#]{assert!(matches!(route(&request,body.as_bytes()),Ok(Command::SelectTransport(_))));}
+    for body in [r#"{}"#,r#"{"transport":"auto"}"#,r#"{"transport":"wifi","transport":"bluetooth"}"#,r#"{"transport":"wifi","force":true}"#]{assert!(route(&request,body.as_bytes()).is_err());}
+}
+#[tokio::test]async fn transport_selection_bluetooth_failure_keeps_wifi_and_saved_settings(){
+    let root=temp("transport-switch");let state=Arc::new(tokio::sync::Mutex::new(crate::session::SessionService::isolated(root.join("state"),root.join("received"))));
+    let wifi=crate::desktop_control::select_transport(&state,crate::desktop_control::TransportSelection{transport:crate::desktop_control::Transport::Wifi,ip:Some("127.0.0.1".into())}).await.unwrap();
+    assert!(wifi.wifi_running);assert!(!wifi.bluetooth_running);
+    let before=std::fs::read(root.join("state/connection-settings.json")).unwrap();
+    assert!(crate::desktop_control::select_transport(&state,crate::desktop_control::TransportSelection{transport:crate::desktop_control::Transport::Bluetooth,ip:None}).await.is_err());
+    assert!(state.lock().await.snapshot().wifi_running);
+    assert_eq!(before,std::fs::read(root.join("state/connection-settings.json")).unwrap());
+    state.lock().await.stop().await;drop(state);std::fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn updates_require_separate_strict_check_and_versioned_install_commands(){
     let request=|path:&str|parse_header(format!("POST {path} HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").as_bytes()).unwrap();

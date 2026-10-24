@@ -201,3 +201,5 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 2026-10-22收件历史持久化与旧文件补录更新见[工作台指导](references/desktop-workspace.md)的收件历史节；独立元数据/跨重启缩略图与阶段记录集中Received_History_2026-10-22。
 
 0.2.17/code20已发布：584e261/#967/#968必要双端签名、精确0.2.16差分与API36更新通过，#969合入、#970原publisher一次发布和四公网完整SHA/四JSON/同版本双平台公告/官网链接通过。服务器27文件77,214,222逻辑字节及本地预核约5.91GB任务产物已清理；原始包/证据不可用，共享依赖与正式载荷保持，源码worktree因primary保护保留。准确摘要/失败更正/清理与实体边界集中docs/verification/Release_0.2.17_2026-10-23.md，不安装日常/发布GitHub/推送；版本和业务职责仍按原配方。
+
+连接处直接切换 Wi-Fi/蓝牙维护入口见 [双通道指导](references/transports.md#连接处直接切换2026-10-23)，阶段按 Connection_Switch_2026-10-23 记录。

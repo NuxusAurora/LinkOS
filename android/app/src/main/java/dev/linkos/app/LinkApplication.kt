@@ -103,6 +103,10 @@ class LinkRuntime(val app:Application) {
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
         controller.setPolicy(TransportPolicy(wifi,bluetooth))
     }
+    fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean,address:String=""){
+        if(controller.switchTransport(device,bluetooth,address))
+            preferences.edit().putBoolean("wifi-enabled",!bluetooth).putBoolean("bluetooth-enabled",bluetooth).apply()
+    }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setDeviceName(value:String){
         if(!PairingProtocol.validName(value)){controller.message("请输入较短的单行设备名称");return}

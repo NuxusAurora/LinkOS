@@ -133,6 +133,22 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
         catch (_: Exception) { message("地址无效，请输入 wss://局域网IPv4:53317/linkos 或选择已配对电脑的蓝牙地址") }
     }
+    /** One explicit user command: select a route and replace the authenticated session. */
+    fun switchTransport(device: TrustedComputer, bluetooth: Boolean, address: String = ""): Boolean {
+        if (!state.value.loaded || state.value.busy || removing) return false
+        val saved = state.value.devices.firstOrNull { it.deviceId == device.deviceId } ?: return false
+        val endpoints = try { TransportPolicy.endpoints(saved.endpoint, saved.alternateEndpoint, address) }
+            catch (_: Exception) { message("连接地址无效"); return false }
+        if (bluetooth && endpoints.none { it.startsWith("bt://") }) {
+            message("请先选择已配对的蓝牙电脑"); return false
+        }
+        val policy = TransportPolicy(wifi = !bluetooth, bluetooth = bluetooth)
+        if (state.value.connectedId == saved.deviceId && policy.allows(state.value.activeEndpoint) && state.value.policy == policy) return true
+        mutable.value = state.value.copy(policy = policy, automaticPaused = false)
+        automaticBlocked.remove(saved.deviceId)
+        connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }))
+        return true
+    }
     fun setPolicy(policy: TransportPolicy) {
         val previous = state.value.policy
         if (previous == policy) return

@@ -376,6 +376,45 @@ class PairingControllerTest {
         controller.setPolicy(TransportPolicy(false,true)); bluetooth.challenge(); bluetooth.ready(); runCurrent()
         assertTrue(wifi.closed); assertEquals(bt,controller.state.value.activeEndpoint)
     }
+    @Test fun directSelectionReplacesSessionBothWaysAndNeverReusesPairToken() = runTest {
+        val store=Store();val sockets=mutableListOf<Socket>();val attempts=mutableListOf<PairingTarget>();var detached=0
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target);return Socket().also{sockets.add(it);it.challenge();it.ready()}}
+        },backgroundScope,StandardTestDispatcher(testScheduler),extension=object:SessionExtension {
+            override fun connected(target:PairingTarget,connection:SecureConnection){}
+            override suspend fun frame(frame:SessionFrame){}
+            override fun disconnected(connection:SecureConnection){detached++}
+        }) {100}
+        runCurrent();controller.pair(dualQr());runCurrent()
+        val device=store.data.single()
+        assertTrue(controller.switchTransport(device,true));runCurrent()
+        assertTrue(sockets[0].closed);assertEquals(bt,controller.state.value.activeEndpoint)
+        assertTrue(detached>=1);assertTrue(attempts[1].token.isEmpty())
+        assertEquals(TransportPolicy(false,true),controller.state.value.policy)
+        assertTrue(controller.switchTransport(device,true));runCurrent();assertEquals(2,attempts.size)
+        assertTrue(controller.switchTransport(device,false));runCurrent()
+        assertTrue(sockets[1].closed);assertEquals(TransportPolicy(true,false),controller.state.value.policy)
+        assertTrue(controller.state.value.activeEndpoint.startsWith("wss://"));assertEquals(3,attempts.size)
+        assertEquals(device.deviceId,store.data.single().deviceId);assertEquals(device.publicKey,store.data.single().publicKey)
+        controller.disconnect();runCurrent();assertNull(controller.state.value.connectedId)
+    }
+    @Test fun missingBluetoothAddressPreservesCurrentSessionAndPolicy() = runTest {
+        val socket=Socket();val store=Store()
+        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler)){100}
+        runCurrent();controller.pair(qr());socket.challenge();socket.ready();runCurrent()
+        assertFalse(controller.switchTransport(store.data.single(),true));runCurrent()
+        assertFalse(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertEquals(TransportPolicy(),controller.state.value.policy)
+    }
+    @Test fun directSelectionFailureKeepsTrustWithoutSilentWifiFallback() = runTest {
+        val store=Store();val socket=Socket();val attempts=mutableListOf<String>()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return socket}
+        },backgroundScope,StandardTestDispatcher(testScheduler)){100}
+        runCurrent();controller.pair(dualQr());socket.challenge();socket.ready();runCurrent()
+        assertTrue(controller.switchTransport(store.data.single(),true));runCurrent()
+        assertTrue(socket.closed);assertNull(controller.state.value.connectedId);assertFalse(controller.state.value.busy)
+        assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt),attempts);assertEquals(1,store.data.size)
+    }
     @Test fun bothDisabledAndCancellationCannotOpenAnotherRoute() = runTest {
         var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {

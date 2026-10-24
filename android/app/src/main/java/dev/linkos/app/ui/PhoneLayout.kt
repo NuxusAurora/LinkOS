@@ -106,7 +106,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
 }
 
 @Composable fun DeviceHome(state:PairingState,transfer:TransferState,clipboard:ClipboardState,notifications:NotificationState,
-    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={}) {
+    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={},onTransport:(TrustedComputer,Boolean)->Unit={_,_->}) {
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备",action={TextButton(onClick={onAction(PhoneAction.Add)}){Text("＋ 添加")}})
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=20.dp)) {
@@ -124,6 +124,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                     }
                 }
                 if(target!=null && connected==null)TextButton(onClick={onReconnect(target)},enabled=!state.busy,modifier=Modifier.padding(horizontal=12.dp)){Text(if(state.busy)"正在连接…" else "重新连接")}
+                if(target!=null) ConnectionTransportPicker(state,target,onTransport,Modifier.padding(horizontal=16.dp))
                 Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片和视频")}
                     FilledTonalButton(onClick={onPick(false)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发文件")}
@@ -148,6 +149,16 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
             }
+        }
+    }
+}
+
+@Composable internal fun ConnectionTransportPicker(state:PairingState,device:TrustedComputer,onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier) {
+    Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        listOf(false to "Wi-Fi",true to "蓝牙").forEach {(bluetooth,label)->
+            FilterChip(selected=state.connectedId==device.deviceId && state.activeEndpoint.startsWith("bt://")==bluetooth,
+                onClick={onTransport(device,bluetooth)},enabled=state.loaded && !state.busy,
+                label={Text(label)},modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="切换到$label"})
         }
     }
 }

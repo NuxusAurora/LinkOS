@@ -8,6 +8,7 @@ type Qr = { svg: string; expires: number; key: string };
 
 export function mountPairing(host: HTMLElement, notify: (message: string) => void) {
   host.innerHTML = `<p id="session-detail" role="status" aria-live="polite">正在读取连接…</p>
+    <div class="pairing-actions transport-switch" role="group" aria-label="切换连接方式"><button id="connect-wifi" class="secondary" disabled>Wi-Fi</button><button id="connect-bluetooth" class="secondary" disabled>蓝牙</button></div>
     <div class="trusted-panel"><h3>已绑定设备</h3><div id="trusted-devices">正在读取…</div></div>
     <div class="pairing-actions"><button id="qr-create" disabled>添加手机</button></div>
     <div id="qr-panel" hidden><p id="qr-hint" role="status"></p><div class="key-pairing"><h3>在手机输入 5 位配对码</h3><div id="pairing-key" aria-label="配对码"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
@@ -34,6 +35,12 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     if (snapshot) { wifi.checked = snapshot.wifi_running; bluetooth.checked = snapshot.bluetooth_running; }
     wifi.disabled = !native || busy || !snapshot || (!snapshot.wifi_running && !ip.value);
     bluetooth.disabled = !native || busy || !snapshot;
+    for(const [id,transport] of [["connect-wifi","Wi-Fi"],["connect-bluetooth","蓝牙"]]) {
+      const button=el<HTMLButtonElement>(id);
+      button.disabled=!native || busy || !snapshot || (transport==="Wi-Fi" && !snapshot.wifi_running && !ip.value);
+      button.setAttribute("aria-pressed",String(!!snapshot?.devices.some(d=>d.connected && d.transport===transport)));
+      button.textContent=busy?"切换中…":transport;
+    }
     el<HTMLButtonElement>("qr-create").disabled = !native || busy || !snapshot?.running;
     el<HTMLButtonElement>("computer-name-save").disabled=!native || busy || !snapshot;
     el<HTMLInputElement>("computer-name").disabled=!native || busy;
@@ -94,6 +101,8 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     finally { busy = false; controls(); await refresh(); }
   }
   el<HTMLInputElement>("wifi-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_session" : "stop_wifi_session", { ip: ip.value }));
+  el("connect-wifi").addEventListener("click",()=>void command("select_transport",{selection:{transport:"wifi",ip:ip.value || null}}));
+  el("connect-bluetooth").addEventListener("click",()=>void command("select_transport",{selection:{transport:"bluetooth",ip:null}}));
   el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_bluetooth_session" : "stop_bluetooth_session"));
   el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
   el("computer-name-save").addEventListener("click",()=>void command("set_device_name",{name:el<HTMLInputElement>("computer-name").value}));

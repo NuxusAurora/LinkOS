@@ -155,10 +155,10 @@ class MainActivity : ComponentActivity() {
                             pairing.controller.disconnect()
                             qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove,
-                            onTransports = pairing.runtime::setTransports, onBluetooth = ::chooseBluetooth,
+                            onTransports = pairing.runtime::setTransports, onBluetooth = {chooseBluetooth(it)},
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false)
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,
@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
-                            onReconnect={pairing.controller.resume(it,it.endpoint)})
+                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport)
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
@@ -280,14 +280,24 @@ class MainActivity : ComponentActivity() {
         catch(_:android.content.ActivityNotFoundException){android.widget.Toast.makeText(this,"手机还没有可打开此类文件的应用，文件已安全保存",android.widget.Toast.LENGTH_LONG).show()}
         catch(_:Exception){android.widget.Toast.makeText(this,"暂时无法打开文件，请检查文件是否仍存在",android.widget.Toast.LENGTH_LONG).show()}
     }
-    private fun chooseBluetooth(device:dev.linkos.core.TrustedComputer){
-        if(!pairing.state.value.policy.bluetooth){pairing.controller.message("请先在连接页开启蓝牙通道");return}
+    private fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean){
+        if(bluetooth && !hasPermissions()){requestScan();return}
+        if(bluetooth && listOf(device.endpoint,device.alternateEndpoint).none{it.startsWith("bt://")}) {
+            chooseBluetooth(device,true);return
+        }
+        pairing.runtime.switchTransport(device,bluetooth)
+    }
+    private fun chooseBluetooth(device:dev.linkos.core.TrustedComputer,switch:Boolean=false){
+        if(!switch && !pairing.state.value.policy.bluetooth){pairing.controller.message("请先在连接页开启蓝牙通道");return}
         if(!hasPermissions()){requestScan();return}
         try {
             val adapter=getSystemService(android.bluetooth.BluetoothManager::class.java).adapter
             val devices=adapter?.bondedDevices?.toList().orEmpty()
             if(devices.isEmpty()){pairing.controller.message("先在系统蓝牙设置中与电脑配对，再设置蓝牙地址");startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS));return}
-            android.app.AlertDialog.Builder(this).setTitle("选择已配对的电脑").setItems(devices.map {it.name?:it.address}.toTypedArray()){_,index->pairing.controller.resume(device,"bt://${devices[index].address}/linkos")}.setNegativeButton("取消",null).show()
+            android.app.AlertDialog.Builder(this).setTitle("选择已配对的电脑").setItems(devices.map {it.name?:it.address}.toTypedArray()){_,index->
+                val address="bt://${devices[index].address}/linkos"
+                if(switch)pairing.runtime.switchTransport(device,true,address)else pairing.controller.resume(device,address)
+            }.setNegativeButton("取消",null).show()
         }catch(_:SecurityException){pairing.controller.message("蓝牙权限已撤回，请重新授权附近设备")}
         catch(_:Exception){pairing.controller.message("蓝牙不可用，请开启蓝牙并授予附近设备权限")}
     }

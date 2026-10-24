@@ -132,3 +132,7 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
   .phone-shell .recent-send { color:var(--shell-ink)!important; }
   .history-state[data-phase="failed"] { color:#ffb0a6; }
 }
+.phone-shell .transport-switch { display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px; }
+.phone-shell .transport-switch button.secondary { min-width:72px;background:var(--shell-surface);color:var(--shell-ink);border-color:var(--shell-line); }
+.phone-shell .transport-switch button.secondary[aria-pressed="true"],
+.phone-shell .transport-switch button.secondary:hover:enabled { background:var(--shell-tonal);color:var(--shell-accent);border-color:var(--shell-accent); }

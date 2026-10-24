@@ -6,7 +6,7 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
 #[derive(Debug,Deserialize)]#[serde(deny_unknown_fields)]pub struct NotificationCenter{pub action:CenterAction}
 #[derive(Debug,Clone,Copy,Deserialize,serde::Serialize)]#[serde(rename_all="lowercase",try_from="String")]pub enum CenterAction{Open,Collapse,Hide}
 impl TryFrom<String> for CenterAction{
@@ -18,6 +18,37 @@ impl TryFrom<String> for CenterAction{
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Channel { pub enabled: bool, pub ip: Option<String> }
+#[derive(Debug,Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TransportSelection { pub transport: Transport, pub ip: Option<String> }
+#[derive(Debug,Clone,Copy,Deserialize)]
+#[serde(try_from="String")]
+pub enum Transport { Wifi, Bluetooth }
+impl TryFrom<String> for Transport {
+    type Error=&'static str;
+    fn try_from(value:String)->Result<Self,Self::Error>{match value.as_str(){"wifi"=>Ok(Self::Wifi),"bluetooth"=>Ok(Self::Bluetooth),_=>Err("连接方式无效")}}
+}
+
+/// Start the selected listener before retiring the old one. Startup failure keeps it usable.
+pub async fn select_transport(state:&Sessions,selection:TransportSelection)->Result<Snapshot,String> {
+    let mut service=state.lock().await;
+    let current=service.snapshot();
+    match selection.transport {
+        Transport::Wifi=>{
+            let ip=selection.ip.or_else(||current.addresses.first().cloned()).ok_or("Wi-Fi 无可用地址")?;
+            if ip!="127.0.0.1" && !current.addresses.contains(&ip){return Err("请选择本机局域网 IPv4 地址".into())}
+            if !current.wifi_running {service.start(ip.clone()).await?;}
+            service.remember_channels(Some(true),Some(false),Some(ip))?;
+            Ok(service.stop_bluetooth().await)
+        },
+        Transport::Bluetooth=>{
+            if selection.ip.is_some(){return Err("蓝牙通道不接受IP".into())}
+            if !current.bluetooth_running {service.start_bluetooth().await?;}
+            service.remember_channels(Some(false),Some(true),None)?;
+            Ok(service.stop_wifi().await)
+        },
+    }
+}
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChatMessage { pub device: String, pub text: String }
@@ -101,6 +132,7 @@ pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
         Command::Mirror(c)=>crate::mirror_commands::execute(state,c).await,
         Command::Operations(c)=>crate::desktop_operations::execute(state,c).await,
         Command::Status=>public_status(state.lock().await.snapshot()),
+        Command::SelectTransport(selection)=>public_status(select_transport(state,selection).await?),
         Command::Wifi(channel)=>public_status(wifi(state,channel.enabled,channel.ip).await?),
         Command::Bluetooth(channel)=>{if channel.ip.is_some(){return Err("蓝牙通道不接受IP".into())};public_status(bluetooth(state,channel.enabled).await?)},
         Command::Stop=>public_status(stop(state).await?),

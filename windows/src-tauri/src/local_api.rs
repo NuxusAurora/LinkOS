@@ -97,6 +97,7 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("GET","/v1/firewall")=>Ok(Command::FirewallStatus),
         ("POST","/v1/firewall/allow")=>serde_json::from_slice::<serde_json::Map<String,Value>>(body).map_err(|_|400).and_then(|value|if value.is_empty(){Ok(Command::FirewallAllow)}else{Err(400)}),
         ("GET","/v1/status")=>Ok(Command::Status),
+        ("PUT","/v1/connection/transport")=>serde_json::from_slice(body).map(Command::SelectTransport).map_err(|_|400),
         ("GET","/v1/ui/notification-center")=>Ok(Command::NotificationCenterStatus),
         ("POST","/v1/ui/notification-center")=>serde_json::from_slice(body).map(Command::NotificationCenter).map_err(|_|400),
         ("GET","/v1/update")=>Ok(Command::UpdateStatus),

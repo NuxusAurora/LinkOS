@@ -23,7 +23,8 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onDisconnect: () -> Unit, onRemove: (String) -> Unit, onTransports: (Boolean, Boolean) -> Unit,
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
-    ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true) {
+    ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true,
+    onTransport:(TrustedComputer,Boolean)->Unit={_,_->}) {
     var settings by rememberSaveable { mutableStateOf(false) }
     var removing by remember {mutableStateOf<String?>(null)}
     state.devices.firstOrNull{it.deviceId==removing}?.let {device->
@@ -100,6 +101,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                     if(state.connectedId!=device.deviceId)TextButton(onClick={onConnect(device,device.endpoint)},enabled=!state.busy && (state.policy.wifi || state.policy.bluetooth)){Text("重新连接")}
                     TextButton(onClick = { details = !details }, modifier = Modifier.semantics { contentDescription = "${device.deviceName} 设备详情" }) { Text(if(details) "收起" else "详情") }
                 }
+                ConnectionTransportPicker(state,device,onTransport)
                 if(details) {
                     OutlinedTextField(name,{name=it},label={Text("设备名称")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.busy,
                         isError=!PairingProtocol.validName(name),supportingText={Text(if(PairingProtocol.validName(name))"仅更改本机显示名称" else "请输入较短的单行名称")})
