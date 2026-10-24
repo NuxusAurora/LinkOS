@@ -1498,3 +1498,7 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 ## Windows 防火墙状态与授权
 
 连接设置→局域网防火墙：重新检查/授权放行。用户确认及UAC后仅当前EXE的TCP53317、UDP53318入站，本地子网、专用/公用配置；不会因系统蓝牙配对自动放行。状态含策略/可能阻止和关闭提示，不代表真实网络可达。GET /v1/firewall、POST /v1/firewall/allow（严格{}，原生确认仍由用户处理）；测试实例拒绝写入。源码、生命周期与复跑范围见[维护指导](.agents/skills/linkos-feature-maintenance/references/firewall.md)。第一阶段#964 Windows隔离/自动及界面通过（后端有效子范围#963复用），实际UAC写入与手机联通待集中；准确版本/失败更正见docs/verification/Firewall_Consent_2026-10-23.md，不替换日常。
+
+连接处切换：手机设备首页/设备管理直接点 Wi-Fi 或蓝牙；电脑设备连接状态旁选择。PUT /v1/connection/transport，JSON {"transport":"wifi"} 或 {"transport":"bluetooth"}，可用 scripts/desktop-api.py 调用；目标开启失败保留原电脑通道，实际状态轮询 /v1/status。维护和限制见双通道指导，阶段见 docs/verification/Connection_Switch_2026-10-23.md。
+
+切换回归：按FIFO执行 Android :core:test、ConnectionSwitchDeviceTest（仅UI夹具）；Windows cargo test --release --config profile.release.package.linkos.opt-level=0 transport_selection，以及 LINKOS_PLAYWRIGHT_PATH 指向现有playwright后 node scripts/check-connection-switch.mjs <repo> <独占输出>。最终#980前端/Edge与#978 API2/API36 UI1、#977 core149和双端构建有效子范围通过；RD-094真实双端待集中，准确边界见专项记录。

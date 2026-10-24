@@ -61,3 +61,5 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 - Windows `pairing.ts` 连接状态旁提供 Wi-Fi/蓝牙按钮；Tauri select_transport 与 PUT /v1/connection/transport 共用 desktop_control.select_transport，在 Sessions 锁内先启动目标 listener，成功后持久化排他偏好、停止另一路。目标启动失败保留旧 listener 和原偏好；保存失败时旧 listener 保持，新 listener 可能已开启，以快照为准。这是本电脑全局通道操作，手机必须允许目标通道且已有地址/权限/系统配对；并非给手机下发任意控制。运行/实际连接始终以只读快照为准，不提前显示切换成功。
 - 沿用认证、generation、旧 extension 断开、传输/投屏等业务停止和不自动重放约束。没有协议线上新消息、信任迁移或免系统确认。桌面 API 复用 loopback/DPAPI/严格字段/实例限制，脚本 desktop-api.py 已列入路径。
 - 解耦约定：UI 只发类型化命令；Android core 不依赖系统/Compose，app 只组合权限与持久化；Windows 选路留在 desktop_control，不在前端串行拼 stop/start，也不复制 SessionService 清理。直接调用链的失败/取消/忙碌及重复选路由定向回归核验。阶段结果集中 docs/verification/Connection_Switch_2026-10-23.md；真实蓝牙/双端/OEM待用户集中真机验收。
+
+最终实现c03621d，#978/#980及#977有效子范围第一阶段/限定解耦通过；RD-094实体待集中。桌面新按钮的phone-shell.css限定规则保持深浅/hover及aria-pressed文字对比度；scripts/check-connection-switch.mjs带正式样式四组合及>=4.5检查。具体失败更正、命令和已清理原始证据见专项记录。
