@@ -2,7 +2,7 @@
 
 Wi-Fi传输窗口（2026-10-24）：源码/约束见 `.agents/skills/linkos-feature-maintenance/references/files.md` 的窗口节。FIFO后从设计worktree运行 `cargo test --offline --locked --manifest-path windows/src-tauri/Cargo.toml --bin linkos`（传输/会话在bin；lib仅10项）与 Android `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`（已有screen-video-stream.init.gradle）；`scripts/sprint3-device-test.ps1 -Serial emulator-5580 -SkipBuild` 断言新能力协商并双向100MiB/SHA。隔离CARGO_TARGET_DIR与工作树Android build，复用已有工具依赖；DEV/TEST debug=0、incremental=0。#1050通过，准确环境/摘要/受控收益和未测实体集中 `docs/verification/Transfer_Window_2026-10-24.md`，RD-097待集中，不把模拟器当真实Wi-Fi。
 
-0.2.20/code23第一阶段#1038通过，包含任务接力b956a86与八份同源公告；固定签名包/0.2.19差分/实际NSIS EXE和API36六项通过。发布/日常安装及清理准确状态集中[发布记录](docs/verification/Release_0.2.20_2026-10-24.md)，实体仍RD-096及更新相关唯一清单。
+0.2.20/code23已发布：13ed8c4/#1038第一阶段、#1044导出、#1046固定328f348合入及#1047一次发布/四公网完整SHA/同版本双平台公告通过；日常Windows实际EXE/API0.2.20、原身份/一绑定/87收件保持，手机用户确认0.2.20。临时包/原始资料/缓存已清，实体任务接力RD-096及异常更新仍唯一清单；准确结果/限制集中[发布记录](docs/verification/Release_0.2.20_2026-10-24.md)。
 
 轻量任务接力：手机系统分享→LinkOS 接力；两端设备→任务接力，电脑可发链接回手机并打开收到的链接/PDF/图片。维护入口[task-relay](.agents/skills/linkos-feature-maintenance/references/task-relay.md)，构建/真实TLS/API36/原生和浏览器复跑集中[记录](docs/verification/Task_Relay_2026-10-24.md)。GET /v1/relay、POST /v1/relay/send {device,url}、POST /v1/relay/open {device,id}沿用scripts/desktop-api.py和原认证；文件仍用/v1/files。第一阶段#1034通过，实体RD-096待集中，原始产物按本轮清理结果不能继续引用。
 
