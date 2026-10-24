@@ -60,7 +60,7 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 
 - Rust `windows/src-tauri/src/transfer_protocol.rs` / Kotlin `android/core/src/main/kotlin/dev/linkos/core/TransferProtocol.kt` 纯校验，不能依赖 UI、BLE 或存储；两端读取同一契约向量。改字段先改契约、两端实现与测试，不单边升级。
 - id 为 32 位小写十六进制；offer 含名称、大小、SHA-256；控制文本最多 4096 字节，拒绝重复/未知字段与错误类型。二进制头为 32 ASCII id + 8 字节大端偏移，负载 1–65536 字节。文件最多 2 GiB，offset 必须连续；接受前不发数据、不创建收件。
-- 发送：preparing（流式哈希）→ waiting → transferring（逐块 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
+- 发送：preparing（流式哈希）→ waiting → transferring（旧端/蓝牙逐块 ACK，协商Wi-Fi累计 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
 - 120 秒决定超时、30 秒块超时；每连接一个任务，Windows 全局两个许可；输入/输出 Channel 8。不做恢复/断点续传。对端 busy/错误不能被解释成接受。
 - 拒绝穿越/绝对路径、控制字符、Windows 保留设备名、尾随空格/点；叶名称上限 180 UTF-8 字节。目录只由本地用户/系统适配器提供。重名另存；不覆盖、不自动打开、不执行。
 
