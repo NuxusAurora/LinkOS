@@ -199,3 +199,5 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 2026-10-22 vivo A5 收件筛选、内容行与安全图片缩略图维护见[工作台指导](references/desktop-workspace.md)（A5节）及desktop-local-api.md；阶段按Inbox_Content_A5验证记录，不等于实体通过。
 
 2026-10-22收件历史持久化与旧文件补录更新见[工作台指导](references/desktop-workspace.md)的收件历史节；独立元数据/跨重启缩略图与阶段记录集中Received_History_2026-10-22。
+
+0.2.17/code20维护沿用原八处版本、同签构建、精确0.2.16差分与固定发布器；#967/#968必要阶段通过，实际发布/公告/清理集中docs/verification/Release_0.2.17_2026-10-23.md，实体仍唯一清单。本轮不改变更新或业务边界。

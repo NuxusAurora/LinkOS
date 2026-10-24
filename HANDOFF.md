@@ -1,5 +1,7 @@
 # Handoff
 
+0.2.17/code20候选584e261已完成#967/#968必要双端签名/精确0.2.16差分/API36更新与包内EXE0.2.17验证，待服务器发布及公告核验；实际UAC/蓝牙/电话/相册与真实更新仍唯一清单。配方、摘要及后续状态集中[发布记录](docs/verification/Release_0.2.17_2026-10-23.md)，本轮不安装日常/推送。
+
 2026-10-23防火墙状态/显式授权实现`a51f5bce0d68f02150d9221afd0b90cde6ec8384`：连接设置检查与用户原生确认/UAC，当前EXE TCP53317/UDP53318入站、本地子网及专用/公用配置；共用GET /v1/firewall、POST /v1/firewall/allow，测试实例禁止写入。#964最终Windows隔离EXE/API/Edge深浅窄屏通过，复用#963后端223/22条件忽略及Node36；本轮未实际写入防火墙/替换日常/发布/推送。#965固定fd5253a已合入并核对14项输入一致；约7.02GB逻辑任务产物已清理，管理工具primary保护拒绝归档，源码worktree保留。限定解耦通过，实际授权/规则/手机LAN及蓝牙独立性待[RD-093](docs/verification/Real_Device_Pending.md)。准确失败/摘要/命令/清理集中[验证记录](docs/verification/Firewall_Consent_2026-10-23.md)，维护入口firewall.md。
 
 2026-10-23手机耳机电话控制实现e9481a8：电脑电话优先卡片、当前原接听/拒接/挂断按钮及GET /v1/calls、POST /v1/calls/action；声音固定手机，不换拨号器。#953独立冷启动真实接听/拒接/挂断/旧revision通过；集成db1e135包含main4ca5626，#956 Rust226/Node36/TS-Vite/完整EXE/Edge4与真实电话API复验通过，复用未变Android/core146/双APK/lint/适配2；限定解耦通过。准确失败/范围/摘要集中[本轮记录](docs/verification/Phone_Control_2026-10-23.md)，真实耳机/OEM/锁屏/连续来电/蓝牙见RD-092，消息原RD-091保留。来电元数据不表示Active或耳机已连；已按#959/#960合入本地main并核对，约8.88GB逻辑产物已清理、工作区已管理归档；准确换行更正/清理见记录。本轮电话功能未更新日常安装、发布或推送。
