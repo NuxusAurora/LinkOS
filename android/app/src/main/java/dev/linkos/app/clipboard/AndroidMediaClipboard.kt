@@ -30,7 +30,7 @@ class AndroidMediaClipboard(private val context:Context,private val files:Androi
         val expected=outgoing?:return
         if(expected.third!=state.id)return
         if(!clipboard.ready() || expected.first!=clipboard.epoch || expected.second!=native.revision){outgoing=null;return}
-        clipboard.mediaStatus(when(state.phase){"completed"->"已同步到电脑，可以粘贴";"failed","cancelled","rejected"->"媒体未同步，请重新复制";else->"正在同步媒体剪贴板"})
+        clipboard.mediaStatus(when(state.phase){"completed"->"已同步到对端，可以粘贴";"failed","cancelled","rejected"->"媒体未同步，请重新复制";else->"正在同步媒体剪贴板"})
         if(!state.active)outgoing=null
     }
     override fun create(name:String)=files.create(name)
@@ -56,7 +56,7 @@ class AndroidMediaClipboard(private val context:Context,private val files:Androi
                 val uri=FileProvider.getUriForFile(context,"${context.packageName}.clipboard",path)
                 val previous=runBlocking(Dispatchers.Main.immediate) {
                     check(clipboard.ready() && clipboard.mediaSupported && clipboard.epoch==epoch && native.revision==revision){"复制内容已变化或共享已关闭"}
-                    val old=native.writeMedia(uri,content.mime,revision);published=true;clipboard.mediaStatus("已收到电脑媒体，可以粘贴");old
+                    val old=native.writeMedia(uri,content.mime,revision);published=true;clipboard.mediaStatus("已收到对端媒体，可以粘贴");old
                 }
                 // Keep the current URI available across process exit for OS paste grants.
                 val old=previous?.takeIf{it.authority=="${context.packageName}.clipboard"}?.lastPathSegment?.let{File(dir,it)}

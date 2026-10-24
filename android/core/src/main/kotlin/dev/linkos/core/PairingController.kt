@@ -13,6 +13,7 @@ interface ComputerStore {
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
+    val androidPeerV1:Boolean get()=false
     val mirrorV1:Boolean get()=false
     val contentV1:Boolean get()=false
     val nameSyncV1:Boolean get()=false
@@ -20,6 +21,7 @@ interface SecureConnection {
     val callNotificationsV1:Boolean get()=false
     val serverPublicKey: ByteArray; suspend fun receive(): String; fun send(text: String); fun close()
     suspend fun receiveFrame():SessionFrame = SessionFrame.Text(receive())
+    suspend fun flush() {}
     fun sendBinary(bytes:ByteArray) {error("此连接不支持文件传输")}
 }
 interface SessionExtension {
@@ -30,9 +32,9 @@ interface SessionExtension {
     fun renamed(peerId:String,name:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
-data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false)
+data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false)
 
-class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"}, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
+class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"},private val onIncomingFailure:(Throwable)->Unit={}, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
     val state = mutable.asStateFlow()
     private var generation = 0
@@ -43,6 +45,130 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private var removing = false
     private var activeTarget: PairingTarget? = null
     private var automaticActive = false
+    private val incomingPending=mutableSetOf<Job>()
+    private val peerTicket=PeerPairingTicket()
+    private var offerGeneration=0
+    private var offerWasPaused=false
+    private var offerPending=false
+    fun listening(endpoint:String) {
+        if(endpoint.isNotEmpty()){PairingProtocol.validateEndpoint(endpoint);require(endpoint.startsWith("wss://"))}
+        if(endpoint!=state.value.localEndpoint){cancelPairing();hidePairing();mutable.value=state.value.copy(localEndpoint=endpoint)}
+    }
+    fun showPairing() {
+        if(!state.value.loaded || !state.value.policy.wifi || state.value.localEndpoint.isEmpty()){message("请连接同一 Wi-Fi 后重试");return}
+        offerWasPaused=state.value.automaticPaused
+        disconnect()
+        val current=++offerGeneration
+        offerPending=true
+        scope.launch {
+            try {
+                val key=withContext(cryptoDispatcher){identity.publicKey(checkedDevices().isNotEmpty())}
+                if(current!=offerGeneration || state.value.localEndpoint.isEmpty())return@launch
+                offerPending=false
+                val qr=peerTicket.create(deviceName(),PairingProtocol.fingerprint(key),state.value.localEndpoint,now())
+                mutable.value=state.value.copy(pairingQr=qr,message="等待另一台设备扫码")
+            } catch(e:CancellationException){throw e} catch(_:Exception){if(current==offerGeneration){offerPending=false;message("绑定二维码无法生成，请检查设备身份或网络")}}
+        }
+    }
+    fun hidePairing(){offerGeneration++;offerPending=false;peerTicket.clear();mutable.value=state.value.copy(pairingQr="")}
+    fun cancelPairing(){if(!offerPending && state.value.pairingQr.isEmpty())return;incomingPending.toList().forEach {it.cancel()};hidePairing();if(!offerWasPaused)allowAutomatic()}
+    fun expirePairing(){if(state.value.pairingQr.isNotEmpty() && !peerTicket.valid()){cancelPairing();message("二维码已过期，请重新生成")}}
+
+    /** Called only by the bounded TLS listener; authentication and trust stay in this owner. */
+    fun incoming(raw:SecureConnection,source:String):Job=scope.launch {
+        val incomingJob=currentCoroutineContext().job
+        incomingPending.add(incomingJob)
+        var adopted:SecureConnection?=null
+        var current=-1
+        val invitation=offerGeneration
+        val lifecycleGeneration=generation
+        try {
+            require(raw.androidPeerV1 && state.value.loaded && state.value.policy.wifi && automaticActive && !removing)
+            val own=withContext(cryptoDispatcher){identity.publicKey(checkedDevices().isNotEmpty())}
+            val ownId=PairingProtocol.fingerprint(own)
+            val nonce=PeerPairingTicket.nonce()
+            val peer=withTimeout(15_000) {
+                raw.send("""{"v":1,"type":"challenge","server_id":"$ownId","challenge":"$nonce"}""")
+                val auth=PeerPairingTicket.auth(raw.receive())
+                require(withContext(cryptoDispatcher){PairingProtocol.verify(ownId,nonce,auth)})
+                val publicKey=PairingProtocol.decode(auth.public_key)
+                val id=PairingProtocol.fingerprint(publicKey);require(id!=ownId)
+                val endpoint=PeerPairingTicket.endpoint(raw.receive(),source)
+                val devices=checkedDevices()
+                val saved=devices.firstOrNull {it.deviceId==id}
+                require(saved!=null || devices.size<64)
+                if(auth.mode=="resume")require(saved!=null && saved.publicKey==auth.public_key && !state.value.automaticPaused)
+                else require(auth.mode=="pair" && invitation==offerGeneration && peerTicket.consume(auth.token))
+                TrustedComputer(id,auth.name,auth.public_key,endpoint,now())
+            }
+            require(automaticActive && state.value.policy.wifi && !removing)
+            // A pause, new scan, transport change or newer authenticated session cancels late auth.
+            require(generation==lifecycleGeneration || preferredIncoming(peer.deviceId,ownId))
+            val existing=state.value.connectedId ?: activeTarget?.serverId
+            require(existing==null || (existing==peer.deviceId && peer.deviceId<ownId))
+            if(peer.publicKey==PairingProtocol.b64(own))error("不允许连接自身")
+            store.save(peer)
+            val saved=checkedDevices()
+            ensureActive()
+            require(automaticActive && state.value.policy.wifi && !removing)
+            require(generation==lifecycleGeneration || preferredIncoming(peer.deviceId,ownId))
+            incomingPending.remove(incomingJob)
+            closeConnection()
+            current=generation
+            val socket=object:SecureConnection by raw {override val serverPublicKey=PairingProtocol.decode(peer.publicKey)}
+            adopted=socket;connection=socket;job=incomingJob
+            activeTarget=PairingTarget(peer.deviceName,peer.deviceId,peer.endpoint)
+            hidePairing();automaticBlocked.remove(peer.deviceId)
+            raw.send("""{"v":1,"type":"ready","server_id":"$ownId","session_id":"${PeerPairingTicket.nonce()}"}""")
+            extension?.connected(activeTarget!!,socket)
+            mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,busy=false,automaticPaused=false,androidPeer=true,message="已连接 · Wi-Fi")
+            if(socket.nameSyncV1)socket.send(PairingProtocol.encodeName(deviceName()))
+            receiveSession(socket,peer.deviceId,current)
+        } catch(e:CancellationException){throw e}
+        catch(error:Exception){runCatching {onIncomingFailure(error)};if(current==generation)message("设备连接已结束，请检查网络或重新绑定")}
+        finally {
+            incomingPending.remove(incomingJob)
+            adopted?.let {extension?.disconnected(it)};raw.close()
+            if(current==generation){connection=null;activeTarget=null;mutable.value=state.value.copy(connectedId=null,activeEndpoint="",busy=false,androidPeer=false)}
+        }
+    }
+
+    private suspend fun receiveSession(socket:SecureConnection,peerId:String,current:Int) {
+        while(true) {
+            val frame=try {socket.receiveFrame()} catch(e:java.io.IOException) {
+                if(e is javax.net.ssl.SSLException)throw SessionAuthenticationException("TLS 会话失败",e)
+                if(e is java.net.ProtocolException || e is java.nio.charset.CharacterCodingException)throw SessionProtocolException("会话消息无效",e)
+                throw TransportUnavailableException("通道已断开",e)
+            }
+            if(frame is SessionFrame.Text && socket.androidPeerV1 && frame.value=="{\"type\":\"revoke\"}") {
+                val ownsRemoval=!removing
+                if(ownsRemoval)removing=true
+                try {
+                    val pending=incomingPending.toList();pending.forEach {it.cancel()};pending.joinAll()
+                    store.remove(peerId);extension?.removed(peerId);automaticBlocked.add(peerId)
+                    mutable.value=state.value.copy(devices=checkedDevices(),message="对端已解除绑定")
+                    socket.send("{\"type\":\"revoked\"}");socket.flush();revoked?.complete(Unit);activeTarget=null;return
+                } finally {if(ownsRemoval)removing=false}
+            }
+            if(frame is SessionFrame.Text && frame.value=="{\"type\":\"revoked\"}") {
+                revoked?.complete(Unit)
+                if(generation==current){activeTarget=null;automaticBlocked.add(peerId);message("对端已解除绑定，请重新扫码")}
+                return
+            }
+            if(frame is SessionFrame.Text && PairingProtocol.isName(frame.value)) {
+                require(socket.nameSyncV1)
+                val name=PairingProtocol.parseName(frame.value)
+                ensureCurrent(socket,current)
+                store.rename(peerId,name)
+                ensureCurrent(socket,current)
+                activeTarget=activeTarget?.copy(name=name);extension?.renamed(peerId,name)
+                mutable.value=state.value.copy(devices=checkedDevices());continue
+            }
+            if(extension!=null)extension.frame(frame) else error("不支持的会话消息")
+        }
+    }
+    private suspend fun ensureCurrent(socket:SecureConnection,current:Int){currentCoroutineContext().ensureActive();check(generation==current && connection===socket)}
+    private fun preferredIncoming(peerId:String,ownId:String)=ownId>peerId && (state.value.connectedId==peerId || activeTarget?.serverId==peerId)
     private val automaticBlocked = mutableSetOf<String>()
     private var automaticIndex = 0
     private val automaticWake=Channel<Unit>(Channel.CONFLATED)
@@ -69,7 +195,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         val changed=automaticActive!=active
         automaticActive = active
         if(active && changed)automaticWake.trySend(Unit)
-        if (!active && (connection != null || job?.isActive == true || lookupJob?.isActive == true)) closeConnection()
+        if (!active && (connection != null || job?.isActive == true || lookupJob?.isActive == true || incomingPending.isNotEmpty())) closeConnection()
     }
     fun allowAutomatic() {
         automaticBlocked.clear()
@@ -163,7 +289,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (!policy.wifi && !policy.bluetooth) { closeConnection(); message("Wi-Fi 和蓝牙均已关闭") }
     }
     private fun connect(target: PairingTarget) {
-        closeConnection()
+        closeConnection(cancelIncoming=false)
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty() && !(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null)) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
         activeTarget = target
@@ -200,6 +326,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 ensureActive()
                 mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", message = "正在连接并验证 · " + if(route.endpoint.startsWith("bt://")) "蓝牙" else "Wi-Fi")
                 val devices = checkedDevices()
+                require(route.token.isEmpty() || devices.any {it.deviceId==route.serverId} || devices.size<64) {"可信设备数量已达上限"}
                 if (route.token.isEmpty()) require(devices.any { it.deviceId == route.serverId }) { "设备已解除绑定" }
                 val key = withContext(cryptoDispatcher) { identity.publicKey(devices.isNotEmpty()) }
                 val socket = withTimeout(15_000) { transport.open(route) }; opened = socket; connection = socket
@@ -212,9 +339,11 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     if (route.token.isNotEmpty()) require(route.expires > now()) { "绑定凭据已过期" }
                     val name=deviceName();require(PairingProtocol.validName(name))
                     val auth = AuthMessage(mode = if (route.token.isEmpty()) "resume" else "pair", public_key = PairingProtocol.b64(key), name = name, token = route.token)
+                    if(socket.androidPeerV1)withTimeout(10_000){while(state.value.localEndpoint.isEmpty())delay(50)}
                     val signature = withContext(cryptoDispatcher) { identity.sign(PairingProtocol.transcript(target.serverId, nonce, auth)) }
                     credentialsSent = true
                     socket.send(PairingProtocol.encode(auth.copy(signature = PairingProtocol.b64(signature))))
+                    if(socket.androidPeerV1)socket.send(PeerPairingTicket.encodeEndpoint(state.value.localEndpoint))
                     val ready = PairingProtocol.fields(socket.receive())
                     require(ready.keys == setOf("v","type","server_id","session_id") && ready["v"] == "1" && ready["type"] == "ready" && ready["server_id"] == target.serverId)
                     require(PairingProtocol.decode(ready.getValue("session_id")).size == 32)
@@ -228,32 +357,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route,socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, androidPeer=socket.androidPeerV1, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
                 if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
-                while (true) {
-                    val message = try { socket.receiveFrame() }
-                        catch (e: java.io.IOException) {
-                            if(e is javax.net.ssl.SSLException) throw SessionAuthenticationException("TLS 会话失败", e)
-                            if(e is java.net.ProtocolException || e is java.nio.charset.CharacterCodingException) throw SessionProtocolException("会话消息无效", e)
-                            throw TransportUnavailableException("通道已断开", e)
-                        }
-                    if (message is SessionFrame.Text && message.value == "{\"type\":\"revoked\"}") { revoked?.complete(Unit); if(generation==current){activeTarget=null; automaticBlocked.add(target.serverId); message("对端已解除绑定，请重新扫码")}; return@launch }
-                    if(message is SessionFrame.Text && PairingProtocol.isName(message.value)) {
-                        require(socket.nameSyncV1) {"未协商名称同步"}
-                        val name=PairingProtocol.parseName(message.value)
-                        ensureActive()
-                        if(generation!=current || connection!==socket) return@launch
-                        store.rename(target.serverId,name)
-                        val renamed=checkedDevices()
-                        ensureActive()
-                        if(generation!=current || connection!==socket) return@launch
-                        activeTarget=activeTarget?.copy(name=name)
-                        extension?.renamed(target.serverId,name)
-                        mutable.value=state.value.copy(devices=renamed)
-                        continue
-                    }
-                    if(extension!=null) extension.frame(message) else error("不支持的会话消息")
-                }
+                receiveSession(socket,target.serverId,current)
             } catch (_: TimeoutCancellationException) {
                 retry = !credentialsSent
                 if (generation == current && !retry) automaticBlocked.add(target.serverId)
@@ -271,7 +377,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             } finally {
                 if (attached) opened?.let { extension?.disconnected(it) }
                 opened?.close()
-                if (generation == current) { connection = null; mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false) }
+                if (generation == current) { connection = null; mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false,androidPeer=false) }
             }
             if (!retry || generation != current || index == routes.lastIndex) break
             message("当前通道不可用，正在尝试另一已开启通道；中断的文件需重新发送")
@@ -280,23 +386,28 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     fun disconnect() {
+        hidePairing()
         mutable.value = state.value.copy(automaticPaused = true)
         closeConnection()
         message("自动连接已暂停")
     }
-    private fun closeConnection() {
+    private fun closeConnection(cancelIncoming:Boolean=true) {
+        if(cancelIncoming)incomingPending.toList().forEach {it.cancel()}
         connection?.let { extension?.disconnected(it) }
         generation++; lookupJob?.cancel(); lookupJob = null; job?.cancel(); job = null; connection?.close(); connection = null; activeTarget = null
-        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, keySearching = false, message = "安全会话已断开；可信记录已保留")
+        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, keySearching = false,androidPeer=false, message = "安全会话已断开；可信记录已保留")
     }
     fun remove(id: String) {
         if (!state.value.loaded || removing) return
+        removing = true
+        val pending=incomingPending.toList()
+        pending.forEach {it.cancel()}
         automaticBlocked.add(id)
         if(state.value.busy && activeTarget?.serverId==id) closeConnection()
-        removing = true
         scope.launch {
             var remote = false
             try {
+                pending.joinAll()
                 val socket = if (state.value.connectedId == id) connection else null
                 if (socket != null) {
                     val ack = CompletableDeferred<Unit>(); revoked = ack

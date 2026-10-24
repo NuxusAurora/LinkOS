@@ -33,7 +33,7 @@ import dev.linkos.app.transfer.ReceivedFile
         PhoneHeader("聊天",action={TextButton(onClick=onConnection){Text("设备")}})
         Column(Modifier.weight(1f).padding(horizontal=20.dp)) {
             if(!typing) {
-                Text(pairing.devices.firstOrNull{it.deviceId==peer}?.deviceName?:"未连接电脑",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(pairing.devices.firstOrNull{it.deviceId==peer}?.deviceName?:"未连接设备",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(pairing.message!="等待设备连接")Text(pairing.message,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 if(pairing.connectedId==null)TextButton(onClick=onConnection){Text("连接设备")}
                 Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
@@ -48,7 +48,7 @@ import dev.linkos.app.transfer.ReceivedFile
                             Column(Modifier.padding(12.dp)) {
                                 Text(message.text)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text(if(message.outgoing)when(message.status){"delivered"->"已送达";"failed"->"未送达";else->"发送中"}else "电脑",style=MaterialTheme.typography.labelSmall)
+                                    Text(if(message.outgoing)when(message.status){"delivered"->"已送达";"failed"->"未送达";else->"发送中"}else pairing.devices.firstOrNull{it.deviceId==message.peerId}?.deviceName?:"对端",style=MaterialTheme.typography.labelSmall)
                                     TextButton(onClick={onCopy(message.text)},contentPadding=PaddingValues(horizontal=8.dp)){Text("复制")}
                                 }
                             }

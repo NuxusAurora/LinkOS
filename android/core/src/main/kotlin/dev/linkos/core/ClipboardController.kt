@@ -140,11 +140,12 @@ class ClipboardController(private val port:ClipboardPort,private val now:()->Lon
                     catch(_:Exception){lastText=previous;status="failed"}
                 }
                 output.send(ClipboardProtocol.encode(ClipboardControl(type="clipboard_ack",id=c.id,status=status)))
-                mutable.value=state.value.copy(detail=when(status){"applied"->"已收到电脑剪贴板";"disabled"->"共享剪贴板未开启";else->"系统剪贴板正忙，请重试"})
+                mutable.value=state.value.copy(detail=when(status){"applied"->if(output.androidPeerV1)"已收到对端剪贴板" else "已收到电脑剪贴板";"disabled"->"共享剪贴板未开启";else->"系统剪贴板正忙，请重试"})
             }
             "clipboard_ack" -> if(pending.remove(c.id)!=null) {
                 if(c.status!="applied" && lastSentId==c.id){lastText=null;lastSentId=null}
-                mutable.value=state.value.copy(detail=when(c.status){"applied"->"已同步到电脑";"disabled"->"电脑共享剪贴板未开启";else->"电脑未能写入剪贴板，请重新复制"})
+                val peer=if(output.androidPeerV1)"对端" else "电脑"
+                mutable.value=state.value.copy(detail=when(c.status){"applied"->"已同步到$peer";"disabled"->"${peer}共享剪贴板未开启";else->"${peer}未能写入剪贴板，请重新复制"})
             }
         }
     }

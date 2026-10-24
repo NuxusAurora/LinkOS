@@ -10,10 +10,12 @@ import dev.linkos.app.chat.ChatService
 import dev.linkos.core.PairingController
 
 /** App-lifetime network subscription; PairingController retains all security and pause decisions. */
-class AutomaticConnection(app:Application,controller:PairingController){
+class AutomaticConnection(app:Application,controller:PairingController,onNetworkChanged:()->Unit={}){
+    private val main=android.os.Handler(android.os.Looper.getMainLooper())
     private val callback=object:ConnectivityManager.NetworkCallback(){
-        override fun onAvailable(network:Network){controller.networkAvailable()}
-        override fun onLost(network:Network){controller.networkAvailable()}
+        private fun changed(){main.post {onNetworkChanged();controller.networkAvailable()}}
+        override fun onAvailable(network:Network){changed()}
+        override fun onLost(network:Network){changed()}
     }
     init {runCatching {app.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),callback)}}
 }

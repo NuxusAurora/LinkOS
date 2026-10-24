@@ -150,16 +150,17 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider("$tab/${page?.name.orEmpty()}") {
                         if(page==PhoneAction.Devices || page==PhoneAction.Add) Column {
-                            PhoneHeader(if(page==PhoneAction.Add)"添加电脑" else "设备管理",back={page=null})
+                            PhoneHeader(if(page==PhoneAction.Add)"添加设备" else "设备管理",back={page=null})
                             PairingScreen(pairingState, onScan = {
                             scanWasPaused=pairing.state.value.automaticPaused
                             pairing.controller.disconnect()
-                            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描电脑 LinkOS 的绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
+                            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描另一台设备的 LinkOS 绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
                         }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove,
                             onTransports = pairing.runtime::setTransports, onBluetooth = {chooseBluetooth(it)},
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport)
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,
+                            onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,

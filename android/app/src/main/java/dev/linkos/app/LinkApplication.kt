@@ -56,10 +56,14 @@ class LinkRuntime(val app:Application) {
     }
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
-    val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(),PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
-        extension=SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+    private val identity=PhoneKey()
+    val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
+        extension=PeerSessionRouter(
+            SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+            SessionRouter(listOf(ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
+    val peerListener=AndroidPeerListener(app,controller,identity,scope)
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
@@ -70,13 +74,13 @@ class LinkRuntime(val app:Application) {
     private var foregroundStop:Job?=null
     val appUpdates=dev.linkos.app.update.AppUpdates(app,scope)
     private val updatePrompts=dev.linkos.app.update.UpdatePrompts(app,scope,appUpdates)
-    private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller)
+    private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller){peerListener.networkChanged()}
     val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
     init {
         mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
         clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
-        scope.launch {while(isActive){delay(1000);audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
+        scope.launch {while(isActive){delay(1000);controller.expirePairing();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
         scope.launch(Dispatchers.IO){try{mediaClipboard.cleanAbandoned();fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表或临时媒体无法清理，请检查存储空间")}}
         scope.launch {files.state.collect {state->
             mediaClipboard.progress(state)
@@ -96,16 +100,18 @@ class LinkRuntime(val app:Application) {
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){
         foregroundStop?.cancel();foregroundStop=null
-        if(connectionActivity())controller.setAutomaticActive(true)
-        else foregroundStop=scope.launch {delay(500);if(!connectionActivity())controller.setAutomaticActive(false)}
+        if(connectionActivity()){controller.setAutomaticActive(true);peerListener.active(controller.state.value.policy.wifi)}
+        else foregroundStop=scope.launch {delay(500);if(!connectionActivity()){controller.setAutomaticActive(false);peerListener.active(false)}}
     }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
         controller.setPolicy(TransportPolicy(wifi,bluetooth))
+        refreshConnectionActivity()
     }
     fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean,address:String=""){
         if(controller.switchTransport(device,bluetooth,address))
             preferences.edit().putBoolean("wifi-enabled",!bluetooth).putBoolean("bluetooth-enabled",bluetooth).apply()
+        refreshConnectionActivity()
     }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}
     fun setDeviceName(value:String){
