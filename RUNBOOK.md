@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-2026-10-24连续流与胶囊打开开发中，基线0ac6dea；职责/契约/回归与阶段集中docs/verification/Transfer_Stream_2026-10-24.md，原日常版本保持，未把实现当验收。
+2026-10-24连续流与胶囊打开实现cd8a50b：FIFO后复用窗口节全回归/双APK-lint/API36双向100MiB入口，另运行TransferStreamTest、CopyGestureDeviceTest及AndroidPeerDeviceTest；#1069第一阶段通过。准确命令、协商/背压/EOF约束、实际预览及限制集中docs/verification/Transfer_Stream_2026-10-24.md；实体RD-097/099待集中，本轮日常安装待执行，不发布或推送。
 
 安卓互连（2026-10-24）：两端需包含本功能的新APK，同Wi-Fi，在“添加设备→显示二维码”生成120秒一次邀请，另一端“扫码绑定”；可信后复用聊天、文件/媒体及共享剪贴板。电脑5位码和蓝牙客户端保持，安卓接收端本轮仅Wi-Fi二维码；遵守原系统焦点/锁屏/接收开关。维护/测试命令见[android-peers.md](.agents/skills/linkos-feature-maintenance/references/android-peers.md)，实际证据/第二阶段限制见[记录](docs/verification/Android_Peers_2026-10-24.md)。不以模拟器双角色代替小米/vivo局域网和厂商后台验收。
 
