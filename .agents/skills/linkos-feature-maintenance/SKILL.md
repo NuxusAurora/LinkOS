@@ -215,3 +215,6 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 连接处直接切换 Wi-Fi/蓝牙维护入口见 [双通道指导](references/transports.md#连接处直接切换2026-10-23)，阶段按 Connection_Switch_2026-10-23 记录。
 
 0.2.18/code21已发布服务器：6d5e944/#986必要构建/签名/精确0.2.17差分/API36有效子项、#987导出、#988合入及#989原publisher一次发布和四公网完整SHA/四JSON/同版本双平台公告/官网链接通过。准确结果/失败更正/清理集中Release_0.2.18_2026-10-23记录；未安装日常/发布GitHub/推送，真实更新与RD-094待集中。
+
+
+0.2.21/code24候选/签名与公告状态见[更新指导](references/package-delta.md)及Release_0.2.21_2026-10-24.md，实体仍RD-097/098/099与原更新清单。

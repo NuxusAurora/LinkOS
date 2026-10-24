@@ -7,3 +7,26 @@
 连续传输与胶囊功能沿用cd8a50b/#1069、Android互连沿用4c481d9/baa7a46/#1064；新版本签名、实际差分与API36更新定向验证待本轮执行。实体RD-097/098/099及更新RD-059/060/066继续待集中，不以服务器发布或版本构建替代。
 
 #1084有效子范围：core171、Node38、公告3/发布13/差分5、双APK与API36更新3项通过。lint因本任务生成local.properties冒号未转义失败，产品源码未变；已释放票，修正ignored本地配置并重新取号，仅强制重跑lint分析/报告与剩余签名差分检查。
+
+## 第一阶段完成
+
+实现 `43d2d44be08afb9e3b4b102f43330d133e4c5937`。#1085强制lint分析/报告通过（0错误/52警告/6提示）、正常优化release签名NSIS构建5m35s、原生组件隔离COM/实际Start取帧Stop回归通过。Rust更新相关23项通过、0忽略，含原pinned公钥/受签版本/篡改拒绝、精确0.2.20 Windows差分、手机更新门槛与内嵌APK缓存；测试主包opt0/依赖release仅验证测试行为，正式NSIS仍正常优化。首个测试命令误传包内不存在的custom-protocol，编译前拒绝，改为原tauri/custom-protocol后通过，产品源码未变。首个API调用误传实例根目录而非state子目录只读失败，正确目录重读成功。
+
+官方LinkOS_API36/emulator-5580、Android16/API36：#1084公告/设置3项，#1085实际0.2.20→0.2.21 APK重建、原完整签名集合/篡改拒绝1项通过。旧release-delta夹具同盘改名保全并原样恢复，未操作实体手机。APK九份公告assets与源逐字节相同。NSIS提取原生EXE/API实际0.2.21，测试实例禁止网络更新且无模拟设备；包内两原生组件与本轮native输出SHA一致。实例/reverse/AVD及构建测试进程已结束后释放资格。
+
+587项归一化输入映射文件SHA `f19ef060673f5c90d8631b4928a92dba747c465b62b0658b4bbd38d88f6e540d`，构建/提交前一致。包内EXE SHA `007f3b1bc43657ae02b7026afd158cca77ee75aa8f5ef3ffb6cd044964ff2228`。APK原证书fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783。
+
+## 固定载荷
+
+| 文件 | 字节 | SHA256 |
+| --- | ---: | --- |
+| LinkOS_0.2.21_x64-setup.exe | 19042629 | `25c34de1c307345f95495a87a922e2eccea4a06e55b9f3d641bcb7cd63cd03cb` |
+| LinkOS.apk | 40876402 | `c4c2c27bb85dc09a917177936d3d49c665849685e3adbd424f8e505eb1e96606` |
+| windows-from-0.2.20.ldp | 18999065 | `be3558759d43235e16425244c9daf16b6f635448fb3505e5be4c5f50fa6ba344` |
+| android-from-0.2.20.ldp | 7241852 | `664f4926bc2ec2a9d179a6b33124def0b4d6a73626551fd7f5ee06989efc7926` |
+
+精确公开基线NSIS SHA d681761e98ac92e6f6516291f18e420b102a8ac2e7b39c7fd281de82cdb42250、APK SHA ea9c179f01edea932463af0db0602800282bf337e21ed01a21e89d0746b6ad99，取自原服务器不可变路径并核对历史记录。Python双端逐字节重建通过；Windows差分接近完整包，不宣称显著节省。
+
+限定解耦复核通过：最终diff仅既有八处版本字段/phone_update门槛及唯一公告源，更新/签名/差分/安装/信任/回滚仍归原模块，未增加业务状态、反向依赖或资源生命周期。原业务功能沿用已验证来源，不把本轮定向结果扩为实体性能/蓝牙/OEM或新UI视觉通过。
+
+当前状态：候选已验证，等待固定导出、FIFO快进main及原publisher一次发布；不替换日常客户端、不发布GitHub、不推送Git。
