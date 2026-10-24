@@ -25,6 +25,18 @@
 
 公告采用实际在线页面的追加保留方式：原SHA `6da2bc46aaf1bd5a38d5fc680d1b70ddea4e47572910f95d5825ce703cf33381`，新SHA `05ddbabd42bed17c14c316a3010260b8fbcfdf391a7c358b1e75b9b7e496e1f4`，Markdown源SHA `34ea3e3016eb4f46a81ffc434982ddd443a84242d8f416949b0a0581dbdc0917`；移除新增article后原页面逐字节一致，Windows0.2.17/Androidcode20链接与包身份一致，不重跑首次页面生成器、不改通用官网源码。
 
-## 发布与清理
+## 正式发布与核验
 
-当前仅本地候选已验证，待FIFO合入、一次正式上传/发布及四公网JSON/四完整SHA/同版本公告/官网卡片核验。原始任务载荷/日志/截图/备份与独占构建缓存待发布无依赖后清理；正式新旧服务器载荷保持。管理工具此前将本聊天worktree视为primary，不能删除，后续按实际结果记录。唯一真机清单保持待集中，发布不自动关闭旧条目。
+#969将main be83a2d精确快进到固定候选`0786bd30cb996ffa9edd53ebc68a9c5102377af2`，合后469输入规范化摘要与#967一致、checkout干净后立即释放。#970唯一一次SCP上传后，原publisher在aurora-release锁下一次published；服务器UTC 2026-10-24 02:37:53（洛杉矶2026-10-23 19:37:53）。Windows0.2.17、Android0.2.17/code20完整包/差分和latest均已生效。
+
+四公网完整载荷长度/SHA与表格一致、四份latest/delta JSON与固定候选一致；服务器四新载荷及旧0.2.16两完整包SHA保持。公告在原页面SHA守卫下追加，仅修改LinkOS单页；公网完整页面SHA `05ddbabd42bed17c14c316a3010260b8fbcfdf391a7c358b1e75b9b7e496e1f4`与本轮源文一致，同版本两平台下载链接正确，移除新article后旧页面逐字节保留。官网index→app→tools-view的0.2.17缓存链、LinkOS双平台下载与公告入口均通过；未声称公告浏览器视觉或实体安装验收。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.17/LinkOS-0.2.17-setup.exe) · [Android 12+](https://nuxusaurora.cn/updates/linkos/android/20/LinkOS.apk) · [更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。未手动安装日常两端、发布GitHub或推送私有源码；实际UAC/蓝牙/电话/相册清理与真实更新异常仍按唯一清单。
+
+## 清理与交接
+
+同aurora-release锁内核对receipt/source/四新两旧SHA及精确绝对路径、无符号链接后，删除唯一上传/home/ubuntu/linkos-release-017-20261023、同名-announcement与/var/backups/nuxus-homepage/linkos-0.2.17-20261024023753：27文件、77,214,222逻辑字节，实际路径均已不存在；正式新旧载荷及公告保持，SSH/核验结束后释放#970。
+
+本地预清理核对独占根、worktree app/core build/.gradle/.kotlin、Windows dist/target/gen、stopped且无API清单的release017 profile，共13051文件、5,910,400,128逻辑字节；随后连同少量最终回执和local.properties实际删除，所有精确路径已核不存在。清理到junction检查时因PowerShell7 Target为字符串、旧代码按数组取首字符而停止；只读确认类型后更正判定，两个自有junction已解除，共享.tools/node_modules/Gradle保持。统计未在首次异常前输出，故上述为预清理值，不称最终精确合计或测得的物理净释放量。原始包/日志/截图/临时脚本/备份与清单均不再可用，仅保留本记录文字与摘要。
+
+管理工具此前对同一worktree明确返回primary checkout保护拒绝；本轮不绕过保护、不手工删除源码。C:/Users/jacky/.codex/worktrees/firewall-consent/LinkOS及已合入分支保留，已无本轮大缓存/活动测试/构建或未保存内容。#971仅六文档静态收尾，不追加运行变更或重复发布。

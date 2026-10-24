@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-0.2.17/code20候选584e261已完成#967/#968必要双端签名/精确0.2.16差分/API36更新与包内EXE0.2.17验证，待服务器发布及公告核验；实际UAC/蓝牙/电话/相册与真实更新仍唯一清单。配方、摘要及后续状态集中[发布记录](docs/verification/Release_0.2.17_2026-10-23.md)，本轮不安装日常/推送。
+正式0.2.17/code20已发布服务器：584e261/#967/#968必要双端签名/精确0.2.16差分/API36更新及包内EXE通过，#969固定0786bd3合入，#970原发布器一次发布与四公网完整SHA/四JSON/同版本双平台公告/官网入口核验通过。服务器暂存备份及约5.91GB本地预核任务产物已清理，共享依赖保持，源码worktree因既有primary保护保留；未安装日常/发布GitHub/推送。准确失败更正、版本/摘要/清理及实体限制集中[发布记录](docs/verification/Release_0.2.17_2026-10-23.md)，真实UAC/蓝牙/电话/相册及更新仍唯一清单。
 
 电话默认手机音频（e9481a8）：耳机直接连接手机，双端开启可信通知同步，电话通知按能力协商显示真实原按钮。GET `/v1/calls`只读当前电话视图（audio=phone），POST `/v1/calls/action`严格接收device/id/revision/action，只执行当前原button；调用仍用`scripts/desktop-api.py --path ... --method POST --json ...`，不接受号码/任意Intent/回复文本。UI共用通知Hub，缺少按钮在手机处理；旧式通知锁屏仍需解锁，不显示虚假计时/耳机连接。完整入口、兼容/生命周期和重跑命令见[电话指导](.agents/skills/linkos-feature-maintenance/references/phone-calls.md)。最终#953第一阶段通过（复用#950/#941子范围），真实耳机/OEM/锁屏/连续来电与蓝牙承载待RD-092；准确失败及摘要见`docs/verification/Phone_Control_2026-10-23.md`。本地main已含eb837e9并经#960核对，工作区/任务缓存已清理；本轮电话功能尚未更新日常安装/发布/推送。
 
