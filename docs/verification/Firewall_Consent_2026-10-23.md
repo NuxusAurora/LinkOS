@@ -2,7 +2,7 @@
 
 ## 实现与范围
 
-基线main `0b63f315f2eb47e14540adb011c7c51007a53ecb`，独立`codex/firewall-consent`。连接设置增加只读检查/重新检查及授权按钮；原生Yes/No确认、Windows UAC后，仅当前EXE的TCP53317/UDP53318入站、本地子网、专用/公用网络。复用同一服务的GET /v1/firewall及POST /v1/firewall/allow（严格空对象）。不修改蓝牙、域策略、其他规则或防火墙开关；固定Windows系统目录获取PowerShell，不依赖环境变量。完整边界及复跑入口集中[维护指导](../../.agents/skills/linkos-feature-maintenance/references/firewall.md)。
+实现`a51f5bce0d68f02150d9221afd0b90cde6ec8384`。基线main `0b63f315f2eb47e14540adb011c7c51007a53ecb`，独立`codex/firewall-consent`。连接设置增加只读检查/重新检查及授权按钮；原生Yes/No确认、Windows UAC后，仅当前EXE的TCP53317/UDP53318入站、本地子网、专用/公用网络。复用同一服务的GET /v1/firewall及POST /v1/firewall/allow（严格空对象）。不修改蓝牙、域策略、其他规则或防火墙开关；固定Windows系统目录获取PowerShell，不依赖环境变量。完整边界及复跑入口集中[维护指导](../../.agents/skills/linkos-feature-maintenance/references/firewall.md)。
 
 ## 第一阶段：Windows 本机隔离与自动验证
 
@@ -39,7 +39,7 @@ UI实际使用ios-hig-design的层级/44px/系统确认/状态反馈及avoid-ai-
 
 ## 第二阶段与限制
 
-实际普通实例原生确认的接受/拒绝、UAC接受/取消/超时、真实规则添加/重授权/部分失败、企业/第三方防火墙、手机LAN发现/连接及蓝牙独立性均未执行，待唯一真机清单登记。当前机器只读结果profiles=4（公用）、防火墙开启、configured=false、restricted=false。Windows系统蓝牙配对不授予LAN放行；代码restore_channels_at在Wi-Fi失败后仍尝试RFCOMM，无本轮蓝牙连接实测。
+实际普通实例原生确认的接受/拒绝、UAC接受/取消/超时、真实规则添加/重授权/部分失败、企业/第三方防火墙、手机LAN发现/连接及蓝牙独立性均未执行，统一登记RD-093，待用户集中真机测试。当前机器只读结果profiles=4（公用）、防火墙开启、configured=false、restricted=false。Windows系统蓝牙配对不授予LAN放行；代码restore_channels_at在Wi-Fi失败后仍尝试RFCOMM，无本轮蓝牙连接实测。
 
 ## 合入与清理
 
