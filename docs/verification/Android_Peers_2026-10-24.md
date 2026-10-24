@@ -4,6 +4,18 @@
 
 ## 本地主线与清理
 
+## 用户手动安装包
+
+用户追加要求“打包新版APK给我，我装到小米手机和vivo平板上试试”。#1070从本任务独立worktree的固定72fa73fa8857f50996633965da8a14c8bd15aaa1导出，产品源码/协议/scripts/docs/releases与已测baa7a46的Git差异为空，构建前后也无本轮产品源码改动。复用现有JDK21、SDK36和Gradle依赖，`gradlew.bat :app:assembleDebug --offline --no-daemon --max-workers=2 --console=plain --project-cache-dir <任务缓存>/gradle-project`成功（1m1s），没有为打包重跑整套回归或启动AVD/操作真机；功能/解耦结论仍限#1064及#1063有效范围。
+
+apksigner verify/print-certs成功，原签名证书SHA256 `fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783`保持；aapt核包名dev.linkos.app、0.2.20/code23、minSDK31/target36。ZIP CRC与实际DEX内AndroidPeerListener/PeerTlsCertificate入口核对通过；交付副本完整SHA一致。包40875495字节，SHA256 `7e30271260a232bb5a6016af8595a2c6bb240a1675c8aa5fa93637b62f429d47`，保存C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，保留这一份用户实际安装依赖。此重建SHA与#1064旧APK不同，不声称字节复现或本轮已安装/运行；原源码功能证据不扩大为两实体通过。
+
+这是含安卓互连的0.2.20同版本本地测试包，不替换官网下载包、不改电脑版本；两端都安装同一APK，可原签名覆盖，无需卸载/清数据。两端Android12+、同Wi-Fi，任一端显示二维码，另一端扫码，按RD-098执行；本轮未安装小米/vivo、未发布/推送。之后main合入的cd8a50b连续流及胶囊打开不包含在此固定72fa73f包内，不能混用新main功能结论。
+
+辅助PS的Get-FileHash命令不可用及一次内联Python引号错误只影响哈希输出，在签名/包校验已完成后改独立Python标准库校验/导出同一APK；未改产品或重复构建。构建/校验进程结束、#1070 passed释放后，按精确路径/无跟踪内容/无重解析点校验，删除本worktree app/build（2117文件108878806字节）、core/build（495文件3947722字节）、空android/.kotlin及D:/tool/LinkOS/.builds/android-peers-apk-20261024（17文件1837095字节），共2629文件114663623逻辑字节。原始日志/校验输出/打包脚本现不可用；Downloads交付APK、共享依赖与干净源码checkout保留，前轮管理归档primary保护不强行绕过。#1072仅文档收尾，不增加设备验收范围。
+
+### 前轮主线合入和清理
+
 #1065在干净main将0ac6dea8e66a898a1c7335699526f439c2152d72以`merge --ff-only`快进固定928f65fe7985d37c4c9f383f082c31621b18f6c3（含已测baa7a46和静态核对文档），核对HEAD精确相等、Git结束且工作区干净后立即释放。合后353输入路径相同，逐文件归一化内容无差异；仅1项原始换行差异，main原始汇总900607536ed8a9322a0800548b1a7afbae68ee0528880686c3beca43e71f0a2d，双方归一化清单摘要ac8c5a9af2c4e066155e44c9c1bb9af674bbbc5f86a7708f28447951ffe19dd6。票据备注“已静态比对”细化为本次合后归一化比较，不复用原始总SHA宣称字节完全相同；未新增运行/设备测试，未推送。
 
 合入并释放后核对本任务无活动构建/测试：仅早期失效rtk/pwsh包装进程35212/42800无实际子构建，已结束包装，未停止共享Java守护进程。Windows精确路径、无跟踪内容/重解析点校验后，删除自身worktree android/app/build（3972文件154574606字节）、android/core/build（989文件7306268字节）、空android/.kotlin，以及D:/tool/LinkOS/.builds/android-peers-20261024（60文件10709916字节），合计5021文件172590790逻辑字节；这些原始日志/截图/XML/APK/摘要及诊断脚本现不可用。仅移除自身.tools junction，D:/tool/LinkOS/.tools共享依赖及已安装AVD应用/原身份/用户收件保留，不声称精确净磁盘释放量。

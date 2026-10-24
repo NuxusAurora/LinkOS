@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+小米/vivo手动试用包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，0.2.20/code23同版本本地测试包，沿原签名可覆盖安装；两端都用此包，Android12+、同Wi-Fi，一端添加设备→显示二维码，另一端扫码。固定源码72fa73f，未包含之后连续流改动，也非官网正式0.2.20字节；完整SHA/校验与限制见[打包记录](docs/verification/Android_Peers_2026-10-24.md#用户手动安装包)，RD-098保持待测。
+
 2026-10-24连续流与胶囊打开实现cd8a50b：FIFO后复用窗口节全回归/双APK-lint/API36双向100MiB入口，另运行TransferStreamTest、CopyGestureDeviceTest及AndroidPeerDeviceTest；#1069第一阶段通过。准确命令、协商/背压/EOF约束、实际预览及限制集中docs/verification/Transfer_Stream_2026-10-24.md；实体RD-097/099待集中，本轮日常安装待执行，不发布或推送。
 
 安卓互连（2026-10-24）：两端需包含本功能的新APK，同Wi-Fi，在“添加设备→显示二维码”生成120秒一次邀请，另一端“扫码绑定”；可信后复用聊天、文件/媒体及共享剪贴板。电脑5位码和蓝牙客户端保持，安卓接收端本轮仅Wi-Fi二维码；遵守原系统焦点/锁屏/接收开关。维护/测试命令见[android-peers.md](.agents/skills/linkos-feature-maintenance/references/android-peers.md)，实际证据/第二阶段限制见[记录](docs/verification/Android_Peers_2026-10-24.md)。不以模拟器双角色代替小米/vivo局域网和厂商后台验收。

@@ -1157,6 +1157,8 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 
 ## 2026-10-24 · RD-098 Android 手机/平板可信互连
 
+用户手动安装准备：#1070已导出固定72fa73f的0.2.20/code23同签测试APK到C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，40875495字节，SHA256 `7e30271260a232bb5a6016af8595a2c6bb240a1675c8aa5fa93637b62f429d47`，包/原证书/ZIP与互连接收入口通过。用户自行装小米手机/vivo平板，本轮未代装/未实体试用，原步骤/标准及“待用户集中真机测试”保持；固定包不含之后cd8a50b的连续流/胶囊打开，准确边界见[打包记录](Android_Peers_2026-10-24.md#用户手动安装包)。
+
 最终验收版本更新：整合`baa7a4684141e18ef268a905a38a0933e39cfce6`包含main0ac6dea/0.2.20和文件窗口；#1064 core168/双APK/lint0、API36业务安全/QR6及ConnectionSwitch同源独立重跑1通过，准确首次坐标异常/摘要见专项记录。安卓接收本轮回退逐块，旧电脑能力保留；本条所有实体准备、步骤与标准保持，仍**待用户集中真机测试**。
 
 - 状态：**待用户集中真机测试**。实现`4c481d9b5a44da0c10a982945aedc9577e93a736`；第一阶段#1061有效core163/真实Android TLS双身份业务2/PinnedTrust2/原生Clipboard1及#1063最终二维码3/主页媒体入口2、双APK/lint通过；准确摘要与限制见[记录](Android_Peers_2026-10-24.md)。单AVD两个真实Keystore/Room/网络角色不代替两台实体。
