@@ -1,6 +1,6 @@
 # APK 连接操作同行布局（2026-10-23）
 
-基线 `3c7deac7c1a743c2aaada42577432a0e2bf4dcf2`，独立 `codex/connection-inline`。用户要求 Wi-Fi/蓝牙在重新连接/正在连接右侧，同高且一行放下。
+实现 `78a40b4f17cf7593b6cfe3d33e339fcda1db49ee`，基线 `3c7deac7c1a743c2aaada42577432a0e2bf4dcf2`，独立 `codex/connection-inline`。用户要求 Wi-Fi/蓝牙在重新连接/正在连接右侧，同高且一行放下。
 
 `PhoneLayout.kt::ConnectionTransportRow` 统一首页与 `PairingScreen` 设备管理布局：左侧重连动作/连接中/已连接，右侧两种通道；按钮48dp、8dp间隔，左侧弹性宽度，文本单行。原首页与管理重连启用条件分别保留；通道选中继续取认证快照，busy禁用。无协议、权限、持久化或连接控制器改动。
 
@@ -17,3 +17,5 @@
 源码摘要：PhoneLayout.kt `882f29df2de5cf501d8bc6a6a82d2df38f3b8a70a5c6373a711f8a3a3828fe2f`；PairingScreen.kt `887e40b096fa4cc63994d6f1bb371973d323b62b246673de39b48a12f13cb624`；最终测试 `7f8bf7a70f76848de1104a14bde0d2a394034df08ce153754f590569738b1ea3`。APK SHA256 `c7a7e43fe4c6ec25da995363b2557bd50990f02064eaf3e7b43e2ea6a02eeee2`；测试APK `26409cfbe54f96fa7bba9feb07b4bd346468b2d34de7b282c33d6e3f87953cff`。
 
 限定解耦复查通过：首页和管理只组合纯呈现Row、只读快照与原回调；各自原重连启用条件保留，无业务、权限、协议或资源生命周期耦合新增。真实蓝牙/双端/系统DPI及完整Activity观感仍待用户集中真机验收，见RD-094布局补充；不发布或替换日常安装。
+
+收尾：本任务模拟器/测试/编译进程已结束、#1006已释放，设备自有截图与诊断已删，夜间原设置yes保持。本worktree的 `.builds/connection-inline`、Android app/core build、`.gradle`、`.kotlin`及误建的空`android/.builds`已逐项核对归属/无跟踪与重解析点后删除并确认不存在，共3645文件、147,254,595逻辑字节；原始APK/截图/日志/报告不再可用，保留本摘要和共享工具/下载依赖。
