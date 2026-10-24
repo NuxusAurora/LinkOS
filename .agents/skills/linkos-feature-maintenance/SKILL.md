@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+Windows防火墙状态及用户确认放行维护：[防火墙指导](references/firewall.md)，第一阶段/实体结果按本轮记录。
+
 2026-10-23手机耳机电话通知控制e9481a8，最终#953真实API36接听/拒接/挂断/旧revision及限定解耦通过；call元数据协商、旧式持续通知、原按钮/锁屏白名单、GET /v1/calls及POST /v1/calls/action、电话优先卡片入口见[电话指导](references/phone-calls.md)，实体RD-092待集中。声音固定手机，缺少原按钮仍在手机处理。消息反馈f618367/简约面板b5a87ab与RD-091维护[通知指导](references/notifications.md)；Windows HFP历史失败不作为当前方案门槛。
 
 2026-10-23相册读取动效、修改日期筛选/逐项勾选、页/文件边界暂停与暂停后显式清理实现59d15b0，第一阶段#952/#949有效子范围通过、#954已合入、#955日常电脑EXE87551c37已安装及数据保全通过；13209文件/6,490,081,595逻辑字节任务产物已删、工作区归档且登记移除。维护入口[相册指导](references/album-backup.md)，准确证据/合后换行核验更正/未测集中docs/verification/Album_Controls_2026-10-23.md；实体新增范围统一RD-090，手机原件未清理，不发布/推送。

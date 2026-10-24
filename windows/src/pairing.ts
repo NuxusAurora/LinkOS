@@ -1,3 +1,4 @@
+import { mountFirewall } from "./firewall";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {connectionLabel} from "./connection-presentation.mjs";
 
@@ -15,9 +16,10 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     <label for="computer-name">电脑名称</label><input id="computer-name" value="我的电脑" maxlength="64" autocomplete="off"><button id="computer-name-save" class="secondary">保存名称</button>
     <label for="local-ip">Wi-Fi 地址</label><select id="local-ip" aria-label="电脑的局域网地址"></select>
     <div class="transport-options"><label><span>Wi-Fi</span><input id="wifi-enabled" type="checkbox" role="switch" aria-label="开启 Wi-Fi 连接服务"><small id="wifi-status">读取中</small></label><label><span>蓝牙</span><input id="bluetooth-enabled" type="checkbox" role="switch" aria-label="开启蓝牙连接服务"><small id="bluetooth-status">读取中</small></label></div>
-    <p>蓝牙首次使用需在系统设置中配对。</p><p id="connection-diagnostic" role="status"></p>
+    <div id="firewall-settings"></div><p>蓝牙首次使用需在系统设置中配对。</p><p id="connection-diagnostic" role="status"></p>
     </div></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
+  mountFirewall(el("firewall-settings"), notify);
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");
   let snapshot: SessionSnapshot | undefined;

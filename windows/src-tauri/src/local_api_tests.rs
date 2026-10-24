@@ -237,3 +237,12 @@ async fn audio_http_shares_ui_hub_and_exact_stop_is_instance_scoped(){
     assert!(!dir.join("a/local-api.json").exists());assert!(!dir.join("b/local-api.json").exists());
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn firewall_routes_never_accept_caller_paths_ports_or_scripts() {
+    let get=parse_header(b"GET /v1/firewall HTTP/1.1\r\n\r\n").unwrap();
+    assert!(matches!(route(&get,b""),Ok(Command::FirewallStatus)));
+    let post=parse_header(b"POST /v1/firewall/allow HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    assert!(matches!(route(&post,b"{}"),Ok(Command::FirewallAllow)));
+    for body in [r#"{"port":80}"#,r#"{"program":"other.exe"}"#,r#"{"script":"anything"}"#,r#"{"confirmed":true}"#,r#"[]"#,r#"null"#] {assert!(route(&post,body.as_bytes()).is_err(),"{body}");}
+}

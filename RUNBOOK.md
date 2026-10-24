@@ -1490,3 +1490,7 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 
 2026-10-22 聊天栏已压至44px、默认一行；实现4d3a8cf，#832必要构建及Edge浅深/宽窄四组通过，未跑大量回归。主窗/浮窗共用；多行滚动、发送/草稿边界保持。合入/电脑安装与清理集中docs/verification/Chat_Flatter_2026-10-22.md；实体/DPI仍RD-067。
+
+## Windows 防火墙状态与授权
+
+连接设置→局域网防火墙：重新检查/授权放行。用户确认及UAC后仅当前EXE的TCP53317、UDP53318入站，本地子网、专用/公用配置；不会因系统蓝牙配对自动放行。状态含策略/可能阻止和关闭提示，不代表真实网络可达。GET /v1/firewall、POST /v1/firewall/allow（严格{}，原生确认仍由用户处理）；测试实例拒绝写入。源码、生命周期与复跑范围见[维护指导](.agents/skills/linkos-feature-maintenance/references/firewall.md)。第一阶段#964 Windows隔离/自动及界面通过（后端有效子范围#963复用），实际UAC写入与手机联通待集中；准确版本/失败更正见docs/verification/Firewall_Consent_2026-10-23.md，不替换日常。

@@ -1,0 +1,7 @@
+.firewall-settings { margin-block: 20px; }
+.firewall-settings h4 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.firewall-settings p { margin: 0 0 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.firewall-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.firewall-actions button { min-height: 44px; }
+.firewall-settings button.secondary { background: var(--shell-surface, #fff); color: var(--shell-ink, #1d1d1f); border-color: var(--shell-line, #ceced4); }
+.firewall-settings button.secondary:hover:enabled { background: var(--shell-tonal, #eaf2fc); }

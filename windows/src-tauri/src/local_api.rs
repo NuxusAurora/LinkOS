@@ -94,6 +94,8 @@ fn authorize(request:&Request,port:u16,token:&str)->Result<(),u16>{
 }
 fn route(request:&Request,body:&[u8])->Result<Command,u16>{
     match (request.method.as_str(),request.path.as_str()){
+        ("GET","/v1/firewall")=>Ok(Command::FirewallStatus),
+        ("POST","/v1/firewall/allow")=>serde_json::from_slice::<serde_json::Map<String,Value>>(body).map_err(|_|400).and_then(|value|if value.is_empty(){Ok(Command::FirewallAllow)}else{Err(400)}),
         ("GET","/v1/status")=>Ok(Command::Status),
         ("GET","/v1/ui/notification-center")=>Ok(Command::NotificationCenterStatus),
         ("POST","/v1/ui/notification-center")=>serde_json::from_slice(body).map(Command::NotificationCenter).map_err(|_|400),
@@ -154,7 +156,7 @@ async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler,mut
       })=>result,
     };
     let (status,value)=match result {
-        Ok(Ok(command))=>match timeout(Duration::from_secs(if matches!(&command,Command::Operations(crate::desktop_operations::Command::Thumbnail(_))){100}else{30}),handler(command)).await{
+        Ok(Ok(command))=>match timeout(Duration::from_secs(if matches!(&command,Command::FirewallAllow){150}else if matches!(&command,Command::Operations(crate::desktop_operations::Command::Thumbnail(_))){100}else{30}),handler(command)).await{
             Ok(Ok(value))=>(200,value),Ok(Err(message))=>(409,json!({"error":"operation_failed","message":message})),Err(_)=>(504,json!({"error":"operation_timeout"})),
         },
         Ok(Err(status))=>(status,json!({"error":"request_rejected"})),Err(_)=>(408,json!({"error":"request_timeout"})),

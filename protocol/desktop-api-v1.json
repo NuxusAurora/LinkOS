@@ -23,6 +23,17 @@
   "endpoints": [
     {
       "method": "GET",
+      "path": "/v1/firewall",
+      "result": "Read-only Windows Firewall snapshot: configured, restricted (conservative policy/block warning), disabled, profiles. Does not prove LAN reachability or cover third-party firewall."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/firewall/allow",
+      "body": {},
+      "result": "Explicit native confirmation then Windows UAC. Fixed current executable, TCP53317/UDP53318 inbound, Private/Public, LocalSubnet only. Test instances reject modification before any dialog. Rechecks status; cancellation, failure and partial configuration are not success. Operation timeout 150 seconds."
+    },
+    {
+      "method": "GET",
       "path": "/v1/peripherals/devices",
       "result": "Read-only local media helper/camera status, recognized automatic audio receivers in audio and remaining render endpoints in manual_audio. Only an explicit desktop peripheral_request.audio may select manual_audio; never an implicit default or phone-provided override. Endpoint format/availability is revalidated on start."
     },
