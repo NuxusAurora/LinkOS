@@ -32,3 +32,7 @@ Android 自动恢复仍由 `PairingController`、Keystore 和 Room 拥有。已�
 - Android core `originalTrustAutomaticallyResumesAfterColdStartAndSeveralDaysWithoutPairingToken`：新控制器及三天时钟偏移，仍同一可信记录和 resume。
 - `scripts/identity-resume-device-test.py --ticket <票> --owner <owner> --host-exe <本轮Rust测试EXE> --apk <本轮APK> --test-apk <本轮测试APK> --output <独占证据目录>`：只允许官方 `emulator-5580`，真实 Keystore/Room/TLS，三次宿主进程、手机冷启及一次同APK覆盖安装，独立测试 DB/alias 与错误 pin 拒绝，结束清理。三天是控制器时钟注入，不能称真实隔夜；同版本 install-r 不等于下一版本正式 NSIS/APK 更新。
 - 实际正式 EXE 验收须核对桌面上下文下的真实 EXE SHA/版本、实际数据目录、原 DPAPI 与信任权限，观察已认证原手机自动恢复。自然次日、开机/OEM、下一版本正式安装仍进唯一真机清单，不能拿影子文件或构建通过替代。
+
+## 0.2.17 普通电脑实际安装补记
+
+用户授权保留绑定设置更新电脑；#972已通过原API明确check/install一次、实际差分/签名NSIS与正常桌面安装重启，原身份/1绑定/9持久配置及87收件SHA保持。安装后必须同时核对正常桌面物理数据路径、API与安装记录版本、实际EXE与正式NSIS提取摘要，以及update-cache/current-installer.exe与正式完整包摘要；不能仅据launcher PID或逻辑AppData路径判定。备份限当前用户/SYSTEM ACL，收件基线必须使用实际files.received_dir，所有JSON显式UTF-8；原始资料按完成清理规则删除。完整准确证据/限制集中docs/verification/Desktop_Update_0.2.17_2026-10-23.md；原手机离线，不能推广为重连/蓝牙/防火墙UAC通过，无运行源码/协议改变。
