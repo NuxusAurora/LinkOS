@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.22/code25候选：原build-release.ps1/package-release.py/publish-linkos.py流程，精确公开0.2.21/code24作为双端差分基线；唯一公告docs/releases/0.2.22.md须在构建前同步，Android六字段保持。#1112必要签名/实际差分/API36更新及包内EXE通过，命令/摘要/复用与当前发布状态集中[记录](docs/verification/Release_0.2.22_2026-10-24.md)；不把发布或模拟器当实体安装通过。
+
 相册预览：两端包含1692a9b后，可信Wi-Fi读取列表先可用，固定56px槽按可见行串行取160px JPEG，旧端/失败占位。Tauri album_thumbnail、本机POST /v1/album-backup/thumbnail仅{id,entry}；接口与取消/缓存边界见[维护指导](.agents/skills/linkos-feature-maintenance/references/album-backup.md#按需缩略图与权限短句2026-10-24)。先FIFO运行core/Rust/Node、双APK/lint、check-album-controls/check-album-thumbnails与API36 AlbumThumbnailDeviceTest/BridgeDeviceTest及ignored宿主；MP4私有夹具、计时/摘要与失败更正见[专项记录](docs/verification/Album_Thumbnails_2026-10-24.md)。#1109第一阶段通过，真实速度/OEM待RD-090，不将模拟器或构建当日常安装通过。
 
 2026-10-24本地同源APK覆盖安装及原数据/签名核对见Album_Access_Layout_2026-10-24用户安装记录：只执行一次install -r，实际版本/路径SHA及原绑定复核；SHM摘要不同须区别于主库/WAL和偏好，不把字节摘要或启动成功扩展为整项真机视觉验收。
