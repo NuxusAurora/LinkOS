@@ -64,7 +64,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                             withContext(Dispatchers.Main.immediate){deliver(request.id,fileAccess.selected(uri))}
                         }
                     }
-                } catch(e:CancellationException){throw e} catch(e:Exception){controller.finish(request.id,"failed",if(request.op.startsWith("album"))"相册操作失败，请检查权限、文件变化和 2 GiB 上限；未完成项目保留" else if(e is FolderFailure)e.message?:"目录读取失败" else "手机目录读取失败，请重新授权或重试")}
+                } catch(e:CancellationException){throw e} catch(e:Exception){controller.finish(request.id,"failed",if(e is AlbumAccessFailure)e.message?:"相册访问未获允许" else if(request.op.startsWith("album"))"相册操作失败，请检查权限、文件变化和 2 GiB 上限；未完成项目保留" else if(e is FolderFailure)e.message?:"目录读取失败" else "手机目录读取失败，请重新授权或重试")}
                 finally {workers.remove(request.id)}
             }
                 workers[request.id]=job;job.start()

@@ -8,12 +8,18 @@ import android.provider.MediaStore
 import dev.linkos.core.*
 import java.security.MessageDigest
 
+/** Only fixed, user-actionable album messages may cross the peripheral boundary. */
+class AlbumAccessFailure(message:String):Exception(message)
+
 /** Session capabilities, never filesystem paths. Ordinary folder grants remain read-only. */
 class AlbumMedia(private val context:Context,private val enabled:(String)->Boolean) {
     private data class Item(val peer:String,val uri:Uri,val row:PeripheralEntry,var verified:String="")
     private val items=linkedMapOf<String,Item>()
     private var owner=""
-    private fun allowed(peer:String) {check(Environment.isExternalStorageManager() && enabled(peer)) {"请在手机允许文件访问并开启共享存储"}}
+    private fun allowed(peer:String) {
+        if(!Environment.isExternalStorageManager())throw AlbumAccessFailure("未允许所有文件访问，请在手机为 LinkOS 开启此权限")
+        if(!enabled(peer))throw AlbumAccessFailure("共享存储已关闭，请在手机为这台电脑开启共享存储")
+    }
     @Synchronized fun clear(){items.clear();owner=""}
     fun list(peer:String,offset:Int):Pair<List<PeripheralEntry>,Int?> {
         allowed(peer)

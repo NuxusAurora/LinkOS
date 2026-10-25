@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.21/code24候选已完成第一阶段：43d2d44/#1084有效子范围/#1085签名双端包、精确0.2.20差分、API36更新/实际重建及包内EXE版本通过；待固定导出/合入/一次服务器发布，实体仍唯一清单。准确范围集中[发布记录](docs/verification/Release_0.2.21_2026-10-24.md)。
+
 新版连续流/胶囊打开手动安装包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Stream-Open-80044bc.apk，Android12+、原签名0.2.20/code23可同版本覆盖；同一包含#1069的实际测试APK，亦含安卓互连，可与当前已更新电脑协商Stream。用户自行安装，手机实体尚未确认；#1081导出与SHA/清理/限制集中[记录](docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包)，RD-097/099待集中，不以本地导出代替服务器发布。
 
 小米/vivo手动试用包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，0.2.20/code23同版本本地测试包，沿原签名可覆盖安装；两端都用此包，Android12+、同Wi-Fi，一端添加设备→显示二维码，另一端扫码。固定源码72fa73f，未包含之后连续流改动，也非官网正式0.2.20字节；完整SHA/校验与限制见[打包记录](docs/verification/Android_Peers_2026-10-24.md#用户手动安装包)，RD-098保持待测。
