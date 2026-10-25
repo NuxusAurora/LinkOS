@@ -2,7 +2,7 @@
 use crate::{peripherals::{Hub as Phone, ResultRow}, peripheral_protocol::{random_id, Entry}};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::{collections::HashSet, fs::{self, File, OpenOptions}, io::{Read, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
+use std::{collections::{HashSet,VecDeque}, fs::{self, File, OpenOptions}, io::{Read, Write}, path::{Path, PathBuf}, sync::{Arc, Mutex}, time::{Duration, Instant}};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Saved { pub entry:String, pub name:String, pub size:u64, pub sha256:String, pub path:String, pub cleaned:bool }
@@ -13,7 +13,10 @@ pub struct Snapshot {
     pub current:String, pub errors:Vec<String>, pub can_cleanup:bool,
     pub listed:usize, pub selected:usize, pub pause_requested:bool,
 }
-struct Job { view:Snapshot, files:Vec<Saved>, entries:Vec<Entry>, selected:HashSet<String>, cancelled:bool, request:String, token:String, worker:bool, cleaning:bool, paused_from:String, cleaning_from_pause:bool }
+struct Job { view:Snapshot, files:Vec<Saved>, entries:Vec<Entry>, selected:HashSet<String>, cancelled:bool, request:String, token:String, worker:bool, cleaning:bool, paused_from:String, cleaning_from_pause:bool, thumbnail_scope:String, thumbnail_request:String, thumbnails:VecDeque<(String,String)> }
+#[derive(Clone,Debug,Deserialize)] #[serde(deny_unknown_fields)]
+pub struct ThumbnailQuery {pub id:String,pub entry:String}
+impl ThumbnailQuery {pub fn valid(&self)->bool{crate::peripheral_protocol::valid_id(&self.id) && crate::peripheral_protocol::valid_id(&self.entry)}}
 #[derive(Clone,Debug,Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CatalogQuery {pub id:String,#[serde(default)]pub offset:usize,pub from:Option<u64>,pub to:Option<u64>}
@@ -33,7 +36,12 @@ impl CatalogQuery {
 pub struct CatalogRow {#[serde(flatten)]pub entry:Entry,pub selected:bool}
 #[derive(Serialize)]
 pub struct CatalogPage {pub entries:Vec<CatalogRow>,pub total:usize,pub next:Option<usize>,pub selected:usize,pub selected_filtered:usize}
-pub struct Hub { phone:Arc<Phone>, job:Mutex<Option<Job>>, confined:Option<PathBuf> }
+pub struct Hub { phone:Arc<Phone>, job:Mutex<Option<Job>>, confined:Option<PathBuf>, thumbnail_gate:tokio::sync::Mutex<()> }
+struct ThumbnailRequest<'a>{hub:&'a Hub,device:String,id:String}
+impl Drop for ThumbnailRequest<'_>{fn drop(&mut self){
+    {let mut lock=self.hub.job.lock().unwrap();if let Some(j)=lock.as_mut(){if j.thumbnail_request==self.id{j.thumbnail_request.clear();}}}
+    let _=self.hub.phone.request(&self.device,"stop",&self.id,0,None);
+}}
 #[derive(Serialize)]
 pub struct Confirmation { pub token:String, pub count:usize, pub bytes:u64, pub directory:String }
 fn active(phase:&str)->bool {matches!(phase,"listing"|"backing_up"|"verifying"|"cleaning")}
@@ -59,8 +67,8 @@ fn verify_saved(file:&Saved,dir:&Path)->Result<(),String> {
     if hash(path)?!=(file.size,file.sha256.clone()){return Err("电脑备份副本已变化，未清理".into())}Ok(())
 }
 impl Hub {
-    pub fn new(phone:Arc<Phone>)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:None})}
-    pub fn confined(phone:Arc<Phone>,root:PathBuf)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:Some(root)})}
+    pub fn new(phone:Arc<Phone>)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:None,thumbnail_gate:tokio::sync::Mutex::new(())})}
+    pub fn confined(phone:Arc<Phone>,root:PathBuf)->Arc<Self>{Arc::new(Self{phone,job:Mutex::new(None),confined:Some(root),thumbnail_gate:tokio::sync::Mutex::new(())})}
     pub fn snapshot(&self)->Snapshot {self.job.lock().unwrap().as_ref().map(|j|j.view.clone()).unwrap_or_default()}
     fn available(&self)->Result<(),String>{
         if self.job.lock().unwrap().as_ref().is_some_and(|j|j.worker || j.cleaning || matches!(j.view.phase.as_str(),"selecting"|"paused"|"cleaning")) {return Err("已有相册任务，请先停止".into())}Ok(())
@@ -70,7 +78,7 @@ impl Hub {
         let mut lock=self.job.lock().unwrap();
         if lock.as_ref().is_some_and(|j|j.worker || j.cleaning || matches!(j.view.phase.as_str(),"selecting"|"paused"|"cleaning")){return Err("已有相册任务，请先停止".into())}
         let view=Snapshot{id:id.clone(),device,directory,phase:"listing".into(),detail:"正在读取图片和视频".into(),..Default::default()};
-        *lock=Some(Job{view,files:vec![],entries:vec![],selected:HashSet::new(),cancelled:false,request:String::new(),token:String::new(),worker:true,cleaning:false,paused_from:String::new(),cleaning_from_pause:false});Ok(id)
+        *lock=Some(Job{view,files:vec![],entries:vec![],selected:HashSet::new(),cancelled:false,request:String::new(),token:String::new(),worker:true,cleaning:false,paused_from:String::new(),cleaning_from_pause:false,thumbnail_scope:String::new(),thumbnail_request:String::new(),thumbnails:VecDeque::new()});Ok(id)
     }
     pub fn scan(self:&Arc<Self>,device:String)->Result<String,String>{
         let id=self.initialize(device,String::new(),random_id())?;let hub=self.clone();
@@ -83,6 +91,40 @@ impl Hub {
         let rows:Vec<_>=j.entries.iter().filter(|e|q.matches(e)).collect();
         let entries=rows.iter().skip(q.offset).take(100).map(|e|CatalogRow{entry:(*e).clone(),selected:j.selected.contains(&e.id)}).collect();
         Ok(CatalogPage{entries,total:rows.len(),next:(q.offset+100<rows.len()).then_some(q.offset+100),selected:j.selected.len(),selected_filtered:rows.iter().filter(|e|j.selected.contains(&e.id)).count()})
+    }
+    pub async fn thumbnail(&self,q:&ThumbnailQuery)->Result<Option<String>,String>{
+        if !q.valid(){return Err("缩略图参数无效".into());}
+        let _gate=self.thumbnail_gate.lock().await;
+        let (device,scope,cached)={
+            let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==q.id && !j.cancelled && j.view.phase=="selecting").ok_or("相册清单已失效")?;
+            if !j.entries.iter().any(|e|e.id==q.entry){return Err("相册条目已失效".into());}
+            let cached=j.thumbnails.iter().position(|(id,_)|id==&q.entry).and_then(|i|j.thumbnails.remove(i));
+            let data=cached.as_ref().map(|(_,data)|data.clone());if let Some(row)=cached{j.thumbnails.push_back(row);}
+            (j.view.device.clone(),j.thumbnail_scope.clone(),data)
+        };
+        if scope.is_empty() || self.phone.album_thumbnail_scope(&device).as_deref()!=Some(scope.as_str()) {
+            let mut lock=self.job.lock().unwrap();if let Some(j)=lock.as_mut().filter(|j|j.view.id==q.id){j.thumbnails.clear();}return Ok(None);
+        }
+        if let Some(data)=cached{return Ok(Some(data));}
+        let id=self.phone.album_request(&device,"album_thumbnail",&q.entry,0,"")?;
+        let _request=ThumbnailRequest{hub:self,device:device.clone(),id:id.clone()};
+        {let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==q.id && !j.cancelled && j.view.phase=="selecting").ok_or("相册清单已失效")?;j.thumbnail_request=id.clone();}
+        let deadline=Instant::now()+Duration::from_secs(5);
+        loop {
+            let valid=self.job.lock().unwrap().as_ref().is_some_and(|j|j.view.id==q.id && !j.cancelled && j.view.phase=="selecting");
+            if !valid || self.phone.album_thumbnail_scope(&device).as_deref()!=Some(scope.as_str()){return Ok(None);}
+            match self.phone.take_thumbnail(&device,&id){
+                Ok(Some(data))=>{
+                    if self.phone.album_thumbnail_scope(&device).as_deref()!=Some(scope.as_str()){return Ok(None);}
+                    let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==q.id && !j.cancelled && j.view.phase=="selecting").ok_or("相册清单已失效")?;
+                    j.thumbnails.push_back((q.entry.clone(),data.clone()));while j.thumbnails.len()>128{j.thumbnails.pop_front();}return Ok(Some(data));
+                },
+                Err(e)=>{let mut lock=self.job.lock().unwrap();if let Some(j)=lock.as_mut().filter(|j|j.view.id==q.id){j.thumbnails.clear();}return Err(e);},
+                Ok(None)=>{},
+            }
+            if Instant::now()>=deadline{return Err("缩略图读取超时".into());}
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
     }
     pub fn select(&self,id:&str,ids:&[String],selected:bool)->Result<(),String>{
         if ids.is_empty() || ids.len()>100{return Err("每次最多选择100项".into())}
@@ -106,7 +148,7 @@ impl Hub {
     }
     pub fn begin(self:&Arc<Self>,id:&str,directory:PathBuf)->Result<(),String>{
         let entries:Vec<Entry>={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().filter(|j|j.view.id==id && j.view.phase=="selecting" && !j.worker && !j.cancelled).ok_or("相册选择已失效")?;
-            if j.selected.is_empty(){return Err("请至少选择一项".into())}j.worker=true;j.entries.iter().filter(|e|j.selected.contains(&e.id)).cloned().collect()};
+            if j.selected.is_empty(){return Err("请至少选择一项".into())}j.worker=true;j.thumbnails.clear();j.entries.iter().filter(|e|j.selected.contains(&e.id)).cloned().collect()};
         let dir=match self.directory(directory,id){Ok(dir)=>dir,Err(e)=>{self.update(|j|{j.worker=false;if j.cancelled{j.view.phase="cancelled".into();}});return Err(e)}};
         let cancelled={let mut lock=self.job.lock().unwrap();let j=lock.as_mut().unwrap();if j.cancelled{j.worker=false;j.view.phase="cancelled".into();true}else{j.view.directory=dir.to_string_lossy().into();j.view.total=entries.len();j.view.phase="backing_up".into();false}};
         if cancelled{let _=fs::remove_dir(&dir);return Err("已停止，手机原文件保留".into())}
@@ -135,8 +177,8 @@ impl Hub {
     fn check(&self)->Result<(),String>{if self.job.lock().unwrap().as_ref().is_some_and(|j|!j.cancelled){Ok(())}else{Err("已取消，手机原文件保留".into())}}
     fn update(&self,f:impl FnOnce(&mut Job)){if let Some(j)=self.job.lock().unwrap().as_mut(){f(j)}}
     pub fn cancel(&self,id:&str)->Result<(),String>{
-        let (device,request)={let mut s=self.job.lock().unwrap();let j=s.as_mut().filter(|j|j.view.id==id).ok_or("备份任务已失效")?;j.cancelled=true;j.token.clear();j.view.can_cleanup=false;j.view.pause_requested=false;if !j.worker && j.view.phase!="cleaning"{j.view.phase="cancelled".into();j.view.detail="已停止，手机原文件保留".into();}(j.view.device.clone(),j.request.clone())};
-        if !request.is_empty(){let _=self.phone.request(&device,"stop",&request,0,None);}Ok(())
+        let (device,requests)={let mut s=self.job.lock().unwrap();let j=s.as_mut().filter(|j|j.view.id==id).ok_or("备份任务已失效")?;j.cancelled=true;j.token.clear();j.thumbnails.clear();j.view.can_cleanup=false;j.view.pause_requested=false;if !j.worker && j.view.phase!="cleaning"{j.view.phase="cancelled".into();j.view.detail="已停止，手机原文件保留".into();}(j.view.device.clone(),[j.request.clone(),j.thumbnail_request.clone()])};
+        for request in requests {if !request.is_empty(){let _=self.phone.request(&device,"stop",&request,0,None);}}Ok(())
     }
     async fn request(&self,op:&str,entry:&str,offset:u32,digest:&str,ready:bool)->Result<ResultRow,String>{
         self.check()?;let device=self.snapshot().device;
@@ -159,6 +201,7 @@ impl Hub {
             self.check()?;if Instant::now()>=deadline{return Err("手机工具尚未就绪，请确认两端已更新并重新连接".into())}
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
+        let scope=self.phone.album_thumbnail_scope(&device).unwrap_or_default();self.update(|j|j.thumbnail_scope=scope);
         let mut entries=Vec::new();let mut offset=0;
         loop {self.checkpoint("listing").await?;let page=self.request("album","",offset,"",false).await?;
             for e in page.entries {if e.directory || !(e.mime.starts_with("image/") || e.mime.starts_with("video/")) || entries.iter().any(|x:&Entry|x.id==e.id){return Err("手机相册清单无效".into())}entries.push(e)}
@@ -257,15 +300,22 @@ mod tests {
         let files=crate::transfer::Hub::new(root.join("state"),root.join("received"));let phone=Phone::new(root.join("state"),files.clone());
         let (file_guard,mut file_out)=files.attach("album-test".into(),"a".repeat(64),"Phone".into(),false);
         let (guard,mut controls)=phone.attach("album-test".into(),"a".repeat(64),"Wi-Fi");
-        phone.route("album-test",r#"{"v":1,"type":"peripheral_hello","features":["folders"]}"#).unwrap();
+        phone.route("album-test",r#"{"v":1,"type":"peripheral_hello","features":["folders","album_backup"]}"#).unwrap();
         let hub=Hub::new(phone.clone());
         let workflow=hub.clone();
         let responder=tokio::spawn(async move {
             let _guards=(guard,file_guard);
+            let mut thumbnail_count=0u8;
             while let Some(message)=controls.recv().await {
                 let j:serde_json::Value=serde_json::from_str(message.to_text().unwrap()).unwrap();let id=j["id"].as_str().unwrap();let op=j["op"].as_str().unwrap();
                 let reply=|phase:&str|serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":op,"phase":phase,"detail":"fixture"}).to_string();
                 match op {
+                    "album_thumbnail"=>{
+                        thumbnail_count=thumbnail_count.wrapping_add(1);tokio::time::sleep(Duration::from_millis(200)).await;
+                        let mut jpeg=vec![];image::codecs::jpeg::JpegEncoder::new(&mut jpeg).encode_image(&image::RgbImage::from_pixel(8,8,image::Rgb([thumbnail_count*20,70,180]))).unwrap();
+                        let mut bytes=b"LPAV\x01\x01\0\0".to_vec();for i in 0..16{bytes.push(u8::from_str_radix(&id[i*2..i*2+2],16).unwrap());}bytes.extend_from_slice(&0u32.to_be_bytes());bytes.extend_from_slice(&0u64.to_be_bytes());bytes.extend_from_slice(&jpeg);
+                        phone.media("album-test",&bytes).unwrap();phone.route("album-test",&reply("completed")).unwrap();
+                    }
                     "album"=>{
                         let rows=vec![Entry{id:"b".repeat(32),name:"photo.jpg".into(),directory:false,size:3,mime:"image/jpeg".into(),modified:1},Entry{id:"c".repeat(32),name:"video.mp4".into(),directory:false,size:3,mime:"video/mp4".into(),modified:1}];
                         phone.route("album-test",&serde_json::json!({"v":1,"type":"peripheral_listing","id":id,"entries":rows,"next":null}).to_string()).unwrap();phone.route("album-test",&reply("completed")).unwrap();
@@ -289,6 +339,30 @@ mod tests {
         (root,hub,responder)
     }
     async fn settled(h:&Hub){tokio::time::timeout(Duration::from_secs(15),async{while active(&h.snapshot().phase){tokio::time::sleep(Duration::from_millis(25)).await;}}).await.unwrap();}
+    #[tokio::test] async fn thumbnails_cache_only_within_the_catalog_and_never_grant_backup_or_cleanup(){
+        let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();settled(&h).await;
+        let q=ThumbnailQuery{id:id.clone(),entry:"b".repeat(32)};
+        let first=h.thumbnail(&q).await.unwrap().unwrap();assert_eq!(h.thumbnail(&q).await.unwrap().unwrap(),first,"provider returns a different image for each actual request");
+        assert_eq!(h.job.lock().unwrap().as_ref().unwrap().thumbnails.len(),1);
+        assert_eq!(h.snapshot().selected,0);assert_eq!(h.snapshot().completed,0);assert!(!h.snapshot().can_cleanup);assert!(h.prepare(&id).is_err());
+        assert!(h.phone.snapshot().requests.iter().all(|r|r.op!="album_thumbnail" && r.op!="album_fetch"));
+        assert!(h.thumbnail(&ThumbnailQuery{id:id.clone(),entry:"f".repeat(32)}).await.is_err());
+        h.cancel(&id).unwrap();assert!(h.thumbnail(&q).await.is_err());let next=h.scan("a".repeat(64)).unwrap();settled(&h).await;
+        assert_ne!(h.thumbnail(&ThumbnailQuery{id:next.clone(),entry:q.entry.clone()}).await.unwrap().unwrap(),first,"new batch must not reuse an old thumbnail");
+        h.phone.revoke(&"a".repeat(64));assert!(h.thumbnail(&ThumbnailQuery{id:next,entry:q.entry}).await.unwrap().is_none());
+        assert!(h.job.lock().unwrap().as_ref().unwrap().thumbnails.is_empty());
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
+    #[tokio::test] async fn dropping_a_thumbnail_future_stops_its_phone_request_and_releases_the_gate(){
+        let(root,h,responder)=fixture().await;let id=h.scan("a".repeat(64)).unwrap();settled(&h).await;
+        let hub=h.clone();let query=ThumbnailQuery{id:id.clone(),entry:"b".repeat(32)};
+        let worker=tokio::spawn(async move{hub.thumbnail(&query).await});
+        let request=tokio::time::timeout(Duration::from_secs(2),async{loop{let request=h.job.lock().unwrap().as_ref().unwrap().thumbnail_request.clone();if !request.is_empty(){break request}tokio::time::sleep(Duration::from_millis(1)).await;}}).await.unwrap();
+        worker.abort();let _=worker.await;assert!(h.phone.take_thumbnail(&"a".repeat(64),&request).is_err());
+        assert!(h.job.lock().unwrap().as_ref().unwrap().thumbnail_request.is_empty());
+        let result=tokio::time::timeout(Duration::from_secs(3),h.thumbnail(&ThumbnailQuery{id,entry:"c".repeat(32)})).await.unwrap().unwrap();assert!(result.is_some());
+        responder.abort();let _=responder.await;drop(h);fs::remove_dir_all(root).unwrap();
+    }
     #[tokio::test] async fn workflow_launchers_accept_threads_without_a_tokio_runtime(){
         let(root,h,responder)=fixture().await;
         let hub=h.clone();let id=std::thread::spawn(move||{assert!(tokio::runtime::Handle::try_current().is_err());hub.scan("a".repeat(64)).unwrap()}).join().unwrap();

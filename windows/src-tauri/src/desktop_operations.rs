@@ -15,7 +15,7 @@ pub struct AlbumBegin {pub id:String,pub directory:String}
 #[serde(deny_unknown_fields)]
 pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct RelaySend{pub device:String,pub url:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -50,6 +50,7 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("GET","/v1/album-backup")=>Command::AlbumStatus,
         ("POST","/v1/album-backup/scan")=>{let c:AlbumScan=decode(body)?;if !hex(&c.device,64){return Err(400)}Command::AlbumScan(c)},
         ("POST","/v1/album-backup/catalog")=>{let c:crate::album_backup::CatalogQuery=decode(body)?;if !c.valid(){return Err(400)}Command::AlbumCatalog(c)},
+        ("POST","/v1/album-backup/thumbnail")=>{let c:crate::album_backup::ThumbnailQuery=decode(body)?;if !c.valid(){return Err(400)}Command::AlbumThumbnail(c)},
         ("POST","/v1/album-backup/select")=>{let c:crate::album_backup::Selection=decode(body)?;if !c.valid(){return Err(400)}Command::AlbumSelect(c)},
         ("POST","/v1/album-backup/select-range")=>{let c:crate::album_backup::RangeSelection=decode(body)?;if !c.query().valid(){return Err(400)}Command::AlbumSelectRange(c)},
         ("POST","/v1/album-backup/begin")=>{let c:AlbumBegin=decode(body)?;if !hex(&c.id,32) || c.directory.is_empty() || c.directory.len()>4096 || c.directory.chars().any(char::is_control){return Err(400)}Command::AlbumBegin(c)},
@@ -104,6 +105,7 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::AlbumStatus=>value(state.lock().await.album.snapshot()),
         Command::AlbumScan(c)=>{let hub=state.lock().await.album.clone();value(hub.scan(c.device)?)},
         Command::AlbumCatalog(c)=>value(state.lock().await.album.catalog(&c)?),
+        Command::AlbumThumbnail(c)=>{let hub=state.lock().await.album.clone();value(hub.thumbnail(&c).await?)},
         Command::AlbumSelect(c)=>{state.lock().await.album.select(&c.id,&c.entries,c.selected)?;Ok(json!({"accepted":true}))},
         Command::AlbumSelectRange(c)=>{state.lock().await.album.select_range(&c.query(),c.selected)?;Ok(json!({"accepted":true}))},
         Command::AlbumBegin(c)=>{let hub=state.lock().await.album.clone();hub.begin(&c.id,c.directory.into())?;Ok(json!({"accepted":true}))},

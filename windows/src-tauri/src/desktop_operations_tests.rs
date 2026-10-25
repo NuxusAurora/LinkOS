@@ -9,11 +9,12 @@ use super::*;
 #[test] fn album_selection_routes_are_bounded_and_do_not_accept_paths_or_unknown_fields(){
     let id="a".repeat(32);let device="b".repeat(64);
     for(path,payload) in [
-        ("scan",json!({"device":device})),("catalog",json!({"id":id,"offset":0,"from":1,"to":2})),
+        ("scan",json!({"device":device})),("catalog",json!({"id":id,"offset":0,"from":1,"to":2})),("thumbnail",json!({"id":id,"entry":id})),
         ("select",json!({"id":id,"entries":[id],"selected":true})),("select-range",json!({"id":id,"from":1,"to":2,"selected":true})),
         ("begin",json!({"id":id,"directory":"C:/Album"})),("pause",json!({"id":id})),("resume",json!({"id":id})),
     ]{assert!(route("POST",&format!("/v1/album-backup/{path}"),&body(payload)).is_ok());}
     for(path,payload) in [
+        ("thumbnail",json!({"id":id,"entry":"content://media/private"})),("thumbnail",json!({"id":id,"entry":id,"path":"C:/photo.jpg"})),
         ("catalog",json!({"id":id,"offset":20001})),("catalog",json!({"id":id,"from":2,"to":1})),
         ("select",json!({"id":id,"entries":vec![id.clone();101],"selected":true})),("select",json!({"id":id,"entries":["content://media/x"],"selected":true})),
         ("select-range",json!({"id":id,"selected":true,"delete_all":true})),("pause",json!({"id":id,"path":"C:/Album"})),

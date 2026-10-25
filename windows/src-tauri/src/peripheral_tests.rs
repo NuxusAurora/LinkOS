@@ -1,5 +1,49 @@
 use super::*;
 use sha2::{Digest, Sha256};
+#[test]
+fn shared_thumbnail_vector_matches_the_android_envelope_and_decodes_with_limits(){
+    let contract:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/album-backup-v1.json")).unwrap();let v=&contract["thumbnailVector"];
+    let jpeg=base64::engine::general_purpose::STANDARD.decode(v["jpegBase64"].as_str().unwrap()).unwrap();
+    let header=v["headerHex"].as_str().unwrap();let mut bytes=(0..header.len()).step_by(2).map(|i|u8::from_str_radix(&header[i..i+2],16).unwrap()).collect::<Vec<_>>();bytes.extend_from_slice(&jpeg);
+    let p=protocol::packet(&bytes).unwrap();assert_eq!(p.id,v["requestId"].as_str().unwrap());assert_eq!(p.sequence,0);assert_eq!(p.time_us,0);
+    assert_eq!(format!("{:x}",Sha256::digest(p.payload)),v["sha256"].as_str().unwrap());assert!(thumbnail_data(p.payload).is_ok());
+    assert_eq!(contract["thumbnailLimits"]["edge"],160);assert_eq!(contract["thumbnailLimits"]["maxBytes"],32768);
+}
+#[test]
+fn album_permission_errors_use_the_requested_instruction_without_hiding_other_failures(){
+    for detail in ["共享存储已关闭，请在手机为这台电脑开启共享存储","未允许所有文件访问，请在手机为 LinkOS 开启此权限","请在手机允许文件访问并开启共享存储"]{
+        assert_eq!(album_access_detail("album",detail),"请在手机端共享文件夹中打开权限");
+        assert_eq!(album_access_detail("album_thumbnail",detail),"请在手机端共享文件夹中打开权限");
+    }
+    for detail in ["手机原文件已变化，未清理","单个文件超过 2 GiB","手机已断开"]{assert_eq!(album_access_detail("album",detail),detail);}
+    assert_eq!(album_access_detail("camera","共享存储已关闭，请在手机为这台电脑开启共享存储"),"共享存储已关闭，请在手机为这台电脑开启共享存储");
+}
+fn thumbnail_packet(id:&str,jpeg:&[u8])->Vec<u8>{
+    let mut bytes=b"LPAV\x01\x01\0\0".to_vec();for i in 0..16{bytes.push(u8::from_str_radix(&id[i*2..i*2+2],16).unwrap());}
+    bytes.extend_from_slice(&0u32.to_be_bytes());bytes.extend_from_slice(&0u64.to_be_bytes());bytes.extend_from_slice(jpeg);bytes
+}
+fn tiny_jpeg(edge:u32)->Vec<u8>{let mut bytes=vec![];image::codecs::jpeg::JpegEncoder::new(&mut bytes).encode_image(&image::RgbImage::from_pixel(edge,edge,image::Rgb([30,90,180]))).unwrap();bytes}
+#[tokio::test]
+async fn thumbnail_requires_capability_is_not_a_camera_or_snapshot_and_is_consumed_once(){
+    let dir=temp();let h=Hub::with_bridge_start(dir.clone(),Files::new(dir.clone(),dir.join("received")),Arc::new(|_,_,_|panic!("thumbnail must never start a system bridge")));
+    let (_guard,mut out)=h.attach("s".into(),"d".into(),"Wi-Fi");
+    h.route("s",r#"{"v":1,"type":"peripheral_hello","features":["camera","microphone","photo","folders"]}"#).unwrap();
+    assert!(h.album_thumbnail_scope("d").is_none());assert!(h.album_request("d","album_thumbnail",&"b".repeat(32),0,"").is_err());assert!(out.try_recv().is_err());
+    hello(&h,"s");assert_eq!(h.album_thumbnail_scope("d").as_deref(),Some("s"));
+    let id=h.album_request("d","album_thumbnail",&"b".repeat(32),0,"").unwrap();assert!(out.recv().await.unwrap().to_text().unwrap().contains("album_thumbnail"));
+    assert!(h.snapshot().requests.is_empty());assert!(h.take_thumbnail("other",&id).is_err());
+    assert!(h.media("other",&thumbnail_packet(&id,&tiny_jpeg(16))).is_err());
+    assert!(h.media("s",&thumbnail_packet(&id,&tiny_jpeg(161))).is_err());
+    assert!(h.media("s",&thumbnail_packet(&id,&vec![0;32769])).is_err());
+    assert!(h.media("s",&thumbnail_packet(&id,b"broken")).is_err());
+    h.media("s",&thumbnail_packet(&id,&tiny_jpeg(16))).unwrap();
+    assert!(h.media("s",&thumbnail_packet(&id,&tiny_jpeg(16))).is_err());
+    h.route("s",&serde_json::json!({"v":1,"type":"peripheral_state","id":id,"op":"album_thumbnail","phase":"completed","detail":"ok"}).to_string()).unwrap();
+    assert!(h.take_thumbnail("d",&id).unwrap().unwrap().starts_with("data:image/jpeg;base64,"));assert!(h.take_thumbnail("d",&id).is_err());
+    let id=h.album_request("d","album_thumbnail",&"b".repeat(32),0,"").unwrap();let _=out.recv().await;
+    h.media("s",&thumbnail_packet(&id,&tiny_jpeg(16))).unwrap();h.revoke("d");assert!(h.take_thumbnail("d",&id).is_err());
+    drop(h);let _=std::fs::remove_dir_all(dir);
+}
 #[tokio::test]
 async fn album_shared_requests_preserve_digests_and_reject_invalid_parameters(){
     let dir=temp();let h=Hub::new(dir.clone(),Files::new(dir.clone(),dir.join("received")));
@@ -157,7 +201,7 @@ fn oversized_listings_are_rejected_on_both_channels() {
 fn hello(h: &Arc<Hub>, session: &str) {
     h.route(
         session,
-        r#"{"v":1,"type":"peripheral_hello","features":["camera","microphone","photo","folders"]}"#,
+        r#"{"v":1,"type":"peripheral_hello","features":["camera","microphone","photo","folders","album_backup"]}"#,
     )
     .unwrap();
 }
@@ -167,7 +211,7 @@ async fn camera_flip_is_addressed_session_scoped_and_never_starts_another_bridge
     let (_a,mut out)=h.attach("a".into(),"d1".into(),"Wi-Fi");hello(&h,"a");
     let (_b,_)=h.attach("b".into(),"d2".into(),"Wi-Fi");hello(&h,"b");
     let camera="a".repeat(32);
-    h.state.lock().unwrap().tasks.insert(camera.clone(),Task {row:ResultRow {id:camera.clone(),device:"d1".into(),op:"camera".into(),phase:"waiting".into(),..Default::default()},session:"a".into(),deadline:Instant::now()+Duration::from_secs(60),last_seq:Some(7),last_time:10,last_frame:Instant::now(),bridge:None});
+    h.state.lock().unwrap().tasks.insert(camera.clone(),Task {row:ResultRow {id:camera.clone(),device:"d1".into(),op:"camera".into(),phase:"waiting".into(),..Default::default()},session:"a".into(),deadline:Instant::now()+Duration::from_secs(60),last_seq:Some(7),last_time:10,last_frame:Instant::now(),bridge:None,thumbnail:None});
     assert!(h.request("d1","camera_flip",&camera,0,None).is_err());
     h.state.lock().unwrap().tasks.get_mut(&camera).unwrap().row.phase="streaming".into();
     assert!(h.request("d2","camera_flip",&camera,0,None).is_err());

@@ -7,6 +7,10 @@ import android.os.Environment
 import android.provider.MediaStore
 import dev.linkos.core.*
 import java.security.MessageDigest
+import android.graphics.Bitmap
+import android.os.CancellationSignal
+import android.util.Size
+import java.io.ByteArrayOutputStream
 
 /** Only fixed, user-actionable album messages may cross the peripheral boundary. */
 class AlbumAccessFailure(message:String):Exception(message)
@@ -16,11 +20,33 @@ class AlbumMedia(private val context:Context,private val enabled:(String)->Boole
     private data class Item(val peer:String,val uri:Uri,val row:PeripheralEntry,var verified:String="")
     private val items=linkedMapOf<String,Item>()
     private var owner=""
+    private val thumbnails=mutableMapOf<String,CancellationSignal>()
     private fun allowed(peer:String) {
         if(!Environment.isExternalStorageManager())throw AlbumAccessFailure("未允许所有文件访问，请在手机为 LinkOS 开启此权限")
         if(!enabled(peer))throw AlbumAccessFailure("共享存储已关闭，请在手机为这台电脑开启共享存储")
     }
-    @Synchronized fun clear(){items.clear();owner=""}
+    fun clear(){val pending=synchronized(this){items.clear();owner="";thumbnails.values.toList().also {thumbnails.clear()}};pending.forEach {it.cancel()}}
+    fun cancelThumbnail(request:String){val signal=synchronized(this){thumbnails.remove(request)};signal?.cancel()}
+    fun thumbnail(peer:String,id:String,request:String,active:()->Boolean):ByteArray {
+        val item=item(peer,id);val signal=CancellationSignal()
+        synchronized(this){check(items[id]===item);thumbnails[request]=signal}
+        var bitmap:Bitmap?=null
+        try {
+            check(active());signal.throwIfCanceled()
+            val edge=PeripheralProtocol.THUMBNAIL_EDGE
+            bitmap=context.contentResolver.loadThumbnail(item.uri,Size(edge,edge),signal)
+            if(bitmap.width>edge || bitmap.height>edge) {
+                val ratio=edge.toDouble()/maxOf(bitmap.width,bitmap.height)
+                val scaled=Bitmap.createScaledBitmap(bitmap,maxOf(1,(bitmap.width*ratio).toInt()),maxOf(1,(bitmap.height*ratio).toInt()),true)
+                if(scaled!==bitmap)bitmap.recycle();bitmap=scaled
+            }
+            signal.throwIfCanceled();check(active());allowed(peer)
+            synchronized(this){check(items[id]===item && thumbnails[request]===signal)}
+            val output=ByteArrayOutputStream()
+            check(bitmap.compress(Bitmap.CompressFormat.JPEG,72,output)) {"缩略图生成失败"}
+            return output.toByteArray().also {check(it.size<=PeripheralProtocol.THUMBNAIL_BYTES){"缩略图超过上限"}}
+        } finally {bitmap?.recycle();synchronized(this){if(thumbnails[request]===signal)thumbnails.remove(request)}}
+    }
     fun list(peer:String,offset:Int):Pair<List<PeripheralEntry>,Int?> {
         allowed(peer)
         if(offset==0) {

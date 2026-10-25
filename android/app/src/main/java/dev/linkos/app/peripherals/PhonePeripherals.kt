@@ -27,6 +27,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             "album_delete" -> {controller.status(request.id,"waiting","请在手机确认清理已备份内容");present(request)}
             "camera","microphone","photo" -> {controller.status(request.id,"waiting",if(request.op=="photo")"正在打开拍照界面" else "正在开启手机采集");present(request)}
             "stop" -> {
+                album.cancelThumbnail(request.entry)
                 runCatching {context.startService(Intent(context,CaptureService::class.java).putExtra("stopId",request.entry))}
                 workers.remove(request.entry)?.cancel()
                 deliveries.remove(request.entry)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}
@@ -42,6 +43,11 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
                             controller.listing(request.id,rows,next);controller.finish(request.id,"completed","相册已读取")
                         }
                         "album_fetch" -> withContext(Dispatchers.Main.immediate){deliver(request.id,fileAccess.selected(album.file(peer,request.entry)))}
+                        "album_thumbnail" -> {
+                            val jpeg=album.thumbnail(peer,request.entry,request.id){controller.active(request.id)}
+                            ensureActive();controller.thumbnail(request.id,jpeg)
+                            controller.finish(request.id,"completed","缩略图已读取")
+                        }
                         "album_verify" -> {
                             album.verify(peer,request.entry,request.sha256){controller.active(request.id)}
                             controller.finish(request.id,"completed","备份内容校验成功，手机原文件保留")
@@ -101,7 +107,7 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
     }
     fun unshare(peer:String) {
         album.clear();albumAuthorized.clear()
-        if(controller.state.value.connectedId==peer)controller.state.value.requests.filter {it.op in setOf("roots","list","fetch","album","album_fetch","album_verify","album_delete")}.forEach {r->
+        if(controller.state.value.connectedId==peer)controller.state.value.requests.filter {it.op in setOf("roots","list","fetch","album","album_fetch","album_verify","album_delete","album_thumbnail")}.forEach {r->
             controller.finish(r.id,"failed","手机已撤回目录共享")
             workers.remove(r.id)?.cancel()
             deliveries.remove(r.id)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}

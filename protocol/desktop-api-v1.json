@@ -21,9 +21,29 @@
     "cors": false
   },
   "endpoints": [
-    {"method":"GET","path":"/v1/relay","result":"Read-only HTTP/HTTPS links derived from existing chat history, bounded by chat retention; id, peer_id, url, outgoing, status, received_at. No page fetch or automatic launch."},
-    {"method":"POST","path":"/v1/relay/send","body":{"device":"64 lowercase hex","url":"HTTP/HTTPS, at most 2048 UTF-8 bytes"},"result":"Explicitly send through existing authenticated Chat Hub; ACK means received, not opened."},
-    {"method":"POST","path":"/v1/relay/open","body":{"device":"64 lowercase hex","id":"32 lowercase hex"},"result":"User initiated default-browser open of the exact validated chat record; rejects missing/revoked/undelivered record. No arbitrary URL or file path accepted. Files use /v1/files/open."},
+    {
+      "method": "GET",
+      "path": "/v1/relay",
+      "result": "Read-only HTTP/HTTPS links derived from existing chat history, bounded by chat retention; id, peer_id, url, outgoing, status, received_at. No page fetch or automatic launch."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/relay/send",
+      "body": {
+        "device": "64 lowercase hex",
+        "url": "HTTP/HTTPS, at most 2048 UTF-8 bytes"
+      },
+      "result": "Explicitly send through existing authenticated Chat Hub; ACK means received, not opened."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/relay/open",
+      "body": {
+        "device": "64 lowercase hex",
+        "id": "32 lowercase hex"
+      },
+      "result": "User initiated default-browser open of the exact validated chat record; rejects missing/revoked/undelivered record. No arbitrary URL or file path accepted. Files use /v1/files/open."
+    },
     {
       "method": "GET",
       "path": "/v1/firewall",
@@ -213,7 +233,10 @@
     {
       "method": "PUT",
       "path": "/v1/connection/transport",
-      "body": {"transport": "wifi|bluetooth", "ip": "optional local IPv4, wifi only"},
+      "body": {
+        "transport": "wifi|bluetooth",
+        "ip": "optional local IPv4, wifi only"
+      },
       "result": "Start selected listener before retiring other listener; persist exclusive channel choice. Startup failure retains old listener and saved choice. Applies to this desktop instance, not one peer; phone still needs target channel enabled, known address, system pairing/permissions and trusted authentication. Snapshot reports actual connections, never optimistic connected. Isolated instances reject physical Bluetooth. Existing business ends on transport retirement, without replay."
     },
     {
@@ -469,6 +492,15 @@
         "to": "optional modified epoch seconds exclusive"
       },
       "result": "Read-only page of <=100 metadata rows with selected flags, filtered total and selected counts. No phone paths or pixels. Date filters use file modification time, not capture time."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/album-backup/thumbnail",
+      "body": {
+        "id": "current selecting batch ID",
+        "entry": "current session album handle"
+      },
+      "result": "JPEG payload <=32768 bytes, returned as a base64 data URI, <=160px per side, or null for unsupported old/Bluetooth peer. One request in flight, current authenticated catalog/session only, LRU<=128; no raw paths or originals. Preview is not backup/cleanup proof."
     },
     {
       "method": "POST",

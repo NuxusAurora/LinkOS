@@ -27,6 +27,8 @@ object PeripheralProtocol {
     const val HEADER=36
     const val MAX_PAYLOAD=64000
     const val MAX_TEXT_BYTES=4096
+    const val THUMBNAIL_BYTES=32768
+    const val THUMBNAIL_EDGE=160
     fun listingJson(id:String,entries:List<PeripheralEntry>,next:Int?):String=JsonObject().apply {
         addProperty("v",1);addProperty("type","peripheral_listing");addProperty("id",id)
         add("entries",Gson().toJsonTree(entries));if(next!=null)addProperty("next",next)
@@ -40,7 +42,7 @@ object PeripheralProtocol {
         check(index>offset || index>=entries.size) {"单个目录条目超出会话限制"}
         return rows to if(index<entries.size)index else null
     }
-    val operations=setOf("camera","microphone","photo","roots","list","fetch","stop","album","album_fetch","album_verify","album_delete","album_commit")
+    val operations=setOf("camera","microphone","photo","roots","list","fetch","stop","album","album_fetch","album_verify","album_delete","album_commit","album_thumbnail")
     fun id()=ByteArray(16).also {SecureRandom().nextBytes(it)}.joinToString("") {"%02x".format(it)}
     fun validId(value:String)=value.matches(Regex("[0-9a-f]{32}"))
     fun parseStart(text:String):PeripheralRequest {
@@ -93,7 +95,7 @@ object PeripheralProtocol {
         require(values["v"]=="1" && values["type"]=="peripheral_request")
         val r=PeripheralRequest(values["id"]?:error("缺少请求 ID"),values["op"]?:error("缺少操作"),values["entry"]?:"",values["offset"]?.toInt()?:0,sha256=values["sha256"]?:"")
         require(if(r.op in setOf("album_verify","album_delete","album_commit"))r.sha256.matches(Regex("[0-9a-f]{64}")) else "sha256" !in values)
-        require(r.op !in setOf("album_fetch","album_verify","album_delete","album_commit") || (validId(r.entry) && r.offset==0))
+        require(r.op !in setOf("album_fetch","album_verify","album_delete","album_commit","album_thumbnail") || (validId(r.entry) && r.offset==0))
         require(r.op!="album" || r.entry.isEmpty())
         require(validId(r.id) && r.op in operations && (r.entry.isEmpty() || validId(r.entry)) && r.offset in 0..20000)
         require(r.op !in setOf("list","fetch","stop") || validId(r.entry))
@@ -124,7 +126,7 @@ class PeripheralController(private val access:PeripheralAccess,private val now:(
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         socket?.let {disconnected(it)};socket=connection
         mutable.value=PeripheralState(target.serverId,target.name,detail="可在任一端开始使用")
-        connection.send("{\"v\":1,\"type\":\"peripheral_hello\",\"features\":[\"camera\",\"microphone\",\"photo\",\"folders\"]}")
+        connection.send("{\"v\":1,\"type\":\"peripheral_hello\",\"features\":[\"camera\",\"microphone\",\"photo\",\"folders\",\"album_backup\"]}")
     }
     override suspend fun frame(frame:SessionFrame) {
         val text=(frame as SessionFrame.Text).value
@@ -172,7 +174,7 @@ class PeripheralController(private val access:PeripheralAccess,private val now:(
             if(requests.size>=8 || requests.values.any {if(request.cameraFlip)it.cameraFlip else !it.cameraFlip && it.op==request.op && it.op in setOf("camera","microphone","photo","fetch")}) {
                 statusLocked(request,"failed","已有任务，请完成或停止后重试");return
             }
-            requests[request.id]=accepted;publish("等待手机处理")
+            requests[request.id]=accepted;publish(if(request.op=="album_thumbnail")state.value.detail else "等待手机处理")
         }
         try {access.request(accepted)} catch(e:Exception) {finish(request.id,"failed",e.message?:"请求失败")}
     }
@@ -205,10 +207,15 @@ class PeripheralController(private val access:PeripheralAccess,private val now:(
         emit(JsonParser.parseString(PeripheralProtocol.listingJson(id,entries,next)).asJsonObject)
     }
     fun delivery(id:String,transfer:String)=emit(JsonObject().apply {addProperty("v",1);addProperty("type","peripheral_delivery");addProperty("id",id);addProperty("transfer",transfer)})
-    fun status(id:String,phase:String,detail:String)=synchronized(lock) {requests[id]?.let {statusLocked(it,phase,detail);publish(detail)}}
-    fun finish(id:String,phase:String,detail:String)=synchronized(lock) {requests.remove(id)?.let {if(pendingStarts.remove(id)!=null)seen.add(id);statusLocked(it,phase,detail);sequences.remove(id);cancelFlips(id);publish(detail)}}
+    fun status(id:String,phase:String,detail:String)=synchronized(lock) {requests[id]?.let {statusLocked(it,phase,detail);publish(if(it.op=="album_thumbnail")state.value.detail else detail)}}
+    fun finish(id:String,phase:String,detail:String)=synchronized(lock) {requests.remove(id)?.let {if(pendingStarts.remove(id)!=null)seen.add(id);statusLocked(it,phase,detail);sequences.remove(id);cancelFlips(id);publish(if(it.op=="album_thumbnail")state.value.detail else detail)}}
     private fun cancelFlips(target:String) {requests.values.filter {it.cameraFlip && it.entry==target}.toList().forEach {requests.remove(it.id);statusLocked(it,"failed","摄像头已停止")}}
     fun active(id:String)=synchronized(lock) {requests.containsKey(id) && id !in pendingStarts && socket!=null}
+    fun thumbnail(id:String,payload:ByteArray)=synchronized(lock) {
+        check(requests[id]?.op=="album_thumbnail" && id !in pendingStarts && socket!=null)
+        require(payload.size in 4..PeripheralProtocol.THUMBNAIL_BYTES && payload[0]==0xff.toByte() && payload[1]==0xd8.toByte() && payload[payload.size-2]==0xff.toByte() && payload.last()==0xd9.toByte())
+        socket!!.sendBinary(PeripheralProtocol.packet(1,id,0,0,payload))
+    }
     fun media(id:String,kind:Int,payload:ByteArray,timeUs:Long)=synchronized(lock) {
         if(id in pendingStarts)return
         val r=requests[id]?:return

@@ -21,7 +21,10 @@
       "microphone",
       "photo",
       "folders"
-    ]
+    ],
+    "optionalFeatures": {
+      "album_backup": "Advertises catalog thumbnail extension; existing four features stay valid. Updated desktop only sends album_thumbnail when present on Wi-Fi."
+    }
   },
   "request": {
     "type": "peripheral_request",
@@ -37,7 +40,8 @@
       "album_fetch",
       "album_verify",
       "album_delete",
-      "album_commit"
+      "album_commit",
+      "album_thumbnail"
     ],
     "id": "16 random bytes as lower hex",
     "entry": "opaque session-scoped entry or stopped request ID; never a path",
@@ -171,5 +175,10 @@
       "{\"v\":1,\"type\":\"peripheral_audio_choices\",\"id\":\"00112233445566778899aabbccddeeff\",\"devices\":[{\"id\":2,\"name\":\"Virtual receiver\"}],\"extra\":true}"
     ]
   },
-  "albumBackup": "See album-backup-v1.json; ordinary hello stays compatible with older desktops. Album operations require updated peers; never changes folder read-only behavior."
+  "albumBackup": "See album-backup-v1.json; ordinary hello stays compatible with older desktops. Album operations require updated peers; never changes folder read-only behavior.",
+  "albumThumbnail": {
+    "request": "Session album handle; offset=0, no digest or path.",
+    "response": "One existing LPAV kind1 frame, sequence/time=0, valid JPEG <=160px each side and <=32768 bytes; then completed. Never camera/transfer/cleanup state.",
+    "lifecycle": "Stop/disconnect/revoke cancels provider work and rejects late result."
+  }
 }

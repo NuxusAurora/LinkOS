@@ -13,6 +13,32 @@ export function mountAlbumBackup(host:HTMLElement,context:ReturnType<typeof crea
   let state:State|null=null,busy=false,disposed=false,offset=0,page:Page|null=null,catalogKey="",catalogRequest=0;
   const scan=button(".album-scan"),start=button(".album-start"),pause=button(".album-pause"),resume=button(".album-resume"),cancel=button(".album-cancel"),clean=button(".album-clean"),dialog=el<HTMLDialogElement>(".album-confirm");
   const from=el<HTMLInputElement>(".album-from"),to=el<HTMLInputElement>(".album-to");
+  type ThumbnailTask={box:HTMLElement;image:HTMLImageElement;fallback:HTMLElement;entry:string;id:string;generation:number};
+  let thumbnailGeneration=0,thumbnailBusy=false,thumbnailUnavailable=false,thumbnailQueue:ThumbnailTask[]=[];
+  const thumbnailRows=new WeakMap<Element,ThumbnailTask>();
+  const thumbnailObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries)if(entry.isIntersecting){const task=thumbnailRows.get(entry.target);if(task){thumbnailObserver.unobserve(entry.target);thumbnailQueue.push(task);}}
+    void nextThumbnail();
+  },{root:el(".album-items"),rootMargin:"120px"});
+  function resetThumbnails(){thumbnailGeneration++;thumbnailQueue=[];thumbnailUnavailable=false;thumbnailObserver.disconnect();}
+  async function nextThumbnail(){
+    if(thumbnailBusy||disposed||thumbnailUnavailable)return;
+    const task=thumbnailQueue.shift();if(!task)return;
+    if(task.generation!==thumbnailGeneration||!task.box.isConnected){void nextThumbnail();return;}
+    thumbnailBusy=true;
+    const current=()=>!disposed&&task.generation===thumbnailGeneration&&state?.id===task.id&&state.phase==="selecting"&&context.snapshot().selected===state.device&&task.box.isConnected;
+    try {
+      const data=await invoke<string|null>("album_thumbnail",{query:{id:task.id,entry:task.entry}});
+      if(!current())return;
+      if(data===null){thumbnailUnavailable=true;thumbnailQueue=[];thumbnailObserver.disconnect();return;}
+      if(!data.startsWith("data:image/jpeg;base64,")||data.length>44000)return;
+      task.image.onload=()=>{if(current()){task.image.hidden=false;task.fallback.hidden=true;}};
+      task.image.onerror=()=>{if(current()){task.image.hidden=true;task.fallback.hidden=false;}};
+      task.image.src=data;
+    }catch(e){
+      if(current()&&String(e).includes("请在手机端共享文件夹中打开权限")){thumbnailUnavailable=true;thumbnailQueue=[];thumbnailObserver.disconnect();notify("请在手机端共享文件夹中打开权限");}
+    }finally{thumbnailBusy=false;void nextThumbnail();}
+  }
   const size=(n:number)=>`${(n/1024/1024).toFixed(1)} MB`;
   function range(){
     const low=from.value?new Date(`${from.value}T00:00:00`):null,high=to.value?new Date(`${to.value}T00:00:00`):null;
@@ -50,13 +76,18 @@ export function mountAlbumBackup(host:HTMLElement,context:ReturnType<typeof crea
       const result=await invoke<Page>("album_catalog",{query:{id,offset,...dates}});
       if(disposed||request!==catalogRequest||state?.id!==id||state.phase!=="selecting")return;
       page=result;catalogKey=key;state.selected=result.selected;
+      resetThumbnails();
       const focus=(document.activeElement as HTMLInputElement|null)?.dataset.entry;
       el(".album-items").replaceChildren(...result.entries.map(row=>{
         const li=document.createElement("li"),label=document.createElement("label"),check=document.createElement("input"),text=document.createElement("span"),name=document.createElement("span"),meta=document.createElement("small");
         check.type="checkbox";check.checked=row.selected;check.dataset.entry=row.id;check.setAttribute("aria-label",row.name);
         check.onchange=()=>void command("album_select",{selection:{id,entries:[row.id],selected:check.checked}},true);
         name.textContent=row.name;meta.textContent=`${row.mime.startsWith("video/")?"视频":"图片"} · ${row.modified?new Date(row.modified*1000).toLocaleDateString():"日期未知"} · ${size(row.size)}`;
-        text.append(name,meta);label.append(check,text);li.append(label);return li;
+        const box=document.createElement("span"),image=document.createElement("img"),fallback=document.createElement("span");
+        box.className="album-thumbnail";box.setAttribute("aria-hidden","true");image.alt="";image.hidden=true;image.decoding="async";image.width=56;image.height=56;
+        fallback.textContent=row.mime.startsWith("video/")?"视频":"图片";box.append(fallback,image);text.className="album-row-text";
+        thumbnailRows.set(box,{box,image,fallback,entry:row.id,id,generation:thumbnailGeneration});thumbnailObserver.observe(box);
+        text.append(name,meta);label.append(check,box,text);li.append(label);return li;
       }));
       if(focus)el(".album-items").querySelector<HTMLInputElement>(`input[data-entry="${focus}"]`)?.focus();
       el(".album-empty").hidden=result.total!==0;el(".album-selection").textContent=`已选 ${result.selected} 项 · 筛选结果 ${result.total} 项`;
@@ -64,7 +95,7 @@ export function mountAlbumBackup(host:HTMLElement,context:ReturnType<typeof crea
       controls();
     }catch(e){if(request===catalogRequest)notify(String(e));}
   }
-  async function refresh(){if(!isTauri())return;try{state=await invoke<State>("album_status");render();if(state.phase==="selecting"&&!catalogKey)await loadPage();}catch(e){notify(String(e));}}
+  async function refresh(){if(!isTauri())return;try{const next=await invoke<State>("album_status");if(state?.id!==next.id||next.phase!=="selecting")resetThumbnails();state=next;render();if(state.phase==="selecting"&&!catalogKey)await loadPage();}catch(e){notify(String(e));}}
   async function command(name:string,args:Record<string,unknown>,reload=false){
     if(busy)return;busy=true;controls();try{await invoke(name,args);await refresh();if(reload)await loadPage();}catch(e){notify(String(e));if(reload)await loadPage();}finally{busy=false;controls();}
   }
@@ -85,7 +116,8 @@ export function mountAlbumBackup(host:HTMLElement,context:ReturnType<typeof crea
       if(dialog.returnValue==="confirm"&&context.snapshot().selected===device)await invoke("album_cleanup",{id,token:c.token});
     }catch(e){notify(String(e));}finally{busy=false;await refresh();controls();}
   };
-  const unsubscribe=context.subscribe(()=>{if(dialog.open)dialog.close("cancel");controls();});
+  let thumbnailPeer="";
+  const unsubscribe=context.subscribe(snapshot=>{if(dialog.open)dialog.close("cancel");const peer=snapshot.devices.find(p=>p.device_id===snapshot.selected),key=JSON.stringify([snapshot.selected,peer?.connected,peer?.transport]);if(key!==thumbnailPeer){thumbnailPeer=key;resetThumbnails();if(state?.device===snapshot.selected)catalogKey="";}controls();});
   let timer:ReturnType<typeof setTimeout>;const loop=async()=>{await refresh();if(!disposed)timer=setTimeout(loop,700);};void loop();controls();
-  window.addEventListener("beforeunload",()=>{disposed=true;catalogRequest++;clearTimeout(timer);unsubscribe();},{once:true});
+  window.addEventListener("beforeunload",()=>{disposed=true;catalogRequest++;resetThumbnails();clearTimeout(timer);unsubscribe();},{once:true});
 }

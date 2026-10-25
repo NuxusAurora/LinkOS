@@ -4,6 +4,21 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 class PeripheralControllerTest {
+    @Test fun albumThumbnailIsBoundedRequestScopedAndNeverChangesCaptureState()=runTest {
+        val access=Access();val c=PeripheralController(access);val socket=Socket();c.connected(target,socket)
+        val previous=c.state.value.detail
+        val id="b".repeat(32);val entry="c".repeat(32)
+        c.frame(request(id,"album_thumbnail",entry))
+        val jpeg=byteArrayOf(255.toByte(),216.toByte(),255.toByte(),217.toByte())
+        c.thumbnail(id,jpeg)
+        assertEquals(1,socket.binary.size);assertArrayEquals(PeripheralProtocol.packet(1,id,0,0,jpeg),socket.binary.single())
+        assertFalse(c.state.value.camera);assertFalse(c.state.value.microphone)
+        assertEquals(previous,c.state.value.detail)
+        assertTrue(runCatching{c.thumbnail(id,ByteArray(PeripheralProtocol.THUMBNAIL_BYTES+1))}.isFailure)
+        c.frame(request("d".repeat(32),"stop",id));assertTrue(runCatching{c.thumbnail(id,jpeg)}.isFailure)
+        assertEquals(1,socket.binary.size)
+        c.disconnected(socket);assertTrue(runCatching{c.thumbnail(id,jpeg)}.isFailure)
+    }
     private class Socket:SecureConnection{
         override val serverPublicKey=byteArrayOf();val text=mutableListOf<String>();val binary=mutableListOf<ByteArray>()
         override suspend fun receive()=error("unused");override fun send(text:String){this.text+=text};override fun sendBinary(bytes:ByteArray){binary+=bytes};override fun close(){}

@@ -17,6 +17,7 @@ fn consume_test_video(video:Arc<crate::screen_video::Hub>)->tokio::task::JoinHan
 }
 
 use super::*;
+#[path="session_album_thumbnail_tests.rs"] mod album_thumbnail_tests;
 #[path="session_transfer_window_tests.rs"] mod transfer_window_tests;
 #[path="session_identity_tests.rs"]
 mod identity_resume_tests;

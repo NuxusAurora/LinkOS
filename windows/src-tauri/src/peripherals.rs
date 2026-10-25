@@ -34,6 +34,7 @@ struct Peer {
     transport: String,
     output: mpsc::Sender<Message>,
     ready: bool,
+    album_thumbnails: bool,
     starts: std::collections::BTreeSet<String>,
     audio: Option<u32>,
 }
@@ -63,6 +64,7 @@ struct Task {
     last_time: u64,
     last_frame: Instant,
     bridge: Option<Bridge>,
+    thumbnail: Option<String>,
 }
 struct State {
     peers: BTreeMap<String, Peer>,
@@ -186,6 +188,7 @@ impl Hub {
                 transport: transport.into(),
                 output: tx,
                 ready: false,
+                album_thumbnails:false,
                 starts: Default::default(),
                 audio: None,
             },
@@ -214,7 +217,7 @@ impl Hub {
                 }
             }
             if let Some(bridge)=t.bridge.take(){retired.push(bridge)}
-            t.row.preview.clear();
+            t.row.preview.clear();t.thumbnail=None;
         }
         drop(s);for bridge in retired {self.retire(bridge);}
     }
@@ -234,7 +237,7 @@ impl Hub {
     }
     pub fn snapshot(&self) -> Snapshot {
         let s = self.state.lock().unwrap();
-        let mut requests: Vec<_> = s.tasks.values().map(|t| t.row.clone()).collect();
+        let mut requests: Vec<_> = s.tasks.values().filter(|t|t.row.op!="album_thumbnail").map(|t| t.row.clone()).collect();
         requests.sort_by_key(|r| (r.created_ms, r.id.clone()));
         Snapshot {
             devices: s
@@ -260,7 +263,7 @@ impl Hub {
         self.request_bound_digest(device,op,entry,offset,audio,binding,"")
     }
     pub(crate) fn album_request(self:&Arc<Self>,device:&str,op:&str,entry:&str,offset:u32,digest:&str)->Result<String,String>{
-        if !["album","album_fetch","album_verify","album_delete", "album_commit"].contains(&op) {return Err("相册操作无效".into());}
+        if !["album","album_fetch","album_verify","album_delete", "album_commit","album_thumbnail"].contains(&op) {return Err("相册操作无效".into());}
         if (op=="album" && !entry.is_empty()) || (op!="album" && (offset!=0 || !protocol::valid_id(entry))) {return Err("相册参数无效".into());}
         self.request_bound_digest(device,op,entry,offset,None,None,digest)
     }
@@ -272,7 +275,7 @@ impl Hub {
             "camera_flip",
             "microphone",
             "photo",
-            "album", "album_fetch", "album_verify", "album_delete", "album_commit",
+            "album", "album_fetch", "album_verify", "album_delete", "album_commit", "album_thumbnail",
             "roots",
             "list",
             "fetch",
@@ -293,6 +296,7 @@ impl Hub {
             .ok_or("请连接支持手机工具的新版本 LinkOS 手机")?;
         let p = &s.peers[&session];
         let output = p.output.clone();
+        if op=="album_thumbnail" && (!p.album_thumbnails || p.transport!="Wi-Fi") {return Err("手机暂不支持缩略图".into());}
         if op=="camera_flip" {
             if offset!=0 || audio.is_some() || !protocol::valid_id(entry) {return Err("摄像头翻转参数无效".into());}
             if p.transport!="Wi-Fi" || !s.tasks.get(entry).is_some_and(|t|t.session==session && t.row.device==device && t.row.op=="camera" && t.row.phase=="streaming") {
@@ -306,7 +310,7 @@ impl Hub {
                 .filter(|t| t.row.device == device && t.session == session)
                 .ok_or("任务已失效")?;
             let bridge=t.bridge.take();
-            t.row.preview.clear();
+            t.row.preview.clear();t.thumbnail=None;
             t.row.phase = "stopped".into();
             t.row.detail = "电脑已停止".into();
             let result=send(
@@ -323,7 +327,7 @@ impl Hub {
             result?;
             return Ok(entry.into());
         }
-        if ["list", "fetch", "album_fetch", "album_verify", "album_delete", "album_commit"].contains(&op) && !protocol::valid_id(entry) {
+        if ["list", "fetch", "album_fetch", "album_verify", "album_delete", "album_commit", "album_thumbnail"].contains(&op) && !protocol::valid_id(entry) {
             return Err("请先选择手机文件夹或文件".into());
         }
         if ["camera", "microphone"].contains(&op) && p.transport != "Wi-Fi" {
@@ -380,11 +384,12 @@ impl Hub {
                 row,
                 session:session.clone(),
                 deadline: Instant::now()
-                    + Duration::from_secs(if op == "photo" || op=="album_delete" || op=="album_commit" || op=="album_verify" { 600 } else if op=="camera_flip" {15} else { 60 }),
+                    + Duration::from_secs(if op == "photo" || op=="album_delete" || op=="album_commit" || op=="album_verify" { 600 } else if op=="album_thumbnail" {6} else if op=="camera_flip" {15} else { 60 }),
                 last_seq: None,
                 last_time: 0,
                 last_frame: Instant::now(),
                 bridge:None,
+                thumbnail:None,
             },
         );
         // Reserve the request while locked, then start the OS adapter independently.
@@ -508,7 +513,8 @@ impl Hub {
                 {
                     return Err("手机工具版本不兼容".into());
                 }
-                s.peers.get_mut(session).ok_or("连接已关闭")?.ready=true;
+                let peer=s.peers.get_mut(session).ok_or("连接已关闭")?;
+                peer.ready=true;peer.album_thumbnails=features.iter().any(|f|f=="album_backup");
             }
             Control::Status {
                 v,
@@ -548,8 +554,10 @@ impl Hub {
                 if ["photo", "fetch", "album_fetch"].contains(&op.as_str()) && phase == "completed" {
                     return Ok(());
                 }
+                if op=="album_thumbnail" && phase=="completed" && t.thumbnail.is_none(){return Err("缩略图内容缺失".into());}
                 t.row.phase = phase.clone();
-                t.row.detail = detail;
+                t.row.detail = album_access_detail(&op,&detail);
+                if op=="album_thumbnail" && phase!="completed" {t.thumbnail=None;}
                 if phase == "streaming" {
                     t.deadline = Instant::now() + Duration::from_secs(86400);
                     t.last_frame = Instant::now();
@@ -735,6 +743,11 @@ impl Hub {
         if !live(&t.row.phase) {
             return Ok(());
         }
+        if t.row.op=="album_thumbnail" {
+            if p.kind!=1 || p.sequence!=0 || p.time_us!=0 || t.thumbnail.is_some(){return Err("缩略图帧无效".into());}
+            t.thumbnail=Some(thumbnail_data(p.payload)?);t.row.packets=1;
+            return Ok(());
+        }
         if (p.kind == 1 && t.row.op != "camera")
             || (p.kind == 2 && t.row.op != "microphone")
             || t.last_seq.is_some_and(|n| p.sequence <= n)
@@ -790,6 +803,7 @@ impl Hub {
                 t.row.detail = "手机请求或媒体输入超时，已停止".into();
                 if let Some(bridge)=t.bridge.take(){retired.push(bridge)}
                 t.row.preview.clear();
+                t.thumbnail=None;
                 if !t.row.transfer.is_empty() {
                     let _ = self.files.request(
                         &t.row.device,
@@ -814,6 +828,20 @@ impl Hub {
             PathBuf::from(&t.row.location)
         };
         crate::photo_preview::read(&path)
+    }
+    pub(crate) fn album_thumbnail_scope(&self,device:&str)->Option<String>{
+        self.state.lock().unwrap().peers.iter().find(|(_,p)|p.device==device && p.ready && p.album_thumbnails && p.transport=="Wi-Fi").map(|(id,_)|id.clone())
+    }
+    pub(crate) fn take_thumbnail(&self,device:&str,id:&str)->Result<Option<String>,String>{
+        let mut s=self.state.lock().unwrap();
+        let session=s.tasks.get(id).filter(|t|t.row.device==device && t.row.op=="album_thumbnail").map(|t|t.session.clone()).ok_or("缩略图请求已失效")?;
+        if !s.peers.get(&session).is_some_and(|p|p.ready && p.device==device){return Err("手机已断开".into());}
+        let t=s.tasks.get_mut(id).unwrap();
+        match t.row.phase.as_str(){
+            "completed"=>{let data=t.thumbnail.take().ok_or("缩略图内容缺失")?;s.tasks.remove(id);Ok(Some(data))},
+            "failed"|"stopped"=>Err(t.row.detail.clone()),
+            _=>Ok(None),
+        }
     }
     pub fn copy_photo(&self, id: &str) -> Result<(), String> {
         let (photo, path) = {
@@ -848,6 +876,18 @@ impl Hub {
         let path=PathBuf::from(&t.row.location);drop(s);
         media_bridge::open(&path, folder)
     }
+}
+fn album_access_detail(op:&str,detail:&str)->String {
+    if op.starts_with("album") && ["共享存储已关闭，请在手机为这台电脑开启共享存储","未允许所有文件访问，请在手机为 LinkOS 开启此权限","请在手机允许文件访问并开启共享存储"].contains(&detail) {
+        "请在手机端共享文件夹中打开权限".into()
+    }else{detail.into()}
+}
+fn thumbnail_data(bytes:&[u8])->Result<String,String>{
+    if bytes.len()>32768 || bytes.len()<4 || !bytes.starts_with(&[255,216]) || !bytes.ends_with(&[255,217]) {return Err("缩略图内容无效".into());}
+    let mut reader=image::ImageReader::with_format(std::io::Cursor::new(bytes),image::ImageFormat::Jpeg);
+    let mut limits=image::Limits::default();limits.max_image_width=Some(160);limits.max_image_height=Some(160);limits.max_alloc=Some(2*1024*1024);reader.limits(limits);
+    reader.decode().map_err(|_|"缩略图无法解码或尺寸超限")?;
+    Ok(format!("data:image/jpeg;base64,{}",base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 fn live(phase: &str) -> bool {
     !["completed", "failed", "stopped"].contains(&phase)

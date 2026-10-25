@@ -6,17 +6,19 @@
     "album_fetch": "entry is session media handle. Transfer-v1 exact request/transfer binding and verified atomic receive, <=2 GiB/file.",
     "album_verify": "sha256 lowercase 64 hex; hashes phone current bytes and size. Only matching verified handles can enter cleanup.",
     "album_delete": "User separately confirmed exact batch and one-shot token on desktop. Hash PC copy first; Android system WRITE request grants only this item, no deletion yet; ready means permission granted, not deleted.",
-    "album_commit": "entry addresses ready album_delete request ID, matching sha256. Computer rehashes final copy AFTER Android grant, then phone hashes current media AGAIN before resolver.delete. Complete both request IDs. Disconnect/cancel/revoke/changed/missing/unverified fail closed."
+    "album_commit": "entry addresses ready album_delete request ID, matching sha256. Computer rehashes final copy AFTER Android grant, then phone hashes current media AGAIN before resolver.delete. Complete both request IDs. Disconnect/cancel/revoke/changed/missing/unverified fail closed.",
+    "album_thumbnail": "Optional album_backup hello capability plus Wi-Fi only. Existing session album handle, offset=0, no sha256. One LPAV kind=1 JPEG frame, sequence/time=0, <=160x160 and <=32768 bytes, then completed; not an original transfer or backup/cleanup proof. Old four-feature peers are never sent this operation."
   },
   "lifecycle": "No automatic cleanup. Rights and IDs expire on session close/revoke; restart requires new backup. Desktop final files and manifest persist. Cancellation retains successful backups and stops subsequent operations; already committed deletion cannot be undone.",
-  "compatibility": "Ordinary peripheral_hello unchanged so updated phone does not break existing tools on old desktop. Album workflow needs both updated clients. No raw phone paths/URIs on wire.",
+  "compatibility": "Original four hello features remain valid. Updated phones append the already accepted album_backup feature to advertise bounded thumbnails; existing desktops accept and ignore it. New desktops use placeholders with old phones or Bluetooth. No raw paths, no auto permission changes.",
   "vectors": {
     "validRequests": [
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_fetch\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_delete\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
-      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_commit\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_commit\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_thumbnail\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}"
     ],
     "invalidRequests": [
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\"}",
@@ -28,12 +30,30 @@
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
       "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_verify\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"sha256\":\"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
       "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"}",
-      "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album_fetch\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}"
+      "{\"v\": 1, \"type\": \"peripheral_request\", \"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"op\": \"album_fetch\", \"entry\": \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"sha256\": \"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_thumbnail\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"offset\":1}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_thumbnail\",\"entry\":\"content://private\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_thumbnail\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}",
+      "{\"v\":1,\"type\":\"peripheral_request\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"op\":\"album_thumbnail\",\"entry\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"width\":160}"
     ]
   },
   "desktop_workflow": {
     "selection": "Scan to session catalog; unknown-length reading indicator and listed count; default none; modified-date range and <=100-row metadata/checkbox pages; begin freezes explicit selection. Legacy explicit full-album start API remains supported.",
     "pause": "Page or fully verified/persisted file boundary, pending flag then paused; same in-memory batch resume. No cross-reconnect/restart resume promise.",
-    "paused_cleanup": "Only verified completed files; original one-shot confirmation, PC rehash, Android system WRITE grant, PC rehash and phone rehash/commit unchanged. Return to paused, invalidate token on resume. Cancel never deletes originals."
+    "paused_cleanup": "Only verified completed files; original one-shot confirmation, PC rehash, Android system WRITE grant, PC rehash and phone rehash/commit unchanged. Return to paused, invalidate token on resume. Cancel never deletes originals.",
+    "thumbnails": "Visible rows only, fixed 56px slot, one in-flight, current catalog/session only, LRU <=128 JPEGs; failed or missing previews retain type placeholder without blocking selection. Cancel/leave/drop invalidates pending requests; no permanent cache."
+  },
+  "thumbnailLimits": {
+    "edge": 160,
+    "maxBytes": 32768,
+    "cacheEntries": 128
+  },
+  "thumbnailVector": {
+    "requestId": "dddddddddddddddddddddddddddddddd",
+    "jpegBase64": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDl6KKK+uPmj//Z",
+    "headerHex": "4c50415601010000dddddddddddddddddddddddddddddddd000000000000000000000000",
+    "sha256": "83a462cd8b5985892cbf6e6f4ad7f8f21ed243ff6f0208b1968f47d1fb66f32b",
+    "width": 2,
+    "height": 2
   }
 }
