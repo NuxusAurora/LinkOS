@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+安卓双端通知：两端需含`da65a87`或之后的实现，可信连接后在设备页开启“通知同步”，再进入“对端通知”查看、点原按钮或明确回复。发布本机通知需用户授予系统通知访问；仅接收无需NLS，系统提醒是独立通知权限，未授权仍可用内存列表。原通知没有RemoteInput则不显示通用回复。维护/命令入口见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)与[记录](docs/verification/Android_Peer_Notifications_2026-10-24.md)；#1093/#1097第一阶段已通过，OEM/锁屏/真实消息送达统一RD-100待用户集中验收；不可将提交回执当送达，不自动重试。
+
 新版连续流/胶囊打开手动安装包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Stream-Open-80044bc.apk，Android12+、原签名0.2.20/code23可同版本覆盖；同一包含#1069的实际测试APK，亦含安卓互连，可与当前已更新电脑协商Stream。用户自行安装，手机实体尚未确认；#1081导出与SHA/清理/限制集中[记录](docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包)，RD-097/099待集中，不以本地导出代替服务器发布。
 
 小米/vivo手动试用包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Android-Peers-72fa73f.apk，0.2.20/code23同版本本地测试包，沿原签名可覆盖安装；两端都用此包，Android12+、同Wi-Fi，一端添加设备→显示二维码，另一端扫码。固定源码72fa73f，未包含之后连续流改动，也非官网正式0.2.20字节；完整SHA/校验与限制见[打包记录](docs/verification/Android_Peers_2026-10-24.md#用户手动安装包)，RD-098保持待测。
