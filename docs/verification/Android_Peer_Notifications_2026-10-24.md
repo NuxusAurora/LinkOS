@@ -1,6 +1,6 @@
 # Android 双端通知协同
 
-用户本聊天反馈“测试成功，继续添加现有功能”，随后明确选择通知同步、原通知操作和回复。该回执只确认前轮安卓互连总体试用成功；未提供实际安装SHA或逐项步骤，不据此把RD-098后台/锁屏/网络异常等全部关闭。新通知协同尚未验证，不算用户已测内容。
+用户本聊天反馈“测试成功，继续添加现有功能”，随后明确选择通知同步、原通知操作和回复。该回执只确认前轮安卓互连总体试用成功；未提供实际安装SHA或逐项步骤，不据此把RD-098后台/锁屏/网络异常等全部关闭。新通知协同尚未由用户实机验证，不算用户已测内容。
 
 基线main946cae8d1d019b7af707fd4683cb32e4add92b82，沿codex/android-peers工作区C:/Users/jacky/.codex/worktrees/android-peers/LinkOS继续。任务缓存D:/tool/LinkOS/.builds/android-peer-notifications-20261024；设计/解耦约定见docs/plans/Android_Peer_Notifications.md，维护见android-peers.md通知节和notifications.md新节。
 
@@ -33,3 +33,11 @@
 系统原NLS关闭、POST_NOTIFICATIONS开启、fixture原无；原1080x2400/420dpi/font1.0/深色恢复，临时fixture卸载，Wi-Fi始终保持原关闭。自有AVD/Gradle已确认退出后#1100 passed释放；未操作实体/日常安装或真实消息应用。
 
 仅保留用户自行安装依赖`C:/Users/jacky/Downloads/LinkOS-0.2.21-Android-Notifications-da65a87.apk`，40991146字节；包名dev.linkos.app、0.2.21/code24、minSDK31/Android12+，ZIP CRC通过，签名v2验证通过、原证书SHA256 `fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783`。完整APK SHA256 `ddedd6e78e587a40317a5d0f964a5a85ae01b6433f72cce450d53d49e84ebd25`；复制后与#1100实际安装/测试APK逐字节一致。两端均覆盖此包可沿原绑定试用；实体尚未执行，RD-100保持待用户集中真机测试。不修改版本号冒充新正式发布，不上传官网、不替换正式载荷、不推送。
+
+## main 合入与空间收尾
+
+#1102绑定候选`6cc4a1bbf94655f1f758baca3d82f1bbf7f7dcfe`、目标D:/tool/LinkOS/main与申请main`bcab421bad4d55ed27368f8fd81847a7589f9e81`；active/ready后重查双方指针、main干净/无源码运行依赖，`git merge --ff-only <固定候选>`成功。合后main恰等候选、工作区干净，369个被测输入逐一按CRLF归一化SHA核对相同，沿#1100摘要f35b0d19；Git结束即passed释放。该票只证明合入，不新增实体成功结论。
+
+无依赖后删除本worktree的android/app/build（4104文件154123839字节）、core/build（1041文件7375034字节）、notificationFixture/build（147文件5569833字节）及空android/.kotlin；任务缓存D:/tool/LinkOS/.builds/android-peer-notifications-20261024（64文件11340045字节）已删。总5356文件、178408751逻辑字节，精确目标均核不存在；未测量文件系统实际净释放。缓存首次按worktree查Git因位于主仓库之外而安全拒绝，改用所属D:/tool/LinkOS核无跟踪后删除，未扩大路径。删除前已核无重解析点/跟踪内容/活动依赖。原始日志、截图、XML、清单、备份与临时脚本已不可用；必要文字结论/源码测试保留。
+
+Downloads用户安装依赖仍40991146字节且完整SHA复核一致；共享Java/SDK/Gradle缓存、其他任务产物和旧安装包保持。Codex管理归档明确拒绝“The task's primary checkout cannot be removed.”，未强行删除，干净已合入源码worktree保留。#1103仅限定HANDOFF/RUNBOOK/workbook/本记录四文档静态收尾并结束活动登记，无日常/实体安装、发布或推送。
