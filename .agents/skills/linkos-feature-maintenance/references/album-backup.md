@@ -2,7 +2,7 @@
 
 ## 按需缩略图与权限短句（2026-10-24）
 
-实现1692a9b，设计 `docs/plans/Album_Thumbnails.md`，第一阶段#1109、耗时/范围/失败更正集中 `docs/verification/Album_Thumbnails_2026-10-24.md`，实体RD-090待集中，未安装日常/发布。
+实现1692a9b，设计 `docs/plans/Album_Thumbnails.md`，第一阶段#1109、耗时/范围/失败更正集中 `docs/verification/Album_Thumbnails_2026-10-24.md`。现随0.2.22/code25正式发布服务器，准确发布与清理见Release_0.2.22_2026-10-24记录；实体RD-090待集中，本轮未代装日常。
 
 - 权限恢复文案在Windows外围Hub的album_access_detail映射已识别的相册权限/共享错误为“请在手机端共享文件夹中打开权限”；不能把其他错误全部冒充权限问题。
 - `album_thumbnail`复用线上LPAV kind1单帧（seq/time=0）和completed，严格当前随机entry、offset=0、无sha256；160px/32KiB JPEG，Windows还实际解码限制尺寸/分配。当前手机hello在原四项外声明既有允许的album_backup标记；旧电脑接受该标记，新电脑仅Wi-Fi且有标记时发预览。旧四项手机返回本地空预览，不能发未知操作或下载原图代替。

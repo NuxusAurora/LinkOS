@@ -1,5 +1,7 @@
 # 通知同步与快捷操作
 
+安卓通知协同现随0.2.22/code25发布服务器；本轮未代装日常，实体RD-100仍待集中。版本/原签名/包与对应公告核验集中docs/verification/Release_0.2.22_2026-10-24.md，不将发布算作OEM或实际消息送达通过。
+
 ## Android 手机/平板通知协同（2026-10-24）
 
 用户选择双向同步、原通知操作和回复；设计及直接调用链见`docs/plans/Android_Peer_Notifications.md`与`android-peers.md`通知节。NotificationController保留源端权限、敏感过滤和原动作幂等；RemoteNotifications/PeerNotificationSession只在新Android请求/回显能力后接收和分派。notification-v1新增Android-only mode语义说明，旧消息字段/共享向量及Windows行为不变，无需复制Rust Hub到系统适配器。

@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+0.2.22/code25已发布服务器：含相册权限短句/按需缩略图、共享与采集独立页及安卓通知协同；49205e7/#1112必要验证、#1113导出、#1114合入和一次原publisher/五公网JSON/四完整SHA/对应双平台公告通过。维护与后续配方见[完整/差分更新](references/package-delta.md)，准确状态/摘要/原始资料已清及实体边界集中Release_0.2.22_2026-10-24记录；未代装日常/发布GitHub/推送源码。
+
 2026-10-24相册权限短句与图片/视频按需缩略图：入口[相册指导](references/album-backup.md#按需缩略图与权限短句2026-10-24)，包含能力协商、LPAV有界单帧、手机取消、批次/会话缓存及UI/API；实现1692a9b，#1109第一阶段通过，实际耗时/限制见Album_Thumbnails_2026-10-24记录，RD-090待集中，未安装日常/发布。
 
 2026-10-24用户确认安卓互连总体试用成功，追加通知协同开发；安卓双向接收/原按钮/回复、新能力/模式和生命周期维护见[安卓互连通知节](references/android-peers.md)及[通知指导](references/notifications.md)，设计docs/plans/Android_Peer_Notifications.md。阶段以本轮交接为准，未测不当通过。
