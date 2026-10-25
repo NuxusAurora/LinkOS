@@ -1,15 +1,6 @@
 # Workbook
 
-## task: album-read-failure-20261024
-- 负责人：相册读取失败排查聊天
-- 开始：2026-10-24T20:14:00-07:00
-- 状态：#1095已确认根因：Huawei API31/0.2.20所有文件UID权限allow，但当前电脑对应共享存储false；新增实际PhonePeripherals错误透传回归，权限与媒体3项、双APK/lint已通过#1101并提交d53877f；真实8082项读取成功，布局与无互链修复9694320已通过#1104，准备main合入及产物清理。
-- 目的：修复点击“读取相册”后通用错误；保留用户原件、未完成项目和其他任务；用户追加共享文件夹与采集分开、不要互链。
-- 范围：AlbumMedia.kt、PhonePeripherals.kt、PeripheralActivity.kt 与权限/布局回归、维护指导、HANDOFF/RUNBOOK/RD-090；用户追加读取时页面控件不断换位。
-- 工作区：C:/Users/jacky/.codex/worktrees/album-read-failure/LinkOS；分支 codex/album-read-failure；基线 main 47c2f4d86eede0be462cfdc1fa098e9d2c2f3553。
-- 独立缓存：D:/tool/LinkOS/.builds/album-read-failure-20261024（按需创建）；共享只读工具依赖，设备操作另取 FIFO。
-- 解耦约定：AlbumMedia 独占枚举/会话句柄/内容重验，PhonePeripherals 只组合并返回有界安全错误；不改变删除授权、原传输与UI快照归属。取消继续抛出 CancellationException；仅针对本次调用链验证权限/无效元数据/文件变化/上限与失败保留。
-- 协作：不修改旧 album-read-crash 工作区及其他未完成项目；运行数据只读诊断，不自动清理或安装日常应用。
+2026-10-24 album-read-failure-20261024结束：权限d53877f/布局9694320经#1104 core178、双APK/lint、API36共9次和浅深/窄屏大字及限定解耦通过；#1105固定542e9d7合入main，29文件摘要一致。Huawei原0.2.20共享恢复后完整读取8082项，未选/传输/清理；新提示/布局未安装实体，RD-090待集中。7605文件292859002逻辑字节本任务产物/原始截图/日志/缓存已删除，primary保护拒绝归档，干净源码worktree保留；未完成他任务与用户原件/备份保持。准确证据/限制见docs/verification/Album_Access_Layout_2026-10-24.md，不安装日常/发布/推送。
 
 
 2026-10-24 android-peer-notifications-20261024登记结束：实现da65a87/集成7d0f76f、#1093/#1097/#1100第一阶段及限定解耦通过；#1102固定6cc4a1b已快进main并核对369输入。仅保留Downloads同签0.2.21试用APK ddedd6e7供用户装小米/vivo，实体RD-100待测、旧RD-098只记总体回执。5356文件178408751逻辑字节本任务构建/原始资料/缓存已删，primary保护拒绝归档，干净源码保留；准确证据/失败/清理集中docs/verification/Android_Peer_Notifications_2026-10-24.md。#1103仅四文档收尾，不安装日常/发布/推送，其他任务记录保持。
