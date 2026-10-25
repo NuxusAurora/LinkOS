@@ -1,5 +1,15 @@
 # 相册备份与可选清理
 
+## 按需缩略图与权限短句（2026-10-24）
+
+实现1692a9b，设计 `docs/plans/Album_Thumbnails.md`，第一阶段#1109、耗时/范围/失败更正集中 `docs/verification/Album_Thumbnails_2026-10-24.md`，实体RD-090待集中，未安装日常/发布。
+
+- 权限恢复文案在Windows外围Hub的album_access_detail映射已识别的相册权限/共享错误为“请在手机端共享文件夹中打开权限”；不能把其他错误全部冒充权限问题。
+- `album_thumbnail`复用线上LPAV kind1单帧（seq/time=0）和completed，严格当前随机entry、offset=0、无sha256；160px/32KiB JPEG，Windows还实际解码限制尺寸/分配。当前手机hello在原四项外声明既有允许的album_backup标记；旧电脑接受该标记，新电脑仅Wi-Fi且有标记时发预览。旧四项手机返回本地空预览，不能发未知操作或下载原图代替。
+- AlbumMedia只读loadThumbnail、必要缩放/JPEG、取消与bitmap释放；PhonePeripherals IO组合、stop/撤权/关闭取消。缩略图不能改采集detail、打开采集、发transfer或授予删除资格。
+- peripherals.rs私有一次性结果不进入普通快照；album_backup.rs独立门闩一次1张、当前批次/会话LRU最多128张，慢等待不持Job/Sessions锁。取消/开始备份/新批次清缓存，失联/换会话拒绝缓存；无永久缓存。UI `album-backup.ts/.css` IntersectionObserver只请求可见及邻近行、固定56px槽、代次与设备隔离迟到回复，失败保留占位。
+- Tauri `album_thumbnail`和POST `/v1/album-backup/thumbnail`共用Hub，严格 `{id,entry}`；无原始路径。后续修改同时维护三协议、共享JPEG向量、core/Rust/设备/renderer回归；复跑命令和自有MP4配方见专项记录，不对日常图库运行夹具。
+
 2026-10-24访问失败：AlbumMedia分别检查所有文件权限和当前peer共享开关，以固定AlbumAccessFailure经PhonePeripherals返回，不能把共享关闭误报为2 GiB限制，不能自动打开开关。AlbumAccessDeviceTest覆盖权限拒绝/实际请求错误；#1095根因与#1101经用户授权原UI恢复后8082项读取（未选择/传输/删除），以及新版布局阶段集中`docs/verification/Album_Access_Layout_2026-10-24.md`。原限额/重验/系统清理顺序不变。
 
 2026-10-23“读取相册”桌面闪退修复0b47e46：同步Tauri入口不能依赖调用线程的Tokio运行时，Hub四个任务启动统一用`tauri::async_runtime::spawn`。普通线程回归覆盖scan/begin/start/cleanup，原取消、校验及系统确认不变。实际IPC脚本`scripts/check-album-runtime-native.mjs`必须经desktop_runtime正常桌面上下文运行，显式隔离实例；离线诊断不伪造在线手机。#1001最终通过，失败/安装与限制集中`docs/verification/Album_Read_Crash_2026-10-23.md`；完整用户相册仍RD-090。
@@ -31,7 +41,7 @@
 4. 当前最多 20000 项，单文件 2 GiB；枚举超过上限在下载前失败，超大文件单独报错并保留。仅本地 MediaStore 图片和视频，排除待发布及回收站；不能把云端图库或未索引文件称为已备份。拒绝不支持名称，避免静默漏项。
 5. 清理资格仅当前进程/会话能力有效；重连后需重新备份，重启后不从磁盘清单恢复清理权限。已完成备份文件不因取消而删除；已提交删除无法撤回。
 6. 备份复用现有收件传输，电脑收件目录仍可能保留接收副本。日常用户数据不作为任务缓存自动清理。
-7. ordinary peripheral_hello 保持原四项，保证新手机仍可使用旧电脑的原工具。相册功能需两端更新；旧手机拒绝新操作时不得伪装成功。
+7. peripheral_hello保留原四项，并可带旧电脑已允许的album_backup标记用于缩略图协商，不能发旧解析器未知feature。相册/缩略图需相应两端更新；旧手机无缩略图能力只显示占位，拒绝新操作不得伪装成功。
 
 ## 修改与验证
 

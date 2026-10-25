@@ -1,5 +1,7 @@
 # 电脑本机 API
 
+2026-10-24新增POST `/v1/album-backup/thumbnail`，严格 `{id,entry}` 两个32位随机句柄；复用相册Hub的当前批次/可信会话能力和128张内存LRU，返回有界160px/32KiB JPEG的data URI（base64后约44KiB）或旧端/仅蓝牙空值。无任意路径/URL，不传原图、不触发备份/清理。async分支先克隆Hub再释放Sessions锁，Tauri同一服务；协议desktop-api-v1、desktop-api.py白名单和严格路由测试同步。功能与回归见[相册指导](album-backup.md#按需缩略图与权限短句2026-10-24)，#1109通过，实体仍RD-090。
+
 2026-10-24更新快照增加只读 `notes`，与target_version配对，下载/合成/校验/安装阶段保留。GET `/v1/update` 与 Tauri 仍复用同一 Updates 服务，`scripts/desktop-api.py --path /v1/update` 原通用返回不需增加写操作；loopback/DPAPI/实例禁用边界保持。公告来源、预算与回归见[应用内公告](package-delta.md#应用内公告与本次更新说明2026-10-24)，实际结果按当轮验证记录。
 
 2026-10-22可选麦克风驱动入口：GET `/v1/peripherals/devices` 复用 media_bridge 只读快照，`audio` 为自动识别虚拟端、`manual_audio` 为高级设置显式选择的其他输出（高位 uint32 不透明 token，须按本次快照回传，启动重检）。POST `/v1/peripherals/driver-website` 严格空对象，仅请求打开固定 VB-CABLE 官网；不接受 url/install 等字段，不下载/安装/修改默认设备。Tauri 同服务、独立 STA COM，无 Sessions 锁内系统操作；认证/loopback/实例隔离保持。契约 desktop-api-v1、客户端 desktop-api.py 与路由拒绝测试同步；#809 实际隔离 EXE 枚举及严格字段/固定官网接受通过，实体安装/浏览器观感与第三方驱动收音仍 RD-087，维护见 [外设指导](phone-peripherals.md#应用内可选麦克风驱动入口2026-10-22)。

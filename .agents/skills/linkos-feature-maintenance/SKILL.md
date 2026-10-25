@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-24相册权限短句与图片/视频按需缩略图：入口[相册指导](references/album-backup.md#按需缩略图与权限短句2026-10-24)，包含能力协商、LPAV有界单帧、手机取消、批次/会话缓存及UI/API；实现1692a9b，#1109第一阶段通过，实际耗时/限制见Album_Thumbnails_2026-10-24记录，RD-090待集中，未安装日常/发布。
+
 2026-10-24用户确认安卓互连总体试用成功，追加通知协同开发；安卓双向接收/原按钮/回复、新能力/模式和生命周期维护见[安卓互连通知节](references/android-peers.md)及[通知指导](references/notifications.md)，设计docs/plans/Android_Peer_Notifications.md。阶段以本轮交接为准，未测不当通过。
 
 2026-10-24连续流式传输与胶囊打开开发：入口references/files.md的连续流节、references/chat-bluetooth.md的胶囊打开节，实际结果集中docs/verification/Transfer_Stream_2026-10-24.md，未测不当通过。

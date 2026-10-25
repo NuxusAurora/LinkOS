@@ -1,5 +1,7 @@
 # 手机外设、拍照与只读文件夹
 
+2026-10-24相册缩略图增加album_thumbnail与hello中既有允许的album_backup可选标记，保留原四项。AlbumMedia系统只读生成、PhonePeripherals IO/取消、PeripheralController单帧发送和不改采集detail，不能启动相机/麦克风采集、原图transfer或新增清理资格；具体契约/兼容/回归见[相册指导](album-backup.md#按需缩略图与权限短句2026-10-24)。原共享/采集独立页面及无互链保持，#1109实际范围见专项记录。
+
 2026-10-24共享文件夹与采集分开：MainActivity保留两个独立入口；PeripheralActivity无页内互链，共享页不显示跨功能detail或随短请求插入/移除的“查看外设请求”。共享页仅权限/开关/目录/本地反馈，采集状态/操作留在采集页。FolderSharingLayoutDeviceTest检查请求/长状态前后坐标及两页无互链；阶段、截图及实体限制集中`docs/verification/Album_Access_Layout_2026-10-24.md`。
 
 ## 应用内可选麦克风驱动入口（2026-10-22）
@@ -119,7 +121,7 @@ Huawei API31实体#437取景对焦、系统相机实际JPEG/图片文件剪贴�
 2026-10-19已包含于0.2.3/code6正式双端包：版本实现0793dff、#556回归/包验证、#558发布及公网SHA通过，准确字节与未测边界见`docs/verification/Release_0.2.3_2026-10-19.md`。本轮未代理日常安装；实体镜头/会议软件/麦克风等仍按RD-064，不能以公开下载替代验收。
 
 - 入口：Windows peripherals.ts在活动camera任务旁显示“翻转”，使用同一peripheral_request/Hub；desktop_operations.rs的POST /v1/peripherals/request接受camera_flip，entry必须是同设备、同认证会话的streaming camera ID，offset=0、audio=null。操作忙时禁用翻转，保留停止。按钮44px高、沿用现有次级操作和窄屏换行，不增说明卡片。
-- 线协议不新增hello feature：camera+非空entry表示切换已确认的原camera请求；控制使用独立ID，状态op仍为camera，Windows只读结果标为camera_flip。PeripheralRequest.cameraFlip识别该语义；共享向量在peripheral-v1.json及生成器。旧手机按已有重复camera请求安全拒绝，原采集保持；新手机仍保留原四项hello，兼容旧电脑。普通camera请求必须无entry。
+- 线协议不新增hello feature：camera+非空entry表示切换已确认的原camera请求；控制使用独立ID，状态op仍为camera，Windows只读结果标为camera_flip。PeripheralRequest.cameraFlip识别该语义；共享向量在peripheral-v1.json及生成器。旧手机按已有重复camera请求安全拒绝，原采集保持；新手机保留原四项hello，当前相册预览还可声明旧解析器已允许的album_backup标记，兼容旧电脑。普通camera请求必须无entry。
 - Android PeripheralController验证目标已streaming，限制一个翻转、去重，停止原请求时结清子控制；翻转失败/完成不修改原camera/microphone状态、不重置原媒体序号。PhonePeripherals只分派已验证控制，不再要求采集确认，也不能凭翻转启动新采集。
 - CaptureService独占Camera2选择及代际，查到相反facing才关闭原相机；没有镜头/拍照忙先失败并保留原资源。切换保持cameraRequests和AudioRecord，重建原reader/native预览，第一张新镜头网络JPEG发出才completed；12秒超时或打开失败关闭相机并允许重开，麦克风继续。closeCamera/停止/断连撤销回调及超时，迟发回调必须检查generation。前后方向复用现有sensor/display映射，无镜像或180度旋转功能。
 - 回归：PeripheralControllerTest（授权/错目标/去重/序号/失败/停止/断连）、Rust peripheral_tests与desktop_operations_tests（会话/参数/复用bridge/线向量）、camera-flip.check.cjs（按钮/忙碌/完成/窄屏/停止）、实际TLS的android_camera_flip_host+CameraFlipBridgeDeviceTest（API36 Camera2后→前→后、原请求保留、旧输出释放、停止清理）。需匹配native helper位于Rust测试EXE旁。证据集中docs/verification/Camera_Flip_2026-10-18.md；实体镜头/横竖屏/会议软件画面/麦克风并用按唯一真机清单后续集中验收，不能以API36代替实体通过。
