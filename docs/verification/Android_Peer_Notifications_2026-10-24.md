@@ -23,3 +23,13 @@
 已实际读取并应用ios-hig-design、widgetkit、activitykit及avoid-ai-design：通知列表沿Compose语义字体/颜色、分隔行与48dp动作、安全区/IME与窄屏换行；设备入口保持短计数，pending/submitted/unknown/invalid采用短状态，不重试或宣称送达。API36截图不证明OEM视觉/后台；RD-100登记准确实现及真机正常异常路径。
 
 同步main bcab421bad4d55ed27368f8fd81847a7589f9e81（0.2.21/code24）保留双方历史；HANDOFF/RUNBOOK只为顶部摘要冲突，逐段保留通知与发布两项；其余自动合并。保留main发布版本、公告及Windows版本入口，不将本地测试包当官网正式载荷。产品通知源码不变，仍须复验合并后的APK/通知原生链路与页面，当前未报告最终合入。
+
+## 最终集成与用户安装包
+
+集成提交`7d0f76f8de8901aeb7a40583194de42d4224fe49`。#1100合并工作树369输入前后同`f35b0d19d011b703a65c16d1d6cdc20355300533809764f7ce45916b5dd7b15c`，实际执行`:core:test :app:assembleDebug :app:assembleDebugAndroidTest :notificationFixture:assembleDebug :app:lintDebug --offline --no-daemon --max-workers=2 --console=plain --project-cache-dir <本任务缓存>/gradle-project`通过；核心178零失败/错误，lint无error、52 warning与6 hint（不声称全零警告）。JAVA_HOME=D:/tool/LinkOS/.tools/java/jdk-21.0.12.1+1，ANDROID_HOME=C:/Users/jacky/AppData/Local/Android/Sdk，GRADLE_USER_HOME=D:/tool/LinkOS/.tools/gradle-home；工作树android目录及独立输出，不占其他任务产物。
+
+官方AVD LinkOS_API36/API36/emulator-5580，以`adb -s emulator-5580 shell am instrument -w -r -e class dev.linkos.app.notifications.AndroidPeerNotificationDeviceTest,dev.linkos.app.pairing.AndroidPeerDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`实际三项通过；UI同入口class换RemoteNotificationUiDeviceTest一项通过并实际查看最终截图。通知包含无效超长输入仅本地反馈、修改后回复到独立UID原应用、重复/旧版/断连回调拒绝和敏感/自身过滤。原NotificationDeviceTest适配夹具沿#1093、四种尺寸/深浅/大字沿#1097，源代码不变，不声称最终票重复执行未变子集。Windows只继承已验收main的版本/发布文件，未重构Windows或改通知消息字段/共享向量；本轮没有重新运行Windows全量构建。
+
+系统原NLS关闭、POST_NOTIFICATIONS开启、fixture原无；原1080x2400/420dpi/font1.0/深色恢复，临时fixture卸载，Wi-Fi始终保持原关闭。自有AVD/Gradle已确认退出后#1100 passed释放；未操作实体/日常安装或真实消息应用。
+
+仅保留用户自行安装依赖`C:/Users/jacky/Downloads/LinkOS-0.2.21-Android-Notifications-da65a87.apk`，40991146字节；包名dev.linkos.app、0.2.21/code24、minSDK31/Android12+，ZIP CRC通过，签名v2验证通过、原证书SHA256 `fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783`。完整APK SHA256 `ddedd6e78e587a40317a5d0f964a5a85ae01b6433f72cce450d53d49e84ebd25`；复制后与#1100实际安装/测试APK逐字节一致。两端均覆盖此包可沿原绑定试用；实体尚未执行，RD-100保持待用户集中真机测试。不修改版本号冒充新正式发布，不上传官网、不替换正式载荷、不推送。

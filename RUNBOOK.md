@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-安卓双端通知：两端需含`da65a87`或之后的实现，可信连接后在设备页开启“通知同步”，再进入“对端通知”查看、点原按钮或明确回复。发布本机通知需用户授予系统通知访问；仅接收无需NLS，系统提醒是独立通知权限，未授权仍可用内存列表。原通知没有RemoteInput则不显示通用回复。维护/命令入口见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)与[记录](docs/verification/Android_Peer_Notifications_2026-10-24.md)；#1093/#1097第一阶段已通过，OEM/锁屏/真实消息送达统一RD-100待用户集中验收；不可将提交回执当送达，不自动重试。
+安卓双端通知：试用包C:/Users/jacky/Downloads/LinkOS-0.2.21-Android-Notifications-da65a87.apk，两端使用同一原签名0.2.21/code24包覆盖安装；其字节SHA ddedd6e7与#1100实际测试APK一致，非官网正式0.2.21载荷。可信连接后在设备页开启“通知同步”，再进入“对端通知”查看、点原按钮或明确回复。发布本机通知需用户授予系统通知访问；仅接收无需NLS，系统提醒是独立通知权限，未授权仍可用内存列表。原通知没有RemoteInput则不显示通用回复。维护/命令入口见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)与[完整校验记录](docs/verification/Android_Peer_Notifications_2026-10-24.md)；#1093/#1097及最终#1100第一阶段通过，OEM/锁屏/真实消息送达统一RD-100待用户集中验收；不可将提交回执当送达，不自动重试。
 
 0.2.21/code24已发布服务器：43d2d44/#1084有效子范围/#1085第一阶段、#1089固定导出及#1091快进ac94bbc/587输入核对通过。一次原publisher发布、五公网JSON/四完整载荷SHA及同版本双平台公告通过；本地约2.55GB逻辑产物/缓存、服务器暂存与备份已清，日常安装未替换，实体仍唯一清单。准确范围集中[发布记录](docs/verification/Release_0.2.21_2026-10-24.md)。
 
