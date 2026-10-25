@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-0.2.23/code26候选036fc38已通过#1122必要签名/精确0.2.22双端差分/API36更新四项及包内实际设置；包含自启动/USB与无线ADB，功能#1119有效范围复用。正式导出/合入/发布结果集中[发布记录](docs/verification/Release_0.2.23_2026-10-25.md)；当前未代装日常/发布GitHub/推送源码，实体RD-101及原更新清单仍待集中。
+0.2.23/code26已发布服务器：含开机自启动与USB/无线ADB设置，036fc38/#1122必要签名/精确双端差分/API36四项及包内设置通过，#1123导出/#1124固定326adb3快进main并核对609输入；一次原publisher、五公网JSON/四完整SHA及对应双平台公告通过。服务器25文件79,429,659、本地9,760文件2,578,089,694逻辑字节任务包/原始资料/缓存已清，两依赖junction解除。准确状态集中[发布记录](docs/verification/Release_0.2.23_2026-10-25.md)，实体RD-101及原更新清单仍待集中；未代装日常/发布GitHub/推送源码。
 
 电脑设置“启动与控制”入口及GET `/v1/system-settings`、自启动/ADB配置、准备/刷新/配对/连接/开始/停止固定API见[维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md)。实现b85bfbe/#1119，#1120固定49e5b4a已合入main；组件按需固定官方scrcpy3.3.3并核SHA，默认不自动控制，熄屏/锁屏/未知状态停止。实体USB/无线/实际键鼠/自然登录RD-101待集中；任务原始资料已清理，复跑须按配方重建，准确范围与摘要见[记录](docs/verification/Startup_ADB_Control_2026-10-24.md)。
 
