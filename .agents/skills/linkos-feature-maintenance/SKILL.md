@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-24用户确认安卓互连总体试用成功，追加通知协同开发；安卓双向接收/原按钮/回复、新能力/模式和生命周期维护见[安卓互连通知节](references/android-peers.md)及[通知指导](references/notifications.md)，设计docs/plans/Android_Peer_Notifications.md。阶段以本轮交接为准，未测不当通过。
+
 2026-10-24连续流式传输与胶囊打开开发：入口references/files.md的连续流节、references/chat-bluetooth.md的胶囊打开节，实际结果集中docs/verification/Transfer_Stream_2026-10-24.md，未测不当通过。
 
 2026-10-24安卓手机/平板可信互连（用户确认聊天、文件/图片/视频、共享剪贴板）的源码、Wi-Fi接收端、二维码、身份/生命周期与验证维护见[安卓互连](references/android-peers.md)。阶段按本轮交接/唯一真机清单，不能把源码接入当作小米/vivo实体通过。

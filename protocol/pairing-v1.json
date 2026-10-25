@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "android_peer_notifications": "Optional request/echo X-LinkOS-Peer-Notifications: 1 on Android peer control only; absent/no echo means no notification routing. This grants no trust and keeps source action permissions. See notification-v1 android_peer_duplex.",
   "transport": {
     "path": "/linkos",
     "optional_experience_header": "X-LinkOS-Experience: 1; new Wi-Fi control client requests and new server echoes in pinned TLS WebSocket upgrade only; enables audio_environment after authentication; absent/old/Bluetooth/media connections get no new audio frames; does not grant trust or bypass policy",

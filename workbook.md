@@ -1,5 +1,14 @@
 # Workbook
 
+## task: android-peer-notifications-20261024
+- 负责人：本聊天主代理；进行中，2026-10-24。
+- 目的：用户确认现有小米/vivo互连试用成功，下一批选择通知同步、原通知操作和回复；只扩展安卓可信会话，不加入任意Intent或自动业务消息。
+- 工作区：C:/Users/jacky/.codex/worktrees/android-peers/LinkOS，codex/android-peers；最新main基线946cae8d1d019b7af707fd4683cb32e4add92b82。
+- 范围：通知协议/核心接收与动作状态、Android系统通知适配/组合层及通知查看回复UI、对应维护/交接/验证；原可信身份/通知权限及敏感过滤保持。
+- 解耦约定：原NotificationController继续拥有本机通知发布及原动作执行；新增接收状态独立按peer和revision归属，UI只读快照并发明确命令；组合层负责双向协议分派，系统PendingIntent/RemoteInput只在来源端使用。断连/撤销/切peer取消待执行动作并清除旧内容，不复制信任或放宽系统确认；防止本应用镜像通知循环同步。
+- 缓存：D:/tool/LinkOS/.builds/android-peer-notifications-20261024（需要构建/临时证据时创建），产物与本worktree输出隔离；测试按共享FIFO，不操作日常安装/发布/推送。
+- 当前：读取原通知契约及两端实现，先补最小通知接收/操作/回复契约与有意义的反例，再实现与验证；用户“测试成功”只记录总体试用回执，不关闭旧RD-098全部异常矩阵。
+
 2026-10-24 transfer-stream-apk-20261024登记结束：#1081固定80044bc原签名离线导出，Downloads新版APK807c323b与#1069通过测试的APK完全一致；用户自行安装，未代装/发布/推送，RD-097/099待测。2634文件114709108逻辑字节自有构建/原始资料/缓存已清，仅保留Downloads用户安装依赖；共享工具/旧他任务APK保持，primary保护下源码保留。#1082仅五文档收尾，准确SHA/限制集中docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包。
 
 2026-10-24 test-queue-safety-20261024结束：实现4077ae4/集成61f933b，#1077/#1078各16+8回归及限定解耦通过；#1079固定1de23e7已快进main并核对六脚本。自有缓存已清，primary保护拒绝归档，干净源码worktree保留；准确摘要/失败/清理集中docs/verification/Test_Queue_Safety_2026-10-24.md。#1080仅四文档收尾，无生产并发迁移、设备操作、安装、发布或推送；其他任务记录保持。

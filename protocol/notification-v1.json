@@ -1,5 +1,12 @@
 {
   "version": 1,
+  "android_peer_duplex": {
+    "capability": "X-LinkOS-Peer-Notifications: 1 requested and echoed only with authenticated X-LinkOS-Android-Peer session; old Android/Windows never receive duplex routing without this negotiation.",
+    "mode": "Existing notification_mode is local master consent for both receiving and publishing. Only in negotiated Android mode, on may be advertised without a local listener: receiving needs no NLS grant, publishing and original actions keep enabled/available/peer-on gates. Loss of NLS sends clear while keeping receiving consent; master off clears inbox and publishes off.",
+    "ownership": "Each direction owns source notifications and original intents. Receiver keeps at most 100 memory-only entries and 20 pending requests bound to selected device/session/revision. Disconnect, off, revoke, clear and remove invalidate content/pending; no automatic action retry or persistent bodies.",
+    "presentation": "In-app list plus optional Android reminders. LinkOS own package is excluded by source filter to prevent loops. Reminder callbacks are explicit/unexported and contain session/id/revision/action only; replies are user-entered RemoteInput. Local lock requires unlock; cold-start/reconnect stale callbacks are rejected.",
+    "compatibility": "Wire fields/vectors and original Windows behavior stay unchanged. This section defines Android-only capability/mode semantics, not new Intent or notification message types."
+  },
   "scope": "Authenticated trusted session only; explicit per-app phone allowlist and one selected desktop peer. User-approved replies and original PendingIntent actions, never arbitrary intents.",
   "limits": {
     "frame_bytes": 4096,

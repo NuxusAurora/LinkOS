@@ -33,6 +33,11 @@ class LinkRuntime(val app:Application) {
     val mirror=MirrorController(mirrorInput,delivery={mirrorFiles.deliver(it)},onStopped={mirrorFiles.stop(it)},cancelDelivery={mirrorFiles.cancelDelivery(it)})
     val notificationAccess=dev.linkos.app.notifications.PhoneNotifications(app)
     val notifications=NotificationController(notificationAccess).also {notificationAccess.controller=it;notificationAccess.refresh()}
+    val remoteNotifications=RemoteNotifications(enabled={notifications.state.value.enabled})
+    private val peerNotifications=PeerNotificationSession(notifications,remoteNotifications)
+    private val remoteNotificationAlerts=dev.linkos.app.notifications.RemoteNotificationAlerts(app,scope) {
+        android.app.PendingIntent.getActivity(app,7402,Intent(app,dev.linkos.app.notifications.RemoteNotificationsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+    }
     val audio=AudioShareController({id->dev.linkos.app.audio.AudioShareService.stop(app,id)},{id,pcm->dev.linkos.app.audio.AudioShareService.enqueue(id,pcm)})
     val screen=ScreenController({id->dev.linkos.app.screen.ScreenCaptureService.stop(app,id)})
     val screenVideo=ScreenVideoController({id->dev.linkos.app.screen.ScreenVideoCaptureService.stop(app,id)},onEnded={phase,detail->dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"controller_end",phase,detail)},onStopped={id->mirror.stop(id)})
@@ -60,7 +65,7 @@ class LinkRuntime(val app:Application) {
     val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=PeerSessionRouter(
             SessionRouter(listOf(NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
-            SessionRouter(listOf(ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
+            SessionRouter(listOf(NotificationProtocol::handles to peerNotifications,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     val peerListener=AndroidPeerListener(app,controller,identity,scope)
@@ -80,7 +85,10 @@ class LinkRuntime(val app:Application) {
         mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
         clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
-        scope.launch {while(isActive){delay(1000);controller.expirePairing();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire()}}
+        scope.launch {while(isActive){delay(1000);controller.expirePairing();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire();remoteNotifications.expire()}}
+        scope.launch {remoteNotifications.state.collect {remoteNotificationAlerts.render(it)}}
+        scope.launch {notifications.state.map {it.enabled}.distinctUntilChanged().collect {remoteNotifications.refreshConsent()}}
+        scope.launch {remoteNotifications.state.map {it.supported && it.enabled}.distinctUntilChanged().collect {refreshConnectionActivity()}}
         scope.launch(Dispatchers.IO){try{mediaClipboard.cleanAbandoned();fileAccess.cleanAbandoned();refreshReceived()}catch(_:Exception){files.message("收件列表或临时媒体无法清理，请检查存储空间")}}
         scope.launch {files.state.collect {state->
             mediaClipboard.progress(state)
@@ -95,7 +103,8 @@ class LinkRuntime(val app:Application) {
         scope.launch {notifications.state.map {it.enabled && it.available}.distinctUntilChanged().collect {refreshConnectionActivity()}}
     }
     fun captureStarted(owner:Any,value:Boolean){if(value)captureOwners.add(owner)else captureOwners.remove(owner);refreshConnectionActivity()}
-    private fun connectionActivity()=captureOwners.isNotEmpty() || foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available)
+    fun refreshRemoteNotificationAlerts(){remoteNotificationAlerts.render(remoteNotifications.state.value)}
+    private fun connectionActivity()=captureOwners.isNotEmpty() || foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available) || (remoteNotifications.state.value.supported && remoteNotifications.state.value.enabled)
     fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);refreshConnectionActivity()}
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){

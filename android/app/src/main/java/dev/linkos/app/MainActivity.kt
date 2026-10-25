@@ -92,6 +92,7 @@ class MainActivity : ComponentActivity() {
             val clipboard by pairing.runtime.clipboard.state.collectAsStateWithLifecycle()
             val otp by pairing.runtime.otpEnabled.collectAsStateWithLifecycle()
             val notifications by pairing.runtime.notifications.state.collectAsStateWithLifecycle()
+            val remoteNotifications by pairing.runtime.remoteNotifications.state.collectAsStateWithLifecycle()
             val audio by pairing.runtime.audio.state.collectAsStateWithLifecycle()
             val screen by pairing.runtime.screenVideo.state.collectAsStateWithLifecycle()
             val legacyScreen by pairing.runtime.screen.state.collectAsStateWithLifecycle()
@@ -117,6 +118,7 @@ class MainActivity : ComponentActivity() {
                     PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))
                     PhoneAction.Peripheral,PhoneAction.Folders->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Folders)"folders" else "capture"))
                     PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))
+                    PhoneAction.PeerNotifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.RemoteNotificationsActivity::class.java))
                     PhoneAction.Update->startActivity(Intent(this@MainActivity,dev.linkos.app.update.AppUpdateActivity::class.java))
                     else->page=action
                 }
@@ -178,7 +180,7 @@ class MainActivity : ComponentActivity() {
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
-                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport)
+                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport,remoteNotifications=remoteNotifications)
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
