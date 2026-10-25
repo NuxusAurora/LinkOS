@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+0.2.23/code26候选036fc38已通过#1122必要签名/精确0.2.22双端差分/API36更新四项及包内实际设置；包含自启动/USB与无线ADB，功能#1119有效范围复用。正式导出/合入/发布结果集中[发布记录](docs/verification/Release_0.2.23_2026-10-25.md)；当前未代装日常/发布GitHub/推送源码，实体RD-101及原更新清单仍待集中。
+
 电脑设置“启动与控制”入口及GET `/v1/system-settings`、自启动/ADB配置、准备/刷新/配对/连接/开始/停止固定API见[维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md)。实现b85bfbe/#1119，#1120固定49e5b4a已合入main；组件按需固定官方scrcpy3.3.3并核SHA，默认不自动控制，熄屏/锁屏/未知状态停止。实体USB/无线/实际键鼠/自然登录RD-101待集中；任务原始资料已清理，复跑须按配方重建，准确范围与摘要见[记录](docs/verification/Startup_ADB_Control_2026-10-24.md)。
 
 0.2.22/code25已发布：原build-release.ps1/package-release.py/publish-linkos.py流程，精确公开0.2.21/code24双端基线、唯一公告docs/releases/0.2.22.md和Android六字段保持。#1112必要签名/实际差分/API36更新和包内EXE、#1113导出、#1114合入及一次发布/五公网JSON/四完整SHA/双平台公告通过；本任务包/原始证据/缓存及服务器暂存备份已清，后续从源码/不可变正式路径恢复。命令、摘要与限制集中[记录](docs/verification/Release_0.2.22_2026-10-24.md)，真实安装/相册/通知仍唯一清单；不代装日常或推送源码。
