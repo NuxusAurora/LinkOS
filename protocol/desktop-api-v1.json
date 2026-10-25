@@ -23,6 +23,70 @@
   "endpoints": [
     {
       "method": "GET",
+      "path": "/v1/system-settings",
+      "result": "Read-only startup {enabled,available,registered,detail} and ADB {enabled,phase,detail,devices,active,version}. No enumeration/download on GET."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/system-settings/startup",
+      "result": "Current-user installed-app Run entry only; persist disabled across restarts, never override StartupApproved.",
+      "body": {
+        "enabled": "boolean"
+      }
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/system-settings/adb",
+      "result": "Opt-in preference. Enabling asynchronously prepares pinned official components; disabling cancels and stops owned control. No automatic device control.",
+      "body": {
+        "enabled": "boolean"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/prepare",
+      "result": "Asynchronously verify/download fixed official scrcpy and materialize runtime components.",
+      "body": {}
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/refresh",
+      "result": "Explicit bounded ADB device enumeration. No automatic selection. Test instances only expose dedicated AVDs.",
+      "body": {}
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/pair",
+      "result": "Explicit system wireless-debugging pairing. No shell or automatic tcpip configuration. Test instances reject physical pairing.",
+      "body": {
+        "address": "RFC1918 IPv4:nonzero-port",
+        "code": "six ASCII digits; stdin only, never persisted"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/connect",
+      "result": "Explicit wireless ADB connect. No automatic reconnect; tests reject physical endpoints.",
+      "body": {
+        "address": "RFC1918 IPv4:nonzero-port"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/start",
+      "result": "Re-enumerate exact target and reject locked/unknown keyguard. Start owned scrcpy window. Poll lock and stop on unknown/locked/disconnected. Test instances accept only emulator-5580/5582.",
+      "body": {
+        "serial": "current authorized device serial, at most 192 ASCII characters"
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/v1/system-settings/adb/stop",
+      "result": "Cancel pending operation and stop only owned control; preserve system ADB trust/server.",
+      "body": {}
+    },
+    {
+      "method": "GET",
       "path": "/v1/relay",
       "result": "Read-only HTTP/HTTPS links derived from existing chat history, bounded by chat retention; id, peer_id, url, outgoing, status, received_at. No page fetch or automatic launch."
     },

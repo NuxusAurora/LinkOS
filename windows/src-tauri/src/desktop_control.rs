@@ -6,7 +6,7 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { SystemSettings(crate::system_settings_commands::Command), FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
 #[derive(Debug,Deserialize)]#[serde(deny_unknown_fields)]pub struct NotificationCenter{pub action:CenterAction}
 #[derive(Debug,Clone,Copy,Deserialize,serde::Serialize)]#[serde(rename_all="lowercase",try_from="String")]pub enum CenterAction{Open,Collapse,Hide}
 impl TryFrom<String> for CenterAction{
@@ -126,6 +126,7 @@ pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
         Command::FirewallAllow=>Err("防火墙授权服务未附加".into()),
         Command::CallStatus=>Ok(state.lock().await.notifications.calls_snapshot()),
         Command::CallAction(c)=>Ok(serde_json::json!({"request":state.lock().await.notifications.call_action(&c.device,&c.id,&c.revision,&c.action)?})),
+        Command::SystemSettings(_)=>Err("系统设置服务未附加".into()),
         Command::ShellSend(_)=>Err("右键发送服务未附加".into()),
         Command::UpdateStatus|Command::UpdateConfigure(_)|Command::UpdateCheck|Command::UpdateInstall(_)=>Err("更新服务未附加".into()),
         Command::NotificationCenterStatus|Command::NotificationCenter(_)=>Err("通知窗口未附加".into()),

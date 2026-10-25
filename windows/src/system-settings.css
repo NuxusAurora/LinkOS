@@ -1,0 +1,14 @@
+#system-settings>.shell-send-setting+label{border-top:1px solid var(--shell-line)}
+#system-settings .shell-send-setting:has(input:focus-visible){outline:2px solid var(--shell-accent);outline-offset:-3px}
+.adb-options{border-top:1px solid var(--shell-line);padding:16px 20px;min-width:0}
+.adb-options[hidden]{display:none}
+.adb-actions{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.adb-options button{min-height:44px;white-space:normal}
+.adb-options button.secondary:hover:enabled{background:var(--shell-tonal);color:var(--shell-ink);border-color:var(--shell-line)}
+.adb-field{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:14px;font-weight:400;margin:0 0 14px}
+.adb-field input,.adb-field select{width:100%;min-width:0;box-sizing:border-box;min-height:44px;background:var(--shell-surface);color:var(--shell-ink);border:1px solid var(--shell-line);border-radius:8px;padding:10px;font:inherit}
+.adb-options summary{min-height:44px;line-height:44px;cursor:pointer;font-size:14px}
+.adb-options form{margin:12px 0 20px;max-width:440px}
+.adb-options form:last-child{margin-bottom:0}
+.adb-options input:focus-visible,.adb-options select:focus-visible,.adb-options summary:focus-visible{outline:2px solid var(--shell-accent);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){#system-settings input,#system-settings input::before{transition:none}}
