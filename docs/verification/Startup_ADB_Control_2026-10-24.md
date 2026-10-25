@@ -2,6 +2,7 @@
 
 - 请求：电脑设置增加开机自启动与ADB控制；用户确认包括USB和无线ADB投屏/鼠标键盘。基线main `3d624ea4c2122b493b13508a520b4b9c3c6a4175`，独立分支`codex/startup-adb-control`。
 - 状态：第一阶段有效子范围通过，最终收尾票#1119；未更新日常安装/发布/推送，实体与实际键鼠未验收，见待测RD-101。
+- 实现提交：`b85bfbefb40d12b85a6e12854dce757e699bc6f0`；唯一实体清单RD-101另作纯文档提交，保留明确实现版本，不把后续文档SHA当源码构建SHA。
 - 入口、解耦约定及恢复命令集中[维护指导](../../.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md)。
 - 功能行为：startup保留历史默认、关闭持久；ADB缺省关闭，用户准备/刷新/选择/开始，无线显式配对与连接；关闭和退出结束自有控制，系统调试信任保持。未提供任意命令/路径或自动配对/控制。
 - 静态/构建：TS/Vite、custom-protocol真实嵌入EXE通过（#1119）；最终EXE SHA256 `8b98bf3464b816a007d553c385052d6f10552d60d40ba5d7ea697ca839a0b5a1`。最终15项本轮代码/协议/脚本/测试输入摘要 `a2c8556b418d605d739519f96f250dcfb869a8420e381df41598db381083847e`。首次check的BOOL命名空间、Result/Arc所有权编译问题均已修复。既有未用代码警告保持，不运行无关重构。
