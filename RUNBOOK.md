@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+2026-10-24本地同源APK覆盖安装及原数据/签名核对见Album_Access_Layout_2026-10-24用户安装记录：只执行一次install -r，实际版本/路径SHA及原绑定复核；SHM摘要不同须区别于主库/WAL和偏好，不把字节摘要或启动成功扩展为整项真机视觉验收。
+
 2026-10-24相册访问/共享布局：AlbumAccessDeviceTest分别在API36 all-files allow/deny下核对共享关闭和系统权限错误；原媒体回归AlbumMediaDeviceTest。FolderSharingLayoutDeviceTest核对短请求/长状态前后坐标、两页无互链，snapshotPrefix区分浅深/320dp大字截图；最后恢复权限/尺寸/字体/主题。先FIFO，范围/实际命令/证据集中[记录](docs/verification/Album_Access_Layout_2026-10-24.md)。
 
 安卓双端通知：试用包C:/Users/jacky/Downloads/LinkOS-0.2.21-Android-Notifications-da65a87.apk，两端使用同一原签名0.2.21/code24包覆盖安装；其字节SHA ddedd6e7与#1100实际测试APK一致，非官网正式0.2.21载荷。可信连接后在设备页开启“通知同步”，再进入“对端通知”查看、点原按钮或明确回复。发布本机通知需用户授予系统通知访问；仅接收无需NLS，系统提醒是独立通知权限，未授权仍可用内存列表。原通知没有RemoteInput则不显示通用回复。维护/命令入口见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)与[完整校验记录](docs/verification/Android_Peer_Notifications_2026-10-24.md)；#1093/#1097及最终#1100第一阶段通过，OEM/锁屏/真实消息送达统一RD-100待用户集中验收；不可将提交回执当送达，不自动重试。
