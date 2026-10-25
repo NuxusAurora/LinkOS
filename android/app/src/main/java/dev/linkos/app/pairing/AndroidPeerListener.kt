@@ -86,6 +86,7 @@ class AndroidPeerListener(
         val pending=java.util.concurrent.atomic.AtomicInteger()
         val raw=object:SecureConnection {
             override val androidPeerV1=true
+            override val peerNotificationsV1=capabilities.notifications
             override val nameSyncV1=capabilities.names
             override val contentV1=capabilities.content
             override val serverPublicKey=ByteArray(0)

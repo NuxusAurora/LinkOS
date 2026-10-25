@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, Connection, Background, Permissions, Name, Update, Relay }
+enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Relay }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 @Composable fun PhoneTheme(content:@Composable ()->Unit) {
@@ -107,7 +107,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
 }
 
 @Composable fun DeviceHome(state:PairingState,transfer:TransferState,clipboard:ClipboardState,notifications:NotificationState,
-    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={},onTransport:(TrustedComputer,Boolean)->Unit={_,_->}) {
+    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={},onTransport:(TrustedComputer,Boolean)->Unit={_,_->},remoteNotifications:RemoteNotificationState=RemoteNotificationState()) {
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备",action={TextButton(onClick={onAction(PhoneAction.Add)}){Text("＋ 添加")}})
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=20.dp)) {
@@ -151,9 +151,11 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                 PhoneRow("任务接力","","folder"){onAction(PhoneAction.Relay)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("共享剪贴板",clipboardLabel(clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
-                if(!state.androidPeer) {
+                HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
+                PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
+                if(state.androidPeer) {
                     HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
-                    PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}
+                    PhoneRow("对端通知",if(remoteNotifications.ready)"${remoteNotifications.items.size} 条" else "未就绪","bell"){onAction(PhoneAction.PeerNotifications)}
                 }
             }
         }

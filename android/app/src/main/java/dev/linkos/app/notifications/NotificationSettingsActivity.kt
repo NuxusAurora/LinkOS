@@ -37,7 +37,7 @@ class NotificationSettingsActivity:ComponentActivity(){
             Surface(Modifier.fillMaxSize()){
                 LazyColumn(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                     item {PhoneHeader("通知同步",back=::finish)}
-                    item {Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("同步到可信电脑",Modifier.weight(1f));Switch(state.enabled,{enabled->save {runtime.notificationAccess.setEnabled(enabled)}},modifier=Modifier.semantics {contentDescription="通知同步"})}}
+                    item {Row(Modifier.fillMaxWidth().heightIn(min=48.dp),horizontalArrangement=Arrangement.SpaceBetween){Text("与可信设备同步",Modifier.weight(1f));Switch(state.enabled,{enabled->save {runtime.notificationAccess.setEnabled(enabled)}},modifier=Modifier.semantics {contentDescription="通知同步"})}}
                     item {Text(state.detail,style=MaterialTheme.typography.bodyMedium);TextButton(onClick={startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))}){Text("通知访问权限")}}
                     if(error.isNotEmpty())item{Text(error,color=MaterialTheme.colorScheme.error)}
                     item {Text("允许的应用",style=MaterialTheme.typography.titleMedium)}

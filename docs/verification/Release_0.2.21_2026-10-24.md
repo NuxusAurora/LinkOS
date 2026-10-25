@@ -29,6 +29,16 @@
 
 限定解耦复核通过：最终diff仅既有八处版本字段/phone_update门槛及唯一公告源，更新/签名/差分/安装/信任/回滚仍归原模块，未增加业务状态、反向依赖或资源生命周期。原业务功能沿用已验证来源，不把本轮定向结果扩为实体性能/蓝牙/OEM或新UI视觉通过。
 
-当前状态：候选已验证，等待固定导出、FIFO快进main及原publisher一次发布；不替换日常客户端、不发布GitHub、不推送Git。
+当前状态：0.2.21/code24已正式发布并核验完成；不替换日常客户端、不发布GitHub、不推送Git。
 
 #1089原exporter固定43d2d44/proof1085导出，四载荷SHA/原publisher.validate/587输入/同源notes/Android六字段通过。首个内联文字辅助命令因PowerShell转义失败未执行，#1088等待票撤回，改独立UTF8记录脚本补齐回执及RD后重新取号，未在等待期间导出或操作服务器。
+
+## 正式发布与收尾
+
+#1091将main从47c2f4d固定快进 `ac94bbc2c3479dcdd0492ad82c0523c74fbdee72`，合后实际指针/干净状态/587归一化输入全部通过，立即释放；本轮实现仍为43d2d44。一次SCP上传唯一/home/ubuntu/linkos-release-r021-20261024，原publisher在aurora-release锁下一次返回published，nginx检查和原清单/delta路由核对通过。后续仅远端发布锁及只读静态文件核对、不含本机测试/设备/界面/安装，故撤回多余本机测试等待票#1094，未占用他人的测试资格或绕过测试执行。
+
+同版本Windows/Android官网公告以旧页面SHA90c582df守卫，追加新article后移除可逐字节恢复旧页；新页SHA `f8cf3065e2c99fc2d13ba5a1f7050d867cab2a373d01e86520628265c0fa0af5`，与公网完整正文一致。五公网JSON（两latest、两delta、Windows不可变版本说明）与导出逐字节一致，notes对应唯一源；官网tools下载链接及app/index版本缓存链一致。四公开载荷采用1MiB有界206/Content-Range分段完整读回（19/39/19/7段），全文件SHA均与上表一致，服务器新四/旧两载荷SHA保持。首个本地核验脚本额外请求未公开的Android版本目录latest.json而404；核对原白名单仅公开Windows版本说明后纠正辅助脚本范围，只重做只读核对，没有重发或改服务器路由。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.21/LinkOS-0.2.21-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/24/LinkOS.apk)、[对应更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。真实安装、数据保持、流式平滑性、安卓互连与OEM胶囊仍按RD-059/060/066/095/097/098/099待用户集中真机测试；本轮未替换日常安装。
+
+正式包和公告核验后，在发布锁下删除本次上传根与/var/backups/nuxus-homepage/linkos-0.2.21-20261025031721，共24文件86,296,908逻辑字节；正式新旧载荷与公告保持。本地核精确绝对路径、无跟踪文件/重解析点/自有运行依赖后，删除D:/tool/LinkOS/.builds/release-021-20261024、worktree自有Gradle/Kotlin/app/core构建/local.properties/dist/gen/target、实例租约和r021-current-build测试profile，共9,496文件2,547,181,508逻辑字节，逐项确认不存在。两自有junction仅解除链接，共享依赖/生产数据/日常安装和他任务Downloads交付保持。原始包/日志/回执/截图/辅助脚本已不可用，后续从源码配方和不可变下载恢复；逻辑字节数不等于精确磁盘净释放。#1096仅本轮七份文档静态收尾，活动登记移除，不推送Git。

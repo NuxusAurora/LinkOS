@@ -1,6 +1,10 @@
 # LinkOS 运行与验证
 
-0.2.21/code24候选已完成第一阶段：43d2d44/#1084有效子范围/#1085签名双端包、精确0.2.20差分、API36更新/实际重建及包内EXE版本通过；待固定导出/合入/一次服务器发布，实体仍唯一清单。准确范围集中[发布记录](docs/verification/Release_0.2.21_2026-10-24.md)。
+2026-10-24相册访问/共享布局：AlbumAccessDeviceTest分别在API36 all-files allow/deny下核对共享关闭和系统权限错误；原媒体回归AlbumMediaDeviceTest。FolderSharingLayoutDeviceTest核对短请求/长状态前后坐标、两页无互链，snapshotPrefix区分浅深/320dp大字截图；最后恢复权限/尺寸/字体/主题。先FIFO，范围/实际命令/证据集中[记录](docs/verification/Album_Access_Layout_2026-10-24.md)。
+
+安卓双端通知：试用包C:/Users/jacky/Downloads/LinkOS-0.2.21-Android-Notifications-da65a87.apk，两端使用同一原签名0.2.21/code24包覆盖安装；其字节SHA ddedd6e7与#1100实际测试APK一致，非官网正式0.2.21载荷。可信连接后在设备页开启“通知同步”，再进入“对端通知”查看、点原按钮或明确回复。发布本机通知需用户授予系统通知访问；仅接收无需NLS，系统提醒是独立通知权限，未授权仍可用内存列表。原通知没有RemoteInput则不显示通用回复。维护/命令入口见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md)与[完整校验记录](docs/verification/Android_Peer_Notifications_2026-10-24.md)；#1093/#1097及最终#1100第一阶段通过，OEM/锁屏/真实消息送达统一RD-100待用户集中验收；不可将提交回执当送达，不自动重试。
+
+0.2.21/code24已发布服务器：43d2d44/#1084有效子范围/#1085第一阶段、#1089固定导出及#1091快进ac94bbc/587输入核对通过。一次原publisher发布、五公网JSON/四完整载荷SHA及同版本双平台公告通过；本地约2.55GB逻辑产物/缓存、服务器暂存与备份已清，日常安装未替换，实体仍唯一清单。准确范围集中[发布记录](docs/verification/Release_0.2.21_2026-10-24.md)。
 
 新版连续流/胶囊打开手动安装包：C:/Users/jacky/Downloads/LinkOS-0.2.20-Stream-Open-80044bc.apk，Android12+、原签名0.2.20/code23可同版本覆盖；同一包含#1069的实际测试APK，亦含安卓互连，可与当前已更新电脑协商Stream。用户自行安装，手机实体尚未确认；#1081导出与SHA/清理/限制集中[记录](docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包)，RD-097/099待集中，不以本地导出代替服务器发布。
 

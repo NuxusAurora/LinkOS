@@ -11,6 +11,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-10-24用户确认安卓互连总体试用成功，追加通知协同开发；安卓双向接收/原按钮/回复、新能力/模式和生命周期维护见[安卓互连通知节](references/android-peers.md)及[通知指导](references/notifications.md)，设计docs/plans/Android_Peer_Notifications.md。阶段以本轮交接为准，未测不当通过。
+
 2026-10-24连续流式传输与胶囊打开开发：入口references/files.md的连续流节、references/chat-bluetooth.md的胶囊打开节，实际结果集中docs/verification/Transfer_Stream_2026-10-24.md，未测不当通过。
 
 2026-10-24安卓手机/平板可信互连（用户确认聊天、文件/图片/视频、共享剪贴板）的源码、Wi-Fi接收端、二维码、身份/生命周期与验证维护见[安卓互连](references/android-peers.md)。阶段按本轮交接/唯一真机清单，不能把源码接入当作小米/vivo实体通过。
@@ -125,6 +127,8 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 ## 开始工作
 
+相册权限错误、共享页布局与两功能无互链维护见references/album-backup.md及references/phone-peripherals.md；阶段集中Album_Access_Layout_2026-10-24记录。
+
 2026-10-22右键“发送到手机”与手机收件后自动打开/设置关闭维护见[文件指导](references/files.md#收件完成后呈现2026-10-22)及[shell-send](references/shell-send.md)。实现bffa558，#793适用第一阶段通过；真实链路/OEM待RD-086，不把编译或适配器测试当实体实收。
 
 读取根目录 `AGENTS.md`、`HANDOFF.md`、`RUNBOOK.md` 和相关 Sprint 计划；检查 Git 工作树，保留其他工作。新设计进入已授权实施时，先按 [worktree 与 main 合入指导](../linkos-test-queue/references/worktree-integration.md) 准备独立设计工作区，全部增改与测试在其中完成，验证最终候选后才快进 main；主线缺失/变化与未验收工作按该指导处理。磁盘文件优先于历史摘要。当前授权 Sprint 1–3，文件为双向互传；Sprint 4–6 规划不构成实施授权。
@@ -217,4 +221,4 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 0.2.18/code21已发布服务器：6d5e944/#986必要构建/签名/精确0.2.17差分/API36有效子项、#987导出、#988合入及#989原publisher一次发布和四公网完整SHA/四JSON/同版本双平台公告/官网链接通过。准确结果/失败更正/清理集中Release_0.2.18_2026-10-23记录；未安装日常/发布GitHub/推送，真实更新与RD-094待集中。
 
 
-0.2.21/code24候选/签名与公告状态见[更新指导](references/package-delta.md)及Release_0.2.21_2026-10-24.md，实体仍RD-097/098/099与原更新清单。
+0.2.21/code24已发布：43d2d44/#1084有效子范围/#1085第一阶段、#1089导出、#1091固定ac94bbc合入；原publisher一次发布/对应双平台公告/五公网JSON与四完整SHA通过，缓存及暂存备份已清。维护见[更新指导](references/package-delta.md)及Release_0.2.21_2026-10-24.md，实体仍RD-097/098/099与原更新清单。

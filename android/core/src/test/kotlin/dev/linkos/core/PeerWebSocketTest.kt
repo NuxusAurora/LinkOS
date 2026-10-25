@@ -9,6 +9,10 @@ class PeerWebSocketTest {
         val request="GET /linkos HTTP/1.1\r\nHost: 127.0.0.1:53317\r\nUpgrade: websocket\r\nConnection: keep-alive, Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nX-LinkOS-Android-Peer: 1\r\nX-LinkOS-Content: 1\r\n\r\n"
         val out=ByteArrayOutputStream();assertTrue(PeerWebSocket.upgrade(request.byteInputStream(),out).content)
         assertTrue(out.toString().contains("s3pPLMBiTxaQ9kYGzzhZRbK+xOo="));assertFalse(out.toString().contains("X-LinkOS-Mirror"))
+        assertFalse(out.toString().contains("X-LinkOS-Peer-Notifications"))
+        val withNotifications=request.replace("X-LinkOS-Content: 1\r\n","X-LinkOS-Content: 1\r\nX-LinkOS-Peer-Notifications: 1\r\n")
+        val negotiated=ByteArrayOutputStream();assertTrue(PeerWebSocket.upgrade(withNotifications.byteInputStream(),negotiated).notifications)
+        assertTrue(negotiated.toString().contains("X-LinkOS-Peer-Notifications: 1\r\n"))
         for(invalid in listOf(request.replace("/linkos ","/linkos/media "),request.replace("X-LinkOS-Android-Peer: 1\r\n",""),request.replace("Host:","Host: x\r\nHost:"),"x".repeat(8193))) {
             assertTrue(runCatching {PeerWebSocket.upgrade(invalid.byteInputStream(),ByteArrayOutputStream())}.isFailure)
         }

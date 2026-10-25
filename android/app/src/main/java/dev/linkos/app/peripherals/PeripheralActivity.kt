@@ -67,10 +67,8 @@ class PeripheralActivity:ComponentActivity() {
                     } else {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                         PhoneHeader(if(section=="folders")"共享文件夹" else "摄像头与麦克风",back=::finish)
-                        TextButton(onClick={section=if(section=="folders")"capture" else "folders"}) {Text(if(section=="folders")"摄像头与麦克风" else "共享文件夹")}
                         Text(state.deviceName.ifEmpty {"尚未连接电脑"},style=MaterialTheme.typography.titleMedium)
-                        Text(state.detail,style=MaterialTheme.typography.bodyMedium)
-                        if(section=="folders" && state.requests.isNotEmpty())TextButton(onClick={section="capture"}){Text("查看外设请求")}
+                        if(section!="folders")Text(state.detail,style=MaterialTheme.typography.bodyMedium)
                         if(section!="folders") {
                         listOf(listOf("scan" to "扫描","photo" to "拍照给电脑"),listOf("camera" to "开启摄像头","microphone" to "开启麦克风")).forEach {actions->
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {

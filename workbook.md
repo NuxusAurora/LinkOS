@@ -4,12 +4,21 @@
 - 负责人：相册读取失败排查聊天
 - 开始：2026-10-24T20:14:00-07:00
 - 状态：#1095已确认根因：Huawei API31/0.2.20所有文件UID权限allow，但当前电脑对应共享存储false；新增实际PhonePeripherals错误透传回归，权限与媒体3项、双APK/lint已通过#1101并提交d53877f；真实8082项读取成功，新增共享文件夹页状态插入/移除导致跳动待修。
-- 目的：修复点击“读取相册”后通用错误；保留用户原件、未完成项目和其他任务。
+- 目的：修复点击“读取相册”后通用错误；保留用户原件、未完成项目和其他任务；用户追加共享文件夹与采集分开、不要互链。
 - 范围：AlbumMedia.kt、PhonePeripherals.kt、PeripheralActivity.kt 与权限/布局回归、维护指导、HANDOFF/RUNBOOK/RD-090；用户追加读取时页面控件不断换位。
 - 工作区：C:/Users/jacky/.codex/worktrees/album-read-failure/LinkOS；分支 codex/album-read-failure；基线 main 47c2f4d86eede0be462cfdc1fa098e9d2c2f3553。
 - 独立缓存：D:/tool/LinkOS/.builds/album-read-failure-20261024（按需创建）；共享只读工具依赖，设备操作另取 FIFO。
 - 解耦约定：AlbumMedia 独占枚举/会话句柄/内容重验，PhonePeripherals 只组合并返回有界安全错误；不改变删除授权、原传输与UI快照归属。取消继续抛出 CancellationException；仅针对本次调用链验证权限/无效元数据/文件变化/上限与失败保留。
 - 协作：不修改旧 album-read-crash 工作区及其他未完成项目；运行数据只读诊断，不自动清理或安装日常应用。
+
+## task: android-peer-notifications-20261024
+- 负责人：本聊天主代理；进行中，2026-10-24。
+- 目的：用户确认现有小米/vivo互连试用成功，下一批选择通知同步、原通知操作和回复；只扩展安卓可信会话，不加入任意Intent或自动业务消息。
+- 工作区：C:/Users/jacky/.codex/worktrees/android-peers/LinkOS，codex/android-peers；最新main基线946cae8d1d019b7af707fd4683cb32e4add92b82。
+- 范围：通知协议/核心接收与动作状态、Android系统通知适配/组合层及通知查看回复UI、对应维护/交接/验证；原可信身份/通知权限及敏感过滤保持。
+- 解耦约定：原NotificationController继续拥有本机通知发布及原动作执行；新增接收状态独立按peer和revision归属，UI只读快照并发明确命令；组合层负责双向协议分派，系统PendingIntent/RemoteInput只在来源端使用。断连/撤销/切peer取消待执行动作并清除旧内容，不复制信任或放宽系统确认；防止本应用镜像通知循环同步。
+- 缓存：D:/tool/LinkOS/.builds/android-peer-notifications-20261024（需要构建/临时证据时创建），产物与本worktree输出隔离；测试按共享FIFO，不操作日常安装/发布/推送。
+- 当前：实现da65a87、集成7d0f76f在#1093/#1097/#1100第一阶段通过后提交；RD-100已登记，限定解耦通过。同签0.2.21试用APK已导出Downloads且同测试字节；待main独立取号快进及无依赖产物清理。旧RD-098仅总体成功回执，不关闭全部异常矩阵。
 
 2026-10-24 transfer-stream-apk-20261024登记结束：#1081固定80044bc原签名离线导出，Downloads新版APK807c323b与#1069通过测试的APK完全一致；用户自行安装，未代装/发布/推送，RD-097/099待测。2634文件114709108逻辑字节自有构建/原始资料/缓存已清，仅保留Downloads用户安装依赖；共享工具/旧他任务APK保持，primary保护下源码保留。#1082仅五文档收尾，准确SHA/限制集中docs/verification/Transfer_Stream_2026-10-24.md#用户手动安装包。
 
@@ -250,10 +259,4 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-10-24 transfer-stream-20261024登记结束：cd8a50b/#1069第一阶段与限定解耦通过，#1071固定021b07c快进main；#1073按用户只更新电脑，实际EXE162b9d43、原身份/绑定/8静态文件/87收件保持并恢复原手机Wi-Fi。手机未安装，完整流式与打开按钮未在实体生效，RD-097/099待集中。任务包/备份/原始证据/构建缓存与自有node junction已清，共享依赖保持，primary保护拒绝归档保留干净源码；大小统计末步失败不虚报净释放。准确SHA/限制/更正集中docs/verification/Transfer_Stream_2026-10-24.md，#1076仅文档收尾，不发布或推送。
 
 
-## task: release-021-20261024
-- 负责人：当前服务器发布聊天
-- 状态：进行中，核对0.2.20已发布基线，准备最新main的0.2.21/code24正式候选。
-- 目的：用户要求推送当前构建到服务器；不覆盖旧版本，不推送Git。
-- 范围：独立worktree版本字段、公告、签名包/差分、发布及HANDOFF/RUNBOOK/维护指导/RD版本记录。
-- 缓存：D:/tool/LinkOS/.builds/release-021-20261024；仅本任务构建、验证和上传暂存。
-- 共享资源：测试FIFO、官方AVD、既有SSH与aurora-release锁；不替换日常安装。
+2026-10-24 release-021-20261024结束：43d2d44/0.2.21-code24，#1084有效子范围/#1085第一阶段、#1089固定导出、#1091快进ac94bbc及587合后输入通过。原publisher一次正式发布，五公网JSON/对应双平台公告/四完整载荷SHA通过；本地9496文件2,547,181,508、服务器24文件86,296,908逻辑字节自有包/证据/缓存与暂存备份已删，共享依赖/日常安装/正式新旧载荷保持。准确结果、辅助命令更正及原始资料不可用范围集中docs/verification/Release_0.2.21_2026-10-24.md；实体仍RD-097/098/099及原更新清单待集中。#1096仅七文档静态收尾，无日常安装/GitHub发布/Git推送，本任务无活动登记。
