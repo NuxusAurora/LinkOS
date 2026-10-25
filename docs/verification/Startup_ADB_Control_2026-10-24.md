@@ -13,5 +13,6 @@
 - 解耦复查：通过，限startup→注册表/偏好、Hub→固定工具适配器、Tauri/API→同一服务及设置UI直接调用链。UI仅草稿/快照，状态/取消/线程/PID归Hub，Run项归Startup；与LinkOS会话/投屏/信任存储无反向引用，不添加通用shell/路径或隐式设备选择。必要保留全局Windows用户ADB服务与系统调试密钥，不假称关闭开关撤销系统授权。
 - 设计实际应用：已读ios-hig-design及components、avoid-ai-design及目录/方向参考，按现有设置分组、系统字族/语义色、44px控件、标签可点、键盘焦点、减少动态与可折叠无线字段落实；限定适配评分8/10，独立屏幕阅读器/真实高DPI与OEM输入未验收。无新增装饰或长引导文案。
 - 复跑：先FIFO；`npm test`/`npm run build`、`cargo test --offline --manifest-path windows/src-tauri/Cargo.toml`与`cargo build --offline --features tauri/custom-protocol --manifest-path windows/src-tauri/Cargo.toml`，CARGO_TARGET_DIR独立；Playwright入口/环境见维护指导。正式实例只操作实际手机，测试实例仅显示官方AVD，不能拿私有网实体地址绕过测试边界。
-- 清理状态：本任务EXE/组件测试副本/日志/截图/构建缓存待合入后删除，最终清理会更新本条；必要文字摘要保留于本记录。
+- 合入：#1120将固定候选`49e5b4aa479b777b5d1cac8e398f009e5c252275`从main `3d624ea4c2122b493b13508a520b4b9c3c6a4175`快进合入；实际main指针、干净状态和全部22个改动文件按Git清洁过滤后的blob逐项一致，未重跑无关构建，合入锁已立即释放。#1121只做四文档收尾，不改变受测代码。
+- 清理：已删除D:/tool/LinkOS/.builds/startup-adb-control-20261024（8291文件/8,131,719,754逻辑字节）、本任务Windows虚拟化隔离profile及官方组件副本（217文件/33,143,704字节）、本任务windows/dist（17文件/241,283字节），合计8525文件/8,165,104,741逻辑字节；逐项不存在已核验，原始包/截图/日志/清单/诊断脚本不再可用。只解除自有.tools/node_modules junction，共享目标保持；日常安装/用户数据/真实手机未清理。无自有客户端/scrcpy/模拟器/Vite占用。管理归档返回“The task's primary checkout cannot be removed.”，因此C:/Users/jacky/.codex/worktrees/startup-adb-control/LinkOS的干净小型源码与Git登记保留，不通过手工删除绕过保护；实现和实体清单已在main，活动workbook登记已移除。
 - 第二阶段：自然登录启动、系统启动禁用、实体USB授权、Android11+无线配对/换端口/网络、厂商锁屏/输入/Unicode/显示比例统一进入Real_Device_Pending。未测不作通过。
