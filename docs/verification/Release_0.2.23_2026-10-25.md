@@ -42,3 +42,5 @@ NSIS经7-Zip解包，实际EXE SHA `664c4eed26dd473761e0aee561102593cc95be3a3bd3
 ## 产物清理
 
 公网核验完成后，在服务器发布锁下复核当前版本/正式载荷/公告SHA，删除本次上传、公告辅助目录和`/var/backups/nuxus-homepage/linkos-0.2.23-20261025074819`，共25文件79,429,659逻辑字节，正式新旧载荷保留。本地核对精确绝对路径、无跟踪文件/重解析点/活动进程后，删除`D:/tool/LinkOS/.builds/release-023-20261025`、本worktree自有Kotlin/app/core构建、local.properties、dist/gen/target及r023-package隔离profile，共9,760文件2,578,089,694逻辑字节；九个目标逐项确认不存在，两自有依赖junction解除，共享目标保持。原始包/日志/截图/回执/辅助脚本已不可用，后续从源码配方或不可变正式下载恢复；逻辑字节数不等于准确净释放。日常安装、共享工具/缓存、他任务和用户资料保持。
+
+#1125仅七份文档收尾快进main并核对内容一致。管理归档工具随后返回“The task's primary checkout cannot be removed.”，因此保留本聊天干净源码worktree，不绕保护手动删除；生成物与缓存已清。
