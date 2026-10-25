@@ -1,12 +1,14 @@
 # 通知同步与快捷操作
 
-## Android 手机/平板通知协同（2026-10-24，实施中）
+## Android 手机/平板通知协同（2026-10-24）
 
 用户选择双向同步、原通知操作和回复；设计及直接调用链见`docs/plans/Android_Peer_Notifications.md`与`android-peers.md`通知节。NotificationController保留源端权限、敏感过滤和原动作幂等；RemoteNotifications/PeerNotificationSession只在新Android请求/回显能力后接收和分派。notification-v1新增Android-only mode语义说明，旧消息字段/共享向量及Windows行为不变，无需复制Rust Hub到系统适配器。
 
 Android mode on可以表示仅接收（本机无NLS权限）；本机发布/执行仍需available。NLS失效clear旧源通知而不关闭接收，总开关off清空两侧。Native提醒通过本应用私有Receiver携带随机会话和原id/revision/action，回复使用用户输入；冷启动/旧会话/撤回不可执行。本机通知设置与设备页均保留总开关/逐应用控制，不持久化正文；原NLS排除LinkOS自身避免镜像环路。
 
 接收页采用现有Compose主题/语义字号、纯文本分隔列表、48dp动作、safeDrawing/IME空间，状态明确idle/pending/submitted/unknown/locked/expired；没有RemoteInput不显示通用回复，不猜测实际送达。系统提醒使用private visibility及脱敏publicVersion，操作要求本机解锁；Android[原生通知动作](https://developer.android.com/reference/android/app/Notification.Action.Builder#setAuthenticationRequired(boolean))与[直接回复](https://developer.android.com/develop/ui/compose/notifications/create-notification)按系统机制处理。真实厂商/消息App/锁屏与送达仍需第二阶段，技术通过不替代用户观察。
+
+本地无效回复置invalid短提示，不发帧/消耗原动作；pending/旧revision先校验，不允许错误回调覆盖已提交状态。更新时运行core RemoteNotificationsTest（含双向/旧端/版本/超时/限额/无效输入）与原通知向量；AndroidPeerNotificationDeviceTest为真实TLS+NLS+镜像PendingIntent/RemoteInput到独立UID原应用，NotificationDeviceTest仅系统适配夹具。UI测试必须等待新revision独有语义和编辑器关闭，不以主循环idle代替Compose帧；四配置实际预览，测试不建假在线设备。实现da65a87，#1093功能及#1097最终UI通过；准确失败/摘要/限制集中docs/verification/Android_Peer_Notifications_2026-10-24.md，实体RD-100。
 
 ## 2026-10-23 手机耳机电话卡片
 

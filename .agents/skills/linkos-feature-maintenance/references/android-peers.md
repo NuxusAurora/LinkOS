@@ -2,7 +2,7 @@
 
 用户于2026-10-24确认可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/解耦约定：`docs/plans/Android_Peers.md`；契约：`protocol/pairing-v1.json`的android_peer；当前阶段以交接和唯一真机清单为准。
 
-## 通知协同追加（2026-10-24，实施中）
+## 通知协同追加（2026-10-24）
 
 用户反馈互连总体试用成功，下一批选择通知同步/原按钮/回复。设计`docs/plans/Android_Peer_Notifications.md`；维护同时查`notifications.md`新节。PeerWebSocket/PairingClient只在请求且回显X-LinkOS-Peer-Notifications:1时提供peerNotificationsV1。Android路由新增PeerNotificationSession，旧peer不注册实际发布源，不发送通知；原Windows路由不变。不可直接把所有外设路由向安卓开放。
 
@@ -10,7 +10,7 @@ RemoteNotifications独占对端内存100条及20个pending，按peer/随机epoch
 
 app RemoteNotificationAlerts只订阅快照，最多10条系统提醒/250ms合并泵，以完整epoch+id作为tag避免hash冲突。生成的本地显式PendingIntent经过不导出Receiver再调用core精确命令；本机解锁检查、源码原PendingIntent/RemoteInput都保留。不写通知正文到磁盘；新进程清掉自己旧tag。提醒权限只决定系统呈现，应用内列表独立可用；Activity和设备页只展示快照/用户动作。所有UI/系统动作字段均来自当前版本，不能恢复旧revision草稿。
 
-测试入口：core RemoteNotificationsTest与原NotificationControllerTest/PeerWebSocketTest；app AndroidPeerNotificationDeviceTest用两个Keystore/Room、生产TLS和真实NLS、独立UID notificationFixture，再通过本机镜像PendingIntent/RemoteInput逆向TLS到原应用，验证无重复/旧回调/过滤/单应用关闭/断开。RemoteNotificationUiDeviceTest是纯呈现夹具，不插可信库；按FIFO验证手机/平板/窄屏大字及实际截图，再清理本轮截图。旧AndroidPeerDeviceTest/NotificationDeviceTest继续回归。阶段以本轮交接为准，当前未宣称通过。
+测试入口：core RemoteNotificationsTest与原NotificationControllerTest/PeerWebSocketTest；app AndroidPeerNotificationDeviceTest用两个Keystore/Room、生产TLS和真实NLS、独立UID notificationFixture，再通过本机镜像PendingIntent/RemoteInput逆向TLS到原应用，验证无重复/旧回调/过滤/单应用关闭/断开及无效回复本地反馈。RemoteNotificationUiDeviceTest是纯呈现夹具，不插可信库；等待实际语义帧/编辑器关闭，按FIFO验证手机/平板/窄屏大字及实际截图，再清理本轮截图。旧AndroidPeerDeviceTest/NotificationDeviceTest继续回归。实现da65a87，#1093功能及#1097最终UI通过，实体RD-100待集中；准确证据/失败/限制见docs/verification/Android_Peer_Notifications_2026-10-24.md。
 
 整合main的transfer-window时保留客户端请求/回显能力；安卓监听端本轮不回显该可选能力，双向沿兼容逐块模式，不能把一端开启窗口造成16帧突发与8帧有界队列冲突。通用连接/二维码错误/本机名称与无障碍连接动作使用“设备/对端”；电脑专属5位码和蓝牙选择入口仍明确电脑。
 

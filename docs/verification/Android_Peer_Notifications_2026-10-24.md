@@ -1,4 +1,4 @@
-# Android 双端通知协同（进行中）
+# Android 双端通知协同
 
 用户本聊天反馈“测试成功，继续添加现有功能”，随后明确选择通知同步、原通知操作和回复。该回执只确认前轮安卓互连总体试用成功；未提供实际安装SHA或逐项步骤，不据此把RD-098后台/锁屏/网络异常等全部关闭。新通知协同尚未验证，不算用户已测内容。
 
@@ -13,3 +13,13 @@
 #1090：177项核心回归、双APK/独立fixture及lint通过；官方API36真实TLS/NLS/镜像PendingIntent/RemoteInput回原应用1项及原通知/互连3项通过。原进程在会话恢复前已退出，未保存设备快照/未安装，原票重启同一候选完成构建；输入摘要53c1a0cb3cdb584901e33199bef57a1e1aadb633d866803b20547f239a6dcc5a。UI测试在ACTION_SET_TEXT失败，定位为Compose说明子节点而非可编辑祖先（与现有DeviceName测试一致）；尚未视觉验收。通知访问原关闭/提醒原开启，fixture原已安装且开启提醒、1080x2400/420dpi/font1.0/深色、Wi-Fi原关闭，均已恢复；自有AVD退出、Gradle结束后failed释放。补本地无效回复反馈（不发帧、不消耗动作、不覆盖pending），增加核心及原生超长回复断言，并修测试输入节点。
 
 #1093：368输入d6e4f983daee804bd44ee781d657f24238bf660801168bcb020a1d0697bf6667；178核心/双APK/fixture/lint及API36原生四项（含超长本地反馈、不消耗、改后回复）通过。浅色手机/横屏平板UI通过并实际预览；深色手机首次及窄屏在revision更新后立即第二次点击时无障碍performAction返回false，深色同源重跑通过。定位main-loop idle不保证新的Compose语义帧，测试改为等待新revision独有标题并断言取消后编辑器真正消失。产品源码未改，不需要重复178核心/原生四项；下票补测试APK/lint与四配置UI。原NLS关闭/提醒开启、fixture原无、显示/字体/深浅均恢复、Wi-Fi一直关闭；AVD进程退出、Gradle结束后failed释放。
+
+## 第一阶段与解耦结论
+
+实现da65a874f4a5ff17a518fd7541805de5bdfb91c9。#1097测试APK/lint及四配置UI均通过：1080x2400/420dpi深浅、2560x1600/320dpi横屏浅色、840x1800/420dpi/font1.5深色，均实际查看截图，标题/正文/原按钮可读，换版草稿消失、明确回复与取消成立。368输入前后同1f0819bdd4df2bf44d7cbf2d721ba4333a14d1bc845bff9f40f6844bc2281961，与#1093只差UI测试文件，产品代码一致，因此沿用178核心、原生四项和产品构建结果；不是重复执行这些业务。原显示已恢复；本轮未改通知权限/fixture/Wi-Fi，自有AVD/Gradle均确认退出后passed释放。
+
+限定解耦静态复核通过：RemoteNotifications无Android/UI/存储依赖，准确peer/epoch/revision及有界pending归属；PeerNotificationSession只组合原发布源与接收域；系统适配器仅持自己的提醒/泵，通过注入open回调与UI解耦，显式不导出PendingIntent回调回到统一动作验证；原PhoneNotifications继续拥有授权/敏感过滤/原通知与Intent重验。关闭/断连取消旧内容，旧连接清理不影响新连接。此结论是依赖边界审查，独立于功能/截图证据。
+
+已实际读取并应用ios-hig-design、widgetkit、activitykit及avoid-ai-design：通知列表沿Compose语义字体/颜色、分隔行与48dp动作、安全区/IME与窄屏换行；设备入口保持短计数，pending/submitted/unknown/invalid采用短状态，不重试或宣称送达。API36截图不证明OEM视觉/后台；RD-100登记准确实现及真机正常异常路径。
+
+同步main bcab421bad4d55ed27368f8fd81847a7589f9e81（0.2.21/code24）保留双方历史；HANDOFF/RUNBOOK只为顶部摘要冲突，逐段保留通知与发布两项；其余自动合并。保留main发布版本、公告及Windows版本入口，不将本地测试包当官网正式载荷。产品通知源码不变，仍须复验合并后的APK/通知原生链路与页面，当前未报告最终合入。
