@@ -1,6 +1,6 @@
 # LinkOS 0.2.25 / code28 · 2026-10-26
 
-状态：用户授权推送服务器；第一阶段#1151通过，待保存实现与正式导出/合入/发布。未安装日常或推送Git。
+状态：用户授权推送服务器；第一阶段#1151通过，实现ac3e73a、真机登记d6b4962已保存，正式导出#1152通过；待合入/发布。未安装日常或推送Git。
 
 ## 范围与解耦
 - 复用本设计worktree C:/Users/jacky/.codex/worktrees/phone-gamepad/LinkOS，codex/phone-gamepad，main基线780a06b1c7ac5a6552e30ebf423662460363225a；独占缓存D:/tool/LinkOS/.builds/release-gamepad-20261026。
@@ -33,3 +33,6 @@
 ## 后续与限制
 正式导出必须绑定实现完整SHA/#1151 passing回执与六载荷摘要；发布后核验主清单/差分/不可变公告、组件manifest/sig及全部公开载荷摘要，同版本双平台公告与官网入口一致后才可报告完成。
 真实手机到游戏端到端/触感/延迟/驱动安装与OEM仍RD-104，ADB真实网络/OEM仍RD-103/101，真实更新/系统安装拒绝中断仍RD-059/060/066待集中；签名/模拟器/发布不能替代。当前缓存为发布依赖，结束后按偏好清理。
+
+## 正式导出 #1152
+原package-release.py绑定实现ac3e73ae42ca347eb6b3b8d489c9cb03b2a307ce及#1151回执，精确0.2.24基线、四载荷SHA和实际差分复建一致；原publisher.validate通过。独立组件publication/app_version/源SHA与严格固定文件集合、完整SHA通过；同版canonical notes/双平台article与旧公告逐字节保持静态预演通过。Windows导入Linux验证器首次未设置UTF8而拒绝解码，按既有指导-X utf8复核同一导出通过，无源码放宽或服务器写入。
