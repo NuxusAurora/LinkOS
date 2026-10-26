@@ -1,6 +1,6 @@
 # 可选手机手柄：实现与验证
 
-状态：实现1f0f86a、真机登记8cfbf47已提交；最新main0372804合并工作树的第一阶段#1147复验通过，集成c6f2bcf已提交，准备排队合入；真实手机/游戏端到端仍待集中验收。没有发布组件载荷、安装日常或推送。
+状态：实现1f0f86a、真机登记8cfbf47已提交；最新main0372804合并工作树的第一阶段#1147复验通过，集成c6f2bcf、最终候选d6e61cb已由#1149快进main；真实手机/游戏端到端仍待集中验收。没有发布组件载荷、安装日常或推送。
 
 ## 授权、来源与边界
 - 用户选择手机横屏作为电脑游戏手柄，双摇杆、方向键、ABXY、肩键/模拟扳机；两端均可不下载、独立卸载。
@@ -29,7 +29,7 @@ Windows 11主机；官方LinkOS_API36、Android16/API36 x86_64，显式emulator-
 - 限定解耦复查通过：主APK DEX不含dev/linkos/gamepad，app无gamepad工程依赖；主Cargo无vigem-client，独立manifest/lock拥有SDK；UI只显示快照/操作，API与UI共用Hub；适配器不依赖UI，独立组件无网络监听；签名Binder/token死亡、可信会话guard、随机控制ID与有界队列隔离资源。卸载先停止、仅所属文件，不动绑定/收件/共享驱动。功能证据与结构复查分别成立。
 - ios-hig-design实际用于横屏安全区、明确开始/停止、48dp操作与状态层级；avoid-ai-design用于沿用既有设置行/短状态、避免额外说明卡。未修改设备卡/胶囊/小球。
 - #1142自有EXE26360按带pid/启动时刻stop-request正常退出；各轮自有AVD已emu kill并核实5580 not found；构建/仪器/组件子进程结束后释放票。其他日常实例与外部设备保持。
-- 合入及资源清理尚未执行；原始资料暂为后续同步复验依赖，待结束清理后仅保留文字结论。
+- 合入和清理已完成，见末节；原始资料已删除，不再可用。
 
 ## 第二阶段与发布限制
 真实手机多指触感、厂商前台/失焦/后台与网络行为、手机到Windows完整会话游戏控制、XInput游戏兼容性/时延、系统驱动安装确认待用户集中真机测试。当前Windows已有ViGEmBus让组件可实际创建虚拟设备，但不代表游戏端到端验收。
@@ -40,3 +40,9 @@ ViGEmBus已停止维护；只提供官方设置入口，不静默安装、不更
 实际合并目标0372804dd750527ec1b5bb1412c1ffb7841fd1f2包含9731692手机ADB页及其文档收尾。逐项解决manifest、MainActivity、PhoneAction/设置行与交接/唯一清单冲突，保留手柄与ADB两个入口、RD-103和RD-104，未整批选ours/theirs。
 #1147：Android主/手柄/两测试APK、lint通过；API36手柄6、ADB3+主页导航1+主桥1共5、卸载后主桥1均通过。真实设置双入口、已安装可选管理页、ADB实际10.0.2.16/IP刷新页预览可读。Windows/协议/驱动源未变，复用匹配的既有证据；限定解耦复查仍通过。
 44个受影响非Markdown输入聚合SHA256 fcfc706610e5f480f3963881562390f09b2d409b13063279995b5817058a7a5f；结束逐文件无变化。最终主APK SHA256 df9f999aade386db82575bc7f41e3a59d0ca6cf1b924c8985d0c5cddb378050b，独立组件摘要保持前表。自有AVD30096及构建/仪器结束，5580不可达后passed释放；普通日常EXE位于用户安装目录、未替换或停止。RD-104继续待用户集中真机测试。
+
+
+## 合入与空间收尾
+#1148申请未写完整候选绑定，未执行Git更新即not-run释放，重新登记#1149；#1149将main从0372804dd750527ec1b5bb1412c1ffb7841fd1f2以ff-only快进至d6e61cbacc267f6d8890659d62e886eb662c0823，检查工作区干净。44份实际输入除27份LF/CRLF差异外全部逐字节一致，统一换行后无内容差异；未扩大运行验收范围，RD-104保持待集中。
+main锁释放后删除本任务缓存D:/tool/LinkOS/.builds/phone-gamepad-20261026、worktree内Android .gradle/.kotlin/三模块build、Windows dist/gen及唯一隔离profile gamepad-20261026：共14,487文件、7,888,443,679逻辑字节，精确目录已核不存在。仅解除自有.tools与windows/node_modules两个junction，共享目标与用户日常数据/驱动保持；原始日志/截图/XML/报告/签名包/构建中间物已不可用，复验按源码配方重建。首次清理预检将Codex cua_node携带工作区参数误认为构建依赖，未删除即退出；核实为工具运行时后排除，未停止其他进程。
+自有workbook活动条目已移除。管理归档工具返回“The task's primary checkout cannot be removed.”，因此保留干净源码worktree C:/Users/jacky/.codex/worktrees/phone-gamepad/LinkOS及其已合入分支，不绕过保护强制删除。未发布、未代装日常、未推送；本轮1150只更新限定文档，不新增业务测试证据。

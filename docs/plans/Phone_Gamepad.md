@@ -19,4 +19,4 @@
 4. 独立打包配方生成组件载荷/清单；未发布时下载失败如实显示，不伪装已发布。
 5. FIFO第一阶段：Kotlin/Rust有意义边界测试、双主程序与组件独立构建、API36实际安装/绑定桥与多指/失焦/卸载场景，必要界面预览；限定解耦复查分别记录。真实手感、Wi-Fi延迟、Windows游戏/XInput与第三方驱动安装卸载列入集中真机清单。未通过不合入；不发布、不代装日常、不推送。
 
-技术来源：[ViGEm终止维护声明](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)、[纯Rust客户端](https://github.com/CasualX/vigem-client)。状态：第一阶段适用验证通过，待同步最新main及真机集中验收；证据见docs/verification/Phone_Gamepad_2026-10-26.md，未发布。
+技术来源：[ViGEm终止维护声明](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)、[纯Rust客户端](https://github.com/CasualX/vigem-client)。状态：第一阶段及最新main集成复验通过，已合入main；真机仍待集中验收；证据见docs/verification/Phone_Gamepad_2026-10-26.md，未发布。
