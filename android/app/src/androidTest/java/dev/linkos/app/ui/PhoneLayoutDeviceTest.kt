@@ -53,7 +53,7 @@ class PhoneLayoutDeviceTest {
         if(find("未绑定电脑",false)!=null || find("扫码或输入五位配对码",false)!=null) {
             assertFalse(clickable("发文件")!!.isEnabled)
         }
-        for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "同步到可信电脑")) {
+        for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "与可信设备同步")) {
             click(entry);assertNotNull(find(title));click("返回");assertNotNull(find("发文件"))
         }
         assertNull(find("拍照",false))
