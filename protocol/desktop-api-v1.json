@@ -23,6 +23,19 @@
   "endpoints": [
     {
       "method": "GET",
+      "path": "/v1/modules/gamepad",
+      "result": "Read-only optional package installed/active/phase/detail; no download, process start or driver enumeration."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/modules/gamepad/action",
+      "body": {
+        "action": "install | uninstall | stop | setup"
+      },
+      "result": "Explicit independently signed download/install or stop-first removal of owned files. No arbitrary paths, drivers, URLs or parameters; main data and shared drivers preserved. setup invokes only the signed component fixed --setup; no driver SDK in main. Operation timeout150s."
+    },
+    {
+      "method": "GET",
       "path": "/v1/system-settings",
       "result": "Read-only startup {enabled,available,registered,detail} and ADB {enabled,phase,detail,devices,active,version}. No enumeration/download on GET."
     },

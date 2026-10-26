@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="dev.linkos.permission.OPTIONAL_MODULE" android:protectionLevel="signature"/>
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
@@ -21,10 +23,12 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <queries><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
+    <queries><package android:name="dev.linkos.gamepad"/><intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="*/*" /></intent><intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent></queries>
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
         <provider android:name=".clipboard.ClipboardFileProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths"/></provider>
         <provider android:name=".update.UpdateFileProvider" android:authorities="${applicationId}.update" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
+        <service android:name=".modules.ModuleBridgeService" android:exported="true" android:permission="dev.linkos.permission.OPTIONAL_MODULE"/>
+        <activity android:name=".modules.OptionalModuleActivity" android:exported="false"/>
         <activity android:name=".update.AppUpdateActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <receiver android:name=".pairing.ConnectionBootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
         <provider android:name=".peripherals.PhotoFileProvider" android:authorities="${applicationId}.photo" android:exported="false" android:grantUriPermissions="true">

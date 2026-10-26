@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "status": "development; unverified",
+  "negotiation": "Wi-Fi WebSocket X-LinkOS-Optional-Modules: 1 in request and response; authenticated existing trusted session only; no Bluetooth or Android-peer route",
+  "module": "gamepad",
+  "limits": {
+    "envelope_utf8_bytes": 4096,
+    "payload_utf8_bytes": 1024,
+    "output_queue": 8,
+    "input_queue": 2,
+    "controllers": 1,
+    "input_timeout_ms": 500
+  },
+  "messages": {
+    "desktop_to_phone": [
+      {
+        "v": 1,
+        "type": "module_hello",
+        "module": "gamepad",
+        "available": "true"
+      },
+      {
+        "v": 1,
+        "type": "module_state",
+        "module": "gamepad",
+        "id": "0123456789abcdef0123456789abcdef",
+        "phase": "ready",
+        "detail": "手机手柄已连接"
+      },
+      {
+        "v": 1,
+        "type": "module_reply",
+        "module": "gamepad",
+        "id": "0123456789abcdef0123456789abcdef",
+        "payload": "{\"seq\":1}"
+      }
+    ],
+    "phone_to_desktop": [
+      {
+        "v": 1,
+        "type": "module_open",
+        "module": "gamepad",
+        "id": "0123456789abcdef0123456789abcdef"
+      },
+      {
+        "v": 1,
+        "type": "module_input",
+        "module": "gamepad",
+        "id": "0123456789abcdef0123456789abcdef",
+        "payload": "{\"v\":1,\"seq\":1,\"buttons\":4096,\"lx\":0,\"ly\":0,\"rx\":0,\"ry\":0,\"lt\":0,\"rt\":0}"
+      },
+      {
+        "v": 1,
+        "type": "module_close",
+        "module": "gamepad",
+        "id": "0123456789abcdef0123456789abcdef"
+      }
+    ]
+  },
+  "semantics": [
+    "Main apps own opaque transport and installation only; snapshot decoding and virtual device API are optional component responsibilities.",
+    "available is a string true/false; state phase is ready/failed/stopped; id is random 32 lower-case hex and scoped to authenticated session.",
+    "No optional download, process or gamepad starts automatically. Installing, upgrading LinkOS or reconnecting never resumes input.",
+    "Close, disconnect, revoked trust, APK lifecycle/owner death, input backpressure, malformed snapshot and watchdog expiry end the owned device.",
+    "No arbitrary executable, shell, file path, URL, key mapping or driver IOCTL is accepted by the bridge.",
+    "Existing peers without negotiated support receive no module frames. Optional component failure is isolated from other business sessions."
+  ],
+  "gamepad_component_v1": {
+    "fields": "Exactly v,seq,buttons,lx,ly,rx,ry,lt,rt; integers only; v=1; strictly increasing seq=1..2147483647; sticks signed int16; triggers uint8; buttons XUSB 0xf3ff, contradictory dpad axes rejected.",
+    "pipe": "--stdio-v1; UTF-8 JSON lines <=1024 bytes plus LF; bounded startup JSON phase/detail; stdin EOF removes owned device; latest complete state at 30Hz and immediate button changes.",
+    "phone_input": "pointer-ID ownership; radial 12% dead zone and normalized stick radius; upward touch gives positive Y; neutral on pointer up/cancel, focus loss, pause and stop; analog LT/RT vertical position.",
+    "flow_control": "At most one unacknowledged snapshot; helper emits {\"seq\":N} only after device submit; companion coalesces analog movement, preserves up to four button edges, rejects queued edges >=150ms old and stops after500ms without acknowledgement."
+  },
+  "android_ipc": {
+    "service": "dev.linkos.app.modules.ModuleBridgeService",
+    "permission": "dev.linkos.permission.OPTIONAL_MODULE (signature)",
+    "descriptor": "dev.linkos.module.v1",
+    "transactions": {
+      "1": "status JSON",
+      "2": "open with client Binder death token, returns random control id",
+      "3": "owner token + id + opaque payload",
+      "4": "close owner token"
+    },
+    "optional_package": "dev.linkos.gamepad; same signing certificate as installed main APK; Android owns install/delete consent"
+  },
+  "distribution": {
+    "base": "https://nuxusaurora.cn/updates/linkos/modules/gamepad/",
+    "windows": "windows-x86_64/latest.json + raw Minisign latest.json.sig with existing updater public key; signed manifest binds exact version URL, length, SHA256; verify again before launching owned executable",
+    "android": "android/latest.json; bounded APK hash and package/version/same-main-certificate check before system installer",
+    "uninstall": "Stop first; only owned component package/files removed; main application, trust/received files and shared third-party drivers retained."
+  },
+  "vectors": [
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"module_open\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"module_input\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":\"{\\\"v\\\":1}\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"module_open\",\"module\":\"gamepad\",\"id\":\"x\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"module_open\",\"module\":\"other\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"module_input\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":\"bad\\nline\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"module_open\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"path\":\"C:/bad\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"module_input\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":2,\"type\":\"module_open\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    }
+  ]
+}

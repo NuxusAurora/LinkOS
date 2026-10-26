@@ -15,7 +15,9 @@ pub struct AlbumBegin {pub id:String,pub directory:String}
 #[serde(deny_unknown_fields)]
 pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { ModuleStatus,ModuleAction(ModuleAction), RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+#[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
+pub struct ModuleAction{pub action:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct RelaySend{pub device:String,pub url:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -36,6 +38,8 @@ fn hex(s:&str,n:usize)->bool{s.len()==n && s.bytes().all(|b|b.is_ascii_digit() |
 fn decode<T:serde::de::DeserializeOwned>(body:&[u8])->Result<T,u16>{serde_json::from_slice(body).map_err(|_|400)}
 pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
     Ok(match (method,path) {
+        ("GET","/v1/modules/gamepad")=>Command::ModuleStatus,
+        ("POST","/v1/modules/gamepad/action")=>{let c:ModuleAction=decode(body)?;if !["install","uninstall","stop","setup"].contains(&c.action.as_str()){return Err(400)}Command::ModuleAction(c)},
         ("GET","/v1/relay")=>Command::RelayStatus,
         ("POST","/v1/relay/send")=>{let c:RelaySend=decode(body)?;if !hex(&c.device,64) || crate::task_relay::url(&c.url).is_none(){return Err(400)}Command::RelaySend(c)},
         ("POST","/v1/relay/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::RelayOpen(c)},
@@ -99,6 +103,8 @@ pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {
+        Command::ModuleStatus=>value(state.lock().await.modules.snapshot()),
+        Command::ModuleAction(c)=>{let hub=state.lock().await.modules.clone();value(hub.action(&c.action).await?)},
         Command::RelayStatus=>value(crate::task_relay::snapshot(&state.lock().await.chat)),
         Command::RelaySend(c)=>{crate::task_relay::send(&state.lock().await.chat,&c.device,&c.url)?;Ok(json!({"accepted":true}))},
         Command::RelayOpen(c)=>{let hub=state.lock().await.chat.clone();open_link(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},

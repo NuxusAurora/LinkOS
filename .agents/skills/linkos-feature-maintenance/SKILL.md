@@ -133,6 +133,8 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 此技能随项目提交，由根目录 `AGENTS.md` 指定读取。以下路径均相对仓库根目录；参考文件链接相对本技能目录。
 
+可选手机手柄（两端独立下载/卸载、签名组件、可信会话桥与独立虚拟设备）维护见[手机手柄指导](references/phone-gamepad.md)。2026-10-26用户授权，当前开发未验收；不把组件打进主安装包或自动下载。
+
 ## 开始工作
 
 相册权限错误、共享页布局与两功能无互链维护见references/album-backup.md及references/phone-peripherals.md；阶段集中Album_Access_Layout_2026-10-24记录。

@@ -158,7 +158,7 @@ async fn connection(mut stream:TcpStream,port:u16,token:&str,handler:Handler,mut
       })=>result,
     };
     let (status,value)=match result {
-        Ok(Ok(command))=>match timeout(Duration::from_secs(if matches!(&command,Command::FirewallAllow){150}else if matches!(&command,Command::Operations(crate::desktop_operations::Command::Thumbnail(_))){100}else{30}),handler(command)).await{
+        Ok(Ok(command))=>match timeout(Duration::from_secs(if matches!(&command,Command::FirewallAllow|Command::Operations(crate::desktop_operations::Command::ModuleAction(_))){150}else if matches!(&command,Command::Operations(crate::desktop_operations::Command::Thumbnail(_))){100}else{30}),handler(command)).await{
             Ok(Ok(value))=>(200,value),Ok(Err(message))=>(409,json!({"error":"operation_failed","message":message})),Err(_)=>(504,json!({"error":"operation_timeout"})),
         },
         Ok(Err(status))=>(status,json!({"error":"request_rejected"})),Err(_)=>(408,json!({"error":"request_timeout"})),

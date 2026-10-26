@@ -1,3 +1,4 @@
+import {mountOptionalModules} from "./optional-modules";
 import "./style.css";
 import {mountSystemSettings} from "./system-settings";
 import {invoke,isTauri} from "@tauri-apps/api/core";
@@ -79,7 +80,7 @@ root.innerHTML=`
     <section id="settings" class="shell-page" aria-label="设置" hidden>
       <header class="shell-header"><h1 tabindex="-1">设置</h1></header>
       <div class="shell-content"><h2 class="shell-section-title">设备</h2><div class="shell-group">${row("设备管理","pairing-page","phone")}${row("连接方式与本机名称","connection-options","settings")}</div>
-      <h2 class="shell-section-title">应用</h2><div class="shell-group">${row("手机应用更新","phone-update","phone")}${row("电脑应用更新","desktop-update","update")}</div><h2 class="shell-section-title">启动与控制</h2><div class="shell-group" id="system-settings"></div><h2 class="shell-section-title">系统集成</h2><div class="shell-group" id="shell-send-settings"></div></div>
+      <h2 class="shell-section-title">应用</h2><div class="shell-group">${row("手机应用更新","phone-update","phone")}${row("电脑应用更新","desktop-update","update")}</div><h2 class="shell-section-title">启动与控制</h2><div class="shell-group" id="system-settings"></div><h2 class="shell-section-title">可选组件</h2><div class="shell-group" id="optional-modules"></div><h2 class="shell-section-title">系统集成</h2><div class="shell-group" id="shell-send-settings"></div></div>
     </section>
     <section id="detail" class="shell-page" aria-labelledby="detail-title" hidden>
       <header class="shell-header detail-header"><button class="shell-back" aria-label="返回">${symbol("back")}</button><h1 id="detail-title" tabindex="-1"></h1><button class="shell-text target-switch" data-select-device>选择手机</button></header>
@@ -175,8 +176,9 @@ document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   trigger.onclick=()=>{const open=disclosure.dataset.open!=="true";disclosure.dataset.open=String(open);trigger.setAttribute("aria-expanded",String(open));panel.inert=!open;panel.setAttribute("aria-hidden",String(!open));};
 });
 let reading=false,disposed=false;
+const optionalModules=mountOptionalModules(el("#optional-modules"),toast);
 const systemSettings=mountSystemSettings(el("#system-settings"),toast);
 disposeShellSend=mountShellSend(el("#shell-send-settings"),context,toast,()=>available).dispose;
 async function refreshDevices(){if(!isTauri()||reading)return;reading=true;try{const state=await invoke<{devices:{device_id:string;device_name:string;connected:boolean;transport:string|null}[]}>("session_status");if(!disposed){available=true;context.update(state.devices);renderDevice();}}catch{available=false;renderDevice();}finally{reading=false;}}
 void refreshDevices();const timer=setInterval(()=>void refreshDevices(),750);
-window.addEventListener("beforeunload",()=>{disposed=true;systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});
+window.addEventListener("beforeunload",()=>{disposed=true;optionalModules.dispose();systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});
