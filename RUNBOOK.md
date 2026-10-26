@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+USB外接蓝牙兼容0.2.24/code27实现0e2afea，最终#1128第一阶段通过（有效core/native子范围#1127）；WinRT优先/10秒超时与原生安全RFCOMM后备、系统错误码及对端EOF清理已接入。实体RD-102及真实更新继续待集中；服务器发布待执行，日常未安装。准确证据/限制集中[记录](docs/verification/USB_Bluetooth_Compatibility_2026-10-25.md)。
+
 0.2.23/code26已发布服务器：含开机自启动与USB/无线ADB设置，036fc38/#1122必要签名/精确双端差分/API36四项及包内设置通过，#1123导出/#1124固定326adb3快进main并核对609输入；一次原publisher、五公网JSON/四完整SHA及对应双平台公告通过。服务器25文件79,429,659、本地9,760文件2,578,089,694逻辑字节任务包/原始资料/缓存已清，两依赖junction解除。准确状态集中[发布记录](docs/verification/Release_0.2.23_2026-10-25.md)，实体RD-101及原更新清单仍待集中；未代装日常/发布GitHub/推送源码。
 
 电脑设置“启动与控制”入口及GET `/v1/system-settings`、自启动/ADB配置、准备/刷新/配对/连接/开始/停止固定API见[维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md)。实现b85bfbe/#1119，#1120固定49e5b4a已合入main；组件按需固定官方scrcpy3.3.3并核SHA，默认不自动控制，熄屏/锁屏/未知状态停止。实体USB/无线/实际键鼠/自然登录RD-101待集中；任务原始资料已清理，复跑须按配方重建，准确范围与摘要见[记录](docs/verification/Startup_ADB_Control_2026-10-24.md)。
