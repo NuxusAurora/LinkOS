@@ -14,6 +14,7 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
     private val controls=mutableListOf<Control>()
     private data class Touch(val control:Control,var x:Float,var y:Float)
     private val touches=mutableMapOf<Int,Touch>()
+    private var keyState=GamepadKeys.State()
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG)
     private var radius=0f
     init{contentDescription="双摇杆游戏手柄";isFocusable=true}
@@ -30,7 +31,8 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
         button("Y",ax,ay-b*1.12f,32768);button("A",ax,ay+b*1.12f,4096);button("X",ax-b*1.12f,ay,16384);button("B",ax+b*1.12f,ay,8192)
         button("选择",w*.45f,h*.23f,32);button("菜单",w*.55f,h*.23f,16);button("L3",w*.10f,h-b*.6f,64);button("R3",w*.78f,h-b*.6f,128);invalidate()
     }
-    fun releaseAll(){touches.clear();invalidate()}
+    fun releaseAll(){touches.clear();keyState=GamepadKeys.State();invalidate()}
+    internal fun setKeyState(value:GamepadKeys.State){keyState=value;invalidate()}
     private fun stick(axis:String):Pair<Int,Int>{
         val t=touches.values.firstOrNull{it.control.axis==axis}?:return 0 to 0
         var x=(t.x-t.control.box.centerX())/radius;var y=(t.control.box.centerY()-t.y)/radius
@@ -39,7 +41,7 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
         return (x*32767).roundToInt() to (y*32767).roundToInt()
     }
     fun snapshot(sequence:Int):JSONObject {
-        var buttons=touches.values.fold(0){mask,t->mask or t.control.bit}
+        var buttons=touches.values.fold(keyState.buttons){mask,t->mask or t.control.bit}
         touches.values.firstOrNull{it.control.axis=="dpad"}?.let {t->
             val x=(t.x-t.control.box.centerX())/(t.control.box.width()/2);val y=(t.y-t.control.box.centerY())/(t.control.box.height()/2)
             if(x<-.28f)buttons=buttons or 4 else if(x>.28f)buttons=buttons or 8
@@ -47,7 +49,7 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
         }
         if(buttons and 3==3)buttons=buttons and 3.inv();if(buttons and 12==12)buttons=buttons and 12.inv()
         val(lx,ly)=stick("left");val(rx,ry)=stick("right")
-        fun trigger(axis:String):Int {val t=touches.values.firstOrNull{it.control.axis==axis}?:return 0;return ((1f-(t.y-t.control.box.top)/t.control.box.height()).coerceIn(0f,1f)*255).roundToInt()}
+        fun trigger(axis:String):Int {val key=if(axis=="lt")keyState.lt else keyState.rt;val t=touches.values.firstOrNull{it.control.axis==axis}?:return key;return max(key,((1f-(t.y-t.control.box.top)/t.control.box.height()).coerceIn(0f,1f)*255).roundToInt())}
         return JSONObject().put("v",1).put("seq",sequence).put("buttons",buttons).put("lx",lx).put("ly",ly).put("rx",rx).put("ry",ry).put("lt",trigger("lt")).put("rt",trigger("rt"))
     }
     override fun onTouchEvent(event:MotionEvent):Boolean {
@@ -66,7 +68,7 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
             val c=controls.getOrNull(id)?:return null
             return AccessibilityNodeInfo.obtain().apply{
                 setSource(this@GamepadView,id);setParent(this@GamepadView);packageName=context.packageName;className="android.widget.Button";contentDescription=c.name
-                isEnabled=this@GamepadView.isEnabled;isVisibleToUser=isShown;isFocusable=true;isClickable=true;isCheckable=true;isChecked=touches.values.any{it.control==c}
+                isEnabled=this@GamepadView.isEnabled;isVisibleToUser=isShown;isFocusable=true;isClickable=true;isCheckable=true;isChecked=pressed(c)
                 val rect=Rect();c.box.roundOut(rect);setBoundsInParent(rect);val xy=IntArray(2);getLocationOnScreen(xy);rect.offset(xy[0],xy[1]);setBoundsInScreen(rect)
                 addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK)
                 if(c.axis.isNotEmpty())listOf("左","右","上","下","回中").forEachIndexed{n,label->addAction(AccessibilityNodeInfo.AccessibilityAction(0x02000001+n,label))}
@@ -84,10 +86,11 @@ class GamepadView(context:Context,private val changed:()->Unit):View(context) {
             };changed();invalidate();sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);return true
         }
     }
+    private fun pressed(c:Control)=touches.values.any{it.control==c} || (c.bit!=0 && keyState.buttons and c.bit!=0) || (c.axis=="lt" && keyState.lt>0) || (c.axis=="rt" && keyState.rt>0)
     override fun onDraw(canvas:Canvas){
         super.onDraw(canvas)
         for(c in controls){
-            paint.color=if(touches.values.any{it.control==c})0xff315b80.toInt()else 0xff292c33.toInt();paint.style=Paint.Style.FILL
+            paint.color=if(pressed(c))0xff315b80.toInt()else 0xff292c33.toInt();paint.style=Paint.Style.FILL
             if(c.axis in setOf("left","right")){
                 canvas.drawCircle(c.box.centerX(),c.box.centerY(),radius,paint);val(x,y)=stick(c.axis);paint.color=0xff7794ac.toInt();canvas.drawCircle(c.box.centerX()+x/32767f*radius*.6f,c.box.centerY()-y/32767f*radius*.6f,radius*.38f,paint)
             }else if(c.axis=="dpad"){
