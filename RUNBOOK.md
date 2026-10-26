@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。实现1f0f86a已保存，正在同步最新main；真实手机到游戏端到端/延迟为RD-104待集中；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
+2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145及最新主线集成#1147通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。实现1f0f86a与集成c6f2bcf已保存，含main0372804，准备排队快进；真实手机到游戏端到端/延迟为RD-104待集中；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
 
 手机设置→ADB显示当前Wi-Fi IPv4，刷新地址/返回前台重读，打开无线调试失败则回退开发者选项/系统设置；配对码和端口仍在系统页。源码及复验见[ADB指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md#手机-adb-信息页2026-10-26)，阶段集中Phone_ADB_Info_2026-10-26记录。
 
