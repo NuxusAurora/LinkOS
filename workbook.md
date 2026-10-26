@@ -1,19 +1,5 @@
 # Workbook
 
-## task: sky-island-game-20261026
-- 负责人：本聊天，主代理
-- 开始：2026-10-26（本聊天）
-- 更新：2026-10-26T09:45:19-07:00
-- 状态：最终合并树第一阶段#1186通过，准备合并提交/快进/清理
-- 正在做：游戏列表、独立下载模块及同一电脑公共画面/2–4手机控制的《空岛枪战》。
-- 为什么：用户授权局域网2D平台射击、陀螺仪/音量键/摇杆/ABY及指定武器补给规则。
-- 涉及范围：预计games模块、两端最小宿主/签名下载/可信会话桥、协议、功能指导、计划和交接。
-- 基线：855f92a818a316e1e5890544e7f7ac9ae779a8da；codex/sky-island-game；独立worktree C:/Users/jacky/.codex/worktrees/sky-island-game/LinkOS。
-- 共享资源：测试先取同仓库FIFO；不修改日常安装/不发布/不推送。
-- 独立缓存区：C:/Users/jacky/.codex/worktrees/sky-island-game/LinkOS/.builds/sky-island-game-20261026；Gradle项目缓存/主Cargo/游戏Cargo隔离；D:/tool/LinkOS/.tools/gradle-home和cargo/rustup仅复用已安装依赖。
-- 当前改动/影响：游戏独立模块/两端目录和签名宿主/可信桥/协议已实现；#1186及有效子范围通过，已合并main9723658手柄1.3，待最终本地快进与清理。
-- 协作提示：仅本任务分支开发，保留原workbook所有其他记录。
-
 2026-10-24 release-022-20261024结束：49205e7/#1112必要签名包/精确0.2.21差分/API36更新及包内EXE通过，#1113固定导出/#1114固定dfea55e合入与一次原publisher、五公网JSON/四完整SHA/双平台公告核验通过；0.2.22/code25服务器已更新，实体仍RD-059/060/066/090/100待集中，未代装日常/发布GitHub/推送源码。服务器26文件80244273、本地12090文件2716942303逻辑字节自有包/原始资料/缓存与两junction已清，primary保护源码保留，共享依赖/用户数据/他任务保持。准确状态集中docs/verification/Release_0.2.22_2026-10-24.md；#1115仅十文档静态收尾。
 
 2026-10-24 album-thumbnails-20261024结束：实现1692a9b经#1109 core180/Rust10+243/Node38、双APK/lint/完整EXE、Edge懒加载及API36本地4项/实际TLS1项与限定解耦通过；JPEG57ms/MP4188ms及缓存<1ms仅模拟器样本，实体RD-090待集中，未安装日常/发布/推送。11604文件2439162944逻辑字节任务包/原始资料/缓存及自有依赖junction已删，共享依赖和其他未完成项目保留；沿用primary保护保留源码。准确版本/命令/摘要/限制集中docs/verification/Album_Thumbnails_2026-10-24.md。
