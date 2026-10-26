@@ -1,6 +1,6 @@
 # LinkOS 0.2.25 / code28 · 2026-10-26
 
-状态：用户授权推送服务器；第一阶段#1151通过，实现ac3e73a、真机登记d6b4962已保存，正式导出#1152通过；待合入/发布。未安装日常或推送Git。
+状态：0.2.25/code28及独立组件1.0.0/code1已初次发布，六公网SHA与公告通过；正式下载联测发现冷启动TLS缺陷，已由0.2.26/code29修复并正式发布。最终交付/清理见[0.2.26记录](Release_0.2.26_2026-10-26.md)，旧版本保持不可变。
 
 ## 范围与解耦
 - 复用本设计worktree C:/Users/jacky/.codex/worktrees/phone-gamepad/LinkOS，codex/phone-gamepad，main基线780a06b1c7ac5a6552e30ebf423662460363225a；独占缓存D:/tool/LinkOS/.builds/release-gamepad-20261026。
@@ -41,3 +41,5 @@
 #1153固定ec30a9b快进main，644归一化输入全部一致。#1154原publisher、独立组件publisher、原页SHA守卫公告均各一次成功；Nginx/五主JSON/组件manifest-sig/六公网完整SHA/官网链与双平台公告全部一致。公告页从9ab0f419变d6585d4f，旧article字节保持。
 发布后正式包内EXE隔离API首次下载真实组件时RemoteDisconnected；29624诊断实例stderr确认reqwest0.13.5/rustls-no-provider无CryptoProvider导致worker panic。签名/设备提交夹具未经过真实网络Client构造，未发现此路径。#1154因此failed释放，不把包在线说成客户端下载成功；32968/29624均已退出，不影响日常实例。
 保留不可变0.2.25/code28与组件1.0.0/code1，不覆盖/自动重试旧发布；修复将以0.2.26/code29重新验证和发布，缓存与服务器暂存仍为该修复的精确基线/清理依赖。服务器首次备份/上传待最终发布验证后清理。
+
+本轮r025原上传/组件暂存与备份及全部本地原始证据已按最终0.2.26收尾清理，不再可用；正式0.2.25和组件1.0.0载荷保持。准确合计与限制集中最终记录，不能继续将上文旧缓存视为实际依赖。

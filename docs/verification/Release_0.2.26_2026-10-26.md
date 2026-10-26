@@ -1,6 +1,6 @@
 # LinkOS 0.2.26 / code29 · 2026-10-26
 
-状态：0.2.25正式下载联测发现冷启动TLS提供器缺失；修正版第一阶段#1155通过，实现640f0f0、真机登记946b544已保存；正式导出#1156通过，待合入/发布。不可变0.2.25及组件1.0.0/code1保持，不重发。
+状态：0.2.26/code29已正式发布服务器；修复冷启动TLS下载问题，实现640f0f0，第一阶段#1155/导出#1156/合入#1157/发布#1158与完整公网核验通过。组件1.0.0/code1保持独立可选，不重发；真实游戏仍待集中验收。
 
 ## 修复与边界
 - module_packages::download_client在构建reqwest Client前安装原ring默认CryptoProvider，若已初始化则保留原选择；不依赖Wi-Fi或其他业务先运行，不改变HTTPS/证书/主机名/签名/摘要/固定源及超时。独立全新测试进程验证无预装provider时能构造Client，防止并发网络测试掩盖。
@@ -28,3 +28,16 @@
 
 ## 正式导出 #1156
 原exporter绑定640f0f09f9b2b800e59f509d7365430e43ec9852与#1155 passing回执，四SHA/精确0.2.25基线/双端差分复建与原publisher.validate通过。唯一公告与双平台article静态预演通过，移除新article全字节恢复旧页d6585d4f。组件1.0.0/code1和原签名/路由保持，不重发组件。
+
+
+## 合入、发布与公网结果
+#1157将main从ec30a9b固定ff-only到ab3b83d5e7407818927b9358e2ff93f49f6e471c，645项实际归一化输入全部一致，干净状态确认后立即释放main锁。
+#1158在严格SSH已信任hostkey/原密钥和唯一r026目录上传后，原publish-linkos.py一次返回published；NGINX语法/重载、主清单/差分路由通过。公告辅助脚本同aurora-release锁、原页SHA守卫，仅追加0.2.26 article，原页d6585d4f4f637ef7a6c489958718467e2c8bf590372d47165b2255227327c2d3全字节保持；新页SHA256 cb05e34bde5e9d20880d788ae83a984d42a326f48cf881156c79d5e4a80dffa8与公网完整正文一致。两个publisher本版本各执行一次，无覆盖旧版本或自动重发。
+五主JSON（两latest/两delta/Windows不可变公告）、两组件manifest与原始签名、四新载荷及两独立组件全部从公网通过有界1MiB的206/Content-Range读取完成完整SHA核对。新四SHA见表，组件仍为Android c33f1defa29b807b051573b4b4f577bf841e3211472539de8e6a967b13bbacdd、Windows 47991e3969f860c107c1f568e79423e16b11a8bbb1218cf97d310664cb08ad81。官网index→app→tools版本链和下载入口、同版本双平台公告逐项一致。
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.26/LinkOS-0.2.26-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/29/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。手柄由两端设置“可选组件”主动下载、独立卸载；共享驱动仍需本人系统确认，不随组件移除。
+真实手机/电脑日常安装均未代更新，Git源码未推送，真实游戏/RD-104及ADB/OEM/RD-103/101、真实更新原条目保持待用户集中真机测试。
+
+## 清理与交接
+完成公网核验后，在aurora-release锁下重核八个正式新旧文件SHA与当前0.2.26/code29/公告SHA，删除本任务r025主/组件与r026三个上传目录、两个发布备份：50文件、163,050,710逻辑字节，精确路径已不存在；正式0.2.24/0.2.25/0.2.26和组件1.0.0载荷保持。
+本地停止所有自有EXE/组件/AVD/构建后，核对精确绝对路径、无跟踪文件/重解析点/活动依赖，删除D:/tool/LinkOS/.builds/release-gamepad-20261026、worktree自有Android .gradle/.kotlin/三模块build、Windows dist/gen/target以及r025-gamepad、r025-module-diag、r026-gamepad、r026-version四个隔离profile：共10,822文件、3,172,255,355逻辑字节。自有.tools与windows/node_modules两junction仅解除入口，共享目标、日常安装、用户资料及驱动保持；原始包/签名副本/日志/截图/XML/回执/诊断脚本已不可用，必要时按源码配方与不可变正式包重建，不把原始路径称为仍可复查。
+沿当前聊天primary checkout保护保留干净源码worktree与已合入分支，不绕保护强制删除。workbook自有活动条目已移除，其他任务记录保持；逻辑字节不等于准确净磁盘释放量。#1159仅限定文档静态收尾，无新增产品运行/安装或发布。

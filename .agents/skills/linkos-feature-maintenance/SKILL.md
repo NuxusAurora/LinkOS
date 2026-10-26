@@ -13,6 +13,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+0.2.26/code29与可选手机手柄1.0.0/code1已发布：#1155冷启动真实HTTPS下载/独立卸载及原签名精确差分通过，#1157固定ab3b83d合入、#1158原publisher/同版双平台公告/六公网完整SHA通过。驱动与组件/主包独立，TLS初始化回归与后续发布见references/phone-gamepad.md，原更新见references/package-delta.md；准确失败修正、已清理原始资料与实体限制集中Release_0.2.26_2026-10-26，RD-104/103及原清单仍待集中。
+
 手机ADB信息页的IP读取、系统无线调试跳转/回退及无系统配对码权限边界见[startup-adb-control.md](references/startup-adb-control.md#手机-adb-信息页2026-10-26)，阶段按Phone_ADB_Info_2026-10-26。
 
 0.2.23/code26已发布：036fc38/#1122必要签名/精确双端差分/API36四项及包内设置、#1123导出/#1124合入及一次原publisher/五公网JSON/四完整SHA/双平台公告通过。原发布配方见[更新指导](references/package-delta.md)，准确状态/已清理原始资料集中Release_0.2.23_2026-10-25；实体仍RD-101及原更新清单，不以发布当真机通过。
