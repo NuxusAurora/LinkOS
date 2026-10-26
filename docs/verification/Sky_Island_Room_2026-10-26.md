@@ -1,6 +1,6 @@
 # 游戏房间与人机 2026-10-26
 
-状态：第一阶段自动/模拟器范围#1193通过，原生房间按钮点击及真实相机/多人验收未测；未发布、未推送、未代装日常。基线b68505f1c57d8203f092a0aaaf6d513ad837745d，复用codex/sky-island-game独立worktree。实现提交/本地合入在下文收尾更新。
+状态：第一阶段自动/模拟器范围#1193通过，原生房间按钮点击及真实相机/多人验收未测；未发布、未推送、未代装日常。基线b68505f1c57d8203f092a0aaaf6d513ad837745d，复用codex/sky-island-game独立worktree。实现20df10ac81f7a2148cea29b13962f034fee1a31e、实体登记873e1c04cafac6ce76485d3565f2097dd3134ce5已由#1194固定快进本地main。
 
 ## 已实现
 电脑游戏目录“创建房间”进入独立游戏的大厅：游戏专用房间码、网络选择、四席、添加/移除明确标记的人机、修改人机队伍、开始对局。人机/手机合计最多4席；至少2个活跃席位及2队才能开始，比赛中不改席。人机复用同一输入/弹匣/射速/双跳/补给/伤害，不瞬移或无限弹药。修复原大厅leave过滤回调变量遮蔽、移除一人误清空全席的旧问题。
@@ -46,4 +46,8 @@ Windows房间按钮脚本点击被自动审批拒绝，只返回“blocked by po
 手机GameRoomAddress/GameRoomClient不实现SecureConnection或SessionExtension、不调用绑定/信任写入；只有内存目标/有界游戏帧与证书pin，取消代次防止迟发回调。GameBridgeService仅组合guest或原可信游戏桥，guest不登记核心前台owner；下载控制器ABI保持，原手柄独立。共用严格扁平JSON解析与GameBridgeState值类型是必要复用，不导入绑定流程。主EXE无新游戏网络/规则依赖；源入口、协议和重跑见游戏维护指导。未声称全仓库零耦合。
 
 ## 后续与清理
-实体相机/Windows系统确认、原生房间按钮、混合人机/多手机与延迟待唯一真机清单；线上未发布。准备本地提交/合入后清理本任务缓存和profile，仅保留文字摘要。
+实体相机/Windows系统确认、原生房间按钮、混合人机/多手机与延迟统一RD-105/106/107，待用户集中；线上未发布。#1194将main从b68505f1c57d8203f092a0aaaf6d513ad837745d快进到固定873e1c04cafac6ce76485d3565f2097dd3134ce5；合后恰为候选、main干净、25项规范输入逐项一致后立即释放。合入票不增加功能/真机证据。
+
+合入后核对自有进程/端口停止、两租约stopped=true及owner，逐项检查绝对路径、无跟踪内容和重解析点后删除11,287文件/4,964,439,258逻辑字节（不是实测物理净释放）。范围：本任务.builds/sky-island-room-20261026、四Android模块build/.kotlin、windows/dist、生成schemas、两停止租约，以及sky-room-20261026和sky-room-final-20261026测试profile；解除一处windows/node_modules junction，D:/tool/LinkOS/windows/node_modules和.tools共享工具保持。原始日志/截图/报告/摘要清单和本地测试包已不可用，后续按源码/配方重建；AVD主App/用户数据、日常安装、他任务和正式服务器载荷保持。
+
+管理archive_worktree返回“The task's primary checkout cannot be removed.”，未绕过保护，干净小体积源码worktree保留。活动workbook条目已移除，其他记录保持；#1195仅四份文档静态收尾，未产品重测、安装日常、发布或推送。
