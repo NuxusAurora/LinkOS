@@ -10,7 +10,15 @@
 
 ## 验证状态
 
-开发中，第一阶段未执行；首次独立纯编译发现生命周期方法名不匹配，#1138等待票已撤回，修正后重新编译/排队。后续FIFO覆盖双APK、lint、API36 AdbSetupDeviceTest、设置导航回归及浅深/大字实际预览；系统设置跳转应通过用户点击，测试不启用无线调试、不生成或采集配对码。原有实体RD-101不因此变为通过；本功能按唯一清单追加待用户集中真机测试。
+实现`697c9af811e65e2b164d33db2ccf890b7485b040`，第一阶段最终#1141通过。Windows本机官方LinkOS_API36 / emulator-5580，Android16/API36，4096MiB、2核、swiftshader、headless/no-snapshot；独立双APK及lintDebug通过，0错误/53警告。Android目录命令：Gradle `:app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon -Pkotlin.compiler.execution.strategy=in-process --console=plain`；JDK21.0.12.1+1、既有gradle-home共享依赖，构建输出在本worktree。
+
+实际`am instrument -w -r -e class 'dev.linkos.app.adb.AdbSetupDeviceTest,dev.linkos.app.ui.PhoneLayoutDeviceTest#homeHasOfflineActionsAndSeparateFeatureDestinations' dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`，4项/16.194秒全部通过：地址过滤/去重/断开清空；设置正常/无handler/权限拒绝/开发者关闭回退；设置→ADB/刷新/返回；原五个业务页面及权限入口。旧通知断言仅改为现有页面的“与可信设备同步”，通知业务未修改。
+
+实际Wi-Fi AndroidWifi地址10.0.2.16与系统`cmd wifi`一致；用户点击打开无线调试，在`development_settings_enabled`未设置时进入`com.android.settings/.homepage.SettingsHomepageActivity`，返回刷新正常。最终深色预览通过；#1139浅色1.5倍字体与断Wi-Fi预览复用，其布局/字体/网络读取未受最终系统跳转条件修正影响。没有启用系统无线调试或采集配对码；开发者选项已开启时的OEM直达/开发者页路径仍为实体待测RD-103，原RD-101不因此通过。
+
+最终7份直接源码摘要`3656a02c00918313be068d67e44795cbb9cf59ac1bc94b1ddba96bc2b1064aad`（source-digest路径/哈希映射排序JSON求SHA256）；APK41,563,647字节，SHA256 `edcc3ad04aff41291140504bd19fa4b068fab1ba4c7b6595d4eb513af3887963`；测试APK3,200,017字节，SHA256 `47cdc7ad51d64054692c9c8fee4f84a44065495fd6db48ecce433e52b65c1c97`。
+
+限定解耦复查通过：仅适配器→只读快照/固定Intent→Activity→设置导航直接链；无UI反向依赖、共享ADB控制状态、配对持久化或后台订阅。onStop/onDestroy按同owner移除foreground计数；失败只返回短状态，未修改其他功能。功能测试与此结构检查分别成立。自有AVD19564/5580-5581、仪器和Gradle退出，临时设备XML清理、Wi-Fi恢复关闭后释放#1141。
 
 ## 来源和限制
 
@@ -22,4 +30,4 @@
 
 本任务独占目录：`D:/tool/LinkOS/.builds/phone-adb-info-20261026`；APK/原始预览/编译中间件仅供当前验证，交付收尾按无依赖条件清理。不覆盖日常安装、不发布、不推送源码。
 
-#1139有效子范围：双APK编译、新增3项API36仪器、深色断网/真实Wi-Fi10.0.2.16及浅色1.5倍字体布局通过；首次SystemUI ANR处理后同包复测。旧导航断言仍查找已不存在的通知文案、lint仅ignored local.properties盘符转义错误，故整票failed释放。另发现开发者选项关闭时系统开发页立即返回，新增只读检查并回退系统设置，不替用户开启开发者选项。修正后重新取号复验；无实体通过声明。
+历史：首次纯编译生命周期方法名不匹配，#1138等待票撤回后修正；#1139双APK、新增3项及有效预览通过，旧通知文案断言和ignored local.properties盘符转义导致整票failed释放。发现开发者关闭时系统页立即返回后新增只读检查/设置回退；最终#1141复验通过。两轮AVD启动均遇SystemUI ANR，弹窗在本次页面启动前存在，明确关闭后主界面正常，同包再测通过；未将模拟器系统故障冒作功能通过。真机/OEM仍待集中。
