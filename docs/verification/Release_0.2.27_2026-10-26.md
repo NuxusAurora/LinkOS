@@ -28,3 +28,6 @@
 
 ## 后续与限制
 原签名包与新android-embedded模块需经原发布器发布，不覆盖旧版本。真实游戏/触感/Wi-Fi延迟与OEM仍RD-104，实际主程序系统安装/拒绝/中断仍RD-059/060/066；ADB原RD-103/101不受本轮验收替代。任务产物当前为发布依赖，正式核验后按偏好清理；原始资料删除后在本记录追加实际结果。
+
+## 正式导出 #1167
+原package-release.py绑定83f9dc23e0747613d53c45dbb66f1b60f4f60edc/#1166，精确0.2.26基线与四载荷SHA、双端重建和原publisher.validate通过；Android仍六字段，Windows notes来自唯一同版公告。独立组件仅android-embedded/2，严格subset校验/签名/文件集合通过，不重发旧Android或Windows组件。正式发布及公网核验尚待执行。
