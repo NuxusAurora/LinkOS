@@ -33,3 +33,11 @@ scrcpy固定显示屏幕与鼠标键盘、1920最大边/60fps上限，不自动�
 2026-10-26用户截图ADB组件下载失败已在普通桌面恢复：本机系统代理127.0.0.1:7897到官方GitHub资源TLS握手失败，直连可达；固定3.3.3官方zip7286191字节及SHA256核对通过，#1135将已校验归档放入原运行目录并调用现有prepare，实际API为ready/组件已就绪，请刷新设备。未改应用源码或系统代理，未扫描/连接/控制手机，实体仍RD-101；运行组件保留，临时恢复材料按收尾清理。维护步骤见ADB指导故障恢复节。
 
 先通过GET /v1/system-settings核对enabled/phase/detail/active，再分别核对固定官方地址的直连与系统代理路径；不关闭TLS校验、不更换任意镜像、不修改全局代理。确认是下载链路问题后，可在FIFO资格下将固定URL下载且SHA256与本文固定值一致、大小不超过50MiB的归档放入普通桌面实际state/adb-control-3.3.3/official.zip，再调用POST /v1/system-settings/adb/prepare {}，等待GET返回ready。写入前必须确认没有活跃控制或准备任务，拒绝重解析点，使用同用户正常桌面上下文核对物理目录；现有工具适配器仍负责重新校验、白名单解压与失败清理。官方归档与runtime为功能运行依赖，不能当任务缓存删除。此恢复不会修复代理配置，未来重新下载仍取决于可用网络。
+
+## 手机 ADB 信息页（2026-10-26）
+
+用户确认采用本机IP+打开系统无线调试方案，配对码仍在系统页面查看。源码入口android/app/.../adb/AdbSetupActivity.kt与WirelessAdbPlatform.kt；PhoneAction.Adb由设置菜单进入，Manifest非导出Activity。适配器仅用既有ACCESS_NETWORK_STATE读取ConnectivityManager中非VPN的Wi-Fi网络IPv4，过滤回环/未指定/链路本地/多播/IPv6并去重；没有Wi-Fi时清空地址。页面只消费只读快照，onResume/显式刷新重新读取，不订阅后台、不存配对码/端口、不启动ADB、不改系统开关。
+
+先只读核对开发者选项是否开启；未开启直接打开系统设置并给出短提示，绝不代开。已开启时系统跳转先尝试固定无线调试action，未导出/受限时回退公开开发者选项并定位toggle_adb_wireless，再回退系统设置；两类失败均捕获并给短状态，不依赖隐藏Binder或系统权限。直达action的厂商支持需实体核验，不承诺全部机型直达；配对码与配对/连接端口仍由用户在系统页查看。
+
+更新时只改此适配器和页面，设置菜单只导航，不复用LinkRuntime中的绑定码或把LinkOS五位码当ADB六位码。UI采用现有PhoneTheme/Header、20dp边距、48dp按钮、可选择IPv4文本与语义浅深色，无装饰卡片/动效。按FIFO构建双APK/lint，API36运行AdbSetupDeviceTest及相关PhoneLayoutDeviceTest，预览浅深/大字/断Wi-Fi与返回刷新；Android系统调试页面、OEM及实体联网实际地址按唯一清单，准确结果集中Phone_ADB_Info_2026-10-26记录。

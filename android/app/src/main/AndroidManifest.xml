@@ -25,6 +25,7 @@
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
         <provider android:name=".clipboard.ClipboardFileProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths"/></provider>
         <provider android:name=".update.UpdateFileProvider" android:authorities="${applicationId}.update" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
+        <activity android:name=".adb.AdbSetupActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <activity android:name=".update.AppUpdateActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <receiver android:name=".pairing.ConnectionBootReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>
         <provider android:name=".peripherals.PhotoFileProvider" android:authorities="${applicationId}.photo" android:exported="false" android:grantUriPermissions="true">

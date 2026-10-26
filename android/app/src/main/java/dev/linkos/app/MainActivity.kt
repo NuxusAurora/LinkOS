@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
             }
             val navigate:(PhoneAction)->Unit={action->
                 when(action) {
+                    PhoneAction.Adb->startActivity(Intent(this@MainActivity,dev.linkos.app.adb.AdbSetupActivity::class.java))
                     PhoneAction.Relay->startActivity(Intent(this@MainActivity,dev.linkos.app.relay.TaskRelayActivity::class.java))
                     PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
                     PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))

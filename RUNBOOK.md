@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+手机设置→ADB显示当前Wi-Fi IPv4，刷新地址/返回前台重读，打开无线调试失败则回退开发者选项/系统设置；配对码和端口仍在系统页。源码及复验见[ADB指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md#手机-adb-信息页2026-10-26)，阶段集中Phone_ADB_Info_2026-10-26记录。
+
 ADB下载失败的固定官方归档恢复及代理诊断见[ADB维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md#组件下载故障恢复2026-10-26)；本轮#1135只验证组件ready，未证明设备控制通过。
 
 0.2.24/code27已发布服务器：USB外接蓝牙安全RFCOMM后备及错误码/EOF清理实现0e2afea，#1128第一阶段（#1127有效子范围）、#1129原导出/#1130固定51af1a6合入、#1131一次原publisher/五公网JSON/四完整SHA及同版双平台公告通过。实体RD-102及原更新清单仍待集中，未代装日常/推送源码。服务器23文件79,522,686、本地16,612文件5,526,838,886逻辑字节任务产物/原始资料/缓存已清，两依赖junction解除；准确结果/限制集中[记录](docs/verification/USB_Bluetooth_Compatibility_2026-10-25.md)。
