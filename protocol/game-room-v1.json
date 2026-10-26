@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "game": "sky-island",
+  "status": "implemented; pending current verification; not published",
+  "scope": "Ephemeral game room only. Never establishes LinkOS trust or grants other services.",
+  "qr": {
+    "scheme": "linkos-game://join",
+    "query": ["v=1", "game=sky-island", "host=private IPv4", "port=1..65535", "room=32 lowercase hex", "key=64 lowercase hex", "pin=64 lowercase hex SHA256 of leaf DER certificate"],
+    "reject": ["device-binding QR", "duplicate or extra fields", "path", "fragment", "DNS", "public IPv4", "encoded query values"],
+    "lifetime": "Only in memory, scoped to the optional game process. Close, rotate, or process exit revokes existing and future connections."
+  },
+  "transport": {
+    "tls": "TLS1.3, ephemeral self-signed certificate pinned to QR SHA256; no reusable device identity",
+    "framing": "one UTF8 JSON object per newline, <=4096 bytes; game payload <=1024 bytes",
+    "auth_fields": ["v", "type=room_join", "game", "room", "key"],
+    "auth_reply": {"v":1,"type":"room_ready","game":"sky-island"},
+    "frames": "Only game_open, game_input and game_close with game-v1 id ownership. Reply is game_state or actual engine game_reply.",
+    "limits": "4 authenticated guest connections; 8 concurrent sockets including handshakes; bounded 64-event queue; 900ms socket read, 500ms write and 400ms engine ACK deadlines",
+    "cleanup": "EOF/timeout/invalid frame/focus loss closes only its game lease; no automatic reconnect. No device pairing or core session frames accepted."
+  },
+  "bots": "Explicitly labelled, share the 4 participant slots, configurable teams in lobby only, same validated input and combat rules as humans."
+}

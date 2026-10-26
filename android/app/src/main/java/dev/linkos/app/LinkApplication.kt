@@ -30,6 +30,7 @@ class LinkRuntime(val app:Application) {
     val chat=ChatController()
     val modules=ModuleTunnel()
     val games=GameTunnel()
+    val gameRoom=GameRoomClient()
     val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
     val mirrorFiles by lazy {dev.linkos.app.mirror.MirrorFiles(this)}
     val mirror=MirrorController(mirrorInput,delivery={mirrorFiles.deliver(it)},onStopped={mirrorFiles.stop(it)},cancelDelivery={mirrorFiles.cancelDelivery(it)})

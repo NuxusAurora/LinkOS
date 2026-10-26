@@ -32,8 +32,9 @@ import java.io.File
   fun field(o:Any,n:String)=o.javaClass.getDeclaredField(n).apply{isAccessible=true}.get(o)
   suspend fun waitFor(check:()->Boolean){withTimeout(15000){while(true){val ok=withContext(Dispatchers.Main){check()};if(ok)return@withTimeout;delay(50)}}}
   fun buttons(v:View):List<Button> = (if(v is Button)listOf(v)else emptyList())+(if(v is ViewGroup)(0 until v.childCount).flatMap{buttons(v.getChildAt(it))}else emptyList())
-  var host:Activity?=null
+  var main:Activity?=null;var host:Activity?=null
   try{
+   main=i.startActivitySync(Intent(context,dev.linkos.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
    withTimeout(5000){runtime.controller.state.first{it.loaded}};check(runtime.controller.state.value.devices.none{it.deviceId==target.serverId}){"Use a fresh isolated EXE identity"}
    withContext(Dispatchers.Main){runtime.controller.pair(qr)}
    withTimeout(25000){runtime.controller.state.first{it.connectedId==target.serverId}}
@@ -56,6 +57,6 @@ import java.io.File
    val reply=JSONObject(runtime.games.state.value.reply);assertEquals(1,reply.getInt("player"));assertEquals(100,reply.getInt("hp"));assertEquals("waiting",reply.getString("phase"));assertEquals(2,reply.getInt("team"))
    File(context.filesDir,"game-session-report.json").writeText("""{"phase":"passed","seq":${reply.getInt("seq")},"player":1}""")
    withContext(Dispatchers.Main){host!!.moveTaskToBack(true)};waitFor{runtime.games.state.value.id.isEmpty()&&field(value,"bound")==false}
-  }finally{withContext(Dispatchers.Main){host?.finish();EmbeddedGameActivity.stopActive();runtime.games.close();runtime.controller.remove(target.serverId);runtime.controller.disconnect()};packages.uninstall()}
+  }finally{withContext(Dispatchers.Main){host?.finish();EmbeddedGameActivity.stopActive();runtime.games.close();runtime.controller.remove(target.serverId);runtime.controller.disconnect();main?.finish()};packages.uninstall()}
  }
 }

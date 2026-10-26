@@ -72,5 +72,6 @@
       "valid": false,
       "text": "{\"v\":2,\"type\":\"game_open\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
     }
-  ]
+  ],
+  "room_extension": "game-room-v1.json: independent ephemeral TLS/QR without device trust; existing authenticated game-v1 remains compatible"
 }

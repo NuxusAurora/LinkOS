@@ -19,3 +19,14 @@ test('machinegun emits ten shots per second without consuming rifle ammo',()=>{c
 test('grenade and RPG consume their slot and expire; ammo resupplies three mags',()=>{const a=arena(),p=a.players[0];p.item='grenade';a.use(p);assert.equal(p.item,null);assert.equal(a.projectiles[0].kind,'grenade');p.item='rpg';a.use(p);assert.equal(p.item,null);assert.equal(a.projectiles[1].kind,'rocket');const box=a.pickups.find(b=>b.kind==='ammo');p.ammo=0;p.spare=0;p.x=box.x;p.y=box.y+22;a.step(1/60);assert.equal(p.ammo,20);assert.equal(p.spare,2);assert.ok(box.ready>a.time);});
 
 test('short fire tap survives full-state coalescing; action counters never regress',()=>{const a=arena(),p=a.players[0];a.input('a',input(2,{fire:false,firePress:1}));assert.equal(a.input('a',input(3,{firePress:0})),false);a.step(1/60);assert.equal(p.ammo,19);});
+
+test('explicit bots share four seats and only lobby can change their teams',()=>{
+ const a=new Arena(()=>.5);assert.ok(a.addBot());assert.ok(a.addBot());a.step(1/60);assert.equal(a.players[0].bot,true);assert.ok(a.botTeam('bot-1',2));assert.equal(a.start(),false);assert.ok(a.botTeam('bot-1',1));assert.ok(a.start());assert.equal(a.addBot(),false);assert.equal(a.removeBot('bot-1'),false);assert.equal(a.botTeam('bot-1',4),false);a.damage(a.players[0],1000);a.checkWinner();assert.ok(a.lobby());assert.ok(a.removeBot('bot-1'));a.join('phone');a.addBot();a.addBot();assert.equal(a.players.length,4);assert.equal(a.addBot(),false);assert.equal(a.join('overflow'),false);
+});
+test('bots use normal movement aim and ammunition without bypassing weapon rules',()=>{
+ const a=new Arena(()=>.5);a.addBot();a.addBot();a.step(1/60);assert.ok(a.start());const p=a.players[0],q=a.players[1];p.x=600;p.y=760;q.x=950;q.y=760;
+ const initial=p.x;for(let i=0;i<45;i++)a.step(1/60);assert.ok(p.x!==initial);assert.ok(p.seq>1);assert.ok(p.ammo<20);assert.ok(p.ammo>=15);assert.equal(validateInput(p.input),true);assert.ok(Math.abs(p.input.aim)<=Math.PI);
+});
+test('bots reload and use a medical item through the same input edges',()=>{
+ const a=new Arena(()=>.5);a.addBot();a.addBot();a.step(1/60);a.start();const p=a.players[0];p.ammo=0;p.hp=50;p.item='medical';a.step(1/60);assert.equal(p.spare,1);assert.ok(p.reloadUntil>a.time);for(let i=0;i<70;i++)a.step(1/60);assert.ok(p.ammo>0);assert.equal(p.item,null);assert.ok(p.hp>50);
+});

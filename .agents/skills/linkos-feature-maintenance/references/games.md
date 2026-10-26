@@ -29,3 +29,10 @@
 技术依据：[Android传感器坐标/角速度](https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview)、[Tauri能力范围](https://tauri.app/reference/acl/capability/)。
 
 最终大厅选队直接循环1–4，避免AlertDialog触发焦点保护退房；比赛中禁用。GameSessionDeviceTest实际TLS断言队伍2/原控制ID/继续ACK。最终控制器774213f3；先前001e4d14为历史候选，不混用。#1185手柄默认宿主8/设置1及正确SensorManager注入1通过，准确失败更正见集中记录。
+
+## 游戏房间与人机（2026-10-26）
+用户追加专用房间码，不是设备绑定码。独立游戏`src/room.rs`临时TLS/随机能力、局域网监听、二维码和撤销；`bots.mjs`只产出与手机一致的输入，引擎统一处理武器/碰撞，明确人机标记/共享4席，等候页可改队移除。房间关闭/换码终止旧连接；无信任/文件/剪贴板/通知依赖。主Windows目录操作改为创建房间，主EXE不新增网络/规则。
+手机`core/GameRoom.kt`严格`linkos-game://join`解析、`GameRoomClient.kt`临时证书固定TLS/有界队列；只内存目标，非SecureConnection/SessionExtension，不接PairingController。GamesActivity游戏扫码独立结果入口，GameBridgeService只按当前游戏目标路由，下载控制器ABI保持，扫码可自动加入，背景/失焦退出。两游戏载荷1.1.0，Android code2；主APK仍不捆绑规则/传感器。
+协议`game-room-v1.json`，计划`docs/plans/Sky_Island_Room.md`。验证入口：原Node引擎测试、独立Cargo测试、check-game-room-transport.py、core GameRoomTest、API36 GameRoomDeviceTest及check-game-room-session.mjs（实际WebView房间QR、错误pin拒绝、不改信任、独立输入ACK、背景清理）。本轮#1193第一阶段自动/模拟器范围通过；精确裁剪图用PURE_BARCODE，实际相机/多手机/OEM/原生房间按钮仍待实体。准确证据与失败更正集中docs/verification/Sky_Island_Room_2026-10-26.md。
+
+游戏专用guest的GameBridgeService不登记核心foregroundOwners，避免游戏租约启动或保活其他业务自动连接；原可信游戏路径仍保留原owner生命周期。GameRoomDeviceTest断言guest时无核心GameBridgeService owner。
