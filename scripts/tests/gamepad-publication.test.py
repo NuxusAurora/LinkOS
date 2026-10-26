@@ -1,0 +1,43 @@
+"""Offline checks for fixed optional delivery paths and lossless announcement insertion."""
+import hashlib, importlib.util, json, pathlib, tempfile, unittest
+ROOT=pathlib.Path(__file__).resolve().parents[2]
+def load(name):
+    spec=importlib.util.spec_from_file_location(name,ROOT/'scripts/server'/f'{name}.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);return module
+component=load('publish-gamepad');notes=load('publish-linkos-notes')
+class Publication(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory();self.root=pathlib.Path(self.temp.name)
+        for platform,name in [('android','LinkOS-Gamepad.apk'),('windows-x86_64','linkos-gamepad.exe')]:
+            part='1' if platform=='android' else '1.0.0';folder=self.root/platform/part;folder.mkdir(parents=True)
+            payload=folder/name;payload.write_bytes(b'non-installable unit fixture')
+            offer=dict(v=1,module='gamepad',platform=platform,version='1.0.0',url=f'{component.BASE}{platform}/{part}/{name}',size=payload.stat().st_size,sha256=component.sha(payload))
+            if platform=='android':offer['code']=1
+            (folder.parent/'latest.json').write_text(json.dumps(offer))
+        (self.root/'windows-x86_64/latest.json.sig').write_text('untrusted comment: fixture')
+        (self.root/'publication.json').write_text(json.dumps(dict(app_version='0.2.25',source_commit='a'*40,first_stage_ticket=1)))
+        (self.root/'publish-gamepad.py').write_text('fixture');self.hashes()
+    def tearDown(self):self.temp.cleanup()
+    def hashes(self):
+        hashes={p.relative_to(self.root).as_posix():component.sha(p) for p in self.root.rglob('*') if p.is_file() and p.name!='package-sha256.json'}
+        (self.root/'package-sha256.json').write_text(json.dumps(hashes))
+    def test_exact_payloads_are_independent(self):
+        identity,versions,files=component.validate(self.root)
+        self.assertEqual(versions,{'android':'1','windows-x86_64':'1.0.0'});self.assertEqual(len(files),5)
+    def test_tampered_payload_fails_even_with_new_upload_checksum(self):
+        (self.root/'android/1/LinkOS-Gamepad.apk').write_bytes(b'changed');self.hashes()
+        with self.assertRaises(ValueError):component.validate(self.root)
+    def test_unknown_files_and_caller_urls_rejected(self):
+        extra=self.root/'other.exe';extra.write_bytes(b'other');self.hashes()
+        with self.assertRaises(ValueError):component.validate(self.root)
+        extra.unlink();p=self.root/'android/latest.json';o=json.loads(p.read_text());o['url']='https://other.invalid/file';p.write_text(json.dumps(o));self.hashes()
+        with self.assertRaises(ValueError):component.validate(self.root)
+    def test_notes_escape_content_and_preserve_old_bytes(self):
+        text='# LinkOS 0.2.25\n\n## Windows\n- <script>bad</script>\n## Android\n- 独立组件\n'
+        row=notes.article('0.2.25',28,text,'2026-10-26');old='<main><article id="release-old">OLD &amp; bytes</article></main>'
+        result=notes.append(old,row,'0.2.25');self.assertEqual(result.replace(row,'',1),old)
+        self.assertNotIn('<script>',row);self.assertIn('&lt;script&gt;',row)
+        with self.assertRaises(ValueError):notes.append(result,row,'0.2.25')
+    def test_notes_require_matching_version_and_existing_structure(self):
+        with self.assertRaises(ValueError):notes.article('0.2.25',28,'# LinkOS 0.2.24\n','2026-10-26')
+        with self.assertRaises(ValueError):notes.append('<main></main>','article','0.2.25')
+if __name__=='__main__':unittest.main()

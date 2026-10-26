@@ -1,0 +1,35 @@
+# LinkOS 0.2.25 / code28 · 2026-10-26
+
+状态：用户授权推送服务器；第一阶段#1151通过，待保存实现与正式导出/合入/发布。未安装日常或推送Git。
+
+## 范围与解耦
+- 复用本设计worktree C:/Users/jacky/.codex/worktrees/phone-gamepad/LinkOS，codex/phone-gamepad，main基线780a06b1c7ac5a6552e30ebf423662460363225a；独占缓存D:/tool/LinkOS/.builds/release-gamepad-20261026。
+- 原八处版本字段递增0.2.25/code28；唯一公告docs/releases/0.2.25.md含Windows/Android与可选组件/ADB信息页。主安装包不包含独立手柄APK/EXE/驱动；组件版本1.0.0/code1独立路径。
+- 原build-release/package-release/publish-linkos、原更新公钥与Android六字段清单保持。新增publish-gamepad.py只负责固定组件发布，publish-linkos-notes.py只追加对应版本公告，同aurora-release锁；NGINX只开放固定manifest/sig及不可变APK/EXE。失败回滚latest/公告，不自动重试或覆盖已发布版本。
+- 限定解耦复核通过：两条发布链分别拥有校验/路径/生命周期，业务输入、驱动适配、签名Binder与UI/主更新策略未改变；无新增SDK进入主EXE，server helper不安装驱动/日常，不修改账号/网关。
+
+## 第一阶段 #1151
+- 644项源码/协议/脚本/原生/公告归一化输入映射SHA256 a5a60d31af9a55348b16bf405ec928923f0cf676f85c9e6f5a6e656e3587b171，构建/测试后逐项无变化。相关手柄与ADB功能证据沿Phone_Gamepad_2026-10-26/Phone_ADB_Info_2026-10-26对应源码复用。
+- 新发布工具5项、原发布13项、公告3项、差分5项、Node38项通过；组件3项通过。Android主/手柄/两测试APK与lint通过，两模块0 Error，未处理无关警告；原生DLL/helper及完整优化release NSIS构建通过。
+- 使用实际候选执行release profile、tauri/custom-protocol的原公钥签名/篡改拒绝、精确Windows差分、独立签名组件安装/真实ViGEm设备ready/输入ACK/卸载共3项通过；phone_update门槛8项通过。没有默认执行全业务或其他ignored设备测试，不把未执行算通过。
+- 精确0.2.24 NSIS/APK由已信任SSH不可变路径取回，完整SHA与旧发布记录一致；Python双端实际差分逐字节重建成功。Windows patch接近完整包，不宣称显著省流。
+- 官方LinkOS_API36、Android16/API36 x86_64、显式emulator-5580、自有只读headless无快照：手柄6、更新公告/设置/主桥4、真实APK差分与原签名集合/拒改1通过。公告初轮整组折叠断言失败，源未改，原样单独1项和整组4项复测通过，原因未确定，不声称首轮全零失败。更新页实际截图显示0.2.25及正确双平台公告；13份包内公告与唯一源全字节一致。
+- APK包名/版本/最小API31及原证书fc39e241d38b721ca27c853c17c6ca1e4fc8fcd6b32430a1a1b5dbbaacf8b783保持。主APK DEX无dev/linkos/gamepad实现，独立APK由同证书签名。
+- 7-Zip静态提取NSIS，包内主EXE ecf9cf41e02eb3d55263e6f794f4eb755c1b587ee484d22d6e6ffdf628b6a790与delivery仅Tauri NSS/UNK标记差异；两native资源与本轮输出一致，无gamepad载荷。实际包内EXE --test-instance r025-gamepad，API版本0.2.25/更新禁用/组件未安装通过。
+- 初次打包在APK尚未完成时aapt拒绝，空输出清理后按依赖完成重建；signed脚本曾在临时文件尚未写完时未启动，随后正确执行。均为辅助调度问题，无源码放宽或服务器部署。真实旧AVD差分目录先同盘改名保全，finally恢复；本轮只读overlay随退出丢弃，不修改AVD持久数据。
+- 第一阶段结束：14112自有AVD已退出、5580不可达，24108包内EXE按带PID/启动时间stop-request正常退出；构建/仪器/组件子进程全部结束后释放票，日常实例保持。
+
+## 固定候选载荷
+
+| 文件 | 字节 | SHA256 |
+| --- | ---: | --- |
+| LinkOS_0.2.25_x64-setup.exe | 19257228 | 3213c2519f2e4e1a1f7319d69516e87c39d1c3a06906331ad7c63c829e8475b0 |
+| LinkOS.apk | 41076954 | 08fafb183f054718d38670cbaf0e65f3a24647320ca07bc30891621a4963143a |
+| android-from-0.2.24.ldp | 782006 | 1dee891a682890c0e0d19b9488eb20587d0296bcfaf1faa9a5c8c5a4a083a27a |
+| windows-from-0.2.24.ldp | 19213751 | a796804e55067696117771272638542e6dff37ea53381412318184e6aa20201f |
+| LinkOS-Gamepad.apk | 2493356 | c33f1defa29b807b051573b4b4f577bf841e3211472539de8e6a967b13bbacdd |
+| linkos-gamepad.exe | 334336 | 47991e3969f860c107c1f568e79423e16b11a8bbb1218cf97d310664cb08ad81 |
+
+## 后续与限制
+正式导出必须绑定实现完整SHA/#1151 passing回执与六载荷摘要；发布后核验主清单/差分/不可变公告、组件manifest/sig及全部公开载荷摘要，同版本双平台公告与官网入口一致后才可报告完成。
+真实手机到游戏端到端/触感/延迟/驱动安装与OEM仍RD-104，ADB真实网络/OEM仍RD-103/101，真实更新/系统安装拒绝中断仍RD-059/060/066待集中；签名/模拟器/发布不能替代。当前缓存为发布依赖，结束后按偏好清理。
