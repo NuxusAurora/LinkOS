@@ -1,6 +1,6 @@
 # Handoff
 
-2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。正保存实现并同步最新main，真实手机到游戏端到端/延迟仍待集中清单；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
+2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。实现1f0f86a已保存，正在同步最新main；真实手机到游戏端到端/延迟为RD-104待集中；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
 
 2026-10-26用户截图ADB组件下载失败已在普通桌面恢复：本机系统代理127.0.0.1:7897到官方GitHub资源TLS握手失败，直连可达；固定3.3.3官方zip7286191字节及SHA256核对通过，#1135将已校验归档放入原运行目录并调用现有prepare，实际API为ready/组件已就绪，请刷新设备。未改应用源码或系统代理，未扫描/连接/控制手机，实体仍RD-101；运行组件保留，临时恢复材料按收尾清理。维护步骤见ADB指导故障恢复节。
 

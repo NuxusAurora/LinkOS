@@ -1,6 +1,6 @@
 # LinkOS 运行与验证
 
-2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。正保存实现并同步最新main，真实手机到游戏端到端/延迟仍待集中清单；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
+2026-10-26可选手机手柄已完成两端独立组件/默认不下载/单独卸载；适用第一阶段#1145通过，复用#1137/#1140/#1142有效范围（core184/Node38、Rust模块/TLS隔离、API36多指与卸载、签名真实虚拟设备ACK、浅深页面）。实现1f0f86a已保存，正在同步最新main；真实手机到游戏端到端/延迟为RD-104待集中；未发布/安装日常/推送。准确摘要与既有相册时序失败复核见[记录](docs/verification/Phone_Gamepad_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。
 
 ADB下载失败的固定官方归档恢复及代理诊断见[ADB维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md#组件下载故障恢复2026-10-26)；本轮#1135只验证组件ready，未证明设备控制通过。
 
