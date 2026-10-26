@@ -34,4 +34,6 @@ GyroSettings在现有noBackupFilesDir/modules/gamepad/gyroscope.json原子保存
 依据：[运动传感器](https://developer.android.com/develop/sensors-and-location/sensors/motion_sensors)、[坐标/采样与注销](https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview)、[Display物理旋转](https://developer.android.com/reference/android/view/Display#getRotation())、[AVD传感器命令](https://developer.android.com/studio/run/emulator-console)。真实OEM轴向/传感器禁用/缺失、游戏死区/灵敏度/延迟与Wi-Fi端到端仍RD-104待用户集中真机测试。
 
 ## 后续与清理
-待登记RD-104并FIFO合入main；本轮不发布/安装日常/推送。合入后清理APK、签名fixture、原始日志/截图/报告与构建缓存，只保留本文摘要；清理待执行。
+RD-104已登记；#1178预检把共享.tools内Java工具进程误计为main占用，按failed释放且main无变化。只读核实Gradle日志的currentDir为独立sky-island-game工作区，未动其进程/文件；重新领#1179，将固定9dcd8e0fc6d09fd88bc974433921ef9a11f5e728（实现2a6c06c及文档）快进main，原855f92a。合后19输入规范摘要2ba9ad07一致且工作区干净，票立即释放。后续仅文档收尾、运行内容未变，复用#1177；本轮不发布、日常安装或推送。
+
+已删除D:/tool/LinkOS/.builds/gamepad-gyroscope-20261026及本worktree的android/.kotlin、android/app/build、android/core/build、android/gamepad/build，共5224文件168733493逻辑字节，确认精确目录不存在；APK/签名fixture/原始日志/截图/报告不可用，后续按配方重建。两自有.tools与windows/node_modules junction已移除，共享实际目标与其他任务构建保持。删除前核无Git跟踪及深层重解析点；不是实际磁盘净释放测量。沿用本聊天primary checkout此前管理工具保护，保留小型干净源码，不绕过保护强删。工作登记已清除，其他任务条目保持。
