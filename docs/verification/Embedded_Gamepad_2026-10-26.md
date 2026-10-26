@@ -26,3 +26,8 @@
 ## 后续与限制
 本次为开发实现，未增加主程序版本或发布服务器、未覆盖日常安装、未推送Git。公网仍使用此前0.2.26/旧独立手柄源；新源在正式发布前不可下载。后续发布需递增主版本/Android code、生成同版本双平台公告，先发主包，再以package-gamepad.ps1 -Platform android-embedded发布新独立载荷及签名；不能重发不可变Windows1.0.0或覆盖旧android源。
 真实手机/游戏/XInput、Wi-Fi延迟/触感、多指与厂商后台及实体安装/移除保持RD-104待用户集中真机测试。维护与复跑见phone-gamepad.md；构建测试APK传-PgamepadTestAssets=<独立test-assets>，夹具绝不能放入主assets。原始产物与证据在完成收尾时按默认偏好清理，实际清理结果追加于本记录。
+
+## 合入与清理
+#1163已将固定3e56ada332f266e0f36199cb03155425a5f9e91b从ad92d50快进main，主线643项规范化非Markdown输入与最终#1162摘要一致，主线干净，Git操作结束后立即释放票；未在main重新运行产品。#1164只维护本节和交接。
+本任务D:/tool/LinkOS/.builds/embedded-gamepad-20261026、设计worktree内android/.gradle、android/.kotlin及app/core/gamepad/build均已删除并逐路径确认不存在；签名夹具/包、截图/XML/日志、测试报告与中间件不再可用，重跑从源码配方生成。删除前核对精确绝对路径、无跟踪内容/重解析点/活动构建，保留共享依赖。清理脚本已删生成物，但旧PowerShell移除junction时异常中止了大小汇总输出；核实后用.NET仅删除两个已验证junction入口，共享D:/tool/LinkOS/.tools和windows/node_modules保持。未取得可靠的文件总数/逻辑字节汇总，不宣称准确释放量。
+管理归档返回“The task's primary checkout cannot be removed.”，遵守保护保留小型干净源码，不强制移除；Git/磁盘仍有本worktree登记。自有工作登记已移除，原其他条目保留；无活动测试票。实体仍RD-104，未发布服务器、未代装日常或推送Git。

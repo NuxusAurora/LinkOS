@@ -9,7 +9,7 @@
 - 第一阶段：app:testDebugUnitTest的ModuleSignatureTest，原core/主APK/lint、gamepadAPK/tests；签名后的实际组件包与清单复制到独立test-assets/gamepad/{payload.apk,latest.json,latest.json.sig}，构建app测试APK时传 -PgamepadTestAssets=<test-assets>，只进入仪器APK。API36 EmbeddedModuleDeviceTest验证默认无模块、篡改/错误源/宿主拒绝、未安装独立App仍载入、同任务横屏/返回和精确卸载；原GamepadInputDeviceTest/InputWindowDeviceTest覆盖输入。测试不增加生产导出接口或任意源开关。
 - 载荷与主程序同UID，属于职责解耦而非安全沙箱，仅信任官方签名代码。真实游戏/延迟/OEM生命周期仍RD-104待集中。动态代码方案仅用于当前官网签名分发；若转Play需按商店模块机制另行适配。技术依据：[Android动态代码安全](https://developer.android.com/privacy-and-security/risks/dynamic-code-loading)、[Minisign格式](https://jedisct1.github.io/minisign/)。
 
-第一阶段最终#1162通过，复用#1160/#1161有效范围；卸载generation阻止旧下载迟到重装。实际源码/产物摘要、界面、未发布与清理状态集中docs/verification/Embedded_Gamepad_2026-10-26.md。
+实现9fd6ff4，#1163固定3e56ada已合入main并核对643输入；自有包/原始资料已清理，primary保护保留干净源码，后续从配方重建。第一阶段最终#1162通过，复用#1160/#1161有效范围；卸载generation阻止旧下载迟到重装。实际源码/产物摘要、界面、未发布与清理状态集中docs/verification/Embedded_Gamepad_2026-10-26.md。
 
 ## 历史独立App方案与0.2.26发布
 

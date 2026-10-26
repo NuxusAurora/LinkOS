@@ -1,4 +1,4 @@
-2026-10-26手柄已改为LinkOS内嵌可选页面：主程序同任务横屏宿主+私有签名模块，无第二App图标/安装器；可选下载、独立卸载与在途取消保持。第一阶段#1162最终通过，复用#1160核心/输入和#1161视觉；准确摘要、复跑及未发布/实体限制集中[本轮记录](docs/verification/Embedded_Gamepad_2026-10-26.md)和[维护指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。未更新服务器/日常，实体RD-104待集中。
+2026-10-26手柄已改为LinkOS内嵌可选页面：主程序同任务横屏宿主+私有签名模块，无第二App图标/安装器；可选下载、独立卸载与在途取消保持。第一阶段#1162最终通过，复用#1160核心/输入和#1161视觉；准确摘要、复跑及未发布/实体限制集中[本轮记录](docs/verification/Embedded_Gamepad_2026-10-26.md)和[维护指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md)。未更新服务器/日常，实体RD-104待集中。 #1163固定3e56ada已快进main并核对643输入一致；自有包/原始资料/构建缓存已清理，primary保护保留干净源码，准确清理限制见本轮记录。
 
 # LinkOS 运行与验证
 
