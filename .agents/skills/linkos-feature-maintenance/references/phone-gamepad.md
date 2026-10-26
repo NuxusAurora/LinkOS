@@ -1,9 +1,17 @@
+## 陀螺仪与独立开关（2026-10-26）
+- 顶部“体感 开/关”直接按钮、默认关，不依赖LT；未开始可预开但不采集，当前控制ready后才注册50Hz TYPE_GYROSCOPE。关只停止体感；停止/失焦/后台/设置/离开重置关，开关不保存。设置→体感设置保存0.25–4倍灵敏度和横纵反转，音量入口改为“设置”。
+- 载荷AndroidGyroSource→GyroSource→GyroInput隔离原生采样/代次，GyroMotion/GyroConfig纯映射，GyroSettings在modules/gamepad/gyroscope.json保存AtomicFile/1024字节/类型范围。卸载随原目录清理；主程序/Windows/API1/v1字段不变，无原生DS4/鼠标运动协议或高采样权限。
+- 0/90/180/270屏幕基向量为(wx,wy)/(-wy,wx)/(-wx,-wy)/(wy,-wx)，rx=-屏幕Y、ry=屏幕X；0.015rad/s阈值、35ms低通、150ms过期归零，拒绝非有限/旧/未来数据，旋转变化不复用。与触屏右摇杆相加径向限幅32767。InputWindow只排原始触屏/按键，真正发送时才合成体感，不排运动边沿。
+- 停止前作废回调代次，缺源/注册失败隔离为短状态、不阻断普通控制、不逐帧重试；生命周期同时核feature-isolation.md实例所有权/迟到清理。
+- 实现2a6c06ccdfeb19cb5ae0b2004870fb74b83feb04，候选1.3.0/code4含前轮音量，#1177 API36映射10/原输入12/宿主开关设置9/真实SensorManager注入1/大字2共34通过，限定解耦通过；#1176只有构建、not-run关闭。精确摘要/限制/复跑集中docs/verification/Gamepad_Gyroscope_2026-10-26.md。尚未发布/日常安装/推送，真实OEM/游戏RD-104待集中。
+- scripts/check-gamepad-gyro.py需--serial emulator-5580、活动--ticket/--owner和独立--output，先验FIFO再执行原生输入测试、finally恢复原gyro；不并发另一uiautomator，不将离线测试前置字段说成电脑在线。主仪器仍-PgamepadTestAssets，只有仪器含精确签名fixture。
+
 ## 音量键自定义（2026-10-26）
-- 入口：内嵌手柄顶部“按键”→音量加/音量减；默认LB/LT，各自可选ABXY、肩键/扳机、方向键、选择/菜单、L3/R3或系统音量。数字扳机按下为255、松开为0；不提供硬件模拟半按。
+- 入口：内嵌手柄顶部“设置”→音量加/音量减；默认LB/LT，各自可选ABXY、肩键/扳机、方向键、选择/菜单、L3/R3或系统音量。数字扳机按下为255、松开为0；不提供硬件模拟半按。
 - 状态/依赖：载荷GamepadKeys拥有只读Bindings/State与本次按住状态，EmbeddedGamepad根View保留触摸模式焦点并接收窗口内KeyEvent，GamepadView合并触屏与硬件完整快照并更新高亮；沿用原InputWindow/CoreLink/隧道协议，无主APK/Windows新映射或权限。宿主API仍1。
 - 持久化：GamepadKeySettings将v/up/down枚举写入现有noBackupFilesDir/modules/gamepad/volume-keys.json，AtomicFile提交；读取上限1024，坏配置回退LB/LT。仅保存成功才替换当前映射，组件卸载随原固定目录删除，不保存在主程序共享偏好。
 - 生命周期：仅resumed+ready+显式控制租约时接管已映射音量键；系统音量选项与未开始时走系统。设置先stop，失焦/停止/后台清空；重复DOWN不新增输入边沿，旧长按不恢复租约；同键位组合按来源独立释放。设置关闭后需重新开始。
-- 验证：实现3390cfe837cf45faa8b3f38a28b9261fe72d2281，最终#1173输入12/主宿主8/大字1共21项通过；失败与修正、实际摘要集中docs/verification/Gamepad_Volume_Keys_2026-10-26.md。复跑先FIFO，gamepad assembleDebug/assembleDebugAndroidTest/lintDebug，GamepadKeysDeviceTest与原GamepadInputDeviceTest/InputWindowDeviceTest；主仪器EmbeddedModuleDeviceTest新增实际LinkOS内设置→保存→重开→卸载测试。真实OEM音量事件、游戏响应/延迟留RD-104。模块候选1.2.0/code3尚未发布，正式仍1.1.0/code2；不改主版本或旧不可变载荷。
+- 验证：实现3390cfe837cf45faa8b3f38a28b9261fe72d2281，最终#1173输入12/主宿主8/大字1共21项通过；失败与修正、实际摘要集中docs/verification/Gamepad_Volume_Keys_2026-10-26.md。复跑先FIFO，gamepad assembleDebug/assembleDebugAndroidTest/lintDebug，GamepadKeysDeviceTest与原GamepadInputDeviceTest/InputWindowDeviceTest；主仪器EmbeddedModuleDeviceTest新增实际LinkOS内设置→保存→重开→卸载测试。真实OEM音量事件、游戏响应/延迟留RD-104。原候选1.2.0/code3已并入1.3.0/code4，仍未发布，正式仍1.1.0/code2；不改主版本或旧不可变载荷。
 
 # 可选手机游戏手柄
 

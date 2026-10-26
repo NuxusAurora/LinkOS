@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "development; not yet verified",
+  "status": "implemented; physical multiplayer and latency acceptance pending; not published",
   "game": "sky-island",
   "negotiation": "X-LinkOS-Games: 1 in request and response; existing authenticated trusted Wi-Fi sessions only; independent of gamepad",
   "limits": {

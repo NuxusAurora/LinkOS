@@ -1,6 +1,6 @@
 # 游戏与空岛枪战
 
-2026-10-26用户授权；第一阶段#1184通过，待同步最新main复验；未发布。设计/解耦约定：`docs/plans/Sky_Island.md`。同一Windows电脑公共画面、2–4手机输入，不使用虚拟手柄驱动。
+2026-10-26用户授权；最终合并树第一阶段#1186通过，含main9723658/手柄1.3；未发布。设计/解耦约定：`docs/plans/Sky_Island.md`。同一Windows电脑公共画面、2–4手机输入，不使用虚拟手柄驱动。
 
 ## 入口和归属
 
@@ -27,3 +27,5 @@
 仪器fixture独立test-assets/sky-island/{payload.apk,latest.json,latest.json.sig}，`-PgameTestAssets=<root>`仅注入测试APK。API36执行SkyInputDeviceTest、EmbeddedGameDeviceTest：多指/按键/代际独立、签名来源/实际DEX/同任务/后台清理。物理陀螺仪/OEM音量、2–4真实手机/延迟手感列唯一真机清单。证据集中`docs/verification/Sky_Island_2026-10-26.md`。
 
 技术依据：[Android传感器坐标/角速度](https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview)、[Tauri能力范围](https://tauri.app/reference/acl/capability/)。
+
+最终大厅选队直接循环1–4，避免AlertDialog触发焦点保护退房；比赛中禁用。GameSessionDeviceTest实际TLS断言队伍2/原控制ID/继续ACK。最终控制器774213f3；先前001e4d14为历史候选，不混用。#1185手柄默认宿主8/设置1及正确SensorManager注入1通过，准确失败更正见集中记录。

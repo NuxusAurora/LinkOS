@@ -136,14 +136,14 @@ class EmbeddedModuleDeviceTest {
         }
         fun open(){
             i.runOnMainSync{main!!.startActivity(Intent(main,EmbeddedGamepadActivity::class.java))}
-            waitUntil{var found=false;i.runOnMainSync{host=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull{it is EmbeddedGamepadActivity};found=host?.findViewById<ViewGroup>(android.R.id.content)?.let{hasText(it,"按键")}==true};found}
+            waitUntil{var found=false;i.runOnMainSync{host=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull{it is EmbeddedGamepadActivity};found=host?.findViewById<ViewGroup>(android.R.id.content)?.let{hasText(it,"设置")}==true};found}
         }
         val config=File(context.noBackupFilesDir,"modules/gamepad/volume-keys.json")
         try{
             main=i.startActivitySync(Intent(context,dev.linkos.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));open()
-            click("按键");click("音量加：LB");click("A");click("音量减：LT");click("系统音量")
+            click("设置");click("音量加：LB");click("A");click("音量减：LT");click("系统音量")
             waitUntil{config.exists() && JSONObject(config.readText()).getString("up")=="A" && JSONObject(config.readText()).getString("down")=="VOLUME"}
-            click("关闭");i.runOnMainSync{host!!.finish()};i.waitForIdleSync();open();click("按键")
+            click("关闭");i.runOnMainSync{host!!.finish()};i.waitForIdleSync();open();click("设置")
             waitUntil{i.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("音量加：A")?.isNotEmpty()==true}
             assertTrue(i.uiAutomation.rootInActiveWindow!!.findAccessibilityNodeInfosByText("音量减：系统音量").isNotEmpty())
             val bitmap=checkNotNull(i.uiAutomation.takeScreenshot());try{File(context.cacheDir,"gamepad-volume-settings.png").outputStream().use{assertTrue(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it))}}finally{bitmap.recycle()}

@@ -47,9 +47,13 @@ import java.io.File
    withContext(Dispatchers.Main){assertTrue(host!!.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_VOLUME_UP)));assertTrue(host!!.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP,KeyEvent.KEYCODE_VOLUME_UP)))}
    val snapshot=JSONObject(pad.javaClass.getMethod("packet",Int::class.javaPrimitiveType,Int::class.javaPrimitiveType).invoke(pad,1,1) as String)
    assertEquals(1,snapshot.getInt("firePress"));assertFalse(snapshot.getBoolean("fire"))
+   val originalControlId=runtime.games.state.value.id
+   withContext(Dispatchers.Main){buttons(host!!.findViewById(android.R.id.content)).single{it.text=="1队"}.performClick()}
+   withTimeout(10000){runtime.games.state.first{runCatching{JSONObject(it.reply).optInt("team")==2}.getOrDefault(false)}}
+   assertEquals(originalControlId,runtime.games.state.value.id)
    val before=JSONObject(runtime.games.state.value.reply).getInt("seq")
    withTimeout(10000){runtime.games.state.first{runCatching{JSONObject(it.reply).optInt("seq")>before}.getOrDefault(false)}}
-   val reply=JSONObject(runtime.games.state.value.reply);assertEquals(1,reply.getInt("player"));assertEquals(100,reply.getInt("hp"));assertEquals("waiting",reply.getString("phase"))
+   val reply=JSONObject(runtime.games.state.value.reply);assertEquals(1,reply.getInt("player"));assertEquals(100,reply.getInt("hp"));assertEquals("waiting",reply.getString("phase"));assertEquals(2,reply.getInt("team"))
    File(context.filesDir,"game-session-report.json").writeText("""{"phase":"passed","seq":${reply.getInt("seq")},"player":1}""")
    withContext(Dispatchers.Main){host!!.moveTaskToBack(true)};waitFor{runtime.games.state.value.id.isEmpty()&&field(value,"bound")==false}
   }finally{withContext(Dispatchers.Main){host?.finish();EmbeddedGameActivity.stopActive();runtime.games.close();runtime.controller.remove(target.serverId);runtime.controller.disconnect()};packages.uninstall()}
