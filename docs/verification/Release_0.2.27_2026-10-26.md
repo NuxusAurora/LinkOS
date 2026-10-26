@@ -1,0 +1,28 @@
+# LinkOS 0.2.27 / code30（2026-10-26）
+状态：第一阶段#1166通过，待导出/合入/服务器发布；内嵌功能实现9fd6ff4，原功能#1162证据保留有效范围。用户本轮明确授权发布，不代装日常或推送Git。
+
+## 发布范围与解耦
+只改原八版本字段与唯一公告docs/releases/0.2.27.md；手机1.1.0/code2签名载荷独立android-embedded源，不捆绑主包，不安装第二App。Windows组件1.0.0及旧android/1不重发。解耦复核通过：内嵌UI/映射/会话/驱动边界与已验收实现不变，原六字段Android主更新清单保持。
+
+## 第一阶段
+- #1165：同签主APK/模块/签名3/lint0错误与原生组件构建、Python发布7/原发布13/差分5/公告3通过；Node37/38，最新公告遗漏Wi-Fi连接要求触发既有文本断言，补齐实际连接要求和对应下载链接后关闭失败票，未发布。
+- #1166：只改上述唯一公告；Node38、公告3、路由5通过，主APK资产重建，优化Windows NSIS/Vite/TS及签名完成。15份主APK内公告逐字节匹配源码，无手柄payload或GamepadView类；模块SHA与#1162完全一致。
+- Rust使用本轮已编译依赖与原phone_update.rs/update_delta.rs，通过轻量rustc --test包装直接执行原测试，未复制实现或伪造服务；phone_update8、原差分向量/错误基线/截断1、从desktop_update.rs抽取原签名/篡改测试1、真实NSIS精确差分1均通过。包装仅调整include_str配置绝对路径，CARGO_PKG_VERSION=0.2.27；实际包内EXE/API另核同版。首次包装预检发现host/target有多个serde库，选择本轮最后构建的target库后编译通过，不是测试失败。
+- 官方只读LinkOS_API36/Android16 API36 AOSP x86_64/emulator-5580：内嵌/原桥7、更新设置1、精确APK差分与原签名/篡改拒绝1、实际新公告展开/离线1，共10项通过。read-only/no-snapshot-load/save，退出后丢弃本轮overlay，不操作真手机。
+- 实际NSIS包内EXE SHA f6642e3a6b42d78d97799c99ec4c51e97f9d9e208a461a2cec3b9c711679c9ac，与delivery仅原Tauri NSS/UNK三字节标记差异。新隔离r027-embedded API实报0.2.27/更新禁用/默认缺组件；正式HTTPS组件下载验签与独立卸载通过，2份主状态文件SHA保持。首轮harness误在profile根查local-api，正确位置为state子目录；修正只读调用路径后通过，未改产品。WM_CLOSE后确认精确owned PID结束，自有AVD/Gradle/Rust/EXE均已停。
+- 643项非Markdown/LF规范化映射SHA256 1945f94f496a13bbd2cb31e44e99482e84aab9a82230ee4124e3e304fc7ea440，结束逐项与开始一致；公告单独SHA256 df2ec98ae4d742f139a50951b72d7d8c1d78ee5e4d0362d33f7444e232242ee9。未变功能/真实设备限制沿用内嵌实现记录，不以发布或虚拟机当真实游戏成功。
+
+## 固定产物
+| 文件 | 字节 | SHA256 |
+| --- | ---: | --- |
+| LinkOS_0.2.27_x64-setup.exe | 19288329 | f593df6674c4b6a062e182423ca8e344432e19c4905941986cd2fd0e4471fb68 |
+| LinkOS.apk | 41111593 | 00f5ec07f1a2cc0fe4478c1440f895578bc5d9d523955bd08b58073828f57ace |
+| windows-from-0.2.26.ldp | 19244882 | 5785d4b05c300a3fd69565f1a82c81e9baa0c3357e0bd1161e8d8fb31e3316f0 |
+| android-from-0.2.26.ldp | 180997 | ce5e5210adc84a4b7f0801028263145e9c9a6def0f3628e85d9069455c74ad07 |
+| LinkOS-Gamepad.apk | 2492764 | 46bb1a1881ccba99e0294616e3f6787fe599fced71187136ebb7206bf6294670 |
+
+差分基线是从正式服务器取回、核对既有完整SHA和原APK签名/实际0.2.26/code29的精确包。Android差分较小；Windows差分接近完整包，不宣称大幅节省流量。
+唯一公告预演保留全部旧正文：原页SHA cb05e34bde5e9d20880d788ae83a984d42a326f48cf881156c79d5e4a80dffa8；新页预期SHA 180d5d803ef0e68a261b625e8132ecc0125bfc9dcabc910f8791a7265ca14594。正式发布仍须核对公网包/清单、组件实际下载与对应公告。
+
+## 后续与限制
+原签名包与新android-embedded模块需经原发布器发布，不覆盖旧版本。真实游戏/触感/Wi-Fi延迟与OEM仍RD-104，实际主程序系统安装/拒绝/中断仍RD-059/060/066；ADB原RD-103/101不受本轮验收替代。任务产物当前为发布依赖，正式核验后按偏好清理；原始资料删除后在本记录追加实际结果。
