@@ -31,3 +31,5 @@
 参考：Android动态代码安全与内存加载要求 https://developer.android.com/privacy-and-security/risks/dynamic-code-loading ，签名格式 https://jedisct1.github.io/minisign/ 。仅加载官方签名私有载荷；未来若转Google Play需按商店交付要求另行迁移，不把当前官网分发配方直接用于Play。
 
 内嵌修订验证集中docs/verification/Embedded_Gamepad_2026-10-26.md；#1162最终通过，实体RD-104保持待集中，原已发布版本不自动包含此开发修改。
+
+2026-10-26内嵌方案已随0.2.27/code30及模块1.1.0/code2发布；官方模拟器实际官网下载、LinkOS内横屏打开和独立卸载通过，真实游戏仍RD-104待集中。当前发布/清理见Release_0.2.27_2026-10-26，前文未发布为开发时阶段。

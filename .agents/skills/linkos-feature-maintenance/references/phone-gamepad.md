@@ -1,6 +1,6 @@
 # 可选手机游戏手柄
 
-## 2026-10-26 内嵌修订（#1162第一阶段通过，未发布）
+## 2026-10-26 内嵌修订（#1162通过，现已随0.2.27发布）
 用户要求手柄内嵌 LinkOS，不作为另一个软件；两端继续可选下载、单独卸载。本节替代下方独立App交付要求，0.2.26和原组件1.0.0/code1是历史已发布状态。
 - 手机 :gamepad 仍独立编译，但只产出无launcher/Activity、无资源依赖的代码载荷。EmbeddedGamepad(Activity)暴露固定create/resume/pause/focus/close，返回平台View；输入映射、InputWindow、触点及Binder调用只在载荷，主APK不引用该项目。
 - 主程序 modules/EmbeddedModulePackage.kt只管固定android-embedded下载、签名/host_api/URL/大小/SHA、noBackup私有存储、AtomicFile启用和卸载。ModuleSignature.kt复用BC1.86，使用与Windows同一更新公钥，要求Minisign ED预哈希和global签名。完整复验后提取有界DEX字节，用InMemoryDexClassLoader加载，禁止任意路径/入口。
@@ -10,6 +10,8 @@
 - 载荷与主程序同UID，属于职责解耦而非安全沙箱，仅信任官方签名代码。真实游戏/延迟/OEM生命周期仍RD-104待集中。动态代码方案仅用于当前官网签名分发；若转Play需按商店模块机制另行适配。技术依据：[Android动态代码安全](https://developer.android.com/privacy-and-security/risks/dynamic-code-loading)、[Minisign格式](https://jedisct1.github.io/minisign/)。
 
 实现9fd6ff4，#1163固定3e56ada已合入main并核对643输入；自有包/原始资料已清理，primary保护保留干净源码，后续从配方重建。第一阶段最终#1162通过，复用#1160/#1161有效范围；卸载generation阻止旧下载迟到重装。实际源码/产物摘要、界面、未发布与清理状态集中docs/verification/Embedded_Gamepad_2026-10-26.md。
+
+0.2.27/code30与内嵌1.1.0/code2已由#1169发布：只新增android-embedded源，旧android1/Windows1.0.0不重发。五主JSON/模块原始清单和签名/7完整公网SHA及同版双平台公告通过；API36实际官网下载→LinkOS内横屏打开→独立卸载通过。原始产物与缓存已清，后续按配方重建；准确版本、失败更正、摘要与实体限制集中docs/verification/Release_0.2.27_2026-10-26.md。
 
 ## 历史独立App方案与0.2.26发布
 
