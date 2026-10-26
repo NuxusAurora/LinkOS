@@ -1,5 +1,18 @@
 # 可选手机游戏手柄
 
+## 2026-10-26 内嵌修订（#1162第一阶段通过，未发布）
+用户要求手柄内嵌 LinkOS，不作为另一个软件；两端继续可选下载、单独卸载。本节替代下方独立App交付要求，0.2.26和原组件1.0.0/code1是历史已发布状态。
+- 手机 :gamepad 仍独立编译，但只产出无launcher/Activity、无资源依赖的代码载荷。EmbeddedGamepad(Activity)暴露固定create/resume/pause/focus/close，返回平台View；输入映射、InputWindow、触点及Binder调用只在载荷，主APK不引用该项目。
+- 主程序 modules/EmbeddedModulePackage.kt只管固定android-embedded下载、签名/host_api/URL/大小/SHA、noBackup私有存储、AtomicFile启用和卸载。ModuleSignature.kt复用BC1.86，使用与Windows同一更新公钥，要求Minisign ED预哈希和global签名。完整复验后提取有界DEX字节，用InMemoryDexClassLoader加载，禁止任意路径/入口。
+- EmbeddedGamepadActivity.kt是主程序非导出同任务横屏宿主；只转发生命周期，不解码摇杆状态。离开/失焦关闭租约，pause解绑，destroy释放载荷；卸载先stopActive和runtime.modules.close，再删除固定私有模块目录。OptionalModuleActivity内下载后直接打开，不经过系统安装器；旧独立App仅显示用户主动系统卸载入口。
+- 固定分发源 .../modules/gamepad/android-embedded/latest.json + raw .sig，清单增加host_api=1、platform=android-embedded；组件1.1.0/code2与旧android源分离。package-gamepad.ps1支持-Platform android-embedded；publish-gamepad.py允许只发布已验证的一端，不能为了新手机模块重发不可变Windows1.0.0。nginx限定新源，旧源保留。
+- 第一阶段：app:testDebugUnitTest的ModuleSignatureTest，原core/主APK/lint、gamepadAPK/tests；签名后的实际组件包与清单复制到独立test-assets/gamepad/{payload.apk,latest.json,latest.json.sig}，构建app测试APK时传 -PgamepadTestAssets=<test-assets>，只进入仪器APK。API36 EmbeddedModuleDeviceTest验证默认无模块、篡改/错误源/宿主拒绝、未安装独立App仍载入、同任务横屏/返回和精确卸载；原GamepadInputDeviceTest/InputWindowDeviceTest覆盖输入。测试不增加生产导出接口或任意源开关。
+- 载荷与主程序同UID，属于职责解耦而非安全沙箱，仅信任官方签名代码。真实游戏/延迟/OEM生命周期仍RD-104待集中。动态代码方案仅用于当前官网签名分发；若转Play需按商店模块机制另行适配。技术依据：[Android动态代码安全](https://developer.android.com/privacy-and-security/risks/dynamic-code-loading)、[Minisign格式](https://jedisct1.github.io/minisign/)。
+
+第一阶段最终#1162通过，复用#1160/#1161有效范围；卸载generation阻止旧下载迟到重装。实际源码/产物摘要、界面、未发布与清理状态集中docs/verification/Embedded_Gamepad_2026-10-26.md。
+
+## 历史独立App方案与0.2.26发布
+
 2026-10-26用户授权：手机横屏模拟电脑游戏手柄，双摇杆/方向键/ABXY/肩键/扳机；两端都必须可选择不下载并可单独卸载。设计、职责与解耦约定见 `docs/plans/Phone_Gamepad.md`。主程序0.2.26/code29与独立组件1.0.0/code1已发布，真机待集中，不把组件文件存在当成游戏可用。
 
 ## 入口与归属

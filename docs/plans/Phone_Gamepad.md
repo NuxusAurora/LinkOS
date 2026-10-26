@@ -20,3 +20,14 @@
 5. FIFO第一阶段：Kotlin/Rust有意义边界测试、双主程序与组件独立构建、API36实际安装/绑定桥与多指/失焦/卸载场景，必要界面预览；限定解耦复查分别记录。真实手感、Wi-Fi延迟、Windows游戏/XInput与第三方驱动安装卸载列入集中真机清单。未通过不合入；不发布、不代装日常、不推送。
 
 技术来源：[ViGEm终止维护声明](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)、[纯Rust客户端](https://github.com/CasualX/vigem-client)。状态：第一阶段及最新main集成复验通过，已合入main；真机仍待集中验收；证据见docs/verification/Phone_Gamepad_2026-10-26.md；现已随0.2.26/code29和独立组件1.0.0/code1发布。
+
+## 2026-10-26 内嵌修订（第一阶段#1162通过，未发布）
+用户要求功能内嵌 LinkOS，仍保留两端可选下载和单独卸载。以 main ad92d50 为新基线，复用本设计 worktree。
+1. 手机组件改为无 launcher/Activity 的资源无关代码载荷，主包不编入触控/映射。新增 LinkOS 私有宿主 Activity，固定反射入口只接受 Android Activity/View 生命周期；页面属于主程序同一任务。
+2. 固定独立 android-embedded 源，避免旧主程序将新载荷安装为另一个 App。沿用电脑更新公钥对原始清单做 Minisign 验证，清单绑定版本、宿主API、固定路径、大小和SHA。私有存储原子启用，读取后完整复验，内存DEX加载验证后的字节，失败不执行。复用已有 BC 算法，不引入 APK 安装或任意代码源接口。
+3. 可选包管理拥有文件与校验，宿主拥有Activity生命周期，载荷仍拥有全部触控、输入窗口和固定Binder桥调用。离开/失焦/宿主销毁/卸载均停止控制并释放；不改变核心连接、绑定和收件。已安装旧独立App只提供显式系统卸载入口，不自动删除。
+4. Windows继续由LinkOS内置设置管理后台helper，无另一套用户界面；不增加主EXE的虚拟驱动SDK依赖或自动下载。
+5. 验证：签名/清单/路径/篡改拒绝单测，主包无手柄类/载荷无launcher静态检查，API36在未安装独立App时实际载入、同任务页面/横屏/返回/后台/卸载后仍可用、未下载拒绝、损坏拒绝及原输入回归。按FIFO完成第一阶段后提交并更新RD-104；真实游戏/延迟仍集中验收。
+参考：Android动态代码安全与内存加载要求 https://developer.android.com/privacy-and-security/risks/dynamic-code-loading ，签名格式 https://jedisct1.github.io/minisign/ 。仅加载官方签名私有载荷；未来若转Google Play需按商店交付要求另行迁移，不把当前官网分发配方直接用于Play。
+
+内嵌修订验证集中docs/verification/Embedded_Gamepad_2026-10-26.md；#1162最终通过，实体RD-104保持待集中，原已发布版本不自动包含此开发修改。

@@ -8,19 +8,25 @@ def validate(root):
     identity=json.loads((root/'publication.json').read_text('utf-8'))
     if set(identity)!={'app_version','source_commit','first_stage_ticket'} or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',identity['app_version']) or not re.fullmatch('[a-f0-9]{40}',identity['source_commit']) or type(identity['first_stage_ticket'])!=int or identity['first_stage_ticket']<1:raise ValueError('Invalid publication evidence')
     files={};versions={}
-    for platform,file in [('android','LinkOS-Gamepad.apk'),('windows-x86_64','linkos-gamepad.exe')]:
+    supported={'android':'LinkOS-Gamepad.apk','android-embedded':'LinkOS-Gamepad.apk','windows-x86_64':'linkos-gamepad.exe'}
+    platforms=[p for p in supported if (root/p/'latest.json').is_file()]
+    if not platforms:raise ValueError('No component manifests')
+    for platform in platforms:
+        file=supported[platform]
         manifest=root/platform/'latest.json'
         if manifest.stat().st_size>8192:raise ValueError('Manifest too large')
-        offer=json.loads(manifest.read_text('utf-8'));keys={'v','module','platform','version','url','size','sha256'}|({'code'} if platform=='android' else set())
+        offer=json.loads(manifest.read_text('utf-8'));keys={'v','module','platform','version','url','size','sha256'}|({'code'} if platform in ('android','android-embedded') else set())|({'host_api'} if platform=='android-embedded' else set())
         if set(offer)!=keys or offer['v']!=1 or offer['module']!='gamepad' or offer['platform']!=platform or not re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+',offer['version']):raise ValueError('Invalid component identity')
-        if platform=='android' and (type(offer['code'])!=int or offer['code']<1):raise ValueError('Invalid APK code')
-        part=str(offer['code']) if platform=='android' else offer['version'];versions[platform]=part
+        if platform in ('android','android-embedded') and (type(offer['code'])!=int or offer['code']<1):raise ValueError('Invalid APK code')
+        if platform=='android-embedded' and (type(offer['host_api'])!=int or offer['host_api']!=1):raise ValueError('Unsupported embedded host API')
+        part=str(offer['code']) if platform in ('android','android-embedded') else offer['version'];versions[platform]=part
         payload=root/platform/part/file
         if offer['url']!=f'{BASE}{platform}/{part}/{file}' or type(offer['size'])!=int or not 0<offer['size']<=32*1024*1024 or offer['size']!=payload.stat().st_size or offer['sha256']!=sha(payload):raise ValueError('Invalid component payload')
         files[f'{platform}/{part}/{file}']=payload;files[f'{platform}/latest.json']=manifest
-    signature=root/'windows-x86_64/latest.json.sig'
-    if not 0<signature.stat().st_size<=2048 or not signature.read_bytes().startswith(b'untrusted comment:'):raise ValueError('Signed manifest required')
-    files['windows-x86_64/latest.json.sig']=signature
+        if platform in ('android-embedded','windows-x86_64'):
+            signature=root/platform/'latest.json.sig'
+            if not 0<signature.stat().st_size<=2048 or not signature.read_bytes().startswith(b'untrusted comment:'):raise ValueError('Signed manifest required')
+            files[f'{platform}/latest.json.sig']=signature
     expected=set(files)|{'publication.json','publish-gamepad.py'}
     hashes=json.loads((root/'package-sha256.json').read_text('utf-8'))
     actual={p.relative_to(root).as_posix() for p in root.rglob('*') if p.is_file()}

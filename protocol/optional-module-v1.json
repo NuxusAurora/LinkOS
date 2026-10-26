@@ -81,12 +81,12 @@
       "3": "owner token + id + opaque payload",
       "4": "close owner token"
     },
-    "optional_package": "dev.linkos.gamepad; same signing certificate as installed main APK; Android owns install/delete consent"
+    "optional_package": "Legacy dev.linkos.gamepad remains compatible; new Android feature is a verified private code payload, never installed as a separate app."
   },
   "distribution": {
     "base": "https://nuxusaurora.cn/updates/linkos/modules/gamepad/",
     "windows": "windows-x86_64/latest.json + raw Minisign latest.json.sig with existing updater public key; signed manifest binds exact version URL, length, SHA256; verify again before launching owned executable",
-    "android": "android/latest.json; bounded APK hash and package/version/same-main-certificate check before system installer",
+    "android": "Legacy android/latest.json is immutable-compatible. New android-embedded/latest.json + raw Minisign latest.json.sig; v=1,module=gamepad,platform=android-embedded,host_api=1,version,code,url,size,sha256. Download/install stays in LinkOS; no system package install.",
     "uninstall": "Stop first; only owned component package/files removed; main application, trust/received files and shared third-party drivers retained."
   },
   "vectors": [
@@ -122,5 +122,19 @@
       "valid": false,
       "text": "{\"v\":2,\"type\":\"module_open\",\"module\":\"gamepad\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
     }
-  ]
+  ],
+  "android_embedded_host": {
+    "api": 1,
+    "entry": "dev.linkos.gamepad.EmbeddedGamepad(Activity)",
+    "methods": [
+      "create():android.view.View",
+      "resume()",
+      "pause()",
+      "focus(boolean)",
+      "close()"
+    ],
+    "ownership": "LinkOS non-exported EmbeddedGamepadActivity owns the same-task page and host lifecycle. Payload owns UI/input and fixed Binder calls. No app/core build dependency or launcher.",
+    "loading": "Pinned existing updater key verifies Minisign ED+global signature of exact manifest. Fixed android-embedded URL/code/host_api/size/SHA; private noBackup storage, read-only payload, AtomicFile activation; verify again and load verified DEX byte buffers via InMemoryDexClassLoader. No arbitrary path, source or entrypoint accepted.",
+    "uninstall": "Stop active host and control lease, delete only private modules/gamepad. Legacy installed companion only removed by explicit Android system UI."
+  }
 }

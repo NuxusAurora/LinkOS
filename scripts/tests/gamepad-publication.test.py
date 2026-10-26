@@ -31,6 +31,26 @@ class Publication(unittest.TestCase):
         with self.assertRaises(ValueError):component.validate(self.root)
         extra.unlink();p=self.root/'android/latest.json';o=json.loads(p.read_text());o['url']='https://other.invalid/file';p.write_text(json.dumps(o));self.hashes()
         with self.assertRaises(ValueError):component.validate(self.root)
+    def test_embedded_only_delivery_does_not_republish_legacy_or_windows(self):
+        import shutil
+        shutil.rmtree(self.root/'android');shutil.rmtree(self.root/'windows-x86_64')
+        folder=self.root/'android-embedded/2';folder.mkdir(parents=True)
+        payload=folder/'LinkOS-Gamepad.apk';payload.write_bytes(b'code payload without launcher')
+        offer=dict(v=1,module='gamepad',platform='android-embedded',host_api=1,version='1.1.0',code=2,url=f'{component.BASE}android-embedded/2/LinkOS-Gamepad.apk',size=payload.stat().st_size,sha256=component.sha(payload))
+        manifest=folder.parent/'latest.json';manifest.write_text(json.dumps(offer))
+        (folder.parent/'latest.json.sig').write_text('untrusted comment: fixture');self.hashes()
+        _,versions,files=component.validate(self.root)
+        self.assertEqual(versions,{'android-embedded':'2'});self.assertEqual(len(files),3)
+        offer['host_api']=2;manifest.write_text(json.dumps(offer));self.hashes()
+        with self.assertRaises(ValueError):component.validate(self.root)
+    def test_embedded_manifest_requires_detached_signature(self):
+        import shutil
+        shutil.rmtree(self.root/'android');shutil.rmtree(self.root/'windows-x86_64')
+        folder=self.root/'android-embedded/2';folder.mkdir(parents=True)
+        payload=folder/'LinkOS-Gamepad.apk';payload.write_bytes(b'code')
+        offer=dict(v=1,module='gamepad',platform='android-embedded',host_api=1,version='1.1.0',code=2,url=f'{component.BASE}android-embedded/2/LinkOS-Gamepad.apk',size=4,sha256=component.sha(payload))
+        (folder.parent/'latest.json').write_text(json.dumps(offer));self.hashes()
+        with self.assertRaises(FileNotFoundError):component.validate(self.root)
     def test_notes_escape_content_and_preserve_old_bytes(self):
         text='# LinkOS 0.2.25\n\n## Windows\n- <script>bad</script>\n## Android\n- 独立组件\n'
         row=notes.article('0.2.25',28,text,'2026-10-26');old='<main><article id="release-old">OLD &amp; bytes</article></main>'

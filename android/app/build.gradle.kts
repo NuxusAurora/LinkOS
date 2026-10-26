@@ -27,6 +27,8 @@ android {
         resources.merges += "META-INF/LICENSE.md"
     }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/releaseNoteAssets"))
+    // Explicit fixtures only enter the instrumentation APK, never the main application.
+    providers.gradleProperty("gamepadTestAssets").orNull?.let { sourceSets.getByName("androidTest").assets.srcDir(it) }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes { release { isMinifyEnabled = false } }
 }
@@ -34,6 +36,8 @@ tasks.named("preBuild") { dependsOn(releaseNoteAssets) }
 kotlin { jvmToolchain(21) }
 kapt { arguments { arg("room.schemaLocation", "$projectDir/schemas") } }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.86")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     implementation(project(":core"))
