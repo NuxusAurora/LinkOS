@@ -28,6 +28,7 @@ android {
     }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/releaseNoteAssets"))
     // Explicit fixtures only enter the instrumentation APK, never the main application.
+    providers.gradleProperty("gameTestAssets").orNull?.let { sourceSets.getByName("androidTest").assets.srcDir(it) }
     providers.gradleProperty("gamepadTestAssets").orNull?.let { sourceSets.getByName("androidTest").assets.srcDir(it) }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
     buildTypes { release { isMinifyEnabled = false } }

@@ -1,0 +1,18 @@
+// A running isolated EXE, actual UI-generated QR and API36 controller: no pairing bypass.
+import{spawnSync}from'node:child_process';import{readFileSync,writeFileSync,unlinkSync,mkdirSync}from'node:fs';import{resolve,join,dirname}from'node:path';import{fileURLToPath}from'node:url';
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');const arg=Object.fromEntries(process.argv.slice(2).reduce((r,v,i,a)=>{if(i%2===0)r.push([v.slice(2),a[i+1]]);return r;},[]));if(!arg.ticket||!arg.owner||!arg.output)throw Error('--ticket --owner --output required');
+function run(file,args,options={}){const r=spawnSync(file,args,{cwd:root,encoding:'utf8',windowsHide:true,...options});if(r.status!==0)throw Error(r.stderr||r.stdout||'test command failed');return r.stdout;}
+const q=JSON.parse(run('py',['-3','-B','.agents/skills/linkos-test-queue/scripts/reserve.py','status']));const t=q.tickets.find(t=>String(t.ticket)===arg.ticket&&t.owner===arg.owner);if(!t?.ready||resolve(t.worktree)!==root)throw Error('Active ticket for this worktree required');
+const adb=join(process.env.LOCALAPPDATA,'Android/Sdk/platform-tools/adb.exe'),out=resolve(arg.output);mkdirSync(out,{recursive:true});
+const pages=await(await fetch('http://127.0.0.1:9238/json/list')).json();const page=pages.find(p=>p.type==='page'&&/localhost:1420\/$|127\.0\.0\.1:1420\/$/.test(p.url));if(!page)throw Error('No actual main WebView');
+const ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((ok,no)=>{ws.onopen=ok;ws.onerror=no;});let seq=0;const pending=new Map();ws.onmessage=e=>{const r=JSON.parse(e.data),p=pending.get(r.id);if(!p)return;pending.delete(r.id);r.error?p.no(Error(r.error.message)):p.ok(r.result);};
+function command(method,params={}){return new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}));setTimeout(()=>{if(pending.delete(id))no(Error('CDP timeout'));},15000).unref();});}
+async function evaluate(expression){const r=await command('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});if(r.exceptionDetails)throw Error('WebView evaluation failed');return r.result.value;}
+const png=join(out,'game-qr.png');try{
+ const qr=await evaluate('window.__TAURI_INTERNALS__.invoke("pairing_qr",{name:"Game Integration Test"})');
+ await evaluate('(()=>{const d=document.createElement("div");d.id="game-test-qr";d.style="position:fixed;inset:0;background:white;z-index:99999;display:grid;place-items:center";d.innerHTML='+JSON.stringify(qr.svg)+';document.body.append(d)})()');
+ const screenshot=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});writeFileSync(png,Buffer.from(screenshot.data,'base64'));await evaluate('document.getElementById("game-test-qr").remove()');
+ run(adb,['-s','emulator-5580','push',png,'/data/local/tmp/linkos-game-qr.png']);run(adb,['-s','emulator-5580','shell','run-as','dev.linkos.app','cp','/data/local/tmp/linkos-game-qr.png','files/game-qr.png']);run(adb,['-s','emulator-5580','shell','rm','/data/local/tmp/linkos-game-qr.png']);unlinkSync(png);
+ const log=run(adb,['-s','emulator-5580','shell','am','instrument','-w','-r','-e','class','dev.linkos.app.games.GameSessionDeviceTest','dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner']);writeFileSync(join(out,'game-session.txt'),log);if(!/OK \(1 test\)/.test(log)||/FAILURES|INSTRUMENTATION_FAILED/.test(log))throw Error('GameSessionDeviceTest failed; inspect bounded test log');
+ console.log('PASS: actual EXE QR / pinned TLS / signed controller / game-process input acknowledgement / focus close');
+}finally{ws.close();if(pending.size){for(const p of pending.values())p.no(Error('CDP closed'));pending.clear();}}

@@ -35,7 +35,7 @@ class EmbeddedModuleDeviceTest {
     }
     @Test fun uninstall_cancels_an_older_inflight_download(){
         val packages=EmbeddedModulePackage(context);packages.uninstall()
-        val generation=EmbeddedModulePackage::class.java.getDeclaredField("generation").apply{isAccessible=true}.getLong(null)
+        val generation=SignedFeatureSpec.GAMEPAD.generation
         packages.uninstall()
         val result=runCatching{packages.install(bytes("latest.json"),bytes("latest.json.sig"),bytes("payload.apk"),generation)}
         assertTrue(result.isFailure);assertEquals("组件下载已取消",result.exceptionOrNull()?.message)

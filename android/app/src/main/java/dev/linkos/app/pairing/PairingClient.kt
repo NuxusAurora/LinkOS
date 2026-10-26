@@ -37,7 +37,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
-        if(!video){request.header("X-LinkOS-Optional-Modules","1");request.header("X-LinkOS-Android-Peer","1");request.header("X-LinkOS-Peer-Notifications","1");request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1");request.header("X-LinkOS-Transfer-Stream","1")}
+        if(!video){request.header("X-LinkOS-Optional-Modules","1");request.header("X-LinkOS-Games","1");request.header("X-LinkOS-Android-Peer","1");request.header("X-LinkOS-Peer-Notifications","1");request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1");request.header("X-LinkOS-Transfer-Stream","1")}
         if(mirrorAudio)request.header("X-LinkOS-Mirror-Audio","1")
         val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
@@ -48,6 +48,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                     peer = if(certificates.size==2)PeerTlsCertificate.identity(certificates,target.serverId) else certificates.first().publicKey.encoded
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
+                        override val gamesV1=!video && response.header("X-LinkOS-Games")=="1"
                         override val optionalModulesV1=!video && response.header("X-LinkOS-Optional-Modules")=="1"
                         override val androidPeerV1=!video && response.header("X-LinkOS-Android-Peer")=="1"
                         override val peerNotificationsV1=androidPeerV1 && response.header("X-LinkOS-Peer-Notifications")=="1"

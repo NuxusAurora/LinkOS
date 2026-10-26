@@ -1,3 +1,4 @@
+import {mountGames} from "./games";
 import {mountOptionalModules} from "./optional-modules";
 import "./style.css";
 import {mountSystemSettings} from "./system-settings";
@@ -67,6 +68,7 @@ root.innerHTML=`
           <button data-open="audio-tools">${symbol("audio")}<span>共享耳机</span></button>
           <button data-open="peripherals">${symbol("camera")}<span>摄像头与麦克风</span></button>
           <button data-open="album-backup">${symbol("folder")}<span>相册备份</span></button>
+          <button data-open="games">${symbol("device")}<span>游戏</span></button>
           <button data-open="folders">${symbol("folder")}<span>共享文件夹</span></button>
         </div>
         <h2 class="shell-section-title">同步</h2>
@@ -84,7 +86,7 @@ root.innerHTML=`
     </section>
     <section id="detail" class="shell-page" aria-labelledby="detail-title" hidden>
       <header class="shell-header detail-header"><button class="shell-back" aria-label="返回">${symbol("back")}</button><h1 id="detail-title" tabindex="-1"></h1><button class="shell-text target-switch" data-select-device>选择手机</button></header>
-      <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="album-backup" hidden></div><div id="task-relay" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
+      <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="album-backup" hidden></div><div id="task-relay" hidden></div><div id="games" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
     </section>
   </main>
   <nav class="bottom-nav" aria-label="功能"><div class="shell-brand" aria-hidden="true"><span class="shell-brand-mark">L</span>LinkOS</div>${[["devices","设备","device"],["conversation","聊天","chat"],["settings","设置","settings"]].map(([view,title,icon])=>`<button data-view="${view}" ${view==="devices"?'aria-current="page"':''}>${symbol(icon)}<span>${title}</span></button>`).join("")}</nav>
@@ -102,7 +104,7 @@ function navigate(next:string){
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{if(b.dataset.view===(next==="detail"?returnView:next))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   window.scrollTo({top:0});el<HTMLElement>(`#${next} h1`).focus({preventScroll:true});
 }
-const titles:Record<string,string>={"task-relay":"任务接力","album-backup":"相册备份","screen-tools":"屏幕投屏","audio-tools":"共享耳机",peripherals:"摄像头与麦克风",folders:"共享文件夹",files:"收到的文件","clipboard-tools":"共享剪贴板",notifications:"通知同步","pairing-page":"设备管理","connection-options":"连接方式与本机名称","phone-update":"手机应用更新","desktop-update":"电脑应用更新"};
+const titles:Record<string,string>={games:"游戏","task-relay":"任务接力","album-backup":"相册备份","screen-tools":"屏幕投屏","audio-tools":"共享耳机",peripherals:"摄像头与麦克风",folders:"共享文件夹",files:"收到的文件","clipboard-tools":"共享剪贴板",notifications:"通知同步","pairing-page":"设备管理","connection-options":"连接方式与本机名称","phone-update":"手机应用更新","desktop-update":"电脑应用更新"};
 function openTool(target:string,trigger:HTMLElement|null=null){
   if(view!=="detail")returnView=view;
   lastTrigger=trigger;const panel=target==="folders"?"peripherals":target==="connection-options"?"pairing-page":target;
@@ -110,7 +112,7 @@ function openTool(target:string,trigger:HTMLElement|null=null){
   if(panel==="pairing-page")el("#pairing-page").dataset.mode=target==="connection-options"?"connection":"manage";
   if(panel==="peripherals")peripherals.show(target==="folders"?"folders":"media");
   el("#detail-title").textContent=titles[target];
-  el("#detail [data-select-device]").hidden=["pairing-page","connection-options","phone-update","desktop-update","screen-tools","audio-tools"].includes(target);
+  el("#detail [data-select-device]").hidden=["games","pairing-page","connection-options","phone-update","desktop-update","screen-tools","audio-tools"].includes(target);
   navigate("detail");
   if(target==="connection-options"){
     const disclosure=el("#connection-options").closest<HTMLElement>(".t-acc")!;
@@ -176,9 +178,10 @@ document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   trigger.onclick=()=>{const open=disclosure.dataset.open!=="true";disclosure.dataset.open=String(open);trigger.setAttribute("aria-expanded",String(open));panel.inert=!open;panel.setAttribute("aria-hidden",String(!open));};
 });
 let reading=false,disposed=false;
+const games=mountGames(el("#games"),toast);
 const optionalModules=mountOptionalModules(el("#optional-modules"),toast);
 const systemSettings=mountSystemSettings(el("#system-settings"),toast);
 disposeShellSend=mountShellSend(el("#shell-send-settings"),context,toast,()=>available).dispose;
 async function refreshDevices(){if(!isTauri()||reading)return;reading=true;try{const state=await invoke<{devices:{device_id:string;device_name:string;connected:boolean;transport:string|null}[]}>("session_status");if(!disposed){available=true;context.update(state.devices);renderDevice();}}catch{available=false;renderDevice();}finally{reading=false;}}
 void refreshDevices();const timer=setInterval(()=>void refreshDevices(),750);
-window.addEventListener("beforeunload",()=>{disposed=true;optionalModules.dispose();systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});
+window.addEventListener("beforeunload",()=>{disposed=true;games.dispose();optionalModules.dispose();systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});

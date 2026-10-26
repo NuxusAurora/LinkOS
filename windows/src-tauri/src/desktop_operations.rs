@@ -15,7 +15,7 @@ pub struct AlbumBegin {pub id:String,pub directory:String}
 #[serde(deny_unknown_fields)]
 pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { ModuleStatus,ModuleAction(ModuleAction), RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { GameStatus,GameAction(ModuleAction),ModuleStatus,ModuleAction(ModuleAction), RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct ModuleAction{pub action:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -38,6 +38,8 @@ fn hex(s:&str,n:usize)->bool{s.len()==n && s.bytes().all(|b|b.is_ascii_digit() |
 fn decode<T:serde::de::DeserializeOwned>(body:&[u8])->Result<T,u16>{serde_json::from_slice(body).map_err(|_|400)}
 pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
     Ok(match (method,path) {
+        ("GET","/v1/games/sky-island")=>Command::GameStatus,
+        ("POST","/v1/games/sky-island/action")=>{let c:ModuleAction=decode(body)?;if !["install","uninstall","open","stop"].contains(&c.action.as_str()){return Err(400)}Command::GameAction(c)},
         ("GET","/v1/modules/gamepad")=>Command::ModuleStatus,
         ("POST","/v1/modules/gamepad/action")=>{let c:ModuleAction=decode(body)?;if !["install","uninstall","stop","setup"].contains(&c.action.as_str()){return Err(400)}Command::ModuleAction(c)},
         ("GET","/v1/relay")=>Command::RelayStatus,
@@ -103,6 +105,8 @@ pub async fn stop_screen(state:&Sessions,id:String)->Result<(),String>{
 }
 pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
     match c {
+        Command::GameStatus=>value(state.lock().await.games.snapshot()),
+        Command::GameAction(c)=>{let h=state.lock().await.games.clone();value(h.action(&c.action).await?)},
         Command::ModuleStatus=>value(state.lock().await.modules.snapshot()),
         Command::ModuleAction(c)=>{let hub=state.lock().await.modules.clone();value(hub.action(&c.action).await?)},
         Command::RelayStatus=>value(crate::task_relay::snapshot(&state.lock().await.chat)),

@@ -37,6 +37,7 @@ struct Shared {
     mirror: Arc<crate::mirror::Hub>,
     audio: Arc<crate::audio_share::Hub>,
     modules: Arc<crate::optional_modules::Hub>,
+    games: Arc<crate::games::Hub>,
     slots: Arc<Semaphore>,
 }
 impl Shared {
@@ -136,6 +137,7 @@ pub struct SessionService {
     pub mirror: Arc<crate::mirror::Hub>,
     pub audio: Arc<crate::audio_share::Hub>,
     pub modules: Arc<crate::optional_modules::Hub>,
+    pub games: Arc<crate::games::Hub>,
     dir: PathBuf,
     shared: Option<Arc<Mutex<Shared>>>,
     identity: String,
@@ -154,7 +156,7 @@ impl SessionService {
         let files=crate::transfer::Hub::new(dir.clone(),received);
         let video=Arc::new(crate::screen_video::Hub::default());let mirror=crate::mirror::Hub::new(video.clone());
         let peripherals=crate::peripherals::Hub::new(dir.clone(),files.clone());let album=crate::album_backup::Hub::new(peripherals.clone());
-        Self { modules:crate::optional_modules::Hub::new(dir.clone()), album, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals,files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
+        Self { games:crate::games::Hub::new(dir.clone()), modules:crate::optional_modules::Hub::new(dir.clone()), album, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals,files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
             shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new(), waiting_for_wifi:false }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
@@ -253,7 +255,7 @@ impl SessionService {
         }
         if self.notifications.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){self.notifications.select(None)?;}
         let own_name=watch::channel(crate::device_name::load(&self.dir)?).0;
-        let shared=Arc::new(Mutex::new(Shared {own_name,trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),notifications:self.notifications.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),mirror:self.mirror.clone(),audio:self.audio.clone(),modules:self.modules.clone(),slots:Arc::new(Semaphore::new(16))}));
+        let shared=Arc::new(Mutex::new(Shared {own_name,trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),notifications:self.notifications.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),mirror:self.mirror.clone(),audio:self.audio.clone(),modules:self.modules.clone(),games:self.games.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
@@ -341,6 +343,7 @@ impl SessionService {
         if let Some(service)=self.key_task.take() {service.stop().await;}
         if let Some(service)=self.wifi_task.take() {service.stop().await; self.invalidate_qr();}
         self.peripherals.wait_retired().await;
+        let _=self.games.stop().await;
         let _=self.modules.stop().await;
         self.snapshot()
     }
@@ -525,7 +528,7 @@ async fn mirror_audio_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
 }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
-    let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules)=timeout(Duration::from_secs(15),async {
+    let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
         let mut media_path=false;
@@ -537,6 +540,7 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
         let mut transfer_window=false;
         let mut transfer_stream=false;
         let mut optional_modules=false;
+        let mut games_v1=false;
         let ws = accept_hdr_async_with_config(stream, |req: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
             let path=req.uri().path_and_query().map(|p| p.as_str());media_path=path==Some("/linkos/media");
             if !matches!(path,Some("/linkos")|Some("/linkos/media")) || req.headers().contains_key("origin") {
@@ -550,6 +554,8 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
             content_v1=!media_path && req.headers().get("x-linkos-content").is_some_and(|v|v=="1");
             transfer_window=!media_path && req.headers().get("x-linkos-transfer-window").is_some_and(|v|v=="1");
             if transfer_window {response.headers_mut().insert("x-linkos-transfer-window","1".parse().unwrap());}
+            games_v1=!media_path && req.headers().get("x-linkos-games").is_some_and(|v|v=="1");
+            if games_v1 {response.headers_mut().insert("x-linkos-games","1".parse().unwrap());}
             optional_modules=!media_path && req.headers().get("x-linkos-optional-modules").is_some_and(|v|v=="1");
             if optional_modules {response.headers_mut().insert("x-linkos-optional-modules","1".parse().unwrap());}
             transfer_stream=!media_path && req.headers().get("x-linkos-transfer-stream").is_some_and(|v|v=="1");
@@ -561,9 +567,9 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
             if automatic_audio{response.headers_mut().insert("x-linkos-experience","1".parse().unwrap());}
             Ok(response)
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
-        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules))
+        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -601,9 +607,9 @@ async fn authenticated_call_capabilities<S:tokio::io::AsyncRead+tokio::io::Async
     authenticated_transfer_window(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,false,false).await
 }
 async fn authenticated_transfer_window<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool)->Result<(),String>{
-    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false).await
+    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false).await
 }
-async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool)->Result<(),String>{
+async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
     let (ended,finished)=watch::channel(false);
     let (id,session_id,previous)=timeout(Duration::from_secs(15),async{
@@ -664,6 +670,8 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let modules=shared.lock().map_err(|_|"状态不可用")?.modules.clone();
     let (module_guard,mut module_output)=if optional_modules {let(g,r)=modules.attach(session_id.clone());(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let _module_guard=module_guard;
+    let games=shared.lock().map_err(|_|"状态不可用")?.games.clone();
+    let (_game_guard,mut game_output)=if games_v1 {let(g,r)=games.attach(session_id.clone());(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let (mut sink,mut reader)=ws.split();
     let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);
     let writer=async {
@@ -674,6 +682,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
                     WriterControl::Pong(data)=>(Message::Pong(data),None,false,false),
                     WriterControl::Revoked(receipt)=>(Message::Text("{\"type\":\"revoked\"}".into()),Some(receipt),true,false),
                 },
+                Some(message)=game_output.recv(),if games_v1=>(message,None,false,true),
                 Some(message)=module_output.recv(),if optional_modules=>(message,None,false,true),
                 Some(message)=audio_output.recv()=>(message,None,false,true),
                 Some(message)=video_output.recv()=>(message,None,false,true),
@@ -728,6 +737,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
                             let result=shared.lock().map_err(|_|"状态不可用")?.rename_peer(&session_id,name);
                             changes.send_modify(|v|*v=v.wrapping_add(1));result?;continue;
                         }
+                        if crate::games::handles(text){if games_v1{games.route(&session_id,text)?;}continue;}
                         if crate::optional_modules::handles(text){if !optional_modules{return Err("未协商组件通道".into())}modules.route(&session_id,text)?;continue;}
                         if crate::mirror_protocol::handles(text){mirror.route(&session_id,text)?;continue;}
                         if crate::audio_share::handles(text){let hub=audio.clone();let text=text.to_string();let session=session_id.clone();tokio::task::spawn_blocking(move||hub.route(&session,&text)).await.map_err(|_|"声音请求失败")??;continue;}

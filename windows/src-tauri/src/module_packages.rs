@@ -1,4 +1,5 @@
-//! Explicit, signed, independently removable optional component delivery.
+use crate::signed_payload::{verify,download,download_client};
+// Explicit, signed, independently removable optional component delivery.
 use crate::optional_modules::{Hub,Snapshot};
 use serde::Deserialize;
 use sha2::{Digest,Sha256};
@@ -7,29 +8,8 @@ const BASE:&str="https://nuxusaurora.cn/updates/linkos/modules/gamepad/windows-x
 #[derive(Deserialize)]#[serde(deny_unknown_fields)]
 struct Offer{v:u8,module:String,platform:String,version:String,url:String,size:u64,sha256:String}
 fn offer(bytes:&[u8])->Result<Offer,String>{let o:Offer=serde_json::from_slice(bytes).map_err(|_|"组件清单无效")?;if o.v!=1 || o.module!="gamepad" || o.platform!="windows-x86_64" || o.size==0 || o.size>32*1024*1024 || !o.sha256.bytes().all(|b|b.is_ascii_hexdigit()&&!b.is_ascii_uppercase()) || o.sha256.len()!=64 || o.version.len()>32 || o.version.split('.').count()!=3 || o.version.split('.').any(|p|p.is_empty() || p.parse::<u32>().is_err()) || o.url!=format!("{BASE}{}/linkos-gamepad.exe",o.version){return Err("组件清单字段无效".into())}Ok(o)}
-fn verify(bytes:&[u8],signature:&[u8])->Result<(),String>{
-    use base64::Engine;
-    let config:serde_json::Value=serde_json::from_str(include_str!("../tauri.conf.json")).map_err(|_|"组件公钥不可用")?;
-    let encoded=config["plugins"]["updater"]["pubkey"].as_str().ok_or("组件公钥不可用")?;
-    let key=base64::engine::general_purpose::STANDARD.decode(encoded).map_err(|_|"组件公钥不可用")?;
-    let key=std::str::from_utf8(&key).map_err(|_|"组件公钥不可用")?.lines().nth(1).ok_or("组件公钥不可用")?;
-    let key=minisign_verify::PublicKey::from_base64(key).map_err(|_|"组件公钥不可用")?;
-    let signature=minisign_verify::Signature::decode(std::str::from_utf8(signature).map_err(|_|"组件签名无效")?).map_err(|_|"组件签名无效")?;
-    key.verify(bytes,&signature,false).map_err(|_|"组件签名校验失败".into())
-}
-async fn download(client:&reqwest::Client,url:&str,limit:usize)->Result<Vec<u8>,String>{
-    let mut response=client.get(url).send().await.map_err(|_|"暂时无法下载手柄组件")?;
-    if !response.status().is_success(){return Err("手柄组件尚未发布或暂时无法下载".into())}
-    if response.content_length().is_some_and(|n|n>limit as u64){return Err("组件下载过大".into())}
-    let mut bytes=Vec::new();while let Some(chunk)=response.chunk().await.map_err(|_|"组件下载中断")?{if chunk.len()>limit-bytes.len(){return Err("组件下载过大".into())}bytes.extend_from_slice(&chunk)}Ok(bytes)
-}
 struct Busy<'a>(&'a Hub);impl Drop for Busy<'_>{fn drop(&mut self){self.0.busy.store(false,Ordering::SeqCst)}}
-fn download_client()->Result<reqwest::Client,String>{
-    // rustls-no-provider requires initialization even before the first Wi-Fi session.
-    // Keep reqwest's normal certificate/hostname verification and an existing provider.
-    let _=rustls::crypto::ring::default_provider().install_default();
-    reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(120)).build().map_err(|_|"下载组件不可用".into())
-}
+
 impl Hub{
     pub(crate) fn verify_installed(&self)->Result<(),String>{
         if std::fs::metadata(self.root.join("manifest.json")).map_err(|_|"组件清单丢失")?.len()>8192 || std::fs::metadata(self.root.join("manifest.sig")).map_err(|_|"组件签名丢失")?.len()>2048{return Err("组件清单过大".into())}

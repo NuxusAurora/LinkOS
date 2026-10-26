@@ -55,3 +55,6 @@
 0.2.25正式下载联测暴露冷启动缺CryptoProvider：reqwest0.13使用rustls-no-provider，不可假定Wi-Fi/其他测试已初始化。module_packages::download_client在构建Client前安装既有ring provider，尊重已安装provider且保留默认证书/主机名校验；cold_component_https_client用全新测试进程防止其他用例掩盖。0.2.26/code29已由#1155验证/#1158发布，需包内EXE在未建Wi-Fi会话时真实HTTPS下载/独立卸载通过，不能只凭签名夹具通过。组件1.0.0/code1已不可变发布，不重发或捆绑驱动。
 
 0.2.26正式结果：新主程序冷启动真实下载/单独卸载已通过，组件仍原不可变1.0.0/code1。两端主包、差分、组件清单/签名/完整载荷与同版双平台公告均已公网核对；原始任务包/证据已清理，重建按源码配方。准确源码/票号/SHA/限制集中docs/verification/Release_0.2.26_2026-10-26.md，不把发布或虚拟设备提交当真实游戏手感通过。
+
+## 游戏共享签名宿主（2026-10-26）
+EmbeddedModulePackage默认SignedFeatureSpec.GAMEPAD保持原ID/源/目录/入口，下载代际和锁归该Spec；SKY_ISLAND有独立代际/目录，不互相取消。Windows仅抽出signed_payload验签/有界下载基本操作，无游戏/手柄规则。原宿主8项在#1184通过；实际阶段和后续main陀螺仪同步复验集中Sky_Island_2026-10-26。

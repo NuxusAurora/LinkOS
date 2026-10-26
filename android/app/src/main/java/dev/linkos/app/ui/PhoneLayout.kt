@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Relay, Modules, Adb }
+enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Relay, Modules, Games, Adb }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 @Composable fun PhoneTheme(content:@Composable ()->Unit) {
@@ -135,7 +135,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
             if(state.devices.size>1)TextButton(onClick={onAction(PhoneAction.Devices)}){Text("管理 ${state.devices.size} 台设备")}
             if(!state.androidPeer) {
             PhoneSection("电脑协同")
-            val tools=listOf(Triple(PhoneAction.Screen,"屏幕投屏","device"),Triple(PhoneAction.Audio,"共享耳机","audio"),Triple(PhoneAction.Peripheral,"摄像头与麦克风","camera"),Triple(PhoneAction.Folders,"共享文件夹","folder"))
+            val tools=listOf(Triple(PhoneAction.Games,"游戏","device"),Triple(PhoneAction.Screen,"屏幕投屏","device"),Triple(PhoneAction.Audio,"共享耳机","audio"),Triple(PhoneAction.Peripheral,"摄像头与麦克风","camera"),Triple(PhoneAction.Folders,"共享文件夹","folder"))
             tools.chunked(2).forEach {row->
                 Row(Modifier.fillMaxWidth().padding(bottom=10.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     row.forEach {(action,title,symbol)->
@@ -242,7 +242,8 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                         PhoneRow("连接方式",listOfNotNull(if(p.wifi)"Wi-Fi" else null,if(p.bluetooth)"蓝牙" else null).joinToString(" / ").ifEmpty{"已关闭"}){onAction(PhoneAction.Connection)}
                         PhoneRow("后台胶囊",if(p.backgroundRunning)"运行中" else if(p.background)"待开启" else "未开启"){onAction(PhoneAction.Background)}
                         PhoneRow("系统权限"){onAction(PhoneAction.Permissions)}
-                        PhoneRow("可选组件"){onAction(PhoneAction.Modules)}
+                        PhoneRow("游戏"){onAction(PhoneAction.Games)}
+            PhoneRow("可选组件"){onAction(PhoneAction.Modules)}
                         PhoneRow("ADB"){onAction(PhoneAction.Adb)}
                         PhoneRow("应用更新"){onAction(PhoneAction.Update)}
                     }

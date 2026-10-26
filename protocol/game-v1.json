@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "status": "development; not yet verified",
+  "game": "sky-island",
+  "negotiation": "X-LinkOS-Games: 1 in request and response; existing authenticated trusted Wi-Fi sessions only; independent of gamepad",
+  "limits": {
+    "players": 4,
+    "envelope_utf8_bytes": 4096,
+    "payload_utf8_bytes": 1024,
+    "input_timeout_ms": 500,
+    "bridge_events": 64
+  },
+  "messages": {
+    "desktop_to_phone": [
+      "game_hello (game,available as string true/false)",
+      "game_state (game,id,phase ready/failed/stopped,detail)",
+      "game_reply (game,id,payload)"
+    ],
+    "phone_to_desktop": [
+      "game_open (game,id)",
+      "game_input (game,id,payload)",
+      "game_close (game,id)"
+    ]
+  },
+  "semantics": [
+    "v=1; exactly bounded fields, random 32 lowercase hex control ID scoped to authenticated session; user explicitly opens desktop game and joins on every phone. No auto download, start or rejoin.",
+    "Main apps forward opaque payloads and own signed module install/lifecycle only. No game rules, input mappings, sensors or maps in core apps. Max4 owned phone controls; independent of single gamepad.",
+    "Phone pause/focus loss/unbind/death closes owned control, unregisters sensors and clears held input. Desktop disconnect/revoke removes only that peer; shutdown/uninstall stops owned window/process.",
+    "Invalid helper/state never invokes another feature or arbitrary shell, path or URL. Window fixed loopback with fresh random capability, no Tauri remote capabilities.",
+    "Initial three magazines include loaded20 plus two reserves. Y discards remainder, spends reserve and reloads1s. Regeneration first tick at11s since last damage, then10HP/s, capped100.",
+    "2-4 players /2-4 nonempty teams; desktop explicitly starts. Dead players spectate until next round. Teammate damage disabled; explosive self damage enabled. Original platform map."
+  ],
+  "input_v1": {
+    "fields": "Exactly seq,move,aim,fire,firePress,jump,use,reload,team. seq strictly increasing1..2147483647. move finite[-1,1]; aim finite[-pi,pi]; fire bool; firePress/jump/use/reload nondecreasing integer edge counters0..2147483647; team1..4 changes only in lobby.",
+    "flow": "Complete snapshots <=30Hz plus changed edges; phone permits at most one unacknowledged packet, coalesces latest continuous values/counters; ack timeout500ms stops control. Host game neutralizes input500ms stale.",
+    "gyro": "Gyroscope Z angular rate rad/s, negative for screen clockwise aim; axis normal unchanged by landscape rotation. Explicit recenter and sensitivity; touch aiming remains available without gyro."
+  },
+  "distribution": {
+    "android": "games/sky-island/android-embedded/latest.json + raw Minisign signature; host_api=1; private noBackup modules/sky-island; verified DEX-memory entry dev.linkos.skyisland.EmbeddedSkyIsland(Activity); create/resume/pause/focus(boolean)/close; no standalone launcher or main Gradle dependency.",
+    "windows": "games/sky-island/windows-x86_64/latest.json + raw Minisign signature; fixed linkos-sky-island.exe. Independently removable optional-games/sky-island. --stdio-game-v1; bounded JSON lines peer/kind/payload, stdout peer/payload; first ready port/key."
+  },
+  "vectors": [
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"game_open\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"game_input\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":\"{\\\"v\\\":1}\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"game_open\",\"game\":\"sky-island\",\"id\":\"x\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"game_open\",\"game\":\"other\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"game_input\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"payload\":\"bad\\nline\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"game_open\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"path\":\"C:/bad\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"game_input\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":2,\"type\":\"game_open\",\"game\":\"sky-island\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"}"
+    }
+  ]
+}

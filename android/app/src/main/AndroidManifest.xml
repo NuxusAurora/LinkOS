@@ -29,6 +29,9 @@
         <provider android:name=".update.UpdateFileProvider" android:authorities="${applicationId}.update" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
         <service android:name=".modules.ModuleBridgeService" android:exported="true" android:permission="dev.linkos.permission.OPTIONAL_MODULE"/>
         <activity android:name=".modules.EmbeddedGamepadActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Material.NoActionBar" />
+        <service android:name=".games.GameBridgeService" android:exported="false"/>
+        <activity android:name=".games.EmbeddedGameActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden" android:theme="@android:style/Theme.Material.NoActionBar"/>
+        <activity android:name=".games.GamesActivity" android:exported="false"/>
         <activity android:name=".modules.OptionalModuleActivity" android:exported="false"/>
         <activity android:name=".adb.AdbSetupActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <activity android:name=".update.AppUpdateActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
