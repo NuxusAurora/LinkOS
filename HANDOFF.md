@@ -1,4 +1,4 @@
-2026-10-26游戏与《空岛枪战》第一阶段#1184通过：同一电脑公共画面、2–4手机独立输入/签名下载模块；Node15/Rust269/core188及API36实际TLS控制器回执、原手柄宿主8通过，限定解耦通过。待同步最新main手柄陀螺仪复验并登记真机清单；实体多人/延迟手感待集中，未发布/代装日常/推送。入口[游戏维护](.agents/skills/linkos-feature-maintenance/references/games.md)，证据[本轮记录](docs/verification/Sky_Island_2026-10-26.md)。
+2026-10-26游戏与《空岛枪战》第一阶段#1184通过：同一电脑公共画面、2–4手机独立输入/签名下载模块；Node15/Rust269/core188及API36实际TLS控制器回执、原手柄宿主8通过，限定解耦通过。实现e46bc35；待同步最新main手柄陀螺仪复验，实体统一[RD-105/106](docs/verification/Real_Device_Pending.md)，待用户集中真机测试，未发布/代装日常/推送。入口[游戏维护](.agents/skills/linkos-feature-maintenance/references/games.md)，证据[本轮记录](docs/verification/Sky_Island_2026-10-26.md)。
 
 2026-10-26手柄音量键自定义已实现：3390cfe837cf45faa8b3f38a28b9261fe72d2281，候选1.2.0/code3；顶部“按键”分别配置音量加/减，默认LB/LT，可保留系统音量。#1173输入12/实际宿主分发与设置8/大字1通过，限定解耦通过；尚未发布，真实OEM/游戏仍RD-104。准确失败修正、SHA与复跑集中[本轮记录](docs/verification/Gamepad_Volume_Keys_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md#音量键自定义2026-10-26)。 #1174固定8182018已快进main并核12输入；5203文件174480135逻辑字节任务产物/原始资料/缓存与两junction已清，共享依赖保持，primary保护保留源码。
 
