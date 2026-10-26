@@ -1,5 +1,7 @@
 # LinkOS 运行与验证
 
+ADB下载失败的固定官方归档恢复及代理诊断见[ADB维护指导](.agents/skills/linkos-feature-maintenance/references/startup-adb-control.md#组件下载故障恢复2026-10-26)；本轮#1135只验证组件ready，未证明设备控制通过。
+
 0.2.24/code27已发布服务器：USB外接蓝牙安全RFCOMM后备及错误码/EOF清理实现0e2afea，#1128第一阶段（#1127有效子范围）、#1129原导出/#1130固定51af1a6合入、#1131一次原publisher/五公网JSON/四完整SHA及同版双平台公告通过。实体RD-102及原更新清单仍待集中，未代装日常/推送源码。服务器23文件79,522,686、本地16,612文件5,526,838,886逻辑字节任务产物/原始资料/缓存已清，两依赖junction解除；准确结果/限制集中[记录](docs/verification/USB_Bluetooth_Compatibility_2026-10-25.md)。
 管理归档受当前聊天primary保护拒绝，干净源码worktree保留；本任务生成物/缓存与活动登记均已清，准确限制见上述记录。
 

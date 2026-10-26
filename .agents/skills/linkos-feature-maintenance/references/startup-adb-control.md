@@ -27,3 +27,9 @@ scrcpy固定显示屏幕与鼠标键盘、1920最大边/60fps上限，不自动�
 来源：[固定版本及公布SHA](https://github.com/Genymobile/scrcpy/blob/v3.3.3/doc/windows.md)、[scrcpy连接](https://github.com/Genymobile/scrcpy/blob/v3.3.3/doc/connection.md)、[Android无线调试](https://developer.android.com/tools/adb#wireless-android11-command-line)。
 
 第一阶段最终#1119通过，后端有效范围#1117/#1118；实际USB/无线及键鼠未通过，待RD-101。原始任务缓存完成后清理，准确摘要集中验证记录。
+
+## 组件下载故障恢复（2026-10-26）
+
+2026-10-26用户截图ADB组件下载失败已在普通桌面恢复：本机系统代理127.0.0.1:7897到官方GitHub资源TLS握手失败，直连可达；固定3.3.3官方zip7286191字节及SHA256核对通过，#1135将已校验归档放入原运行目录并调用现有prepare，实际API为ready/组件已就绪，请刷新设备。未改应用源码或系统代理，未扫描/连接/控制手机，实体仍RD-101；运行组件保留，临时恢复材料按收尾清理。维护步骤见ADB指导故障恢复节。
+
+先通过GET /v1/system-settings核对enabled/phase/detail/active，再分别核对固定官方地址的直连与系统代理路径；不关闭TLS校验、不更换任意镜像、不修改全局代理。确认是下载链路问题后，可在FIFO资格下将固定URL下载且SHA256与本文固定值一致、大小不超过50MiB的归档放入普通桌面实际state/adb-control-3.3.3/official.zip，再调用POST /v1/system-settings/adb/prepare {}，等待GET返回ready。写入前必须确认没有活跃控制或准备任务，拒绝重解析点，使用同用户正常桌面上下文核对物理目录；现有工具适配器仍负责重新校验、白名单解压与失败清理。官方归档与runtime为功能运行依赖，不能当任务缓存删除。此恢复不会修复代理配置，未来重新下载仍取决于可用网络。
