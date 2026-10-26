@@ -28,6 +28,10 @@
 
 ## 产物
 
-本任务独占目录：`D:/tool/LinkOS/.builds/phone-adb-info-20261026`；APK/原始预览/编译中间件仅供当前验证，交付收尾按无依赖条件清理。不覆盖日常安装、不发布、不推送源码。
+#1144将固定候选`9731692e76327dfdce99e87df26416ea4c5c364d`从main `4a93d22b8d2082990a326f4b87e061fe99064e59`快进合入；合后main干净、七份实际源码正文与被测worktree一致，锁已释放。未覆盖日常安装、不发布、不推送源码。
+
+4253文件154,303,084逻辑字节任务产物已实际删除：独占`D:/tool/LinkOS/.builds/phone-adb-info-20261026`，以及本worktree `android/.gradle`、`.kotlin`、`app/build`、`core/build`、`local.properties`。删除前核对精确绝对路径、无跟踪文件/重解析点及无本任务构建/设备占用，删除后确认不存在；原始APK/日志/截图/摘要映射资料不再可用，仅保留本记录中的简短版本/哈希/票号/限制。逻辑大小不等于实测磁盘净释放量。共享JDK/SDK/Gradle依赖、日常安装/用户数据及其他任务保持。
+
+管理归档工具返回`The task's primary checkout cannot be removed.`，因此干净源码工作区`C:/Users/jacky/.codex/worktrees/phone-adb-info/LinkOS`及对应Git登记保留，不强制删除或声称已归档。此前本聊天ADB下载恢复的临时缓存7,287,834逻辑字节也已删除；普通桌面固定官方组件是实际运行依赖，仍保留。
 
 历史：首次纯编译生命周期方法名不匹配，#1138等待票撤回后修正；#1139双APK、新增3项及有效预览通过，旧通知文案断言和ignored local.properties盘符转义导致整票failed释放。发现开发者关闭时系统页立即返回后新增只读检查/设置回退；最终#1141复验通过。两轮AVD启动均遇SystemUI ANR，弹窗在本次页面启动前存在，明确关闭后主界面正常，同包再测通过；未将模拟器系统故障冒作功能通过。真机/OEM仍待集中。
