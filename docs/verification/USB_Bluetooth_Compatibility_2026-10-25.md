@@ -1,6 +1,6 @@
 # USB 蓝牙兼容与 0.2.24/code27 · 2026-10-25
 
-状态：实现 `0e2afea9329ee178d6f73d5e4e7a3baf7e20a0a9`，第一阶段最终 #1128 通过；服务器发布待执行，实体 USB 蓝牙 RD-102 待用户集中真机测试。
+状态：实现 `0e2afea9329ee178d6f73d5e4e7a3baf7e20a0a9`，第一阶段最终 #1128 通过；0.2.24/code27已发布服务器，双平台公告/五公网JSON/四完整载荷SHA均核验通过，实体 USB 蓝牙 RD-102 待用户集中真机测试。
 
 基线 main c1c96e6，本聊天独立 worktree `C:/Users/jacky/.codex/worktrees/usb-bluetooth-compat/LinkOS`，分支 `codex/usb-bluetooth-compat`。用户授权兼容台式机 USB 蓝牙并推送服务器，未提供适配器型号或实际错误；只能确认 WinRT 单入口和错误码丢失是现有兼容限制，不断言特定硬件根因。
 
@@ -14,11 +14,11 @@
 
 ## 第一阶段
 
-待FIFO定向自动回归、必要正式双端签名/差分与官方API36更新/证书适配检查；原生字节泵以真实Windows loopback TCP socket验证，不替代RFCOMM硬件。正式产物、票号、输入摘要、命令、结果在实际完成后补记。
+最终#1128结果、正式产物、输入摘要与命令见下节；原生字节泵以真实Windows loopback TCP socket验证，不替代RFCOMM硬件。
 
 ## 第二阶段与发布
 
-真实USB型号/驱动、系统配对与SDP、原WinRT/后备通道TLS、聊天/文件双向实收、插拔重启与多适配器场景待用户集中真机测试；通过第一阶段后登记唯一清单。服务器发布须以原发布器及aurora-release锁执行，下载与同版本双平台公告均核验后方可称发布完成；本轮不自动安装日常设备或推送Git源码。
+真实USB型号/驱动、系统配对与SDP、原WinRT/后备通道TLS、聊天/文件双向实收、插拔重启与多适配器场景待用户集中真机测试；已登记唯一清单RD-102。服务器已以原发布器及aurora-release锁执行，下载与同版本双平台公告均已核验；本轮不自动安装日常设备或推送Git源码。
 
 ## 最终第一阶段 #1128
 
@@ -39,8 +39,20 @@ Node38、TS/Vite通过。Android `:core:test :app:assembleDebug :app:assembleDeb
 | windows-from-0.2.23.ldp | 19149106 | `04bf94126721b9cc073c0486dab4213937d6290889cae32001605814c83158f2` |
 | android-from-0.2.23.ldp | 52643 | `a0fc76cd56ba4430ec9cbc2e7237c3777aff9697d47ab3697259eba5075019b0` |
 
-Windows差分接近完整包，不宣称明显节省；Android差分约53KB。原始任务包/证据暂存本任务独立缓存，发布核验完按规则清理，不能提前称已删除。
+Windows差分接近完整包，不宣称明显节省；Android差分约53KB。原始任务包/证据已按下节清理，不再可用；必要时从源码配方或不可变正式下载恢复。
 
 ## 初轮 #1127 与修订
 
-#1127整体failed：Rust lib10通过，bin255通过/1失败/24 ignored；新增remote-close测试在2秒超时，定位为split DuplexStream另一半仍存活导致EOF未发布，已在释放票后增加写半部显式shutdown，不延长超时掩盖问题。Node37通过/1失败，最新公告缺已有跨平台公告测试要求的Wi-Fi标记，已补充实际功能边界（投屏/实时声音仍需Wi-Fi）。core180、双APK/lint及native COM Start/八帧312ms/Stop和JPEG失效检查通过；未启动AVD、日常设备或发布，无测试端口/设备改动。原包因公告变化不作为最终候选。另在WinRT发布前复用原endpoint契约拒绝驱动零值/非法地址，失败走后备而不发布错误QR。待新票复验。
+#1127整体failed：Rust lib10通过，bin255通过/1失败/24 ignored；新增remote-close测试在2秒超时，定位为split DuplexStream另一半仍存活导致EOF未发布，已在释放票后增加写半部显式shutdown，不延长超时掩盖问题。Node37通过/1失败，最新公告缺已有跨平台公告测试要求的Wi-Fi标记，已补充实际功能边界（投屏/实时声音仍需Wi-Fi）。core180、双APK/lint及native COM Start/八帧312ms/Stop和JPEG失效检查通过；未启动AVD、日常设备或发布，无测试端口/设备改动。原包因公告变化不作为最终候选。另在WinRT发布前复用原endpoint契约拒绝驱动零值/非法地址，失败走后备而不发布错误QR。已由新票#1128复验通过。
+
+## 合入与服务器发布 #1129–1131
+
+#1129原package-release.py固定实现0e2afea与proof1128导出，四SHA、精确差分复建/原publisher.validate、Android六字段及唯一公告源一致。#1130将main从c1c96e6固定快进51af1a6b78a22366dc982fdd5a815d606e229ef0，合后指针/干净状态及602输入全部一致，立即释放main锁；发布不占main锁。
+
+#1131唯一上传/home/ubuntu/linkos-release-usbbt-r024-20261025，原publish-linkos.py在aurora-release锁下一次返回published，Nginx语法/重载和清单/差分路由通过。沿用既有IP SSH主机信任与密钥，不增加或放宽host key。同锁公告辅助脚本仅插入0.2.24 article，旧页SHA `1adbed88f5cb84c958561712eef4ec41ad894ce8d977a5f6c32ee20d61f92bf7`守卫，移除新article全字节恢复旧页；新页SHA `9ab0f419e0a29e49072a28f263e0703be77d4c3f7014be5ff397e3b010c9a8c7`与公网正文一致。辅助脚本的本机预检最初因Linux fcntl顶层导入失败，改为仅main导入后静态预演通过；发生在任何服务器写入前，未重复发布。
+
+五公网JSON（两latest/两delta/Windows不可变说明）、同版本双平台公告和官网index→app→tools版本链/下载入口逐项一致；四载荷均用1MiB有界206/Content-Range分段完整读取，全部SHA与上表一致。服务器新四载荷及旧0.2.23 NSIS/APK SHA均正确，旧包未覆盖。下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.24/LinkOS-0.2.24-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/27/LinkOS.apk)、[双平台公告](https://nuxusaurora.cn/projects/linkos/updates/)。日常手机/电脑未代理安装、未推送Git源码；USB实体RD-102和真实更新RD-059/060/066继续待集中，不把发布算实体通过。
+
+## 清理
+
+公网核验完，在aurora-release锁下再次确认当前版本/公告SHA/正式载荷存在，删除本次上传、公告辅助目录和本次发布备份，23文件79,522,686逻辑字节；正式新旧载荷保持。本地逐项核对精确绝对路径、归属、无Git跟踪/重解析点/活动进程后，删除本任务缓存、worktree自有Android/Gradle/Kotlin构建、dist/gen/target、local.properties和usbbt-r024隔离profile，16,612文件5,526,838,886逻辑字节，9个目录均确认不存在；两自有依赖junction入口移除，共享目标保持。原始包/回执/日志/截图/辅助脚本已不可用，仅保留本文必要文字/版本/票号/摘要/未测项。逻辑字节数不等于准确净磁盘释放量；日常安装、共享依赖/工具、他任务和用户资料保持。worktree源码归档状态待管理工具返回后补记。
