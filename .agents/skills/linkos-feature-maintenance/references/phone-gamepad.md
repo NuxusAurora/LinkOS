@@ -1,3 +1,10 @@
+## 音量键自定义（2026-10-26）
+- 入口：内嵌手柄顶部“按键”→音量加/音量减；默认LB/LT，各自可选ABXY、肩键/扳机、方向键、选择/菜单、L3/R3或系统音量。数字扳机按下为255、松开为0；不提供硬件模拟半按。
+- 状态/依赖：载荷GamepadKeys拥有只读Bindings/State与本次按住状态，EmbeddedGamepad根View保留触摸模式焦点并接收窗口内KeyEvent，GamepadView合并触屏与硬件完整快照并更新高亮；沿用原InputWindow/CoreLink/隧道协议，无主APK/Windows新映射或权限。宿主API仍1。
+- 持久化：GamepadKeySettings将v/up/down枚举写入现有noBackupFilesDir/modules/gamepad/volume-keys.json，AtomicFile提交；读取上限1024，坏配置回退LB/LT。仅保存成功才替换当前映射，组件卸载随原固定目录删除，不保存在主程序共享偏好。
+- 生命周期：仅resumed+ready+显式控制租约时接管已映射音量键；系统音量选项与未开始时走系统。设置先stop，失焦/停止/后台清空；重复DOWN不新增输入边沿，旧长按不恢复租约；同键位组合按来源独立释放。设置关闭后需重新开始。
+- 验证：实现3390cfe837cf45faa8b3f38a28b9261fe72d2281，最终#1173输入12/主宿主8/大字1共21项通过；失败与修正、实际摘要集中docs/verification/Gamepad_Volume_Keys_2026-10-26.md。复跑先FIFO，gamepad assembleDebug/assembleDebugAndroidTest/lintDebug，GamepadKeysDeviceTest与原GamepadInputDeviceTest/InputWindowDeviceTest；主仪器EmbeddedModuleDeviceTest新增实际LinkOS内设置→保存→重开→卸载测试。真实OEM音量事件、游戏响应/延迟留RD-104。模块候选1.2.0/code3尚未发布，正式仍1.1.0/code2；不改主版本或旧不可变载荷。
+
 # 可选手机游戏手柄
 
 ## 2026-10-26 内嵌修订（#1162通过，现已随0.2.27发布）
