@@ -34,4 +34,6 @@
 硬件事件与焦点依据：[Android输入事件指导](https://android.googlesource.com/platform/frameworks/base/+/63f1e2fb6b7102490b11523589b82c2101d3c079/docs/html/guide/topics/ui/ui-events.jd)。真实OEM音量拦截、同时多指与游戏端到端、延迟/触感仍RD-104待用户集中真机测试；不把模拟器当真实游戏验收。
 
 ## 后续与清理
-待登记RD-104并按FIFO合入main；本轮不发布/日常安装/推送。合入后清理本任务APK、签名fixture、原始截图/日志/构建中间件与缓存，仅保留本记录摘要；清理尚待执行。
+RD-104已登记，本地实现3390cfe与文档8182018由#1174将固定81820187426db5adf5e0ffbfd948e917f2ba0268快进main（原8bb9373），合后12输入规范摘要8329cce5一致且主线干净，合入票立即释放。此处收尾仅文档，无运行内容变化，不重复业务测试；本轮不发布、日常安装或推送。
+
+合入后已删除本任务D:/tool/LinkOS/.builds/gamepad-volume-keys-20261026及worktree内android/.kotlin、android/app/build、android/core/build、android/gamepad/build，合计5203文件、174480135逻辑字节；原始APK/签名fixture/截图/日志/报告已不可用，后续按配方重建。两自有.tools、windows/node_modules junction已移除，D:/tool/LinkOS共享工具与依赖实际目标保留。所有精确目录确认不存在，无Git跟踪内容或深层重解析点；不是实际磁盘净释放测量。沿用当前聊天primary checkout的管理保护（此前归档工具已拒绝），只保留小型干净源码，不绕过保护删除。工作登记已移除，其他任务保持。

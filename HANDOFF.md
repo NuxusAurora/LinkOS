@@ -1,4 +1,4 @@
-2026-10-26手柄音量键自定义已实现：3390cfe837cf45faa8b3f38a28b9261fe72d2281，候选1.2.0/code3；顶部“按键”分别配置音量加/减，默认LB/LT，可保留系统音量。#1173输入12/实际宿主分发与设置8/大字1通过，限定解耦通过；尚未发布，真实OEM/游戏仍RD-104。准确失败修正、SHA与复跑集中[本轮记录](docs/verification/Gamepad_Volume_Keys_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md#音量键自定义2026-10-26)。
+2026-10-26手柄音量键自定义已实现：3390cfe837cf45faa8b3f38a28b9261fe72d2281，候选1.2.0/code3；顶部“按键”分别配置音量加/减，默认LB/LT，可保留系统音量。#1173输入12/实际宿主分发与设置8/大字1通过，限定解耦通过；尚未发布，真实OEM/游戏仍RD-104。准确失败修正、SHA与复跑集中[本轮记录](docs/verification/Gamepad_Volume_Keys_2026-10-26.md)，更新入口见[手柄指导](.agents/skills/linkos-feature-maintenance/references/phone-gamepad.md#音量键自定义2026-10-26)。 #1174固定8182018已快进main并核12输入；5203文件174480135逻辑字节任务产物/原始资料/缓存与两junction已清，共享依赖保持，primary保护保留源码。
 
 0.2.27/code30与内嵌手柄1.1.0/code2已发布服务器：#1166验证/#1167导出/#1168固定aa53cd2合入/#1169发布与7完整公网SHA、同版双平台公告通过。手机实际官网下载→LinkOS内横屏打开→独立卸载通过，无第二App；电脑组件保持1.0.0。准确摘要和已清理资料见[发布记录](docs/verification/Release_0.2.27_2026-10-26.md)，真实游戏RD-104及原更新/ADB矩阵仍待集中，未代装日常/推送Git。
 
