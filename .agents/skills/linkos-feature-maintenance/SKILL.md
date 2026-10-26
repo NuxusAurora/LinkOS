@@ -230,3 +230,5 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 
 0.2.21/code24已发布：43d2d44/#1084有效子范围/#1085第一阶段、#1089导出、#1091固定ac94bbc合入；原publisher一次发布/对应双平台公告/五公网JSON与四完整SHA通过，缓存及暂存备份已清。维护见[更新指导](references/package-delta.md)及Release_0.2.21_2026-10-24.md，实体仍RD-097/098/099与原更新清单。
+
+USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.md#usb-外接蓝牙兼容2026-10-25)：WinRT优先/原生RFCOMM后备、系统错误码、安全/资源归属；阶段与限制集中USB_Bluetooth_Compatibility_2026-10-25，实体未测不当通过。

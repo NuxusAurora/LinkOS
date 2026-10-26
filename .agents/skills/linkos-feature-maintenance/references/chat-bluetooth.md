@@ -82,7 +82,7 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 ## 仅蓝牙：真正加密数据通道
 
 - 契约 `protocol/bluetooth-session-v1.json`，Classic RFCOMM UUID `4c696e6b-4f53-4001-8001-000000000001`。地址严格为 bt://大写单播非零MAC/linkos；PairingProtocol/session_protocol 两端共享合法/非法向量，QR 支持此地址。
-- Windows `rfcomm.rs` owns provider/listener/event token；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP；Wi-Fi 与蓝牙监听可同时开启，共享身份、信任、一次性票据和全局 16 个名额，单独停止一个通道不清除另一通道的会话。
+- Windows `rfcomm.rs`统一字节连接边界，原WinRT provider/listener/event token由`rfcomm_winrt.rs`拥有；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP；Wi-Fi 与蓝牙监听可同时开启，共享身份、信任、一次性票据和全局 16 个名额，单独停止一个通道不清除另一通道的会话。
 - Android `pairing/BluetoothClient.kt` 从 BluetoothSocket 流接入 core `BluetoothTlsStream`；Socket connect/读写在 IO，取消直接 close 中断阻塞。TLS 1.3 + TLS_AES_256_GCM_SHA384、固定 SPKI、自签名与有效期必须保留；蓝牙没有 IP SAN，地址不能当信任依据。证书后仍使用原挑战/签名/一次性票据认证。
 - Android Conscrypt 向 PinnedTrust 的三参数反射入口传 null host（无主机名 SSLEngine）。host 参数须可空，仅蓝牙空 expectedHost 将 null 当空并继续完整证书验证；WSS 仍精确匹配地址。`PinnedTrustDeviceTest` 先失败再通过 OK (2 tests)，有效证书蓝牙实际握手/双向消息/三块附件通过；修改后还须 Sprint 2 完整 WSS 设备桥回归，详见 pairing.md。
 - TLS 后直接 RFC6455 帧，无 HTTP Upgrade；Android 客户端加掩码，服务器不加掩码；只接受 FIN/无扩展/正确 opcode、长度与 UTF-8。TLS record 18432、完整文本 4096、二进制 65576，分配前检查；队列上限 8、15 秒 Ping。BluetoothStreams 为通用流/SSLEngine 适配，不依赖 Android/业务 UI。
@@ -100,3 +100,14 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 ChatService.renderPanel原44dp收起操作改为打开，无障碍名称打开LinkOS；复用openChat(showChat=false)只负责主界面接续，取消短焦点/收面板和草稿归属不变，其他附件仍showChat=true，标题/胶囊原收起手势保持。适用HIG/widgetkit/activitykit原则为明确操作、单一触控目标及状态接续，不使用Apple API。FIFO后CopyGestureDeviceTest验证按钮语义、点击进入MainActivity及再回胶囊，实际预览/限制集中docs/verification/Transfer_Stream_2026-10-24.md；不以静态改字当视觉/行为通过。
 
 cd8a50b/#1069实际API36原生两项及面板预览通过；用户本轮仅更新电脑，手机未安装，本按钮尚未在其日常手机生效，实体RD-099待集中。
+
+## USB 外接蓝牙兼容（2026-10-25）
+
+- `rfcomm.rs`限定10秒尝试原WinRT路径，失败后尝试`rfcomm_native.rs`，两阶段错误保留HRESULT/Winsock码。普通成功路径不启动第二个listener；不切换系统无线电、不自动重绑或改驱动。
+- 原生通过BluetoothFindFirstRadio/FindNextRadio枚举经典无线电，仅唯一有效单播48位地址时允许发布；多无线电明确拒绝歧义，由Windows停用不需的适配器。只兼容Windows提供经典RFCOMM的USB/内置设备，不承诺BLE-only及第三方私有栈。
+- Winsock强制SO_BTH_AUTHENTICATE和SO_BTH_ENCRYPT，动态channel与原UUID的SDP注册；注册成功后才拥有删除资格。accept任务持有广告，失败/停止时注销；Socket拥有WSA引用、shutdown/closesocket，Bridge取消两泵，128KiB缓冲/64KiB块、部分send与非阻塞背压。
+- session只将Connection交给bridge，保持原16名额、bootstrap、TLS1.3/SPKI、挑战/签名/一次票据和业务路由。没有新协议字段、持久信任或UI状态机。
+- 回归入口cargo test rfcomm::（真实Windows TCP socket验证字节泵、非真实射频）、原session/transport测试与API36 PinnedTrustDeviceTest/TransportFailureDeviceTest；签名更新按package-delta指导。
+- 设计docs/plans/USB_Bluetooth_Compatibility.md；准确票号/源码/发布与未测集中docs/verification/USB_Bluetooth_Compatibility_2026-10-25.md，实体USB/配对/SDP/插拔/双向实收待唯一清单。
+
+原生泵在对端EOF时显式shutdown Duplex写半部，不能只drop split半部使会话等待；WinRT公布地址前复用原endpoint严格校验，非法驱动地址进入后备。官方API语义参考https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-socket-options 与 https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-wsaqueryset-for-set-service 。

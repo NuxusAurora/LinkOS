@@ -559,12 +559,12 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
     }).await.map_err(|_|"握手超时")??;
     if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_transfer_window(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream).await}
 }
-async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<windows::Networking::Sockets::StreamSocket>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
+async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
     loop{tokio::select!{biased;
         _=cancel.changed()=>break,
         Some(_)=tasks.join_next(),if !tasks.is_empty()=>{},
-        socket=receiver.recv()=>{let Some(socket)=socket else{break};let Ok(slot)=slots.clone().try_acquire_owned() else{let _=socket.Close();continue};
+        socket=receiver.recv()=>{let Some(socket)=socket else{break};let Ok(slot)=slots.clone().try_acquire_owned() else{socket.close();continue};
             let tls=tls.clone();let server=server_id.clone();let shared=shared.clone();let changes=changes.clone();
             tasks.spawn(async move{let _slot=slot;let run=async{
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
