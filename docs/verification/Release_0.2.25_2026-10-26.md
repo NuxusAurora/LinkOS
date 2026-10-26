@@ -36,3 +36,8 @@
 
 ## 正式导出 #1152
 原package-release.py绑定实现ac3e73ae42ca347eb6b3b8d489c9cb03b2a307ce及#1151回执，精确0.2.24基线、四载荷SHA和实际差分复建一致；原publisher.validate通过。独立组件publication/app_version/源SHA与严格固定文件集合、完整SHA通过；同版canonical notes/双平台article与旧公告逐字节保持静态预演通过。Windows导入Linux验证器首次未设置UTF8而拒绝解码，按既有指导-X utf8复核同一导出通过，无源码放宽或服务器写入。
+
+## 首次发布与冷启动缺陷
+#1153固定ec30a9b快进main，644归一化输入全部一致。#1154原publisher、独立组件publisher、原页SHA守卫公告均各一次成功；Nginx/五主JSON/组件manifest-sig/六公网完整SHA/官网链与双平台公告全部一致。公告页从9ab0f419变d6585d4f，旧article字节保持。
+发布后正式包内EXE隔离API首次下载真实组件时RemoteDisconnected；29624诊断实例stderr确认reqwest0.13.5/rustls-no-provider无CryptoProvider导致worker panic。签名/设备提交夹具未经过真实网络Client构造，未发现此路径。#1154因此failed释放，不把包在线说成客户端下载成功；32968/29624均已退出，不影响日常实例。
+保留不可变0.2.25/code28与组件1.0.0/code1，不覆盖/自动重试旧发布；修复将以0.2.26/code29重新验证和发布，缓存与服务器暂存仍为该修复的精确基线/清理依赖。服务器首次备份/上传待最终发布验证后清理。

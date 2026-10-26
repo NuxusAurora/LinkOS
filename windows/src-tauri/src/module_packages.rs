@@ -24,6 +24,12 @@ async fn download(client:&reqwest::Client,url:&str,limit:usize)->Result<Vec<u8>,
     let mut bytes=Vec::new();while let Some(chunk)=response.chunk().await.map_err(|_|"组件下载中断")?{if chunk.len()>limit-bytes.len(){return Err("组件下载过大".into())}bytes.extend_from_slice(&chunk)}Ok(bytes)
 }
 struct Busy<'a>(&'a Hub);impl Drop for Busy<'_>{fn drop(&mut self){self.0.busy.store(false,Ordering::SeqCst)}}
+fn download_client()->Result<reqwest::Client,String>{
+    // rustls-no-provider requires initialization even before the first Wi-Fi session.
+    // Keep reqwest's normal certificate/hostname verification and an existing provider.
+    let _=rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(120)).build().map_err(|_|"下载组件不可用".into())
+}
 impl Hub{
     pub(crate) fn verify_installed(&self)->Result<(),String>{
         if std::fs::metadata(self.root.join("manifest.json")).map_err(|_|"组件清单丢失")?.len()>8192 || std::fs::metadata(self.root.join("manifest.sig")).map_err(|_|"组件签名丢失")?.len()>2048{return Err("组件清单过大".into())}
@@ -58,7 +64,7 @@ impl Hub{
             },
             "install"=>{
                 if self.snapshot().installed{return Ok(self.snapshot())}
-                let client=reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).connect_timeout(std::time::Duration::from_secs(10)).timeout(std::time::Duration::from_secs(120)).build().map_err(|_|"下载组件不可用")?;
+                let client=download_client()?;
                 let manifest=download(&client,&format!("{BASE}latest.json"),8192).await?;
                 let signature=download(&client,&format!("{BASE}latest.json.sig"),2048).await?;verify(&manifest,&signature)?;let o=offer(&manifest)?;
                 let bytes=download(&client,&o.url,o.size as usize).await?;
@@ -82,6 +88,17 @@ impl Hub{
 
 #[cfg(test)] mod lifecycle_tests {
     use super::*;
+    #[test]fn cold_component_https_client(){
+        // A fresh test process prevents other networking tests masking missing initialization.
+        if std::env::var_os("LINKOS_TEST_GAMEPAD_TLS_COLD").is_some(){
+            assert!(rustls::crypto::CryptoProvider::get_default().is_none());
+            assert!(download_client().is_ok());
+            assert!(rustls::crypto::CryptoProvider::get_default().is_some());
+        }else{
+            let result=std::process::Command::new(std::env::current_exe().unwrap()).args(["--exact","module_packages::lifecycle_tests::cold_component_https_client","--nocapture"]).env("LINKOS_TEST_GAMEPAD_TLS_COLD","1").output().unwrap();
+            assert!(result.status.success(),"{}",String::from_utf8_lossy(&result.stderr));
+        }
+    }
     #[tokio::test]
     #[ignore="explicit local signed package; no download, production installation, setup or driver install"]
     async fn signed_optional_package_runtime_and_independent_removal(){

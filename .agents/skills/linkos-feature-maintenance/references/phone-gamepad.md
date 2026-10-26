@@ -29,3 +29,5 @@
 发布主程序时仍不捆绑手柄。scripts/package-gamepad.ps1生成同主APK签名的android/<code>/LinkOS-Gamepad.apk及清单、Windows/<version>/独立EXE与原更新公钥Minisign签名。先本地验证，再构造publication.json（app_version、完整source_commit、first_stage_ticket）和覆盖全部固定载荷/工具的package-sha256.json。
 服务器scripts/server/publish-gamepad.py只接受/home/ubuntu/linkos-gamepad-release-*，同aurora-release锁，必须先有对应app_version主发布。固定/opt/linkos-updates/modules/gamepad目录、严格清单/尺寸/完整SHA、不可重用组件版本；失败只回退latest，保留不可变暂存供明确恢复，不自动重试。Nginx只开放对应manifest/sig及固定APK/EXE文件，不开目录索引或任意路径。
 对应主版本公告仍以docs/releases为唯一文案；publish-linkos-notes.py在同锁、匹配主版本与原公告页SHA下只追加新article，旧正文逐字节保持，公开字节不符回滚。辅助脚本不安装驱动、不改业务或原Android六字段清单。新增工具验证入口scripts/tests/gamepad-publication.test.py；准确发布状态以Release_0.2.25_2026-10-26记录为准。
+
+0.2.25正式下载联测暴露冷启动缺CryptoProvider：reqwest0.13使用rustls-no-provider，不可假定Wi-Fi/其他测试已初始化。module_packages::download_client在构建Client前安装既有ring provider，尊重已安装provider且保留默认证书/主机名校验；cold_component_https_client用全新测试进程防止其他用例掩盖。0.2.26/code29修复发布准备，需包内EXE在未建Wi-Fi会话时真实HTTPS下载/独立卸载通过，不能只凭签名夹具通过。组件1.0.0/code1已不可变发布，不重发或捆绑驱动。
