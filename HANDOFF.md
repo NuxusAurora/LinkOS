@@ -1,4 +1,4 @@
-2026-10-26空岛1.2/code3：23ef0ec，二维yaw/pitch瞄准点、拧转忽略、100灵敏度/调零，P1–P4红蓝绿黄同色人物/线/点；第一阶段#1217通过，主程序0.2.28保持。维护[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md)，准确已测/失败更正/摘要与发布状态见[记录](docs/verification/Sky_Island_Gyro_2026-10-26.md)，实体RD105–107待集中。尚未发布1.2，无日常安装/Git推送。
+2026-10-26空岛双端1.2/code3已发布：23ef0ec，二维yaw/pitch瞄准点、拧转忽略、100灵敏度/调零，P1–P4红蓝绿黄同色人物/线/点。#1217第一阶段/#1218实际房间回执/#1219固定b0b1f74合入/#1220一次发布、六公网完整字节及对应双平台公告通过；主程序0.2.28保持。维护[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md)，准确范围/失败更正/摘要与清理见[记录](docs/verification/Sky_Island_Gyro_2026-10-26.md)。自有本地2590文件573828050逻辑字节、服务器12文件6006896逻辑字节已删，两依赖junction解除；primary保护拒绝归档，保留干净源码。实体RD105–107待集中，无日常安装/Git推送，活动登记结束。
 
 0.2.28/code31已发布：3a033ac，#1197验证/#1198导出/#1199固定c2ecb20合入/#1201原主包、手柄1.3、游戏1.1及同版双平台公告各一次发布；七公网完整SHA、清单/官网和隔离实际EXE游戏HTTPS下载卸载通过。准确失败/摘要/清理集中[发布记录](docs/verification/Release_0.2.28_2026-10-26.md)；实体仍唯一清单，旋转瞄准反馈另由sky-gyro-calibration修复，无日常安装/Git推送。
 

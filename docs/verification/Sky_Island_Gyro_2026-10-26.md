@@ -1,6 +1,6 @@
 # 空岛枪战二维点瞄准（2026-10-26）
 
-实现23ef0ec797de3c80e6e7713d51fac2bdb69bbcf9，含main8b9999a；独立codex/sky-gyro-calibration。用户最终规则：yaw/pitch上下左右移动目标，忽略拧转；人物至目标连线为发射方向；P1–P4红蓝绿黄，人物/线/点同色。Android控制器1.2.0/code3、Windows游戏1.2.0；主程序0.2.28、手柄1.3.0保持。目前第一阶段通过，尚未发布1.2；旧0.2.28正式发布与清理见Release_0.2.28_2026-10-26。
+实现23ef0ec797de3c80e6e7713d51fac2bdb69bbcf9，含main8b9999a；独立codex/sky-gyro-calibration。用户最终规则：yaw/pitch上下左右移动目标，忽略拧转；人物至目标连线为发射方向；P1–P4红蓝绿黄，人物/线/点同色。Android控制器1.2.0/code3、Windows游戏1.2.0已发布；主程序0.2.28、手柄1.3.0保持。旧0.2.28正式发布与清理见Release_0.2.28_2026-10-26。
 
 ## 已验证范围
 
@@ -30,4 +30,16 @@
 
 已实际应用ios-hig-design、widgetkit、activitykit及avoid-ai-design的适用原则：原生滑条/整数值、48dp操作、内嵌同窗口不失焦、短状态、窄屏/大字与状态停止；保持既有暗色和朴素布局，无说明卡片。Apple API不适用于本项目。
 
-实体OEM轴向/物理手感、实际相机/多人/网络延迟仍RD-105/106/107待用户集中真机测试，未代装日常手机/电脑，未推送Git。活动缓存D:/tool/LinkOS/.builds/sky-gyro-calibration-20261026仍用于后续发布，收尾按规则清理原始资料，仅保留本记录。
+实体OEM轴向/物理手感、实际相机/多人/网络延迟仍RD-105/106/107待用户集中真机测试，未代装日常手机/电脑，未推送Git。
+
+## 合入、正式发布与清理
+
+#1219将固定b0b1f743b31c05adf3c83722861c0593c9b8ae35从codex/sky-gyro-calibration快进main8b9999a，合后指针/干净状态与708被测输入一致，立即释放main票。#1220只运行一次正式publish-sky-island.py，复用aurora-release.lock，同时发布Android1.2/code3及Windows1.2；正式版本目录不可变。清单/原始Minisign签名/两个完整载荷共六项经公网读回与固定本地字节逐字相同。主Windows/Android清单仍0.2.28，独立手柄仍1.3.0。
+
+- Android正式载荷：https://nuxusaurora.cn/updates/linkos/games/sky-island/android-embedded/3/LinkOS-SkyIsland.apk
+- Windows正式载荷：https://nuxusaurora.cn/updates/linkos/games/sky-island/windows-x86_64/1.2.0/linkos-sky-island.exe
+- 官网公告：https://nuxusaurora.cn/projects/linkos/updates/；本轮新增id=release-sky-island-1-2-0，明确Android和Windows1.2及各自下载。页面SHA592383cd6965977049e375578e173df7840ed1e3268101626347b203a64c248c；原18205字节全部保持（原SHA3a247c5b56b946c4a22b06706c16295fba3006b60bae1ee0d95b05caa8bb0565）。规范公告源docs/game-releases/sky-island/1.2.0.md；用户需两端卸载旧组件后重新下载，主程序不用重装。
+
+服务器自有暂存/home/ubuntu/linkos-sky-island-release-gyro-20261026-1217和上传tar均已删除，12文件6006896逻辑字节；正式载荷/清单/公告保持。本地D:/tool/LinkOS/.builds/sky-gyro-calibration-20261026、任务worktree的android/.gradle及android/skyIsland/build精确核对无Git跟踪/重解析点/占用后删除，共2590文件573828050逻辑字节。两处.tools/windows/node_modules依赖junction仅解除，D:/tool/LinkOS共享目标保持。原始APK/EXE副本、截图/日志/测试报告/清单/临时脚本已不可用，后续按源码配方重新构建，不把删除目录仍称可复查证据。
+
+管理archive_worktree返回“The task's primary checkout cannot be removed.”，未绕过保护；C:/Users/jacky/.codex/worktrees/sky-gyro-calibration/LinkOS保留干净小型源码、无生成物/依赖junction。旧本任务codex/release-028分支已正常删除且原worktree此前归档，Git恢复快照保持；当前受保护分支保留。空间数为逻辑字节，未宣称准确物理净释放。#1221仅本轮七份文档静态收尾，无新增构建/发布/设备操作。
