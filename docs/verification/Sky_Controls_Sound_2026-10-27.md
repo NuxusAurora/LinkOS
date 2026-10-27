@@ -35,4 +35,6 @@
 
 RD-109覆盖真实OEM音量键、陀螺仪方向/手感、多指上推二段跳及多人音效/延迟、扬声器耳机混音和静音。旧RD-105–108保持原范围待测，历史“调零人物右侧”对1.4由本轮替代。
 
-本轮测试EXE/Edge/AVD与自有Gradle进程已结束；日常游戏PID28540未操作。安装包、原始截图/日志、下载ZIP和构建缓存按默认规则交付后清理，不长期留证；原始音效属于源资产保留。main合入与实际清理结果随后登记。
+本轮测试EXE/Edge/AVD与自有Gradle进程已结束；日常安装进程8464/28540未操作。#1237将固定候选6d0b851b038ca0f0e5bf074f66455be4fa3bc908从d0c23b60快进main，合入后核对43个变更文件、完整候选tree dc1cc5fe98893c582c98c64a4f26f72c392a0759及干净状态，立即释放。
+
+已核对并删除本任务3593文件/624083560逻辑字节：工作区.builds/sky-controls-sound-20261027（测试包/签名fixture/原始截图日志/下载ZIP/Cargo target）、android/.gradle与.kotlin、android/skyIsland/build及scripts/fixtures/sky-gyro-host/.gradle与.kotlin，全部确认不存在；原始证据不再可用，需要按配方重建。自建.tools及windows/node_modules两个junction仅解除链接，D:/tool/LinkOS共享目标保持。受版本管理的14份原始音效与许可属于源码保留。Codex archive_worktree返回“The task's primary checkout cannot be removed.”，因此保留已保存的干净源码worktree，不绕过管理保护删除；未移动缓存冒充释放。此为逻辑文件长度合计，未宣称实际磁盘净释放量。后续仅文字收尾，不改变已测源码。
