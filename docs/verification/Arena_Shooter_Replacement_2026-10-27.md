@@ -43,4 +43,8 @@
 
 实体多手机、真实相机扫码、OEM音量/体感、网络延迟、听感和手感按唯一清单RD-110待用户集中真机测试。旧电脑/新手机及旧手机/新电脑的真实版本组合仍需实体复测。未发布、未代装日常、未推送Git。
 
-自有测试EXE/Edge、仪器APK及自启AVD已停止/移除；正式日常游戏PID27424保持。任务构建包、签名夹具、原始截图/日志、录屏抽帧和缓存在完成合入后按规则清理；只保留本记录的文字摘要，原用户录屏与共享依赖不清理。
+自有测试EXE/Edge、仪器APK及自启AVD已停止/移除；正式日常游戏PID27424保持。#1254固定`c31d1a91ff1f74f14f2ddc0623019c755d2ed80e`已快进main，33变更输入与完整候选树一致，干净状态核对后释放。
+
+已核对归属、绝对路径、无Git跟踪/重解析子项及无活动依赖后，删除7571文件/564692831逻辑字节：`D:/tool/LinkOS/.builds/arena-shooter-replacement-20261027`、本任务Temp抽帧目录、worktree内`.builds/arena-shooter-replacement`、`android/.gradle/.kotlin`、`scripts/fixtures/sky-gyro-host/.gradle/.kotlin`及清理脚本，逐项确认不存在。包、签名夹具、原始截图/日志/报告/摘要清单已不可用，复查需按配方重建。自建`windows/node_modules` junction仅解除链接，D盘共享依赖保留；原用户录屏、日常安装、密钥和源码保持。
+
+Codex归档工具返回`The task's primary checkout cannot be removed.`，因此保留干净源码worktree，不绕过保护；没有以移动目录冒充释放。上述是文件逻辑大小，不宣称实际磁盘净释放量。
