@@ -11,6 +11,8 @@
 - 最终Windows EXE实际loopback静态路由/页面运行，隔离stdio renderer fixture四席，由真实页面绘制，并实际查看截图。四颜色精确像素均>1200，枪/虚线/点方向一致；不代表四台实体玩家。未代点日常房间窗口、未改防火墙或系统权限。
 - 主程序/手机手柄源码不改；game-v1可选成对aimX/Y由原不透明桥转发；引擎兼容旧输入，新控制器需要1.2电脑游戏。Minisign清单与APK同主程序证书由package-sky-island.ps1和实际宿主验证。
 
+补充#1218第一阶段真实链路1通过：原0.2.28 AndroidTest APK的测试代码/manifest不变，仅将三个sky-island资产替换为本轮精确签名1.2清单/载荷并用同debug证书重签、apksigner验证。原GameRoomDeviceTest运行于API36，实际1.2 EXE/headless页面QR→真实TLS房间→生产0.2.28桥→1.2新双坐标输入→游戏seq回执通过；错误pin拒绝、信任/核心owner不变、焦点退出通过。未使用renderer虚拟席位，未改产品/测试源码或系统防火墙。此项仍是一台模拟器，不代表真实相机/OEM或多人。自有AVD/EXE/浏览器已结束，日常游戏PID21108保持。
+
 ## 固定交付摘要
 
 | 平台 | 版本 | 字节数 | SHA256 |
