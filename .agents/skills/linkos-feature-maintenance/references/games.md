@@ -2,7 +2,7 @@
 
 ## 手动更新与单人（1.3）
 
-计划docs/plans/Game_Update_Solo.md，实现233d1b8；#1223与#1222有效子范围通过，主包0.2.29/code32及双端游戏1.3/code4准备发布。准确状态集中docs/verification/Game_Update_Solo_2026-10-26.md，下方1.2为前次基线。
+计划docs/plans/Game_Update_Solo.md，实现233d1b8、发布3c5347e；#1223/#1225/#1226通过，#1222/#1224仅复用有效子范围。#1227固定94c4b8b合入，#1228主包0.2.29/code32及双端游戏1.3/code4与对应公告已发布，公网六完整SHA与实际EXE1.2→1.3更新通过。准确状态集中docs/verification/Game_Update_Solo_2026-10-26.md，下方1.2为前次基线，实体RD108仍待集中。
 
 Windows games.ts和Android GamesActivity安装后显示更新/版本，沿用原生48dp与现有紧凑行、短状态/忙时禁用；实际读取ios-hig-design/widgetkit/activitykit/avoid-ai-design，适用的布局/尺寸/状态原则落地，无Apple API。#1222浏览器1000/360和#1223 API36字体1.3实际预览通过，实体视觉仍待测。
 
@@ -13,6 +13,8 @@ Android EmbeddedModulePackage为SKY_ISLAND提供prepareUpdate/activateUpdate，�
 Arena.canStart允许一名新鲜有效输入玩家；两名以上仍至少两队。每回合solo仅start设定，lobby清除，存活不判胜，死亡/离开结束，screen查询同一canStart，无主程序规则分叉。游戏双端1.3.0/Android code4，二维点瞄准/颜色与输入保持。
 
 复跑：Node engine/aim/solo三文件29项；主Cargo games/game_packages，真实旧1.2/新1.3签名fixture显式LINKOS_GAME_UPDATE_OLD/NEW执行ignored signed_update测试；Windows games.check.cjs用独立Vite fixture，生产目录无模拟设备。Android GameUpdateDeviceTest五项以-PgameTestAssets注入test-assets/sky-island-old及sky-island与原gamepad，真实签名APK旧→新/DEX、设置/回滚/迟到取消和实际官方同版HTTPS。写失败需非空installed.json.new目录，空目录可能被AtomicFile读清理；Compose用递归accessibility树查文本。源码/命令/票号/失败更正/解耦与实体RD108集中本轮记录；发布按原主包和组件成对公告流程。
+
+联网同版子项的初始fixture需等于当时正式latest（#1222–1225为1.2）；发布后复跑该子项先换成当前正式签名fixture并同步版本断言，不将历史1.2同版结果冒充当前1.3。历史1.2→1.3替换/回滚fixture子项仍按旧新两份签名载荷验证。
 
 当前空岛双平台1.2.0/Android code3已由#1220一次正式发布；#1217第一阶段、#1218实际房间新输入回执、#1219固定b0b1f74合入及公网原清单/签名/完整载荷/同版双平台公告通过。用户更新现有组件需在两端游戏页卸载旧游戏/控制器后重新下载；主程序保持0.2.28。准确SHA/更正/清理见Sky_Island_Gyro_2026-10-26，实体RD105–107待集中。下方1.0/1.1证据为对应开发/发布轮历史。
 

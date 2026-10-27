@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented; current1.2 published, update-button/solo1.3 candidate awaiting validation",
+  "status": "implemented; main0.2.29 and game1.3 published; automatic/emulator checks passed, physical OEM/multiplayer acceptance pending",
   "game": "sky-island",
   "negotiation": "X-LinkOS-Games: 1 in request and response; existing authenticated trusted Wi-Fi sessions only; independent of gamepad",
   "limits": {
