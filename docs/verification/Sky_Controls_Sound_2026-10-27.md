@@ -1,6 +1,6 @@
 # 空岛输入与现成音效 · 2026-10-27
 
-基线d0c23b60a29fbffff265dfbfa3f12d9ed38b18ee，独立codex/sky-controls-sound。游戏双端1.4.0/Android code5；主程序、手柄、网络输入字段不变。未发布、未安装日常、未推送。实体统一RD-109，状态待用户集中真机测试。
+基线d0c23b60a29fbffff265dfbfa3f12d9ed38b18ee，独立codex/sky-controls-sound，实现d7c60c81ae68b74f9611d86c5ddb5c0a5f33e1c3。游戏双端1.4.0/Android code5；主程序、手柄、网络输入字段不变。未发布、未安装日常、未推送。实体统一RD-109，状态待用户集中真机测试。
 
 ## 已实现与边界
 
