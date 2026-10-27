@@ -25,7 +25,8 @@ try{
   command=(method,params={})=>new Promise((ok,no)=>{const id=++seq;pending.set(id,{ok,no});ws.send(JSON.stringify({id,method,params}));setTimeout(()=>{if(pending.delete(id))no(Error('CDP timeout'));},15000).unref();});
   const evaluate=async expression=>{const r=await command('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true});assert.ok(!r.exceptionDetails,JSON.stringify(r.exceptionDetails));return r.result.value;};
   await command('Runtime.enable');
-  for(let n=0;n<100;n++){if(await evaluate('!!document.querySelector("#sound")'))break;await delay(100);}
+  for(let n=0;n<100;n++){if(await evaluate('typeof document.querySelector("#add-bot")?.onclick==="function"'))break;await delay(100);}
+  assert.equal(await evaluate('typeof document.querySelector("#add-bot")?.onclick'),'function','game module did not initialize');
   await evaluate(`window.__audio={starts:0,rms:0};const original=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){window.__audio.starts++;const pcm=this.buffer?.getChannelData(0);if(pcm)window.__audio.rms=Math.sqrt(pcm.reduce((s,x)=>s+x*x,0)/pcm.length);return original.apply(this,a);};`);
   async function click(selector){const p=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});}
   // Deterministic lobby setup through the real button handler; start/mute remain native
