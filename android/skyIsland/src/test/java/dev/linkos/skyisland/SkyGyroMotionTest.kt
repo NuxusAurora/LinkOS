@@ -33,13 +33,13 @@ class SkyGyroMotionTest {
   pair(0f,0f,m.sample(t+200_000_000,1f,1f,0f,t+200_000_000,0));pair(0f,0f,m.sample(t+500_000_000,1f,1f,0f,t+500_000_000,0))
  }
  @Test fun noise_and_extreme_rate_are_bounded(){pair(0f,0f,turn(.001f,.001f,0f));pair(-20f,-20f,turn(100f,100f,0f))}
- @Test fun target_is_bounded_and_zero_does_not_change_sensitivity(){val p=SkyAimPoint();p.move(20f,-20f);assertEquals(1f,p.x,0f);assertEquals(-1f,p.y,0f);p.move(Float.NaN,0f);assertEquals(1f,p.x,0f);p.zero();assertEquals(.35f,p.x,0f);assertEquals(0f,p.y,0f);assertEquals(0f,p.angle,0f)}
+ @Test fun target_is_bounded_and_zero_does_not_change_sensitivity(){val p=SkyAimPoint();p.move(20f,-20f);assertEquals(1f,p.x,0f);assertEquals(-1f,p.y,0f);p.move(Float.NaN,0f);assertEquals(1f,p.x,0f);p.zero();assertEquals(0f,p.x,0f);assertEquals(0f,p.y,0f);assertEquals(0f,p.angle,0f)}
  @Test fun target_touch_direction_and_overlap_are_finite(){val p=SkyAimPoint();p.touch(-100f,100f,80f);assertEquals((PI*.75).toFloat(),p.angle,.0001f);p.move(-p.x,-p.y);assertTrue(p.angle.isFinite());p.zero();p.touch(0f,0f,80f);assertEquals(0f,p.angle,0f)}
  @Test fun protocol_shared_vectors_match_kotlin_target_angles(){
   val text=File("../../protocol/game-v1.json").readText()
   val vectors=text.substringAfter("\"aim_vectors\":")
   val rows=Regex("\\{[^{}]+\\}").findAll(vectors).toList();assertEquals(5,rows.size)
   fun number(row:String,key:String)=Regex("\"$key\":\\s*(-?[0-9.]+)").find(row)!!.groupValues[1].toFloat()
-  for(row in rows){val p=SkyAimPoint();p.move(number(row.value,"x")-.35f,number(row.value,"y"));assertEquals(number(row.value,"angle"),p.angle,.0001f)}
+  for(row in rows){val p=SkyAimPoint();p.move(number(row.value,"x"),number(row.value,"y"));assertEquals(number(row.value,"angle"),p.angle,.0001f)}
  }
 }

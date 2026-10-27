@@ -4,10 +4,10 @@ import kotlin.math.*
 
 /** Character-relative target in half-arena units (800 x 450), shared game-v1 contract. */
 internal class SkyAimPoint {
-    var x=.35f;private set
+    var x=0f;private set
     var y=0f;private set
     var angle=0f;private set
-    fun zero(){x=.35f;y=0f;angle=0f}
+    fun zero(){x=0f;y=0f;angle=0f}
     fun move(dx:Float,dy:Float){
         if(!dx.isFinite()||!dy.isFinite())return
         x=(x+dx).coerceIn(-1f,1f);y=(y+dy).coerceIn(-1f,1f)

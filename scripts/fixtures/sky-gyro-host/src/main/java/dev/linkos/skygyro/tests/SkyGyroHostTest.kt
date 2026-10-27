@@ -88,7 +88,11 @@ class SkyGyroHostTest {
         i.runOnMainSync{
             button(host,"收起").performClick();button(host,"调零").performClick()
             val pad=checkNotNull(get(value,"pad"));assertEquals(0f,pad.javaClass.getMethod("getAim").invoke(pad) as Float,0f)
-            for(label in listOf("瞄准","调零","返回")){val b=button(host,label);assertTrue(b.width>=44*host.resources.displayMetrics.density);assertTrue(b.height>=44*host.resources.displayMetrics.density);assertTrue(b.isShown)}
+            assertEquals(0f,pad.javaClass.getMethod("getAimX").invoke(pad) as Float,0f)
+            assertEquals(0f,pad.javaClass.getMethod("getAimY").invoke(pad) as Float,0f)
+            button(host,"体感 开").performClick();assertFalse(JSONObject(config.readText()).getBoolean("gyro"))
+            button(host,"瞄准").performClick();button(host,"收起").performClick();assertNotNull(button(host,"体感 关"))
+            for(label in listOf("体感 关","瞄准","调零","返回")){val b=button(host,label);assertTrue(b.width>=44*host.resources.displayMetrics.density);assertTrue(b.height>=44*host.resources.displayMetrics.density);assertTrue(b.isShown)}
         }
         screenshot("sky-gyro-controls.png")
     }
@@ -108,21 +112,23 @@ class SkyGyroHostTest {
         val rotation=host.display!!.rotation
         signal("awaiting_neutral_1");Thread.sleep(300);i.runOnMainSync{button(host,"调零").performClick()}
         signal("awaiting_yaw_r$rotation")
-        waitFor("native yaw did not move horizontal aim point"){kotlin.math.abs(coordinate("getAimX")-.35f)>.1f}
+        waitFor("native yaw did not move horizontal aim point"){kotlin.math.abs(coordinate("getAimX"))>.1f}
         i.runOnMainSync{assertEquals(0f,coordinate("getAimY"),.01f)}
         signal("awaiting_neutral_2");Thread.sleep(300);i.runOnMainSync{button(host,"调零").performClick()}
         signal("awaiting_pitch_r$rotation")
         waitFor("native pitch did not move vertical aim point"){kotlin.math.abs(coordinate("getAimY"))>.1f}
-        i.runOnMainSync{assertEquals(.35f,coordinate("getAimX"),.01f)}
+        i.runOnMainSync{assertEquals(0f,coordinate("getAimX"),.01f)}
         signal("awaiting_neutral_3");Thread.sleep(300);i.runOnMainSync{button(host,"调零").performClick()}
         signal("awaiting_twist");Thread.sleep(600)
-        i.runOnMainSync{assertEquals(.35f,coordinate("getAimX"),.01f);assertEquals(0f,coordinate("getAimY"),.01f)}
+        i.runOnMainSync{assertEquals(0f,coordinate("getAimX"),.01f);assertEquals(0f,coordinate("getAimY"),.01f)}
         signal("received_yaw_pitch_no_twist")
         i.runOnMainSync{
             button(host,"调零").performClick();assertEquals(0f,pad.javaClass.getMethod("getAim").invoke(pad) as Float,0f)
             button(host,"瞄准").performClick();assertTrue(host.hasWindowFocus())
             assertEquals("offline-sensor-boundary",get(value,"controlId"));assertEquals(false,gyro.javaClass.getMethod("getRunning").invoke(gyro))
             button(host,"收起").performClick();assertEquals(true,gyro.javaClass.getMethod("getRunning").invoke(gyro))
+            button(host,"体感 开").performClick();assertEquals(false,gyro.javaClass.getMethod("getRunning").invoke(gyro))
+            button(host,"体感 关").performClick();assertEquals(true,gyro.javaClass.getMethod("getRunning").invoke(gyro))
             value.javaClass.getMethod("focus",Boolean::class.javaPrimitiveType).invoke(value,false)
             assertEquals(false,gyro.javaClass.getMethod("getRunning").invoke(gyro));assertEquals("",get(value,"controlId"))
         }

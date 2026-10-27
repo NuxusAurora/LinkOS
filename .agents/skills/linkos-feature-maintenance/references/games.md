@@ -1,5 +1,15 @@
 # 游戏与空岛枪战
 
+## 输入与音效（1.4，2026-10-27）
+
+本轮独立载荷1.4.0/Android code5，主程序/手柄及网络输入字段不变。第一阶段#1236组合通过，实体RD-109待集中；准确失败/有效子范围/未测项集中 `docs/verification/Sky_Controls_Sound_2026-10-27.md`；以下描述源码行为，不代替验收。
+
+- `SkyAimPoint` 默认/调零为(0,0)，对应人物身体发射原点；仍保留重合不消耗子弹/投掷物的引擎约束，移动右摇杆或启用体感后再发射。`SkyControls` 音量加持续开火，音量减每次按下增加use，长按重复不新增；两键独立，失焦/停用释放按住状态。左摇杆标准化y≤-.55触发jump，y≥-.30或释放/取消重新武装，持续上推只一次；不改变横移和原A/B/Y触屏备用入口。
+- `EmbeddedSkyIsland` 顶部直接显示体感开关；`SkyAimSettings` aim.json v2保存严格Boolean gyro和整数灵敏度，读取v1时保持灵敏度且默认开，保存自动迁移；失败保持旧值并短提示。`SkyAimPanel`仅管理灵敏度/收起，不拥有开关副本。开关关闭立即停止SensorManager，后台/失焦/设置展开仍按原生命周期停止，触控瞄准保持可用。顶部状态单独一行，操作横向容器可滚动，48dp目标与原暗色保持；SkyControls圆中心和标签按可用画布限制，窄屏大字不裁切。
+- `Arena.sound/drainSounds` 只输出本地有界64项{kind,x}事件，成功射击/跳跃/换弹/拾取/治疗/装备/实际伤害/爆炸/回合转换才发声；没有系统音频依赖。`sound.mjs`加载14份网上下载的CC0原始素材（来源/许可/SHA集中`modules/games/sky-island/audio/SOURCES.md`），GameSound注入AudioContext工厂与fetch，缓存固定14种，最多24音源，位置声像与压缩限幅。`screen.mjs`每帧排空一次，可信用户操作解锁音频，音效按钮可静音，网络失败/后台停止当前声音，隐藏时丢弃旧事件，pagehide关闭上下文；设备音频不可用不影响房间/玩法。音效在电脑公共画面播放，不更改手机系统音量或采集声音。
+- 静态路由allowlist仅新增 `/sound.mjs`及14条固定`/audio/<原文件名>`；主桥保持不透明输入，宿主不解析玩法或声音。不引入第三方运行库；素材原样嵌入EXE，无运行时外网依赖。首次手势立即resume，再并行加载/解码，开局等加载终态（失败仍可玩）；单文件≤1MiB/时长≤5秒/超时10秒，close取消请求且迟到解码不回填。声音API按[Web Audio规范](https://www.w3.org/TR/webaudio/)的用户激活、resume/suspend/close约束处理。
+- 回归：Node engine/aim/solo/sound四组，模块JVM、SkyInputDeviceTest/SkyAimSettingsDeviceTest、签名实际宿主SkyGyroHostTest与scripts/check-sky-gyro.py；`scripts/check-sky-sound.mjs --ticket ... --owner ... --output <独立目录> --exe <本轮EXE>`校验实际EXE路由/真实用户点击/真实AudioBufferSource、14种OfflineAudioContext PCM及1280/800布局。先FIFO，明确emulator-5580，运行中冻结源码。真实手机按键/OEM、手感、多玩家及实际扬声器/耳机听感归唯一真机清单。
+
 ## 手动更新与单人（1.3）
 
 计划docs/plans/Game_Update_Solo.md，实现233d1b8、发布3c5347e；#1223/#1225/#1226通过，#1222/#1224仅复用有效子范围。#1227固定94c4b8b合入，#1228主包0.2.29/code32及双端游戏1.3/code4与对应公告已发布，公网六完整SHA与实际EXE1.2→1.3更新通过。准确状态集中docs/verification/Game_Update_Solo_2026-10-26.md，下方1.2为前次基线，实体RD108仍待集中。

@@ -2,7 +2,7 @@ plugins { id("com.android.application"); kotlin("android") }
 android {
  namespace="dev.linkos.skyisland"
  compileSdk=36
- defaultConfig { applicationId="dev.linkos.skyisland";minSdk=31;targetSdk=36;versionCode=4;versionName="1.3.0";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
+ defaultConfig { applicationId="dev.linkos.skyisland";minSdk=31;targetSdk=36;versionCode=5;versionName="1.4.0";testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_21;targetCompatibility=JavaVersion.VERSION_21 }
 }
 kotlin { jvmToolchain(21) }

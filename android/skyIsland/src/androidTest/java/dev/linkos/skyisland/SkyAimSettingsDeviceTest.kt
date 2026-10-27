@@ -19,6 +19,12 @@ class SkyAimSettingsDeviceTest {
             val file=File(folder,"aim.json")
             for(text in listOf("{}","{\"v\":1,\"sensitivity\":4000}","{\"v\":1,\"sensitivity\":100.0}","{\"v\":1,\"sensitivity\":100,\"other\":1}","x".repeat(1025))){file.writeText(text);assertEquals(100,settings.load())}
             settings.save(100);assertEquals(100,settings.load())
+            file.writeText("{\"v\":1,\"sensitivity\":175}")
+            assertEquals(175,settings.load());assertTrue(settings.loadGyro())
+            settings.saveGyro(false);assertEquals(175,settings.load());assertFalse(SkyAimSettings(folder).loadGyro())
+            settings.save(200);assertFalse(settings.loadGyro());assertEquals(200,settings.load())
+            settings.saveGyro(true);assertTrue(settings.loadGyro())
+            file.writeText("{\"v\":2,\"sensitivity\":200,\"gyro\":\"false\"}");assertEquals(100,settings.load());assertTrue(settings.loadGyro())
         }finally{folder.deleteRecursively()}
     }
 }
