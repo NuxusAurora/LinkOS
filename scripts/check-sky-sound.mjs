@@ -41,6 +41,24 @@ try{
   // a running control state while delegating every buffer/source/panner operation to real Web Audio.
   const render=await evaluate(`(async()=>{const {GameSound,SOUND_KINDS}=await import('/sound.mjs');const rows=[];for(const kind of SOUND_KINDS){const c=new OfflineAudioContext(2,22050*5,22050);const sound=new GameSound();sound.context={state:'running',decodeAudioData:(...a)=>c.decodeAudioData(...a),createBufferSource:(...a)=>c.createBufferSource(...a),createStereoPanner:(...a)=>c.createStereoPanner(...a)};await sound.load();sound.output=c.destination;sound.play([{kind,x:800}]);const buffer=await c.startRendering();const pcm=buffer.getChannelData(0);const rms=Math.sqrt(pcm.reduce((s,n)=>s+n*n,0)/pcm.length);if(!(rms>.001))throw Error(kind+' silent '+rms);rows.push({kind,rms,duration:sound.buffers.get(kind).duration});sound.stop();}return rows;})()`);
   assert.equal(render.length,14);
+  if(args.arena==='yes'){
+    await click('#lobby');await delay(100);
+    assert.equal(await evaluate('document.querySelector("#map-select").options.length'),10);
+    await evaluate('document.querySelector("#add-bot").click();document.querySelector("#add-bot").click()');
+    assert.equal(await evaluate('document.querySelectorAll("#seats select").length'),4);
+    const maps=[];
+    for(let index=0;index<10;index++){
+      const label=await evaluate(`(()=>{const s=document.querySelector('#map-select');s.value='${index}';s.dispatchEvent(new Event('change'));return s.selectedOptions[0].textContent;})()`);
+      await delay(100);await click('#start');await delay(300);
+      const state=await evaluate('({playing:!document.querySelector("#arena").hidden,players:document.querySelector("#players").children.length,map:document.querySelector("#map").textContent,text:document.querySelector("#players").textContent})');
+      assert.equal(state.playing,true);assert.equal(state.players,4);assert.ok(state.map.includes(label));assert.ok(state.text.includes('命'));
+      maps.push({label,...state});
+      if(index===0||index===9){const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(join(output,`arena-map-${index}.png`),Buffer.from(shot.data,'base64'));}
+      if(index!==9){await click('#lobby');await delay(100);assert.equal(await evaluate('document.querySelector("#room-page").hidden'),false);}
+    }
+    const weapons=await evaluate("import('/weapons.mjs').then(m=>Object.keys(m.WEAPONS).length)");assert.equal(weapons,21);
+    writeFileSync(join(output,'arena-result.json'),JSON.stringify({maps,weapons},null,2));
+  }
   for(const width of [1280,800]){await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});await delay(200);assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'horizontal overflow');const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(join(output,`sky-sound-${width}.png`),Buffer.from(shot.data,'base64'));}
   assert.deepEqual(errors,[]);writeFileSync(join(output,'sound-result.json'),JSON.stringify({actual,render,errors},null,2));
   console.log(`PASS: actual EXE route/page, trusted start -> ${actual.starts} real AudioBufferSource starts; mute stops playback; 14 OfflineAudioContext effects contain PCM; 1280/800 layout and no JS errors`);

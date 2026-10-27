@@ -26,7 +26,7 @@ export function botInput(arena, player, {map:MAP,rules:RULES,hitTime}) {
     if(player.jumps===2||player.vy> -100){input.jump++;player.botJumpAt=arena.time+.3;}
   }
   if(player.ammo<1&&player.spare>0&&player.reloadUntil===0)input.reload++;
-  if(player.item==='medical'?player.hp<=60:player.item==='machinegun'?player.machineUntil===0:player.item&&Math.abs(dx)<650&&!blocked)input.use++;
+  if(arena.time>=player.secondaryAt&&Math.abs(dx)<650&&!blocked)input.use++;
   if(player.ammo===0&&player.spare===0){const crates=arena.pickups.filter(p=>p.kind==='ammo'&&p.ready<=arena.time).sort((a,b)=>Math.hypot(a.x-player.x,a.y-player.y)-Math.hypot(b.x-player.x,b.y-player.y));if(crates[0])input.move=Math.sign(crates[0].x-player.x);}
   return input;
 }

@@ -44,6 +44,21 @@ import java.io.File
             waitFor {host=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull{it is EmbeddedGameActivity};host?.let{field(it,"module")}?.let{field(it,"core")}!=null}
             withTimeout(12000){runtime.gameRoom.state.first{it.phase=="ready"&&runCatching{JSONObject(it.reply).optInt("seq")>0}.getOrDefault(false)}}
             val reply=JSONObject(runtime.gameRoom.state.value.reply);assertEquals("waiting",reply.getString("phase"));assertEquals(100,reply.getInt("hp"))
+            assertTrue(reply.getBoolean("dropSupported"))
+            assertEquals(5,reply.getInt("lives"));assertEquals("rifle",reply.getString("weapon"));assertEquals("步枪",reply.getString("weaponLabel"))
+            val module=field(host!!,"module")!!
+            waitFor {field(module,"allowDrop")==true}
+            val pad=field(module,"pad") as android.view.View
+            val before=JSONObject(runtime.gameRoom.state.value.reply).getInt("seq")
+            withContext(Dispatchers.Main){
+                val x=pad.width*.17f;val y=pad.height*.54f;val r=minOf(pad.width*.115f,pad.height*.29f)
+                for((action,py) in listOf(android.view.MotionEvent.ACTION_DOWN to y,android.view.MotionEvent.ACTION_MOVE to y+r*.8f,android.view.MotionEvent.ACTION_UP to y+r*.8f)){
+                    val event=android.view.MotionEvent.obtain(0,1,action,x,py,0)
+                    try{pad.onTouchEvent(event)}finally{event.recycle()}
+                }
+            }
+            withTimeout(12000){runtime.gameRoom.state.first{runCatching{JSONObject(it.reply).optInt("seq")>before+1}.getOrDefault(false)}}
+            assertEquals(1,(field(pad,"drop") as Number).toInt())
             assertEquals(devices,runtime.controller.state.value.devices);assertEquals(connected,runtime.controller.state.value.connectedId)
             assertTrue(runtime.games.state.value.id.isEmpty())
             val owners=field(runtime,"foregroundOwners") as Set<*>

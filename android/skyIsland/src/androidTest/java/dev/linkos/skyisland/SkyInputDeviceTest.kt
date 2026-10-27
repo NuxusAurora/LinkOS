@@ -32,4 +32,12 @@ import org.junit.runner.RunWith
   v.gyro(.5f,.5f);v.calibrate();val p=JSONObject(v.packet(1,1));assertEquals(0.0,p.getDouble("aimX"),0.0);assertEquals(0.0,p.getDouble("aimY"),0.0)
  }}
  @Test fun aim_wraps_and_release_does_not_create_button_edges(){val i=InstrumentationRegistry.getInstrumentation();i.runOnMainSync{val v=SkyControls(i.targetContext){};v.active=true;repeat(100){v.gyro(0f,1f)};val p=JSONObject(v.packet(1,4));assertTrue(kotlin.math.abs(p.getDouble("aim"))<=Math.PI);v.releaseAll();val q=JSONObject(v.packet(2,4));assertEquals(0,q.getInt("jump"));assertEquals(0,q.getInt("reload"));assertEquals(0,q.getInt("use"));assertEquals(4,q.getInt("team"))}}
+ @Test fun down_stick_only_sends_drop_when_supported_and_rearms(){val i=InstrumentationRegistry.getInstrumentation();i.runOnMainSync{
+  val v=SkyControls(i.targetContext){};v.layout(0,0,1600,650);v.active=true
+  fun touch(action:Int,x:Float,y:Float){val e=MotionEvent.obtain(0,1,action,x,y,0);try{v.onTouchEvent(e)}finally{e.recycle()}}
+  touch(0,272f,351f);touch(2,272f,500f);repeat(5){touch(2,272f,500f)}
+  assertFalse(JSONObject(v.packet(1,1)).has("drop"));assertEquals(1,JSONObject(v.packet(2,1,true)).getInt("drop"))
+  touch(2,272f,351f);touch(2,272f,500f);assertEquals(2,JSONObject(v.packet(3,1,true)).getInt("drop"))
+  touch(3,272f,500f);assertEquals(2,JSONObject(v.packet(4,1,true)).getInt("drop"))
+ }}
 }

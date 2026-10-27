@@ -36,7 +36,7 @@ test('item, damage, explosion and round transitions emit their actual outcomes',
   a.damage(p,30);a.use(p);assert.deepEqual(a.drainSounds().map(s=>s.kind),['hit','heal']);
   a.explode({x:1500,y:100,owner:'p',team:1,radius:100,damage:100});assert.equal(a.drainSounds()[0].kind,'explode');
   p.item='machinegun';a.use(p);a.use(p);assert.deepEqual(a.drainSounds().map(s=>s.kind),['equip']);
-  a.damage(p,1000);a.checkWinner();assert.deepEqual(a.drainSounds().map(s=>s.kind),['eliminate','end']);
+  p.lives=1;a.damage(p,1000);a.checkWinner();assert.deepEqual(a.drainSounds().map(s=>s.kind),['eliminate','end']);
   a.checkWinner();assert.equal(a.drainSounds().length,0);a.lobby();a.start();assert.deepEqual(a.drainSounds().map(s=>s.kind),['start']);
 });
 test('engine queue is bounded and draining never replays old events',()=>{
