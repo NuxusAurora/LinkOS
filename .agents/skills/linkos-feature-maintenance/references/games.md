@@ -36,3 +36,11 @@
 协议`game-room-v1.json`，计划`docs/plans/Sky_Island_Room.md`。验证入口：原Node引擎测试、独立Cargo测试、check-game-room-transport.py、core GameRoomTest、API36 GameRoomDeviceTest及check-game-room-session.mjs（实际WebView房间QR、错误pin拒绝、不改信任、独立输入ACK、背景清理）。本轮#1193第一阶段自动/模拟器范围通过；精确裁剪图用PURE_BARCODE，实际相机/多手机/OEM/原生房间按钮仍待实体。准确证据与失败更正集中docs/verification/Sky_Island_Room_2026-10-26.md。
 
 游戏专用guest的GameBridgeService不登记核心foregroundOwners，避免游戏租约启动或保活其他业务自动连接；原可信游戏路径仍保留原owner生命周期。GameRoomDeviceTest断言guest时无核心GameBridgeService owner。
+
+## 首次正式分发维护（0.2.28）
+
+入口 `scripts/server/publish-sky-island.py` 与 `scripts/server/linkos-updates.conf` 的固定 games/sky-island 路由。客户端固定域/host_api=1/同主APK签名和私有加载契约不变，主程序不捆绑游戏。两平台1.1.0、Android code2；准确阶段与摘要集中 Release_0.2.28_2026-10-26。
+
+更新步骤：FIFO固定源码后运行原 package-sky-island.ps1，核对两端载荷与实际fixture/原公钥签名；独立上传根必须为 `/home/ubuntu/linkos-sky-island-release-<标识>`。加入原发布脚本、publication.json（且仅 app_version/source_commit/first_stage_ticket）和全文件 package-sha256.json。根文件/平台/大小/URL/SHA集合严格校验；先通过原主发布器更新匹配 app_version 及路由，再执行一次专用发布器。复用 aurora-release.lock，已存在版本目录拒绝，失败恢复自己 latest、保留不可变已写目录；失败停止，不自动重放/覆盖。手柄的 modules/gamepad 与游戏的 games/sky-island 各自拥有清单，不互相替代。
+
+验证：`py -3 -X utf8 -B scripts/tests/sky-island-publication.test.py` 7项覆盖固定双平台、签名缺失、篡改、未知文件/外域和公告无损追加；实际发布前另核原公钥与三个组件manifest/payload。发布后读回原JSON/原始签名、完整载荷SHA、官网对应版本公告及Nginx语法/路由。第一阶段#1197中游戏签名宿主3通过，真实扫码/多人/原生大厅仍RD-105–107；不能把发布当成这些项通过。

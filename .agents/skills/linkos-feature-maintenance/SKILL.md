@@ -248,3 +248,5 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.md#usb-外接蓝牙兼容2026-10-25)：WinRT优先/原生RFCOMM后备、系统错误码、安全/资源归属；阶段与限制集中USB_Bluetooth_Compatibility_2026-10-25，实体未测不当通过。
 
 0.2.24/code27已发布服务器：USB蓝牙兼容实现0e2afea，#1128第一阶段/#1129原导出/#1130固定51af1a6合入/#1131一次原publisher、五公网JSON/四完整SHA及对应双平台公告通过。精确0.2.23基线、原签名/版本/确认保持；实体RD-102和原更新矩阵待集中。本地/服务器本任务包、备份和原始资料已清，准确结果/摘要/限制集中USB_Bluetooth_Compatibility_2026-10-25记录，未代装日常或推送源码。
+
+0.2.28/code31发布链路与手柄1.3/游戏1.1分发维护见 references/package-delta.md、references/phone-gamepad.md、references/games.md；第一阶段#1197通过，实际发布/失败更正/清理集中 docs/verification/Release_0.2.28_2026-10-26.md，实体仍唯一清单。

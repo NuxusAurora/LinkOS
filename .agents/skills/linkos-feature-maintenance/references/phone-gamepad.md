@@ -66,3 +66,6 @@
 
 ## 游戏共享签名宿主（2026-10-26）
 EmbeddedModulePackage默认SignedFeatureSpec.GAMEPAD保持原ID/源/目录/入口，下载代际和锁归该Spec；SKY_ISLAND有独立代际/目录，不互相取消。Windows仅抽出signed_payload验签/有界下载基本操作，无游戏/手柄规则。原宿主8项在#1184通过；实际阶段和后续main陀螺仪同步复验集中Sky_Island_2026-10-26。
+
+## 0.2.28 配套手柄分发
+内嵌1.3.0/code4沿用原 android-embedded-only 配方、公钥及host_api=1，保留旧android/1与Windows1.0.0，不重发不可变旧载荷。#1197正式同签载荷、原公钥manifest验签和API36宿主8项有效通过，音量/体感源码与既有#1177证据对应；准确发布、清理集中Release_0.2.28_2026-10-26。实体OEM/实际游戏仍RD-104待集中。
