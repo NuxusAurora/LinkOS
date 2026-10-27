@@ -21,7 +21,7 @@
 
 # LinkOS 运行与验证
 
-原创枪战1.6/code7：黑色子弹/轨迹、手机明显抖动起跳，空中第二次抖动二跳，落地恢复；原上推/A键保留，抖动独立于体感瞄准开关。先静稳片刻，设置展开/失焦/后台停止传感器。实现ad412d9、#1263第一阶段与限定解耦通过，1.5已发布并装双端；1.6当前发布进度及精确载荷/失败更正集中[记录](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)。复验入口[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md#黑色子弹与抖动跳跃16)及scripts/check-sky-shake.py，真实OEM阈值/手感/多人仍RD-110待集中。
+原创枪战1.6/code7：黑色子弹/轨迹、手机明显抖动起跳，空中第二次抖动二跳，落地恢复；原上推/A键保留，抖动独立于体感瞄准开关。先静稳片刻，设置展开/失焦/后台停止传感器。实现ad412d9、#1263第一阶段与限定解耦通过，#1268双端包/同版公告已发布且电脑已更新；手机因USB断开尚未更新，可在手机设置→游戏点击更新至1.6。精确载荷/失败更正集中[记录](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)。复验入口[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md#黑色子弹与抖动跳跃16)及scripts/check-sky-shake.py，真实OEM阈值/手感/多人仍RD-110待集中。
 
 游戏更新/单人操作：已发布主程序0.2.29/code32安装游戏后显示“更新”和版本，先更新两端主程序，再点游戏更新到1.3/code4；Windows游戏运行中先停止，手机激活新版前关闭自身控制器/房间，保留灵敏度配置。一台手机扫码后无须添加人机即可开始，死亡/离开结束；多人仍至少两队。准确发布/完整摘要与清理见[记录](docs/verification/Game_Update_Solo_2026-10-26.md)，源码边界与重跑入口见[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md#手动更新与单人13)，实体RD108待集中。
 
