@@ -44,3 +44,5 @@
 更新步骤：FIFO固定源码后运行原 package-sky-island.ps1，核对两端载荷与实际fixture/原公钥签名；独立上传根必须为 `/home/ubuntu/linkos-sky-island-release-<标识>`。加入原发布脚本、publication.json（且仅 app_version/source_commit/first_stage_ticket）和全文件 package-sha256.json。根文件/平台/大小/URL/SHA集合严格校验；先通过原主发布器更新匹配 app_version 及路由，再执行一次专用发布器。复用 aurora-release.lock，已存在版本目录拒绝，失败恢复自己 latest、保留不可变已写目录；失败停止，不自动重放/覆盖。手柄的 modules/gamepad 与游戏的 games/sky-island 各自拥有清单，不互相替代。
 
 验证：`py -3 -X utf8 -B scripts/tests/sky-island-publication.test.py` 7项覆盖固定双平台、签名缺失、篡改、未知文件/外域和公告无损追加；实际发布前另核原公钥与三个组件manifest/payload。发布后读回原JSON/原始签名、完整载荷SHA、官网对应版本公告及Nginx语法/路由。第一阶段#1197中游戏签名宿主3通过，真实扫码/多人/原生大厅仍RD-105–107；不能把发布当成这些项通过。
+
+0.2.28配套游戏1.1.0已由#1201首次正式发布，两平台清单/原签名/完整载荷与客户端实际HTTPS下载卸载通过；原生房间操作/实体多人仍RD-105–107。用户随后反馈旋转瞄准几乎不变，另以sky-gyro-calibration修复，不能把本次发布校验扩展为该行为通过。

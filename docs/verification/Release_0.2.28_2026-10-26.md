@@ -1,6 +1,6 @@
 # LinkOS 0.2.28 / code31（2026-10-26）
 
-状态：实现3a033ac77ea6200cb3829ff1d43cdcf0ff49378c，第一阶段 #1197 通过，待固定导出、main 合入及正式发布。最新主线基线 f989e71ebaa2ec4a672e5538ad092e232b03433b；独立分支 codex/release-028。
+状态：0.2.28/code31、手柄1.3.0/code4及游戏1.1.0/code2已正式发布；#1197验证/#1198导出/#1199固定合入/#1201一次发布及公网验证通过。实现3a033ac77ea6200cb3829ff1d43cdcf0ff49378c。最新主线基线 f989e71ebaa2ec4a672e5538ad092e232b03433b；独立分支 codex/release-028。
 
 ## 范围与边界
 
@@ -35,7 +35,34 @@ Windows差分接近完整包，不宣称显著节省；Android按原条件选择
 
 ## 发布与清理
 
-尚未导出或发布；本轮缓存/原始资料在 D:/tool/LinkOS/.builds/release-028-20261026，任务仍依赖，暂保留。完成并核验后按项目规则删除本任务无依赖包、暂存、备份和原始资料，只留文字摘要。
+服务器暂存/备份和本轮本地无依赖包、原始资料、构建缓存已清。唯一必要依赖（精确0.2.28主APK与仪器APK）已交给后续 sky-gyro-calibration 任务独立 host 缓存，后续任务结束再清理；不依赖本轮旧构建目录。
 
 ## 固定导出 #1198
 原package-release.py绑定实现3a033ac/#1197与精确0.2.27；两端差分再次逐字节重建，主发布器/手柄发布器/游戏发布器严格validate通过。三可选组件原公钥与签名载荷已在#1197核验。归档56,671,438字节，SHA256 e424f5dee51024b94c7b884b042d6eba31136708726667aa4cbb2dcef5848711；旧公告页SHA180d5d80，预览保持所有旧公告原始字节。尚未写服务器。
+
+## 正式合入与发布 #1199 / #1201
+
+#1199 将 main 从 f989e71 固定快进 c2ecb20ca90b7ee7bb6e73b8e6b73439c8167995，693个被测输入规范SHA一致、主线干净，随后立即释放。#1201 曾按FIFO等待前序Windows测试，不抢占。
+
+已上传固定归档并核对服务器 SHA；原 publish-linkos.py、android-embedded-only publish-gamepad.py、专用 publish-sky-island.py、同版公告脚本各执行一次且均返回 published。Nginx语法/重载及服务器路由通过，原Windows手柄1.0.0、旧独立Android源、旧正式版本保留。
+
+公网5个主JSON、三个可选manifest及原始Minisign签名与固定上传字节一致；官网index/app/tools版本/下载入口正确。七个新载荷均以256KiB有界206/Content-Range分段完整读取，所有完整SHA256匹配上表和以下组件摘要。公告页SHA256 3a247c5b56b946c4a22b06706c16295fba3006b60bae1ee0d95b05caa8bb0565，与唯一源预览一致；移除新article可恢复旧页SHA 180d5d803ef0e68a261b625e8132ecc0125bfc9dcabc910f8791a7265ca14594，保留旧公告原始字节。
+
+| 新可选载荷 | 字节 | SHA256 |
+| --- | ---: | --- |
+| 手柄 Android 1.3.0/code4 | 2533708 | 67ffe0acd8c209b027ddd8b3f964bbef518884967b76d7cd6f01206a4100ac56 |
+| 空岛枪战 Android 1.1.0/code2 | 2483524 | 64c40e13a56b48b9776c4db508f9e8fc389ee28dcec4e9473986884a9795511b |
+| 空岛枪战 Windows 1.1.0 | 1799168 | cde51207fde04a66be3679eab3ec661711fae1862f01c4e89fcb44287853959d |
+
+包内实际EXE SHA256 517211ca7ede4e790a30df3b7503172cd21eaf805227982a6de461ba6903fe29；另一个全新 r028-published 实例经原认证API完成真实HTTPS游戏下载与独立卸载，游戏未自动运行、手柄状态及原顶层持久文件摘要保持，进程正常退出0。该结果不代表实体扫码/体感/多人通过。
+
+服务器同 aurora-release 锁下删除本轮唯一上传归档、4个暂存目录及精确 linkos-0.2.28-20261027031244 备份，共39文件、144,381,467逻辑字节。删除前后七正式载荷、latest与公告摘要保持，六个清理目标实际不存在；正式网站和新旧载荷不在清理范围。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.28/LinkOS-0.2.28-setup.exe) / [Android 12+](https://nuxusaurora.cn/updates/linkos/android/31/LinkOS.apk) / [同版本公告](https://nuxusaurora.cn/projects/linkos/updates/)。未代装日常、未推送源码。
+
+## 后续用户反馈
+
+用户在发布完成时追加空岛枪战控制器的灵敏度默认100、调零和“旋转手机瞄准几乎不变”反馈，明确不是手机手柄。另开独立 sky-gyro-calibration 设计维护；本轮1.1.0的发布/字节验证成功不能充当该问题已修复。此前实体体感/手感仍未验收。
+
+## 本地收尾
+核对精确绝对路径、所属进程已停止、无Git跟踪与重解析点后，删除本轮cache、Android/Windows生成目录及r028-release/r028-published两个隔离profile，共10,116文件、2,921,737,631逻辑字节；11个目标均实际不存在。两个依赖junction已解除，共享.tools/node_modules目标保持。原始包、日志、截图/XML、回执、临时脚本与Rust验证包装已不可用，可按源码/配方及正式不可变URL重建。逻辑字节不是实测净磁盘释放量。main收尾及管理工作区归档待后续队列完成；后续gyro任务host依赖已另存且仍在使用。
