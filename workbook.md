@@ -1,5 +1,15 @@
 # Workbook
 
+## task: arena-shooter-replacement-20261027
+- 状态：实现c1735d7已提交；#1253组合第一阶段通过、测试资源已释放，RD-110实体待集中；正在提交维护/交接并排队合入main，随后清理任务缓存。
+- 目标：以参考横版枪战替换空岛射击，保留房间及手机多人控制。
+- 范围：游戏引擎、画面、手机控制及对应维护和验证文档；21原创枪型、10原创布局、穿台/生命/击退、圆头角色与森林场景、大厅中止对局及实际房间输入验证；主程序只转发原不透明协议。
+- 共享资源：测试 FIFO；不使用其他任务的发布资源。
+- 缓存：C:/Users/jacky/AppData/Local/Temp/codex-work/LinkOS/arena-shooter-replacement-20261027（录屏帧）；D:/tool/LinkOS/.builds/arena-shooter-replacement-20261027（本轮构建、签名夹具与测试输出）；本 worktree 的 .builds/arena-shooter-replacement（运行脚本）。
+- 协作：空岛 1.4 发布任务进行中，保留其工作和资源。
+- 依赖：本worktree/windows/node_modules为指向D:/tool/LinkOS/windows/node_modules的自建junction，收尾只解除链接，保留共享目标。
+
+
 ## task: sky-controls-delivery-20261027
 - 负责人：当前聊天主代理；状态：核对与准备。
 - 目标：按用户“更新电脑和手机”将已验收空岛1.4/code5发布并更新日常两端；原数据/设置保持，不推送源码。

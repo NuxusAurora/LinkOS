@@ -1,0 +1,46 @@
+# 横版枪战原创替换 · 2026-10-27
+
+## 版本与范围
+
+- 基线`21a80b08d0f3c97502b9fce91a38a85d44fce47d`，实现`c1735d7f6656c62a4025b20cfaae6f0c4d9e75e4`，分支`codex/arena-shooter-replacement`。双端游戏1.5.0，Android code6；主程序0.2.29/code32与模块/包ID保持。
+- 用户选择原创实现：21枪型配置、10原创布局、森林/圆头角色、武器箱和主副射击、二段跳/穿台、击退、5命重生、自由/分队对抗、人机和中止回大厅。非原作源码/素材移植；没有战役、占点、皮肤编辑或原作逐项还原。重生1秒等数值为本版本设计。
+
+## 第一阶段证据
+
+#1253最终组合通过；#1251/#1252整体曾失败，仅复用下列明确且未变的有效子范围：
+
+- Node47项：engine/aim/solo/sound/drop/maps/weapons，含严格输入、旧字段兼容、计数单调、二段跳/穿台落地、多命/终局、击退、地图实例隔离/连通性、21配置射击及冷却、武器箱和声音生命周期。
+- 独立Cargo target：`cargo test --offline --locked --manifest-path modules/games/sky-island/Cargo.toml` 1/1；release成功。
+- `:skyIsland:testDebugUnitTest :skyIsland:assembleDebug :skyIsland:assembleDebugAndroidTest :skyIsland:lintDebug`通过；JVM10/10，仅已有scaledDensity弃用提示。API36官方LinkOS_API36/emulator-5580模块仪器6/6通过，含下推阈值/重置、默认不发drop、显式支持才发及原音量键/体感/取消行为。
+- #1252实际候选EXE + Edge headless：`node scripts/check-sky-sound.mjs --ticket ... --owner ... --output ... --exe ... --arena yes`。真实按钮加入四个人机，十图逐一开局/返回大厅、21配置加载；1280/800无横向溢出与JS异常。最终森林/暮色、四玩家状态与角色截图已检查。真实AudioBufferSource播放、静音停止、14份原CC0音效OfflineAudioContext输出非零PCM；未算作实体听感通过。
+- 正式官网宿主0.2.29/code32 APK完整SHA`c577b3ac90e03909bc531d90aec986ef1cd104062d17eebf2dd9bcb84b78e3f2`。原打包签名器核对同签、包名/版本/无launcher及Minisign清单。`SkyGyroHostTest`实际内存加载新签名组件，布局/设置/调零通过；`scripts/check-sky-gyro.py`驱动原生SensorManager四方向yaw/pitch、忽略twist和失焦释放通过。
+- #1253实际EXE临时TLS房间、Edge页面QR→API36正式宿主`GameRoomDeviceTest`通过。错误pin拒绝，不新增绑定/信任；回执5命、枪型/标签、dropSupported正确；新控制器下推计数与连续输入回执通过；后台关闭租约、无核心前台服务owner。测试使用动态CDP端口；`check-game-room-session.mjs --port`可指定。
+
+被测25个源码/测试/契约文件原始字节摘要`62190bb141fa493eeef1c5ac68e3caa49f87a702228dc8c111d92ef565e2d13f`（排序相对路径+分隔符+内容）；之后仅`protocol.status`说明更新并静态JSON解析，行为/向量未改。EXE SHA256 `9909d88b0714d8eafdb1d49a8042f6854b57cfa2c189b37124193be1d6dbcfd6`；控制器APK SHA256 `d8d0499ce1d41f563bb0b752152ee154ea8b7c5b3a774288e80d2ed3a320cb78`。
+
+## 复跑配方
+
+先从被测worktree取全局FIFO。工具复用`D:/tool/LinkOS/.tools`内Cargo/Rustup、JDK21和gradle-home；`CARGO_TARGET_DIR`用新任务目录，Android用临时init脚本在`gradle.beforeProject`设置各项目`layout.buildDirectory`，不覆盖共享APK。正式AVD启动后等待`sys.boot_completed=1`，全部ADB显式`-s emulator-5580`。
+
+1. Node运行上述七组`*.test.mjs`；Cargo执行测试/release；Gradle执行上述skyIsland四任务。相同候选的通过结果无需无故重复。
+2. `scripts/package-sky-island.ps1 -ApkPath <模块APK> -ReferenceApkPath <核对SHA及同签的宿主APK> -ExePath <本轮EXE> -OutputDirectory <全新目录>`生成签名夹具，不上传。将android-embedded载荷改名为`<assets>/sky-island/payload.apk`，同目录放`latest.json/.sig`。
+3. Android `:app:assembleDebugAndroidTest -PgameTestAssets=<assets>`；独立`-p scripts/fixtures/sky-gyro-host -PtestOutput=<独立输出> -PfixtureAssets=<assets> assembleDebug`。只在AVD安装本轮测试APK和已核对的宿主；正式宿主包名/版本/签名不因测试更改。
+4. `check-sky-sound.mjs --arena yes`自启独立EXE与Edge profile；房间联调另启动同源EXE（`--stdio-game-v1`保持stdin），取ready端口/key后打开其真实页面，用独立Edge profile和动态CDP端口调用`check-game-room-session.mjs --port <CDP端口> --ticket ... --owner ... --output ...`。不输出或持久分享临时房间key。
+5. `SkyGyroHostTest#inline_percentage_zero_persistence_and_layout_use_actual_host`是普通仪器用例；原生体感必须由`check-sky-gyro.py --serial emulator-5580 --ticket ... --owner ... --output <新日志>`启动并注入。独立模块仪器运行`dev.linkos.skyisland.test/androidx.test.runner.AndroidJUnitRunner`。
+6. 确认自己启动的EXE/Edge/仪器、reverse及AVD结束，再释放票；实际手机、普通桌面实例和共享工具不处理。原始输出按任务清理规则删除，只保留新的文字摘要。
+
+## 失败更正
+
+- #1251树冠椭圆共用描边路径产生内部连线，视觉失败；改成单一轮廓，#1252实际截图确认修复。
+- #1252二维码裁剪实际截到页头，ZXing ChecksumException发生于连接前，未计联机通过。测试页固定1280×900、等待图片加载/滚入视口、拒绝越界裁剪并禁用截图扩展，#1253真实扫码链路通过。
+- #1252误直接运行需传感器注入驱动的原生体感用例，未注入导致yaw断言失败；改用原`check-sky-gyro.py`同票驱动后通过，没有为此修改生产代码。宿主设置布局用例独立通过。
+
+## 解耦复查
+
+通过，范围仅本轮与直接调用链：引擎持有规则/状态，冻结配置不反向依赖UI，画面及声音可替换；手机从回执取枪型标签，主程序保持不透明有界转发。输入协商随控制生命周期重置，回大厅清除局内资源；两个Arena状态隔离及实际后台释放均有证据。旧道具/回执兼容分支暂留，当前地图不生成旧道具，不表示全仓库零耦合。
+
+## 第二阶段与清理
+
+实体多手机、真实相机扫码、OEM音量/体感、网络延迟、听感和手感按唯一清单RD-110待用户集中真机测试。旧电脑/新手机及旧手机/新电脑的真实版本组合仍需实体复测。未发布、未代装日常、未推送Git。
+
+自有测试EXE/Edge、仪器APK及自启AVD已停止/移除；正式日常游戏PID27424保持。任务构建包、签名夹具、原始截图/日志、录屏抽帧和缓存在完成合入后按规则清理；只保留本记录的文字摘要，原用户录屏与共享依赖不清理。

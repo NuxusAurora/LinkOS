@@ -1,5 +1,15 @@
 # 游戏与空岛枪战
 
+## 横版枪战原创替换（1.5）
+
+用户选择原创实现，替换现有玩法但沿用模块ID/房间/手机控制。双端1.5.0/code6，实现`c1735d7`，#1253第一阶段组合通过；准确范围、失败更正与摘要集中`docs/verification/Arena_Shooter_Replacement_2026-10-27.md`，实体RD-110待集中，未发布。21枪型配置/10布局均是原创近似，不含原作战役、占点、皮肤编辑或逐项还原。
+
+`engine.mjs`持有5命/1秒重生、主副射击、穿台、击退、武器箱与胜负；`weapons.mjs`冻结枪型配置，`maps.mjs`冻结布局，`setMap`只允许大厅；地图副本、拾取与玩家状态按Arena隔离。`lobby`主动中止并清弹丸/特效/声音/连续输入。`forest-scene.mjs`与`fighter.mjs`只读绘制，Rust静态allowlist显式内嵌这些模块。旧道具兼容字段/分支暂留，但当前地图只生成弹药和武器箱。
+
+手机`SkyControls`左杆下推+0.55产生drop计数，回+0.30/释放重置；`EmbeddedSkyIsland`仅在当前回执`dropSupported=true`后发送，停止/失败/新加入清协商。B/音量下沿用use触发副射击，音量上主射击、Y换弹、上推/A跳跃；体感/瞄准/调零保持。回执可选`lives/weapon/weaponLabel`用于显示，手机不复制枪型表。主程序Kotlin/Rust桥继续有界不透明转发，协议说明见`protocol/game-v1.json`。
+
+更新时一起核查配置→引擎→回执→手机显示，以及返回大厅、死亡/重生、断连/后台和旧字段组合。先FIFO执行Node engine/aim/solo/sound/drop/maps/weapons、游戏Cargo测试/release、Android skyIsland JVM/APK/仪器/lint；`check-sky-sound.mjs --arena yes`以真实EXE页面检查十图四人机/音效/800与1280布局。`check-game-room-session.mjs --port`要求图片加载且QR位于1280×900视口，实际API36签名宿主`GameRoomDeviceTest`检查TLS/drop协商/回执与后台释放；体感原生用`check-sky-gyro.py`注入驱动，不能直接运行等待注入的用例。复跑配方及未测项见上述验证记录。
+
 ## 输入与音效（1.4，2026-10-27）
 
 本轮独立载荷1.4.0/Android code5，主程序/手柄及网络输入字段不变。第一阶段#1236组合通过，实体RD-109待集中；准确失败/有效子范围/未测项集中 `docs/verification/Sky_Controls_Sound_2026-10-27.md`；以下描述源码行为，不代替验收。
