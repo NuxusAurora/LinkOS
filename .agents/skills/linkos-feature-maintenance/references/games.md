@@ -46,3 +46,13 @@
 验证：`py -3 -X utf8 -B scripts/tests/sky-island-publication.test.py` 7项覆盖固定双平台、签名缺失、篡改、未知文件/外域和公告无损追加；实际发布前另核原公钥与三个组件manifest/payload。发布后读回原JSON/原始签名、完整载荷SHA、官网对应版本公告及Nginx语法/路由。第一阶段#1197中游戏签名宿主3通过，真实扫码/多人/原生大厅仍RD-105–107；不能把发布当成这些项通过。
 
 0.2.28配套游戏1.1.0已由#1201首次正式发布，两平台清单/原签名/完整载荷与客户端实际HTTPS下载卸载通过；原生房间操作/实体多人仍RD-105–107。用户随后反馈旋转瞄准几乎不变，另以sky-gyro-calibration修复，不能把本次发布校验扩展为该行为通过。
+
+## 二维点瞄准与同色准星（1.2）
+
+用户最终排除拧转，按docs/plans/Sky_Island_Gyro.md。Android SkyGyroMotion将显示旋转0–3下的X/Y映射到二维增量，Z忽略，100=每弧度一单位；SkyGyroInput拥有SensorManager注册/代次/取消，不依赖UI。SkyAimPoint拥有[-1,1]目标与触控合成；调零(.35,0)并重置积分时钟。SkyAimSettings私有AtomicFile/严格字段类型/25–400/1024字节，坏值100。SkyAimPanel原生整数滑条/250ms合并保存；无新窗口；展开停止采样，关闭按真实ready/焦点恢复。后台/失焦终止租约，旧回调不复活，触控降级保留。
+
+game-v1输入扩展为严格成对可选aimX/Y；主Kotlin/Rust桥仍转发不透明payload。半场800x450相对人物坐标，Windows aim.mjs统一目标钳制、连线、枪和发射角。点与人物重合不扣子弹/投掷道具；新点模式步枪/火箭沿线，旧角度模式保持散布。人机仍旧角度；所有P1–P4按槽位红蓝绿黄，线点同色标P编号，队伍看数字。新模块必须配1.2电脑游戏；旧角度控制器仍被新引擎接受。维护静态allowlist新增/aim.mjs，不能把规则移入主程序。
+
+测试：Node engine.test.mjs+aim.test.mjs共25；JVM SkyGyroMotionTest10读取protocol共享向量；模块SkyInputDeviceTest3+SkyAimSettingsDeviceTest1。精确已发布0.2.28宿主可用scripts/fixtures/sky-gyro-host独立测试APK：指定-PtestOutput与-PfixtureAssets，依赖必须匹配生产已解析图，避免打入旧Lifecycle；源码runner测试已包含生产签名安装/界面/实际原生传感器。scripts/check-sky-gyro.py要求当前worktree active票与显式AVD，注入yaw/pitch/roll并恢复；不当成实体或联网测试。最终第一阶段#1217与复用范围/失败更正见Sky_Island_Gyro_2026-10-26，实体仍RD105–107。
+
+仅游戏组件两端升1.2/code3，主程序/手柄不升级。发布器现支持成对同版组件公告：release-notes.md来自docs/game-releases/sky-island/1.2.0.md，release-notes.json仅version/platform=all/date/notes_sha256/page_base_sha256；两清单版本必须相同，旧公告字节必须保持；主发布版本仍须匹配publication.json app_version。原子更新两latest/官网对应双平台公告并校验，失败恢复自有latest与页面，不覆盖不可变版本。发布前验证原签名与全部文件集合，发布后读回JSON/签名/完整载荷和公告，12项发布器回归是离线检查，不能代替线上结果。
