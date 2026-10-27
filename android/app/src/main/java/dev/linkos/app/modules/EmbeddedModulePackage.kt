@@ -33,6 +33,7 @@ internal class EmbeddedModulePackage(private val context:Context,private val spe
     }
     private val folder get()=File(context.noBackupFilesDir,"modules/${spec.id}")
     private val record get()=AtomicFile(File(folder,"installed.json"))
+    private fun digest(bytes:ByteArray)=MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}
     internal data class Offer(val code:Long,val version:String,val size:Int,val sha:String,val url:String) {
         companion object {
             fun parse(bytes:ByteArray,spec:SignedFeatureSpec=SignedFeatureSpec.GAMEPAD):Offer {
@@ -46,11 +47,16 @@ internal class EmbeddedModulePackage(private val context:Context,private val spe
         }
     }
     fun installed():Boolean=synchronized(spec.lock){record.baseFile.isFile || File(folder,"installed.json.bak").isFile}
-    private fun verified():ByteArray {
+    private fun signedRecord():Pair<ByteArray,ByteArray> {
         val bytes=record.openRead().use{read(it,16384)}
         val r=JSONObject(bytes.toString(Charsets.UTF_8));require(r.keys().asSequence().toSet()==setOf("manifest","signature"))
         val decoder=Base64.getDecoder();val manifest=decoder.decode(r.getString("manifest"));val signature=decoder.decode(r.getString("signature"))
-        ModuleSignature.verify(manifest,signature);val offer=Offer.parse(manifest,spec)
+        require(manifest.size<=8192 && signature.size<=2048)
+        ModuleSignature.verify(manifest,signature);Offer.parse(manifest,spec);return manifest to signature
+    }
+    fun installedVersion():String?=synchronized(spec.lock){runCatching{Offer.parse(signedRecord().first,spec).version}.getOrNull()}
+    private fun verified():ByteArray {
+        val offer=Offer.parse(signedRecord().first,spec)
         val file=File(folder,"${offer.code}.apk");require(file.length()==offer.size.toLong()){"组件文件损坏，请卸载后重新下载"}
         val payload=file.inputStream().use{read(it,MAX)};checkPayload(offer,payload);return payload
     }
@@ -70,8 +76,8 @@ internal class EmbeddedModulePackage(private val context:Context,private val spe
             val output=record.startWrite();try{output.write(data);record.finishWrite(output)}catch(e:Throwable){record.failWrite(output);throw e}
         }catch(e:Throwable){file.delete();throw e}
     }
-    fun download(ensureActive:()->Unit={}) {
-        val started=synchronized(spec.lock){check(!installed()){"组件已下载"};spec.generation}
+    private data class Fetched(val manifest:ByteArray,val signature:ByteArray,val payload:ByteArray)
+    private fun fetch(ensureActive:()->Unit,current:Offer?=null):Fetched? {
         val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).connectTimeout(10,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(120,TimeUnit.SECONDS).build()
         try {
             fun get(url:String,max:Int)=client.newCall(Request.Builder().url(url).build()).execute().use{response->
@@ -79,8 +85,50 @@ internal class EmbeddedModulePackage(private val context:Context,private val spe
                 body.byteStream().use{read(it,max)}.also{ensureActive()}
             }
             val manifest=get(spec.base+"latest.json",8192);val signature=get(spec.base+"latest.json.sig",2048)
-            ModuleSignature.verify(manifest,signature);val offer=Offer.parse(manifest,spec);val payload=get(offer.url,offer.size);ensureActive();install(manifest,signature,payload,started)
+            ModuleSignature.verify(manifest,signature);val offer=Offer.parse(manifest,spec)
+            if(current!=null){
+                if(offer==current)return null
+                check(offer.code>current.code){"服务器游戏版本无效，已保留当前版本"}
+            }
+            val payload=get(offer.url,offer.size);ensureActive();return Fetched(manifest,signature,payload)
         }finally{client.connectionPool.evictAll();client.dispatcher.executorService.shutdown()}
+    }
+    fun download(ensureActive:()->Unit={}) {
+        val started=synchronized(spec.lock){check(!installed()){"组件已下载"};spec.generation}
+        val f=checkNotNull(fetch(ensureActive));ensureActive();install(f.manifest,f.signature,f.payload,started)
+    }
+    internal data class PendingUpdate(val manifest:ByteArray,val signature:ByteArray,val payload:ByteArray,val generation:Long,val recordHash:String)
+    private data class Baseline(val generation:Long,val hash:String,val offer:Offer)
+    private fun baseline():Baseline=synchronized(spec.lock){
+        check(spec==SignedFeatureSpec.SKY_ISLAND){"组件不支持此操作"}
+        val manifest=signedRecord().first
+        Baseline(spec.generation,digest(record.openRead().use{read(it,16384)}),Offer.parse(manifest,spec))
+    }
+    private fun unchanged(b:Baseline){check(spec.generation==b.generation && digest(record.openRead().use{read(it,16384)})==b.hash){"游戏更新已取消"}}
+    private fun stage(b:Baseline,f:Fetched):PendingUpdate?=synchronized(spec.lock){
+        unchanged(b);ModuleSignature.verify(f.manifest,f.signature);val o=Offer.parse(f.manifest,spec)
+        if(o==b.offer)return@synchronized null
+        check(o.code>b.offer.code){"服务器游戏版本无效，已保留当前版本"};checkPayload(o,f.payload)
+        PendingUpdate(f.manifest,f.signature,f.payload,b.generation,b.hash)
+    }
+    /** Prepare bytes first; the caller ends its controller/room lease before activation. */
+    fun prepareUpdate(ensureActive:()->Unit={}):PendingUpdate? {
+        val b=baseline();val f=fetch(ensureActive,b.offer);ensureActive()
+        return if(f==null)synchronized(spec.lock){unchanged(b);null}else stage(b,f)
+    }
+    internal fun prepareUpdate(manifest:ByteArray,signature:ByteArray,payload:ByteArray):PendingUpdate?=stage(baseline(),Fetched(manifest,signature,payload))
+    fun activateUpdate(next:PendingUpdate)=synchronized(spec.lock){
+        val b=baseline();check(next.generation==b.generation && next.recordHash==b.hash){"游戏更新已取消"}
+        ModuleSignature.verify(next.manifest,next.signature);val o=Offer.parse(next.manifest,spec);check(o.code>b.offer.code);checkPayload(o,next.payload)
+        val file=File(folder,"${o.code}.apk")
+        try{
+            check(!file.exists()||file.delete())
+            file.outputStream().use{out->check(file.setReadOnly());out.write(next.payload);out.fd.sync()}
+            val data=JSONObject().put("manifest",Base64.getEncoder().encodeToString(next.manifest)).put("signature",Base64.getEncoder().encodeToString(next.signature)).toString().toByteArray()
+            val out=record.startWrite();try{out.write(data);record.finishWrite(out)}catch(e:Throwable){record.failWrite(out);throw e}
+        }catch(e:Throwable){file.delete();throw e}
+        File(folder,"${b.offer.code}.apk").delete()
+        Unit
     }
     fun loadEntry():Class<*> = synchronized(spec.lock) {
         // Load only the verified bytes, never re-open a path after verification.

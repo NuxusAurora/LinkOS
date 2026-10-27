@@ -39,7 +39,7 @@ fn decode<T:serde::de::DeserializeOwned>(body:&[u8])->Result<T,u16>{serde_json::
 pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
     Ok(match (method,path) {
         ("GET","/v1/games/sky-island")=>Command::GameStatus,
-        ("POST","/v1/games/sky-island/action")=>{let c:ModuleAction=decode(body)?;if !["install","uninstall","open","stop"].contains(&c.action.as_str()){return Err(400)}Command::GameAction(c)},
+        ("POST","/v1/games/sky-island/action")=>{let c:ModuleAction=decode(body)?;if !["install","update","uninstall","open","stop"].contains(&c.action.as_str()){return Err(400)}Command::GameAction(c)},
         ("GET","/v1/modules/gamepad")=>Command::ModuleStatus,
         ("POST","/v1/modules/gamepad/action")=>{let c:ModuleAction=decode(body)?;if !["install","uninstall","stop","setup"].contains(&c.action.as_str()){return Err(400)}Command::ModuleAction(c)},
         ("GET","/v1/relay")=>Command::RelayStatus,

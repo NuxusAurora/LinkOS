@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "implemented; physical multiplayer and latency acceptance pending; not published",
+  "status": "implemented; current1.2 published, update-button/solo1.3 candidate awaiting validation",
   "game": "sky-island",
   "negotiation": "X-LinkOS-Games: 1 in request and response; existing authenticated trusted Wi-Fi sessions only; independent of gamepad",
   "limits": {
@@ -28,7 +28,7 @@
     "Phone pause/focus loss/unbind/death closes owned control, unregisters sensors and clears held input. Desktop disconnect/revoke removes only that peer; shutdown/uninstall stops owned window/process.",
     "Invalid helper/state never invokes another feature or arbitrary shell, path or URL. Window fixed loopback with fresh random capability, no Tauri remote capabilities.",
     "Initial three magazines include loaded20 plus two reserves. Y discards remainder, spends reserve and reloads1s. Regeneration first tick at11s since last damage, then10HP/s, capped100.",
-    "2-4 players /2-4 nonempty teams; desktop explicitly starts. Dead players spectate until next round. Teammate damage disabled; explosive self damage enabled. Original platform map."
+    "1-4 players; one player starts a solo round without bots and without immediate victory; solo ends on death/leave. For2-4 players at least2 nonempty teams; desktop explicitly starts. Dead players spectate until next round. Teammate damage disabled; explosive self damage enabled. Original platform map."
   ],
   "input_v1": {
     "fields": "Exactly seq,move,aim,fire,firePress,jump,use,reload,team; optional aimX and aimY must appear together, finite[-1,1]. seq strictly increasing1..2147483647. move finite[-1,1]; aim finite[-pi,pi]; fire bool; firePress/jump/use/reload nondecreasing integer0..2147483647; team1..4 changes only in lobby.",
@@ -38,7 +38,8 @@
   },
   "distribution": {
     "android": "games/sky-island/android-embedded/latest.json + raw Minisign signature; host_api=1; private noBackup modules/sky-island; verified DEX-memory entry dev.linkos.skyisland.EmbeddedSkyIsland(Activity); create/resume/pause/focus(boolean)/close; no standalone launcher or main Gradle dependency.",
-    "windows": "games/sky-island/windows-x86_64/latest.json + raw Minisign signature; fixed linkos-sky-island.exe. Independently removable optional-games/sky-island. --stdio-game-v1; bounded JSON lines peer/kind/payload, stdout peer/payload; first ready port/key."
+    "windows": "games/sky-island/windows-x86_64/latest.json + raw Minisign signature; fixed linkos-sky-island.exe. Independently removable optional-games/sky-island. --stdio-game-v1; bounded JSON lines peer/kind/payload, stdout peer/payload; first ready port/key.",
+    "update": "Explicit game-page Update on both main apps; fixed signed latest only, no downgrade or same-version mutation. New bytes fully verified before activation, failure/cancellation preserves installed package; Android controller aim settings retained. Windows active game must stop first. Store active record atomically, accept legacy package layout."
   },
   "vectors": [
     {

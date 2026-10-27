@@ -1,5 +1,13 @@
 # Workbook
 
+## task: game-update-solo-20261026
+- 状态：进行中，主代理；用户要求游戏更新按钮，并追加无须人机的一人游玩。
+- 基线：main e47e8950227a3e51737e5174c353ae63c8fbfec8；codex/game-module-update，独立worktree game-module-update/LinkOS。
+- 范围：Windows/Android游戏页、独立签名包检查/安全覆盖、Windows本机game API和契约；空岛引擎/开局UI/单人胜负；相关回归及功能指导。
+- 缓存：D:/tool/LinkOS/.builds/game-update-solo-20261026；只复用共享工具/依赖，APK/EXE/测试状态隔离。
+- 解耦约定：更新由包管理器拥有网络/版本/验签/原子激活，界面只触发命令并读版本/状态；有效新包准备好前保留旧包，停止自身游戏后激活，失败/取消旧包可用，不删手机aim.json，不碰手柄/信任。单人模式及胜负仅在独立游戏引擎，1人可开始并持续，2人以上仍要求不同队伍。
+- 验证：先FIFO，Node单人/多人/UI，Rust签名元数据/版本/原子替换/旧包兼容/API，Android新旧签名包/保存配置/取消回滚、默认宿主与游戏页大字，隔离实际EXE/API和单人游戏页面；实体范围后登记唯一清单。不推送。
+
 2026-10-24 release-022-20261024结束：49205e7/#1112必要签名包/精确0.2.21差分/API36更新及包内EXE通过，#1113固定导出/#1114固定dfea55e合入与一次原publisher、五公网JSON/四完整SHA/双平台公告核验通过；0.2.22/code25服务器已更新，实体仍RD-059/060/066/090/100待集中，未代装日常/发布GitHub/推送源码。服务器26文件80244273、本地12090文件2716942303逻辑字节自有包/原始资料/缓存与两junction已清，primary保护源码保留，共享依赖/用户数据/他任务保持。准确状态集中docs/verification/Release_0.2.22_2026-10-24.md；#1115仅十文档静态收尾。
 
 2026-10-24 album-thumbnails-20261024结束：实现1692a9b经#1109 core180/Rust10+243/Node38、双APK/lint/完整EXE、Edge懒加载及API36本地4项/实际TLS1项与限定解耦通过；JPEG57ms/MP4188ms及缓存<1ms仅模拟器样本，实体RD-090待集中，未安装日常/发布/推送。11604文件2439162944逻辑字节任务包/原始资料/缓存及自有依赖junction已删，共享依赖和其他未完成项目保留；沿用primary保护保留源码。准确版本/命令/摘要/限制集中docs/verification/Album_Thumbnails_2026-10-24.md。

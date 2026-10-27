@@ -3,7 +3,7 @@ use serde::{Serialize,Deserialize};use serde_json::{json,Value};
 use std::{collections::BTreeMap,path::PathBuf,sync::{Arc,Mutex,atomic::AtomicBool},time::Duration};
 use tokio::{sync::{mpsc,watch},io::{AsyncBufReadExt,AsyncWriteExt,BufReader}};use tokio_tungstenite::tungstenite::Message;use tauri::Manager;
 pub const GAME:&str="sky-island";
-#[derive(Serialize)]pub struct Snapshot{pub installed:bool,pub active:bool,pub phase:String,pub detail:String}
+#[derive(Serialize)]pub struct Snapshot{pub installed:bool,pub active:bool,pub phase:String,pub detail:String,pub version:Option<String>}
 struct Route{out:mpsc::Sender<Message>,id:String}
 struct Running{input:mpsc::Sender<String>,cancel:watch::Sender<bool>,done:watch::Receiver<bool>}
 struct Inner{routes:BTreeMap<String,Route>,running:Option<Running>,phase:String,detail:String}
@@ -17,9 +17,9 @@ fn hello(active:bool)->Message{Message::Text(json!({"v":1,"type":"game_hello","g
 impl Hub{
  pub fn new(root:PathBuf)->Arc<Self>{Arc::new(Self{root:root.join("optional-games").join(GAME),inner:Mutex::new(Inner{routes:BTreeMap::new(),running:None,phase:"idle".into(),detail:String::new()}),app:Mutex::new(None),busy:AtomicBool::new(false)})}
  pub fn set_app(&self,app:tauri::AppHandle){*self.app.lock().unwrap()=Some(app)}
- pub(crate)fn executable(&self)->PathBuf{self.root.join("linkos-sky-island.exe")}
+ pub(crate)fn executable(&self)->PathBuf{self.package_executable()}
  pub(crate)fn status(&self,phase:&str,detail:&str){let mut s=self.inner.lock().unwrap();s.phase=phase.into();s.detail=detail.into();}
- pub fn snapshot(&self)->Snapshot{let s=self.inner.lock().unwrap();Snapshot{installed:self.executable().is_file(),active:s.running.is_some(),phase:s.phase.clone(),detail:s.detail.clone()}}
+ pub fn snapshot(&self)->Snapshot{let version=self.installed_version();let s=self.inner.lock().unwrap();Snapshot{installed:self.root.join("active.json").is_file()||self.root.join("linkos-sky-island.exe").is_file(),active:s.running.is_some(),phase:s.phase.clone(),detail:s.detail.clone(),version}}
  pub fn attach(self:&Arc<Self>,peer:String)->(Guard,mpsc::Receiver<Message>){let(tx,rx)=mpsc::channel(8);let mut s=self.inner.lock().unwrap();let _=tx.try_send(hello(s.phase=="ready"));s.routes.insert(peer.clone(),Route{out:tx,id:String::new()});(Guard{hub:self.clone(),peer},rx)}
  fn event(s:&Inner,peer:&str,kind:&str,payload:&str)->Result<(),String>{s.running.as_ref().ok_or("请先在电脑打开游戏")?.input.try_send(json!({"peer":peer,"kind":kind,"payload":payload}).to_string()).map_err(|_|"游戏通道繁忙".into())}
  fn detach(&self,peer:&str){let mut s=self.inner.lock().unwrap();if s.routes.remove(peer).is_some(){if Self::event(&s,peer,"leave","").is_err(){if let Some(r)=&s.running{let _=r.cancel.send(true);}}}}
@@ -41,7 +41,7 @@ async fn bounded_line(reader:&mut BufReader<tokio::process::ChildStdout>,v:&mut 
 #[cfg(test)]mod tests{use super::*;
 #[test]fn shared_vectors(){let v:Value=serde_json::from_str(include_str!("../../../protocol/game-v1.json")).unwrap();for row in v["vectors"].as_array().unwrap(){assert_eq!(row["valid"].as_bool().unwrap(),parse(row["text"].as_str().unwrap()).is_ok());}}
 #[test]fn wrong_control_or_not_started_cannot_launch_game(){let root=std::env::temp_dir().join(format!("linkos-game-test-{}",crate::session::now()));let hub=Hub::new(root.clone());let(g,mut out)=hub.attach("peer".into());assert!(!hub.snapshot().active);out.try_recv().unwrap();hub.route("peer",r#"{"v":1,"type":"game_open","game":"sky-island","id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#).unwrap();assert!(out.try_recv().unwrap().into_text().unwrap().contains("failed"));assert!(!hub.snapshot().active);assert!(!hub.root.exists());drop(g);}
-#[test]fn local_api_no_arbitrary_paths_or_actions(){use crate::desktop_operations::route;assert!(route("POST","/v1/games/sky-island/action",br#"{"action":"open"}"#).is_ok());for b in[br#"{"action":"exec"}"#.as_slice(),br#"{"action":"install","url":"https://evil.invalid"}"#.as_slice(),br#"{"action":"open","path":"C:/bad"}"#.as_slice()]{assert!(route("POST","/v1/games/sky-island/action",b).is_err());}}
+#[test]fn local_api_no_arbitrary_paths_or_actions(){use crate::desktop_operations::route;for action in ["open","update"]{assert!(route("POST","/v1/games/sky-island/action",format!("{{\"action\":\"{action}\"}}").as_bytes()).is_ok());}for b in[br#"{"action":"exec"}"#.as_slice(),br#"{"action":"install","url":"https://evil.invalid"}"#.as_slice(),br#"{"action":"update","path":"C:/bad"}"#.as_slice()]{assert!(route("POST","/v1/games/sky-island/action",b).is_err());}}
 #[tokio::test]async fn four_owned_controls_route_opaque_payload_and_leave_independently(){let h=Hub::new(std::env::temp_dir().join("linkos-game-unit-only"));let(tx,mut events)=mpsc::channel(64);let(cancel,_)=watch::channel(false);let(_,done)=watch::channel(true);{let mut s=h.inner.lock().unwrap();s.running=Some(Running{input:tx,cancel,done});s.phase="ready".into();}let mut guards=Vec::new();let mut outputs=Vec::new();for n in 0..5{let(g,mut out)=h.attach(format!("peer{n}"));out.recv().await.unwrap();h.route(&format!("peer{n}"),&json!({"v":1,"type":"game_open","game":GAME,"id":format!("{n:032x}")}).to_string()).unwrap();let text=out.recv().await.unwrap().into_text().unwrap();assert!(text.contains(if n<4{"ready"}else{"failed"}));guards.push(g);outputs.push(out);}for _ in 0..4{assert!(events.recv().await.unwrap().contains("join"));}h.route("peer0",&json!({"v":1,"type":"game_input","game":GAME,"id":"f".repeat(32),"payload":"{}"}).to_string()).unwrap();assert!(events.try_recv().is_err());h.route("peer0",&json!({"v":1,"type":"game_input","game":GAME,"id":"0".repeat(32),"payload":"opaque"}).to_string()).unwrap();assert!(events.recv().await.unwrap().contains("opaque"));drop(guards.remove(1));assert!(events.recv().await.unwrap().contains("leave"));assert_eq!(h.inner.lock().unwrap().routes.values().filter(|r|!r.id.is_empty()).count(),3);h.inner.lock().unwrap().running=None;drop(guards);}
 
 }

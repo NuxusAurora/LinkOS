@@ -678,15 +678,15 @@
     {
       "method": "GET",
       "path": "/v1/games/sky-island",
-      "result": "Read-only installed/active/phase/detail from game Hub; no game state duplication."
+      "result": "Read-only installed/active/phase/detail/version of the optional game; version null when unavailable; no network fetch or automatic update."
     },
     {
       "method": "POST",
       "path": "/v1/games/sky-island/action",
       "body": {
-        "action": "install|uninstall|open|stop"
+        "action": "install | update | uninstall | open | stop"
       },
-      "result": "Fixed official signed game package only; no source/path/args. Explicit download/start. Owned game window/process closed before removal."
+      "result": "Fixed signed optional game operations only. update requires installed and stopped game; checks numeric version and exact same-version identity, downloads/verifies before atomic active-record switch; failures preserve the old game. New version and busy/short status exposed through snapshot; no caller paths/URLs. Operation timeout150s."
     }
   ],
   "requests": "JSON PUT/POST require exact application/json and Content-Length. Reject unknown/duplicate JSON fields, duplicate headers, chunked/Expect, nonlocal Host, Origin and query strings. One request per connection, no automatic mutation retries.",
