@@ -1,5 +1,19 @@
 # 游戏与空岛枪战
 
+## 手动更新与单人（1.3）
+
+计划docs/plans/Game_Update_Solo.md，实现233d1b8；#1223与#1222有效子范围通过，主包0.2.29/code32及双端游戏1.3/code4准备发布。准确状态集中docs/verification/Game_Update_Solo_2026-10-26.md，下方1.2为前次基线。
+
+Windows games.ts和Android GamesActivity安装后显示更新/版本，沿用原生48dp与现有紧凑行、短状态/忙时禁用；实际读取ios-hig-design/widgetkit/activitykit/avoid-ai-design，适用的布局/尺寸/状态原则落地，无Apple API。#1222浏览器1000/360和#1223 API36字体1.3实际预览通过，实体视觉仍待测。
+
+Windows game_packages拥有Offer、数字三段版本比较、固定HTTPS验签、版本目录`versions/<signed sha>/linkos-sky-island.exe`与签名active.json原子提交点。legacy manifest.json/manifest.sig/根EXE仅active不存在时兼容；坏active不得退回未验证路径。新载荷校验/同步写后调用原trust::atomic_write，提交前失败旧包保持；提交后只清已知旧文件，未知内容不删。运行中更新请求在联网前拒绝，UI禁用并保留停止按钮。Hub快照新增version，不持锁跨网络。固定action增加update，无任意路径/源；同版不取payload，降级/同版换包拒绝，取消Busy析构恢复终态。
+
+Android EmbeddedModulePackage为SKY_ISLAND提供prepareUpdate/activateUpdate，准备保存generation/旧记录摘要，激活重核并验签/载荷。新code APK单独保存，AtomicFile installed.json为提交点，失败删新APK，提交后删旧APK；aim.json不动。GamesActivity组合层先准备，再停止自身控制器/房间租约，最后激活；包管理不依赖Activity/玩法，不动gamepad代次。卸载或其他激活使迟到token失效；原gamepad接口保持。
+
+Arena.canStart允许一名新鲜有效输入玩家；两名以上仍至少两队。每回合solo仅start设定，lobby清除，存活不判胜，死亡/离开结束，screen查询同一canStart，无主程序规则分叉。游戏双端1.3.0/Android code4，二维点瞄准/颜色与输入保持。
+
+复跑：Node engine/aim/solo三文件29项；主Cargo games/game_packages，真实旧1.2/新1.3签名fixture显式LINKOS_GAME_UPDATE_OLD/NEW执行ignored signed_update测试；Windows games.check.cjs用独立Vite fixture，生产目录无模拟设备。Android GameUpdateDeviceTest五项以-PgameTestAssets注入test-assets/sky-island-old及sky-island与原gamepad，真实签名APK旧→新/DEX、设置/回滚/迟到取消和实际官方同版HTTPS。写失败需非空installed.json.new目录，空目录可能被AtomicFile读清理；Compose用递归accessibility树查文本。源码/命令/票号/失败更正/解耦与实体RD108集中本轮记录；发布按原主包和组件成对公告流程。
+
 当前空岛双平台1.2.0/Android code3已由#1220一次正式发布；#1217第一阶段、#1218实际房间新输入回执、#1219固定b0b1f74合入及公网原清单/签名/完整载荷/同版双平台公告通过。用户更新现有组件需在两端游戏页卸载旧游戏/控制器后重新下载；主程序保持0.2.28。准确SHA/更正/清理见Sky_Island_Gyro_2026-10-26，实体RD105–107待集中。下方1.0/1.1证据为对应开发/发布轮历史。
 
 2026-10-26用户授权；最终合并树第一阶段#1186通过，含main9723658/手柄1.3；未发布。设计/解耦约定：`docs/plans/Sky_Island.md`。同一Windows电脑公共画面、2–4手机输入，不使用虚拟手柄驱动。

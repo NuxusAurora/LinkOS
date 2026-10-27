@@ -2,6 +2,7 @@
 
 ## task: game-update-solo-20261026
 - 状态：进行中，主代理；用户要求游戏更新按钮，并追加无须人机的一人游玩。
+- 进展：实现233d1b8及发布候选3c5347e已提交；#1223/#1225与#1222/#1224有效子范围通过，主包0.2.29/code32和游戏1.3/code4待固定导出/合入/发布。沿会话初始最新构筑上传服务器指令，主包和游戏分别配套公告，无日常安装/Git推送。
 - 基线：main e47e8950227a3e51737e5174c353ae63c8fbfec8；codex/game-module-update，独立worktree game-module-update/LinkOS。
 - 范围：Windows/Android游戏页、独立签名包检查/安全覆盖、Windows本机game API和契约；空岛引擎/开局UI/单人胜负；相关回归及功能指导。
 - 缓存：D:/tool/LinkOS/.builds/game-update-solo-20261026；只复用共享工具/依赖，APK/EXE/测试状态隔离。
