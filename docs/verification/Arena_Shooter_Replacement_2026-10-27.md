@@ -48,3 +48,11 @@
 已核对归属、绝对路径、无Git跟踪/重解析子项及无活动依赖后，删除7571文件/564692831逻辑字节：`D:/tool/LinkOS/.builds/arena-shooter-replacement-20261027`、本任务Temp抽帧目录、worktree内`.builds/arena-shooter-replacement`、`android/.gradle/.kotlin`、`scripts/fixtures/sky-gyro-host/.gradle/.kotlin`及清理脚本，逐项确认不存在。包、签名夹具、原始截图/日志/报告/摘要清单已不可用，复查需按配方重建。自建`windows/node_modules` junction仅解除链接，D盘共享依赖保留；原用户录屏、日常安装、密钥和源码保持。
 
 Codex归档工具返回`The task's primary checkout cannot be removed.`，因此保留干净源码worktree，不绕过保护；没有以移动目录冒充释放。上述是文件逻辑大小，不宣称实际磁盘净释放量。
+
+## 用户追加双端交付（2026-10-27）
+
+用户明确要求“给电脑和手机加上”，授权发布并更新实际游戏组件；主程序保持0.2.29/code32，源码不推送。已核对旧更新聊天idle、#1242完成1.4发布与安装，保留其未提交刷新诊断与缓存。当前电脑游戏API为1.4.0，明确手机Huawei PLA-AL10 serial3EV0225618004634。
+
+#1256重建交付检查通过：固定defd53a未变生产源码，独立Cargo release、Android assemble/lint、原发布器12项、实际EXE/Edge十图四人机/21配置/音效与1280/800布局通过。原package-sky-island核同主APK签名、版本和无launcher；原公钥两份Minisign预哈希及全局签名独立验证通过。复用#1253未变功能/模拟器证据，不重复扩大实体结论；本轮只有公告及记录变化，无新增运行依赖。
+
+固定本轮载荷：Windows1.5.0，2416640字节，SHA256 `809b70e83a98cc8edbede890ca34854af047d22402df595615ad3fe83462ad8e`；Android1.5.0/code6，2504844字节，SHA256 `d8d0499ce1d41f563bb0b752152ee154ea8b7c5b3a774288e80d2ed3a320cb78`。电脑重建字节与前次不同，交付仅以本轮固定值核验；手机字节完全相同。公告源`docs/game-releases/sky-island/1.5.0.md`；包与公告将按原发布器一次成对发布，公网与实际安装状态待回执登记。缓存`D:/tool/LinkOS/.builds/arena-shooter-delivery-20261027`尚被本轮使用，不清理。
