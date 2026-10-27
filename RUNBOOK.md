@@ -21,6 +21,8 @@
 
 # LinkOS 运行与验证
 
+原创枪战1.6/code7：黑色子弹/轨迹、手机明显抖动起跳，空中第二次抖动二跳，落地恢复；原上推/A键保留，抖动独立于体感瞄准开关。先静稳片刻，设置展开/失焦/后台停止传感器。实现ad412d9、#1263第一阶段与限定解耦通过，1.5已发布并装双端；1.6当前发布进度及精确载荷/失败更正集中[记录](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)。复验入口[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md#黑色子弹与抖动跳跃16)及scripts/check-sky-shake.py，真实OEM阈值/手感/多人仍RD-110待集中。
+
 游戏更新/单人操作：已发布主程序0.2.29/code32安装游戏后显示“更新”和版本，先更新两端主程序，再点游戏更新到1.3/code4；Windows游戏运行中先停止，手机激活新版前关闭自身控制器/房间，保留灵敏度配置。一台手机扫码后无须添加人机即可开始，死亡/离开结束；多人仍至少两队。准确发布/完整摘要与清理见[记录](docs/verification/Game_Update_Solo_2026-10-26.md)，源码边界与重跑入口见[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md#手动更新与单人13)，实体RD108待集中。
 
 0.2.26/code29已发布服务器：冷启动手柄HTTPS下载修复640f0f0，#1155第一阶段（有效子范围#1151）、#1156固定导出/#1157快进ab3b83d并核645输入、#1158一次原publisher/双平台公告/五主JSON及组件manifest-sig/六完整公网SHA/官网链通过。两端手柄1.0.0/code1独立可选，默认不下载、可单独卸载，不捆绑驱动；正式EXE真实下载/卸载和原状态保全通过，实体游戏/延迟仍RD-104，ADB/OEM和更新仍唯一清单。服务器50文件163,050,710、本地10,822文件3,172,255,355逻辑字节任务包/备份/原始资料/缓存已清，两junction解除、共享依赖保持；primary保护下保留干净源码worktree，活动登记结束。准确失败修正/摘要/边界集中[发布记录](docs/verification/Release_0.2.26_2026-10-26.md)，未代装日常或推送Git。

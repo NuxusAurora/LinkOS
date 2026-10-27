@@ -56,3 +56,17 @@ Codex归档工具返回`The task's primary checkout cannot be removed.`，因此
 #1256重建交付检查通过：固定defd53a未变生产源码，独立Cargo release、Android assemble/lint、原发布器12项、实际EXE/Edge十图四人机/21配置/音效与1280/800布局通过。原package-sky-island核同主APK签名、版本和无launcher；原公钥两份Minisign预哈希及全局签名独立验证通过。复用#1253未变功能/模拟器证据，不重复扩大实体结论；本轮只有公告及记录变化，无新增运行依赖。
 
 固定本轮载荷：Windows1.5.0，2416640字节，SHA256 `809b70e83a98cc8edbede890ca34854af047d22402df595615ad3fe83462ad8e`；Android1.5.0/code6，2504844字节，SHA256 `d8d0499ce1d41f563bb0b752152ee154ea8b7c5b3a774288e80d2ed3a320cb78`。电脑重建字节与前次不同，交付仅以本轮固定值核验；手机字节完全相同。公告源`docs/game-releases/sky-island/1.5.0.md`；包与公告将按原发布器一次成对发布，公网与实际安装状态待回执登记。缓存`D:/tool/LinkOS/.builds/arena-shooter-delivery-20261027`尚被本轮使用，不清理。
+
+#1257固定0baa06c已快进main。#1258原发布器仅执行一次成功，六份公网完整文件与签名包逐字一致，同版双平台公告SHA256 `11cab88a03d84335cb63830ca629274a1147e1ab2f5ac20f291a1fe3e8fdc590`。电脑API stop/update/open实际1.5 ready，安装EXE完整SHA一致，六份身份/信任/设置/历史摘要保持。Huawei原游戏页更新后6.apk完整SHA一致，主包code32/安装时间/数据inode保持，实际内嵌控制器已显示P1/5命/枪型。手机aim.json摘要前后不同，原因未核实，未重置或恢复；#1258关闭note误写“aim settings unchanged”，此处更正，不将该项算作通过。其余实体矩阵仍RD-110待集中。
+
+用户在安装后继续要求“把子弹做成黑色，手机抖动时起跳，可以二连跳”，本轮延续交付1.6/code7；1.5发布载荷保持不可变。源码修改前已关闭#1258，独立抖动检测→原jump计数→引擎二跳规则，不修改主程序/网络契约字段，体感瞄准关闭仍可抖动跳跃。
+
+### 1.6第一阶段与解耦
+
+实现`ad412d9b00043daa5851bc22d12d4c341c6033e3`；#1263组合第一阶段通过，复用#1259未变Node47/Cargo release。JVM15/15、模块API36输入/设置7/7、双APK/lint、原签名打包及两份Minisign预哈希/全局签名通过。实际EXE/Edge十图四人机、音效/800和1280布局无JS异常，匹配子弹圆点及后续轨迹，1036次fill/stroke全为`#000000`，截图已检查。正式宿主0.2.29实际签名加载：`check-sky-shake.py`经原生加速度两次独立脉冲产生jump计数2，瞄准关闭仍运行，设置/失焦解除订阅、迟到脉冲无跳；原设置/调零与`check-sky-gyro.py` yaw/pitch/忽略twist回归各1通过。
+
+失败更正：#1259 JVM两项暴露传感器首次样本正在移动时，重力残差在120ms后误跳；改为每次新订阅必须静稳80ms再armed，#1263全部通过。#1262等待时撤回以将画面检查限为匹配轨迹的子弹，排除彩色准星；等待期间误发Gradle启动因找不到相对.bat而未创建进程/执行测试，已改绝对入口。#1263首次独立测试APK文件名误用导致安装/仪器未执行，核对实际`SkyGyroHostTests-debug.apk`后安装并由传感器驱动通过，无产品源码变化；不把失败尝试计为通过。
+
+限定解耦复查通过：纯检测器持有重力/时序/阈值/冷却；Android适配器持有唯一前台订阅并按listener代次丢弃旧回调；组合层只将边沿传入原jump计数，不读取引擎生命/跳跃内部状态。引擎原两跳上限保留；gyroEnabled只管瞄准，退出/设置/后台清理分别覆盖。无主程序/API/输入字段新增，协议仅增加说明；旧A键和摇杆路径保持。无加速度器时沿用原跳跃方式。实际OEM动作强度与误触仍待RD-110，不外推为实体通过。
+
+固定1.6载荷：Windows2416640字节，SHA256 `de68e3d7e41eac18abe84aed1f32e34194996cff230d5c14b1d4a51eb6088b31`；Android code7，2509728字节，SHA256 `396c0b7a85a0ba6a739ed2d3324a473ded649094172cd1b4b80b13b3b527178d`。公告源`docs/game-releases/sky-island/1.6.0.md`。自有仪器APK/截图、测试EXE/Edge与AVD已清理停止，正式宿主保留，真手机本阶段未操作；交付缓存仍待发布安装使用。

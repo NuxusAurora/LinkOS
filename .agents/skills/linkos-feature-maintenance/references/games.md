@@ -1,5 +1,11 @@
 # 游戏与空岛枪战
 
+## 黑色子弹与抖动跳跃（1.6）
+
+用户追加黑色子弹、手机抖动起跳及二段跳，沿用1.5玩法和原手机输入。双端候选1.6.0/code7；主程序0.2.29/code32、host_api=1与协议字段保持。`screen.mjs`仅子弹圆点/轨迹改黑，火箭/手雷保持原色。`SkyShakeMotion`独占重力过滤、时间合法性、阈值/冷却/回落再触发；`SkyShakeInput`独占前台加速度订阅与旧回调隔离；Embedded组合→`SkyControls.shake()`→原jump计数→引擎两跳上限，独立于gyroEnabled。无加速度传感器时保留原A键/摇杆跳跃。设置展开/失焦/后台/连接失败停止并清历史，不新增持久化设置。
+
+更新时同时核对纯检测器JVM五项（两次独立动作、抑制连续/弱动作、重置/坏时间和实例隔离）、模块仪器原jump兼容、引擎二跳/落地恢复，及签名正式宿主`SkyGyroHostTest#native_shake_jumps_twice_with_aim_disabled_and_focus_releases`。原生测试必须用`scripts/check-sky-shake.py --serial emulator-5580 --ticket ... --owner ... --output ...`驱动实际SensorManager注入，不直接运行等待注入用例。`check-sky-sound.mjs --arena yes --black yes`在真实EXE页面匹配子弹圆点和轨迹，排除彩色准星后核黑色。实现ad412d9、#1263第一阶段与限定解耦通过（#1259未变Node47/Cargo），JVM15/模块7/实际宿主原生抖动及原瞄准回归通过；实体阈值/手感仍RD-110待集中，发布与实际安装按Arena_Shooter_Replacement_2026-10-27当前记录。
+
 ## 横版枪战原创替换（1.5）
 
 用户选择原创实现，替换现有玩法但沿用模块ID/房间/手机控制。双端1.5.0/code6，实现`c1735d7`，#1253第一阶段组合通过；准确范围、失败更正与摘要集中`docs/verification/Arena_Shooter_Replacement_2026-10-27.md`，实体RD-110待集中，未发布。21枪型配置/10布局均是原创近似，不含原作战役、占点、皮肤编辑或逐项还原。
