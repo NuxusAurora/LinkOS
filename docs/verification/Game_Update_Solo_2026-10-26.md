@@ -46,4 +46,6 @@ RD-105/106/107与RD-108待用户集中真机测试：真实OEM体感/配置保�
 
 ## 本地收尾
 
-已核精确绝对路径、任务归属、进程停止、无Git跟踪与重解析内容，删除本轮cache、Android/Windows生成目录及gum-1222/gum-1225两个隔离profile，共14344文件5212889572逻辑字节；11目标均实际不存在。两依赖junction解除，共享.tools/node_modules目标保持。原始APK/EXE、日志、截图/XML、回执、临时脚本及构建缓存已不可用，后续按源码/原配方与正式不可变URL重建；逻辑字节不是实测净磁盘释放量。管理worktree归档待工具执行，源码尚保留；不动日常安装/正式服务器载荷。
+已核精确绝对路径、任务归属、进程停止、无Git跟踪与重解析内容，删除本轮cache、Android/Windows生成目录及gum-1222/gum-1225两个隔离profile，共14344文件5212889572逻辑字节；11目标均实际不存在。两依赖junction解除，共享.tools/node_modules目标保持。原始APK/EXE、日志、截图/XML、回执、临时脚本及构建缓存已不可用，后续按源码/原配方与正式不可变URL重建；逻辑字节不是实测净磁盘释放量。管理工具归档返回“The task's primary checkout cannot be removed.”，未绕行，保留干净game-module-update源码worktree；不动日常安装/正式服务器载荷。
+
+#1229已将收尾323d08d487903efdc9b0d7ee72bc4b81089c011b固定快进main，8份Markdown及protocol.status描述之外无变化，协议其余字段/向量相等，main干净。归档工具拒绝后的最终记录仅三份文字，按独立main纯文档票保存。
