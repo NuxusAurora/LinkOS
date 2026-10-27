@@ -7,6 +7,9 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)class SkyInputDeviceTest{
+ @Test fun shake_uses_existing_jump_counter_and_ignores_inactive_controls(){val i=InstrumentationRegistry.getInstrumentation();i.runOnMainSync{
+  val v=SkyControls(i.targetContext){};v.shake();assertEquals(0,v.jump);v.active=true;v.shake();v.shake();assertEquals(2,JSONObject(v.packet(1,1)).getInt("jump"));v.active=false;v.shake();assertEquals(2,v.jump)
+ }}
  @Test fun touch_stick_jump_gyro_and_cancel(){val i=InstrumentationRegistry.getInstrumentation();i.runOnMainSync{val v=SkyControls(i.targetContext){};v.layout(0,0,1600,650);v.active=true
  fun touch(action:Int,x:Float,y:Float){val e=MotionEvent.obtain(0,1,action,x,y,0);try{v.onTouchEvent(e)}finally{e.recycle()}}
  touch(MotionEvent.ACTION_DOWN,272f,403f);touch(MotionEvent.ACTION_MOVE,440f,403f);assertTrue(JSONObject(v.packet(1,2)).getDouble("move")>.8);touch(MotionEvent.ACTION_CANCEL,440f,403f);assertEquals(0.0,JSONObject(v.packet(2,2)).getDouble("move"),.001)

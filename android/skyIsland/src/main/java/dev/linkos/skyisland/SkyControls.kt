@@ -28,6 +28,7 @@ internal class SkyControls(context:Context,private val changed:()->Unit):View(co
  private fun buttonRadius()=max(24*d,min(32*d,height*.14f))
  fun packet(seq:Int,team:Int,allowDrop:Boolean=false)=JSONObject().put("seq",seq).put("move",move.toDouble()).put("aim",aim.toDouble().coerceIn(-Math.PI,Math.PI)).put("aimX",aimX.toDouble()).put("aimY",aimY.toDouble()).put("fire",up).put("firePress",firePress).put("jump",jump).put("use",use).put("reload",reload).put("team",team).apply{if(allowDrop)put("drop",drop)}.toString()
  fun gyro(dx:Float,dy:Float){if(!active)return;point.move(dx,dy);invalidate()}
+ fun shake(){if(!active)return;jump++;changed()}
  fun calibrate(){point.zero();invalidate();changed()}
  fun key(event:KeyEvent):Boolean{if(!active||event.keyCode !in listOf(KeyEvent.KEYCODE_VOLUME_UP,KeyEvent.KEYCODE_VOLUME_DOWN)||event.action !in listOf(KeyEvent.ACTION_DOWN,KeyEvent.ACTION_UP))return false;val pressed=event.action==KeyEvent.ACTION_DOWN;if((if(event.keyCode==KeyEvent.KEYCODE_VOLUME_UP)up else down)==pressed)return true;if(event.keyCode==KeyEvent.KEYCODE_VOLUME_UP){up=pressed;if(pressed)firePress++}else{down=pressed;if(pressed)use++};changed();return true}
  fun releaseAll(){touches.clear();move=0f;up=false;down=false;stickJump=false;stickDrop=false;lx=0f;ly=0f;invalidate()}

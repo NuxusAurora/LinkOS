@@ -12,6 +12,7 @@ class EmbeddedSkyIsland(private val host:Activity){
  private var allowDrop=false
  private val aimSettings=SkyAimSettings(java.io.File(host.noBackupFilesDir,"modules/sky-island"))
  private val gyroInput=SkyGyroInput(host,{host.display?.rotation?:Surface.ROTATION_0}){dx,dy->pad.gyro(dx,dy)}.apply{sensitivity=aimSettings.load()}
+ private val shakeInput=SkyShakeInput(host){pad.shake()}
  private var gyroEnabled=aimSettings.loadGyro();private var wantedGyro=false;private lateinit var aimPanel:SkyAimPanel
  private fun button(label:String)=Button(host).apply{text=label;minWidth=0;minimumWidth=0;minHeight=(48*host.resources.displayMetrics.density).toInt();textSize=14f;val p=(10*host.resources.displayMetrics.density).toInt();setPadding(p,0,p,0)}
  private val connection=object:ServiceConnection{override fun onServiceConnected(n:ComponentName,b:IBinder){core=GameLink(b);refresh()};override fun onServiceDisconnected(n:ComponentName){stop();core=null;status.text="LinkOS已断开"};override fun onBindingDied(n:ComponentName)=onServiceDisconnected(n);override fun onNullBinding(n:ComponentName)=onServiceDisconnected(n)}
@@ -46,8 +47,10 @@ class EmbeddedSkyIsland(private val host:Activity){
  private fun refresh(){val s=core?.status()?:return;val phase=s.optString("phase");if(autoJoin&&resumed&&focused&&s.optBoolean("connected")&&s.optBoolean("available")){autoJoin=false;controlId=checkNotNull(core).open();seq=0;ack=0;allowDrop=false;return};ready=controlId.isNotEmpty()&&phase=="ready";if(controlId.isNotEmpty()&&phase in listOf("failed","stopped","idle")){controlId="";allowDrop=false;pad.releaseAll()};pad.active=ready&&resumed&&focused;join.text=if(controlId.isEmpty())"加入"else"离开";join.isEnabled=controlId.isNotEmpty()||(s.optBoolean("connected")&&s.optBoolean("available"));val reply=runCatching{JSONObject(s.optString("reply"))}.getOrNull();if(reply!=null){ack=maxOf(ack,reply.optInt("seq"));allowDrop=reply.optBoolean("dropSupported",false)};teamButton.isEnabled=controlId.isEmpty()||reply?.optString("phase")=="waiting";if(reply?.optString("phase")=="rejected"){stop();status.text="房间已满或已开始";return};status.text=if(ready&&reply!=null&&reply.has("player")){val p=reply.optInt("player");val hp=reply.optInt("hp");val machine=reply.optInt("machine");"P$p · ${reply.optInt("team")}队 · ${reply.optInt("lives",1)}命 · HP $hp · "+(reply.optString("weaponLabel").takeIf{it.isNotBlank()}?.let{"$it · "}.orEmpty())+(if(machine>0)"机枪 ${machine}s"else"${reply.optInt("ammo")}/20 · ${reply.optInt("spare")}匣")+(reply.optString("item").takeIf{it!="null"&&it.isNotEmpty()}?.let{" · "+mapOf("grenade" to "手榴弹","rpg" to "RPG","machinegun" to "机枪","medical" to "医疗包")[it]}.orEmpty())}else s.optString("detail");registerGyro();if(ready&&gyroEnabled){val issue=if(!gyroInput.available)"体感不可用"else gyroInput.problem;if(issue.isNotEmpty())status.append(" · $issue")}}
  private fun send(){if(ready&&controlId.isNotEmpty()&&resumed&&focused){if(seq>ack){if(SystemClock.elapsedRealtime()-sentAt>500){stop();status.text="游戏回执超时"};return};if(seq==Int.MAX_VALUE){stop();return};core?.input(controlId,pad.packet(++seq,team,allowDrop));sentAt=SystemClock.elapsedRealtime()}}
  private fun sendSafely(){try{send()}catch(_:Exception){stop()}}
- private fun stop(){pad.releaseAll();runCatching{core?.close()};controlId="";ready=false;allowDrop=false;pad.active=false;wantedGyro=false;gyroInput.stop();aimPanel.finishEdit()}
+ private fun stop(){pad.releaseAll();runCatching{core?.close()};controlId="";ready=false;allowDrop=false;pad.active=false;wantedGyro=false;gyroInput.stop();shakeInput.stop();aimPanel.finishEdit()}
  private fun registerGyro(){
+  val shakeWanted=ready&&resumed&&focused&&aimPanel.visibility!=View.VISIBLE
+  if(shakeWanted)shakeInput.start()else shakeInput.stop()
   val wanted=ready&&resumed&&focused&&gyroEnabled&&gyroInput.available&&aimPanel.visibility!=View.VISIBLE
   if(wanted==wantedGyro)return
   wantedGyro=wanted

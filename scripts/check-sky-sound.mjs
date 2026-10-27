@@ -27,6 +27,7 @@ try{
   await command('Runtime.enable');
   for(let n=0;n<100;n++){if(await evaluate('typeof document.querySelector("#add-bot")?.onclick==="function"'))break;await delay(100);}
   assert.equal(await evaluate('typeof document.querySelector("#add-bot")?.onclick'),'function','game module did not initialize');
+  if(args.black==='yes')await evaluate(`window.__bulletPaint={fills:[],trails:[]};const p=CanvasRenderingContext2D.prototype;for(const name of ['beginPath','arc','fill','moveTo','stroke']){const original=p[name];p[name]=function(...a){if(name==='beginPath'){this.__arc=null;this.__move=null;}if(name==='arc')this.__arc={x:a[0],y:a[1],r:a[2]};if(name==='moveTo')this.__move={x:a[0],y:a[1]};if(name==='fill'&&this.__arc?.r===3)this.__bullet={...this.__arc,color:this.fillStyle};if(name==='stroke'&&this.__bullet&&this.__move?.x===this.__bullet.x&&this.__move?.y===this.__bullet.y){window.__bulletPaint.fills.push(this.__bullet.color);window.__bulletPaint.trails.push(this.strokeStyle);this.__bullet=null;}return original.apply(this,a);};}`);
   await evaluate(`window.__audio={starts:0,rms:0};const original=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...a){window.__audio.starts++;const pcm=this.buffer?.getChannelData(0);if(pcm)window.__audio.rms=Math.sqrt(pcm.reduce((s,x)=>s+x*x,0)/pcm.length);return original.apply(this,a);};`);
   async function click(selector){const p=await evaluate(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);await command('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await command('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});}
   // Deterministic lobby setup through the real button handler; start/mute remain native
@@ -58,6 +59,11 @@ try{
     }
     const weapons=await evaluate("import('/weapons.mjs').then(m=>Object.keys(m.WEAPONS).length)");assert.equal(weapons,21);
     writeFileSync(join(output,'arena-result.json'),JSON.stringify({maps,weapons},null,2));
+  }
+  if(args.black==='yes'){
+    for(let n=0;n<100;n++){if(await evaluate('window.__bulletPaint.trails.length>0'))break;await delay(100);}
+    const paint=await evaluate('window.__bulletPaint');assert.ok(paint.fills.length>0&&paint.trails.length>0,'no live bullets rendered');assert.ok([...paint.fills,...paint.trails].every(c=>c==='#000000'),'bullet or trail was not black');writeFileSync(join(output,'bullet-paint.json'),JSON.stringify(paint));
+    const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(join(output,'black-bullets.png'),Buffer.from(shot.data,'base64'));
   }
   for(const width of [1280,800]){await command('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});await delay(200);assert.ok(await evaluate('document.documentElement.scrollWidth<=innerWidth'),'horizontal overflow');const shot=await command('Page.captureScreenshot',{format:'png'});writeFileSync(join(output,`sky-sound-${width}.png`),Buffer.from(shot.data,'base64'));}
   assert.deepEqual(errors,[]);writeFileSync(join(output,'sound-result.json'),JSON.stringify({actual,render,errors},null,2));

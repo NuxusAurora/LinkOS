@@ -96,6 +96,32 @@ class SkyGyroHostTest {
         }
         screenshot("sky-gyro-controls.png")
     }
+    @Test fun native_shake_jumps_twice_with_aim_disabled_and_focus_releases()=withHost {host,value,_ ->
+        waitFor("host service not bound"){get(value,"core")!=null}
+        val pad=checkNotNull(get(value,"pad"));val shake=checkNotNull(get(value,"shakeInput"))
+        i.runOnMainSync {
+            (get(value,"handler") as Handler).removeCallbacks(get(value,"tick") as Runnable)
+            set(value,"core",null);set(value,"ready",true);set(value,"controlId","")
+            pad.javaClass.getMethod("setActive",Boolean::class.javaPrimitiveType).invoke(pad,true)
+            button(host,"体感 开").performClick()
+            assertEquals(false,get(value,"gyroEnabled"))
+            assertEquals(true,shake.javaClass.getMethod("getRunning").invoke(shake))
+        }
+        fun jumps()=pad.javaClass.getMethod("getJump").invoke(pad) as Int
+        fun signal(name:String){i.sendStatus(0,Bundle().apply{putString("sky_shake_native",name)})}
+        Thread.sleep(400);signal("awaiting_jump_1")
+        waitFor("first native shake did not jump"){jumps()==1}
+        Thread.sleep(400);i.runOnMainSync{assertEquals(1,jumps())};signal("awaiting_jump_2")
+        waitFor("second distinct native shake did not jump"){jumps()==2}
+        i.runOnMainSync {
+            button(host,"瞄准").performClick();assertEquals(false,shake.javaClass.getMethod("getRunning").invoke(shake))
+            button(host,"收起").performClick();assertEquals(true,shake.javaClass.getMethod("getRunning").invoke(shake))
+            value.javaClass.getMethod("focus",Boolean::class.javaPrimitiveType).invoke(value,false)
+            assertEquals(false,shake.javaClass.getMethod("getRunning").invoke(shake))
+        }
+        signal("awaiting_stopped");Thread.sleep(450);i.runOnMainSync{assertEquals(2,jumps())}
+        signal("received_two_jumps_and_focus_release")
+    }
     @Test fun native_yaw_pitch_move_point_twist_ignored_and_focus_releases()=withHost {host,value,_ ->
         waitFor("host service not bound"){get(value,"core")!=null}
         val pad=checkNotNull(get(value,"pad"));val gyro=checkNotNull(get(value,"gyroInput"))
