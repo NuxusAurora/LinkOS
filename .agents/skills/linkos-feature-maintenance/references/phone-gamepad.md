@@ -69,3 +69,5 @@ EmbeddedModulePackage默认SignedFeatureSpec.GAMEPAD保持原ID/源/目录/入�
 
 ## 0.2.28 配套手柄分发
 内嵌1.3.0/code4沿用原 android-embedded-only 配方、公钥及host_api=1，保留旧android/1与Windows1.0.0，不重发不可变旧载荷。#1197正式同签载荷、原公钥manifest验签和API36宿主8项有效通过，音量/体感源码与既有#1177证据对应；准确发布、清理集中Release_0.2.28_2026-10-26。实体OEM/实际游戏仍RD-104待集中。
+
+0.2.28/code31与内嵌手柄1.3.0/code4已由#1201正式发布，原签名/公网完整SHA与同版公告通过；旧Windows1.0.0和android/1保留。此前“尚未发布”按各历史开发轮阅读；准确状态及清理集中Release_0.2.28_2026-10-26。用户新旋转瞄准反馈明确是空岛枪战控制器，不归本手柄模块。
