@@ -1,4 +1,4 @@
-2026-10-28 LinkOS软总线核心首版da28b92已本地提交：#1274 core196/双APK/lint/API36七项及限定解耦通过，实体RD-111待用户集中真机测试；main因其他任务workbook未提交保持不动，候选分支保留。失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
+2026-10-28 LinkOS软总线核心首版da28b92已本地提交：#1274 core196/双APK/lint/API36七项及限定解耦通过，实体RD-111待用户集中真机测试；#1275登记已保存，#1276固定9b235d6已快进main并核运行输入一致；本轮活动登记结束，primary保护保留干净源码worktree。失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
 
 2026-10-27 手机手柄横版枪战原创替换1.5/code6：实现c1735d7，#1253组合第一阶段通过；[运行/复验配方与摘要](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)、[游戏维护](.agents/skills/linkos-feature-maintenance/references/games.md)、[设计范围](docs/plans/Arena_Shooter_Replacement.md)。沿用原sky-island组件及游戏页/本机API；控制器同签APK与独立EXE仍由`package-sky-island.ps1`打包，未发布。实体统一RD-110；原生体感用现有注入驱动，房间截图检查支持动态CDP端口和固定测试视口。
 
