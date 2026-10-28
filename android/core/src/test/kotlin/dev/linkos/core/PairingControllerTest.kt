@@ -69,7 +69,7 @@ class PairingControllerTest {
         override suspend fun save(device: TrustedComputer) { check(!fail); data.removeAll { it.deviceId == device.deviceId }; data.add(device) }
         override suspend fun remove(id: String) { data.removeAll { it.deviceId == id } }
     }
-    private inner class Socket(override val nameSyncV1:Boolean=false) : SecureConnection {
+    private inner class Socket(override val nameSyncV1:Boolean=false, override val routeSwitchV1:Boolean=false) : SecureConnection {
         val incoming = Channel<String>(8); var closed = false; val sent = mutableListOf<String>()
         override val serverPublicKey = pair.public.encoded
         override suspend fun receive() = incoming.receive()
@@ -428,10 +428,10 @@ class PairingControllerTest {
         assertTrue(controller.switchTransport(device,true));runCurrent()
         assertTrue(sockets[0].closed);assertEquals(bt,controller.state.value.activeEndpoint)
         assertTrue(detached>=1);assertTrue(attempts[1].token.isEmpty())
-        assertEquals(TransportPolicy(false,true),controller.state.value.policy)
+        assertEquals(TransportPolicy(true,true),controller.state.value.policy)
         assertTrue(controller.switchTransport(device,true));runCurrent();assertEquals(2,attempts.size)
         assertTrue(controller.switchTransport(device,false));runCurrent()
-        assertTrue(sockets[1].closed);assertEquals(TransportPolicy(true,false),controller.state.value.policy)
+        assertTrue(sockets[1].closed);assertEquals(TransportPolicy(true,true),controller.state.value.policy)
         assertTrue(controller.state.value.activeEndpoint.startsWith("wss://"));assertEquals(3,attempts.size)
         assertEquals(device.deviceId,store.data.single().deviceId);assertEquals(device.publicKey,store.data.single().publicKey)
         controller.disconnect();runCurrent();assertNull(controller.state.value.connectedId)
@@ -443,15 +443,40 @@ class PairingControllerTest {
         assertFalse(controller.switchTransport(store.data.single(),true));runCurrent()
         assertFalse(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertEquals(TransportPolicy(),controller.state.value.policy)
     }
-    @Test fun directSelectionFailureKeepsTrustWithoutSilentWifiFallback() = runTest {
-        val store=Store();val socket=Socket();val attempts=mutableListOf<String>()
+    @Test fun directSelectionFailureFallsBackToEnabledWifi() = runTest {
+        val store=Store();val socket=Socket();val fallback=Socket();val attempts=mutableListOf<String>()
         val controller=PairingController(store,identity,object:PairingTransport {
-            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return socket}
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return if(attempts.size==1) socket else fallback}
         },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
         runCurrent();controller.pair(dualQr());socket.challenge();socket.ready();runCurrent()
+        fallback.challenge();fallback.ready()
         assertTrue(controller.switchTransport(store.data.single(),true));runCurrent()
-        assertTrue(socket.closed);assertNull(controller.state.value.connectedId);assertFalse(controller.state.value.busy)
-        assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt),attempts);assertEquals(1,store.data.size)
+        assertTrue(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertFalse(controller.state.value.busy)
+        assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt,"wss://127.0.0.1:53317/linkos"),attempts);assertEquals(1,store.data.size)
+    }
+    @Test fun authenticatedRemoteSwitchPreservesEnabledRoutesAndTriesRequestedFirst() = runTest {
+        val store=trustedStore().apply { data[0]=data.single().copy(alternateEndpoint=bt) }
+        val wifi=Socket(routeSwitchV1=true);val bluetooth=Socket(routeSwitchV1=true);val attempts=mutableListOf<String>()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection { attempts.add(target.endpoint);return if(target.endpoint==bt) bluetooth else wifi }
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        wifi.challenge();wifi.ready();bluetooth.challenge();bluetooth.ready()
+        controller.setAutomaticActive(true);runCurrent()
+        wifi.incoming.send("{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}");runCurrent()
+        assertEquals(listOf(store.data.single().endpoint,bt),attempts)
+        assertEquals(bt,controller.state.value.activeEndpoint)
+        assertEquals(TransportPolicy(),controller.state.value.policy)
+    }
+    @Test fun remoteSwitchCannotEnableExplicitlyDisabledRoute() = runTest {
+        val store=trustedStore().apply { data[0]=data.single().copy(alternateEndpoint=bt) }
+        val wifi=Socket(routeSwitchV1=true);var opens=0
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection { opens++;return wifi }
+        },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(true,false),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        wifi.challenge();wifi.ready();controller.setAutomaticActive(true);runCurrent()
+        wifi.incoming.send("{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}");runCurrent()
+        assertEquals(1,opens);assertEquals(TransportPolicy(true,false),controller.state.value.policy)
+        assertFalse(wifi.closed);assertEquals(serverId,controller.state.value.connectedId)
     }
     @Test fun bothDisabledAndCancellationCannotOpenAnotherRoute() = runTest {
         var attempts=0

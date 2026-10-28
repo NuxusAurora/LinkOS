@@ -35,14 +35,15 @@ internal class BluetoothClient(private val context:Context) {
                 opened.connect()
                 val ssl=SSLContext.getInstance("TLSv1.3").apply {init(null,arrayOf<TrustManager>(PinnedTrust(target.serverId,"")),null)}
                 val engine=ssl.createSSLEngine().apply {useClientMode=true;enabledProtocols=arrayOf("TLSv1.3");enabledCipherSuites=arrayOf("TLS_AES_256_GCM_SHA384")}
-                engine.sslParameters=engine.sslParameters.apply {applicationProtocols=arrayOf(PairingProtocol.CALL_NOTIFICATIONS_ALPN,PairingProtocol.CONTENT_ALPN,PairingProtocol.NAME_SYNC_ALPN)}
+                engine.sslParameters=engine.sslParameters.apply {applicationProtocols=arrayOf(PairingProtocol.ROUTE_SWITCH_ALPN,PairingProtocol.CALL_NOTIFICATIONS_ALPN,PairingProtocol.CONTENT_ALPN,PairingProtocol.NAME_SYNC_ALPN)}
                 val tls=BluetoothTlsStream(engine,opened.inputStream,opened.outputStream)
                 tls.handshake()
                 require(engine.session.protocol=="TLSv1.3" && engine.session.cipherSuite=="TLS_AES_256_GCM_SHA384")
                 val peer=(engine.session.peerCertificates.first() as X509Certificate).publicKey.encoded
                 require(PairingProtocol.fingerprint(peer)==target.serverId)
                 val connection=object:SecureConnection {
-                    override val callNotificationsV1=engine.applicationProtocol==PairingProtocol.CALL_NOTIFICATIONS_ALPN
+                    override val routeSwitchV1=engine.applicationProtocol==PairingProtocol.ROUTE_SWITCH_ALPN
+                    override val callNotificationsV1=routeSwitchV1 || engine.applicationProtocol==PairingProtocol.CALL_NOTIFICATIONS_ALPN
                     override val contentV1=callNotificationsV1 || engine.applicationProtocol==PairingProtocol.CONTENT_ALPN
                     override val nameSyncV1=contentV1 || engine.applicationProtocol==PairingProtocol.NAME_SYNC_ALPN
                     override val serverPublicKey get()=peer.copyOf()

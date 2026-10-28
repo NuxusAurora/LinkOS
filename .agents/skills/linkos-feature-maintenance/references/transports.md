@@ -60,9 +60,9 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 
 ## 连接处直接切换（2026-10-23）
 - 手机连接行布局：`ConnectionTransportRow` 供首页和设备管理复用，左侧重新连接/正在连接（已连时为状态），右侧 `ConnectionTransportPicker` Wi-Fi/蓝牙；同一Row、不换行，按钮统一48dp高，左侧弹性宽度、短标签单行，busy禁用。首页/管理保留各自原重连可用条件，通道选择仍只看认证快照。布局修改须检查320dp/1.3倍字体、正常/连接中/已连与深浅色；定向入口 `ConnectionSwitchDeviceTest`，准确证据见 `docs/verification/Connection_Inline_2026-10-23.md`。
-- 手机 `PhoneLayout.kt::ConnectionTransportPicker` 同时供 DeviceHome 与 PairingScreen 使用；MainActivity 负责系统蓝牙选择/权限，LinkRuntime.switchTransport 持久化成功接受的选择，PairingController.switchTransport 独占策略和会话交接。选择 Wi-Fi/蓝牙是排他通道偏好，原设置页仍可恢复双开自动选路。busy 时禁用操作；缺蓝牙地址在系统已配对列表选择，取消/缺权限不先断开。目标不可用时保留信任、显示原控制器错误，不能悄悄换回另一通道。
-- Windows `pairing.ts` 连接状态旁提供 Wi-Fi/蓝牙按钮；Tauri select_transport 与 PUT /v1/connection/transport 共用 desktop_control.select_transport，在 Sessions 锁内先启动目标 listener，成功后持久化排他偏好、停止另一路。目标启动失败保留旧 listener 和原偏好；保存失败时旧 listener 保持，新 listener 可能已开启，以快照为准。这是本电脑全局通道操作，手机必须允许目标通道且已有地址/权限/系统配对；并非给手机下发任意控制。运行/实际连接始终以只读快照为准，不提前显示切换成功。
-- 沿用认证、generation、旧 extension 断开、传输/投屏等业务停止和不自动重放约束。没有协议线上新消息、信任迁移或免系统确认。桌面 API 复用 loopback/DPAPI/严格字段/实例限制，脚本 desktop-api.py 已列入路径。
-- 解耦约定：UI 只发类型化命令；Android core 不依赖系统/Compose，app 只组合权限与持久化；Windows 选路留在 desktop_control，不在前端串行拼 stop/start，也不复制 SessionService 清理。直接调用链的失败/取消/忙碌及重复选路由定向回归核验。阶段结果集中 docs/verification/Connection_Switch_2026-10-23.md；真实蓝牙/双端/OEM待用户集中真机验收。
+- 手机 `PhoneLayout.kt::ConnectionTransportPicker` 通过 MainActivity/LinkRuntime 调用 PairingController；选择目标时启用目标并保留另一通道的原开关，优先尝试目标，临时不可达回退已启用路线。地址缺失仍由用户从系统配对列表选择；取消和权限失败不先断开。原信任校验、单会话和业务不重放不变。
+- Windows `desktop_control::select_transport` 启动目标监听并保留备用监听及原开关；对已认证会话发送协商过的切换请求，实际通道以状态快照为准。旧手机未协商能力时明确提示不支持；手机关闭目标通道时不会被远端启用。
+- 能力协商和固定消息见 `protocol/pairing-v1.json`；TLS pin、信任与启用策略不因此改变。旧版对端不会收到新消息。先覆盖真实TLS/Wi-Fi协商、蓝牙ALPN、关闭目标、旧端、断连清理与单会话，再按队列执行模拟器及真机矩阵。
+- 状态归属：策略与连接代次在 PairingController；通道监听与请求在 SessionService；UI 只发类型化命令和显示实际只读状态。更新时同步 `desktop-api-v1.json`、功能指导与 RUNBOOK。本轮组合第一阶段和限定解耦通过，准确范围及失败更正见 docs/verification/Transport_Selection_2026-10-28.md；实体射频/OEM不以模拟器代替。
 
 最终实现c03621d，#978/#980及#977有效子范围第一阶段/限定解耦通过；RD-094实体待集中。桌面新按钮的phone-shell.css限定规则保持深浅/hover及aria-pressed文字对比度；scripts/check-connection-switch.mjs带正式样式四组合及>=4.5检查。具体失败更正、命令和已清理原始证据见专项记录。

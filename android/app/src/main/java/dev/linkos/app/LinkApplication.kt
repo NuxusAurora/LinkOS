@@ -121,8 +121,10 @@ class LinkRuntime(val app:Application) {
         refreshConnectionActivity()
     }
     fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean,address:String=""){
-        if(controller.switchTransport(device,bluetooth,address))
-            preferences.edit().putBoolean("wifi-enabled",!bluetooth).putBoolean("bluetooth-enabled",bluetooth).apply()
+        if(controller.switchTransport(device,bluetooth,address)) {
+            val policy = controller.state.value.policy
+            preferences.edit().putBoolean("wifi-enabled",policy.wifi).putBoolean("bluetooth-enabled",policy.bluetooth).apply()
+        }
         refreshConnectionActivity()
     }
     fun setBackgroundEnabled(value:Boolean){preferences.edit().putBoolean("background-enabled",value).apply();backgroundEnabledMutable.value=value}

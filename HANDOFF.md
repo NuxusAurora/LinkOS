@@ -1159,3 +1159,5 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 最新本地双端包已构建：固定main5cff17a、0.2.17/code20，#984原签名完整NSIS/同签APK与包内容核验通过；最终交付在 D:/tool/LinkOS/.builds/latest-local-5cff17a/delivery，2.28GB中间产物已清。未安装/发布/推送；准确摘要与限制见Latest_Local_Build_2026-10-23记录，RD-094仍待集中。
 
 0.2.18/code21已正式发布服务器：6d5e944/#986第一阶段及限定解耦、#987导出/#988合入/#989唯一发布和四公网完整SHA/四JSON/同版本双平台公告/官网链接通过。准确范围/失败更正/清理见Release_0.2.18_2026-10-23.md；不安装日常/发布GitHub/推送，真实更新及RD-094仍待集中。
+
+2026-10-28 手动选路保留备用通道：#1300/#1301结合#1297有效子范围组合第一阶段通过，Rust274+10、Android198、Node38及API36原生8项，独立发行EXE/API通过；限定解耦通过。修复与失败更正集中docs/verification/Transport_Selection_2026-10-28.md；真实蓝牙/旧端/OEM待集中，无日常安装/发布/推送。

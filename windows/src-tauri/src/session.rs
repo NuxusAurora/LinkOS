@@ -18,7 +18,7 @@ pub fn now() -> u64 { SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_def
 pub fn addresses() -> Vec<String> {
     crate::lan_addresses::addresses()
 }
-struct SessionPeer { id: String, transport: &'static str, ended: watch::Receiver<bool> }
+struct SessionPeer { id: String, transport: &'static str, ended: watch::Receiver<bool>, route_switch: Option<watch::Sender<Option<&'static str>>> }
 struct PendingKey {peer:String,deadline:Instant,exchange:crate::pairing_key::Exchange}
 struct Ticket { qr: PairingQr, deadline: Instant, key: Zeroizing<String>, attempts:u8, pending:BTreeMap<String,PendingKey> }
 struct Shared {
@@ -169,6 +169,16 @@ impl SessionService {
         self.startup_notice.clear();
         Ok(())
     }
+    pub fn request_route(&self, target: &'static str) -> Result<(), String> {
+        let Some(shared) = &self.shared else { return Ok(()) };
+        let s = shared.lock().map_err(|_| "状态不可用")?;
+        let peers: Vec<_> = s.sessions.values().filter(|p| p.transport != target).collect();
+        if peers.iter().any(|p| p.route_switch.is_none()) { return Err("手机版本不支持远程切换，请在手机选择连接方式".into()); }
+        for peer in peers {
+            if let Some(tx) = &peer.route_switch { tx.send_replace(Some(target)); }
+        }
+        Ok(())
+    }
     pub async fn restore_channels(&mut self) {
         self.restore_channels_at(&addresses()).await;
     }
@@ -290,7 +300,7 @@ impl SessionService {
         if self.bluetooth_task.as_ref().is_some_and(ServiceTask::running) {return Err("蓝牙服务已经开启".into());}
         self.stop_bluetooth().await;
         let mut identity=Identity::load(&self.dir,vec![])?;
-        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
+        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
         let shared=self.shared_state()?;
         let(listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
         let(cancel,stop)=watch::channel(false); self.identity=identity.id.clone();
@@ -528,7 +538,7 @@ async fn mirror_audio_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
 }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
-    let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1)=timeout(Duration::from_secs(15),async {
+    let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,route_switch)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
         let mut media_path=false;
@@ -541,12 +551,15 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
         let mut transfer_stream=false;
         let mut optional_modules=false;
         let mut games_v1=false;
+        let mut route_switch=false;
         let ws = accept_hdr_async_with_config(stream, |req: &Request, mut response: Response| -> Result<Response, ErrorResponse> {
             let path=req.uri().path_and_query().map(|p| p.as_str());media_path=path==Some("/linkos/media");
             if !matches!(path,Some("/linkos")|Some("/linkos/media")) || req.headers().contains_key("origin") {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(Some("Forbidden".into())).unwrap());
             }
             automatic_audio=!media_path && req.headers().get("x-linkos-experience").is_some_and(|v|v=="1");
+            route_switch=!media_path && req.headers().get("x-linkos-route-switch").is_some_and(|v|v=="1");
+            if route_switch {response.headers_mut().insert("x-linkos-route-switch","1".parse().unwrap());}
             name_sync=!media_path && req.headers().get("x-linkos-name-sync").is_some_and(|v|v=="1");
             mirror=!media_path && req.headers().get("x-linkos-mirror").is_some_and(|v|v=="1");
             mirror_audio=media_path && req.headers().get("x-linkos-mirror-audio").is_some_and(|v|v=="1");
@@ -567,9 +580,9 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
             if automatic_audio{response.headers_mut().insert("x-linkos-experience","1".parse().unwrap());}
             Ok(response)
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
-        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1))
+        Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,route_switch))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,route_switch).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -582,12 +595,13 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm:
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
                 let Some(stream)=timeout(Duration::from_secs(15),bluetooth_bootstrap(stream,&shared)).await.map_err(|_|"蓝牙查找超时")?? else {return Ok(());};
                 let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
-                let call_notifications=stream.get_ref().1.alpn_protocol()==Some(protocol::CALL_NOTIFICATIONS_ALPN);
+                let route_switch=stream.get_ref().1.alpn_protocol()==Some(protocol::ROUTE_SWITCH_ALPN);
+                let call_notifications=route_switch || stream.get_ref().1.alpn_protocol()==Some(protocol::CALL_NOTIFICATIONS_ALPN);
                 let content_v1=call_notifications || stream.get_ref().1.alpn_protocol()==Some(protocol::CONTENT_ALPN);
                 let name_sync=content_v1 || stream.get_ref().1.alpn_protocol()==Some(protocol::NAME_SYNC_ALPN);
                 let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
                 let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
-                authenticated_call_capabilities(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications).await
+                authenticated_modules(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications,false,false,false,false,route_switch).await
             };let _=run.await;});
             tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
         }
@@ -607,10 +621,11 @@ async fn authenticated_call_capabilities<S:tokio::io::AsyncRead+tokio::io::Async
     authenticated_transfer_window(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,false,false).await
 }
 async fn authenticated_transfer_window<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool)->Result<(),String>{
-    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false).await
+    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false,false).await
 }
-async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool)->Result<(),String>{
+async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool,route_switch:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
+    let (route_tx,mut route_rx)=watch::channel(None::<&'static str>);
     let (ended,finished)=watch::channel(false);
     let (id,session_id,previous)=timeout(Duration::from_secs(15),async{
         let challenge = protocol::random()?;
@@ -629,7 +644,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
             // An authenticated replacement closes the stale route before attaching business hubs.
             let previous = s.sessions.values().filter(|peer|peer.id==id).map(|peer|peer.ended.clone()).collect::<Vec<_>>();
             s.sessions.retain(|_,peer|peer.id!=id);
-            s.sessions.insert(session_id.clone(),SessionPeer {id:id.clone(),transport,ended:finished});
+            s.sessions.insert(session_id.clone(),SessionPeer {id:id.clone(),transport,ended:finished,route_switch:route_switch.then_some(route_tx)});
             previous
         };
         Ok::<_, String>((id, session_id, previous))
@@ -677,6 +692,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let writer=async {
         loop {
             let (message,receipt,revoked,fast)=tokio::select! {
+                result=route_rx.changed(),if route_switch=>{result.map_err(|_|"切换请求已结束")?; let route=*route_rx.borrow_and_update(); let message=match route {Some("Wi-Fi")=>"{\"type\":\"route_switch\",\"transport\":\"wifi\"}",Some("蓝牙")=>"{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}",_=>continue}; (Message::Text(message.into()),None,false,false)},
                 result=names.changed(),if name_sync=>{result.map_err(|_|"名称同步已结束")?;let name=names.borrow_and_update().clone();(Message::Text(protocol::name_message(&name).into()),None,false,false)},
                 Some(control)=control_output.recv()=>match control {
                     WriterControl::Pong(data)=>(Message::Pong(data),None,false,false),

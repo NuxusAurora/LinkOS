@@ -314,7 +314,7 @@
         "transport": "wifi|bluetooth",
         "ip": "optional local IPv4, wifi only"
       },
-      "result": "Start selected listener before retiring other listener; persist exclusive channel choice. Startup failure retains old listener and saved choice. Applies to this desktop instance, not one peer; phone still needs target channel enabled, known address, system pairing/permissions and trusted authentication. Snapshot reports actual connections, never optimistic connected. Isolated instances reject physical Bluetooth. Existing business ends on transport retirement, without replay."
+      "result": "Start selected listener without disabling the other enabled listener. Request the route on authenticated sessions only when negotiated; old peers return an explicit unsupported error. Phones retain their own enabled-channel policy and may reject the request. Snapshot reports actual connections, never optimistic connected. Isolated instances reject physical Bluetooth. Interrupted business is not replayed."
     },
     {
       "method": "GET",

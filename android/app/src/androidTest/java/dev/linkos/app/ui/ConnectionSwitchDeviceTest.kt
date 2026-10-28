@@ -31,6 +31,7 @@ class ConnectionSwitchDeviceTest {
         instrument.removeMonitor(monitor)
         val device=TrustedComputer("fixture","界面测试电脑","","wss://192.168.1.2:53317/linkos",0,"bt://02:12:34:56:78:9A/linkos")
         var selected:Boolean?=null
+        fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList() else listOf(n)+(0 until n.childCount).flatMap{tree(n.getChild(it))}
         fun show(busy:Boolean,compact:Boolean=false,connected:Boolean=false,management:Boolean=false){instrument.runOnMainSync {activity.setContent {PhoneTheme {
             Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow){
                 val density=LocalDensity.current
@@ -43,8 +44,18 @@ class ConnectionSwitchDeviceTest {
                     }
                 }
             }
-        }}};instrument.waitForIdleSync()}
-        fun tree(n:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(n==null)emptyList() else listOf(n)+(0 until n.childCount).flatMap{tree(n.getChild(it))}
+        }}};instrument.waitForIdleSync()
+            val expected=if(connected) "已连接" else if(busy) "正在连接设备" else "重新连接设备"
+            val until=System.currentTimeMillis()+5000
+            do {
+                ui.waitForIdle(100,1000);ui.clearCache()
+                val nodes=tree(ui.rootInActiveWindow)
+                val present=nodes.any {it.contentDescription?.toString()==expected || it.text?.toString()==expected}
+                if(present) return
+                Thread.sleep(50)
+            } while(System.currentTimeMillis()<until)
+            error("UI did not reach $expected: "+tree(ui.rootInActiveWindow).joinToString {"${it.text}/${it.contentDescription}"})
+        }
         fun button(label:String,ready:(AccessibilityNodeInfo)->Boolean={true}):AccessibilityNodeInfo {
             val until=System.currentTimeMillis()+5000
             do {ui.waitForIdle(100,1000);ui.clearCache();var node=tree(ui.rootInActiveWindow).firstOrNull{it.contentDescription?.toString()==label || it.text?.toString()==label}

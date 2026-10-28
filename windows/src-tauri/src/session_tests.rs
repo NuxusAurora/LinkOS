@@ -250,7 +250,7 @@ fn token_is_single_use_and_store_survives_restart() {
     assert_eq!(s.trust.permissions(&id),["files_auto_receive"]);
     s.trust.auto_receive(&id,false).unwrap();
     assert!(!TrustStore::open(path.clone()).unwrap().receives_automatically(&id));
-    s.sessions.insert("old-connection".into(),SessionPeer {id:id.clone(),transport:"Wi-Fi",ended:watch::channel(false).1}); s.revoke(&id).unwrap();
+    s.sessions.insert("old-connection".into(),SessionPeer {id:id.clone(),transport:"Wi-Fi",ended:watch::channel(false).1,route_switch:None}); s.revoke(&id).unwrap();
     assert!(s.sessions.is_empty());
     assert!(s.authorize(&resume,id,Instant::now()).is_err());
     std::fs::remove_file(path).unwrap(); std::fs::remove_dir(dir).unwrap();
@@ -285,13 +285,21 @@ async fn android_notification_host(){
     crate::trust::atomic_write(&root.join("passed.json"),br#"{"tls":true,"reply":true,"button":true,"dismiss":true}"#).unwrap();
 }
 async fn connect(port: u16, cert: rustls::pki_types::CertificateDer<'static>) -> Client {
+    connect_with_route(port,cert,false).await
+}
+async fn connect_with_route(port: u16, cert: rustls::pki_types::CertificateDer<'static>, route: bool) -> Client {
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
     let mut roots = rustls::RootCertStore::empty(); roots.add(cert).unwrap();
     let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
     let socket = TcpStream::connect((Ipv4Addr::LOCALHOST,port)).await.unwrap();
     let tls = TlsConnector::from(Arc::new(config)).connect(ServerName::try_from("127.0.0.1").unwrap(),socket).await.unwrap();
     assert_eq!(tls.get_ref().1.negotiated_cipher_suite().unwrap().suite(),rustls::CipherSuite::TLS13_AES_256_GCM_SHA384);
-    client_async(format!("wss://127.0.0.1:{port}/linkos"),tls).await.unwrap().0
+    let mut request=format!("wss://127.0.0.1:{port}/linkos").into_client_request().unwrap();
+    if route {request.headers_mut().insert("x-linkos-route-switch","1".parse().unwrap());}
+    let (ws,response)=client_async(request,tls).await.unwrap();
+    assert_eq!(response.headers().get("x-linkos-route-switch").is_some(),route);
+    ws
 }
 async fn authenticate<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws: &mut WebSocketStream<S>, key: &SigningKey, token: &str) -> Auth {
     let msg = ws.next().await.unwrap().unwrap().into_text().unwrap();
@@ -321,9 +329,13 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
         assert!(TlsConnector::from(Arc::new(cfg)).connect(ServerName::try_from(host).unwrap(),raw).await.is_err());
     }
     let key = SigningKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
-    let mut ws = connect(port,identity.certificate.clone()).await;
+    let mut ws = connect_with_route(port,identity.certificate.clone(),true).await;
     let old_auth = authenticate(&mut ws,&key,&token).await;
     assert!(ws.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    let mut control=SessionService::isolated(dir.clone(),dir.join("Received"));
+    control.shared=Some(shared.clone());
+    control.request_route("蓝牙").unwrap();
+    assert_eq!(ws.next().await.unwrap().unwrap().into_text().unwrap(),"{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}");
     // Chat shares the authenticated session but has an independent contract and ACK.
     let phone_id=protocol::fingerprint(&protocol::decode(&old_auth.public_key).unwrap());
     let text="{\"v\":1,\"type\":\"chat\",\"id\":\"00112233445566778899aabbccddeeff\",\"text\":\"验证码 654321\"}";
@@ -342,6 +354,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     assert!(!matches!(reused.next().await,Some(Ok(Message::Text(_)))));
     let mut resume = connect(port,identity.certificate.clone()).await; authenticate(&mut resume,&key,"").await;
     assert!(resume.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
+    assert!(control.request_route("蓝牙").is_err(),"old peer must not receive an unknown control frame");
     resume.send(Message::Text("{\"type\":\"revoke\"}".into())).await.unwrap();
     assert!(resume.next().await.unwrap().unwrap().into_text().unwrap().contains("revoked"));
     assert!(!matches!(timeout(Duration::from_secs(2),ws.next()).await.unwrap(),Some(Ok(Message::Text(_)))));

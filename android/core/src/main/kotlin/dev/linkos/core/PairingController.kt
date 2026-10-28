@@ -13,6 +13,7 @@ interface ComputerStore {
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
+    val routeSwitchV1:Boolean get()=false
     val optionalModulesV1:Boolean get()=false
     val gamesV1:Boolean get()=false
     val peerNotificationsV1:Boolean get()=false
@@ -161,6 +162,15 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if(generation==current){activeTarget=null;automaticBlocked.add(peerId);message("对端已解除绑定，请重新扫码")}
                 return
             }
+            if (frame is SessionFrame.Text && socket.routeSwitchV1 && frame.value in setOf("{\"type\":\"route_switch\",\"transport\":\"wifi\"}", "{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}")) {
+                ensureCurrent(socket,current)
+                val bluetooth = frame.value.contains("bluetooth")
+                val device = state.value.devices.firstOrNull { it.deviceId == peerId }
+                if (device != null && (if (bluetooth) state.value.policy.bluetooth else state.value.policy.wifi)) {
+                    switchTransport(device, bluetooth)
+                }
+                continue
+            }
             if(frame is SessionFrame.Text && PairingProtocol.isName(frame.value)) {
                 require(socket.nameSyncV1)
                 val name=PairingProtocol.parseName(frame.value)
@@ -282,12 +292,13 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (bluetooth && endpoints.none { it.startsWith("bt://") }) {
             message("请先选择已配对的蓝牙电脑"); return false
         }
-        val policy = TransportPolicy(wifi = !bluetooth, bluetooth = bluetooth)
-        if (state.value.connectedId == saved.deviceId && policy.allows(state.value.activeEndpoint) && state.value.policy == policy) return true
+        val previous = state.value.policy
+        val policy = if (bluetooth) previous.copy(bluetooth = true) else previous.copy(wifi = true)
+        if (state.value.connectedId == saved.deviceId && state.value.activeEndpoint.startsWith("bt://") == bluetooth && previous == policy) return true
         mutable.value = state.value.copy(policy = policy, automaticPaused = false)
         automaticBlocked.remove(saved.deviceId)
         softBus.retry(saved.deviceId)
-        connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }))
+        connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }), bluetooth)
         return true
     }
     fun setPolicy(policy: TransportPolicy) {
@@ -305,7 +316,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)
         if (!policy.wifi && !policy.bluetooth) { closeConnection(); message("Wi-Fi 和蓝牙均已关闭") }
     }
-    private fun connect(target: PairingTarget) {
+    private fun connect(target: PairingTarget, preferredBluetooth: Boolean? = null) {
         closeConnection(cancelIncoming=false)
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty() && !(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null)) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
@@ -323,7 +334,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
             catch(_:Exception){emptyList()}
           } else emptyList()
           ensureActive()
-          val routes=softBus.routes(target,state.value.policy,discovered)
+          val routes=softBus.routes(target,state.value.policy,discovered).let { candidates ->
+              if (preferredBluetooth == null) candidates else candidates.sortedBy { it.endpoint.startsWith("bt://") != preferredBluetooth }
+          }
           if(routes.isEmpty()) {
               if(generation==current) {
                   activeTarget=null

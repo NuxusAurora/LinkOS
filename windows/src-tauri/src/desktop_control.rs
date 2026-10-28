@@ -29,7 +29,7 @@ impl TryFrom<String> for Transport {
     fn try_from(value:String)->Result<Self,Self::Error>{match value.as_str(){"wifi"=>Ok(Self::Wifi),"bluetooth"=>Ok(Self::Bluetooth),_=>Err("连接方式无效")}}
 }
 
-/// Start the selected listener before retiring the old one. Startup failure keeps it usable.
+/// Keep enabled listeners available; an authenticated peer performs the actual route change.
 pub async fn select_transport(state:&Sessions,selection:TransportSelection)->Result<Snapshot,String> {
     let mut service=state.lock().await;
     let current=service.snapshot();
@@ -38,14 +38,16 @@ pub async fn select_transport(state:&Sessions,selection:TransportSelection)->Res
             let ip=selection.ip.or_else(||current.addresses.first().cloned()).ok_or("Wi-Fi 无可用地址")?;
             if ip!="127.0.0.1" && !current.addresses.contains(&ip){return Err("请选择本机局域网 IPv4 地址".into())}
             if !current.wifi_running {service.start(ip.clone()).await?;}
-            service.remember_channels(Some(true),Some(false),Some(ip))?;
-            Ok(service.stop_bluetooth().await)
+            service.remember_channels(Some(true),None,Some(ip))?;
+            service.request_route("Wi-Fi")?;
+            Ok(service.snapshot())
         },
         Transport::Bluetooth=>{
             if selection.ip.is_some(){return Err("蓝牙通道不接受IP".into())}
             if !current.bluetooth_running {service.start_bluetooth().await?;}
-            service.remember_channels(Some(false),Some(true),None)?;
-            Ok(service.stop_wifi().await)
+            service.remember_channels(None,Some(true),None)?;
+            service.request_route("蓝牙")?;
+            Ok(service.snapshot())
         },
     }
 }
