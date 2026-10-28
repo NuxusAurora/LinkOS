@@ -37,4 +37,6 @@ rtk proxy C:/Users/jacky/AppData/Local/Android/Sdk/platform-tools/adb.exe -s emu
 
 核对本工作区精确绝对路径、Git未跟踪、无重解析点且自有App/AVD/Gradle均已结束后，删除 `android/.gradle`、`.kotlin`、`app/build`、`core/build` 及 `.builds/capsule-paste-expand-20261028`，5617文件/171651623逻辑字节；五个目录均已不存在，不等同测得物理净释放。APK、原始截图/日志/XML/报告及临时构建/清理脚本已不可用，按上述源码与命令可重新验证；共享工具和其他任务保持。自有workbook活动登记结束。
 
-实现与第一阶段证据已保存，待独立main合入票快进固定候选后记录实际SHA/票号。未推送、发布或代装日常。
+#1325将main从 `7f9bdbed1de28e2974aa4a30be305ed5de82a7c5` 快进到固定候选 `853a91c6103f40ad101ac9c82138e2c3538a4f5e`；main干净，完整树 `37a3eae955fc49dfd023225636f3c272f2b2d691`、四输入归一化摘要与已测版本一致，Git操作结束后立即释放。#1326仅本记录与HANDOFF文档收尾，未新增功能验收。未推送、发布或代装日常。
+
+管理归档明确拒绝 `The task's primary checkout cannot be removed.`；因此保留干净源码 `C:/Users/jacky/.codex/worktrees/capsule-paste-expand/LinkOS`，未绕过工具强删。任务包/原始证据/缓存已按上述实际结果删除，无活动票或工作登记；其他任务与共享依赖保持。
