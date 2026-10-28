@@ -28,3 +28,7 @@ SoftBusCore集中候选排序、近期打不开地址30秒降序、每设备5/10
 实现提交 da28b92477b88a077e65d8ef046f9f362b871a0d，实体统一RD-111；后续文档提交不改变已测试运行内容。main原有hotspot-clipboard任务登记仍未提交，合入前提不满足，未修改main。
 
 清理：本任务5598文件、169152700逻辑字节的APK/测试报告/原始日志/构建中间件及任务缓存已删除（worktree/android/core/build、app/build、.gradle、.kotlin以及D:/tool/LinkOS/.builds/softbus-core-20261028均核实不存在），原始资料不可再读取；仅保留本记录、摘要与源码/可复跑用例。共享Gradle/JDK/SDK保持，未删除其他任务资源。因main未满足干净条件，本任务源码worktree和分支保留待合入，无活动票或进程。
+
+## 2026-10-28 合入续办
+
+用户明确要求解决未提交登记并提交。#1275只提交main原有workbook两条登记，保留hotspot-clipboard待诊断事实，得到975e194f03879511bc6cf938bc8b575bbec32713。设计分支按merge --no-commit --no-ff main保留双方历史，无冲突；静态核对相对已验收d2d1b07的全部变更仅workbook.md，运行代码/协议/构建输入逐项Git对象一致，#1274第一阶段与限定解耦证据沿用，无重复构建。下一步另领main固定候选快进票；真机RD-111状态保持待集中，无推送/安装/发布。
