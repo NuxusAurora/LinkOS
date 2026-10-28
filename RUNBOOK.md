@@ -1594,3 +1594,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 0.2.18/code21已发布服务器；复跑仍沿用build-release.ps1→package-release.py --base-candidate <准确旧正式包>→原publisher与原页面SHA守卫公告追加，不能覆盖正式版本。本轮#986/#987/#988/#989及四公网SHA/清单/公告/清理集中Release_0.2.18_2026-10-23.md。
 
 2026-10-28 手动选路修订（第一阶段通过，真机待集中）：选路保留另一条已启用通道；认证会话协商受限切换提示，实际状态仍看 /v1/status；手机显式关闭的通道不受远端开启。协议与回归入口见 .agents/skills/linkos-feature-maintenance/references/transports.md。
+
+0.2.31发布沿用package-delta.md原签名/精确0.2.30双端差分、原publisher和同版双平台公告。候选/实际状态与清理集中Release_0.2.31_2026-10-28；不以发布当日常安装通过。
