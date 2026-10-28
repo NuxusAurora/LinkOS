@@ -90,7 +90,7 @@ class CopyGestureDeviceTest {
         fun tapCopy()=tapLabel("复制")
         fun assertReleased(){
             waitFor("source focus was not restored"){ui.rootInActiveWindow?.packageName?.toString()==i.context.packageName}
-            assertFalse("automatic copy expanded editor",allNodes().any {it.packageName?.toString()==context.packageName && it.className?.toString()=="android.widget.EditText"})
+            waitFor("capsule editor did not close"){allNodes().none {it.packageName?.toString()==context.packageName && it.className?.toString()=="android.widget.EditText"}}
             i.runOnMainSync {assertNull("LinkOS retained clipboard access",runtime.clipboardAccess.read())}
         }
         try {
@@ -127,10 +127,32 @@ class CopyGestureDeviceTest {
             }
             Thread.sleep(600);tapCopy();Thread.sleep(700)
             assertEquals("duplicate text resent",1,messages.count {it.type=="clipboard"});assertReleased()
-            tapLabel("LinkOS 灵动岛");Thread.sleep(250)
-            assertReleased()
-            assertEquals("paste-only tap resent duplicate",1,messages.count {it.type=="clipboard"})
-            assertTrue("no-op paste feedback missing",allNodes().any {it.stateDescription?.toString()=="未粘贴"})
+            // A no-op manual tap must leave chat reachable while sharing stays on.
+            fun assertChatOpen(){
+                waitFor("no-op clipboard tap did not expand chat"){allNodes().any {
+                    it.packageName?.toString()==context.packageName && it.className?.toString()=="android.widget.EditText"
+                }}
+                assertTrue("sharing was disabled to reach chat",runtime.clipboard.ready())
+            }
+            tapLabel("LinkOS 灵动岛");assertChatOpen()
+            assertEquals("fallback resent duplicate",1,messages.count {it.type=="clipboard"})
+            val input=allNodes().first {it.packageName?.toString()==context.packageName && it.className?.toString()=="android.widget.EditText"}
+            assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,android.os.Bundle().apply {
+                putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"clipboard fallback draft")
+            }))
+            tapLabel("LinkOS 灵动岛");assertReleased()
+            tapLabel("LinkOS 灵动岛");assertChatOpen()
+            assertTrue("fallback lost draft",allNodes().any {it.text?.toString()=="clipboard fallback draft"})
+            ui.takeScreenshot()?.let {bitmap->
+                java.io.File(context.getExternalFilesDir(null),"clipboard-fallback-review.png").outputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+                };bitmap.recycle()
+            }
+            tapLabel("LinkOS 灵动岛");assertReleased()
+            source("",automatic=false);tapLabel("复制测试文本");Thread.sleep(250)
+            tapLabel("LinkOS 灵动岛");assertChatOpen()
+            assertEquals("empty clipboard sent data",1,messages.count {it.type=="clipboard"})
+            tapLabel("LinkOS 灵动岛");assertReleased()
             source("old unsynchronized fixture",automatic=false);tapLabel("复制测试文本");Thread.sleep(800)
             source("unchanged",stale=true);Thread.sleep(800);tapCopy();Thread.sleep(700)
             assertEquals("stale clipboard resent",1,messages.count {it.type=="clipboard"});assertReleased()
@@ -156,7 +178,10 @@ class CopyGestureDeviceTest {
             assertTrue("open app action missing",allNodes().any {it.text?.toString()=="打开" && it.contentDescription?.toString()=="打开 LinkOS"})
             assertFalse("old collapse action remains",allNodes().any {it.text?.toString()=="收起"})
             tapLabel("打开 LinkOS")
-            waitFor("open did not enter LinkOS"){ui.rootInActiveWindow?.packageName?.toString()==context.packageName && allNodes().any {it.text?.toString()=="设置"}}
+            waitFor("open did not enter LinkOS"){
+                allNodes().firstOrNull {it.text?.toString()=="稍后"}?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                ui.rootInActiveWindow?.packageName?.toString()==context.packageName && allNodes().any {it.text?.toString()=="设置"}
+            }
             source("return from LinkOS",automatic=false)
             tapLabel("LinkOS 灵动岛")
             waitFor("capsule did not reopen after app handoff"){allNodes().any {it.text?.toString()=="隐藏"}}

@@ -89,9 +89,11 @@ object IslandClipboardScenario {
             assertFalse("Sync must not open the chat editor",nodes().any {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName})
             save("island-after-tap.png")
             hostCheck("await_island_pc")
-            // A ready paste tap never expands, including a duplicate/no-op.
+            // A duplicate/no-op must expose chat without turning sharing off.
+            tap(node("LinkOS 灵动岛"));node("发送")
+            assertTrue(runtime.clipboard.ready())
+            assertTrue(nodes().any {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName})
             tap(node("LinkOS 灵动岛"));delay(350)
-            assertFalse(nodes().any {it.className?.toString()=="android.widget.EditText" && it.packageName?.toString()==context.packageName})
             // Chat remains available when sharing is off, with its existing draft.
             withContext(Dispatchers.Main){runtime.setClipboard(false)}
             tap(node("LinkOS 灵动岛"));node("发送")
@@ -99,10 +101,10 @@ object IslandClipboardScenario {
             assertTrue(input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT,Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,"island draft")
             }))
-            tap(node("收起"));delay(350)
+            tap(node("LinkOS 灵动岛"));delay(350)
             tap(node("LinkOS 灵动岛"));node("发送")
             assertTrue(nodes().any {it.text?.toString()=="island draft"})
-            tap(node("收起"));delay(350)
+            tap(node("LinkOS 灵动岛"));delay(350)
             withContext(Dispatchers.Main){runtime.setClipboard(true)}
             withTimeout(10000){runtime.clipboard.state.first {it.enabled && it.connected && it.peerEnabled}}
             // Dragging the capsule is not consent to share a newly copied value.
@@ -121,7 +123,7 @@ object IslandClipboardScenario {
             source("island disabled must not sync");tap(node("复制测试文本"));node("已复制测试文本")
             tap(node("LinkOS 灵动岛"));node("发送")
             save("island-chat-fallback.png")
-            tap(node("收起"));delay(350)
+            tap(node("LinkOS 灵动岛"));delay(350)
             hostCheck("await_island_disabled")
             withContext(Dispatchers.Main){runtime.setClipboard(true)}
             context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("chat",true))

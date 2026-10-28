@@ -106,15 +106,22 @@ class ChatService:Service() {
         }
         island?.contentDescription=when {
             expanded->"LinkOS 灵动岛，点击收起聊天，拖动可移至屏幕四边"
-            runtime.clipboard.ready()->"LinkOS 灵动岛，点击粘贴至电脑，拖动可移至屏幕四边"
+            runtime.clipboard.ready()->"LinkOS 灵动岛，点击粘贴至电脑，无新内容时展开聊天，拖动可移至屏幕四边"
             else->"LinkOS 灵动岛，轻点展开聊天，拖动可移至屏幕四边"
         }
     }
     private fun expandOrSyncClipboard(){
         if(expanded){collapsePanel();return}
         if(clipboardTapPending)return
-        if(!runtime.clipboard.ready()){expanded=true;renderPanel();return}
+        if(!runtime.clipboard.ready()){expandPanel();return}
         beginClipboardFocus(null)
+    }
+    private fun expandPanel(){
+        if(island==null || !unlocked())return
+        cancelClipboardTap()
+        clipboardFeedback?.cancel();clipboardFeedback=null
+        showingClipboardFeedback=false;clipboardFeedbackMessage=null
+        expanded=true;renderPanel()
     }
     private fun unlocked()=getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
     private fun beginClipboardFocus(notBefore:Long?){
@@ -128,7 +135,7 @@ class ChatService:Service() {
             if(clipboardTapPending){
                 val automatic=automaticCopyAfter!=null
                 cancelClipboardTap()
-                if(!automatic)Toast.makeText(this@ChatService,"未取得窗口焦点，请再点一次灵动岛",Toast.LENGTH_SHORT).show()
+                if(!automatic)expandPanel()
             }
         }
         islandWindows?.setCompactFocusable(true)
@@ -144,7 +151,7 @@ class ChatService:Service() {
                 runtime.clipboardAccess.captureFromFocusedWindow(island?.hasWindowFocus()==true,automaticCopyAfter)
         } catch(_:Exception){false} finally {cancelClipboardTap()}
         if(sent)showClipboardFeedback()
-        else if(!automatic)showClipboardFeedback("未粘贴")
+        else if(!automatic)expandPanel()
     }
     private fun showClipboardFeedback(message:String?=null){
         clipboardFeedback?.cancel()

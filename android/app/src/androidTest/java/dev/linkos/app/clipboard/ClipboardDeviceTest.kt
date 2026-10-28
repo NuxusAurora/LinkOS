@@ -59,7 +59,11 @@ class ClipboardDeviceTest {
         while(System.currentTimeMillis()<deadline) {
             i.uiAutomation.waitForIdle(100,1000)
             if(android.os.Build.VERSION.SDK_INT>=34)i.uiAutomation.clearCache()
-            tree(i.uiAutomation.rootInActiveWindow).firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label}?.let {return it}
+            val nodes=tree(i.uiAutomation.rootInActiveWindow)
+            // A newer published build may offer an update before this local test.
+            // Dismiss the notice; do not install another build during verification.
+            nodes.firstOrNull {it.text?.toString()=="稍后"}?.let {click(it)}
+            nodes.firstOrNull {it.text?.toString()==label || it.contentDescription?.toString()==label}?.let {return it}
             Thread.sleep(100)
         }
         error("Missing UI: "+label)
