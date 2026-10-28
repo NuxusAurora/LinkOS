@@ -27,3 +27,5 @@
 ## 导出与发布
 
 第一阶段已通过；下一步原package-release绑定实现b2e6ead/#1281和精确0.2.29，固定导出/合入后，原publisher与同版双平台公告各执行一次。公告唯一源docs/releases/0.2.30.md，下载包与公告须完整核验后才记发布完成。
+
+固定导出：#1282原package-release成功，绑定b2e6ead/#1281并再次重建两差分；其后本地Linux publisher的默认read_text在Windows按GBK读取中文失败。旧#1282回执误登记passed且note提前声称validate/归档完成，明确更正：只有export子范围有效，后两项以#1283实际结果为准。#1283按维护指导使用py -X utf8，strict validate退出0；固定归档61367894字节、SHA256 ee19b7396f2d85422ea1dc3ade5a1a85f363aa2446cb27144b263ad2e4f5292d。未修改发布源码或载荷。
