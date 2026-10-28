@@ -1,3 +1,5 @@
+2026-10-28 LinkOS软总线核心首版开发：失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
+
 2026-10-27 手机手柄横版枪战原创替换1.5/code6：实现c1735d7，#1253组合第一阶段通过；[运行/复验配方与摘要](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)、[游戏维护](.agents/skills/linkos-feature-maintenance/references/games.md)、[设计范围](docs/plans/Arena_Shooter_Replacement.md)。沿用原sky-island组件及游戏页/本机API；控制器同签APK与独立EXE仍由`package-sky-island.ps1`打包，未发布。实体统一RD-110；原生体感用现有注入驱动，房间截图检查支持动态CDP端口和固定测试视口。
 
 2026-10-26空岛双端1.2/code3已发布：23ef0ec，二维yaw/pitch瞄准点、拧转忽略、100灵敏度/调零，P1–P4红蓝绿黄同色人物/线/点。#1217第一阶段/#1218实际房间回执/#1219固定b0b1f74合入/#1220一次发布、六公网完整字节及对应双平台公告通过；主程序0.2.28保持。维护[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md)，准确范围/失败更正/摘要与清理见[记录](docs/verification/Sky_Island_Gyro_2026-10-26.md)。自有本地2590文件573828050逻辑字节、服务器12文件6006896逻辑字节已删，两依赖junction解除；primary保护拒绝归档，保留干净源码。实体RD105–107待集中，无日常安装/Git推送，活动登记结束。

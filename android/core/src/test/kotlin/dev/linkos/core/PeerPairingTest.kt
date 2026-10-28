@@ -81,7 +81,7 @@ class PeerPairingTest {
                     owners[1-index]!!.incoming(server,"127.0.0.${index+1}")
                     return client
                 }
-            },backgroundScope,StandardTestDispatcher(testScheduler),extension=SessionRouter(listOf(ChatProtocol::handles to chats[index],ClipboardProtocol::handles to clips[index])),deviceName={if(index==0)"小米" else "vivo 平板"})
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},extension=SessionRouter(listOf(ChatProtocol::handles to chats[index],ClipboardProtocol::handles to clips[index])),deviceName={if(index==0)"小米" else "vivo 平板"})
         }
         runCurrent()
         repeat(2){owners[it]!!.listening("wss://127.0.0.${it+1}:53317/linkos");owners[it]!!.setAutomaticActive(true)}
@@ -103,7 +103,7 @@ class PeerPairingTest {
     }
     @Test fun unauthenticatedPeerCannotWriteTrustOrAttachAndPauseRejectsLateAuth()=runTest {
         val key=Identity();val store=Store();var attached=false
-        val owner=PairingController(store,key,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=error("unused")},backgroundScope,StandardTestDispatcher(testScheduler),extension=object:SessionExtension {
+        val owner=PairingController(store,key,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=error("unused")},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},extension=object:SessionExtension {
             override fun connected(target:PairingTarget,connection:SecureConnection){attached=true}
             override suspend fun frame(frame:SessionFrame){}
             override fun disconnected(connection:SecureConnection){}
@@ -144,7 +144,7 @@ class PeerPairingTest {
             override suspend fun save(device:TrustedComputer){if(blocking)withContext(NonCancellable){entered.complete(Unit);release.await();backing.save(device)}else backing.save(device)}
             override suspend fun remove(id:String){removed++;backing.remove(id)}
         }
-        val owner=PairingController(store,host,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=throw TransportUnavailableException("offline")},backgroundScope,StandardTestDispatcher(testScheduler),extension=object:SessionExtension {
+        val owner=PairingController(store,host,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=throw TransportUnavailableException("offline")},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},extension=object:SessionExtension {
             override fun connected(target:PairingTarget,connection:SecureConnection){attached=true}
             override suspend fun frame(frame:SessionFrame){}
             override fun disconnected(connection:SecureConnection){}
@@ -169,7 +169,7 @@ class PeerPairingTest {
         val keys=listOf(Identity(),Identity()).sortedBy {PairingProtocol.fingerprint(it.publicKey(false))}
         val peer=keys.first();val host=keys.last();val id=PairingProtocol.fingerprint(peer.publicKey(false))
         val store=Store().apply {rows[id]=TrustedComputer(id,"平板",PairingProtocol.b64(peer.publicKey(false)),"wss://127.0.0.2:53317/linkos",1)}
-        val owner=PairingController(store,host,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=awaitCancellation()},backgroundScope,StandardTestDispatcher(testScheduler))
+        val owner=PairingController(store,host,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=awaitCancellation()},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime})
         runCurrent();owner.listening("wss://127.0.0.1:53317/linkos")
         val server=Pipe(byteArrayOf());val client=Pipe(host.publicKey(false));server.other=client;client.other=server
         owner.incoming(server,"127.0.0.2");owner.setAutomaticActive(true);runCurrent()

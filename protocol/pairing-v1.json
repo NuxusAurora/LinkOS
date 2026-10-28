@@ -182,9 +182,9 @@
     "utf8_base64": "TGlua09TL2F1dGgvdjEKMjNmNmNiMzk3Y2VkMmVkZTc2MDQxODg4ZTdjYWY1ZWZhYWQ2ZTZhMDBhMzQyZmJhNmJkYTUwZDczNmRhNmE3MQpCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjSEJ3Y0hCd2NIQndjPQpwYWlyCk1Ga3dFd1lIS29aSXpqMENBUVlJS29aSXpqMERBUWNEUWdBRXdQdGxFSE1sR2poZisxNlRTUFZKVTBkTW5YMmdnd0t4TDc2dG01OVpJQlBzc2FGSURkTEQyN08yenhtdExVdGhvYkJYQUtaNzdTQUxsNkNvY3c3VzhnPT0KNXJXTDZLK1Y1b21MNXB5NgpDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrPQo="
   },
   "routing": {
-    "policy": "Independent application transport switches. Prefer enabled WSS for expected throughput, then RFCOMM on availability failure before credentials are sent. After ready, one bounded fallback to the remaining enabled route using resume. Authentication, protocol, trust-store failures stop. No resending chat or resuming interrupted files.",
+    "policy": "Independent application transport switches. LinkOS local SoftBus ranks recently unavailable peer/address routes last for 30 seconds; otherwise prefer enabled WSS for expected throughput, then RFCOMM on availability failure before credentials are sent. After ready, one bounded fallback to the remaining enabled route using resume. Authentication, protocol, trust-store failures stop. No resending chat or resuming interrupted files.",
     "concurrency": "Both listeners share trust, single-use ticket and a 16-slot admission cap. An authenticated replacement waits for the previous route to close before attaching business hubs.",
-    "live_upgrade": "When enabling Wi-Fi from Bluetooth, reselect once. While Bluetooth stays connected after fallback, retry Wi-Fi on the next explicit connect; no background speed probes."
+    "live_upgrade": "When enabling Wi-Fi from Bluetooth, reselect once. While Bluetooth stays connected after fallback, retry Wi-Fi on the next explicit connect; no background speed probes. Recoverable offline rounds use per-peer monotonic 5/10/20/30-second capped backoff; coalesced network hints can advance recovery but never clear user pause or authentication/protocol blocks."
   },
   "qr_vectors": [
     {

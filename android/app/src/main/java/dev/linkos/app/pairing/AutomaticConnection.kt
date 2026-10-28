@@ -16,6 +16,7 @@ class AutomaticConnection(app:Application,controller:PairingController,onNetwork
         private fun changed(){main.post {onNetworkChanged();controller.networkAvailable()}}
         override fun onAvailable(network:Network){changed()}
         override fun onLost(network:Network){changed()}
+        override fun onLinkPropertiesChanged(network:Network,linkProperties:LinkProperties){changed()}
     }
     init {runCatching {app.getSystemService(ConnectivityManager::class.java).registerNetworkCallback(NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),callback)}}
 }

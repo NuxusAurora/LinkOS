@@ -260,3 +260,5 @@ USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.
 0.2.28/code31发布链路与手柄1.3/游戏1.1分发维护见 references/package-delta.md、references/phone-gamepad.md、references/games.md；第一阶段#1197通过，实际发布/失败更正/清理集中 docs/verification/Release_0.2.28_2026-10-26.md，实体仍唯一清单。
 
 0.2.28/code31与手柄1.3/游戏1.1已发布，#1197/1198/1199/1201及七公网完整SHA/同版本双平台公告、客户端实际下载卸载通过；准确状态/清理集中Release_0.2.28_2026-10-26，实体与新旋转瞄准反馈不视为通过。
+
+2026-10-28 LinkOS软总线核心首版：维护入口[软总线指导](references/softbus-core.md)，复用原可信会话、失败路由降序/每设备退避/网络合并唤醒；不重放业务，阶段见SoftBus_Core_2026-10-28。

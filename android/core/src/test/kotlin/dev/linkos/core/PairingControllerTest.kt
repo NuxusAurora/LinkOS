@@ -10,6 +10,43 @@ import java.security.Signature
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairingControllerTest {
+    @Test fun softBusBackoffAndNetworkHintPreservePauseAndSecurityBlocks() = runTest {
+        var attempts=0
+        val controller=PairingController(trustedStore(),identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {
+                attempts++;throw TransportUnavailableException("offline")
+            }
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        controller.setAutomaticActive(true);runCurrent();assertEquals(1,attempts)
+        advanceTimeBy(5_001);runCurrent();assertEquals(2,attempts)
+        advanceTimeBy(5_001);runCurrent();assertEquals(2,attempts)
+        controller.networkAvailable();runCurrent();assertEquals(3,attempts)
+        repeat(100){controller.networkAvailable()};runCurrent();assertEquals(3,attempts)
+        controller.disconnect();advanceTimeBy(1_001);controller.networkAvailable();runCurrent()
+        advanceTimeBy(60_000);runCurrent();assertEquals(3,attempts)
+    }
+
+    @Test fun softBusAvoidsRecentlyFailedWifiOnRecoveryAndKeepsEstablishedSession() = runTest {
+        val store=trustedStore();store.data[0]=store.data.single().copy(alternateEndpoint=bt)
+        val first=Socket().apply {challenge();ready()};val second=Socket().apply {challenge();ready()}
+        val attempts=mutableListOf<String>();var sockets=0
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection {
+                attempts.add(target.endpoint)
+                if(!target.endpoint.startsWith("bt://"))throw TransportUnavailableException("wifi away")
+                return if(sockets++==0)first else second
+            }
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        controller.setAutomaticActive(true);runCurrent();assertEquals(bt,controller.state.value.activeEndpoint)
+        first.incoming.close(java.io.IOException("link lost"));runCurrent()
+        advanceTimeBy(5_001);runCurrent()
+        assertEquals(listOf(store.data.single().endpoint,bt,bt),attempts)
+        assertEquals(bt,controller.state.value.activeEndpoint)
+        controller.networkAvailable();runCurrent();advanceTimeBy(40_000);runCurrent()
+        assertEquals(3,attempts.size);assertEquals(1,second.sent.size)
+        controller.disconnect()
+    }
+
     @Test fun sharedNameVectors() {
         val contract=com.google.gson.JsonParser.parseString(javaClass.getResource("/pairing-v1.json")!!.readText()).asJsonObject
         for(v in contract.getAsJsonObject("name_sync").getAsJsonArray("vectors")) {
@@ -53,7 +90,7 @@ class PairingControllerTest {
                     assertEquals(original.deviceId,target.serverId);assertEquals("",target.token)
                     return socket
                 }
-            },backgroundScope,StandardTestDispatcher(testScheduler)){clock}
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){clock}
             runCurrent();controller.setAutomaticActive(true);runCurrent()
             socket.challenge();socket.ready();runCurrent()
             assertEquals(serverId,controller.state.value.connectedId)
@@ -72,7 +109,7 @@ class PairingControllerTest {
             override fun disconnected(connection:SecureConnection){}
             override fun renamed(peerId:String,name:String){assertEquals(serverId,peerId);renamed=name}
         }
-        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler),extension=extension,deviceName={own}){100}
+        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},extension=extension,deviceName={own}){100}
         runCurrent();controller.resume(original);socket.challenge();socket.ready();runCurrent()
         assertEquals("原手机",PairingProtocol.parseName(socket.sent.last()))
         own="改名手机";controller.ownNameChanged();assertEquals(own,PairingProtocol.parseName(socket.sent.last()))
@@ -85,7 +122,7 @@ class PairingControllerTest {
     @Test fun malformedOrUnnegotiatedNameCannotOverwriteTrustedData() = runTest {
         for((supported,text) in listOf(false to PairingProtocol.encodeName("不可写"),true to """{"v":1,"type":"device_name","name":""}""",true to """{"v":1,"type":"device_name","name":"a","name":"b"}""")) {
             val store=trustedStore();val original=store.data.single();val socket=Socket(supported)
-            val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler)){100}
+            val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
             runCurrent();controller.resume(original);socket.challenge();socket.ready();runCurrent()
             socket.incoming.send(text);runCurrent()
             assertEquals(original,store.data.single());assertNull(controller.state.value.connectedId);assertTrue(socket.closed)
@@ -96,7 +133,7 @@ class PairingControllerTest {
         val newAddress="wss://192.168.43.93:53317/linkos"
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {assertEquals(serverId,target.serverId);assertEquals(newAddress,target.endpoint);return socket}
-        },backgroundScope,StandardTestDispatcher(testScheduler),trustedResolver=TrustedDeviceResolver {id->assertEquals(serverId,id);lookups++;listOf(newAddress)},deviceName={"我的华为"}) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},trustedResolver=TrustedDeviceResolver {id->assertEquals(serverId,id);lookups++;listOf(newAddress)},deviceName={"我的华为"}) {100}
         runCurrent();controller.rename(serverId,"工作站");runCurrent();controller.resume(controller.state.value.devices.single());socket.challenge();runCurrent()
         assertEquals(1,lookups);assertEquals(original.endpoint,store.data.single().endpoint)
         assertEquals("我的华为",PairingProtocol.fields(socket.sent.single())["name"])
@@ -108,7 +145,7 @@ class PairingControllerTest {
         val store=trustedStore();var attempts=0
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++;throw SessionAuthenticationException("bad pin")}
-        },backgroundScope,StandardTestDispatcher(testScheduler),trustedResolver=TrustedDeviceResolver {listOf("wss://192.168.43.93:53317/linkos")}) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},trustedResolver=TrustedDeviceResolver {listOf("wss://192.168.43.93:53317/linkos")}) {100}
         runCurrent();controller.resume(store.data.single());runCurrent()
         assertEquals(1,attempts);assertEquals("wss://127.0.0.1:53317/linkos",store.data.single().endpoint);assertNull(controller.state.value.connectedId)
     }
@@ -119,7 +156,7 @@ class PairingControllerTest {
             val original=store.data.single()
             val controller=PairingController(store,identity,object:PairingTransport {
                 override suspend fun open(target:PairingTarget):SecureConnection {opened++;error("no route")}
-            },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(true,false),trustedResolver=TrustedDeviceResolver {
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},initialPolicy=TransportPolicy(true,false),trustedResolver=TrustedDeviceResolver {
                 lookups++
                 when(mode){"failure"->throw java.io.IOException("network away");"timeout"->delay(3000)}
                 emptyList()
@@ -135,7 +172,7 @@ class PairingControllerTest {
         for(disabled in listOf(false,true)) {
             var lookups=0;var cancelled=false;var opened=0;val store=trustedStore()
             val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection {opened++;throw TransportUnavailableException("away")}},
-                backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(!disabled,false),trustedResolver=TrustedDeviceResolver {
+                backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},initialPolicy=TransportPolicy(!disabled,false),trustedResolver=TrustedDeviceResolver {
                     lookups++;try {delay(1000);listOf("wss://192.168.43.93:53317/linkos")}finally {cancelled=true}
                 }) {100}
             runCurrent();controller.resume(store.data.single());runCurrent();controller.disconnect();advanceTimeBy(2000);runCurrent()
@@ -147,7 +184,7 @@ class PairingControllerTest {
             val store=Store().apply { fail=failSave }; val socket=Socket(); var lookups=0
             val controller=PairingController(store,identity,object:PairingTransport {
                 override suspend fun open(target:PairingTarget):SecureConnection {return socket}
-            },backgroundScope,StandardTestDispatcher(testScheduler),keyResolver=PairingKeyResolver { key, _ ->
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},keyResolver=PairingKeyResolver { key, _ ->
                 assertEquals("01234",key); lookups++; PairingProtocol.parseQr(qr(),100)
             }) {100}
             runCurrent(); controller.pairKey("01234"); socket.challenge(); runCurrent()
@@ -164,7 +201,7 @@ class PairingControllerTest {
             var opened=0; var lookups=0; var at=100L
             val controller=PairingController(Store(),identity,object:PairingTransport {
                 override suspend fun open(target:PairingTarget):SecureConnection {opened++;return Socket()}
-            },backgroundScope,StandardTestDispatcher(testScheduler),keyResolver=PairingKeyResolver { _, _ ->
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},keyResolver=PairingKeyResolver { _, _ ->
                 lookups++; delay(1000); PairingProtocol.parseQr(qr(),100)
             }) {at}
             runCurrent(); controller.pairKey("1234"); runCurrent(); assertEquals(0,lookups)
@@ -187,7 +224,7 @@ class PairingControllerTest {
                 if(attempts==1) throw TransportUnavailableException("away")
                 return socket
             }
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         controller.setAutomaticActive(true); runCurrent(); assertEquals(1,attempts)
         socket.challenge(); socket.ready(); advanceTimeBy(5001); runCurrent()
         assertEquals(2,attempts); assertEquals(serverId,controller.state.value.connectedId)
@@ -198,7 +235,7 @@ class PairingControllerTest {
         var attempts=0
         val controller=PairingController(trustedStore(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw TransportUnavailableException("away")}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         controller.setAutomaticActive(true); runCurrent(); controller.disconnect()
         controller.setAutomaticActive(false); controller.setAutomaticActive(true)
         controller.networkAvailable()
@@ -213,7 +250,7 @@ class PairingControllerTest {
         val store=trustedStore()
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw SessionAuthenticationException("wrong pin")}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(20000); runCurrent()
         assertEquals(1,attempts); assertTrue(controller.state.value.message.contains("校验失败"))
         controller.resume(store.data.single()); runCurrent(); assertEquals(2,attempts)
@@ -222,17 +259,18 @@ class PairingControllerTest {
         var attempts=0; val store=trustedStore()
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw TransportUnavailableException("away")}
-        },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(false,false)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},initialPolicy=TransportPolicy(false,false)) {100}
         controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(10001); runCurrent(); assertEquals(0,attempts)
-        controller.setPolicy(TransportPolicy()); advanceTimeBy(5001); runCurrent(); assertEquals(1,attempts)
-        controller.remove(serverId); runCurrent(); advanceTimeBy(15001); runCurrent(); assertEquals(1,attempts)
+        controller.setPolicy(TransportPolicy());runCurrent();assertEquals(1,attempts)
+        advanceTimeBy(5001); runCurrent(); assertEquals(2,attempts)
+        controller.remove(serverId); runCurrent(); advanceTimeBy(15001); runCurrent(); assertEquals(2,attempts)
         assertTrue(controller.state.value.devices.isEmpty())
     }
     @Test fun automaticReconnectAfterConnectedNetworkLossDoesNotReplayBusiness() = runTest {
         val first=Socket(); val second=Socket(); var attempts=0
         val controller=PairingController(trustedStore(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return if(attempts==1)first else second}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         first.challenge(); first.ready(); controller.setAutomaticActive(true); runCurrent()
         assertEquals(serverId,controller.state.value.connectedId)
         first.incoming.close(java.io.IOException("away")); runCurrent()
@@ -244,7 +282,7 @@ class PairingControllerTest {
         val socket=Socket(); var attempts=0
         val controller=PairingController(trustedStore(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         socket.challenge(); socket.ready(); controller.setAutomaticActive(true); runCurrent()
         socket.incoming.trySend("{\"type\":\"revoked\"}"); runCurrent(); advanceTimeBy(20001); runCurrent()
         assertEquals(1,attempts); assertNull(controller.state.value.connectedId)
@@ -257,7 +295,7 @@ class PairingControllerTest {
         val attempts=mutableListOf<String>()
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.serverId); delay(1000); throw TransportUnavailableException("away")}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(12001); runCurrent()
         assertEquals(listOf(serverId,otherId,serverId),attempts)
     }
@@ -266,7 +304,7 @@ class PairingControllerTest {
             val store=trustedStore().apply {fail=failSave}; val socket=Socket(); var attempts=0
             val controller=PairingController(store,identity,object:PairingTransport {
                 override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
-            },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+            },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
             socket.challenge(); if(failSave)socket.ready()
             controller.setAutomaticActive(true); runCurrent(); advanceTimeBy(30001); runCurrent()
             assertEquals(1,attempts); assertNull(controller.state.value.connectedId)
@@ -275,7 +313,7 @@ class PairingControllerTest {
     }
     @Test fun readyIsRequiredBeforePersistingAndDisconnectClosesSocket() = runTest {
         val store = Store(); val socket = Socket()
-        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler)) { 100 }
+        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) { 100 }
         runCurrent(); controller.pair(qr()); socket.challenge()
         runCurrent(); assertEquals(1, socket.sent.size)
         assertTrue(store.data.isEmpty()); socket.ready()
@@ -284,7 +322,7 @@ class PairingControllerTest {
     }
     @Test fun wrongIdentityNeverSendsCredentialsOrPersists() = runTest {
         val store = Store(); val socket = Socket()
-        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler)) { 100 }
+        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) { 100 }
         runCurrent(); controller.pair(qr().replace(serverId,"a".repeat(64)))
         runCurrent(); assertTrue(socket.closed)
         assertTrue(socket.sent.isEmpty()); assertTrue(store.data.isEmpty()); assertNull(controller.state.value.connectedId)
@@ -298,14 +336,14 @@ class PairingControllerTest {
     }
     @Test fun failedPersistenceNeverReportsConnected() = runTest {
         val store = Store().apply { fail = true }; val socket = Socket()
-        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler)) { 100 }
+        val controller = PairingController(store,identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) { 100 }
         runCurrent(); controller.pair(qr()); socket.challenge(); socket.ready(); runCurrent()
         assertTrue(socket.closed); assertTrue(store.data.isEmpty()); assertNull(controller.state.value.connectedId)
         assertFalse(controller.state.value.busy)
     }
     @Test fun timeoutEndsBusyStateAndExplainsFailure() = runTest {
         val socket = Socket()
-        val controller = PairingController(Store(),identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler)) { 100 }
+        val controller = PairingController(Store(),identity,object : PairingTransport { override suspend fun open(target: PairingTarget) = socket },backgroundScope, StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) { 100 }
         runCurrent(); controller.pair(qr()); runCurrent(); advanceTimeBy(15001); runCurrent()
         assertTrue(socket.closed); assertFalse(controller.state.value.busy)
         assertTrue(controller.state.value.message.contains("超时"))
@@ -318,7 +356,7 @@ class PairingControllerTest {
                 if(!target.endpoint.startsWith("bt://")) throw TransportUnavailableException("offline")
                 return socket
             }
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); socket.challenge(); socket.ready(); runCurrent()
         assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt),attempts)
         assertEquals(bt,controller.state.value.activeEndpoint)
@@ -332,7 +370,7 @@ class PairingControllerTest {
         var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; throw SessionAuthenticationException("pin changed")}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); runCurrent()
         assertEquals(1,attempts); assertFalse(controller.state.value.busy); assertNull(controller.state.value.connectedId)
     }
@@ -340,7 +378,7 @@ class PairingControllerTest {
         val socket=Socket(); var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); socket.challenge(); runCurrent()
         advanceTimeBy(15001); runCurrent()
         assertEquals(1,socket.sent.size); assertEquals(1,attempts); assertTrue(socket.closed)
@@ -349,7 +387,7 @@ class PairingControllerTest {
         val socket=Socket(); var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return socket}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); socket.challenge(); socket.ready(); runCurrent()
         socket.incoming.close(java.net.ProtocolException("invalid frame")); runCurrent()
         assertEquals(1,attempts); assertTrue(socket.closed); assertNull(controller.state.value.connectedId)
@@ -359,7 +397,7 @@ class PairingControllerTest {
         val wifi=Socket(); val bluetooth=Socket(); val attempts=mutableListOf<PairingTarget>(); val store=Store()
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target); return if(target.endpoint.startsWith("bt://")) bluetooth else wifi}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); wifi.challenge(); wifi.ready(); runCurrent()
         wifi.incoming.close(java.io.IOException("lost network")); bluetooth.challenge(); bluetooth.ready(); runCurrent()
         assertEquals(2,attempts.size); assertTrue(attempts[1].token.isEmpty()); assertTrue(wifi.closed)
@@ -369,7 +407,7 @@ class PairingControllerTest {
         val wifi=Socket(); val bluetooth=Socket(); var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; return if(target.endpoint.startsWith("bt://")) bluetooth else wifi}
-        },backgroundScope,StandardTestDispatcher(testScheduler)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}) {100}
         runCurrent(); controller.pair(dualQr()); wifi.challenge(); wifi.ready(); runCurrent()
         controller.setPolicy(TransportPolicy(true,false)); runCurrent()
         assertEquals(1,attempts); assertFalse(wifi.closed)
@@ -380,7 +418,7 @@ class PairingControllerTest {
         val store=Store();val sockets=mutableListOf<Socket>();val attempts=mutableListOf<PairingTarget>();var detached=0
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target);return Socket().also{sockets.add(it);it.challenge();it.ready()}}
-        },backgroundScope,StandardTestDispatcher(testScheduler),extension=object:SessionExtension {
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},extension=object:SessionExtension {
             override fun connected(target:PairingTarget,connection:SecureConnection){}
             override suspend fun frame(frame:SessionFrame){}
             override fun disconnected(connection:SecureConnection){detached++}
@@ -400,7 +438,7 @@ class PairingControllerTest {
     }
     @Test fun missingBluetoothAddressPreservesCurrentSessionAndPolicy() = runTest {
         val socket=Socket();val store=Store()
-        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler)){100}
+        val controller=PairingController(store,identity,object:PairingTransport {override suspend fun open(target:PairingTarget)=socket},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
         runCurrent();controller.pair(qr());socket.challenge();socket.ready();runCurrent()
         assertFalse(controller.switchTransport(store.data.single(),true));runCurrent()
         assertFalse(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertEquals(TransportPolicy(),controller.state.value.policy)
@@ -409,7 +447,7 @@ class PairingControllerTest {
         val store=Store();val socket=Socket();val attempts=mutableListOf<String>()
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return socket}
-        },backgroundScope,StandardTestDispatcher(testScheduler)){100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
         runCurrent();controller.pair(dualQr());socket.challenge();socket.ready();runCurrent()
         assertTrue(controller.switchTransport(store.data.single(),true));runCurrent()
         assertTrue(socket.closed);assertNull(controller.state.value.connectedId);assertFalse(controller.state.value.busy)
@@ -419,7 +457,7 @@ class PairingControllerTest {
         var attempts=0
         val controller=PairingController(Store(),identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {attempts++; awaitCancellation()}
-        },backgroundScope,StandardTestDispatcher(testScheduler),initialPolicy=TransportPolicy(false,false)) {100}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},initialPolicy=TransportPolicy(false,false)) {100}
         runCurrent(); controller.pair(dualQr()); runCurrent(); assertEquals(0,attempts)
         controller.setPolicy(TransportPolicy()); controller.pair(dualQr()); runCurrent(); assertEquals(1,attempts)
         controller.disconnect(); advanceTimeBy(30001); runCurrent(); assertEquals(1,attempts); assertFalse(controller.state.value.busy)
