@@ -26,6 +26,16 @@
 
 ## 导出与发布
 
-第一阶段已通过；下一步原package-release绑定实现b2e6ead/#1281和精确0.2.29，固定导出/合入后，原publisher与同版双平台公告各执行一次。公告唯一源docs/releases/0.2.30.md，下载包与公告须完整核验后才记发布完成。
+发布准备时第一阶段已通过，计划原package-release绑定实现b2e6ead/#1281和精确0.2.29，固定导出/合入后，原publisher与同版双平台公告各执行一次。公告唯一源docs/releases/0.2.30.md，下载包与公告须完整核验后才记发布完成。
 
 固定导出：#1282原package-release成功，绑定b2e6ead/#1281并再次重建两差分；其后本地Linux publisher的默认read_text在Windows按GBK读取中文失败。旧#1282回执误登记passed且note提前声称validate/归档完成，明确更正：只有export子范围有效，后两项以#1283实际结果为准。#1283按维护指导使用py -X utf8，strict validate退出0；固定归档61367894字节、SHA256 ee19b7396f2d85422ea1dc3ade5a1a85f363aa2446cb27144b263ad2e4f5292d。未修改发布源码或载荷。
+
+## 正式发布结果
+
+#1284固定候选3f5463ef0aa29da9663a7d00c5ce10c24c6e1288快进main，714输入规范LF摘要9f99e2c56799866962a331d7dc1b6c97e610a0f0c6b4ba479e5bff54f48d196d一致，主线干净后立即释放。#1285服务器归档完整SHA与固定导出一致，原publish-linkos.py与publish-linkos-notes.py各执行一次且均published。
+
+公网五JSON（两latest、两delta、Windows不可变版本latest）、四载荷完整读取SHA与上表一致；官网index→app→tools的0.2.30双平台链接正确，规范公告article与同源notes逐字相符，Windows x64/Android code33一致。公告页SHA256 b144f0c2ee029bca816b74b79936be3f58c4aa94cff64eccc4b126e9a403faa5，旧页61d76730779b895bc128ac58556f13335f96ce7134451e4573dcb9c3b8fb1928保持为前序。未将HEAD或服务器磁盘存在替代完整公网校验。
+
+同aurora-release锁下删除本轮上传目录、归档、公告/部署/清理脚本与精确linkos-0.2.30-20261028093341备份，共25文件141993123逻辑字节，6目标实际不存在，16个正式新旧载荷和页面摘要前后保持；正式发布载荷保留。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.30/LinkOS-0.2.30-setup.exe) / [Android 12+](https://nuxusaurora.cn/updates/linkos/android/33/LinkOS.apk) / [双平台更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。本轮未代装日常、未推送Git或发布GitHub；实体待测状态保持。本地任务包/缓存收尾另记实际结果。
