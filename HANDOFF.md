@@ -1,4 +1,4 @@
-2026-10-28 LinkOS软总线核心首版开发：失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
+2026-10-28 LinkOS软总线核心首版da28b92已本地提交：#1274 core196/双APK/lint/API36七项及限定解耦通过，实体RD-111待用户集中真机测试；main因其他任务workbook未提交保持不动，候选分支保留。失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
 
 2026-10-27 黑色子弹与抖动起跳/二段跳1.6/code7：实现ad412d9、#1263第一阶段及限定解耦通过，#1266固定dfeb8f5合main；#1268正式发布/六公网文件与公告/电脑1.6实际更新通过，手机在更新前USB断开，整体票interrupted，手机最后核验1.5，等待接线或用户手机游戏页更新。主程序保持0.2.29/code32。维护[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md)，精确范围/失败更正/版本/SHA/缓存状态集中[验证记录](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)，实体阈值/手感/多人仍[RD-110](docs/verification/Real_Device_Pending.md)待集中；不推送源码。
 
