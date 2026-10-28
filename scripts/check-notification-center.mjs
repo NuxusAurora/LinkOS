@@ -89,14 +89,14 @@ try{
   await page.screenshot({path:path.join(out,"clean-dot.png")});checks.push("native menu choices; clean mode keeps unread dot and suppresses automatic preview");
   await page.locator("#chat-ball").click();
   await wait(()=>document.body.dataset.mode==="center");
-  assert.equal(await page.locator(".center-header button").count(),1);
+  assert.equal(await page.locator(".center-header > button").count(),1);
   assert.equal(await page.locator("#collapse-center").textContent(),"×");
   const hides=await fixture(()=>window.centerFixture.calls.filter(c=>c.command==="hide_chat_ball").length);
   await page.locator("#collapse-center").click();
   assert.equal(await page.locator("#chat-ball").isVisible(),true);
   assert.equal(await fixture(()=>window.centerFixture.calls.filter(c=>c.command==="hide_chat_ball").length),hides);
   checks.push("manual reading works in clean mode; only cross collapses without hiding");
-  await page.reload();await wait(()=>window.centerFixture&&document.querySelector("#chat-ball"));
+  await page.reload();await wait(()=>window.centerFixture&&document.querySelector(".notification-status")?.textContent==="通知同步中");
   assert.equal(await page.locator("body").getAttribute("data-reception"),"clean");
   await page.locator("#chat-ball").click({button:"right"});
   await wait(()=>window.centerFixture.menuItems.length===4);

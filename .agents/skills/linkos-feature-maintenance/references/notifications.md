@@ -1,5 +1,11 @@
 # 通知同步与快捷操作
 
+## 2026-10-28 悬浮面板紧凑顶栏
+
+`windows/floating.html`移除独占一行的LinkOS品牌标题；三标签、空白拖动区`center-drag`和`collapse-center`在同一`.center-header`。`floating.css`顶栏8px上边距、整行底分隔，标签间距随可见宽度/偏好收缩，关闭触区保持44px，拖动空白区至少16px。不要只隐藏文字却保留旧标题行，也不要把拖动事件绑到整个header抢走标签/关闭操作。
+
+业务状态、通知/聊天挂载、tab/pane ID、原生拖动/收起命令、偏好和销毁归属保持原实现；本轮没有增加API或修改协议。已读取HIG、widgetkit及其预览参考和avoid-ai-design，落实内容优先、尺寸适配及短操作。后续先FIFO运行前端测试/构建和check-notification-center、check-floating-appearance、check-notification-replies、check-notification-badge；以实际floating.html的既有IPC夹具核对浅深、320px窄窗/22px字号/150%间距及未读99+时三标签/关闭/拖动区域互不覆盖、键盘换页/收起。夹具不代表原生WebView/DPI，后者统一RD-065。本轮阶段见`docs/verification/Floating_Header_2026-10-28.md`。
+
 安卓通知协同现随0.2.22/code25发布服务器；本轮未代装日常，实体RD-100仍待集中。版本/原签名/包与对应公告核验集中docs/verification/Release_0.2.22_2026-10-24.md，不将发布算作OEM或实际消息送达通过。
 
 ## Android 手机/平板通知协同（2026-10-24）
