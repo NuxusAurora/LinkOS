@@ -39,3 +39,9 @@
 同aurora-release锁下删除本轮上传目录、归档、公告/部署/清理脚本与精确linkos-0.2.30-20261028093341备份，共25文件141993123逻辑字节，6目标实际不存在，16个正式新旧载荷和页面摘要前后保持；正式发布载荷保留。
 
 下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.30/LinkOS-0.2.30-setup.exe) / [Android 12+](https://nuxusaurora.cn/updates/linkos/android/33/LinkOS.apk) / [双平台更新公告](https://nuxusaurora.cn/projects/linkos/updates/)。本轮未代装日常、未推送Git或发布GitHub；实体待测状态保持。本地任务包/缓存收尾另记实际结果。
+
+## 本地收尾
+
+本地10262文件2682281690逻辑字节的任务完整包/基线/差分/NSIS提取/回执/原始资料/构建中间件及缓存、release-030-1280隔离profile已删除，8目标实际不存在；两依赖junction已解除，共享.tools/node_modules保持。旧softbus worktree已管理归档并移除Git登记，磁盘只剩被进程占用的空LinkOS目录（非源码/缓存），普通空目录删除失败已保留，不强删或停其他进程；可恢复快照保留。当前release-030管理归档因primary checkout保护拒绝，保留干净源码。逻辑字节并非实测净磁盘释放量，原始包与证据已不可读取，后续按源码/正式不可变URL重建。
+
+#1286保存发布结果，#1287仅文档清理与活动登记结束，运行输入保持不变。正式服务器新旧载荷、用户数据/密钥/日常安装及其他活动任务保持；无Git推送或GitHub发布。
