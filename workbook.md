@@ -1,10 +1,3 @@
-## task: floating-header-20261028
-- 状态：实现18e8190，第一阶段1315/1316通过（构建/38测/tsc复用1313）；等待main干净后FIFO合入。
-- 工作区：C:/Users/jacky/.codex/worktrees/floating-header/LinkOS；分支codex/floating-header，基线e7cc767。
-- 范围：移除浮窗品牌独占标题行，标签/关闭同行；业务/原生边界静态解耦通过。实体RD-065待集中，无安装/发布/推送。
-- 清理：68文件946267逻辑字节自有缓存/原始资料已删，依赖junction解除且共享目标保持；仅源码工作区因待合入保留。
-- 恢复：main workbook仍有release-031他任务登记，不擅自处理；main干净后检查是否前进，同步/适用复验、更新实体版本、单独FIFO快进。准确证据与失败纠正见docs/verification/Floating_Header_2026-10-28.md。
-
 # Workbook
 
 ## task: arena-shooter-delivery-20261027
