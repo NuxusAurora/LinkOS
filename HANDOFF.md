@@ -1,3 +1,5 @@
+2026-10-28 用户确认热点剪贴板未粘贴问题已解决，本聊天诊断结束；根因及解决方式未核实，不作为本聊天修复或真机验收证据。诊断票#1272因设备不可达以not-run结束；未改源码、构建或安装，无自有包、日志、缓存或独立worktree可回收（0文件、0逻辑字节）。已移除hotspot-clipboard-20261027活动登记，其他任务资源保持。
+
 2026-10-28 LinkOS软总线核心首版da28b92已本地提交：#1274 core196/双APK/lint/API36七项及限定解耦通过，实体RD-111待用户集中真机测试；#1275登记已保存，#1276固定9b235d6已快进main并核运行输入一致；本轮活动登记结束，primary保护保留干净源码worktree。失败地址降序、每设备恢复退避和网络合并唤醒，复用原认证/单会话与业务断开规则。入口与复跑见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md)，实际阶段集中[本轮记录](docs/verification/SoftBus_Core_2026-10-28.md)；真机集中验收，不自动重放业务。
 
 2026-10-27 黑色子弹与抖动起跳/二段跳1.6/code7：实现ad412d9、#1263第一阶段及限定解耦通过，#1266固定dfeb8f5合main；#1268正式发布/六公网文件与公告/电脑1.6实际更新通过，手机在更新前USB断开，整体票interrupted，手机最后核验1.5，等待接线或用户手机游戏页更新。主程序保持0.2.29/code32。维护[游戏指导](.agents/skills/linkos-feature-maintenance/references/games.md)，精确范围/失败更正/版本/SHA/缓存状态集中[验证记录](docs/verification/Arena_Shooter_Replacement_2026-10-27.md)，实体阈值/手感/多人仍[RD-110](docs/verification/Real_Device_Pending.md)待集中；不推送源码。
