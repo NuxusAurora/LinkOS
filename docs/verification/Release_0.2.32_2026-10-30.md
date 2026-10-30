@@ -28,4 +28,16 @@ Rust最初使用signed_宽过滤误运行两个未准备的可选游戏/手柄�
 |Windows从0.2.31差分|19343743|58cba79ed87281b780ec91daec29a8795a20910c47482f4e48616f8074234efa|
 |Android从0.2.31差分|145022|129d1c2e086c102ea5fb417d829e798863f87301f6e4ad6a5be63722dbf9cecd|
 
-当前尚未发布。正式发布和原始产物清理以本记录后续实际结果为准；真实手机/OEM/蓝牙和实际系统升级仍按RD-113、RD-112及RD-059/060/066集中验收。
+## 正式发布
+
+#1329原exporter固定导出53,581,285字节归档，SHA256 a0e9ad380412ee2c788b781261531947c50ac2104e04feefb61b1d63af363be7；#1330将main从b2952a2快进到374a564b9ac28676c0e3547b420528688f7b7ca2，干净且620运行输入逐项一致，保留0.2.31历史和胶囊修复。
+
+#1331原publish-linkos.py及对应publish-linkos-notes.py各执行一次，均published，正式0.2.32/code35已生效。五公网JSON与导出一致，官网入口/双平台公告逐字核对通过；新公告页SHA728d7a0f109f27185449af62a42e319da5fe10538341fc4af7c62738dc3ee6ed，移除新article后原页SHA仍625339e5f758c911765d732518e92314fce30c4871531247d07bd769b7f66825。
+
+APK及两差分由本机完整读取官方HTTPS并核SHA，与上表一致。Windows完整包单连接读取超过180秒上限；随后通过10个206响应逐一校验Content-Range和长度，按序拼回19,387,136全部字节，完整SHA393f247c与候选一致。不是仅HEAD/分段抽样。另发起的服务器普通公网读取很慢，按实际唯一PID1088757/PPID1088756、UID及cmdline核对后停止，未将其称通过；后续SSH引号诊断失败未修改生产。未重试部署。
+
+同aurora-release锁已清理本任务唯一上传目录/归档/公告脚本与精确发布备份23文件133,813,711逻辑字节；19个新旧正式载荷/清单/公告文件清理前后SHA保持，四个临时目标均不存在。正式旧版本不删除。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.32/LinkOS-0.2.32-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/35/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/#release-0-2-32)。本轮不代装日常、不推送Git。真实手机/OEM/蓝牙和实际系统升级仍按RD-113、RD-112及RD-059/060/066集中验收。
+
+本地精确八个输出目标与隔离测试profile已清理，10,328文件/2,816,356,606逻辑字节，原始包/日志/截图/报告/源码摘要清单不再可用；node_modules junction已仅解除链接，共享依赖保持。Windows PowerShell Remove-Item删除junction遇空引用，改用已核目标的Directory.Delete(path,false)解除，未遍历共享目标。旧capsule-paste-expand工作区已由管理工具归档且Git登记移除；当前release-032待最终文档合入后申请归档。
