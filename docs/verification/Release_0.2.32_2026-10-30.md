@@ -40,4 +40,4 @@ APK及两差分由本机完整读取官方HTTPS并核SHA，与上表一致。Win
 
 下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.32/LinkOS-0.2.32-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/35/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/#release-0-2-32)。本轮不代装日常、不推送Git。真实手机/OEM/蓝牙和实际系统升级仍按RD-113、RD-112及RD-059/060/066集中验收。
 
-本地精确八个输出目标与隔离测试profile已清理，10,328文件/2,816,356,606逻辑字节，原始包/日志/截图/报告/源码摘要清单不再可用；node_modules junction已仅解除链接，共享依赖保持。Windows PowerShell Remove-Item删除junction遇空引用，改用已核目标的Directory.Delete(path,false)解除，未遍历共享目标。旧capsule-paste-expand工作区已由管理工具归档且Git登记移除；当前release-032待最终文档合入后申请归档。
+本地精确八个输出目标与隔离测试profile已清理，10,328文件/2,816,356,606逻辑字节，原始包/日志/截图/报告/源码摘要清单不再可用；node_modules junction已仅解除链接，共享依赖保持。Windows PowerShell Remove-Item删除junction遇空引用，改用已核目标的Directory.Delete(path,false)解除，未遍历共享目标。旧capsule-paste-expand工作区已由管理工具归档且Git登记移除；当前release-032由管理工具因primary保护拒绝归档，保留干净源码、不强行删除；#1332将六项纯文档5c36de6快进main，运行输入未变且锁已释放，无本任务活动登记/缓存。
