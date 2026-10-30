@@ -1597,3 +1597,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 2026-10-28 手动选路修订（第一阶段通过，真机待集中）：选路保留另一条已启用通道；认证会话协商受限切换提示，实际状态仍看 /v1/status；手机显式关闭的通道不受远端开启。协议与回归入口见 .agents/skills/linkos-feature-maintenance/references/transports.md。
 悬浮面板紧凑顶栏（2026-10-28）：`floating.html`三标签、`center-drag`空白拖动区、`collapse-center`同行；`floating.css`仅负责紧凑尺寸与窄窗间距。业务事件仍在floating.ts。实现18e8190，#1315/#1316第一阶段通过，正常53px/大字59px；#1318确认同步仅文档且全部运行输入不变，#1319固定e71e24b已合main。既有四通知检查配方和当前阶段见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-10-28-悬浮面板紧凑顶栏)与[记录](docs/verification/Floating_Header_2026-10-28.md)。无日常安装/发布；原生DPI集中RD-065。
+
+0.2.31发布沿用package-delta.md原签名/精确0.2.30双端差分、原publisher和同版双平台公告。候选/实际状态与清理集中Release_0.2.31_2026-10-28；不以发布当日常安装通过。
