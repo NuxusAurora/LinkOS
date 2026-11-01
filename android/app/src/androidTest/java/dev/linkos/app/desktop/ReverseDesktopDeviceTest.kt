@@ -1,0 +1,128 @@
+package dev.linkos.app.desktop
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import dev.linkos.app.LinkApplication
+import dev.linkos.core.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+@RunWith(AndroidJUnit4::class)
+class ReverseDesktopDeviceTest {
+    private fun tree(node:android.view.accessibility.AccessibilityNodeInfo?):List<android.view.accessibility.AccessibilityNodeInfo> = if(node==null)emptyList() else listOf(node)+(0 until node.childCount).flatMap{tree(node.getChild(it))}
+    private fun clickText(text:String){
+        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val end=android.os.SystemClock.uptimeMillis()+5000
+        while(android.os.SystemClock.uptimeMillis()<end){
+            ui.clearCache()
+            val nodes=tree(ui.rootInActiveWindow).filter{it.text?.toString()==text || it.contentDescription?.toString()==text}
+            for(node in nodes){var button:android.view.accessibility.AccessibilityNodeInfo?=node;while(button!=null && !button.isClickable)button=button.parent;if(button?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)==true)return}
+            Thread.sleep(100)
+        };error("Button not available: $text")
+    }
+    private fun tapViewport(){
+        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
+        fun find(node:android.view.accessibility.AccessibilityNodeInfo?):android.view.accessibility.AccessibilityNodeInfo?{if(node==null)return null;if(node.contentDescription?.startsWith("电脑画面")==true)return node;for(i in 0 until node.childCount)find(node.getChild(i))?.let{return it};return null}
+        val node=checkNotNull(find(ui.rootInActiveWindow)){"Actual desktop viewport was not exposed"};val bounds=android.graphics.Rect();node.getBoundsInScreen(bounds)
+        val time=android.os.SystemClock.uptimeMillis();val down=android.view.MotionEvent.obtain(time,time,android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0);val up=android.view.MotionEvent.obtain(time,time+60,android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0)
+        try{assertTrue(ui.injectInputEvent(down,true));assertTrue(ui.injectInputEvent(up,true))}finally{down.recycle();up.recycle()}
+    }
+    private fun awaitPortraitPaint(){
+        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val deadline=android.os.SystemClock.uptimeMillis()+10000
+        while(android.os.SystemClock.uptimeMillis()<deadline){
+            ui.clearCache();val node=tree(ui.rootInActiveWindow).firstOrNull{it.contentDescription?.startsWith("电脑画面")==true}
+            val bounds=android.graphics.Rect();node?.getBoundsInScreen(bounds)
+            val image=ui.takeScreenshot()
+            if(image!=null){try{
+                if(!bounds.isEmpty){var white=0;var count=0
+                    for(y in bounds.top until minOf(bounds.bottom,image.height) step 25)for(x in bounds.left.coerceAtLeast(0) until minOf(bounds.right,image.width) step 25){val pixel=image.getPixel(x,y);count++;if(android.graphics.Color.red(pixel)>225 && android.graphics.Color.green(pixel)>225 && android.graphics.Color.blue(pixel)>225)white++}
+                    if(count>0 && white.toFloat()/count>0.45f)return
+                }
+            }finally{image.recycle()}}
+            Thread.sleep(150)
+        };error("Selected white portrait fixture did not paint; old desktop/black frame is not accepted")
+    }
+    private fun typeFromPhone(text:String){
+        clickText("键盘");val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val end=android.os.SystemClock.uptimeMillis()+5000
+        while(android.os.SystemClock.uptimeMillis()<end){
+            ui.clearCache();val field=tree(ui.rootInActiveWindow).firstOrNull{it.isEditable}
+            if(field!=null){field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS);val args=Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)};if(field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args)){clickText("输入");return}}
+            Thread.sleep(100)
+        };error("Phone keyboard input was not available")
+    }
+    @Test fun actualWindowsJpegTouchUnicodeModesAndPauseStop()=runBlocking {
+        val instrument=InstrumentationRegistry.getInstrumentation();val context=instrument.targetContext
+        val runtime=(context.applicationContext as LinkApplication).runtime;val c=runtime.reverseDesktop
+        val fixture=File(context.filesDir,"reverse-desktop-qr.json");val qr=fixture.readText().also{fixture.delete()};val target=PairingProtocol.parseQr(qr,System.currentTimeMillis()/1000)
+        val owner=Any()
+        try {
+            withContext(Dispatchers.Main){runtime.foregroundStarted(owner,true);context.startActivity(Intent(context,ReverseDesktopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            withTimeout(8000){runtime.controller.state.first{it.loaded}}
+            withContext(Dispatchers.Main){runtime.controller.disconnect();runtime.controller.pair(qr)}
+            withTimeout(25000){runtime.controller.state.first{it.connectedId==target.serverId}}
+            withContext(Dispatchers.Main){assertTrue(c.state.value.supported);c.start("traditional")}
+            val first=withTimeout(12000){c.state.first{it.frame!=null || it.phase=="failed"}};assertNotEquals(first.detail,"failed",first.phase)
+            assertNotNull(decodeDesktopFrame(checkNotNull(first.frame)))
+            val window=withTimeout(6000){c.state.first{it.windows.any{w->w.title=="LinkOS Reverse Fixture A"}}}.windows.first{it.title=="LinkOS Reverse Fixture A"}
+            clickText(window.title);clickText("手机模式")
+            val phone=withTimeout(12000){c.state.first{(it.mode=="phone" && it.frame!=null && it.selected==window.token)||it.phase=="failed"}};assertNotEquals(phone.detail,"failed",phone.phase)
+            val portrait=checkNotNull(phone.frame);assertTrue("portrait native window",portrait.height>portrait.width)
+            awaitPortraitPaint();tapViewport();delay(400);typeFromPhone("LinkOS reverse 中文 abc")
+            clickText("键盘")
+            delay(500)
+            assertTrue(c.state.value.active)
+            val second=c.state.value.windows.first{it.title=="LinkOS Reverse Fixture B"}
+            clickText(second.title)
+            withTimeout(10000){c.state.first{it.selected==second.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
+            clickText(window.title)
+            withTimeout(10000){c.state.first{it.selected==window.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
+            // The real control page paints this actual TLS frame, no online fixture is injected.
+            awaitPortraitPaint()
+            val shown=c.state.value;val source=checkNotNull(shown.frame)
+            File(context.filesDir,"reverse-desktop-source.jpg").writeBytes(source.jpeg)
+            File(context.filesDir,"reverse-desktop-source.json").writeText(org.json.JSONObject(mapOf("mode" to shown.mode,"selected" to shown.selected,"width" to source.width,"height" to source.height,"view" to source.view,"sequence" to source.sequence)).toString())
+            instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-phone.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+            clickText("传统模式")
+            withTimeout(12000){c.state.first{it.mode=="traditional" && it.frame!=null}}
+            val old=c.state.value.id
+            withContext(Dispatchers.Main){c.stop()};withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("phone")}
+            withTimeout(12000){c.state.first{it.id!=old && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
+            withContext(Dispatchers.Main){c.stop()}
+            assertFalse(c.state.value.active);assertNull(c.state.value.frame)
+            withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("traditional")};withTimeout(10000){c.state.first{it.frame!=null}}
+            instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
+            withTimeout(5000){c.state.first{!it.active}};assertNull(c.state.value.frame)
+            File(context.filesDir,"reverse-desktop-passed.json").writeText("""{"actual_pinned_tls":true,"jpeg_decoded":true,"portrait_window":true,"touch_and_unicode_sent":true,"traditional_switch":true,"new_lease":true,"home_stops":true}""")
+        }catch(error:Throwable){
+            val state=c.state.value;File(context.filesDir,"reverse-desktop-failure.json").writeText(org.json.JSONObject(mapOf("phase" to state.phase,"detail" to state.detail,"supported" to state.supported,"mode" to state.mode,"frame" to (state.frame!=null),"connection" to runtime.controller.state.value.message)).toString())
+            instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-failure.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+            File(context.filesDir,"reverse-desktop-tree.txt").writeText(tree(instrument.uiAutomation.rootInActiveWindow).joinToString("\n"){"${it.className}: ${it.text} / ${it.contentDescription} click=${it.isClickable} enabled=${it.isEnabled}"})
+            throw error
+        }finally{
+            withContext(Dispatchers.Main){c.stop();runtime.controller.remove(target.serverId);runtime.foregroundStarted(owner,false)}
+        }
+    }
+    @Test fun decoderRejectsDimensionsBeforeBitmapAllocation(){
+        val b=android.graphics.Bitmap.createBitmap(4,3,android.graphics.Bitmap.Config.ARGB_8888);val out=java.io.ByteArrayOutputStream();b.compress(android.graphics.Bitmap.CompressFormat.JPEG,80,out);b.recycle()
+        assertNull(decodeDesktopFrame(DesktopFrame(1,1,1280,1280,out.toByteArray())))
+        assertNotNull(decodeDesktopFrame(DesktopFrame(1,1,4,3,out.toByteArray())))
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val view=DesktopView(InstrumentationRegistry.getInstrumentation().targetContext);view.layout(0,0,200,300)
+            var scrolls=0;val image=android.graphics.Bitmap.createBitmap(4,3,android.graphics.Bitmap.Config.ARGB_8888)
+            fun update(id:Long){view.update(image,id,true,{_,_,_->},{scrolls++})}
+            val time=android.os.SystemClock.uptimeMillis()
+            fun touch(action:Int,y:Float,offset:Long){val event=android.view.MotionEvent.obtain(time,time+offset,action,100f,y,0);try{view.onTouchEvent(event)}finally{event.recycle()}}
+            try{
+                update(1);touch(android.view.MotionEvent.ACTION_DOWN,50f,0);update(2);touch(android.view.MotionEvent.ACTION_MOVE,180f,50);touch(android.view.MotionEvent.ACTION_UP,180f,60)
+                assertEquals("A gesture from a retired view cannot scroll a replacement",0,scrolls)
+                touch(android.view.MotionEvent.ACTION_DOWN,50f,500);touch(android.view.MotionEvent.ACTION_MOVE,180f,550);touch(android.view.MotionEvent.ACTION_UP,180f,560)
+                assertTrue("A current-view gesture still scrolls",scrolls>0)
+            }finally{view.close();image.recycle()}
+        }
+    }
+}

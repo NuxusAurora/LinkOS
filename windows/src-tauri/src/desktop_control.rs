@@ -6,7 +6,7 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { SystemSettings(crate::system_settings_commands::Command), FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { ReverseDesktopStatus,ReverseDesktopStop(AudioStop), SystemSettings(crate::system_settings_commands::Command), FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
 #[derive(Debug,Deserialize)]#[serde(deny_unknown_fields)]pub struct NotificationCenter{pub action:CenterAction}
 #[derive(Debug,Clone,Copy,Deserialize,serde::Serialize)]#[serde(rename_all="lowercase",try_from="String")]pub enum CenterAction{Open,Collapse,Hide}
 impl TryFrom<String> for CenterAction{
@@ -134,6 +134,8 @@ pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
         Command::NotificationCenterStatus|Command::NotificationCenter(_)=>Err("通知窗口未附加".into()),
         Command::Mirror(c)=>crate::mirror_commands::execute(state,c).await,
         Command::Operations(c)=>crate::desktop_operations::execute(state,c).await,
+        Command::ReverseDesktopStatus=>serde_json::to_value(state.lock().await.reverse_desktop.snapshot()).map_err(|_|"电脑状态编码失败".into()),
+        Command::ReverseDesktopStop(c)=>{let hub=state.lock().await.reverse_desktop.clone();hub.stop(&c.id)?;Ok(serde_json::json!({"accepted":true}))},
         Command::Status=>public_status(state.lock().await.snapshot()),
         Command::SelectTransport(selection)=>public_status(select_transport(state,selection).await?),
         Command::Wifi(channel)=>public_status(wifi(state,channel.enabled,channel.ip).await?),

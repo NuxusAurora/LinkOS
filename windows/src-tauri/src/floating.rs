@@ -29,11 +29,13 @@ pub fn create(app:&tauri::App)->tauri::Result<()> {
     let show=MenuItem::with_id(app,"show","显示通知小球",true,None::<&str>)?;
     let hide=MenuItem::with_id(app,"hide","隐藏通知小球",true,None::<&str>)?;
     let quit=MenuItem::with_id(app,"quit","退出 LinkOS",true,None::<&str>)?;
-    let menu=Menu::with_items(app,&[&open,&show,&hide,&quit])?;
+    let stop_desktop=MenuItem::with_id(app,"stop-desktop","停止手机控制电脑",true,None::<&str>)?;
+    let menu=Menu::with_items(app,&[&open,&show,&hide,&stop_desktop,&quit])?;
     let mut tray=tauri::tray::TrayIconBuilder::new().menu(&menu).tooltip(config.title("LinkOS · 手机通知中心")).on_menu_event(|app,event|match event.id.as_ref(){
         "open"=>if let Some(w)=app.get_webview_window("main"){let _=w.show();let _=w.set_focus();},
         "show"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.show();},
         "hide"=>if let Some(w)=app.get_webview_window("chat-ball"){let _=w.hide();},
+        "stop-desktop"=>{let app=app.clone();tauri::async_runtime::spawn(async move{let hub=app.state::<crate::Sessions>().lock().await.reverse_desktop.clone();let id=hub.snapshot().id;if !id.is_empty(){let _=hub.stop(&id);}});},
         "quit"=>app.exit(0),_=>{}
     });
     if let Some(icon)=app.default_window_icon(){tray=tray.icon(icon.clone())};tray.build(app)?;Ok(())

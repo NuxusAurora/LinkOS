@@ -262,3 +262,10 @@ fn firewall_routes_never_accept_caller_paths_ports_or_scripts() {
     assert!(matches!(route(&post,b"{}"),Ok(Command::FirewallAllow)));
     for body in [r#"{"port":80}"#,r#"{"program":"other.exe"}"#,r#"{"script":"anything"}"#,r#"{"confirmed":true}"#,r#"[]"#,r#"null"#] {assert!(route(&post,body.as_bytes()).is_err(),"{body}");}
 }
+#[test]
+fn reverse_desktop_routes_only_observe_or_stop_matching_id(){
+    let get=parse_header(b"GET /v1/reverse-desktop HTTP/1.1\r\n\r\n").unwrap();assert!(matches!(route(&get,b""),Ok(Command::ReverseDesktopStatus)));
+    let post=parse_header(b"POST /v1/reverse-desktop/stop HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    assert!(matches!(route(&post,br#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#),Ok(Command::ReverseDesktopStop(_))));
+    for body in [r#"{}"#,r#"{"id":"x"}"#,r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","start":true}"#,r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"#]{assert!(route(&post,body.as_bytes()).is_err());}
+}

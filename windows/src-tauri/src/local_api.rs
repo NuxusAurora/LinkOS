@@ -96,6 +96,8 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
     match (request.method.as_str(),request.path.as_str()){
         ("GET","/v1/firewall")=>Ok(Command::FirewallStatus),
         ("POST","/v1/firewall/allow")=>serde_json::from_slice::<serde_json::Map<String,Value>>(body).map_err(|_|400).and_then(|value|if value.is_empty(){Ok(Command::FirewallAllow)}else{Err(400)}),
+        ("GET","/v1/reverse-desktop")=>Ok(Command::ReverseDesktopStatus),
+        ("POST","/v1/reverse-desktop/stop")=>{let c:crate::desktop_control::AudioStop=serde_json::from_slice(body).map_err(|_|400u16)?;if !crate::audio_share::valid_id(&c.id){return Err(400)}Ok(Command::ReverseDesktopStop(c))},
         ("GET","/v1/status")=>Ok(Command::Status),
         ("PUT","/v1/connection/transport")=>serde_json::from_slice(body).map(Command::SelectTransport).map_err(|_|400),
         ("GET","/v1/ui/notification-center")=>Ok(Command::NotificationCenterStatus),

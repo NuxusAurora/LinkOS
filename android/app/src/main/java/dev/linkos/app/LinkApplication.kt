@@ -29,6 +29,7 @@ class LinkRuntime(val app:Application) {
     val receivedPresentation=dev.linkos.app.transfer.ReceivedFilePresentation(app)
     val chat=ChatController()
     val modules=ModuleTunnel()
+    val reverseDesktop=ReverseDesktopController()
     val games=GameTunnel()
     val gameRoom=GameRoomClient()
     val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
@@ -67,7 +68,7 @@ class LinkRuntime(val app:Application) {
     private val identity=PhoneKey()
     val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=PeerSessionRouter(
-            SessionRouter(listOf(GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+            SessionRouter(listOf(ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
@@ -88,7 +89,7 @@ class LinkRuntime(val app:Application) {
         mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
         clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
-        scope.launch {while(isActive){delay(1000);controller.expirePairing();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire();remoteNotifications.expire()}}
+        scope.launch {while(isActive){delay(1000);controller.expirePairing();reverseDesktop.expire();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire();remoteNotifications.expire()}}
         scope.launch {remoteNotifications.state.collect {remoteNotificationAlerts.render(it)}}
         scope.launch {notifications.state.map {it.enabled}.distinctUntilChanged().collect {remoteNotifications.refreshConsent()}}
         scope.launch {remoteNotifications.state.map {it.supported && it.enabled}.distinctUntilChanged().collect {refreshConnectionActivity()}}

@@ -1,4 +1,5 @@
 import {mountGames} from "./games";
+import {mountReverseDesktop} from "./reverse-desktop";
 import {mountOptionalModules} from "./optional-modules";
 import "./style.css";
 import {mountSystemSettings} from "./system-settings";
@@ -58,6 +59,7 @@ root.innerHTML=`
           <div class="home-send"><button data-send="image">发图片和视频</button><button class="secondary" data-send="file">发文件</button></div>
           <p class="device-drop-status" role="status">连接手机后可拖入文件</p>
         </div>
+        <div id="reverse-desktop"></div>
         <section class="home-recent" aria-labelledby="recent-title"><div class="workspace-heading"><h2 id="recent-title">最近文件</h2><button class="shell-text recent-refresh" aria-label="刷新最近文件">刷新</button></div><div id="home-recent-files"></div></section>
         <div class="shell-group home-files">${row("收到的文件","files","folder")}</div>
         </div>
@@ -178,10 +180,11 @@ document.querySelectorAll<HTMLElement>(".t-acc").forEach(disclosure=>{
   trigger.onclick=()=>{const open=disclosure.dataset.open!=="true";disclosure.dataset.open=String(open);trigger.setAttribute("aria-expanded",String(open));panel.inert=!open;panel.setAttribute("aria-hidden",String(!open));};
 });
 let reading=false,disposed=false;
+const reverseDesktop=mountReverseDesktop(el("#reverse-desktop"),toast);
 const games=mountGames(el("#games"),toast);
 const optionalModules=mountOptionalModules(el("#optional-modules"),toast);
 const systemSettings=mountSystemSettings(el("#system-settings"),toast);
 disposeShellSend=mountShellSend(el("#shell-send-settings"),context,toast,()=>available).dispose;
 async function refreshDevices(){if(!isTauri()||reading)return;reading=true;try{const state=await invoke<{devices:{device_id:string;device_name:string;connected:boolean;transport:string|null}[]}>("session_status");if(!disposed){available=true;context.update(state.devices);renderDevice();}}catch{available=false;renderDevice();}finally{reading=false;}}
 void refreshDevices();const timer=setInterval(()=>void refreshDevices(),750);
-window.addEventListener("beforeunload",()=>{disposed=true;games.dispose();optionalModules.dispose();systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});
+window.addEventListener("beforeunload",()=>{disposed=true;reverseDesktop.dispose();games.dispose();optionalModules.dispose();systemSettings.dispose();disposeShellSend();clearInterval(timer);clearTimeout(toastTimer);drop.dispose();recent.dispose();void stopDrop.then(stop=>stop());},{once:true});

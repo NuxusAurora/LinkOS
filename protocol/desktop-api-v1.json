@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "reverse_desktop": {"status":"GET /v1/reverse-desktop returns {id,active,phase,detail} from the existing reverse desktop Hub", "stop":"POST /v1/reverse-desktop/stop accepts exactly {id:32 lowercase hex}. Cancels only a matching lease, stale id is no-op; accepted indicates cancellation requested, observe active=false after worker cleanup. Does not start capture or control. Same loopback/DPAPI authentication and instance isolation."},
   "scope": "Current Windows user, loopback only. Independent from phone pairing and discovery protocols.",
   "transport": {
     "protocol": "HTTP/1.1",
