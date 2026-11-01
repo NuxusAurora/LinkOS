@@ -22,4 +22,4 @@ Windows 独立 Hub 持有租约、出站队列及系统 worker；会话层只协
 
 ## 当前状态
 
-独立工作区 codex/reverse-desktop，基线 main 376d985184930459441c2041a9d59b81a63d0318；首版已实现，第一阶段#1345及适用#1344未变回归通过，限定解耦复查通过。证据集中 `docs/verification/Reverse_Desktop_2026-10-31.md`，实体后续按唯一真机清单集中验收；不发布/日常安装/推送。运行入口与维护边界见功能维护的 `references/reverse-desktop.md`。
+独立工作区 codex/reverse-desktop，基线 main 376d985184930459441c2041a9d59b81a63d0318；首版已实现，第一阶段#1345及适用#1344未变回归通过，限定解耦复查通过。功能证据集中 `docs/verification/Reverse_Desktop_2026-10-31.md`；2026-11-01用户授权后随0.2.33/code36正式发布，发布证据集中 `docs/verification/Release_0.2.33_2026-10-31.md`，实体RD-114仍待集中验收。未代装日常/推送Git。运行入口与维护边界见功能维护的 `references/reverse-desktop.md`。

@@ -1,6 +1,6 @@
 # 使用我的电脑：反向链路
 
-2026-10-31 用户明确授权开始实现。设计见 `docs/plans/Reverse_Desktop.md`。首版第一阶段#1345实际API36/TLS/原生画面、输入、模式、停止恢复通过，复用#1344未变回归；准确证据、摘要与限制集中 `docs/verification/Reverse_Desktop_2026-10-31.md`。实体后续集中验收，不发布/日常安装/推送。
+2026-10-31 用户明确授权开始实现。设计见 `docs/plans/Reverse_Desktop.md`。首版第一阶段#1345实际API36/TLS/原生画面、输入、模式、停止恢复通过，复用#1344未变回归；功能证据、摘要与限制集中 `docs/verification/Reverse_Desktop_2026-10-31.md`。2026-11-01用户授权后随0.2.33/code36正式发布，签名实包、差分和公告结果见 `docs/verification/Release_0.2.33_2026-10-31.md`；实体RD-114继续待集中，未代装日常/推送Git。
 
 ## 入口与职责
 

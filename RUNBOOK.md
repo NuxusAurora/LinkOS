@@ -1,4 +1,4 @@
-2026-10-31 0.2.33/code36发布准备：复用原build-release.ps1→package-release.py --base-candidate→原publisher及同版双平台公告。#1348原签名/精确0.2.32差分/API36更新四项与实际NSIS内EXE/API通过，尚未发布/日常安装；[复跑与摘要](docs/verification/Release_0.2.33_2026-10-31.md)，实体RD-114及原更新矩阵待集中，不推送Git。
+2026-11-01 0.2.33/code36已发布：继续原build-release.ps1→package-release.py --base-candidate→原publisher及同版双平台公告，精确0.2.32基线/原签名/Android六字段保持。#1348实际签名/差分/API36更新四项和包内EXE通过；#1351各一次发布，#1353公网五JSON/四载荷全部字节SHA/官网与公告一致通过（大文件改有界分段续读）。[复跑、摘要与清理](docs/verification/Release_0.2.33_2026-10-31.md)，实体RD-114及原更新矩阵待集中，未代装日常/推送Git。
 
 2026-10-30 0.2.32/code35已正式发布：保留0.2.31并加入胶囊修复/紧凑顶栏，实现8b6125a；#1328第一阶段、#1330合main、#1331原包与同版双平台公告发布及四载荷全量SHA通过。原实体矩阵继续待测，无日常安装/Git推送。准确结果/失败更正与清理集中docs/verification/Release_0.2.32_2026-10-30.md。
 

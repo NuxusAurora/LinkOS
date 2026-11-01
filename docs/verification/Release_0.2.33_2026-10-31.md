@@ -35,4 +35,18 @@
 
 签名/实际重建及模拟器检查已通过并清理资源释放#1348，随后提交实现与更新唯一真机清单。后续按原 `package-release.py --base-candidate` 固定导出、FIFO main快进、原 `publish-linkos.py` 和 `publish-linkos-notes.py` 各一次；对应下载包、双平台公告、五JSON、完整载荷SHA与旧公告保留核对通过后才报告服务器发布完成。
 
-当前未发布、未更新日常安装。实际产物摘要、发布与清理结果随执行补记；不保留已结束任务的大包或原始验证资料。
+## 正式发布（2026-11-01）
+
+#1349原exporter绑定ae8af4a/#1348与四载荷SHA，导出54579420字节归档，SHA256 `18535b7c028e5741a4eff0b32d7e93ed23c691183bbc27bc912b0c0179b61f87`。公告脚本最初误作为未列入hash清单的附加文件被原publisher本地预检拒绝；移出固定发布包后严格校验通过，公告脚本单独上传并核SHA，未修改原发布器或重复导出。
+
+#1350将main从3af7e46快进到固定 `ca15159f982e902a90b1aa112bb88e263898a879`，干净且730项运行输入逐项LF归一一致。#1351原publish-linkos.py与对应publish-linkos-notes.py各执行一次，均返回published，正式0.2.33/code36及2026-11-01双平台公告已生效。
+
+#1351整体记failed：五公网JSON已一致，但本机Python读取2MiB分段发生90秒SSL读取超时，未完成载荷核验；不是发布命令失败，未重发。#1352只读恢复票因临时辅助脚本命令引号错误、未创建脚本，以not-run关闭，没有执行下载/发布/清理。#1353只读恢复采用原生curl、256KiB/30秒有界分段，共312段，首轮299段完整、随后仅续读13段；四载荷全部字节完整SHA均与上表一致。不是HEAD或抽样，也未使用服务器本地回环读取代替公网下载。
+
+同票五公网JSON与固定导出逐项一致，官网首页/应用脚本/下载卡片版本及链接通过。新article与唯一公告源一致，移除它后原页SHA仍为728d7a0f109f27185449af62a42e319da5fe10538341fc4af7c62738dc3ee6ed；新公告页SHA256 `6157277d31b4c5088aefbcfa1a943ad1cdaaa5ee546ed7b71d2eb757a696416b`。Windows/Android说明与实际下载包版本一致。
+
+已在同aurora-release锁核对精确归属及无活动发布进程，删除本任务上传目录/归档/公告脚本/唯一发布备份24文件、135923228逻辑字节；18项正式新旧载荷、清单、公告、官网与配置SHA前后一致，临时目标均不存在，旧正式版本保留。#1353已通过释放。
+
+本地核对精确路径、无Git跟踪/重解析点及自有活动原生进程后，已删除15177文件、6600338955逻辑字节：本任务候选/基线副本、上传包、312分段、原始截图/日志/回执/摘要清单、Rust/Android/前端构建缓存、release-payload、停止后的隔离profile及自有实例登记。node_modules junction仅解除，共享D:/tool/LinkOS依赖与正式服务器载荷保留。上述临时目标实际不存在，原始证据不可再用；只保留本记录文字摘要及版本化公告。全部运行输入仍以同一730项摘要核对。
+
+下载：[Windows x64](https://nuxusaurora.cn/updates/linkos/windows/0.2.33/LinkOS-0.2.33-setup.exe)、[Android 12+](https://nuxusaurora.cn/updates/linkos/android/36/LinkOS.apk)、[更新公告](https://nuxusaurora.cn/projects/linkos/updates/#release-0-2-33)。未更新日常安装、不推送Git或发布GitHub；RD-114和原更新矩阵继续待用户集中真机测试，不将发布当作实体功能验收。
