@@ -1,12 +1,6 @@
 # Workbook
 
-## task: reverse-desktop-performance-20261101
-- 状态：第一阶段#1363通过，保存实现/真机登记并准备合入；具体测量/更正见docs/verification/Reverse_Desktop_Performance_2026-11-01.md。
-- 基线：main63a95117d7d9a1002b3507ac423a8f8f1b2e8698；沿用本设计独立codex/reverse-desktop工作区，已干净快进同步main。
-- 范围：Windows原生JPEG编码/捕获预算与帧调度、反向链路HD能力协商/有界分片、Android重组/解码界限、相应协议/回归及维护文档；不修改文件传输协议或授权边界。
-- 假设与验证：旧版60KB预算导致多次重编码及尺寸缩减，125ms固定轮询叠加编码与回执等待；先用相同像素输入测编码耗时/尺寸，再测API36实际TLS帧间隔及图像、停止/旧端兼容。
-- 解耦：系统适配器独占原生编码/资源；Hub持有每连接画质契约及一帧背压，窗口/输入仍绑定view；重组只在core且每租约最多一张有界缓冲，UI仅解码快照。HD显式双端协商，旧端保持60KB/1280；现有单消息64KB上限与其他业务保持。
-- 缓存：C:/Users/jacky/.codex/worktrees/reverse-desktop/LinkOS/.builds/reverse-desktop-performance；共享只复用既有工具/依赖。测试先FIFO，不操作实体手机或日常安装；本轮修复不擅自重发0.2.33。
+2026-11-01 reverse-desktop-performance-20261101实现/登记结束：cab66e8、真机登记9faba92，#1363最终第一阶段与限定解耦通过，复用#1355未变回归及#1361优化编码基准；HD/GPU/WIC/ACK唤醒，实际1920×1200 median102.282ms、中文竖屏/输入/切换/恢复通过。实体RD-114待集中，未发布/日常安装/推送。本轮14516文件9454613241逻辑字节包、原始资料、隔离状态及构建缓存已删，windows/node_modules junction仅解除、共享依赖保留；无活动测试。主线按独立main合入票固定候选核对，准确失败更正/摘要/清理集中docs/verification/Reverse_Desktop_Performance_2026-11-01.md；当前primary源码工作区仍保留。
 
 2026-11-01 release-033-20261031结束：0.2.33/code36已发布，原发布器/同版双平台公告各一次published；实现ae8af4a、#1348第一阶段/#1349导出/#1350固定合main，#1353五公网JSON/四载荷全量分段SHA/官网与新旧公告通过。服务器自有24文件135923228逻辑字节、本地15177文件6600338955逻辑字节包、原始资料、构建缓存与隔离profile已删除，junction仅解除，共享依赖保留；无活动测试/发布。准确失败更正、摘要及清理集中docs/verification/Release_0.2.33_2026-10-31.md；RD-114和原更新矩阵待集中，未代装日常/推送Git。
 
