@@ -1,5 +1,12 @@
 # Workbook
 
+## task: release-033-20261031
+- 状态：进行中；用户授权将反向链路发布到服务器，版本拟0.2.33/code36。
+- 基线：main 3af7e46131e3dee2135a8cf63e95c7f98adf5dfe，独立codex/release-033；管理工具受当前聊天workspace限制，按指导使用普通Git worktree。
+- 范围：原八处版本字段、唯一版本公告、原签名构建/精确0.2.32差分、既有发布器及双平台公告、公网核验和必要交接；复用#1345功能证据，不改反向链路业务，不代装日常、不推送Git。
+- 缓存：C:/Users/jacky/.codex/worktrees/release-033/LinkOS/.builds/release-033；仅复用D:/tool/LinkOS共享工具/依赖，构建输出隔离。
+- 边界：版本/公告属于原构建发布链路；原签名身份、Android六字段清单、系统安装确认、业务状态和协议不变。测试/导出/合入/发布分票，服务器复用aurora-release锁；下载包与同版本双平台公告一起核验后才报告完成。
+
 2026-10-31 reverse-desktop-20261031实现结束：第一阶段#1345及#1344未变回归、限定解耦通过，真实API36/TLS/画面/中文/切换/停止恢复通过，实体待集中。任务17509文件/7906135521逻辑字节包、原始证据与构建缓存已删，共享依赖保留；无活动测试。准确范围与后续登记集中 docs/verification/Reverse_Desktop_2026-10-31.md；不发布/日常安装/推送。
 
 ## task: arena-shooter-delivery-20261027

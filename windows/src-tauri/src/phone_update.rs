@@ -9,7 +9,7 @@ use std::{
     time::Duration,
 };
 
-pub const VERSION_CODE: u64 = 35;
+pub const VERSION_CODE: u64 = 36;
 pub const VERSION_NAME: &str = env!("CARGO_PKG_VERSION");
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Phone {
