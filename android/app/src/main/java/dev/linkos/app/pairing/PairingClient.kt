@@ -37,6 +37,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
         val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
+        if(!video)request.header("X-LinkOS-Reverse-Desktop-HD","1")
         if(!video){request.header("X-LinkOS-Reverse-Desktop","1");request.header("X-LinkOS-Route-Switch","1");request.header("X-LinkOS-Optional-Modules","1");request.header("X-LinkOS-Games","1");request.header("X-LinkOS-Android-Peer","1");request.header("X-LinkOS-Peer-Notifications","1");request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1");request.header("X-LinkOS-Transfer-Stream","1")}
         if(mirrorAudio)request.header("X-LinkOS-Mirror-Audio","1")
         val socket = client.newWebSocket(request.build(), object : WebSocketListener() {
@@ -49,6 +50,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
                     require(PairingProtocol.fingerprint(peer) == target.serverId)
                     val connection = object : ScreenVideoConnection {
                         override val reverseDesktopV1=!video && response.header("X-LinkOS-Reverse-Desktop")=="1" && response.header("X-LinkOS-Android-Peer")!="1"
+                        override val reverseDesktopHdV1=reverseDesktopV1 && response.header("X-LinkOS-Reverse-Desktop-HD")=="1"
                         override val routeSwitchV1=!video && response.header("X-LinkOS-Route-Switch")=="1"
                         override val gamesV1=!video && response.header("X-LinkOS-Games")=="1"
                         override val optionalModulesV1=!video && response.header("X-LinkOS-Optional-Modules")=="1"

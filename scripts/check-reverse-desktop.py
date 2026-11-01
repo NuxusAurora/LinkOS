@@ -77,13 +77,14 @@ def main():
         if 'OK (2 tests)' not in text or 'FAILURES' in text or 'INSTRUMENTATION_FAILED' in text:
             failure=subprocess.run([str(adb),'-s',SERIAL,'exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-failure.json'],capture_output=True,timeout=10)
             (output/'failure.json').write_bytes(failure.stdout)
-            for name in ('reverse-desktop-failure.png','reverse-desktop-tree.txt'):
+            for name in ('reverse-desktop-failure.png','reverse-desktop-tree.txt','reverse-desktop-performance.json'):
                 diagnostic=subprocess.run([str(adb),'-s',SERIAL,'exec-out','run-as','dev.linkos.app','cat','files/'+name],capture_output=True,timeout=10)
                 if diagnostic.returncode==0:(output/name).write_bytes(diagnostic.stdout)
             raise RuntimeError(text[-6000:]+'\nState: '+failure.stdout.decode('utf-8',errors='replace'))
         (output/'phone.png').write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-phone.png'))
         for name in ('reverse-desktop-source.jpg','reverse-desktop-source.json'):
             (output/name).write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/'+name))
+        (output/'performance.json').write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-performance.json'))
         report=json.loads(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-passed.json'))
         # Same native Hub is visible/stoppable through the actual authenticated HTTP service.
         spec=importlib.util.spec_from_file_location('reverse_desktop_api',ROOT/'scripts/desktop-api.py');api=importlib.util.module_from_spec(spec);spec.loader.exec_module(api)
@@ -100,7 +101,7 @@ def main():
     finally:
         # This package was launched by this run on the dedicated emulator only.
         subprocess.run([str(adb),'-s',SERIAL,'shell','am','force-stop','dev.linkos.app'],capture_output=True,timeout=10)
-        subprocess.run([str(adb),'-s',SERIAL,'shell','run-as','dev.linkos.app','rm','-f','files/reverse-desktop-qr.json','files/reverse-desktop-phone.png','files/reverse-desktop-passed.json','files/reverse-desktop-failure.json','files/reverse-desktop-failure.png','files/reverse-desktop-tree.txt','files/reverse-desktop-source.jpg','files/reverse-desktop-source.json'],capture_output=True,timeout=10)
+        subprocess.run([str(adb),'-s',SERIAL,'shell','run-as','dev.linkos.app','rm','-f','files/reverse-desktop-qr.json','files/reverse-desktop-phone.png','files/reverse-desktop-passed.json','files/reverse-desktop-failure.json','files/reverse-desktop-failure.png','files/reverse-desktop-tree.txt','files/reverse-desktop-source.jpg','files/reverse-desktop-source.json','files/reverse-desktop-performance.json'],capture_output=True,timeout=10)
         if host and host.poll() is None:
             (output/'done').write_text('interrupted')
             try:host.wait(timeout=8)

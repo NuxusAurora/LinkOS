@@ -41,6 +41,8 @@ mod task_relay;
 mod optional_modules;
 mod reverse_desktop;
 mod reverse_desktop_native;
+mod reverse_desktop_jpeg;
+mod reverse_desktop_capture;
 mod signed_payload;
 mod games;
 mod game_packages;

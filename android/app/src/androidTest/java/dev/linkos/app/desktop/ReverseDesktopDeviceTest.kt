@@ -68,6 +68,13 @@ class ReverseDesktopDeviceTest {
             withContext(Dispatchers.Main){assertTrue(c.state.value.supported);c.start("traditional")}
             val first=withTimeout(12000){c.state.first{it.frame!=null || it.phase=="failed"}};assertNotEquals(first.detail,"failed",first.phase)
             assertNotNull(decodeDesktopFrame(checkNotNull(first.frame)))
+            val firstBitmap=checkNotNull(android.graphics.BitmapFactory.decodeByteArray(checkNotNull(first.frame).jpeg,0,checkNotNull(first.frame).jpeg.size))
+            try{var bright=0;var count=0;for(y in 0 until firstBitmap.height step 24)for(x in 0 until firstBitmap.width step 24){count++;val p=firstBitmap.getPixel(x,y);if(android.graphics.Color.red(p)>220 && android.graphics.Color.green(p)>220 && android.graphics.Color.blue(p)>220)bright++};assertTrue("First desktop must include the visible white fixture, not a pointer-only black surface",bright>count/100)}finally{firstBitmap.recycle()}
+            assertTrue("Negotiated desktop must exceed the legacy1280 limit on this3200x2000 test host",checkNotNull(first.frame).width>1280 || checkNotNull(first.frame).height>1280)
+            val received=mutableListOf<Long>();var sequence=checkNotNull(first.frame).sequence
+            withTimeout(12000){repeat(30){val next=c.state.first{(it.frame?.sequence?:0)>sequence || it.phase=="failed"};assertNotEquals(next.detail,"failed",next.phase);sequence=checkNotNull(next.frame).sequence;received+=System.nanoTime()}}
+            val gaps=received.zipWithNext{a,b->(b-a)/1_000_000.0}.sorted();val median=gaps[gaps.size/2];assertTrue("Actual TLS frame median should be below125ms, was $median",median<125)
+            File(context.filesDir,"reverse-desktop-performance.json").writeText(org.json.JSONObject(mapOf("frames" to received.size,"median_interval_ms" to median,"p95_interval_ms" to gaps[(gaps.size*0.95).toInt().coerceAtMost(gaps.lastIndex)],"desktop_width" to checkNotNull(first.frame).width,"desktop_height" to checkNotNull(first.frame).height,"desktop_jpeg_bytes" to checkNotNull(first.frame).jpeg.size)).toString())
             val window=withTimeout(6000){c.state.first{it.windows.any{w->w.title=="LinkOS Reverse Fixture A"}}}.windows.first{it.title=="LinkOS Reverse Fixture A"}
             clickText(window.title);clickText("手机模式")
             val phone=withTimeout(12000){c.state.first{(it.mode=="phone" && it.frame!=null && it.selected==window.token)||it.phase=="failed"}};assertNotEquals(phone.detail,"failed",phone.phase)

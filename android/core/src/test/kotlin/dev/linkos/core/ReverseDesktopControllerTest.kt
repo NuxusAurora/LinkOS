@@ -6,7 +6,7 @@ import org.junit.Test
 import java.nio.ByteBuffer
 
 class ReverseDesktopControllerTest {
-    private class Socket(override val reverseDesktopV1:Boolean=true,override val androidPeerV1:Boolean=false):SecureConnection {
+    private class Socket(override val reverseDesktopV1:Boolean=true,override val androidPeerV1:Boolean=false,override val reverseDesktopHdV1:Boolean=false):SecureConnection {
         override val serverPublicKey=ByteArray(32);val sent=mutableListOf<String>();override suspend fun receive()="";override fun send(text:String){sent+=text};override fun close(){}
     }
     private val target=PairingTarget("电脑","a".repeat(64),"wss://127.0.0.1:53317/linkos")
@@ -40,5 +40,25 @@ class ReverseDesktopControllerTest {
     @Test fun missingStopAcknowledgementRequiresReconnect(){
         var time=0L;val c=ReverseDesktopController{time};val s=Socket();c.connected(target,s);c.start();c.stop();time=6000;c.expire()
         assertEquals("failed",c.state.value.phase);assertFalse(c.state.value.supported);assertTrue(runCatching{c.start()}.isFailure)
+    }
+    private fun chunk(id:String,total:Int,offset:Int,count:Int,sequence:Int=1,view:Int=2):SessionFrame.Binary{
+        val b=ByteBuffer.allocate(56+count);b.put("LRD2".toByteArray()).put(id.toByteArray()).putInt(sequence).putInt(view).putShort(1920).putShort(1200).putInt(total).putInt(offset)
+        repeat(count){i->b.put(when(offset+i){0,total-2->(-1).toByte();1->(-40).toByte();total-1->(-39).toByte();else->0})};return SessionFrame.Binary(b.array())
+    }
+    @Test fun negotiatedHdReassemblesOneBoundedImageAndAcknowledgesOnlyCompletion()=runBlocking{
+        val c=ReverseDesktopController();val s=Socket(reverseDesktopHdV1=true);c.connected(target,s);c.start();val id=c.state.value.id;c.frame(state(id));val before=s.sent.size
+        c.frame(chunk(id,90000,0,60000));assertNull(c.state.value.frame);assertEquals(before,s.sent.size)
+        c.frame(chunk(id,90000,60000,30000));assertEquals(1920,c.state.value.frame?.width);assertEquals(90000,c.state.value.frame?.jpeg?.size);assertTrue(s.sent.last().contains("desktop_ack"))
+        c.frame(chunk(id,90000,0,60000,2));c.mode("traditional");c.frame(chunk(id,90000,60000,30000,2));assertNull("An old HD frame drains without painting a pending mode",c.state.value.frame)
+        c.stop();assertNull(c.state.value.frame)
+    }
+    @Test fun hdRejectsUnnegotiatedReorderedMixedAndOversizedChunks(){
+        val id="a".repeat(32)
+        assertTrue(runCatching{DesktopFrameAssembler().accept(chunk(id,90000,0,60000).value,false)}.isFailure)
+        assertTrue(runCatching{DesktopFrameAssembler().accept(chunk(id,90000,60000,30000).value,true)}.isFailure)
+        assertTrue(runCatching{DesktopFrameAssembler().accept(chunk(id,768001,0,1).value,true)}.isFailure)
+        val a=DesktopFrameAssembler();a.accept(chunk(id,90000,0,60000).value,true)
+        assertTrue(runCatching{a.accept(chunk(id,90000,60000,30000,view=3).value,true)}.isFailure)
+        a.reset();assertTrue(runCatching{a.accept(chunk(id,90000,60000,30000).value,true)}.isFailure)
     }
 }

@@ -380,5 +380,6 @@
       }
     ]
   },
-  "call_notification_capability": "Optional pinned Wi-Fi control X-LinkOS-Call-Notifications: 1 request/echo or Bluetooth TLS ALPN linkos-call-notifications-v1 (implies content/name sync). Only after authenticated ready may notification-v1 call metadata be sent. Not on media sockets; older peers retain original notification fields and actions."
+  "call_notification_capability": "Optional pinned Wi-Fi control X-LinkOS-Call-Notifications: 1 request/echo or Bluetooth TLS ALPN linkos-call-notifications-v1 (implies content/name sync). Only after authenticated ready may notification-v1 call metadata be sent. Not on media sockets; older peers retain original notification fields and actions.",
+  "reverse_desktop_hd_capability": "Optional X-LinkOS-Reverse-Desktop-HD: 1 request/echo requires X-LinkOS-Reverse-Desktop: 1 on pinned TLS Wi-Fi /linkos control upgrade. After authenticated ready, reverse-desktop-v1 LRD2 bounded chunks permit1920px JPEG images up to768000 bytes without changing the socket packet limit. Missing HD echo retains legacy LRD1. Excluded from media/Bluetooth/Android peers; no new permissions or automatic capture."
 }

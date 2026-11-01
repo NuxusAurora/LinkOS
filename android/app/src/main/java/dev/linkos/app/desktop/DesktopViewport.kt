@@ -42,7 +42,7 @@ private data class PaintedDesktopFrame(val lease:String,val frame:DesktopFrame,v
 }
 internal fun decodeDesktopFrame(frame:DesktopFrame):Bitmap?{
     val opts=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(frame.jpeg,0,frame.jpeg.size,opts)
-    if(opts.outWidth!=frame.width || opts.outHeight!=frame.height || opts.outWidth !in 1..1280 || opts.outHeight !in 1..1280)return null
+    if(opts.outWidth!=frame.width || opts.outHeight!=frame.height || opts.outWidth !in 1..1920 || opts.outHeight !in 1..1920)return null
     return runCatching{BitmapFactory.decodeByteArray(frame.jpeg,0,frame.jpeg.size)}.getOrNull()
 }
 /** All gesture positions use the same fitted/zoomed rectangle as painting; letterboxes do not click. */

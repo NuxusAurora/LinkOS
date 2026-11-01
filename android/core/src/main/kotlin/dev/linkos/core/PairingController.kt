@@ -14,6 +14,7 @@ interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fu
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
     val reverseDesktopV1:Boolean get()=false
+    val reverseDesktopHdV1:Boolean get()=false
     val routeSwitchV1:Boolean get()=false
     val optionalModulesV1:Boolean get()=false
     val gamesV1:Boolean get()=false

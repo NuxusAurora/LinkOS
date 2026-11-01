@@ -1,5 +1,5 @@
 //! Current interactive desktop only. No shell, arbitrary handles, drivers or global DPI changes.
-use crate::reverse_desktop::{Action, Backend, Capture, Mode, Window, MAX_JPEG};
+use crate::reverse_desktop::{Action, Backend, Capture, Mode, Window, Profile};
 pub fn create()->Result<Box<dyn Backend>,String>{
     #[cfg(windows)]{Ok(Box::new(native::Desktop::new()?))}
     #[cfg(not(windows))]{Err("此电脑不支持反向控制".into())}
@@ -51,6 +51,7 @@ pub fn create()->Result<Box<dyn Backend>,String>{
         fn CreateDIBSection(dc:Handle,info:*const BitmapInfo,usage:u32,bits:*mut *mut c_void,section:Handle,offset:u32)->Handle;
         fn SelectObject(dc:Handle,object:Handle)->Handle;fn DeleteObject(object:Handle)->i32;
         fn StretchBlt(target:Handle,x:i32,y:i32,w:i32,h:i32,source:Handle,sx:i32,sy:i32,sw:i32,sh:i32,operation:u32)->i32;
+        fn BitBlt(target:Handle,x:i32,y:i32,w:i32,h:i32,source:Handle,sx:i32,sy:i32,operation:u32)->i32;
         fn SetStretchBltMode(dc:Handle,mode:i32)->i32;
         fn GdiFlush()->i32;
     }
@@ -94,9 +95,9 @@ pub fn create()->Result<Box<dyn Backend>,String>{
         Err("应用没有可安全点击的标题栏，请使用传统模式".into())
     }}
     struct Entry{handle:isize,pid:u32,thread:u32,marker:usize,title:String,original:Option<Placement>}
-    pub struct Desktop{entries:BTreeMap<String,Entry>,selected:String,mode:Mode,rect:Rect,view:u32,property:Vec<u16>,dpi:isize,next_marker:usize}
+    pub struct Desktop{entries:BTreeMap<String,Entry>,selected:String,mode:Mode,rect:Rect,view:u32,property:Vec<u16>,dpi:isize,next_marker:usize,gpu:Option<crate::reverse_desktop_capture::Capture>,jpeg:crate::reverse_desktop_jpeg::Encoder}
     impl Desktop {
-        pub fn new()->Result<Self,String>{interactive()?;Ok(Self{entries:BTreeMap::new(),selected:String::new(),mode:Mode::Phone,rect:Rect::default(),view:0,property:format!("LinkOS.Reverse.{}",crate::session_protocol::random()?).encode_utf16().chain(Some(0)).collect(),dpi:unsafe{SetThreadDpiAwarenessContext(-4isize as Handle)} as isize,next_marker:1})}
+        pub fn new()->Result<Self,String>{interactive()?;let jpeg=crate::reverse_desktop_jpeg::Encoder::new()?;Ok(Self{entries:BTreeMap::new(),selected:String::new(),mode:Mode::Phone,rect:Rect::default(),view:0,property:format!("LinkOS.Reverse.{}",crate::session_protocol::random()?).encode_utf16().chain(Some(0)).collect(),dpi:unsafe{SetThreadDpiAwarenessContext(-4isize as Handle)} as isize,next_marker:1,gpu:crate::reverse_desktop_capture::Capture::new().ok(),jpeg})}
         fn valid(&self,e:&Entry)->bool{unsafe{let mut pid=0;IsWindow(e.handle as Handle)!=0 && GetWindowThreadProcessId(e.handle as Handle,&mut pid)==e.thread && pid==e.pid && GetPropW(e.handle as Handle,self.property.as_ptr()) as usize==e.marker}}
         fn restore(&mut self){let keys=self.entries.keys().cloned().collect::<Vec<_>>();for key in keys {let valid=self.valid(&self.entries[&key]);let e=self.entries.get_mut(&key).unwrap();if let Some(p)=e.original.take(){if valid{unsafe{let mut p=p;p.flags|=4;SetWindowPlacement(e.handle as Handle,&p);}}}}}
         fn bounds(&self)->Result<Rect,String>{unsafe{
@@ -153,16 +154,23 @@ pub fn create()->Result<Box<dyn Backend>,String>{
             self.rect=Rect::default();self.view=self.view.checked_add(1).ok_or("画面标识已用尽")?;Ok(())
         }
         fn selected(&self)->String{self.selected.clone()}
-        fn capture(&mut self)->Result<Capture,String>{
-            interactive()?;let r=self.bounds()?;if r!=self.rect{self.rect=r;self.view=self.view.checked_add(1).ok_or("画面标识已用尽")?}
-            let mut max=1280u32;
+        fn capture(&mut self,profile:Profile)->Result<Capture,String>{
+            interactive()?;let r=self.bounds()?;if r!=self.rect{self.rect=r;if let Some(gpu)=&mut self.gpu{gpu.invalidate()}self.view=self.view.checked_add(1).ok_or("画面标识已用尽")?}
+            let(sw,sh)=((r.right-r.left)as u32,(r.bottom-r.top)as u32);
+            #[cfg(test)]let pixels_at=std::time::Instant::now();
+            let captured=if let Some(gpu)=&mut self.gpu{match gpu.pixels(r.left,r.top,sw,sh){Ok(pixels)=>pixels,Err(_)=>{self.gpu=None;None}}}else{None};
+            #[cfg(test)]eprintln!("reverse native: GPU {}",captured.is_some());
+            let pixels=if captured.is_some(){captured}else if sw<=8192 && sh<=8192 && sw as u64*sh as u64<=16_000_000{Some(capture_bgra(r,sw as u16,sh as u16)?)}else{None};
+            #[cfg(test)]eprintln!("reverse native: direct GDI/pixels {}ms",pixels_at.elapsed().as_millis());
+            let mut max=profile.max_edge()as u32;
             loop {
                 let scale=(max as f64/(r.right-r.left).max(r.bottom-r.top) as f64).min(1.0);
                 let w=((r.right-r.left)as f64*scale).round().max(1.0)as u16;let h=((r.bottom-r.top)as f64*scale).round().max(1.0)as u16;
                 #[cfg(test)]eprintln!("reverse native: capture {:?} {}x{} -> {}x{}",self.mode,r.right-r.left,r.bottom-r.top,w,h);
-                let rgb=capture_rgb(r,w,h)?;let mut jpeg=vec![];
-                image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg,65).encode(&rgb,w as u32,h as u32,image::ExtendedColorType::Rgb8).map_err(|_|"电脑画面编码失败")?;
-                if jpeg.len()<=MAX_JPEG{return Ok(Capture{jpeg,width:w,height:h,view:self.view})}
+                let fallback;let(bgra,pw,ph)=if let Some(p)=&pixels{(p.as_slice(),sw,sh)}else{fallback=capture_bgra(r,w,h)?;(fallback.as_slice(),w as u32,h as u32)};
+                let mut jpeg=self.jpeg.encode_bgra_resized(bgra,pw,ph,w,h,if profile==Profile::Hd{88}else{65},profile==Profile::Hd)?;
+                if jpeg.len()>profile.max_jpeg() && profile==Profile::Hd{jpeg=self.jpeg.encode_bgra_resized(bgra,pw,ph,w,h,76,true)?;}
+                if jpeg.len()<=profile.max_jpeg(){return Ok(Capture{jpeg,width:w,height:h,view:self.view})}
                 if max<=320{return Err("电脑画面过于复杂，请缩小窗口后重试".into())}max=max*3/4;
             }
         }
@@ -198,13 +206,24 @@ pub fn create()->Result<Box<dyn Backend>,String>{
     impl Drop for Desktop{fn drop(&mut self){self.restore();unsafe{for e in self.entries.values(){if self.valid(e){RemovePropW(e.handle as Handle,self.property.as_ptr());}}if self.dpi!=0{SetThreadDpiAwarenessContext(self.dpi as Handle);}}}}
     struct Surface{source:Handle,target:Handle,bitmap:Handle,old:Handle,bits:*mut c_void}
     impl Drop for Surface{fn drop(&mut self){unsafe{if !self.old.is_null(){SelectObject(self.target,self.old);}if !self.bitmap.is_null(){DeleteObject(self.bitmap);}if !self.target.is_null(){DeleteDC(self.target);}if !self.source.is_null(){ReleaseDC(null_mut(),self.source);}}}}
-    fn capture_rgb(rect:Rect,w:u16,h:u16)->Result<Vec<u8>,String>{unsafe{
+    fn capture_bgra(rect:Rect,w:u16,h:u16)->Result<Vec<u8>,String>{unsafe{
+        #[cfg(test)]let at=std::time::Instant::now();
         let mut s=Surface{source:GetDC(null_mut()),target:null_mut(),bitmap:null_mut(),old:null_mut(),bits:null_mut()};if s.source.is_null(){return Err("电脑屏幕不可用".into())}
         s.target=CreateCompatibleDC(s.source);if s.target.is_null(){return Err("电脑画面缓冲不可用".into())}
         let mut info:BitmapInfo=zeroed();info.header=BitmapHeader{size:40,width:w as i32,height:-(h as i32),planes:1,bits:32,compression:0,image:0,x:0,y:0,used:0,important:0};
         s.bitmap=CreateDIBSection(s.source,&info,0,&mut s.bits,null_mut(),0);if s.bitmap.is_null() || s.bits.is_null(){return Err("电脑画面分配失败".into())}
         s.old=SelectObject(s.target,s.bitmap);if s.old.is_null() || s.old as isize == -1 {s.old=null_mut();return Err("电脑画面缓冲绑定失败".into())}SetStretchBltMode(s.target,4);
-        if StretchBlt(s.target,0,0,w as i32,h as i32,s.source,rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top,0x00cc0020|0x40000000)==0{return Err("电脑画面采集失败".into())}
-        GdiFlush();let bgra=std::slice::from_raw_parts(s.bits.cast::<u8>(),w as usize*h as usize*4);let mut rgb=Vec::with_capacity(w as usize*h as usize*3);for p in bgra.chunks_exact(4){rgb.extend_from_slice(&[p[2],p[1],p[0]])}Ok(rgb)
+        #[cfg(test)]eprintln!("GDI_STEP allocated {}ms",at.elapsed().as_millis());
+        let copied=if w as i32==rect.right-rect.left && h as i32==rect.bottom-rect.top{BitBlt(s.target,0,0,w as i32,h as i32,s.source,rect.left,rect.top,0x00cc0020|0x40000000)}else{StretchBlt(s.target,0,0,w as i32,h as i32,s.source,rect.left,rect.top,rect.right-rect.left,rect.bottom-rect.top,0x00cc0020|0x40000000)};
+        if copied==0{return Err("电脑画面采集失败".into())}
+        #[cfg(test)]eprintln!("GDI_STEP copied {}ms",at.elapsed().as_millis());
+        //32bpp already matches desktop storage and DWORD alignment. WIC converts color natively.
+        GdiFlush();
+        #[cfg(test)]eprintln!("GDI_STEP flushed {}ms",at.elapsed().as_millis());
+        let result=std::slice::from_raw_parts(s.bits.cast::<u8>(),w as usize*h as usize*4).to_vec();
+        #[cfg(test)]eprintln!("GDI_STEP read {}ms",at.elapsed().as_millis());
+        drop(s);
+        #[cfg(test)]eprintln!("GDI_STEP dropped {}ms",at.elapsed().as_millis());
+        Ok(result)
     }}
 }
