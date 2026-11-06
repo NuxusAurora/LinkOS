@@ -1,5 +1,13 @@
 # Workbook
 
+## task: release-new-site-20261106
+- 负责人：当前主代理；状态：开发与发布准备。
+- 目标：用户授权将包含USB模式的新版LinkOS发布到新官网space.nuxusaurora.com；不代装日常，不推送Git。
+- 基线：eea401c；独立分支codex/release-new-site，普通worktree D:/tool/LinkOS/.worktrees/release-new-site；管理工具无响应、核实未创建后使用Git隔离。
+- 范围：固定更新/下载源、版本与公告、发布器适配已迁移服务器、签名包/差分、维护指导及验证。
+- 缓存：D:/tool/LinkOS/.builds/release-new-site-20261106；测试与发布先FIFO，服务器原发布锁。
+- 解耦约定：固定可信源由更新/发布适配器拥有，保留原签名/应用身份/业务开关；新站静态载荷与作品卡更新不改变SSO、Aurora控制、数据库或其他项目。服务器凭据仅stdin，不写日志/源码。
+
 2026-11-05 usb-wired-20261105结束：实现ecf10a1、#1374固定704d4db已快进main、第一阶段#1373及#1370/#1371有效子范围和限定解耦通过，实体RD-115待集中；9749文件2176966297逻辑字节本任务缓存/证据/profile已清，依赖junction解除且共享目标保持；未发布/日常安装/推送。准确状态集中docs/verification/USB_Wired_2026-11-05.md，无活动测试。
 
 2026-11-01 reverse-desktop-performance-20261101结束：cab66e8、真机登记9faba92，#1363最终第一阶段与限定解耦通过，复用#1355未变回归及#1361优化编码基准；HD/GPU/WIC/ACK唤醒，实际1920×1200 median102.282ms、中文竖屏/输入/切换/恢复通过。#1364固定83df48f已快进main并核17运行输入一致，#1365仅文档收尾。实体RD-114待集中，未发布/日常安装/推送。本轮14516文件9454613241逻辑字节包、原始资料、隔离状态及构建缓存已删，windows/node_modules junction仅解除、共享依赖保留；无活动测试。准确失败更正/摘要/清理集中docs/verification/Reverse_Desktop_Performance_2026-11-01.md；当前primary源码工作区仍保留。

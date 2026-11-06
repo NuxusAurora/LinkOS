@@ -1,3 +1,5 @@
+2026-11-06 新官网发布准备：0.2.34/code37实现3fae954，第一阶段#1379签名包/精确双端差分/API36四测、原生隔离EXE及限定解耦通过；新源space.nuxusaurora.com，包含USB及反向画面优化。待固定导出/main合入/正式发布；RD-059/060/066/114/115待集中，不代装日常/推送。准确摘要与边界集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。
+
 2026-11-05 USB调试有线入口：电脑连接→USB→准备组件→刷新并显式选择已授权设备→连接，首次扫描USB二维码；已绑定在手机连接方式菜单选择USB。主会话/媒体沿用原系统确认和功能开关。`GET /v1/usb`及`POST /v1/usb/{prepare,refresh,start,stop,qr}`通过原DPAPI本机API，start只接serial，其他严格{}；不接shell/端口/路径。固定手机端口53319映射本实例loopback动态端口，已有映射不覆盖，清理待办接回原设备再停止。源码/复跑见[USB维护](.agents/skills/linkos-feature-maintenance/references/usb-wired.md)，结果与限制[USB记录](docs/verification/USB_Wired_2026-11-05.md)，实体RD-115待集中；已由#1374固定704d4db合入本地main，第一阶段#1373通过；当前日常安装尚未更新。
 
 2026-11-01 反向画面性能：双端需回显X-LinkOS-Reverse-Desktop-HD:1才启用1920/768000字节LRD2；单片仍<=60000，旧端LRD1保持1280/60000。复跑FIFO下的reverse_desktop回归、release native_jpeg_quality_and_throughput及scripts/check-reverse-desktop.py；API36输出performance.json记录30帧间隔/分辨率，实体Wi-Fi体验按RD-114，精确结果见docs/verification/Reverse_Desktop_Performance_2026-11-01.md。
