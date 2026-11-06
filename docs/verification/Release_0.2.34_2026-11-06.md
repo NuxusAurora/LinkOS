@@ -47,3 +47,7 @@
 - 本地13956文件4575666871逻辑字节任务包、原始证据、传输片段、构建输出与隔离profile已删除；两条自有依赖junction仅解除，共享目标保持。精确根为D:/tool/LinkOS/.builds/release-new-site-20261106、任务worktree内.tools/android构建缓存/windows生成输出及%LOCALAPPDATA%/LinkOS/TestInstances/release-new-site。缓存目录已确认不存在，不以逻辑字节数宣称精确磁盘净释放量。
 - 原始日志、截图、报告、包、传输清单在清理后不可复查；仅本记录保留版本/票号/摘要/结论，按维护配方可重建。原USB primary源码checkout和其他活动任务/共享依赖保持。本任务普通checkout在完成合入且无依赖后按Git流程回收。
 - 第二阶段RD-059/060/066/114/115仍待用户集中：真实系统更新/原身份信任收件保持、USB授权/拔线/撤销、OEM后台、画面和输入手感、实际原生客户端网络。发布/签名/模拟器不等于实体通过。不推送Git，不安装日常客户端，不触碰旧.cn服务器。
+
+## 最终本地合入与checkout回收
+
+#1390将固定580c96314da0c6df41ae79ddd440234674092fcc从f7d8b271243c6af852845e37a38fab5c55577020快进main，已核干净与仅文档/已测公告脚本差异；应用正式载荷仍源3fae954，不代表后续main新功能已发布。合入票释放后，普通worktree D:/tool/LinkOS/.worktrees/release-new-site 已经git worktree remove，磁盘确认不存在；已合并codex/release-new-site分支以-d回收，源码和全部提交由main保留。原USB primary与其他任务checkout保持。#1391仅静态文档收尾，不扩展功能或真机结论；无推送、无活动测试/安装/发布依赖。
