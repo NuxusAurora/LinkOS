@@ -80,7 +80,7 @@ internal class EmbeddedModulePackage(private val context:Context,private val spe
     private fun fetch(ensureActive:()->Unit,current:Offer?=null):Fetched? {
         val client=OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).connectTimeout(10,TimeUnit.SECONDS).readTimeout(30,TimeUnit.SECONDS).callTimeout(120,TimeUnit.SECONDS).build()
         try {
-            fun get(url:String,max:Int)=client.newCall(Request.Builder().url(url).build()).execute().use{response->
+            fun get(url:String,max:Int)=client.newCall(Request.Builder().url(url.replaceFirst("https://nuxusaurora.cn/updates/linkos/","https://space.nuxusaurora.com/updates/linkos/")).build()).execute().use{response->
                 check(response.isSuccessful){"组件暂时无法下载"};val body=checkNotNull(response.body);check(body.contentLength()<=max){"组件下载过大"}
                 body.byteStream().use{read(it,max)}.also{ensureActive()}
             }

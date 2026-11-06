@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "origin": "https://nuxusaurora.cn",
+  "origin": "https://space.nuxusaurora.com",
   "progress": {
     "scope": "Local update snapshots only; release manifests remain unchanged",
     "fields": "downloaded: nonnegative streamed bytes, total: positive expected download bytes or null when unknown; reset on each stage and delta-to-full fallback",
@@ -28,13 +28,13 @@
     "version": "numeric major.minor.patch; must match APK versionName",
     "size": "integer 1..209715200; exact streamed size",
     "sha256": "64 lowercase hexadecimal; exact APK content",
-    "url": "https://nuxusaurora.cn/updates/linkos/android/<version_code>/LinkOS.apk; no redirects",
+    "url": "https://space.nuxusaurora.com/updates/linkos/android/<version_code>/LinkOS.apk; no redirects",
     "signature": "APK package, versionCode, versionName and complete current-signer set must match expected values; nonempty original signer set; system installer remains the final verifier",
     "install": "Automatic metadata check at startup and every 6h; enabling immediately checks. Foreground dismissible prompt/background notification only opens the update page. User explicitly downloads, then explicitly chooses install; Android unknown-source and install confirmations remain required."
   },
   "announcements": {
     "source": "docs/releases/<version>.md; bundled into both clients for offline history and copied into Tauri manifest notes at release packaging",
-    "remote": "Windows uses detected updater body. Android optionally reads https://nuxusaurora.cn/updates/linkos/windows/<detected-version>/latest.json with exact version matching. Android latest.json retains its six original keys for strict legacy clients.",
+    "remote": "Windows uses detected updater body. Android optionally reads https://space.nuxusaurora.com/updates/linkos/windows/<detected-version>/latest.json with exact version matching. Android latest.json retains its six original keys for strict legacy clients.",
     "limits": "UTF-8 manifest <=16384 bytes, notes <=8192 bytes, plain text with no HTML execution; Android fixed HTTPS, no redirects, optional read timeout 5s. Missing/invalid/wrong-version notes do not block signed updates.",
     "snapshot": "notes stays paired with target version through download/rebuild/verify/install; cleared when no newer candidate. Prompts and progress page show this-update notes independently of bundled history; reading never downloads/installs."
   },
@@ -46,7 +46,7 @@
   "android_vectors": [
     {
       "valid": true,
-      "text": "{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk\"}"
+      "text": "{\"package\":\"dev.linkos.app\",\"version\":\"0.2.0\",\"version_code\":3,\"size\":100,\"sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"url\":\"https://space.nuxusaurora.com/updates/linkos/android/3/LinkOS.apk\"}"
     },
     {
       "valid": false,

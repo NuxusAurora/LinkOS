@@ -1,3 +1,5 @@
+2026-11-06 LinkOS0.2.34/code37已发布新官网space.nuxusaurora.com，包含USB及反向画面优化；应用实现3fae954，公告校验修正d50e08d。#1379第一阶段、#1384实际Linux差分Rust补验/主包发布、#1388公告恢复/四公网完整SHA/新旧公告通过，限定解耦通过；清理结果集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。实体RD-059/060/066/114/115仍待集中，无日常安装/Git推送。
+
 2026-11-05 USB调试有线模式已实现ecf10a1，#1374固定704d4db已快进main并核35项输入一致，第一阶段最终#1373及#1370/#1371有效子范围、限定解耦通过；电脑显式USB设备/二维码和手机三项菜单，真实API36 reverse/TLS/错pin拒绝/双向1MiB与SHA通过。实体[RD-115](docs/verification/Real_Device_Pending.md#rd-115-usb-调试有线连接2026-11-05)待用户集中；未发布/日常安装/推送。9749文件2176966297逻辑字节任务包/原始资料/隔离状态已清，共享依赖保持；准确命令/失败更正/摘要/合入状态集中[USB记录](docs/verification/USB_Wired_2026-11-05.md)。
 
 2026-11-01 反向画面慢/模糊修复实现cab66e8，第一阶段#1363/限定解耦通过：GPU取图/WIC编码、HD有界分片、ACK唤醒及模式切换背压；实测1920×1200/30帧median102.282ms，中文竖屏/触控/切窗/停止恢复通过。#1364固定83df48f已快进main并核17项源码一致；14516文件9454613241逻辑字节任务产物已清，primary源码保留。准确摘要、失败更正和限制集中[本轮记录](docs/verification/Reverse_Desktop_Performance_2026-11-01.md)，实体RD-114待集中；本轮未发布/日常安装/推送。
@@ -1182,5 +1184,4 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 0.2.31/code34已由#1309原发布器及匹配双平台公告各一次发布，实际核验/网络限制集中Release_0.2.31_2026-10-28；main因另一任务workbook未提交暂未合入，源码分支codex/release-031保留。未代装日常/推送，RD-112与原更新矩阵待集中。
 2026-10-31 APK“使用我的电脑”首版第一阶段#1345通过（复用#1344未变回归）：可信Wi-Fi真实TLS/竖屏窗口/右侧切换/触控与中文/传统模式/停止回执重开/退出停止及恢复，限定解耦通过。双APK/lint、前端、Windows release构建通过；实体、桌面首页/托盘视觉与第三方窗口兼容性按[RD-114](docs/verification/Real_Device_Pending.md)待用户集中真机测试，实现a6f515b。准确范围、失败更正、源码/产物摘要和已清理17509文件/7906135521逻辑字节集中[本轮记录](docs/verification/Reverse_Desktop_2026-10-31.md)，维护见[反向链路指导](.agents/skills/linkos-feature-maintenance/references/reverse-desktop.md)。版本保持0.2.32/code35，未发布/日常安装/推送。
-2026-11-06通知回复完善已实现861c9ad：原动作/Wearable回复优先、原通知“打开并投屏”及“仅查看”提示，第一阶段#1389与限定解耦通过；真实API36 NLS/TLS/系统确认、取消/旧通知及复用原投屏11项通过。准确源码/产物、旧夹具失败更正及限制集中[记录](docs/verification/Notification_Reply_Completion_2026-11-06.md)，实体[RD-116](docs/verification/Real_Device_Pending.md#rd-116-电脑通知回复与投屏接续2026-11-06)待集中。实现基线eea401c；main已前进，下一步在本分支同步最新main并复验后合入。未发布/日常安装/推送，不能称微信/QQ真机送达通过。
-
+2026-11-06通知回复完善已实现861c9ad：原动作/Wearable回复优先、原通知“打开并投屏”及“仅查看”提示，第一阶段#1389与限定解耦通过；真实API36 NLS/TLS/系统确认、取消/旧通知及复用原投屏11项通过。准确源码/产物、旧夹具失败更正及限制集中[记录](docs/verification/Notification_Reply_Completion_2026-11-06.md)，实体[RD-116](docs/verification/Real_Device_Pending.md#rd-116-电脑通知回复与投屏接续2026-11-06)待集中。实现基线eea401c；已在本分支保留双方历史同步main f7d8b27，待合并工作树复验后合入。未发布/日常安装/推送，不能称微信/QQ真机送达通过。

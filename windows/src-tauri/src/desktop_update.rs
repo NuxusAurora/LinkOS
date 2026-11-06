@@ -92,7 +92,7 @@ impl Updates{
         crate::runtime_config::reject_links(&cache).ok()?;
         let size=std::fs::metadata(&cache).ok()?.len();if size==0 || size>update_delta::MAX{return None}
         let client=reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(180)).build().ok()?;
-        let root=format!("https://nuxusaurora.cn/updates/linkos/windows/{}",update.version);
+        let root=format!("https://space.nuxusaurora.com/updates/linkos/windows/{}",update.version);
         let metadata=bounded_download(&client,&format!("{root}/delta.json"),16384,|_|{}).await.ok()?;
         let offer:Offer=serde_json::from_slice(&metadata).ok()?;
         if !offer.valid() || offer.base_version!=env!("CARGO_PKG_VERSION") || offer.target_version!=update.version || offer.patch_size>=offer.target_size || offer.base_size!=size{return None}
@@ -121,7 +121,7 @@ fn business_busy(s:&crate::session::SessionService)->bool{
 }
 pub fn allowed_download(raw:&str)->bool{
     let Ok(url)=tauri::Url::parse(raw)else{return false};
-    url.scheme()=="https" && url.host_str()==Some("nuxusaurora.cn") && url.port().is_none() && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none()
+    url.scheme()=="https" && url.host_str()==Some("space.nuxusaurora.com") && url.port().is_none() && url.username().is_empty() && url.password().is_none() && url.query().is_none() && url.fragment().is_none()
         && url.path().starts_with("/updates/linkos/windows/") && url.path().ends_with("-setup.exe")
 }
 #[cfg(test)]mod tests{
@@ -156,7 +156,7 @@ pub fn allowed_download(raw:&str)->bool{
         assert!(fetch("HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef",5).await.0.is_err());
         assert!(fetch("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nabc",5).await.0.is_err());
     }
-    #[test]fn download_origin_and_product_are_fixed(){assert!(allowed_download("https://nuxusaurora.cn/updates/linkos/windows/0.2.1/LinkOS-setup.exe"));for raw in ["http://nuxusaurora.cn/updates/linkos/windows/0.2.1/LinkOS-setup.exe","https://evil.example/updates/linkos/windows/a-setup.exe","https://nuxusaurora.cn/updates/windows/a-setup.exe","https://user@nuxusaurora.cn/updates/linkos/windows/a-setup.exe","https://nuxusaurora.cn/updates/linkos/windows/a-setup.exe?other=1"]{assert!(!allowed_download(raw),"{raw}");}}
+    #[test]fn download_origin_and_product_are_fixed(){assert!(allowed_download("https://space.nuxusaurora.com/updates/linkos/windows/0.2.1/LinkOS-setup.exe"));for raw in ["http://space.nuxusaurora.com/updates/linkos/windows/0.2.1/LinkOS-setup.exe","https://evil.example/updates/linkos/windows/a-setup.exe","https://space.nuxusaurora.com/updates/windows/a-setup.exe","https://user@space.nuxusaurora.com/updates/linkos/windows/a-setup.exe","https://space.nuxusaurora.com/updates/linkos/windows/a-setup.exe?other=1"]{assert!(!allowed_download(raw),"{raw}");}}
     #[test]#[ignore="requires the signed release candidate"]fn signed_installer_and_tamper_rejection(){
         use base64::{Engine,engine::general_purpose::STANDARD};
         let path=std::env::var("LINKOS_RELEASE_INSTALLER").expect("explicit release installer");let mut bytes=std::fs::read(&path).unwrap();

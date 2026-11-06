@@ -31,8 +31,8 @@ def package(candidate,output,commit,verification,base_candidate=None):
     notes=announcement(root,version)
     output.mkdir(parents=True,exist_ok=False)
     name=f'LinkOS-{version}-setup.exe';shutil.copyfile(installer,output/name);shutil.copyfile(candidate/'phone-package/LinkOS.apk',output/'LinkOS.apk')
-    win={'version':version,'notes':notes,'pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}'}}}
-    android={'package':'dev.linkos.app','version':version,'version_code':code,'size':(output/'LinkOS.apk').stat().st_size,'sha256':sha(output/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}
+    win={'version':version,'notes':notes,'pub_date':datetime.now(timezone.utc).isoformat(),'platforms':{'windows-x86_64':{'signature':signature,'url':f'https://space.nuxusaurora.com/updates/linkos/windows/{version}/{name}'}}}
+    android={'package':'dev.linkos.app','version':version,'version_code':code,'size':(output/'LinkOS.apk').stat().st_size,'sha256':sha(output/'LinkOS.apk'),'url':f'https://space.nuxusaurora.com/updates/linkos/android/{code}/LinkOS.apk'}
     release={'version':version,'version_code':code,'source_commit':commit,'installer':name,'first_stage_ticket':receipt['ticket']}
     if base_candidate is not None:
         base=json.loads((base_candidate/'phone-package/manifest.json').read_text('utf-8'));previous=base['version_name']

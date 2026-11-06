@@ -9,11 +9,21 @@ pub(crate) fn verify(bytes:&[u8],signature:&[u8])->Result<(),String>{
     let signature=minisign_verify::Signature::decode(std::str::from_utf8(signature).map_err(|_|"组件签名无效")?).map_err(|_|"组件签名无效")?;
     key.verify(bytes,&signature,false).map_err(|_|"组件签名校验失败".into())
 }
+fn delivery_url(url:&str)->String {
+    url.strip_prefix("https://nuxusaurora.cn/updates/linkos/").map(|path|format!("https://space.nuxusaurora.com/updates/linkos/{path}")).unwrap_or_else(||url.into())
+}
 pub(crate) async fn download(client:&reqwest::Client,url:&str,limit:usize)->Result<Vec<u8>,String>{
-    let mut response=client.get(url).send().await.map_err(|_|"暂时无法下载游戏组件")?;
+    let mut response=client.get(delivery_url(url)).send().await.map_err(|_|"暂时无法下载游戏组件")?;
     if !response.status().is_success(){return Err("游戏组件尚未发布或暂时无法下载".into())}
     if response.content_length().is_some_and(|n|n>limit as u64){return Err("组件下载过大".into())}
     let mut bytes=Vec::new();while let Some(chunk)=response.chunk().await.map_err(|_|"组件下载中断")?{if chunk.len()>limit-bytes.len(){return Err("组件下载过大".into())}bytes.extend_from_slice(&chunk)}Ok(bytes)
+}
+#[cfg(test)]mod origin_tests {
+    #[test]fn mirrors_transport_without_modifying_signed_manifest(){
+        let old="https://nuxusaurora.cn/updates/linkos/modules/gamepad/windows-x86_64/latest.json";
+        assert_eq!(super::delivery_url(old),"https://space.nuxusaurora.com/updates/linkos/modules/gamepad/windows-x86_64/latest.json");
+        for other in ["https://nuxusaurora.cn/other","https://nuxusaurora.cn.evil/updates/linkos/x","https://user@nuxusaurora.cn/updates/linkos/x"]{assert_eq!(super::delivery_url(other),other)}
+    }
 }
 pub(crate) fn download_client()->Result<reqwest::Client,String>{
     // rustls-no-provider requires initialization even before the first Wi-Fi session.

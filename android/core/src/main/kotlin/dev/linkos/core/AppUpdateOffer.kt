@@ -5,7 +5,7 @@ import com.google.gson.stream.*
 import java.io.StringReader
 
 data class AppUpdateOffer(val code:Long,val version:String,val size:Long,val sha:String){
-    val url get()="https://nuxusaurora.cn/updates/linkos/android/$code/LinkOS.apk"
+    val url get()="https://space.nuxusaurora.com/updates/linkos/android/$code/LinkOS.apk"
     fun accepts(pkg:String,code:Long,version:String?,signers:Set<String>,installedCode:Long,installedSigners:Set<String>)=
         pkg=="dev.linkos.app" && code==this.code && version==this.version && code>installedCode && installedSigners.isNotEmpty() && signers==installedSigners
     companion object {
