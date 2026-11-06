@@ -38,4 +38,8 @@
 
 ## 产物清理
 
-所有测试票释放、无任务进程依赖后，核对精确绝对路径、Git无跟踪及无重解析点，删除本任务 .builds/notification-reply-completion-20261106 与工作树的 ndroid/.gradle、三个模块build、windows/dist、windows/src-tauri/gen，共11324文件、6834950966逻辑字节。另仅解除自有windows/node_modules junction，共享目标及Gradle/Cargo下载依赖保持。所有目标已核对不存在；原始截图、日志、报告、包、备份及摘要清单已不可用，仅保留本文文字结论/摘要及源码测试配方。未测量实际磁盘净释放量。管理worktree在合入后按工具归档结果登记。
+所有测试票释放、无任务进程依赖后，核对精确绝对路径、Git无跟踪及无重解析点，删除本任务 .builds/notification-reply-completion-20261106 与工作树的 ndroid/.gradle、三个模块build、windows/dist、windows/src-tauri/gen，共11324文件、6834950966逻辑字节。另仅解除自有windows/node_modules junction，共享目标及Gradle/Cargo下载依赖保持。所有目标已核对不存在；原始截图、日志、报告、包、备份及摘要清单已不可用，仅保留本文文字结论/摘要及源码测试配方。未测量实际磁盘净释放量。合入后调用管理工具归档，返回The task's primary checkout cannot be removed，未绕过保护；保留无生成物的源码worktree，Git登记仍在。
+
+## 本地交付
+
+#1394在2026-11-06T11:41Z将干净main从 3d153d14fed3ec53132ce23d686787e616752345 以 git merge --ff-only 46084f894649bd6cfad9a8dbd01b86d2966037e3 快进到该固定候选，核对精确HEAD/干净工作树后释放。#1395只维护本文、HANDOFF及workbook的收尾事实，运行代码未变，不新增功能/真机通过结论。实体RD-116待集中；本轮未发布、未替换日常安装、未推送。
