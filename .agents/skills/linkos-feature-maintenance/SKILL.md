@@ -15,6 +15,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-11-06电脑通知回复完善：原动作/Wearable回复优先、原contentIntent的系统确认投屏接续和“仅查看”提示，维护见[通知指导](references/notifications.md#2026-11-06-回复入口与原通知投屏接续)；实现/实际阶段以Notification_Reply_Completion_2026-11-06记录为准，不能把开发状态或夹具当微信/QQ真机送达通过。
+
 USB 调试有线模式实现ecf10a1，第一阶段最终#1373及#1370/#1371有效子范围通过；维护[USB 有线连接](references/usb-wired.md)，设计 `docs/plans/USB_Wired.md`，准确摘要/限制/原始资料已清集中USB_Wired_2026-11-05，实体RD-115待集中；未发布或日常安装。
 
 2026-10-31 新增 APK“使用我的电脑”反向链路：协议/状态机/Windows系统适配/Compose与两端停止/API/验证入口见[反向链路指导](references/reverse-desktop.md)。首版第一阶段#1345及#1344适用回归、限定解耦通过；2026-11-01随0.2.33/code36发布，#1348签名实包/API36、#1353公网载荷和双平台公告通过，实体RD-114待集中，无日常安装/Git推送。原手机投屏指导与协议保持独立。

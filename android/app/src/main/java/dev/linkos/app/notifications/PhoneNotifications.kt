@@ -10,7 +10,7 @@ import dev.linkos.core.*
 import kotlinx.coroutines.*
 
 /** Owned by LinkRuntime; Android system service is only an attached adapter. */
-class PhoneNotifications(private val app:Application):NotificationPort {
+class PhoneNotifications(private val app:Application,internal val mirrorPeer:()->String?={null},internal val sharing:(String,String)->Boolean={_,_->false},internal val presentOpen:(String)->Unit={},internal val clearOpen:()->Unit={}):NotificationPort {
     private val prefs=app.getSharedPreferences("linkos-notifications",0)
     private var defaultsReady=true
     init {
@@ -55,6 +55,10 @@ class PhoneNotifications(private val app:Application):NotificationPort {
     override fun reset(){service?.reset()}
     override fun sync(){service?.sync()}
     override fun act(command:NotificationControl)=service?.act(command)?:"disabled"
+    data class OpenInfo(val peer:String)
+    fun opening(token:String)=service?.opening(token)
+    fun finishOpening(token:String,projection:String,activity:Activity)=service?.finishOpening(token,projection,activity)?:"expired"
+    fun cancelOpening(token:String){service?.cancelOpening(token)}
     fun apps():List<Pair<String,String>>{
         val pm=app.packageManager
         val intents=pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),0)
@@ -72,14 +76,16 @@ class PhoneNotificationListener:NotificationListenerService(){
     private val access get()=runtime.notificationAccess
     private val controller get()=runtime.notifications
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
-    private data class Entry(val key:String,val id:String,val revision:String,val signature:String,val actions:Map<String,Notification.Action>,val at:Long,val call:String?,var used:Boolean=false)
+    private data class Entry(val key:String,val id:String,val revision:String,val signature:String,val actions:Map<String,PhoneNotificationActions.Choice>,val at:Long,val call:String?,var used:Boolean=false)
+    private data class Opening(val token:String,val entry:Entry,val peer:String,val at:Long)
+    private var opening:Opening?=null
     private val entries=linkedMapOf<String,Entry>()
     private val pending=linkedMapOf<String,StatusBarNotification?>()
     private var pump:Job?=null
     override fun onListenerConnected(){access.service=this;access.refresh();if(controller.ready())sync()}
     override fun onListenerDisconnected(){if(access.service===this){reset();access.service=null;access.refresh()}}
     override fun onDestroy(){onListenerDisconnected();scope.cancel();super.onDestroy()}
-    fun reset(){pump?.cancel();pump=null;pending.clear();entries.clear();removed.clear()}
+    fun reset(){pump?.cancel();pump=null;pending.clear();entries.clear();removed.clear();opening=null;access.clearOpen()}
     fun sync(){reset();if(!controller.ready())return;controller.publish(NotificationControl(type="notification_clear"));
         runCatching {activeNotifications.orEmpty().filter {eligible(it)}.takeLast(100).forEach {queue(it.key,it)}}.onFailure {controller.failClosed()}}
     override fun onNotificationPosted(sbn:StatusBarNotification){
@@ -118,18 +124,18 @@ class PhoneNotificationListener:NotificationListenerService(){
     }
     private fun signature(sbn:StatusBarNotification):String{
         val n=sbn.notification
-        val raw="${sbn.postTime}|${n.`when`}|${n.flags}|${n.visibility}|${n.category}|${PhoneCallNotice.state(n,this,sbn.packageName)}|${PhoneCallNotice.title(n)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}|${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)}|${n.actions?.map {it.title.toString() to it.actionIntent.hashCode()}}"
+        val raw="${sbn.postTime}|${n.`when`}|${n.flags}|${n.visibility}|${n.category}|${PhoneCallNotice.state(n,this,sbn.packageName)}|${PhoneCallNotice.title(n)}|${n.extras.getCharSequence(Notification.EXTRA_TEXT)}|${n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)}|${PhoneNotificationActions.signature(n)}"
         return java.security.MessageDigest.getInstance("SHA-256").digest(raw.toByteArray()).joinToString(""){"%02x".format(it)}
     }
     private fun publish(sbn:StatusBarNotification){
         if(!eligible(sbn)){entries.remove(sbn.key)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))};return}
         if(entries.size>=100 && sbn.key !in entries){val oldest=entries.keys.first();entries.remove(oldest)?.let {controller.publish(NotificationControl(type="notification_remove",id=it.id))}}
         val n=sbn.notification;val old=entries[sbn.key];val id=old?.id?:NotificationProtocol.id();val revision=NotificationProtocol.id()
-        val actions=n.actions.orEmpty().filter {a->a.actionIntent!=null && clean(a.title,80).isNotBlank() && (a.remoteInputs.isNullOrEmpty() || a.remoteInputs.size==1 && a.remoteInputs[0].allowFreeFormInput)}.sortedBy {if(PhoneCallNotice.isControl(n,it.actionIntent))0 else 1}.take(3)
+        val actions=PhoneNotificationActions.select(n,access.mirrorPeer()!=null && PhoneCallNotice.state(n,this,sbn.packageName)==null).filter {clean(it.action.title,80).isNotBlank()}
         val mapped=actions.associateBy {NotificationProtocol.id()};val rows=mapped.entries.toList()
         fun aid(i:Int)=rows.getOrNull(i)?.key.orEmpty()
-        fun label(i:Int)=rows.getOrNull(i)?.value?.let {clean(it.title,80)}.orEmpty()
-        fun kind(i:Int)=rows.getOrNull(i)?.value?.let {if(it.remoteInputs.isNullOrEmpty())"button" else "reply"}.orEmpty()
+        fun label(i:Int)=rows.getOrNull(i)?.value?.let {clean(it.action.title,80)}.orEmpty()
+        fun kind(i:Int)=rows.getOrNull(i)?.value?.let {if(it.reply)"reply" else "button"}.orEmpty()
         val name=runCatching {packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName,0)).toString()}.getOrDefault(sbn.packageName)
         val c=NotificationControl(type="notification_upsert",id=id,revision=revision,app=clean(name,128).ifBlank {"应用"},title=clean(PhoneCallNotice.title(n),256),
             text=clean(n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?:n.extras.getCharSequence(Notification.EXTRA_TEXT),1024),dismiss=if(sbn.isClearable)"yes" else "no",
@@ -149,7 +155,16 @@ class PhoneNotificationListener:NotificationListenerService(){
             if(!sbn.isClearable || !c.text.isNullOrEmpty())return "failed"
             entry.used=true;cancelNotification(entry.key);return "dismissed"
         }
-        val action=entry.actions[c.action]?:return "expired"
+        val choice=entry.actions[c.action]?:return "expired"
+        if(choice.open){
+            if(locked)return "locked"
+            if(!c.text.isNullOrEmpty())return "failed"
+            val peer=access.mirrorPeer()?:return "disabled"
+            opening?.token?.let {cancelOpening(it)}
+            val token=NotificationProtocol.id();opening=Opening(token,entry,peer,SystemClock.elapsedRealtime())
+            return try {access.presentOpen(token);entry.used=true;"submitted"}catch(_:Exception){opening=null;"failed"}
+        }
+        val action=choice.action
         if(locked && (!c.text.isNullOrEmpty() || !PhoneCallNotice.allowsLocked(this,sbn.packageName,sbn.notification,action)))return "locked"
         val input=action.remoteInputs.orEmpty();val intent=Intent()
         if(input.isNotEmpty()){
@@ -159,5 +174,39 @@ class PhoneNotificationListener:NotificationListenerService(){
         }else if(!c.text.isNullOrEmpty())return "failed"
         entry.used=true
         return try {action.actionIntent.send(this,0,intent);"submitted"}catch(_:PendingIntent.CanceledException){"expired"}catch(_:Exception){"failed"}
+    }
+    private fun validOpening(token:String):Pair<Opening,StatusBarNotification>? {
+        val request=opening?.takeIf {it.token==token}?:return null
+        val entry=request.entry
+        if(!controller.ready() || !access.available() || access.mirrorPeer()!=request.peer ||
+            SystemClock.elapsedRealtime()-request.at>=120000 || SystemClock.elapsedRealtime()-entry.at>=600000 ||
+            entries[entry.key]!==entry || pending.containsKey(entry.key))return null
+        val sbn=runCatching {getActiveNotifications(arrayOf(entry.key))?.singleOrNull()}.getOrNull()?:return null
+        return if(eligible(sbn) && signature(sbn)==entry.signature)sbn.let {request to it} else null
+    }
+    fun opening(token:String)=validOpening(token)?.first?.let {PhoneNotifications.OpenInfo(it.peer)}
+    fun cancelOpening(token:String){
+        if(opening?.token!=token)return
+        val current=validOpening(token)
+        opening=null;access.clearOpen()
+        // Cancellation never repeats an external action. Re-advertise a fresh
+        // revision so a later, explicit user click can request consent again.
+        current?.let {queue(it.first.entry.key,it.second)}
+    }
+    fun finishOpening(token:String,projection:String,activity:Activity):String {
+        val request=validOpening(token)?:return "expired"
+        if(!access.sharing(request.first.peer,projection))return "disabled"
+        if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return "locked"
+        val original=request.second.notification.contentIntent?:return "expired"
+        if(!original.isActivity)return "failed"
+        // Consume before the external side effect; rotation or late callbacks
+        // cannot reopen it. No reply text is supplied to the content Intent.
+        opening=null;access.clearOpen()
+        return try {
+            val options=if(Build.VERSION.SDK_INT>=34)ActivityOptions.makeBasic().apply {
+                setPendingIntentBackgroundActivityStartMode(if(Build.VERSION.SDK_INT>=36)ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE else ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+            }.toBundle() else null
+            original.send(activity,0,null,null,null,null,options);"submitted"
+        }catch(_:PendingIntent.CanceledException){"expired"}catch(_:Exception){"failed"}
     }
 }

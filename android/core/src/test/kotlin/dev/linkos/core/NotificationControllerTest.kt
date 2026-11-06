@@ -47,4 +47,12 @@ class NotificationControllerTest {
         assertTrue(runCatching {c.frame(frame(NotificationControl(type="notification_clear")))}.isFailure)
     }
     @Test fun inputRateBound()=runTest {val p=Port();val c=NotificationController(p,{0});c.connected(target,Socket());repeat(20){c.frame(frame(mode))};assertTrue(runCatching {c.frame(frame(mode))}.isFailure)}
+    @Test fun peerIsOnlyExposedDuringTheCurrentConsentedSession()=runTest {
+        val c=NotificationController(Port());val first=Socket();c.configure(true,true);c.connected(target,first)
+        assertNull(c.peer());c.frame(frame(mode));assertEquals(target.serverId,c.peer())
+        c.configure(true,false);assertNull(c.peer());c.configure(true,true);assertEquals(target.serverId,c.peer())
+        val next=Socket();c.connected(target.copy(serverId="e".repeat(64)),next);assertNull(c.peer())
+        c.disconnected(first);c.frame(frame(mode));assertEquals("e".repeat(64),c.peer())
+        c.disconnected(next);assertNull(c.peer())
+    }
 }

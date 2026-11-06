@@ -18,3 +18,6 @@ test("call acknowledgements never claim connection and locked feedback names the
   assert.equal(replyStatus({used:true,result:"submitted",call:"ringing"}),"已请求手机处理");
   assert.equal(replyStatus({used:false,result:"locked",call:"ongoing"}),"请先解锁手机，再点击操作");
 });
+test("locked notifications describe the operation without promising reply support",()=>{
+  assert.equal(replyStatus({used:false,result:"locked"}),"请先解锁手机，再点击操作");
+});

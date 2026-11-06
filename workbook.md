@@ -297,3 +297,13 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 - 范围：原八版本入口、唯一双平台公告、原签名完整/差分包及原发布器；不代装日常、不推送Git。
 - 基线：e7cc767；独立release-031 worktree；10285文件2745456984逻辑字节缓存/包/原始资料和隔离profile已清，两junction解除；源码因待合main保留，详情Release_0.2.31_2026-10-28。
 - 资源：测试FIFO、既有aurora-release服务器锁；先验证固定候选再发布，旧正式载荷保留。
+
+
+## task: notification-reply-completion-20261106
+- 负责人：当前聊天主代理；开始/更新：2026-11-06T01:39:00-08:00；状态：#1378电话类别回归失败已释放，修复并准备复验。
+- 目标：完善电脑通知回复，保留原生快捷回复并提供原通知打开/系统确认投屏接续；普通通知不再统一提示手机回复。
+- 范围：通知Android适配、投屏组合入口、桌面呈现与相关回归、协议/维护/交接；最终按实际diff收敛。
+- 基线：eea401c64752201693e712815ef606d7a5ce6f13；本任务codex/notification-reply-completion独立worktree。
+- 独立缓存：D:/tool/LinkOS/.builds/notification-reply-completion-20261106；复用共享Gradle用户缓存D:/tool/LinkOS/.tools/gradle-home（工具锁保护）与Cargo下载缓存；Windows node_modules仅junction复用并单独指定Vite cacheDir；构建输出在本worktree或任务缓存，测试及合入取号；无发布/日常安装/推送。
+- 解耦约定：通知适配器独占原PendingIntent、有效revision和回复选择；投屏仍独占系统同意/控制生命周期，由组合入口接续，UI只消费通知快照/发有界命令。不开任意Intent或包名API，不自动发送消息。断连/撤权/过期/取消终止接续且不停止他人已有投屏。
+- 验证：必要自动回归、API36真实NLS/RemoteInput/原通知打开与投屏系统确认、浅深/窄窗；OEM和微信/QQ真实消息留第二阶段。

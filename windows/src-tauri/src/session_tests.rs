@@ -264,6 +264,37 @@ fn bridge_root(default:&str)->PathBuf {
 }
 fn bridge_port()->u16 {std::env::var("LINKOS_BRIDGE_PORT").map(|p|p.parse().expect("invalid bridge port")).unwrap_or(53317)}
 
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+#[ignore="API36 NotificationOpenBridgeDeviceTest under FIFO; isolated TLS/media host"]
+async fn android_notification_open_host(){
+    let root=bridge_root("notification-open-device");std::fs::create_dir_all(&root).unwrap();
+    let mut service=SessionService::isolated(root.join("identity"),root.join("Received"));
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Notification Open Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
+    let consumer=consume_test_video(service.video.clone());
+    let result=timeout(Duration::from_secs(180),async{
+        let device=loop{let id=service.shared.as_ref().unwrap().lock().unwrap().trust.list().first().map(|d|d.device_id.clone());if let Some(id)=id{break id}tokio::time::sleep(Duration::from_millis(100)).await;};
+        service.notification_permission(device.clone(),true).unwrap();
+        for title in ["Open cancelled","Open stale","Open accepted","Open existing"] {
+            let item=loop{if let Some(item)=service.notifications.snapshot().items.into_iter().find(|i|i.title==title){break item}tokio::time::sleep(Duration::from_millis(50)).await;};
+            let action=item.actions.iter().find(|a|a.label=="打开并投屏" && a.kind=="button").expect("Original notification open action missing");
+            service.notifications.action(&device,&item.id,&item.revision,&action.id,String::new()).unwrap();
+            if title=="Open cancelled" {
+                loop {
+                    if service.notifications.snapshot().items.iter().any(|i|i.title==title && i.revision!=item.revision && !i.used){break}
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }
+        }
+        while !root.join("done").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}
+    }).await;
+    consumer.abort();let _=consumer.await;service.stop().await;
+    assert!(result.is_ok(),"notification open TLS/media fixture timed out");
+    crate::trust::atomic_write(&root.join("passed.json"),br#"{"tls":true,"original_content":true,"projection_consent":true}"#).unwrap();
+}
+
 #[tokio::test]
 #[ignore="Official API36 + NotificationBridgeDeviceTest, under FIFO"]
 async fn android_notification_host(){

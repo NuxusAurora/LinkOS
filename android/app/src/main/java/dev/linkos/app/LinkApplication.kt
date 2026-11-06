@@ -35,7 +35,9 @@ class LinkRuntime(val app:Application) {
     val mirrorInput=dev.linkos.app.mirror.AndroidMirrorInput(app)
     val mirrorFiles by lazy {dev.linkos.app.mirror.MirrorFiles(this)}
     val mirror=MirrorController(mirrorInput,delivery={mirrorFiles.deliver(it)},onStopped={mirrorFiles.stop(it)},cancelDelivery={mirrorFiles.cancelDelivery(it)})
-    val notificationAccess=dev.linkos.app.notifications.PhoneNotifications(app)
+    val notificationAccess=dev.linkos.app.notifications.PhoneNotifications(app,
+        mirrorPeer={notificationMirrorPeer()},sharing={peer,id->screenVideo.state.value.let {it.peer==peer && it.id==id && it.phase=="streaming"}},
+        presentOpen={presentNotificationOpen(it)},clearOpen={app.getSystemService(android.app.NotificationManager::class.java).cancel(7403)})
     val notifications=NotificationController(notificationAccess).also {notificationAccess.controller=it;notificationAccess.refresh()}
     val remoteNotifications=RemoteNotifications(enabled={notifications.state.value.enabled})
     private val peerNotifications=PeerNotificationSession(notifications,remoteNotifications)
@@ -85,6 +87,26 @@ class LinkRuntime(val app:Application) {
     private val updatePrompts=dev.linkos.app.update.UpdatePrompts(app,scope,appUpdates)
     private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller){peerListener.networkChanged()}
     val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
+    private fun notificationMirrorPeer():String? = screenVideo.state.value.let {s->
+        s.peer?.takeIf {s.wifi && mirror.state.value.supported && notifications.peer()==it}
+    }
+    private fun presentNotificationOpen(token:String) {
+        check(screenVideo.state.value.let {!it.active || it.phase=="streaming"}) {"请先完成或取消当前投屏确认"}
+        val intent=Intent(app,dev.linkos.app.screen.ScreenActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("notificationOpen",token)
+        val manager=app.getSystemService(android.app.NotificationManager::class.java)
+        val canPresent=foreground || android.provider.Settings.canDrawOverlays(app)
+        check(canPresent || manager.areNotificationsEnabled()) {"请在手机开启 LinkOS 通知或打开 LinkOS"}
+        if(canPresent)runCatching {app.startActivity(intent)}
+        if(manager.areNotificationsEnabled()) {
+            manager.createNotificationChannel(android.app.NotificationChannel("linkos-notification-open","电脑打开通知",android.app.NotificationManager.IMPORTANCE_HIGH))
+            val pending=android.app.PendingIntent.getActivity(app,7403,intent,android.app.PendingIntent.FLAG_CANCEL_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+            manager.notify(7403,androidx.core.app.NotificationCompat.Builder(app,"linkos-notification-open")
+                .setSmallIcon(dev.linkos.app.R.drawable.ic_linkos).setContentTitle("在电脑中打开通知")
+                .setContentText("点此确认投屏，在电脑中继续操作").setContentIntent(pending)
+                .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PRIVATE).setTimeoutAfter(120000).setAutoCancel(true).build())
+        }
+    }
     init {
         mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)

@@ -47,7 +47,7 @@ export function mountNotifications(root:HTMLElement,notice:(text:string)=>void,c
         }else{const button=node("button",action.label);button.className="secondary";button.disabled=!snapshot.ready||item.used||busy;button.onclick=()=>void act(item,action.id);buttons.append(button)}
       }
       if(item.call){if(!item.actions.some(a=>a.kind==="button"))buttons.append(node("small","请在手机处理"));}
-      else if(!item.actions.some(a=>a.kind==="reply"))buttons.append(node("small","请在手机回复"));
+       else if(!item.actions.length)buttons.append(node("small","仅查看"));
       const feedback=busy?"等待手机确认":replyStatus(item);
       if(feedback){const label=node("small",feedback);label.className="notification-result";label.setAttribute("role","status");buttons.append(label)}row.append(buttons);list.append(row);
     }

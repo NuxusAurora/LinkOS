@@ -53,6 +53,7 @@ data class NotificationState(val enabled:Boolean=false,val available:Boolean=fal
 class NotificationController(private val port:NotificationPort,private val now:()->Long=System::currentTimeMillis):SessionExtension {
     private val mutable=MutableStateFlow(NotificationState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null
+    private var peerId:String?=null
     private var requiresExperience=false
     private var peerSpoke=false
     private var rateAt=0L;private var rate=0
@@ -60,6 +61,7 @@ class NotificationController(private val port:NotificationPort,private val now:(
     private fun negotiated()=socket?.experienceV1==true || socket?.peerNotificationsV1==true
     private fun mode()=if(state.value.enabled && (state.value.available || socket?.peerNotificationsV1==true))"on" else "off"
     fun ready()=state.value.enabled && state.value.available && state.value.connected && state.value.peerEnabled && (!requiresExperience || peerSpoke || negotiated())
+    fun peer()=peerId.takeIf {ready()}
     fun configure(enabled:Boolean,available:Boolean,requireExperience:Boolean=false){
         requiresExperience=requireExperience
         val before=ready();val old=state.value;mutable.value=old.copy(enabled=enabled,available=available)
@@ -70,7 +72,7 @@ class NotificationController(private val port:NotificationPort,private val now:(
         describe();if(!before && ready())port.sync()
     }
     override fun connected(target:PairingTarget,connection:SecureConnection){
-        socket=connection;peerSpoke=false;results.clear();port.reset();rateAt=now();rate=0
+        socket=connection;peerId=target.serverId;peerSpoke=false;results.clear();port.reset();rateAt=now();rate=0
         mutable.value=state.value.copy(connected=true,peerEnabled=false)
         if(state.value.enabled)send(NotificationControl(type="notification_mode",enabled=mode()));describe()
     }

@@ -153,3 +153,6 @@ viewer按33.333ms时隙扣除IPC耗时，`screen_frame(id,afterSequence)`/Hub.fr
 UI落实：ios-hig清晰层级/安全边距/48dp控件；widgetkit单状态/单动作/窄宽自适应；activitykit真实就绪/流式/结束及旧帧清除；avoid-ai-design沿用现有设计系统，以画面为中心、平色/系统字体/可见焦点。指定transitions-dev及design-md目录缺失，未声称使用；本轮无装饰动画。
 
 2026-10-16本功能电脑自动化新增入口与边界集中[本机API指导](desktop-local-api.md)及protocol/desktop-api-v1.json；复用原Hub、手机授权与生命周期，第一阶段证据Acceptance_Desktop_API_2026-10-16，真机RD-050关联项继续。
+# 通知打开接续（2026-11-06）
+
+ScreenActivity可接收LinkRuntime私有PendingIntent的`notificationOpen`随机票，向通知适配器查询原peer，仍由原投屏控制器及系统确认开始。真正streaming且页面resumed后才消费原通知contentIntent；原有同peer投屏直接复用，声音默认关。取消/失效不打开原App，失败只停止本页新建的精确投屏ID；正常结束接续页面不停止已交给用户操作的投屏。原通知和票归通知适配器，不传正文/Intent到协议或持久化。维护/实际阶段统一[通知指导](notifications.md#2026-11-06-回复入口与原通知投屏接续)。

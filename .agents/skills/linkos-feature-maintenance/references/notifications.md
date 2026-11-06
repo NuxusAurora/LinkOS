@@ -1,5 +1,13 @@
 # 通知同步与快捷操作
 
+## 2026-11-06 回复入口与原通知投屏接续
+
+本轮设计/解耦约定见`docs/plans/Notification_Reply_Completion.md`，实际阶段见`docs/verification/Notification_Reply_Completion_2026-11-06.md`。`PhoneNotificationActions.kt`合并原动作/Wearable扩展、去重并在三项预算前优先回复；只支持单一自由文本RemoteInput。`PhoneNotifications.kt`原监听器独占本地PendingIntent、签名和120秒一次性接续；NotificationController.peer()仅暴露就绪原会话。不能把无reply解释为所有机型/App都不支持。
+
+无reply的原contentIntent Activity可在同电脑已认证宽带/交互投屏能力下作为原button显示“打开并投屏”，电话类别/旧式系统电话排除。LinkApplication组合私有ScreenActivity及无正文确认通知；ScreenActivity先系统确认/真实streaming再消费原动作，已有投屏复用，声音默认关闭。取消/原通知更新/撤权/换peer/断线使旧票失效；手动取消只重新公布原通知新revision供再次显式点击，不重试原Intent。失败仅停止自己新建投屏。禁止读取聊天树、自动发送或任意Intent/包名API。当前原button协议/UI/API可直接复用，协议只补兼容语义，无新消息或字段。普通无动作“仅查看”，锁定状态用“再点击操作”。
+
+更新时按FIFO运行Node/TS、core/Rust、双APK/fixture/lint及通知四个浏览器脚本；`scripts/notification-device-test.py`现同时运行4项动作选择、原NLS/Wearable回复和原TLS回归，另起`android_notification_open_host`消费真实AVC并运行`NotificationOpenBridgeDeviceTest`：取消不打开、旧revision不采集、接受后原跨UID Activity、已有投屏不替换。独立CARGO_TARGET_DIR，显式emulator-5580/5582，原APK/监听/偏好恢复。媒体宿主不是Windows解码/物理输入验收；微信/QQ/OEM/中文/DPI仍第二阶段。
+
 ## 2026-10-28 悬浮面板紧凑顶栏
 
 `windows/floating.html`移除独占一行的LinkOS品牌标题；三标签、空白拖动区`center-drag`和`collapse-center`在同一`.center-header`。`floating.css`顶栏8px上边距、整行底分隔，标签间距随可见宽度/偏好收缩，关闭触区保持44px，拖动空白区至少16px。不要只隐藏文字却保留旧标题行，也不要把拖动事件绑到整个header抢走标签/关闭操作。
