@@ -4,77 +4,24 @@
   "transport": "authenticated pinned TLS Wi-Fi only; no Bluetooth media",
   "initiation": "manual start remains; automatic policy only on real headphone/route events in an authenticated Wi-Fi session whose TLS WebSocket X-LinkOS-Experience: 1 was explicitly requested and echoed; per-session capability, no BLE trust; each phone capture still needs fresh system consent",
   "control": {
-    "audio_environment": {
-      "v": 1,
-      "type": "audio_environment",
-      "id": "32 lowercase hex route generation bound to authenticated session and real endpoints",
-      "headphones": "yes or no",
-      "capture": "yes or no",
-      "direction": "computer to opted-in phone only; no endpoint identifiers or device labels transmitted"
-    },
-    "audio_start": {
-      "v": 1,
-      "type": "audio_start",
-      "id": "32 lowercase hex",
-      "anchor": "phone or computer"
-    },
-    "audio_state": {
-      "v": 1,
-      "type": "audio_state",
-      "id": "32 lowercase hex",
-      "phase": "ready, failed or stopped",
-      "detail": "UTF-8 <=600 bytes"
-    },
-    "audio_stop": {
-      "v": 1,
-      "type": "audio_stop",
-      "id": "32 lowercase hex"
-    },
-    "audio_ack": {
-      "v": 1,
-      "type": "audio_ack",
-      "id": "32 lowercase hex",
-      "sequence": "integer 0..2147483647"
-    }
+    "audio_environment": {"v":1,"type":"audio_environment","id":"32 lowercase hex route generation bound to authenticated session and real endpoints","headphones":"yes or no","capture":"yes or no","direction":"computer to opted-in phone only; no endpoint identifiers or device labels transmitted"},
+    "audio_start": {"v": 1, "type": "audio_start", "id": "32 lowercase hex", "anchor": "phone or computer"},
+    "audio_state": {"v": 1, "type": "audio_state", "id": "32 lowercase hex", "phase": "ready, failed or stopped", "detail": "UTF-8 <=600 bytes"},
+    "audio_stop": {"v": 1, "type": "audio_stop", "id": "32 lowercase hex"},
+    "audio_ack": {"v": 1, "type": "audio_ack", "id": "32 lowercase hex", "sequence": "integer 0..2147483647"}
   },
   "validation": "strict JSON; exactly declared keys; reject duplicate/unknown fields; control <=4096 UTF-8 bytes",
-  "pcm": {
-    "rate": 48000,
-    "channels": 2,
-    "encoding": "signed PCM16 little-endian",
-    "payloadBytes": "4..7680; multiple of 4; <=40ms"
-  },
-  "packet": {
-    "headerBytes": 28,
-    "prefixHex": "4c50415501020000",
-    "id": "16 bytes at offset8",
-    "sequence": "big-endian uint32 at offset24, <=2147483647",
-    "pcm": "offset28"
-  },
+  "pcm": {"rate": 48000, "channels": 2, "encoding": "signed PCM16 little-endian", "payloadBytes": "4..7680; multiple of 4; <=40ms"},
+  "packet": {"headerBytes": 28, "prefixHex": "4c50415501020000", "id": "16 bytes at offset8", "sequence": "big-endian uint32 at offset24, <=2147483647", "pcm": "offset28"},
   "flow": "one direction per session; monotonic consecutive packets; cumulative ACK only for sent sequence; max4 unacknowledged packets; discard fresh capture when full; bounded4 playback queue (Android drops oldest, Windows drops fresh); 3s no ACK/input stops; 10s start timeout after consent",
   "lifecycle": "stop/disconnect/revoke/token loss/endpoint loss/failure clear buffers and platform resources; obsolete IDs ignored after stop; new consent each phone capture",
   "privacy": "memory only, no microphone or call-control APIs, no recording or default endpoint/Bluetooth pairing changes; capture is a copy, sender local playback remains; Windows loopback includes every application rendered on the explicitly selected endpoint, user must stop sharing for private calls",
   "vectors": [
-    {
-      "text": "{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"yes\",\"capture\":\"no\"}",
-      "valid": true
-    },
-    {
-      "text": "{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"maybe\",\"capture\":\"no\"}",
-      "valid": false
-    },
-    {
-      "text": "{\"v\":1,\"type\":\"audio_start\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"anchor\":\"phone\"}",
-      "valid": true
-    },
-    {
-      "text": "{\"v\":1,\"v\":1,\"type\":\"audio_stop\",\"id\":\"000102030405060708090a0b0c0d0e0f\"}",
-      "valid": false
-    },
-    {
-      "text": "{\"v\":1,\"type\":\"audio_start\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"anchor\":\"both\"}",
-      "valid": false
-    }
+    {"text":"{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"yes\",\"capture\":\"no\"}","valid":true},
+    {"text":"{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"maybe\",\"capture\":\"no\"}","valid":false},
+    {"text":"{\"v\":1,\"type\":\"audio_start\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"anchor\":\"phone\"}","valid":true},
+    {"text":"{\"v\":1,\"v\":1,\"type\":\"audio_stop\",\"id\":\"000102030405060708090a0b0c0d0e0f\"}","valid":false},
+    {"text":"{\"v\":1,\"type\":\"audio_start\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"anchor\":\"both\"}","valid":false}
   ],
   "packetVector": "4c50415501020000000102030405060708090a0b0c0d0e0f000000007fff0080",
   "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
