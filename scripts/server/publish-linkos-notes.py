@@ -10,7 +10,7 @@ def article(version,code,notes,date):
         elif line.startswith('- '):
             if not listed:body.append('<ul>');listed=True
             text=html.escape(line[2:])
-            text=re.sub(r'\[([^]]+)\]\((https://nuxusaurora\.cn/[^\s)]+)\)',r'<a href="\2">\1</a>',text)
+            text=re.sub(r'\[([^]]+)\]\((https://space\.nuxusaurora\.com/[^\s)]+)\)',r'<a href="\2">\1</a>',text)
             body.append('<li>'+text+'</li>')
         elif line.strip():body.append('<p>'+html.escape(line)+'</p>')
     if listed:body.append('</ul>')
@@ -33,11 +33,11 @@ def publish(root,expected,date):
         if hashlib.sha256(before).hexdigest()!=expected:raise ValueError('Announcement page changed')
         after=append(before.decode(),new,version).encode();pending=path.with_suffix('.linkos-pending');pending.write_bytes(after);pending.chmod(0o644);os.replace(pending,path)
         try:
-            reply=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','15','--resolve','nuxusaurora.cn:443:127.0.0.1','https://nuxusaurora.cn/projects/linkos/updates/'],check=True,capture_output=True)
+            reply=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','15','-H','Host: space.nuxusaurora.com','http://127.0.0.1:18787/projects/linkos/updates/'],check=True,capture_output=True)
             if reply.stdout!=after:raise ValueError('Served announcement differs')
         except BaseException:pending.write_bytes(before);pending.chmod(0o644);os.replace(pending,path);raise
         print(json.dumps({'status':'published','version':version,'page_sha256':hashlib.sha256(after).hexdigest(),'previous_sha256':expected}))
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('directory',type=pathlib.Path);p.add_argument('--previous-sha256',required=True);p.add_argument('--date',required=True);a=p.parse_args();root=a.directory.resolve(strict=True)
-    if os.geteuid()!=0 or root.parent!=pathlib.Path('/home/ubuntu') or not re.fullmatch('linkos-release-[A-Za-z0-9-]+',root.name) or not re.fullmatch('[a-f0-9]{64}',a.previous_sha256):raise SystemExit('Unexpected notes directory or checksum')
+    if os.geteuid()!=0 or root.parent!=pathlib.Path('/home/jacky') or not re.fullmatch('linkos-release-[A-Za-z0-9-]+',root.name) or not re.fullmatch('[a-f0-9]{64}',a.previous_sha256):raise SystemExit('Unexpected notes directory or checksum')
     publish(root,a.previous_sha256,a.date)

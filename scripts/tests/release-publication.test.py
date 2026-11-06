@@ -32,8 +32,8 @@ class PublicationTest(unittest.TestCase):
         (self.root/self.release['installer']).write_bytes(b'installer contract fixture')
         (self.root/'LinkOS.apk').write_bytes(b'APK contract fixture')
         (self.root/'publish-linkos.py').write_text('fixture');(self.root/'linkos-updates.conf').write_text('fixture')
-        self.win={'version':'0.2.0','platforms':{'windows-x86_64':{'url':'https://nuxusaurora.cn/updates/linkos/windows/0.2.0/LinkOS-0.2.0-setup.exe','signature':base64.b64encode(b'trusted comment: timestamp:0\tversion:0.2.0\n').decode()}}}
-        self.android={'package':'dev.linkos.app','version':'0.2.0','version_code':3,'size':(self.root/'LinkOS.apk').stat().st_size,'sha256':publisher.sha(self.root/'LinkOS.apk'),'url':'https://nuxusaurora.cn/updates/linkos/android/3/LinkOS.apk'}
+        self.win={'version':'0.2.0','platforms':{'windows-x86_64':{'url':'https://space.nuxusaurora.com/updates/linkos/windows/0.2.0/LinkOS-0.2.0-setup.exe','signature':base64.b64encode(b'trusted comment: timestamp:0\tversion:0.2.0\n').decode()}}}
+        self.android={'package':'dev.linkos.app','version':'0.2.0','version_code':3,'size':(self.root/'LinkOS.apk').stat().st_size,'sha256':publisher.sha(self.root/'LinkOS.apk'),'url':'https://space.nuxusaurora.com/updates/linkos/android/3/LinkOS.apk'}
         for name,data in [('release.json',self.release),('windows-latest.json',self.win),('android-latest.json',self.android)]:self.write(name,data)
         self.hashes()
     def tearDown(self):self.temp.cleanup()
@@ -43,7 +43,7 @@ class PublicationTest(unittest.TestCase):
     def test_tampered_payload_rejected(self):
         (self.root/'LinkOS.apk').write_bytes(b'tampered');self.assertRaises(ValueError,publisher.validate,self.root)
     def test_other_product_origin_rejected(self):
-        self.win['platforms']['windows-x86_64']['url']='https://nuxusaurora.cn/updates/windows/Aurora.exe';self.write('windows-latest.json',self.win);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
+        self.win['platforms']['windows-x86_64']['url']='https://space.nuxusaurora.com/updates/windows/Aurora.exe';self.write('windows-latest.json',self.win);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
     def test_signed_version_and_android_metadata_must_agree(self):
         self.android['version_code']=4;self.write('android-latest.json',self.android);self.hashes();self.assertRaises(ValueError,publisher.validate,self.root)
     def test_unexpected_upload_file_rejected(self):
@@ -62,14 +62,14 @@ class PublicationTest(unittest.TestCase):
     def test_reload_readiness_waits_for_exact_manifest_without_redeploying(self):
         replies=[CompletedProcess([],22,b'',b'HTTP 404'),CompletedProcess([],0,b'{"version":"old"}',b''),CompletedProcess([],0,json.dumps(self.win).encode(),b'')]
         with patch.object(publisher.subprocess,'run',side_effect=replies) as run,patch.object(publisher.time,'sleep'):
-            publisher.wait_manifest('https://nuxusaurora.cn/updates/linkos/windows/latest.json',self.win)
+            publisher.wait_manifest('https://space.nuxusaurora.com/updates/linkos/windows/latest.json',self.win)
         self.assertEqual(run.call_count,3)
         self.assertTrue(all(call.args[0][0]=='curl' for call in run.call_args_list))
     def test_readiness_failure_is_bounded_and_reports_endpoint(self):
         reply=CompletedProcess([],22,b'',b'HTTP 404')
         with patch.object(publisher.subprocess,'run',return_value=reply),patch.object(publisher.time,'sleep'),patch.object(publisher.time,'monotonic',side_effect=[0,0,1]):
             with self.assertRaisesRegex(RuntimeError,'windows/latest.json.*HTTP 404'):
-                publisher.wait_manifest('https://nuxusaurora.cn/updates/linkos/windows/latest.json',self.win,timeout=.5)
+                publisher.wait_manifest('https://space.nuxusaurora.com/updates/linkos/windows/latest.json',self.win,timeout=.5)
     def test_staged_recovery_requires_explicit_flag_and_identical_bytes(self):
         staged=self.root/'staged';staged.mkdir();source=self.root/'LinkOS.apk';target=staged/'LinkOS.apk';target.write_bytes(source.read_bytes());before=target.stat().st_mtime_ns
         self.assertRaises(ValueError,publisher.check_staged,staged,{'LinkOS.apk':source},False)

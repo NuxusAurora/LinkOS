@@ -27,13 +27,13 @@ class RouteTests(unittest.TestCase):
    with patch.object(publisher,'wait_manifest') as metadata,patch.object(publisher,'wait_size') as payload:
     publisher.verify_delta_routes(root,dict(version='0.2.1',version_code=4,delta_base_version='0.2.0'))
    self.assertEqual(metadata.call_count,2);self.assertEqual(payload.call_count,2)
-   self.assertEqual(payload.call_args_list[0].args,('https://nuxusaurora.cn/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5))
+   self.assertEqual(payload.call_args_list[0].args,('https://space.nuxusaurora.com/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5))
  def test_head_rejects_wrong_status_or_size_and_waits_reads_only(self):
   replies=[CompletedProcess([],0,b'HTTP/2 200\r\nContent-Length: 2\r\n',b''),CompletedProcess([],0,b'HTTP/2 200\r\nContent-Length: 5\r\n',b'')]
   with patch.object(publisher.subprocess,'run',side_effect=replies) as run,patch.object(publisher.time,'sleep'):
-   publisher.wait_size('https://nuxusaurora.cn/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5)
+   publisher.wait_size('https://space.nuxusaurora.com/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5)
   self.assertEqual(run.call_count,2);self.assertTrue(all('--head' in row.args[0] for row in run.call_args_list))
  def test_missing_patch_is_a_bounded_failure(self):
   with patch.object(publisher.subprocess,'run',return_value=CompletedProcess([],22,b'HTTP/2 404\r\n',b'')),patch.object(publisher.time,'monotonic',side_effect=[0,1]):
-   self.assertRaisesRegex(RuntimeError,'download not ready',publisher.wait_size,'https://nuxusaurora.cn/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5,.5)
+   self.assertRaisesRegex(RuntimeError,'download not ready',publisher.wait_size,'https://space.nuxusaurora.com/updates/linkos/windows/0.2.1/from-0.2.0.ldp',5,.5)
 if __name__=='__main__':unittest.main()

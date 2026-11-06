@@ -4,6 +4,8 @@
 
 # 双端完整包与差分更新
 
+2026-11-06 新站迁移发布准备0.2.34/code37：主程序固定更新源为 `https://space.nuxusaurora.com/updates/linkos/`，六字段Android、原签名/包名和差分格式不变。可选组件保留旧canonical manifest URL与签名记录，下载适配仅把原固定LinkOS根替换为新站镜像；不修改已签名清单。新版发布器使用ubuntu-server、`/home/jacky/linkos-release-*`、原`aurora-release.lock`，nginx片段在`/etc/aurora-space/nginx/`，只检查/重载`aurora-space-nginx`，本地回执探测18787带固定Host，新站公网另核验。不要运行旧服务器的nginx路径或更改SSO/Aurora控制域名。准确阶段集中Release_0.2.34_2026-11-06，尚未发布时不当通过。
+
 0.2.33/code36反向链路已于2026-11-01发布：实现ae8af4a，#1348原签名/精确0.2.32双端差分/API36更新4项和包内EXE、限定解耦通过；#1349固定导出/#1350固定ca15159合main，#1351主包及同版双平台公告各一次published，#1353五公网JSON/四载荷全量分段SHA/官网与新旧公告通过。原八版本字段/唯一公告/Android六字段保持。准确失败更正与清理集中 `docs/verification/Release_0.2.33_2026-10-31.md`；未代装日常，实体仍RD-114和原更新矩阵待集中，无Git推送。
 
 0.2.32/code35已正式发布：保留codex/release-031历史与原公告，并加入胶囊回退/紧凑顶栏。实现8b6125a，#1328第一阶段/限定解耦、#1329固定导出、#1330固定374a564合main、#1331原主包/同版双平台公告各一次发布及五公网JSON/四载荷全部字节SHA通过；Windows完整包用经过Content-Range校验的全量分段读取。原八版本字段、六字段Android、签名与原publisher保持。准确失败/范围/清理集中Release_0.2.32_2026-10-30，实体RD-113/112和更新原矩阵继续待测，无日常安装/Git推送。

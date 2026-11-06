@@ -33,7 +33,7 @@ class AppUpdates(private val app:Application,private val scope:CoroutineScope,pr
     @Volatile private var offer:AppUpdateOffer?=null
     private fun announcement(next:AppUpdateOffer):String {
         val notesClient=client.newBuilder().callTimeout(5,TimeUnit.SECONDS).readTimeout(5,TimeUnit.SECONDS).build()
-        return notesClient.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/windows/${next.version}/latest.json").build()).execute().use {r->
+        return notesClient.newCall(Request.Builder().url("https://space.nuxusaurora.com/updates/linkos/windows/${next.version}/latest.json").build()).execute().use {r->
             check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->
                 val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096)
                 while(true){val count=input.read(buffer);if(count<0)break;check(output.size()+count<=16384);output.write(buffer,0,count)}
@@ -51,7 +51,7 @@ class AppUpdates(private val app:Application,private val scope:CoroutineScope,pr
         if(!busy.compareAndSet(false,true))return@withContext
         try{
             val wasReady=state.value.ready;val previous=offer;status("checking","正在检查新版")
-            val next=offerSource?.invoke()?:client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/latest.json").build()).execute().use {r->check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val count=input.read(buffer);if(count<0)break;check(output.size()+count<=16384);output.write(buffer,0,count)};AppUpdateOffer.parse(output.toString("UTF-8"))}}
+            val next=offerSource?.invoke()?:client.newCall(Request.Builder().url("https://space.nuxusaurora.com/updates/linkos/android/latest.json").build()).execute().use {r->check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val output=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val count=input.read(buffer);if(count<0)break;check(output.size()+count<=16384);output.write(buffer,0,count)};AppUpdateOffer.parse(output.toString("UTF-8"))}}
             if(!manual && !state.value.enabled){status("disabled","自动更新已关闭");return@withContext}
             if(next.code<=installed().longVersionCode){offer=null;status("current","已是最新版本");mutable.update {it.copy(version=installed().versionName.orEmpty(),available=false,notes="")};return@withContext}
             val notes=try{notesSource?.invoke(next)?:if(offerSource==null)announcement(next)else ""}catch(error:Exception){if(error is CancellationException)throw error;""}
@@ -86,14 +86,14 @@ class AppUpdates(private val app:Application,private val scope:CoroutineScope,pr
         return try {
             check(!output.exists() || output.delete())
             status("checking","正在检查差分更新")
-            val info=client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/delta.json").build()).execute().use {r->
+            val info=client.newCall(Request.Builder().url("https://space.nuxusaurora.com/updates/linkos/android/${next.code}/delta.json").build()).execute().use {r->
                 check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->val bytes=java.io.ByteArrayOutputStream();val buffer=ByteArray(4096);while(true){val n=input.read(buffer);if(n<0)break;check(bytes.size()+n<=16384);bytes.write(buffer,0,n)};DeltaOffer.parse(bytes.toString("UTF-8"))}
             }
             check(info.matches(installed().versionName.orEmpty(),next.version,next.size,next.sha))
             status("verifying","正在校验差分基线")
             val base=File(app.applicationInfo.sourceDir);check(base.isFile && base.length()==info.baseSize && BinaryDelta.sha(base)==info.baseSha)
             downloading("正在下载差分更新",info.patchSize)
-            client.newCall(Request.Builder().url("https://nuxusaurora.cn/updates/linkos/android/${next.code}/from-${info.baseVersion}.ldp").build()).execute().use {r->
+            client.newCall(Request.Builder().url("https://space.nuxusaurora.com/updates/linkos/android/${next.code}/from-${info.baseVersion}.ldp").build()).execute().use {r->
                 check(r.isSuccessful);checkNotNull(r.body).byteStream().use {input->patch.outputStream().use {out->copyUpdateDownload(input,out,info.patchSize,{state.value.enabled || manual},::progress)}}
             }
             check(state.value.enabled || manual);status("rebuilding","正在合成新版");BinaryDelta.apply(base,patch,output,info);status("verifying","正在校验新版");check(verify(output,next));true

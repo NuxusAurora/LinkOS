@@ -26,7 +26,7 @@ def validate(root):
     if set(hashes)!=expected or release['installer']!=name:raise ValueError('Invalid release files')
     win=json.loads((root/'windows-latest.json').read_text());android=json.loads((root/'android-latest.json').read_text())
     entry=win['platforms']['windows-x86_64']
-    if win['version']!=version or entry['url']!=f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}' or android!={'package':'dev.linkos.app','version':version,'version_code':code,'size':(root/'LinkOS.apk').stat().st_size,'sha256':sha(root/'LinkOS.apk'),'url':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk'}:raise ValueError('Invalid update manifests')
+    if win['version']!=version or entry['url']!=f'https://space.nuxusaurora.com/updates/linkos/windows/{version}/{name}' or android!={'package':'dev.linkos.app','version':version,'version_code':code,'size':(root/'LinkOS.apk').stat().st_size,'sha256':sha(root/'LinkOS.apk'),'url':f'https://space.nuxusaurora.com/updates/linkos/android/{code}/LinkOS.apk'}:raise ValueError('Invalid update manifests')
     comment=base64.b64decode(entry['signature'],validate=True).decode()
     if not any(line.endswith('\tversion:'+version) for line in comment.splitlines()):raise ValueError('Signed version missing')
     if previous is not None:
@@ -50,7 +50,7 @@ def wait_manifest(url,expected,timeout=20):
     # Reload signals are asynchronous. This retries reads only, never deployment.
     deadline=time.monotonic()+timeout;detail=''
     while True:
-        result=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','5','--resolve','nuxusaurora.cn:443:127.0.0.1',url],capture_output=True)
+        result=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','5','-H','Host: space.nuxusaurora.com','http://127.0.0.1:18787'+url.removeprefix('https://space.nuxusaurora.com')],capture_output=True)
         if result.returncode==0:
             try:
                 if json.loads(result.stdout)==expected:return
@@ -62,7 +62,7 @@ def wait_manifest(url,expected,timeout=20):
 def wait_size(url,size,timeout=20):
     deadline=time.monotonic()+timeout
     while True:
-        result=subprocess.run(['curl','--head','--fail','--silent','--show-error','--max-time','5','--resolve','nuxusaurora.cn:443:127.0.0.1',url],capture_output=True)
+        result=subprocess.run(['curl','--head','--fail','--silent','--show-error','--max-time','5','-H','Host: space.nuxusaurora.com','http://127.0.0.1:18787'+url.removeprefix('https://space.nuxusaurora.com')],capture_output=True)
         headers=result.stdout.decode('ascii',errors='replace')
         lengths=re.findall(r'^Content-Length:\s*([0-9]+)\s*$',headers,flags=re.I|re.M)
         if result.returncode==0 and re.search(r'^HTTP/\S+ 200\b',headers,flags=re.M) and lengths and int(lengths[-1])==size:return
@@ -73,7 +73,7 @@ def verify_delta_routes(root,release):
     previous=release.get('delta_base_version')
     if previous is None:return
     for platform,part in [('windows',release['version']),('android',str(release['version_code']))]:
-        base=f'https://nuxusaurora.cn/updates/linkos/{platform}/{part}'
+        base=f'https://space.nuxusaurora.com/updates/linkos/{platform}/{part}'
         wait_manifest(base+'/delta.json',json.loads((root/f'{platform}-delta.json').read_text()))
         wait_size(base+f'/from-{previous}.ldp',(root/f'{platform}-from-{previous}.ldp').stat().st_size)
 def publish(root,resume_staged=False):
@@ -93,9 +93,9 @@ def publish(root,resume_staged=False):
             files['delta.json']=root/f'{platform}-delta.json';files[f'from-{previous}.ldp']=root/f'{platform}-from-{previous}.ldp'
     win_staged=check_staged(win,win_files,resume_staged);android_staged=check_staged(android,android_files,resume_staged)
     web=pathlib.Path('/var/www/nuxus-homepage/cn-current').resolve(strict=True)
-    shared=pathlib.Path('/etc/nginx/snippets/aurora-public-updates.conf');snippet=pathlib.Path('/etc/nginx/snippets/linkos-updates.conf')
+    shared=pathlib.Path('/etc/aurora-space/nginx/aurora-public-updates.conf');snippet=pathlib.Path('/etc/aurora-space/nginx/linkos-updates.conf')
     targets=[shared,snippet,base/'windows/latest.json',base/'android/latest.json',web/'portal/tools-view.js',web/'portal/app.js',web/'index.html']
-    backup=pathlib.Path('/var/backups/nuxus-homepage')/('linkos-'+version+'-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'));backup.mkdir(mode=0o700)
+    backup=pathlib.Path('/var/backups/nuxus-homepage')/('linkos-'+version+'-'+datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M%S'));backup.mkdir(mode=0o700,parents=True)
     originals={p:p.read_bytes() if p.exists() else None for p in targets}
     for index,(path,data) in enumerate(originals.items()):
         if data is not None:(backup/f'{index}-{path.name}').write_bytes(data)
@@ -107,9 +107,9 @@ def publish(root,resume_staged=False):
                 for filename,source in files.items():
                     target=directory/filename;shutil.copyfile(source,target);target.chmod(0o644)
         atomic(snippet,(root/'linkos-updates.conf').read_bytes())
-        include=b'include /etc/nginx/snippets/linkos-updates.conf;\n'
+        include=b'include /etc/aurora-space/nginx/linkos-updates.conf;\n'
         if include not in shared.read_bytes():atomic(shared,include+shared.read_bytes())
-        subprocess.run(['nginx','-t'],check=True)
+        subprocess.run(['/opt/aurora-space-nginx/nginx','-t','-c','/etc/aurora-space/nginx/nginx.conf'],check=True)
         atomic(base/'windows/latest.json',(root/'windows-latest.json').read_bytes());atomic(base/'android/latest.json',(root/'android-latest.json').read_bytes())
         tools=(web/'portal/tools-view.js').read_text()
         row=tool_card(version,code,name)
@@ -124,22 +124,22 @@ def publish(root,resume_staged=False):
         index=(web/'index.html').read_text();index,count=re.subn(r'portal/app\.js(?:\?[^"\s]*)?',lambda _:f'portal/app.js?v=linkos-{version}',index,count=1)
         if count!=1:raise ValueError('Homepage entry changed')
         atomic(web/'index.html',index.encode())
-        subprocess.run(['systemctl','reload','nginx'],check=True)
+        subprocess.run(['systemctl','reload','aurora-space-nginx'],check=True)
         for platform in ['windows','android']:
-            wait_manifest(f'https://nuxusaurora.cn/updates/linkos/{platform}/latest.json',json.loads((root/f'{platform}-latest.json').read_text()))
+            wait_manifest(f'https://space.nuxusaurora.com/updates/linkos/{platform}/latest.json',json.loads((root/f'{platform}-latest.json').read_text()))
         verify_delta_routes(root,release)
-        receipt={'status':'published',**release,'backup':str(backup),'windows':f'https://nuxusaurora.cn/updates/linkos/windows/{version}/{name}','android':f'https://nuxusaurora.cn/updates/linkos/android/{code}/LinkOS.apk','page':'https://nuxusaurora.cn/#tools'}
+        receipt={'status':'published',**release,'backup':str(backup),'windows':f'https://space.nuxusaurora.com/updates/linkos/windows/{version}/{name}','android':f'https://space.nuxusaurora.com/updates/linkos/android/{code}/LinkOS.apk','page':'https://space.nuxusaurora.com/#tools'}
         (backup/'receipt.json').write_text(json.dumps(receipt,ensure_ascii=False,indent=2));print(json.dumps(receipt,ensure_ascii=False))
     except BaseException:
         for path,data in originals.items():
             if data is None:path.unlink(missing_ok=True)
             else:atomic(path,data)
-        subprocess.run(['nginx','-t'],check=True);subprocess.run(['systemctl','reload','nginx'],check=True)
+        subprocess.run(['/opt/aurora-space-nginx/nginx','-t','-c','/etc/aurora-space/nginx/nginx.conf'],check=True);subprocess.run(['systemctl','reload','aurora-space-nginx'],check=True)
         raise
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('directory',type=pathlib.Path);parser.add_argument('--resume-staged',action='store_true',help='Explicit operator-authorized recovery; accepts only identical staged bytes')
     args=parser.parse_args()
     if os.geteuid()!=0:raise SystemExit('Requires sudo')
     source=args.directory.resolve(strict=True)
-    if source.parent!=pathlib.Path('/home/ubuntu') or not re.fullmatch(r'linkos-release-[A-Za-z0-9-]+',source.name):raise SystemExit('Unexpected upload directory')
+    if source.parent!=pathlib.Path('/home/jacky') or not re.fullmatch(r'linkos-release-[A-Za-z0-9-]+',source.name):raise SystemExit('Unexpected upload directory')
     publish(source,args.resume_staged)
