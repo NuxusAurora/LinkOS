@@ -1,4 +1,4 @@
-2026-11-06 新官网发布准备：0.2.34/code37实现3fae954，第一阶段#1379签名包/精确双端差分/API36四测、原生隔离EXE及限定解耦通过；新源space.nuxusaurora.com，包含USB及反向画面优化。待固定导出/main合入/正式发布；RD-059/060/066/114/115待集中，不代装日常/推送。准确摘要与边界集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。
+2026-11-06 LinkOS0.2.34/code37已发布新官网space.nuxusaurora.com，包含USB及反向画面优化；应用实现3fae954，公告校验修正d50e08d。#1379第一阶段、#1384实际Linux差分Rust补验/主包发布、#1388公告恢复/四公网完整SHA/新旧公告通过，限定解耦通过；清理结果集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。实体RD-059/060/066/114/115仍待集中，无日常安装/Git推送。
 
 2026-11-05 USB调试有线入口：电脑连接→USB→准备组件→刷新并显式选择已授权设备→连接，首次扫描USB二维码；已绑定在手机连接方式菜单选择USB。主会话/媒体沿用原系统确认和功能开关。`GET /v1/usb`及`POST /v1/usb/{prepare,refresh,start,stop,qr}`通过原DPAPI本机API，start只接serial，其他严格{}；不接shell/端口/路径。固定手机端口53319映射本实例loopback动态端口，已有映射不覆盖，清理待办接回原设备再停止。源码/复跑见[USB维护](.agents/skills/linkos-feature-maintenance/references/usb-wired.md)，结果与限制[USB记录](docs/verification/USB_Wired_2026-11-05.md)，实体RD-115待集中；已由#1374固定704d4db合入本地main，第一阶段#1373通过；当前日常安装尚未更新。
 
