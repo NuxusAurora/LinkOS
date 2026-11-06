@@ -44,6 +44,7 @@ object PairingProtocol {
     fun validName(name: String) = name.isNotBlank() && name.toByteArray().size <= 64 && name.none { Character.isISOControl(it) }
     fun validId(id: String) = id.matches(Regex("[0-9a-f]{64}"))
     fun validateEndpoint(endpoint: String) {
+        if(endpoint.startsWith("usb://")){require(UsbTransport.isUsb(endpoint)){"USB 地址无效"};return}
         if(endpoint.startsWith("bt://")){
             val m=Regex("bt://([0-9A-F]{2}(?::[0-9A-F]{2}){5})/linkos").matchEntire(endpoint)?:error("蓝牙地址无效")
             val bytes=m.groupValues[1].split(':').map {it.toInt(16)};require(bytes.any {it!=0} && bytes[0] and 1==0);return
@@ -81,7 +82,7 @@ object PairingProtocol {
         validateEndpoint(t.endpoint)
         if ("alternate_endpoint" in f) {
             validateEndpoint(t.alternateEndpoint)
-            require(t.endpoint.startsWith("bt://") != t.alternateEndpoint.startsWith("bt://")) { "备用地址必须使用另一种通道" }
+            require(UsbTransport.kind(t.endpoint) != UsbTransport.kind(t.alternateEndpoint)) { "备用地址必须使用另一种通道" }
         }
         require(t.expires > now && t.expires <= now + 120) { "二维码已过期或时间不一致，请在电脑重新生成" }
         return t
@@ -91,7 +92,7 @@ object PairingProtocol {
         validateEndpoint(t.endpoint)
         if(t.alternateEndpoint.isNotEmpty()) {
             validateEndpoint(t.alternateEndpoint)
-            require(t.endpoint.startsWith("bt://") != t.alternateEndpoint.startsWith("bt://"))
+            require(UsbTransport.kind(t.endpoint) != UsbTransport.kind(t.alternateEndpoint))
         }
         require(t.expires > now && t.expires <= now + 120) { "绑定凭据已过期" }
     }

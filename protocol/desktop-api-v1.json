@@ -1,6 +1,9 @@
 {
   "version": 1,
-  "reverse_desktop": {"status":"GET /v1/reverse-desktop returns {id,active,phase,detail} from the existing reverse desktop Hub", "stop":"POST /v1/reverse-desktop/stop accepts exactly {id:32 lowercase hex}. Cancels only a matching lease, stale id is no-op; accepted indicates cancellation requested, observe active=false after worker cleanup. Does not start capture or control. Same loopback/DPAPI authentication and instance isolation."},
+  "reverse_desktop": {
+    "status": "GET /v1/reverse-desktop returns {id,active,phase,detail} from the existing reverse desktop Hub",
+    "stop": "POST /v1/reverse-desktop/stop accepts exactly {id:32 lowercase hex}. Cancels only a matching lease, stale id is no-op; accepted indicates cancellation requested, observe active=false after worker cleanup. Does not start capture or control. Same loopback/DPAPI authentication and instance isolation."
+  },
   "scope": "Current Windows user, loopback only. Independent from phone pairing and discovery protocols.",
   "transport": {
     "protocol": "HTTP/1.1",
@@ -703,5 +706,13 @@
     "431": "headers too large",
     "504": "operation timeout"
   },
-  "permissions": "No binding creation/revocation, permission changes, raw clipboard, private-key, arbitrary execution, capture-start or raw-media retrieval APIs. Audio API observes/configures/stops the existing authorized Audio Hub; sharing is started through the existing phone flow with applicable system consent. Chat uses existing unique authenticated peer validation. Do not expose descriptor/decrypted token in logs. Same-user code can invoke the authorized local commands. Authorized Windows capture flow temporarily mutes only its selected render endpoint; original mute state restored on stop/failure/parent exit. Configuration alone does not mute. No system default or volume change."
+  "permissions": "No binding creation/revocation, permission changes, raw clipboard, private-key, arbitrary execution, capture-start or raw-media retrieval APIs. Audio API observes/configures/stops the existing authorized Audio Hub; sharing is started through the existing phone flow with applicable system consent. Chat uses existing unique authenticated peer validation. Do not expose descriptor/decrypted token in logs. Same-user code can invoke the authorized local commands. Authorized Windows capture flow temporarily mutes only its selected render endpoint; original mute state restored on stop/failure/parent exit. Configuration alone does not mute. No system default or volume change.",
+  "usb": {
+    "status": "GET /v1/usb returns phase/detail/devices/selected serial only. Devices are USB-only; test instances accept emulator-5580/5582 only. No implicit scan on status.",
+    "prepare": "POST /v1/usb/prepare {} asynchronously prepares fixed verified official ADB distribution independently of scrcpy-control enabled preference.",
+    "refresh": "POST /v1/usb/refresh {} explicitly enumerates bounded devices. Never selects one.",
+    "start": "POST /v1/usb/start {serial} rechecks authorization, starts USB-only loopback/dynamic listener and fixed 53319 reverse without rebinding. Returns asynchronous phase, not authenticated-online claim.",
+    "stop": "POST /v1/usb/stop {} cancels job and closes owned listener and exact reverse mapping; other channels and ADB trust/server remain. Pending cleanup is exposed.",
+    "qr": "POST /v1/usb/qr {} returns existing bounded QR SVG/expires/key format for this USB listener. Original pin/token TTL and one-use authentication remain. No API accepting shell, ports, endpoints or paths."
+  }
 }

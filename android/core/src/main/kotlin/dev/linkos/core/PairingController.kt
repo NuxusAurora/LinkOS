@@ -237,13 +237,13 @@ class PairingController(private val store: ComputerStore, private val identity: 
             PairingProtocol.validateEndpoint(d.endpoint)
             if (d.alternateEndpoint.isNotEmpty()) {
                 PairingProtocol.validateEndpoint(d.alternateEndpoint)
-                require(d.endpoint.startsWith("bt://") != d.alternateEndpoint.startsWith("bt://"))
+                require(UsbTransport.kind(d.endpoint) != UsbTransport.kind(d.alternateEndpoint))
             }
         }
     }.toList()
     fun pair(qr: String) {
         if (!state.value.loaded || removing) return
-        try { val target = PairingProtocol.parseQr(qr, now()); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在对端重新生成") }
+        try { val target = PairingProtocol.parseQr(qr, now()); if(UsbTransport.isUsb(target.endpoint))mutable.value=state.value.copy(policy=state.value.policy.copy(usb=true)); allowAutomatic(); connect(target) } catch (_: Exception) { message("二维码无效或已过期，请在对端重新生成") }
     }
     fun pairKey(input: String) {
         if (!state.value.loaded || removing || state.value.busy) return
@@ -286,6 +286,14 @@ class PairingController(private val store: ComputerStore, private val identity: 
         catch (_: Exception) { message("地址无效，请输入 wss://局域网IPv4:53317/linkos 或选择已配对电脑的蓝牙地址") }
     }
     /** One explicit user command: select a route and replace the authenticated session. */
+    fun switchUsb(device:TrustedComputer):Boolean {
+        if(!state.value.loaded || state.value.busy || removing)return false
+        val saved=state.value.devices.firstOrNull {it.deviceId==device.deviceId}?:return false
+        mutable.value=state.value.copy(policy=state.value.policy.copy(usb=true),automaticPaused=false)
+        automaticBlocked.remove(saved.deviceId);softBus.retry(saved.deviceId)
+        connect(PairingTarget(saved.deviceName,saved.deviceId,UsbTransport.ENDPOINT,alternateEndpoint=saved.endpoint.takeUnless(UsbTransport::isUsb)?:""),preferredUsb=true)
+        return true
+    }
     fun switchTransport(device: TrustedComputer, bluetooth: Boolean, address: String = ""): Boolean {
         if (!state.value.loaded || state.value.busy || removing) return false
         val saved = state.value.devices.firstOrNull { it.deviceId == device.deviceId } ?: return false
@@ -296,7 +304,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
         val previous = state.value.policy
         val policy = if (bluetooth) previous.copy(bluetooth = true) else previous.copy(wifi = true)
-        if (state.value.connectedId == saved.deviceId && state.value.activeEndpoint.startsWith("bt://") == bluetooth && previous == policy) return true
+        if (state.value.connectedId == saved.deviceId && !UsbTransport.isUsb(state.value.activeEndpoint) && state.value.activeEndpoint.startsWith("bt://") == bluetooth && previous == policy) return true
         mutable.value = state.value.copy(policy = policy, automaticPaused = false)
         automaticBlocked.remove(saved.deviceId)
         softBus.retry(saved.deviceId)
@@ -316,9 +324,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
         // Explicit settings changes cancel pending work before selecting a new route.
         if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)
-        if (!policy.wifi && !policy.bluetooth) { closeConnection(); message("Wi-Fi 和蓝牙均已关闭") }
+        if (!policy.wifi && !policy.bluetooth && !policy.usb) { closeConnection(); message("连接通道均已关闭") }
     }
-    private fun connect(target: PairingTarget, preferredBluetooth: Boolean? = null) {
+    private fun connect(target: PairingTarget, preferredBluetooth: Boolean? = null, preferredUsb:Boolean=false) {
         closeConnection(cancelIncoming=false)
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty() && !(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null)) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
@@ -337,7 +345,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
           } else emptyList()
           ensureActive()
           val routes=softBus.routes(target,state.value.policy,discovered).let { candidates ->
-              if (preferredBluetooth == null) candidates else candidates.sortedBy { it.endpoint.startsWith("bt://") != preferredBluetooth }
+              if(preferredUsb)candidates.sortedBy {!UsbTransport.isUsb(it.endpoint)}
+              else if (preferredBluetooth == null) candidates else candidates.sortedBy { UsbTransport.isUsb(it.endpoint) || it.endpoint.startsWith("bt://") != preferredBluetooth }
           }
           if(routes.isEmpty()) {
               if(generation==current) {
@@ -357,7 +366,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             var retry = false
             try {
                 ensureActive()
-                mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", message = "正在连接并验证 · " + if(route.endpoint.startsWith("bt://")) "蓝牙" else "Wi-Fi")
+                mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", message = "正在连接并验证 · " + UsbTransport.label(route.endpoint))
                 val devices = checkedDevices()
                 require(route.token.isEmpty() || devices.any {it.deviceId==route.serverId} || devices.size<64) {"可信设备数量已达上限"}
                 if (route.token.isEmpty()) require(devices.any { it.deviceId == route.serverId }) { "设备已解除绑定" }
@@ -391,7 +400,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route,socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, androidPeer=socket.androidPeerV1, message = "已连接 · "+if(route.endpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi")
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(route.endpoint))
                 if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
                 receiveSession(socket,target.serverId,current)
             } catch (_: TimeoutCancellationException) {

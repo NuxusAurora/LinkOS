@@ -13,7 +13,7 @@ class MirrorController(private val input:MirrorInputAccess,private val delivery:
     private val deliveries=mutableSetOf<String>()
     private val cancelled=linkedSetOf<String>()
     private fun short(text:String):String {val points=text.codePoints().filter {it !in 0xd800..0xdfff}.limit(60).toArray();return String(points,0,points.size)}
-    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let(::disconnected);socket=connection;mutable.value=MirrorState(supported=connection.mirrorV1 && target.endpoint.startsWith("wss://"))}
+    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let(::disconnected);socket=connection;mutable.value=MirrorState(supported=connection.mirrorV1 && (target.endpoint.startsWith("wss://") || UsbTransport.isUsb(target.endpoint)))}
     fun prepare(id:String,binding:String,control:Boolean,audio:Boolean)=synchronized(lock){
         check(!state.value.active);sequence=0;pending=0;budget=0;window=now();geometryKnown=false;deliveries.clear();cancelled.clear()
         mutable.value=MirrorState(state.value.supported,id,binding,control,audio,active=state.value.supported)

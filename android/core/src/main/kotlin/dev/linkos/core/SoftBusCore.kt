@@ -15,7 +15,7 @@ class SoftBusCore(private val monotonicMillis: () -> Long = { System.nanoTime() 
         val candidates = (if (policy.wifi) discovered.map { target.copy(endpoint = it, alternateEndpoint = "") } else emptyList()) + policy.candidates(target)
         return candidates.distinctBy { it.endpoint }.sortedWith(compareBy<PairingTarget> {
             (unavailable[target.serverId to it.endpoint] ?: Long.MIN_VALUE) > now
-        }.thenBy { it.endpoint.startsWith("bt://") })
+        }.thenBy { when(UsbTransport.kind(it.endpoint)){2->-1;else->UsbTransport.kind(it.endpoint)} })
     }
 
     fun routeUnavailable(peer: String, endpoint: String) {

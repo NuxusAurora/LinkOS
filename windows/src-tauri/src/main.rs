@@ -268,6 +268,8 @@ mod desktop_update;
 mod update_delta;
 mod startup;
 mod adb_control;
+mod usb_connection;
+mod usb_commands;
 mod adb_control_tools;
 mod system_settings_commands;
 mod desktop_runtime;
@@ -357,11 +359,13 @@ fn main() {
                         let sessions=std::sync::Arc::new(tokio::sync::Mutex::new(service));
             tauri::async_runtime::block_on(async {sessions.lock().await.games.set_app(app.handle().clone());});
             let api_sessions=sessions.clone();
+            app.manage(usb_connection::Hub::new(state_dir.clone(),sessions.clone(),config.testing()));
             let api_dir=state_dir.clone();
             let updates=if config.testing(){desktop_update::Updates::disabled("测试实例不检查或安装更新")}else{desktop_update::Updates::open(&api_dir).unwrap_or_else(|_|desktop_update::Updates::disabled("更新设置不可用"))};
             app.manage(updates.clone());let api_updates=updates.clone();let api_app=app.handle().clone();
             let handler:local_api::Handler=std::sync::Arc::new(move|command|{
                 let sessions=api_sessions.clone();let updates=api_updates.clone();let ui=api_app.clone();Box::pin(async move{match command{
+                    desktop_control::Command::Usb(c)=>usb_commands::execute(ui,c).await,
                     desktop_control::Command::SystemSettings(c)=>system_settings_commands::execute(ui,c).await,
                     desktop_control::Command::FirewallAllow=>serde_json::to_value(firewall::allow(ui.state::<runtime_config::RuntimeConfig>().testing()).await?).map_err(|_|"防火墙状态编码失败".into()),
                     desktop_control::Command::ShellSend(c)=>{if updates.snapshot().phase=="installing"{return Err("正在安装新版，请稍后重试".into())}shell_send_commands::execute(ui,c).await},
@@ -420,7 +424,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![reverse_desktop_status,reverse_desktop_stop,game_status,game_action,optional_module_status,optional_module_action,system_settings_commands::system_settings_status,system_settings_commands::system_startup_configure,system_settings_commands::adb_control_configure,system_settings_commands::adb_control_action,relay_status,relay_send,relay_open,firewall_status,firewall_allow,album_scan,album_catalog,album_thumbnail,album_select,album_select_range,album_begin,album_pause,album_resume,album_status,album_start,album_prepare,album_cleanup,album_cancel,shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, select_transport, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
+        .invoke_handler(tauri::generate_handler![usb_commands::usb_status,usb_commands::usb_action,reverse_desktop_status,reverse_desktop_stop,game_status,game_action,optional_module_status,optional_module_action,system_settings_commands::system_settings_status,system_settings_commands::system_startup_configure,system_settings_commands::adb_control_configure,system_settings_commands::adb_control_action,relay_status,relay_send,relay_open,firewall_status,firewall_allow,album_scan,album_catalog,album_thumbnail,album_select,album_select_range,album_begin,album_pause,album_resume,album_status,album_start,album_prepare,album_cleanup,album_cancel,shell_send_commands::shell_send_status,shell_send_commands::shell_send_confirm,shell_send_commands::shell_send_cancel,shell_send_commands::shell_send_dismiss,shell_send_commands::shell_send_configure,mirror_commands::mirror_status,mirror_commands::mirror_input,mirror_commands::mirror_release,mirror_commands::mirror_volume,mirror_commands::mirror_presented,mirror_commands::mirror_files,mirror_commands::mirror_cancel_files,mirror_commands::mirror_deliver,mirror_commands::mirror_drag,desktop_update_status,desktop_update_configure,desktop_update_check,desktop_update_install,notification_status,notification_enable,notification_action,audio_status,audio_devices,audio_configure,audio_volume,audio_stop,phone_update_status,phone_update_refresh,phone_update_install,screen_video_window::video_status,screen_video_window::video_subscribe,screen_video_window::video_consumed,screen_video_window::video_recover,screen_video_window::video_stop,screen_video_window::video_fullscreen,screen_status,screen_frame,screen_stop,screen_fullscreen,peripheral_status,peripheral_request,peripheral_devices,peripheral_driver_website,peripheral_open,peripheral_copy_photo,peripheral_photo_preview,clipboard_status,clipboard_enable,session_status, select_transport, start_session, start_bluetooth_session,stop_session,stop_wifi_session,stop_bluetooth_session, pairing_qr, set_device_name, revoke_device,transfer_status,file_auto_receive,send_file,choose_received_dir,transfer_open_location,transfer_open_file,transfer_thumbnail,open_received_dir,transfer_action,chat_status,chat_send,recent_files,send_file_path,save_file_path,floating::show_chat_ball,floating::ball_layout,floating::hide_chat_ball,floating::drag_chat_ball,floating::copy_chat_text])
         .build(context)
         .expect("无法启动 LinkOS")
         .run(|app, event| {
@@ -434,6 +438,8 @@ fn main() {
                 let api=app.state::<LocalApi>().0.lock().ok().and_then(|mut value|value.take());
                 if let Some(api)=api{tauri::async_runtime::block_on(api.stop());}
                 app.state::<std::sync::Arc<adb_control::Hub>>().shutdown();
+                let usb=app.state::<std::sync::Arc<usb_connection::Hub>>().inner().clone();
+                tauri::async_runtime::block_on(usb.shutdown());
                 app.state::<phone_update::Updater>().shutdown();
                 tauri::async_runtime::block_on(async { app.state::<Sessions>().lock().await.stop().await; });
                 let _=app.state::<runtime_status::RuntimeStatus>().publish("stopped","");

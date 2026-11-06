@@ -1,3 +1,5 @@
+2026-11-05 USB 调试模式新增独立宽带路由，原 Wi-Fi 能力判定允许已认证 USB，保留各功能系统确认/权限与断开清理；入口与两阶段证据统一见 [USB 有线连接](usb-wired.md)。手机连接处改为48dp的三项菜单（Wi-Fi/蓝牙/USB），取代旧双 FilterChip；UI 显示实际通道。实体 USB/媒体观感仍待集中。
+
 # 手机外设、拍照与只读文件夹
 
 2026-10-24相册缩略图增加album_thumbnail与hello中既有允许的album_backup可选标记，保留原四项。AlbumMedia系统只读生成、PhonePeripherals IO/取消、PeripheralController单帧发送和不改采集detail，不能启动相机/麦克风采集、原图transfer或新增清理资格；具体契约/兼容/回归见[相册指导](album-backup.md#按需缩略图与权限短句2026-10-24)。原共享/采集独立页面及无互链保持，#1109实际范围见专项记录。

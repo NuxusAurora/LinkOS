@@ -137,6 +137,7 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
             if !crate::audio_share::valid_id(&stop.id) {return Err(400)}
             Ok(Command::AudioStop(stop))
         },
+        _ if request.path.starts_with("/v1/usb")=>crate::usb_commands::route(&request.method,&request.path,body).map(Command::Usb),
         _ if request.path.starts_with("/v1/system-settings")=>crate::system_settings_commands::route(&request.method,&request.path,body).map(Command::SystemSettings),
         _ if request.path.starts_with("/v1/shell-send")=>crate::shell_send_commands::route(&request.method,&request.path,body).map(Command::ShellSend),
         _ if request.path.starts_with("/v1/mirror")=>crate::mirror_commands::route(&request.method,&request.path,body).map(Command::Mirror),

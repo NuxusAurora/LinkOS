@@ -108,6 +108,9 @@ pub fn output(
     Ok(result)
 }
 pub fn prepare(root: &Path, cancel: Arc<AtomicBool>) -> Result<PathBuf, String> {
+    // USB data and optional scrcpy control reuse this distribution. Serialize extraction.
+    static PREPARE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard=loop {if cancel.load(Ordering::Acquire){return Err("组件准备已取消".into())}if let Ok(guard)=PREPARE.try_lock(){break guard}std::thread::sleep(Duration::from_millis(50));};
     let base = root.join(format!("adb-control-{VERSION}"));
     crate::runtime_config::reject_links(&base)?;
     std::fs::create_dir_all(&base).map_err(|_| "无法创建 ADB 组件目录")?;

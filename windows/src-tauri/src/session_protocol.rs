@@ -32,6 +32,7 @@ pub fn public_key(value: &str) -> Result<Vec<u8>, String> {
     Ok(key)
 }
 pub fn endpoint(value: &str) -> Result<(), String> {
+    if value.starts_with("usb://") {return if value==USB_ENDPOINT {Ok(())}else{Err("USB 地址无效".into())}}
     if value.starts_with("bt://") {
         let mac=value.strip_prefix("bt://").and_then(|v|v.strip_suffix("/linkos")).ok_or("蓝牙地址无效")?;
         let parts=mac.split(':').collect::<Vec<_>>();
@@ -47,6 +48,10 @@ pub fn endpoint(value: &str) -> Result<(), String> {
     if port == 0 || ip.is_unspecified() || ip.is_multicast() || ip.is_broadcast() || ip.is_link_local() { return Err("无效地址".into()); }
     Ok(())
 }
+
+pub const USB_ENDPOINT: &str = "usb://127.0.0.1:53319/linkos";
+pub fn endpoint_kind(value:&str)->u8 {if value==USB_ENDPOINT{2}else if value.starts_with("bt://"){1}else{0}}
+pub fn broadband(transport:&str)->bool {matches!(transport,"Wi-Fi"|"USB")}
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -73,7 +78,7 @@ impl PairingQr {
         endpoint(&self.endpoint)?;
         if !self.alternate_endpoint.is_empty() {
             endpoint(&self.alternate_endpoint)?;
-            if self.endpoint.starts_with("bt://") == self.alternate_endpoint.starts_with("bt://") { return Err("备用地址必须使用另一种通道".into()); }
+            if endpoint_kind(&self.endpoint) == endpoint_kind(&self.alternate_endpoint) { return Err("备用地址必须使用另一种通道".into()); }
         }
         if decode(&self.token)?.len() != 32 || self.expires <= now || self.expires > now + QR_TTL { return Err("二维码已过期或有效期无效".into()); }
         Ok(())

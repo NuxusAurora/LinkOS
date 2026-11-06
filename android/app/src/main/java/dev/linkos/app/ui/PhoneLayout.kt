@@ -107,7 +107,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
 }
 
 @Composable fun DeviceHome(state:PairingState,transfer:TransferState,clipboard:ClipboardState,notifications:NotificationState,
-    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={},onTransport:(TrustedComputer,Boolean)->Unit={_,_->},remoteNotifications:RemoteNotificationState=RemoteNotificationState()) {
+    onAction:(PhoneAction)->Unit,onPick:(Boolean)->Unit,onReconnect:(TrustedComputer)->Unit={},onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onUsb:(TrustedComputer)->Unit={},remoteNotifications:RemoteNotificationState=RemoteNotificationState()) {
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备",action={TextButton(onClick={onAction(PhoneAction.Add)}){Text("＋ 添加")}})
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=20.dp)) {
@@ -119,13 +119,13 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                         PhoneSymbol("device",Modifier.size(42.dp))
                         Column(Modifier.weight(1f)) {
                             Text(target?.deviceName?:"添加设备",style=MaterialTheme.typography.titleLarge)
-                            Text(when{state.busy->"正在连接…";connected!=null->"已连接 · "+if(state.activeEndpoint.startsWith("bt://"))"蓝牙" else "Wi-Fi";target==null->"扫码或输入五位配对码";state.automaticPaused->"连接已暂停";else->"未连接"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(when{state.busy->"正在连接…";connected!=null->"已连接 · "+dev.linkos.core.UsbTransport.label(state.activeEndpoint);target==null->"扫码或输入五位配对码";state.automaticPaused->"连接已暂停";else->"未连接"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("›",color=MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                if(target!=null) ConnectionTransportRow(state,target,{onReconnect(target)},onTransport,
-                    Modifier.padding(horizontal=16.dp).padding(bottom=8.dp))
+                if(target!=null) ConnectionTransportRow(state,target,{onReconnect(target)},onTransport,onUsb=onUsb,
+                    modifier=Modifier.padding(horizontal=16.dp).padding(bottom=8.dp))
                 Row(Modifier.fillMaxWidth().padding(start=16.dp,end=16.dp,bottom=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     Button(onClick={onPick(true)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发图片和视频")}
                     FilledTonalButton(onClick={onPick(false)},enabled=connected!=null && !transfer.active,modifier=Modifier.weight(1f).heightIn(min=48.dp),shape=RoundedCornerShape(12.dp)){Text("发文件")}
@@ -163,7 +163,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
 }
 
 @Composable internal fun ConnectionTransportRow(state:PairingState,device:TrustedComputer,onReconnect:()->Unit,
-    onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier,reconnectEnabled:Boolean=!state.busy) {
+    onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier,onUsb:(TrustedComputer)->Unit={},reconnectEnabled:Boolean=!state.busy) {
     Row(modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
         if(state.connectedId!=device.deviceId) {
             TextButton(onClick=onReconnect,enabled=reconnectEnabled,
@@ -174,16 +174,21 @@ internal fun clipboardLabel(state:ClipboardState)=when {
             Text("已连接",Modifier.weight(1f).height(48.dp).wrapContentHeight(),
                 style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1)
         }
-        ConnectionTransportPicker(state,device,onTransport)
+        ConnectionTransportPicker(state,device,onTransport,onUsb=onUsb)
     }
 }
 
-@Composable internal fun ConnectionTransportPicker(state:PairingState,device:TrustedComputer,onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier) {
-    Row(modifier,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        listOf(false to "Wi-Fi",true to "蓝牙").forEach {(bluetooth,label)->
-            FilterChip(selected=state.connectedId==device.deviceId && state.activeEndpoint.startsWith("bt://")==bluetooth,
-                onClick={onTransport(device,bluetooth)},enabled=state.loaded && !state.busy,
-                label={Text(label,maxLines=1)},modifier=Modifier.height(48.dp).semantics{contentDescription="切换到$label"})
+@Composable internal fun ConnectionTransportPicker(state:PairingState,device:TrustedComputer,onTransport:(TrustedComputer,Boolean)->Unit,modifier:Modifier=Modifier,onUsb:(TrustedComputer)->Unit={}) {
+    var expanded by remember { mutableStateOf(false) }
+    val current=if(state.connectedId==device.deviceId)dev.linkos.core.UsbTransport.label(state.activeEndpoint)else "连接方式"
+    Box(modifier) {
+        TextButton(onClick={expanded=true},enabled=state.loaded && !state.busy,
+            modifier=Modifier.height(48.dp).semantics{contentDescription="选择连接方式"}) {Text("$current ▾",maxLines=1)}
+        DropdownMenu(expanded=expanded && state.loaded && !state.busy,onDismissRequest={expanded=false}) {
+            listOf("Wi-Fi","蓝牙","USB").forEach {label->
+                DropdownMenuItem(text={Text(label)},onClick={expanded=false;if(label=="USB")onUsb(device)else onTransport(device,label=="蓝牙")},
+                    modifier=Modifier.heightIn(min=48.dp).semantics{contentDescription="切换到$label"})
+            }
         }
     }
 }
@@ -239,7 +244,7 @@ internal fun clipboardLabel(state:ClipboardState)=when {
                     }
                     PhoneSection("连接与后台")
                     PhoneGroup {
-                        PhoneRow("连接方式",listOfNotNull(if(p.wifi)"Wi-Fi" else null,if(p.bluetooth)"蓝牙" else null).joinToString(" / ").ifEmpty{"已关闭"}){onAction(PhoneAction.Connection)}
+                        PhoneRow("连接方式",listOfNotNull(if(p.wifi)"Wi-Fi" else null,if(p.bluetooth)"蓝牙" else null).joinToString(" / ").ifEmpty{"可选择 USB"}){onAction(PhoneAction.Connection)}
                         PhoneRow("后台胶囊",if(p.backgroundRunning)"运行中" else if(p.background)"待开启" else "未开启"){onAction(PhoneAction.Background)}
                         PhoneRow("系统权限"){onAction(PhoneAction.Permissions)}
                         PhoneRow("游戏"){onAction(PhoneAction.Games)}

@@ -10,15 +10,46 @@
   "modes": "phone temporarily restores/resizes selected app on the primary monitor to a portrait window, preserving original WINDOWPLACEMENT and restoring on switch/end. Fixed-layout apps may refuse resizing; use viewport zoom. traditional captures the primary desktop and restores changed window layout. Native text sizes of third-party applications are not universally changed; no global DPI/resolution or display driver modification.",
   "lifecycle": "Bounded input8/output4 legacy or16 HD; no ack/control for3 seconds ends Windows lease, no phone state/frame for5 seconds requests stop. Worker wakes on input/ACK and polls cancellation within10ms between captures; capture deadlines do not add a fixed sleep after encoding. Activity pause/focus loss/exit stops. Phone clears input/image immediately and waits in local stopping state until Windows stopped/failed confirms restoration; start is disabled during this wait and a5-second missing stop acknowledgement requires reconnect. Late ready cannot revive a stopping lease. Detach, unbind, server stop and failure cancel worker; backend Drop restores only this lease's marked windows. Every injected key/click is an atomic press/release pair, partial insertion attempts matching releases. OS work and thread-owned COM encoder run off the session reader and Sessions mutex.",
   "vectors": [
-    {"valid":true,"text":"{\"v\":1,\"type\":\"desktop_start\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":1,\"mode\":\"phone\"}"},
-    {"valid":true,"text":"{\"v\":1,\"type\":\"desktop_click\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":3,\"x\":10000,\"y\":0,\"button\":\"double\"}"},
-    {"valid":true,"text":"{\"v\":1,\"type\":\"desktop_text\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":3,\"view\":3,\"text\":\"中文 abc😀\"}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_start\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":1,\"mode\":\"phone\",\"path\":\"x\"}"},
-    {"valid":false,"text":"{\"v\":1,\"v\":1,\"type\":\"desktop_stop\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_stop\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":\"2\"}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_click\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":0,\"x\":0,\"y\":0,\"button\":\"left\"}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_scroll\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"delta\":-32768}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_text\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"text\":\"a\\nb\"}"},
-    {"valid":false,"text":"{\"v\":1,\"type\":\"desktop_key\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"key\":\"win\"}"}
-  ]
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"desktop_start\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":1,\"mode\":\"phone\"}"
+    },
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"desktop_click\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":3,\"x\":10000,\"y\":0,\"button\":\"double\"}"
+    },
+    {
+      "valid": true,
+      "text": "{\"v\":1,\"type\":\"desktop_text\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":3,\"view\":3,\"text\":\"中文 abc😀\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_start\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":1,\"mode\":\"phone\",\"path\":\"x\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"v\":1,\"type\":\"desktop_stop\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_stop\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":\"2\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_click\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":0,\"x\":0,\"y\":0,\"button\":\"left\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_scroll\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"delta\":-32768}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_text\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"text\":\"a\\nb\"}"
+    },
+    {
+      "valid": false,
+      "text": "{\"v\":1,\"type\":\"desktop_key\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"seq\":2,\"view\":1,\"key\":\"win\"}"
+    }
+  ],
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

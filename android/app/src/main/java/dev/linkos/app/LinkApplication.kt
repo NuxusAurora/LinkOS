@@ -118,7 +118,7 @@ class LinkRuntime(val app:Application) {
     }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()
-        controller.setPolicy(TransportPolicy(wifi,bluetooth))
+        controller.setPolicy(controller.state.value.policy.copy(wifi=wifi,bluetooth=bluetooth))
         refreshConnectionActivity()
     }
     fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean,address:String=""){

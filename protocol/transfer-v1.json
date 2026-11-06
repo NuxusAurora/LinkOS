@@ -1,13 +1,60 @@
 {
   "version": 1,
   "transport": "Authenticated pairing-v1 WSS or bluetooth-session-v1 pinned TLS/RFCOMM; control text <=4096 UTF-8 bytes; binary message <=65576 bytes",
-  "limits": {"file_bytes": 2147483648, "chunk_bytes": 65536, "active_per_session": 1, "active_on_windows": 2, "decision_timeout_seconds": 120, "chunk_timeout_seconds": 30},
+  "limits": {
+    "file_bytes": 2147483648,
+    "chunk_bytes": 65536,
+    "active_per_session": 1,
+    "active_on_windows": 2,
+    "decision_timeout_seconds": 120,
+    "chunk_timeout_seconds": 30
+  },
   "control": {
-    "offer": {"v": 1, "type": "offer", "id": "32 lowercase hexadecimal characters", "name": "1..180 UTF-8 bytes, safe leaf name", "size": "integer 0..2147483648", "sha256": "64 lowercase hexadecimal characters"},
-    "accept": ["v", "type", "id"], "reject": ["v", "type", "id"],
-    "ack": ["v", "type", "id", "offset"], "finish": ["v", "type", "id"],
-    "complete": ["v", "type", "id"], "cancel": ["v", "type", "id"],
-    "error": ["v", "type", "id", "code"]
+    "offer": {
+      "v": 1,
+      "type": "offer",
+      "id": "32 lowercase hexadecimal characters",
+      "name": "1..180 UTF-8 bytes, safe leaf name",
+      "size": "integer 0..2147483648",
+      "sha256": "64 lowercase hexadecimal characters"
+    },
+    "accept": [
+      "v",
+      "type",
+      "id"
+    ],
+    "reject": [
+      "v",
+      "type",
+      "id"
+    ],
+    "ack": [
+      "v",
+      "type",
+      "id",
+      "offset"
+    ],
+    "finish": [
+      "v",
+      "type",
+      "id"
+    ],
+    "complete": [
+      "v",
+      "type",
+      "id"
+    ],
+    "cancel": [
+      "v",
+      "type",
+      "id"
+    ],
+    "error": [
+      "v",
+      "type",
+      "id",
+      "code"
+    ]
   },
   "binary": "32 ASCII bytes transfer id + unsigned 64-bit big-endian offset + 1..65536 payload bytes; WebSocket binary message, no Base64",
   "flow": "offer -> accept (trusted peers default automatic, opt-out requires user confirmation) -> binary chunks. Default is one chunk then ack; window-capable Wi-Fi uses the cumulative credit window below; stream-capable Wi-Fi prefers the continuous bounded-backpressure mode. Legacy/window finish after all bytes are acknowledged; stream finish after all bytes are enqueued in order. Receiver verifies length+SHA256 and commits without overwrite -> complete. Empty files finish immediately after accept. Only complete means sender success. Every message rechecks live session. Cancel, reject, error or disconnect cleans staging; no resume. Duplicate offsets, wrong id and unexpected states fail closed.",
@@ -25,27 +72,137 @@
     "in_flight_bytes": 1048576,
     "ack_bytes": 262144,
     "flow": "Send full 65536-byte chunks except file tail; sent minus confirmed <=1048576. Receiver emits ack only after writes/hash updates covering >=262144 bytes since previous ack, or immediately at file tail. ACK must advance confirmed, not exceed sent, and end on a 65536-byte boundary or exact file size. Legacy ACK must equal the last sent offset. No finish before final ACK. Input queues bounded to 32 frames in negotiated mode; output backpressure retained. Cancel/disconnect/timeout still abort staging and release sources.",
-    "ack_vector_columns": ["confirmed", "sent", "size", "offset", "window", "valid"],
+    "ack_vector_columns": [
+      "confirmed",
+      "sent",
+      "size",
+      "offset",
+      "window",
+      "valid"
+    ],
     "ack_vectors": [
-      [0, 1048576, 2000000, 262144, true, true],
-      [262144, 1310720, 2000000, 524288, true, true],
-      [0, 17, 17, 17, true, true],
-      [196608, 200001, 200001, 200001, true, true],
-      [0, 1048576, 2000000, 0, true, false],
-      [262144, 1048576, 2000000, 262144, true, false],
-      [262144, 1048576, 2000000, 65536, true, false],
-      [0, 1048576, 2000000, 1048577, true, false],
-      [0, 1048576, 2000000, 1, true, false],
-      [0, 1048576, 2000000, 2000000, true, false],
-      [0, 65536, 2000000, 65536, false, true],
-      [65536, 131072, 2000000, 131072, false, true],
-      [0, 65536, 2000000, 1, false, false],
-      [0, 131072, 2000000, 65536, false, false]
+      [
+        0,
+        1048576,
+        2000000,
+        262144,
+        true,
+        true
+      ],
+      [
+        262144,
+        1310720,
+        2000000,
+        524288,
+        true,
+        true
+      ],
+      [
+        0,
+        17,
+        17,
+        17,
+        true,
+        true
+      ],
+      [
+        196608,
+        200001,
+        200001,
+        200001,
+        true,
+        true
+      ],
+      [
+        0,
+        1048576,
+        2000000,
+        0,
+        true,
+        false
+      ],
+      [
+        262144,
+        1048576,
+        2000000,
+        262144,
+        true,
+        false
+      ],
+      [
+        262144,
+        1048576,
+        2000000,
+        65536,
+        true,
+        false
+      ],
+      [
+        0,
+        1048576,
+        2000000,
+        1048577,
+        true,
+        false
+      ],
+      [
+        0,
+        1048576,
+        2000000,
+        1,
+        true,
+        false
+      ],
+      [
+        0,
+        1048576,
+        2000000,
+        2000000,
+        true,
+        false
+      ],
+      [
+        0,
+        65536,
+        2000000,
+        65536,
+        false,
+        true
+      ],
+      [
+        65536,
+        131072,
+        2000000,
+        131072,
+        false,
+        true
+      ],
+      [
+        0,
+        65536,
+        2000000,
+        1,
+        false,
+        false
+      ],
+      [
+        0,
+        131072,
+        2000000,
+        65536,
+        false,
+        false
+      ]
     ]
   },
   "content": {
     "negotiation": "Optional pinned Wi-Fi control upgrade X-LinkOS-Content: 1 request/echo, or Bluetooth TLS ALPN linkos-content-v1 (also implies name sync). No media socket capability. Absent negotiation: original offer only, no new content field.",
-    "offer_extension": {"content":{"purpose":"clipboard|save","mime":"image/png|image/jpeg|image/webp|image/gif|image/bmp|video/mp4|video/webm|video/3gpp|application/octet-stream (save only)"}},
+    "offer_extension": {
+      "content": {
+        "purpose": "clipboard|save",
+        "mime": "image/png|image/jpeg|image/webp|image/gif|image/bmp|video/mp4|video/webm|video/3gpp|application/octet-stream (save only)"
+      }
+    },
     "clipboard": "One new media item; both clipboard modes on and selected trusted peer required. Image <=33554432 bytes, video <=268435456 bytes, nonempty. Private receiver-owned cache and native clipboard apply after size/SHA256 verification. complete only after successful OS apply. New local copy, setting/session epoch change or revoke invalidates old work. No album save, history, reconnect replay or forwarding. Target apps must accept image/file/URI paste; Android background reads still require actual window focus.",
     "save": "Explicit floating-ball drop/local API only, <=2GiB. Receiver Android publishes validated images to Pictures/LinkOS, videos to Movies/LinkOS, ordinary files to Download/LinkOS, without overwriting. Existing trusted auto-receive opt-out remains effective. Native/media validation and final publication must succeed before complete.",
     "strict": "content must be an object with exactly purpose and mime, strings, no duplicate/unknown fields; null rejected. Never interpret sender paths/URIs as receiver storage locations. All bytes continue existing binary chunks/ACK/hash; no Base64 or large text-frame exception."
@@ -57,29 +214,45 @@
     "chunk_hex": "303031313232333334343535363637373838393961616262636364646565666600000000000000054c4f53",
     "chunk_offset": 5,
     "chunk_payload_hex": "4c4f53",
-    "valid_names": ["假期视频.mp4", "notes.pdf", "archive.zip"],
-    "invalid_names": ["../x", "..", "a/b", "a\\b", "C:\\x", "CON.txt", "lpt9.mp4", "bad.", " bad", "a:b", "x\n.txt"]
-  }
-,
+    "valid_names": [
+      "假期视频.mp4",
+      "notes.pdf",
+      "archive.zip"
+    ],
+    "invalid_names": [
+      "../x",
+      "..",
+      "a/b",
+      "a\\b",
+      "C:\\x",
+      "CON.txt",
+      "lpt9.mp4",
+      "bad.",
+      " bad",
+      "a:b",
+      "x\n.txt"
+    ]
+  },
   "media_vectors": {
-  "valid": [
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554432,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435456,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"application/octet-stream\"}}"
-  ],
-  "invalid": [
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554433,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435457,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"unknown\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"text/plain\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":null}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"image/png\",\"extra\":\"x\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":true,\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"finish\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
-    "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"purpose\":\"save\",\"mime\":\"image/png\"}}"
-  ]
-}
+    "valid": [
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554432,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435456,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"application/octet-stream\"}}"
+    ],
+    "invalid": [
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":0,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":33554433,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":268435457,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"video/mp4\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"unknown\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"text/plain\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":null}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"save\",\"mime\":\"image/png\",\"extra\":\"x\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":true,\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"finish\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"content\":{\"purpose\":\"clipboard\",\"mime\":\"image/png\"}}",
+      "{\"v\":1,\"type\":\"offer\",\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"name\":\"媒体.png\",\"size\":5,\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"content\":{\"purpose\":\"clipboard\",\"purpose\":\"save\",\"mime\":\"image/png\"}}"
+    ]
+  },
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

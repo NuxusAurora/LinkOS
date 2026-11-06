@@ -25,7 +25,7 @@
     "token": "32 random bytes, standard padded Base64",
     "server_id": "lowercase SHA-256 hex of DER SubjectPublicKeyInfo",
     "expires": "Unix seconds; exclusive upper bound",
-    "endpoint": "wss://IPv4:port/linkos or bt://uppercase-MAC/linkos (bluetooth-session-v1.json); no redirect, hostname, query, userinfo",
+    "endpoint": "wss://IPv4:port/linkos or bt://uppercase-MAC/linkos (bluetooth-session-v1.json); no redirect, hostname, query, userinfo or usb://127.0.0.1:53319/linkos (new clients only)",
     "optional_fields": [
       "alternate_endpoint"
     ],
@@ -254,6 +254,42 @@
       "now": 100,
       "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"wss://192.168.1.2:53317/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\",\"alternate_endpoint\":\"bt://02:12:34:56:78:9A/linkos\"}",
       "valid": false
+    },
+    {
+      "name": "usb_fixed",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://127.0.0.1:53319/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": true
+    },
+    {
+      "name": "usb_lan_rejected",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://192.168.1.2:53319/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": false
+    },
+    {
+      "name": "usb_port_rejected",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://127.0.0.1:53320/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": false
+    },
+    {
+      "name": "usb_path_rejected",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://127.0.0.1:53319/linkos/media\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": false
+    },
+    {
+      "name": "usb_query_rejected",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://127.0.0.1:53319/linkos?x=1\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220}",
+      "valid": false
+    },
+    {
+      "name": "usb_wifi",
+      "now": 100,
+      "json": "{\"v\":1,\"name\":\"电脑\",\"server_id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"endpoint\":\"usb://127.0.0.1:53319/linkos\",\"token\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\",\"expires\":220,\"alternate_endpoint\":\"wss://192.168.1.2:53317/linkos\"}",
+      "valid": true
     }
   ],
   "key_pairing": {
@@ -381,5 +417,12 @@
     ]
   },
   "call_notification_capability": "Optional pinned Wi-Fi control X-LinkOS-Call-Notifications: 1 request/echo or Bluetooth TLS ALPN linkos-call-notifications-v1 (implies content/name sync). Only after authenticated ready may notification-v1 call metadata be sent. Not on media sockets; older peers retain original notification fields and actions.",
-  "reverse_desktop_hd_capability": "Optional X-LinkOS-Reverse-Desktop-HD: 1 request/echo requires X-LinkOS-Reverse-Desktop: 1 on pinned TLS Wi-Fi /linkos control upgrade. After authenticated ready, reverse-desktop-v1 LRD2 bounded chunks permit1920px JPEG images up to768000 bytes without changing the socket packet limit. Missing HD echo retains legacy LRD1. Excluded from media/Bluetooth/Android peers; no new permissions or automatic capture."
+  "reverse_desktop_hd_capability": "Optional X-LinkOS-Reverse-Desktop-HD: 1 request/echo requires X-LinkOS-Reverse-Desktop: 1 on pinned TLS Wi-Fi /linkos control upgrade. After authenticated ready, reverse-desktop-v1 LRD2 bounded chunks permit1920px JPEG images up to768000 bytes without changing the socket packet limit. Missing HD echo retains legacy LRD1. Excluded from media/Bluetooth/Android peers; no new permissions or automatic capture.",
+  "usb": {
+    "endpoint": "usb://127.0.0.1:53319/linkos",
+    "wire": "Fixed device loopback WSS via explicit selected USB ADB reverse to a separate desktop loopback listener and dynamic port. TLS1.3, 127.0.0.1 IP SAN, pinned SPKI and signed pair/resume authentication unchanged. USB debugging grants no LinkOS trust.",
+    "lifecycle": "No automatic device selection, adb tcpip, shell API, kill-server or remove-all. Single owned reverse uses --no-rebind; cleanup only matches the selected serial, fixed device port and allocated desktop target. Unreachable cleanup remains pending until the original device returns.",
+    "capabilities": "USB control and media support the same authenticated broadband capabilities as Wi-Fi. USB is enabled locally only by explicit USB QR scan or selection; LAN discovery cannot advertise USB. No business replay.",
+    "persistence": "Existing Wi-Fi and Bluetooth addresses retain precedence in the two-address store. USB uses one fixed local endpoint; selecting USB reconstructs that endpoint against the original trusted identity without replacing radio addresses."
+  }
 }

@@ -977,5 +977,6 @@
     "keyframe": "video_keyframe carries the retired generation; deduplicated, maximum3 recoveries/10s, wait5s for new config and at most5s for every config's first IDR. Heartbeat cannot extend the IDR deadline. Sender drains its bounded writer, recreates codec Surface on the same VirtualDisplay, sends exact+1 config then first IDR; no dependent frames retained across generations. Arrival burst recovery resets the new generation's budget.",
     "quality": "4/2/1Mbps at <=1280/720 30fps, then 1Mbps <=960/540 24fps and 0.6Mbps <=640/360 15fps. Two unhealthy 1s samples lower quality; 5s hold, 12 healthy samples raise one level. Config stays within negotiated dimensions/FPS. No automatic capture or JPEG downgrade.",
     "direction": "Same system-approved MediaProjection and VirtualDisplay; resize/setSurface replaces encoder, exact +1 generation; retired IPC, decoder callbacks and frames cannot modify next generation."
-  }
+  },
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

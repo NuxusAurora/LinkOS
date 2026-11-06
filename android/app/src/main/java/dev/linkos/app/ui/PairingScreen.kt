@@ -24,7 +24,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
     ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true,
-    onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onShowPairing:()->Unit={},onHidePairing:()->Unit={}) {
+    onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onUsb:(TrustedComputer)->Unit={},onShowPairing:()->Unit={},onHidePairing:()->Unit={}) {
     if(state.pairingQr.isNotEmpty())PeerPairingDialog(state.pairingQr,onHidePairing)
     DisposableEffect(Unit){onDispose(onHidePairing)}
     var settings by rememberSaveable { mutableStateOf(false) }
@@ -103,7 +103,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                     }
                     TextButton(onClick = { details = !details }, modifier = Modifier.semantics { contentDescription = "${device.deviceName} 设备详情" }) { Text(if(details) "收起" else "详情") }
                 }
-                ConnectionTransportRow(state,device,{onConnect(device,device.endpoint)},onTransport,
+                ConnectionTransportRow(state,device,{onConnect(device,device.endpoint)},onTransport,onUsb=onUsb,
                     reconnectEnabled=!state.busy && (state.policy.wifi || state.policy.bluetooth))
                 if(details) {
                     OutlinedTextField(name,{name=it},label={Text("设备名称")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!state.busy,

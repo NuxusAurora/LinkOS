@@ -296,10 +296,10 @@ impl Hub {
             .ok_or("请连接支持手机工具的新版本 LinkOS 手机")?;
         let p = &s.peers[&session];
         let output = p.output.clone();
-        if op=="album_thumbnail" && (!p.album_thumbnails || p.transport!="Wi-Fi") {return Err("手机暂不支持缩略图".into());}
+        if op=="album_thumbnail" && (!p.album_thumbnails || !crate::session_protocol::broadband(&p.transport)) {return Err("手机暂不支持缩略图".into());}
         if op=="camera_flip" {
             if offset!=0 || audio.is_some() || !protocol::valid_id(entry) {return Err("摄像头翻转参数无效".into());}
-            if p.transport!="Wi-Fi" || !s.tasks.get(entry).is_some_and(|t|t.session==session && t.row.device==device && t.row.op=="camera" && t.row.phase=="streaming") {
+            if !crate::session_protocol::broadband(&p.transport) || !s.tasks.get(entry).is_some_and(|t|t.session==session && t.row.device==device && t.row.op=="camera" && t.row.phase=="streaming") {
                 return Err("请先在手机确认并开启摄像头".into());
             }
         } else if op=="camera" && !entry.is_empty() {return Err("请使用摄像头翻转操作".into());}
@@ -330,7 +330,7 @@ impl Hub {
         if ["list", "fetch", "album_fetch", "album_verify", "album_delete", "album_commit", "album_thumbnail"].contains(&op) && !protocol::valid_id(entry) {
             return Err("请先选择手机文件夹或文件".into());
         }
-        if ["camera", "microphone"].contains(&op) && p.transport != "Wi-Fi" {
+        if ["camera", "microphone"].contains(&op) && !crate::session_protocol::broadband(&p.transport) {
             return Err("实时摄像头和麦克风需要 Wi-Fi 连接".into());
         }
         if s.tasks.values().any(|t| {
@@ -830,7 +830,7 @@ impl Hub {
         crate::photo_preview::read(&path)
     }
     pub(crate) fn album_thumbnail_scope(&self,device:&str)->Option<String>{
-        self.state.lock().unwrap().peers.iter().find(|(_,p)|p.device==device && p.ready && p.album_thumbnails && p.transport=="Wi-Fi").map(|(id,_)|id.clone())
+        self.state.lock().unwrap().peers.iter().find(|(_,p)|p.device==device && p.ready && p.album_thumbnails && crate::session_protocol::broadband(&p.transport)).map(|(id,_)|id.clone())
     }
     pub(crate) fn take_thumbnail(&self,device:&str,id:&str)->Result<Option<String>,String>{
         let mut s=self.state.lock().unwrap();

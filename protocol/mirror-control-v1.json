@@ -255,5 +255,6 @@
       "text": "{\"v\":1,\"id\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"binding\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"type\":\"mirror_cancel_batch\",\"batch\":\"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee\"}",
       "valid": true
     }
-  ]
+  ],
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

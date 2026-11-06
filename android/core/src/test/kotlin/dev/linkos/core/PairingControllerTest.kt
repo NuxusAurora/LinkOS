@@ -81,6 +81,25 @@ class PairingControllerTest {
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
     }
+    @Test fun usbSelectionRetainsBothRadioAddressesAndUsesOriginalIdentity() = runTest {
+        val store=trustedStore();store.data[0]=store.data[0].copy(alternateEndpoint=bt)
+        val original=store.data.single();val socket=Socket();val attempts=mutableListOf<String>()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection{attempts.add(target.endpoint);assertEquals(serverId,target.serverId);return socket}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        runCurrent();assertTrue(controller.switchUsb(original));runCurrent();socket.challenge();socket.ready();runCurrent()
+        assertEquals(listOf(UsbTransport.ENDPOINT),attempts);assertEquals(UsbTransport.ENDPOINT,controller.state.value.activeEndpoint)
+        assertEquals(original,store.data.single());assertTrue(socket.sent.any{it.contains("\"mode\":\"resume\"")})
+        controller.disconnect();runCurrent();assertTrue(socket.closed);assertNull(controller.state.value.connectedId)
+    }
+    @Test fun usbAuthenticationFailureNeverFallsBackOrCreatesTrust() = runTest {
+        val store=trustedStore();val original=store.data.single();val attempts=mutableListOf<String>()
+        val controller=PairingController(store,identity,object:PairingTransport {
+            override suspend fun open(target:PairingTarget):SecureConnection{attempts.add(target.endpoint);throw SessionAuthenticationException("pin mismatch")}
+        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+        runCurrent();controller.switchUsb(original);runCurrent();assertEquals(listOf(UsbTransport.ENDPOINT),attempts)
+        assertNull(controller.state.value.connectedId);assertEquals(original,store.data.single())
+    }
     @Test fun originalTrustAutomaticallyResumesAfterColdStartAndSeveralDaysWithoutPairingToken() = runTest {
         val store=trustedStore();val original=store.data.single();var clock=100L
         repeat(2) {

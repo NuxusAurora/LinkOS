@@ -70,5 +70,6 @@
         "hex": "4c5053430101000000112233445566778899aabbccddeeff00000007000000000001e24000020003ffd8ffd9"
       }
     ]
-  }
+  },
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

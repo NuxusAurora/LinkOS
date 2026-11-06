@@ -83,7 +83,7 @@
     "payloadMaxBytes": 64000,
     "audioMaxBytes": 8192,
     "audioLength": "nonempty and even",
-    "transports": "Wi-Fi only; USB ADB forwarding is verification, not a physical USB transport"
+    "transports": "Wi-Fi or explicit USB debugging route (pairing-v1.usb); emulator validation does not prove physical USB."
   },
   "lifecycle": "stop/disconnect/revoke/timeout closes capture and native bridges; no permission inherited from discovery or reconnection; stale camera input becomes black after 2s",
   "cameraControl": "camera with nonempty entry and offset=0 flips the already confirmed streaming camera identified by entry. The control has a fresh id and camera state replies under that id; completed only after a new-lens frame is sent. Original request id, media sequence and microphone remain. Unknown/stopped/unconfirmed target or busy/missing lens fails; stop/disconnect cancels dependent controls. Older phones reject the duplicate camera request without stopping the original stream. Desktop local command is camera_flip; it serializes to this existing camera wire operation, preserving the four-feature hello.",
@@ -180,5 +180,6 @@
     "request": "Session album handle; offset=0, no digest or path.",
     "response": "One existing LPAV kind1 frame, sequence/time=0, valid JPEG <=160px each side and <=32768 bytes; then completed. Never camera/transfer/cleanup state.",
     "lifecycle": "Stop/disconnect/revoke cancels provider work and rejects late result."
-  }
+  },
+  "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

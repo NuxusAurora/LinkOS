@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
                             onTransports = pairing.runtime::setTransports, onBluetooth = {chooseBluetooth(it)},
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,
+                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
                             onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
-                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport,remoteNotifications=remoteNotifications)
+                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},remoteNotifications=remoteNotifications)
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,

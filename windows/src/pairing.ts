@@ -1,4 +1,5 @@
 import { mountFirewall } from "./firewall";
+import {mountUsb} from "./usb";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {connectionLabel} from "./connection-presentation.mjs";
 
@@ -8,7 +9,8 @@ type Qr = { svg: string; expires: number; key: string };
 
 export function mountPairing(host: HTMLElement, notify: (message: string) => void) {
   host.innerHTML = `<p id="session-detail" role="status" aria-live="polite">正在读取连接…</p>
-    <div class="pairing-actions transport-switch" role="group" aria-label="切换连接方式"><button id="connect-wifi" class="secondary" disabled>Wi-Fi</button><button id="connect-bluetooth" class="secondary" disabled>蓝牙</button></div>
+    <div class="pairing-actions transport-switch" role="group" aria-label="切换连接方式"><button id="connect-wifi" class="secondary" disabled>Wi-Fi</button><button id="connect-bluetooth" class="secondary" disabled>蓝牙</button><button id="connect-usb" class="secondary" aria-expanded="false" aria-controls="usb-panel">USB</button></div>
+    <section id="usb-panel" aria-label="USB 有线连接" hidden></section>
     <div class="trusted-panel"><h3>已绑定设备</h3><div id="trusted-devices">正在读取…</div></div>
     <div class="pairing-actions"><button id="qr-create" disabled>添加手机</button></div>
     <div id="qr-panel" hidden><p id="qr-hint" role="status"></p><div class="key-pairing"><h3>在手机输入 5 位配对码</h3><div id="pairing-key" aria-label="配对码"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
@@ -21,6 +23,8 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     </div></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
   mountFirewall(el("firewall-settings"), notify);
+  mountUsb(el("usb-panel"),notify);
+  el("connect-usb").addEventListener("click",()=>{const panel=el("usb-panel");panel.hidden=!panel.hidden;el("connect-usb").setAttribute("aria-expanded",String(!panel.hidden));});
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");
   let snapshot: SessionSnapshot | undefined;

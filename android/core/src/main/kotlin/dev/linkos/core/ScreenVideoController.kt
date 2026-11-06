@@ -32,7 +32,7 @@ class ScreenVideoController(private val closeCapture: (String) -> Unit, private 
     fun mediaGeneration(id:String)=synchronized(lock){check(current(id));generation}
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         control?.let {disconnected(it)};control=connection;this.target=target
-        mutable.value=ScreenState(target.serverId,target.name,target.endpoint.startsWith("wss://"),detail="选择电脑后开始投屏")
+        mutable.value=ScreenState(target.serverId,target.name,(target.endpoint.startsWith("wss://") || UsbTransport.isUsb(target.endpoint)),detail="选择电脑后开始投屏")
     }
     fun prepare(peer:String)=synchronized(lock) {
         val s=state.value;check(s.peer==peer && s.wifi && control!=null && !s.active)

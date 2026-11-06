@@ -115,6 +115,7 @@ pub struct Snapshot {
     running: bool, server_id: String, endpoint: String, pub addresses: Vec<String>, device_name: String,
     devices: Vec<DeviceSnapshot>, detail: String, qr_expires: Option<u64>,
     pub wifi_running: bool, pub bluetooth_running: bool, pub wifi_endpoint: String, bluetooth_endpoint: String,
+    pub usb_running:bool, pub usb_endpoint:String,
     key_discovery_port: Option<u16>,
     key_attempts_remaining: Option<u8>,
 }
@@ -146,6 +147,7 @@ pub struct SessionService {
     identity: String,
     changes: watch::Sender<u64>,
     wifi_task: Option<ServiceTask>,
+    usb_task: Option<ServiceTask>,
     key_task: Option<ServiceTask>,
     bluetooth_task: Option<ServiceTask>,
     bluetooth: Option<crate::rfcomm::Listener>,
@@ -160,7 +162,7 @@ impl SessionService {
         let video=Arc::new(crate::screen_video::Hub::default());let mirror=crate::mirror::Hub::new(video.clone());
         let peripherals=crate::peripherals::Hub::new(dir.clone(),files.clone());let album=crate::album_backup::Hub::new(peripherals.clone());
         Self { reverse_desktop:crate::reverse_desktop::Hub::new(), games:crate::games::Hub::new(dir.clone()), modules:crate::optional_modules::Hub::new(dir.clone()), album, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), port:53317, loopback_only:false, video, mirror, screen:Arc::new(crate::screen::Hub::default()), peripherals,files, chat:Arc::new(crate::chat::Hub::default()), clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), dir,
-            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new(), waiting_for_wifi:false }
+            shared:None, identity:String::new(), changes:watch::channel(0).0, wifi_task:None, usb_task:None, key_task:None, bluetooth_task:None, bluetooth:None, startup_notice:String::new(), waiting_for_wifi:false }
     }
     pub fn remember_channels(&mut self, wifi: Option<bool>, bluetooth: Option<bool>, ip: Option<String>) -> Result<(), String> {
         let mut settings = crate::connection_settings::ConnectionSettings::load(&self.dir)?;
@@ -226,17 +228,20 @@ impl SessionService {
         let mut devices=vec![]; let mut qr_expires=None; let mut key_attempts_remaining=None;
         let wifi_running=self.wifi_task.as_ref().is_some_and(ServiceTask::running);
         let bluetooth_running=self.bluetooth_task.as_ref().is_some_and(ServiceTask::running);
-        let running=wifi_running || bluetooth_running;
+        let usb_running=self.usb_task.as_ref().is_some_and(ServiceTask::running);
+        let usb_endpoint=if usb_running{protocol::USB_ENDPOINT.to_string()}else{String::new()};
+        let running=wifi_running || bluetooth_running || usb_running;
         let current_addresses=addresses();
         let wifi_endpoint=self.wifi_task.as_ref().filter(|s|s.running()).map(|s|current_endpoint(&s.endpoint,&current_addresses)).unwrap_or_default();
         let bluetooth_endpoint=self.bluetooth_task.as_ref().filter(|s|s.running()).map(|s|s.endpoint.clone()).unwrap_or_default();
-        let endpoint=if wifi_running {wifi_endpoint.clone()} else {bluetooth_endpoint.clone()};
+        let endpoint=if wifi_running {wifi_endpoint.clone()} else if bluetooth_running {bluetooth_endpoint.clone()}else{usb_endpoint.clone()};
         let mut detail=match (wifi_running,bluetooth_running) {
             (true,true)=>"Wi-Fi、蓝牙已开启".to_string(),
             (true,false)=>"Wi-Fi 已开启".into(),
             (false,true)=>"蓝牙已开启".into(),
             _=>"连接已关闭".into(),
         };
+        if usb_running {detail=if wifi_running||bluetooth_running{format!("{detail}；USB 已就绪")}else{"USB 已就绪".into()};}
         if let Some(shared)=&self.shared { if let Ok(s)=shared.lock() {
             devices=s.trust.list().into_iter().map(|device| {
                 let transport=s.sessions.values().find(|peer|peer.id==device.device_id).map(|peer|peer.transport.to_string());
@@ -250,7 +255,7 @@ impl SessionService {
         if self.waiting_for_wifi {detail.push_str("；Wi-Fi 等待网络恢复");}
         if let Some(error)=self.files.configuration_error(){detail=format!("{detail}；文件功能不可用：{error}");}
         let key_discovery_port=self.key_task.as_ref().filter(|s|s.running()).and_then(|s|s.endpoint.parse().ok());
-        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:current_addresses,device_name:crate::device_name::load(&self.dir).unwrap_or_default(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,key_discovery_port,key_attempts_remaining}
+        Snapshot {running,server_id:self.identity.clone(),endpoint,addresses:current_addresses,device_name:crate::device_name::load(&self.dir).unwrap_or_default(),devices,detail,qr_expires,wifi_running,bluetooth_running,wifi_endpoint,bluetooth_endpoint,usb_running,usb_endpoint,key_discovery_port,key_attempts_remaining}
     }
     fn shared_state(&mut self)->Result<Arc<Mutex<Shared>>,String> {
         if let Some(shared)=&self.shared {
@@ -311,12 +316,38 @@ impl SessionService {
         self.bluetooth_task=Some(ServiceTask {endpoint,cancel,task}); self.bluetooth=Some(listener);
         self.invalidate_qr(); Ok(self.snapshot())
     }
+    /// Separate loopback-only listener: USB never enables or changes the LAN listener.
+    pub async fn start_usb(&mut self)->Result<u16,String> {
+        if self.usb_task.as_ref().is_some_and(ServiceTask::running){return Err("USB 已开启，请先停止".into())}
+        self.stop_usb().await;
+        let identity=Identity::load(&self.dir,vec!["127.0.0.1".into()])?;
+        let shared=self.shared_state()?;
+        let listener=TcpListener::bind((Ipv4Addr::LOCALHOST,0)).await.map_err(|_|"无法准备 USB 监听")?;
+        let port=listener.local_addr().map_err(|_|"无法读取 USB 端口")?.port();
+        let(cancel,receiver)=watch::channel(false);self.identity=identity.id.clone();
+        let task=tokio::spawn(serve_transport(listener,TlsAcceptor::from(identity.config),identity.id,shared,receiver,self.changes.clone(),None,"USB"));
+        self.usb_task=Some(ServiceTask{endpoint:format!("wss://127.0.0.1:{port}/linkos"),cancel,task});
+        self.invalidate_qr();Ok(port)
+    }
+    pub async fn stop_usb(&mut self)->Snapshot {
+        if let Some(service)=self.usb_task.take(){service.stop().await;self.invalidate_qr();}
+        self.peripherals.wait_retired().await;
+        if !self.wifi_task.as_ref().is_some_and(ServiceTask::running){let _=self.games.stop().await;let _=self.modules.stop().await;self.reverse_desktop.shutdown().await;}
+        self.snapshot()
+    }
+    pub fn usb_qr(&mut self)->Result<QrDisplay,String> {
+        if !self.usb_task.as_ref().is_some_and(ServiceTask::running){return Err("请先连接 USB 设备".into())}
+        self.qr_at(crate::device_name::load(&self.dir)?,Some(protocol::USB_ENDPOINT.into()))
+    }
     pub fn qr(&mut self,name:String)->Result<QrDisplay,String> {
+        self.qr_at(name,None)
+    }
+    fn qr_at(&mut self,name:String,usb:Option<String>)->Result<QrDisplay,String> {
         if !protocol::valid_name(&name) {return Err("设备名称需为 1–64 UTF-8 字节且不含控制字符".into());}
         self.set_name(name.clone())?;
         let status=self.snapshot(); if !status.running {return Err("请先开启 Wi-Fi 或蓝牙服务".into());}
-        let alternate_endpoint=if status.wifi_running && status.bluetooth_running {status.bluetooth_endpoint} else {String::new()};
-        let qr=PairingQr {v:1,name,server_id:self.identity.clone(),endpoint:status.endpoint,alternate_endpoint,token:protocol::random()?,expires:now()+protocol::QR_TTL};
+        let alternate_endpoint=if usb.is_none() && status.wifi_running && status.bluetooth_running {status.bluetooth_endpoint} else {String::new()};
+        let qr=PairingQr {v:1,name,server_id:self.identity.clone(),endpoint:usb.unwrap_or(status.endpoint),alternate_endpoint,token:protocol::random()?,expires:now()+protocol::QR_TTL};
         qr.validate(now())?;
         let text=serde_json::to_string(&qr).map_err(|_|"二维码编码失败")?;
         let svg=qrcode::QrCode::new(text.as_bytes()).map_err(|_|"二维码生成失败")?.render::<qrcode::render::svg::Color>().min_dimensions(320,320).build();
@@ -356,9 +387,11 @@ impl SessionService {
         if let Some(service)=self.key_task.take() {service.stop().await;}
         if let Some(service)=self.wifi_task.take() {service.stop().await; self.invalidate_qr();}
         self.peripherals.wait_retired().await;
-        let _=self.games.stop().await;
-        let _=self.modules.stop().await;
-        self.reverse_desktop.shutdown().await;
+        if !self.usb_task.as_ref().is_some_and(ServiceTask::running){
+            let _=self.games.stop().await;
+            let _=self.modules.stop().await;
+            self.reverse_desktop.shutdown().await;
+        }
         self.snapshot()
     }
     pub async fn stop_bluetooth(&mut self)->Snapshot {
@@ -368,12 +401,12 @@ impl SessionService {
         self.snapshot()
     }
     pub async fn stop(&mut self)->Snapshot {
-        self.stop_wifi().await; self.stop_bluetooth().await;
+        self.stop_usb().await; self.stop_wifi().await; self.stop_bluetooth().await;
         if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None; s.sessions.clear();}}
         self.snapshot()
     }
 }
-impl Drop for SessionService {fn drop(&mut self){for service in [&self.wifi_task,&self.key_task,&self.bluetooth_task].into_iter().flatten(){let _=service.cancel.send(true);}}}
+impl Drop for SessionService {fn drop(&mut self){for service in [&self.usb_task,&self.wifi_task,&self.key_task,&self.bluetooth_task].into_iter().flatten(){let _=service.cancel.send(true);}}}
 
 fn lan_peer_allowed(interface:Ipv4Addr,ip:Ipv4Addr)->bool {
     if interface.is_loopback(){return ip.is_loopback()}
@@ -429,7 +462,10 @@ async fn bluetooth_bootstrap<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>
     Ok(None)
 }
 
-async fn serve(listener: TcpListener, mut tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, mut cancel: watch::Receiver<bool>, changes: watch::Sender<u64>, mut lan:Option<(PathBuf,Ipv4Addr)>) {
+async fn serve(listener: TcpListener, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, cancel: watch::Receiver<bool>, changes: watch::Sender<u64>, lan:Option<(PathBuf,Ipv4Addr)>) {
+    serve_transport(listener,tls,server_id,shared,cancel,changes,lan,"Wi-Fi").await
+}
+async fn serve_transport(listener: TcpListener, mut tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, mut cancel: watch::Receiver<bool>, changes: watch::Sender<u64>, mut lan:Option<(PathBuf,Ipv4Addr)>,transport:&'static str) {
     let slots = match shared.lock() { Ok(s) => s.slots.clone(), Err(_) => return }; let mut tasks = JoinSet::new();
     loop {
         tokio::select! {
@@ -449,7 +485,7 @@ async fn serve(listener: TcpListener, mut tls: TlsAcceptor, server_id: String, s
                 }
                 if let Ok(slot) = slots.clone().try_acquire_owned() {
                     let tls = tls.clone(); let id = server_id.clone(); let shared = shared.clone(); let changes = changes.clone();
-                    tasks.spawn(async move { let _slot = slot; let _ = connection(socket, tls, id, shared, changes).await; });
+                    tasks.spawn(async move { let _slot = slot; let _ = connection_transport(socket, tls, id, shared, changes,transport).await; });
                 }
                 // Global admission rate cap, including unauthenticated peers.
                 tokio::select! { _ = cancel.changed() => break, _ = tokio::time::sleep(Duration::from_millis(100)) => {} }
@@ -477,7 +513,7 @@ async fn media_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>
             let s=shared.lock().map_err(|_|"状态不可用")?;
             if s.fault.is_some() || !s.trust.contains(&device){return Err("媒体设备不可信".into())}
             let hub=s.video.clone();let(guard,session)=hub.join(&device,&selected,transport.clone())?;
-            if !s.sessions.get(&session).is_some_and(|p|p.id==device && p.transport=="Wi-Fi"){return Err("视频控制连接已关闭".into())}
+            if !s.sessions.get(&session).is_some_and(|p|p.id==device && protocol::broadband(p.transport)){return Err("视频控制连接已关闭".into())}
             (hub,guard,session)
         };
         ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session}).to_string().into())).await.map_err(|_|"媒体连接中断")?;
@@ -521,7 +557,7 @@ async fn mirror_audio_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
         let hub={let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some()||!s.trust.contains(&device){return Err("声音设备不可信".into())}s.mirror.clone()};
         let join=hub.clone();let target=device.clone();let local=transport.clone();
         let (guard,session)=tokio::task::spawn_blocking(move||join.join_audio(&target,&binding,local)).await.map_err(|_|"声音输出初始化失败")??;
-        {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some()||!s.trust.contains(&device)||!s.sessions.get(&session).is_some_and(|p|p.id==device&&p.transport=="Wi-Fi"){return Err("声音控制连接已关闭".into())}}
+        {let s=shared.lock().map_err(|_|"状态不可用")?;if s.fault.is_some()||!s.trust.contains(&device)||!s.sessions.get(&session).is_some_and(|p|p.id==device&&protocol::broadband(p.transport)){return Err("声音控制连接已关闭".into())}}
         ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session}).to_string().into())).await.map_err(|_|"声音连接中断")?;
         Ok::<_,String>((device,hub,guard,session))
     }).await.map_err(|_|"声音认证超时")??;
@@ -542,6 +578,9 @@ async fn mirror_audio_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite
 }
 
 async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>) -> Result<(), String> {
+    connection_transport(socket,tls,server_id,shared,changes,"Wi-Fi").await
+}
+async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: String, shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>,transport:&'static str) -> Result<(), String> {
     let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
         let config = WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
@@ -591,7 +630,7 @@ async fn connection(socket: TcpStream, tls: TlsAcceptor, server_id: String, shar
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
         Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,"Wi-Fi",automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -665,7 +704,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     }
     let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
     let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.receives_automatically(&id))};
-    let (_files_guard,mut output)=files.attach_stream(session_id.clone(),id.clone(),name,auto_receive,content_v1,transfer_window && transport=="Wi-Fi",transfer_stream && transport=="Wi-Fi");
+    let (_files_guard,mut output)=files.attach_stream(session_id.clone(),id.clone(),name,auto_receive,content_v1,transfer_window && protocol::broadband(transport),transfer_stream && protocol::broadband(transport));
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
     let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
@@ -679,13 +718,13 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let (_screen_guard,mut screen_output)=screen.attach(session_id.clone(),id.clone(),name,transport);
     let video=shared.lock().map_err(|_|"状态不可用")?.video.clone();
     let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
-    let (_video_guard,mut video_output)=video.attach(session_id.clone(),id.clone(),name,transport=="Wi-Fi");
+    let (_video_guard,mut video_output)=video.attach(session_id.clone(),id.clone(),name,protocol::broadband(transport));
     let mirror=shared.lock().map_err(|_|"状态不可用")?.mirror.clone();
-    let (_mirror_guard,mut mirror_output)=mirror.attach(session_id.clone(),id.clone(),mirror_enabled&&transport=="Wi-Fi");
+    let (_mirror_guard,mut mirror_output)=mirror.attach(session_id.clone(),id.clone(),mirror_enabled&&protocol::broadband(transport));
     let audio=shared.lock().map_err(|_|"状态不可用")?.audio.clone();
     let mut names=shared.lock().map_err(|_|"状态不可用")?.own_name.subscribe();
     let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
-    let (_audio_guard,mut audio_output)=audio.attach_experience(session_id.clone(),id.clone(),name,transport=="Wi-Fi",automatic_audio);
+    let (_audio_guard,mut audio_output)=audio.attach_experience(session_id.clone(),id.clone(),name,protocol::broadband(transport),automatic_audio);
     timeout(Duration::from_secs(15),ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into()))).await.map_err(|_|"写入超时")?.map_err(|_| "连接中断")?;
     if name_sync {
         let name=names.borrow_and_update().clone();
@@ -697,7 +736,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let games=shared.lock().map_err(|_|"状态不可用")?.games.clone();
     let (_game_guard,mut game_output)=if games_v1 {let(g,r)=games.attach(session_id.clone());(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let reverse_desktop=shared.lock().map_err(|_|"状态不可用")?.reverse_desktop.clone();
-    let (_desktop_guard,mut desktop_output)=if reverse_desktop_v1!=0 && transport=="Wi-Fi" {let profile=if reverse_desktop_v1==2{crate::reverse_desktop::Profile::Hd}else{crate::reverse_desktop::Profile::Legacy};let(g,r)=reverse_desktop.attach_profile(session_id.clone(),profile);(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
+    let (_desktop_guard,mut desktop_output)=if reverse_desktop_v1!=0 && protocol::broadband(transport) {let profile=if reverse_desktop_v1==2{crate::reverse_desktop::Profile::Hd}else{crate::reverse_desktop::Profile::Legacy};let(g,r)=reverse_desktop.attach_profile(session_id.clone(),profile);(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let (mut sink,mut reader)=ws.split();
     let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);
     let writer=async {
@@ -765,7 +804,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
                             let result=shared.lock().map_err(|_|"状态不可用")?.rename_peer(&session_id,name);
                             changes.send_modify(|v|*v=v.wrapping_add(1));result?;continue;
                         }
-                        if crate::reverse_desktop::handles(text){if reverse_desktop_v1==0 || transport!="Wi-Fi"{return Err("未协商使用电脑能力".into())}reverse_desktop.route(&session_id,text)?;continue;}
+                        if crate::reverse_desktop::handles(text){if reverse_desktop_v1==0 || !protocol::broadband(transport){return Err("未协商使用电脑能力".into())}reverse_desktop.route(&session_id,text)?;continue;}
                         if crate::games::handles(text){if games_v1{games.route(&session_id,text)?;}continue;}
                         if crate::optional_modules::handles(text){if !optional_modules{return Err("未协商组件通道".into())}modules.route(&session_id,text)?;continue;}
                         if crate::mirror_protocol::handles(text){mirror.route(&session_id,text)?;continue;}

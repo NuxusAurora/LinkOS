@@ -62,7 +62,7 @@ object AudioShareProtocol {
 class AudioShareController(private val close:(String)->Unit,private val play:(String,ByteArray)->Unit,private val now:()->Long={System.nanoTime()/1_000_000}):SessionExtension {
     private val lock=Any();private val mutable=MutableStateFlow(AudioShareState());val state=mutable.asStateFlow()
     private var socket:SecureConnection?=null;private var sent=0;private var acknowledged=-1;private var received=-1;private var deadline=0L
-    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let {disconnected(it)};socket=connection;mutable.value=AudioShareState(target.serverId,target.name,target.endpoint.startsWith("wss://"),automatic=connection.experienceV1)}
+    override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock){socket?.let {disconnected(it)};socket=connection;mutable.value=AudioShareState(target.serverId,target.name,(target.endpoint.startsWith("wss://") || UsbTransport.isUsb(target.endpoint)),automatic=connection.experienceV1)}
     fun prepare(anchor:String):String=synchronized(lock) {
         val s=state.value;check(socket!=null && s.wifi && !s.active && anchor in setOf("phone","computer")){"请先通过 Wi-Fi 连接电脑并停止旧共享"}
         val id=AudioShareProtocol.newId();sent=0;acknowledged=-1;received=-1;deadline=now()+10000

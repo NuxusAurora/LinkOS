@@ -93,7 +93,7 @@ class ReverseDesktopController(private val now:()->Long={System.nanoTime()/1_000
         this.connection=connection
         expectedView=0;seenFrame=0
         images.reset()
-        mutable.value=ReverseDesktopState(supported=connection.reverseDesktopV1 && !connection.androidPeerV1 && target.endpoint.startsWith("wss://"),detail=if(connection.reverseDesktopV1)"尚未开始"else"电脑版本不支持，请更新电脑端")
+        mutable.value=ReverseDesktopState(supported=connection.reverseDesktopV1 && !connection.androidPeerV1 && (target.endpoint.startsWith("wss://") || UsbTransport.isUsb(target.endpoint)),detail=if(connection.reverseDesktopV1)"尚未开始"else"电脑版本不支持，请更新电脑端")
     }
     @Synchronized override fun disconnected(connection:SecureConnection){if(this.connection!==connection)return;this.connection=null;images.reset();mutable.value=ReverseDesktopState(detail="电脑连接已断开")}
     override suspend fun frame(frame:SessionFrame)=receive(frame)

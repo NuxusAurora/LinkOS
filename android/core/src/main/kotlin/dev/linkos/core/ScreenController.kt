@@ -62,7 +62,7 @@ class ScreenController(private val closeCapture:(String)->Unit,private val now:(
     private var deadline=0L
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lock) {
         socket?.let {disconnected(it)};socket=connection
-        mutable.value=ScreenState(target.serverId,target.name,target.endpoint.startsWith("wss://"),detail="投屏需两端更新到支持投屏的版本")
+        mutable.value=ScreenState(target.serverId,target.name,(target.endpoint.startsWith("wss://") || UsbTransport.isUsb(target.endpoint)),detail="投屏需两端更新到支持投屏的版本")
     }
     fun prepare(peer:String):String=synchronized(lock) {
         val s=state.value;check(s.peer==peer && s.wifi && socket!=null && !s.active){"请先通过 Wi-Fi 连接所选电脑"}

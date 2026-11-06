@@ -23,7 +23,8 @@ class PairingClient(private val app: android.content.Context? = null, private va
     suspend fun openMirrorAudio(target:PairingTarget):ScreenVideoConnection=openWifi(target,true,true) as ScreenVideoConnection
     private suspend fun openWifi(target: PairingTarget, video: Boolean = false, mirrorAudio:Boolean=false): SecureConnection = suspendCancellableCoroutine { continuation ->
         PairingProtocol.validateEndpoint(target.endpoint)
-        val trust = PinnedTrust(target.serverId, java.net.URI(target.endpoint).host)
+        val endpoint=UsbTransport.websocket(target.endpoint)
+        val trust = PinnedTrust(target.serverId, java.net.URI(endpoint).host)
         val context = SSLContext.getInstance("TLSv1.3").apply { init(null, arrayOf<TrustManager>(trust), null) }
         val client = OkHttpClient.Builder()
             .apply {this@PairingClient.socketFactory?.let {socketFactory(it)}}
@@ -36,7 +37,7 @@ class PairingClient(private val app: android.content.Context? = null, private va
         val locallyClosing=AtomicBoolean(false)
         var peer = ByteArray(0)
         fun release() { client.dispatcher.executorService.shutdown(); client.connectionPool.evictAll() }
-        val request=Request.Builder().url(target.endpoint + if(video) "/media" else "")
+        val request=Request.Builder().url(endpoint + if(video) "/media" else "")
         if(!video)request.header("X-LinkOS-Reverse-Desktop-HD","1")
         if(!video){request.header("X-LinkOS-Reverse-Desktop","1");request.header("X-LinkOS-Route-Switch","1");request.header("X-LinkOS-Optional-Modules","1");request.header("X-LinkOS-Games","1");request.header("X-LinkOS-Android-Peer","1");request.header("X-LinkOS-Peer-Notifications","1");request.header("X-LinkOS-Experience","1");request.header("X-LinkOS-Name-Sync","1");request.header("X-LinkOS-Mirror","1");request.header("X-LinkOS-Content","1");request.header("X-LinkOS-Call-Notifications","1");request.header("X-LinkOS-Transfer-Window","1");request.header("X-LinkOS-Transfer-Stream","1")}
         if(mirrorAudio)request.header("X-LinkOS-Mirror-Audio","1")

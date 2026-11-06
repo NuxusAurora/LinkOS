@@ -52,7 +52,7 @@ fn status(id:&str,phase:&str,detail:&str)->Message {Message::Text(serde_json::js
 impl Hub {
     pub fn attach(self:&Arc<Self>,session:String,device:String,name:String,transport:&str)->(Guard,mpsc::Receiver<Message>) {
         let (tx,rx)=mpsc::channel(16);
-        self.state.lock().unwrap().peers.insert(session.clone(),Peer{device,name,wifi:transport=="Wi-Fi",output:tx,seen:BTreeSet::new()});
+        self.state.lock().unwrap().peers.insert(session.clone(),Peer{device,name,wifi:crate::session_protocol::broadband(transport),output:tx,seen:BTreeSet::new()});
         (Guard{hub:self.clone(),session},rx)
     }
     fn detach(&self,session:&str) {
