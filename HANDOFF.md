@@ -1182,3 +1182,5 @@ FIFO #143：core67/Rust48/前端2、两APK、lint0错误、独立原生/release�
 
 0.2.31/code34已由#1309原发布器及匹配双平台公告各一次发布，实际核验/网络限制集中Release_0.2.31_2026-10-28；main因另一任务workbook未提交暂未合入，源码分支codex/release-031保留。未代装日常/推送，RD-112与原更新矩阵待集中。
 2026-10-31 APK“使用我的电脑”首版第一阶段#1345通过（复用#1344未变回归）：可信Wi-Fi真实TLS/竖屏窗口/右侧切换/触控与中文/传统模式/停止回执重开/退出停止及恢复，限定解耦通过。双APK/lint、前端、Windows release构建通过；实体、桌面首页/托盘视觉与第三方窗口兼容性按[RD-114](docs/verification/Real_Device_Pending.md)待用户集中真机测试，实现a6f515b。准确范围、失败更正、源码/产物摘要和已清理17509文件/7906135521逻辑字节集中[本轮记录](docs/verification/Reverse_Desktop_2026-10-31.md)，维护见[反向链路指导](.agents/skills/linkos-feature-maintenance/references/reverse-desktop.md)。版本保持0.2.32/code35，未发布/日常安装/推送。
+2026-11-06通知回复完善已实现861c9ad：原动作/Wearable回复优先、原通知“打开并投屏”及“仅查看”提示，第一阶段#1389与限定解耦通过；真实API36 NLS/TLS/系统确认、取消/旧通知及复用原投屏11项通过。准确源码/产物、旧夹具失败更正及限制集中[记录](docs/verification/Notification_Reply_Completion_2026-11-06.md)，实体[RD-116](docs/verification/Real_Device_Pending.md#rd-116-电脑通知回复与投屏接续2026-11-06)待集中。实现基线eea401c；main已前进，下一步在本分支同步最新main并复验后合入。未发布/日常安装/推送，不能称微信/QQ真机送达通过。
+
