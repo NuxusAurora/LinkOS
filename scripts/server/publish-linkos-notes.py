@@ -34,7 +34,9 @@ def publish(root,expected,date):
         after=append(before.decode(),new,version).encode();pending=path.with_suffix('.linkos-pending');pending.write_bytes(after);pending.chmod(0o644);os.replace(pending,path)
         try:
             reply=subprocess.run(['curl','--fail','--silent','--show-error','--max-time','15','-H','Host: space.nuxusaurora.com','http://127.0.0.1:18787/projects/linkos/updates/'],check=True,capture_output=True)
-            if reply.stdout!=after:raise ValueError('Served announcement differs')
+            # Space nginx injects its existing routing bootstrap into HTML responses.
+            served=after.replace(b'<head>',b'<head><script src="/__aurora_route.js"></script>',1)
+            if reply.stdout!=served:raise ValueError('Served announcement differs')
         except BaseException:pending.write_bytes(before);pending.chmod(0o644);os.replace(pending,path);raise
         print(json.dumps({'status':'published','version':version,'page_sha256':hashlib.sha256(after).hexdigest(),'previous_sha256':expected}))
 if __name__=='__main__':
