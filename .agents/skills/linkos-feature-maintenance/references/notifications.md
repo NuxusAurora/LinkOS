@@ -6,7 +6,7 @@
 
 无reply的原contentIntent Activity可在同电脑已认证宽带/交互投屏能力下作为原button显示“打开并投屏”，电话类别/旧式系统电话排除。LinkApplication组合私有ScreenActivity及无正文确认通知；ScreenActivity先系统确认/真实streaming再消费原动作，已有投屏复用，声音默认关闭。取消/原通知更新/撤权/换peer/断线使旧票失效；手动取消只重新公布原通知新revision供再次显式点击，不重试原Intent。失败仅停止自己新建投屏。禁止读取聊天树、自动发送或任意Intent/包名API。当前原button协议/UI/API可直接复用，协议只补兼容语义，无新消息或字段。普通无动作“仅查看”，锁定状态用“再点击操作”。
 
-更新时按FIFO运行Node/TS、core/Rust、双APK/fixture/lint及通知四个浏览器脚本；`scripts/notification-device-test.py`现同时运行4项动作选择、原NLS/Wearable回复和原TLS回归，另起`android_notification_open_host`消费真实AVC并运行`NotificationOpenBridgeDeviceTest`：取消不打开、旧revision不采集、接受后原跨UID Activity、已有投屏不替换。独立CARGO_TARGET_DIR，显式emulator-5580/5582，原APK/监听/偏好恢复。媒体宿主不是Windows解码/物理输入验收；微信/QQ/OEM/中文/DPI仍第二阶段。
+更新时按FIFO运行Node/TS、core/Rust、双APK/fixture/lint及通知四个浏览器脚本；`scripts/notification-device-test.py`现同时运行4项动作选择、原NLS/Wearable回复和原TLS回归，另起`android_notification_open_host`消费真实AVC并运行`NotificationOpenBridgeDeviceTest`：取消不打开、旧revision不采集、接受后原跨UID Activity、已有投屏不替换。独立CARGO_TARGET_DIR，显式emulator-5580/5582，原APK/监听/偏好恢复。媒体宿主不是Windows解码/物理输入验收；微信/QQ/OEM/中文/DPI仍第二阶段。 当前0.2.34/code37合并工作树#1392全部11项及适用自动回归通过，#1393确认最新主线运行输入未变并通过18项发布脚本回归；限定解耦通过，实体统一RD-116。原始包/日志/截图已清理，按源码配方重建，不引用旧证据目录为可用文件。
 
 ## 2026-10-28 悬浮面板紧凑顶栏
 

@@ -26,4 +26,16 @@
 
 限定解耦复核通过：core仅增加就绪peer只读查询；原动作、签名、一次性票由通知适配器拥有；LinkRuntime以peer/精确projection-id查询及私有展示/清理回调组合，系统适配不导入ScreenActivity或Compose；UI只调用有界查询/消费/取消和原投屏命令。旧revision/断线/失权/取消不复活旧Intent，失败仅停自己创建的精确投屏ID。未新增任意Intent/包名API、循环依赖或跨功能共享可变状态。
 
-本轮启动前严格包清单为空，脚本按原状态移除本轮新安装包并恢复监听；更新偏好与临时peer在测试finally恢复/移除。自有宿主进程树原生查询0，AVD1256及qemu关闭后才以passed释放。原始资料/包暂用于最后main同步验证，交付后按项目规则清理，不保留为长期证据。
+本轮启动前严格包清单为空，脚本按原状态移除本轮新安装包并恢复监听；更新偏好与临时peer在测试finally恢复/移除。自有宿主进程树原生查询0，AVD1256及qemu关闭后才以passed释放。
+
+## 最新主线合并工作树复验
+
+保留双方历史同步main `f7d8b271243c6af852845e37a38fab5c55577020`（0.2.34/code37），#1392第一阶段通过后立即提交合并结果 `d26137d635a2cd99c074e84974decc8ea40b9886`。51个变动输入的LF归一文件摘要映射集合SHA256为 `98e274ed3d3b17a2f929c1988350d43bdbfd760560297981d9dd9f1ed6db9919`，测试前后相同。
+
+#1392重新通过Node39、TypeScript/Vite、core211、双APK/fixture构建与lint零错误、Rust通知13/chat5/transfer25/clipboard15（transfer/clipboard各一个手工桥忽略），以及官方API36上全部11项真实NLS/TLS/MediaProjection仪器测试。浏览器四组复用未变输入的先前通过结果。沿用上述命令，设备脚本票号1392、输出子目录device-merged。新版APK SHA256 `0c76a9b320f71542a979571f7ad7f0835e2097101c4fdab0fa356328f094e245`，测试APK及fixture摘要与#1389相同。安装前严格包清单为空，结束恢复该原状态及监听/偏好，宿主树进程0，自有AVD44180/qemu停止后释放票。
+
+随后同步main `3d153d14fed3ec53132ce23d686787e616752345`，运行时与发布资源共361个文件逐个原始SHA256完全一致，未改变#1392的应用输入或上述APK。#1393通过release-publication13与update-routes5项本地回归，无设备操作或外部发布；释放后提交 `a9ec311` 保留最新发布收尾记录。真实Windows解码/输入、微信/QQ/OEM、消息送达和DPI仍为RD-116待用户集中真机测试。未发布、未替换日常安装、未推送Git。
+
+## 产物清理
+
+所有测试票释放、无任务进程依赖后，核对精确绝对路径、Git无跟踪及无重解析点，删除本任务 .builds/notification-reply-completion-20261106 与工作树的 ndroid/.gradle、三个模块build、windows/dist、windows/src-tauri/gen，共11324文件、6834950966逻辑字节。另仅解除自有windows/node_modules junction，共享目标及Gradle/Cargo下载依赖保持。所有目标已核对不存在；原始截图、日志、报告、包、备份及摘要清单已不可用，仅保留本文文字结论/摘要及源码测试配方。未测量实际磁盘净释放量。管理worktree在合入后按工具归档结果登记。
