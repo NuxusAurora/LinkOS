@@ -156,7 +156,7 @@
       "method": "POST",
       "path": "/v1/shell-send",
       "body": {
-        "paths": "1..20 unique absolute ordinary local DOS file paths; UTF8 total <=12000 bytes, each <=4096, no reparse points, each <=2GiB"
+        "paths": "1..20 unique absolute ordinary local DOS file paths; UTF8 total <=12000 bytes, each <=4096, no reparse points, each within transfer-v1 limits.file_bytes (100 GB)"
       },
       "result": "Atomically stage one batch and show main window; explicit confirmation required. Reject while a pending/sending batch exists. Isolated instances restrict sources to own fixtures."
     },
@@ -231,7 +231,7 @@
       "path": "/v1/mirror/files",
       "body": {
         "id": "current hex32",
-        "paths": "1..20 absolute ordinary local file paths; transfer-v1 bound2GiB",
+        "paths": "1..20 absolute ordinary local file paths; each within transfer-v1 limits.file_bytes (100 GB)",
         "mode": "content|share|save",
         "editor": "current positive editor for content,zero otherwise"
       },

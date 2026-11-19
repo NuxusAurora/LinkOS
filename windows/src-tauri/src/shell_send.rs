@@ -21,7 +21,7 @@ pub fn validate(paths:&[String],fixtures:Option<&Path>)->Result<Vec<FileRow>,Str
         if root.as_ref().is_some_and(|root|!resolved.starts_with(root)){return Err("测试发送只能使用当前实例 fixtures 文件".into())}
         if !seen.insert(resolved.to_string_lossy().to_lowercase()){return Err("所选文件重复".into())}
         let meta=std::fs::metadata(&resolved).map_err(|_|"所选文件不可读")?;
-        if !meta.is_file()||meta.len()>crate::transfer_protocol::MAX_FILE{return Err("请选择不超过 2 GiB 的普通文件".into())}
+        if !meta.is_file()||meta.len()>crate::transfer_protocol::MAX_FILE{return Err(format!("请选择不超过 {} 的普通文件", crate::transfer_protocol::MAX_FILE_LABEL))}
         let name=p.file_name().and_then(|n|n.to_str()).ok_or("文件名称无效")?.to_string();
         if !crate::transfer_protocol::valid_name(&name){return Err("文件名不支持，请缩短或修改后重试".into())}
         rows.push(FileRow{name,size:meta.len(),phase:"pending".into(),bytes:0});

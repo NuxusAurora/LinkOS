@@ -227,7 +227,7 @@ impl Hub {
         self.checkpoint("backing_up").await?;self.persist().await?;Ok(())
     }
     async fn save(&self,entry:&Entry)->Result<(),String>{
-        if entry.size>2_147_483_648{return Err("超过单文件 2 GiB 上限，手机原文件保留".into())}
+        if entry.size>crate::transfer_protocol::MAX_FILE{return Err(format!("超过单文件 {} 上限，手机原文件保留", crate::transfer_protocol::MAX_FILE_LABEL))}
         let row=self.request("album_fetch",&entry.id,0,"",false).await?;
         self.check()?;
         let source=PathBuf::from(row.location);let dir=PathBuf::from(self.snapshot().directory);

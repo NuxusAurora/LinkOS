@@ -1,9 +1,9 @@
 {
   "version": 1,
   "transport": "Authenticated pairing-v1 WSS or bluetooth-session-v1 pinned TLS/RFCOMM; control text <=4096 UTF-8 bytes; binary message <=65576 bytes",
-  "limits": {"file_bytes": 2147483648, "chunk_bytes": 65536, "active_per_session": 1, "active_on_windows": 2, "decision_timeout_seconds": 120, "chunk_timeout_seconds": 30},
+  "limits": {"file_bytes": 100000000000, "chunk_bytes": 65536, "active_per_session": 1, "active_on_windows": 2, "decision_timeout_seconds": 120, "chunk_timeout_seconds": 30},
   "control": {
-    "offer": {"v": 1, "type": "offer", "id": "32 lowercase hexadecimal characters", "name": "1..180 UTF-8 bytes, safe leaf name", "size": "integer 0..2147483648", "sha256": "64 lowercase hexadecimal characters"},
+    "offer": {"v": 1, "type": "offer", "id": "32 lowercase hexadecimal characters", "name": "1..180 UTF-8 bytes, safe leaf name", "size": "integer 0..100000000000", "sha256": "64 lowercase hexadecimal characters"},
     "accept": ["v", "type", "id"], "reject": ["v", "type", "id"],
     "ack": ["v", "type", "id", "offset"], "finish": ["v", "type", "id"],
     "complete": ["v", "type", "id"], "cancel": ["v", "type", "id"],
@@ -47,10 +47,18 @@
     "negotiation": "Optional pinned Wi-Fi control upgrade X-LinkOS-Content: 1 request/echo, or Bluetooth TLS ALPN linkos-content-v1 (also implies name sync). No media socket capability. Absent negotiation: original offer only, no new content field.",
     "offer_extension": {"content":{"purpose":"clipboard|save","mime":"image/png|image/jpeg|image/webp|image/gif|image/bmp|video/mp4|video/webm|video/3gpp|application/octet-stream (save only)"}},
     "clipboard": "One new media item; both clipboard modes on and selected trusted peer required. Image <=33554432 bytes, video <=268435456 bytes, nonempty. Private receiver-owned cache and native clipboard apply after size/SHA256 verification. complete only after successful OS apply. New local copy, setting/session epoch change or revoke invalidates old work. No album save, history, reconnect replay or forwarding. Target apps must accept image/file/URI paste; Android background reads still require actual window focus.",
-    "save": "Explicit floating-ball drop/local API only, <=2GiB. Receiver Android publishes validated images to Pictures/LinkOS, videos to Movies/LinkOS, ordinary files to Download/LinkOS, without overwriting. Existing trusted auto-receive opt-out remains effective. Native/media validation and final publication must succeed before complete.",
+    "save": "Explicit floating-ball drop/local API only, within limits.file_bytes (100 GB). Receiver Android publishes validated images to Pictures/LinkOS, videos to Movies/LinkOS, ordinary files to Download/LinkOS, without overwriting. Existing trusted auto-receive opt-out remains effective. Native/media validation and final publication must succeed before complete.",
     "strict": "content must be an object with exactly purpose and mime, strings, no duplicate/unknown fields; null rejected. Never interpret sender paths/URIs as receiver storage locations. All bytes continue existing binary chunks/ACK/hash; no Base64 or large text-frame exception."
   },
   "name_rules": "Reject blank, dot/dot-dot, leading/trailing whitespace, trailing dot, controls, slash/backslash, colon, angle brackets, quote, pipe, question mark, asterisk; reject case-insensitive CON/PRN/AUX/NUL/COM1..9/LPT1..9 before first dot; reject >180 UTF-8 bytes. Use receiver-owned directory and generated staging name; duplicate final names get suffix and never replace existing content.",
+  "file_size_vectors": [
+    [0, true],
+    [2147483649, true],
+    [4294967296, true],
+    [99999999999, true],
+    [100000000000, true],
+    [100000000001, false]
+  ],
   "vectors": {
     "id": "00112233445566778899aabbccddeeff",
     "empty_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",

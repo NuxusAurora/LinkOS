@@ -6,7 +6,8 @@ pub fn valid_ack(offset:u64,confirmed:u64,sent:u64,size:u64,window:bool)->bool {
     offset>confirmed && offset<=sent && if window {offset%CHUNK as u64==0 || offset==size} else {offset==sent}
 }
 pub const HEADER: usize = 40;
-pub const MAX_FILE: u64 = 2 * 1024 * 1024 * 1024;
+pub const MAX_FILE: u64 = 100_000_000_000;
+pub const MAX_FILE_LABEL: &str = "100 GB";
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -79,6 +80,40 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test]
+    fn shared_file_size_limits() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
+        assert_eq!(contract["limits"]["file_bytes"].as_u64().unwrap(), MAX_FILE);
+        let id = contract["vectors"]["id"].as_str().unwrap();
+        let payload = b"x";
+        for vector in contract["file_size_vectors"].as_array().unwrap() {
+            let size = vector[0].as_u64().unwrap();
+            let valid = vector[1].as_bool().unwrap();
+            for content in [None, Some(Content::for_name("large.bin", "save"))] {
+                let offer = Control::Offer {
+                    v: 1, id: id.into(), name: "large.bin".into(), size,
+                    sha256: "0".repeat(64), content,
+                };
+                assert_eq!(Control::parse(&offer.text()).is_ok(), valid, "offer size {size}");
+            }
+            let ack = Control::Ack { v: 1, id: id.into(), offset: size };
+            assert_eq!(Control::parse(&ack.text()).is_ok(), valid, "ACK offset {size}");
+            if size == 0 {
+                continue;
+            }
+            let offset = size - 1;
+            if valid {
+                let encoded = chunk(id, offset, payload).unwrap();
+                assert_eq!(decode(&encoded).unwrap(), (id, offset, &payload[..]));
+            } else {
+                assert!(chunk(id, offset, payload).is_err());
+                let mut forged = chunk(id, 0, payload).unwrap();
+                forged[32..HEADER].copy_from_slice(&offset.to_be_bytes());
+                assert!(decode(&forged).is_err());
+            }
+        }
+    }
+
     #[test] fn shared_window_ack_vectors(){
         let j:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();let w=&j["window"];
         assert_eq!(w["in_flight_bytes"].as_u64().unwrap(),WINDOW_BYTES);assert_eq!(w["ack_bytes"].as_u64().unwrap(),ACK_BYTES);

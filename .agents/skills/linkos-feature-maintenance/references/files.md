@@ -2,6 +2,12 @@
 
 # 双向文件与动态界面更新指导
 
+## 单文件 100 GB（2026-11-19）
+
+普通发送、右键发送、投屏拖入、显式保存到手机、共享目录和相册下载沿用双端 transfer-v1 上限。大于原 2 GiB 的文件要求发送和接收两端都更新。TransferProtocol 与 transfer_protocol 保持 64 位大小/偏移和 64 KiB 流式分块。图片/视频剪贴板继续按 32/256 MiB 规则检查。投屏插入应用及收件缩略图各有独立的大小限制。
+
+更新上限时同步协议 limits.file_bytes、双端常量、入口提示与 file_size_vectors。FIFO 后运行 Kotlin TransferProtocolTest、Rust transfer_protocol 和传输/相册回归，显式 API36 运行 scripts/sprint3-device-test.ps1 检查双向存储及 SHA-256。共享向量可检查恰好 100 GB 和超限 1 字节，无需创建同等大小的夹具。
+
 ## 连续流式传输（2026-10-24）
 
 当前状态集中 `docs/verification/Transfer_Stream_2026-10-24.md`。`PairingClient`/`session.rs::connection`精确请求/回显 `X-LinkOS-Transfer-Stream: 1`，固定TLS Wi-Fi控制通道ready后使用。`SecureConnection.transferStreamV1`/只读`queuedBytes`及`Hub.attach_stream`向原Engine传能力；缺省继续窗口/单块，蓝牙/媒体不协商。契约 `transfer-v1.stream` / `pairing-v1.transfer_stream_capability`，消息字段不变。
@@ -73,7 +79,7 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 ## 协议与状态机
 
 - Rust `windows/src-tauri/src/transfer_protocol.rs` / Kotlin `android/core/src/main/kotlin/dev/linkos/core/TransferProtocol.kt` 纯校验，不能依赖 UI、BLE 或存储；两端读取同一契约向量。改字段先改契约、两端实现与测试，不单边升级。
-- id 为 32 位小写十六进制；offer 含名称、大小、SHA-256；控制文本最多 4096 字节，拒绝重复/未知字段与错误类型。二进制头为 32 ASCII id + 8 字节大端偏移，负载 1–65536 字节。文件最多 2 GiB，offset 必须连续；接受前不发数据、不创建收件。
+- id 为 32 位小写十六进制；offer 含名称、大小、SHA-256；控制文本最多 4096 字节，拒绝重复/未知字段与错误类型。二进制头为 32 ASCII id + 8 字节大端偏移，负载 1–65536 字节。文件最多 100 GB（100,000,000,000 字节，含边界），offset 必须连续；接受前不发数据、不创建收件。
 - 发送：preparing（流式哈希）→ waiting → transferring（旧端/蓝牙逐块 ACK，协商Wi-Fi累计 ACK）→ verifying（等 complete）→ completed。接收：offered → 接收意图 → transferring → 校验 + 保存 → completed。拒绝/取消/错误终结任务，允许重新选取发送；发送端不得在发完数据时提前宣称完成。
 - 120 秒决定超时、30 秒块超时；每连接一个任务，Windows 全局两个许可；输入/输出 Channel 8。不做恢复/断点续传。对端 busy/错误不能被解释成接受。
 - 拒绝穿越/绝对路径、控制字符、Windows 保留设备名、尾随空格/点；叶名称上限 180 UTF-8 字节。目录只由本地用户/系统适配器提供。重名另存；不覆盖、不自动打开、不执行。

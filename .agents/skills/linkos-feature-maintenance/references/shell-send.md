@@ -9,7 +9,7 @@
 - `shell_drop.rs`：STA COM IClassFactory/IDropTarget、CF_HDROP完整多选、55秒超时、撤销注册/释放介质。COPY效果，不移动源。CLSID `{EA08A10B-C380-4F80-AF85-BC7D497FA541}` 与注册、NSIS卸载保持一致。
 - `shell_launch.rs`：严格 `--send-files -- <paths...>`、`--shell-drop-server [-Embedding]`，Unicode/空格无损。helper无身份/托盘；DPAPI loopback转交，连接前才允许冷启动，发请求后不确定结果不重试。main保留desktop_runtime规范化及身份创建前的单实例检查。测试保留 `--test-instance <id>`，只用自己的状态。
 - `shell_registration.rs`：正常已安装版仅在当前用户 `Software/Classes/*/shell/LinkOS.SendDrop` 及独占CLSID/LocalServer32注册；命令EXE带引号，ServerExecutable不带引号。`shell-send-settings.json` version1/enabled，默认启用；错误短状态且隔离。测试和未安装版不修改日常菜单；注册回归用私有HKCU根。
-- `shell_send.rs`：单个内存批次pending→sending→completed/failed/cancelled，待确认300秒过期。整体校验1–20唯一普通本机文件、重解析路径、每文件2GiB、单路径4096/总12000 UTF8字节及API体积。路径不落盘、不在快照导出。确认一次，固定设备，失败/断线/取消停止余下项；已完成收件保留。
+- `shell_send.rs`：单个内存批次pending→sending→completed/failed/cancelled，待确认300秒过期。整体校验1–20唯一普通本机文件、重解析路径、每文件100 GB、单路径4096/总12000 UTF8字节及API体积。路径不落盘、不在快照导出。确认一次，固定设备，失败/断线/取消停止余下项；已完成收件保留。
 - `transfer::Hub::send_tracked`仍唯一拥有安全连接和字节协议。SendHandle持有原连接存活信息、引擎更新的单条只读进度快照和独占取消token；预留失败归属本ID，终态不受广播溢出/后续任务覆盖，Engine.clear及handle释放回收。不得按“当前手机”重新选路或全设备取消。文件名沿用transfer-v1的180 UTF8字节等约束。右键用普通Send，保存收件目录；相册入口仍是媒体save。
 - `shell_send_commands.rs`/main：严格API/Tauri适配和窗口组合，`protocol/desktop-api-v1.json`与`scripts/desktop-api.py`同步。禁止任意注册路径、执行命令或自动发送参数。
 - `windows/src/shell-send.ts/.css`：命令/只读快照、独立目标、44px操作区和窄窗/长文件名；相同状态不重建焦点；离线/stale禁确认，发送锁目标；dispose释放轮询/订阅，避免与其他dialog叠加。progress和文字终态不能只用颜色。

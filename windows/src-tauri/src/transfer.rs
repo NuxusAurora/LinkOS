@@ -268,11 +268,11 @@ impl Engine {
                 self.progress("preparing",0,"正在校验所选文件…");
                 let mut file=File::open(path).await.map_err(|_|"无法读取所选文件")?;
                 let meta=file.metadata().await.map_err(|_|"无法读取文件大小")?;
-                if !meta.is_file() || meta.len()>MAX_FILE {return Err("请选择不超过 2 GiB 的普通文件".into());}
+                if !meta.is_file() || meta.len()>MAX_FILE {return Err(format!("请选择不超过 {} 的普通文件", protocol::MAX_FILE_LABEL));}
                 if self.active.as_ref().unwrap().offer.content().is_some_and(|c|!c.valid(meta.len())){return Err("媒体格式或剪贴板大小不支持".into())}
                 if let Control::Offer{size,..}=&mut self.active.as_mut().unwrap().offer{*size=meta.len();}
                 let mut hash=Sha256::new();let mut buffer=vec![0u8;CHUNK];let mut total=0;
-                loop {if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err("文件过大".into());}hash.update(&buffer[..n]);}
+                loop {if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err(format!("单个文件超过 {}", protocol::MAX_FILE_LABEL));}hash.update(&buffer[..n]);}
                 if total!=meta.len() {return Err("文件已变化，请重新选择".into());}
                 file.rewind().await.map_err(|_|"文件不支持重新读取")?;
                 if let Some(a)=&mut self.active {if let Control::Offer{sha256,..}=&mut a.offer {*sha256=format!("{:x}",hash.finalize());}a.send=Some(Sending {file,offset:0,awaiting:0,accepted:false,finished:false});a.deadline=Instant::now()+Duration::from_secs(120);}

@@ -56,6 +56,8 @@ pub struct ResultRow {
     pub audio_dropped_packets: u64,
     pub preview: String,
 }
+const FILE_PREPARE_SECONDS: u64 = 2 * 60 * 60;
+
 struct Task {
     row: ResultRow,
     session: String,
@@ -384,7 +386,14 @@ impl Hub {
                 row,
                 session:session.clone(),
                 deadline: Instant::now()
-                    + Duration::from_secs(if op == "photo" || op=="album_delete" || op=="album_commit" || op=="album_verify" { 600 } else if op=="album_thumbnail" {6} else if op=="camera_flip" {15} else { 60 }),
+                    + Duration::from_secs(match op {
+                        // The phone must hash the full original before verification or cleanup.
+                        "album_verify" | "album_delete" | "album_commit" => FILE_PREPARE_SECONDS,
+                        "photo" => 600,
+                        "album_thumbnail" => 6,
+                        "camera_flip" => 15,
+                        _ => 60,
+                    }),
                 last_seq: None,
                 last_time: 0,
                 last_frame: Instant::now(),
@@ -615,7 +624,9 @@ impl Hub {
                 }
                 t.row.transfer = transfer.clone();
                 t.row.phase = "transferring".into();
-                t.deadline = Instant::now() + Duration::from_secs(600);
+                // Fetch delivers the transfer ID before hashing, so no receive progress exists yet.
+                let prepare_seconds = if t.row.op == "photo" { 600 } else { FILE_PREPARE_SECONDS };
+                t.deadline = Instant::now() + Duration::from_secs(prepare_seconds);
                 let device = t.row.device.clone();
                 let mut events = self.files.subscribe();
                 let hub = self.clone();

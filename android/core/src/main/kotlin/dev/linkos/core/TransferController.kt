@@ -103,7 +103,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     val random=ByteArray(16).also {SecureRandom().nextBytes(it)};val id=random.joinToString("") {"%02x".format(it)}
                     begin(FileControl("offer",id,name=input.file.name,content=input.file.content),"send");publish("preparing",0,"正在校验所选文件…");input.started(id)
                     val digest=MessageDigest.getInstance("SHA-256");var size=0L;val buffer=ByteArray(TransferProtocol.CHUNK)
-                    input.file.open().use { stream -> while(true) {currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};val n=stream.read(buffer);if(n<0)break;if(n==0)continue;size+=n;require(size<=TransferProtocol.MAX_FILE) {"文件超过 2 GiB 上限"};digest.update(buffer,0,n)} }
+                    input.file.open().use { stream -> while(true) {currentCoroutineContext().ensureActive();if(cancelled.get()) {end("cancelled","已取消发送");return};val n=stream.read(buffer);if(n<0)break;if(n==0)continue;size+=n;require(size<=TransferProtocol.MAX_FILE) {"单个文件超过 ${TransferProtocol.MAX_FILE_LABEL}"};digest.update(buffer,0,n)} }
                     source=input.file.open();offer=offer!!.copy(size=size,sha256=digest.digest().joinToString("") {"%02x".format(it)})
                     currentCoroutineContext().ensureActive();check(input.file.valid()){ "复制内容已变化，请重新复制" };if(cancelled.get()) {end("cancelled","已取消发送");return};emit(offer!!);deadline=nanos()+120_000_000_000;publish("waiting",0,"等待对方接收")
                 }

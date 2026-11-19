@@ -70,7 +70,7 @@ class AlbumMedia(private val context:Context,private val enabled:(String)->Boole
         return synchronized(this){check(owner==peer) {"相册清单已失效，请重新备份"};PeripheralProtocol.listingPage(items.values.map {it.row},offset)}
     }
     @Synchronized private fun item(peer:String,id:String):Item {allowed(peer);return items[id]?.takeIf {it.peer==peer}?:error("相册条目已失效，请重新备份")}
-    fun file(peer:String,id:String):Uri {val i=item(peer,id);check(i.row.size<=TransferProtocol.MAX_FILE) {"单个文件超过 2 GiB，手机原文件已保留"};return i.uri}
+    fun file(peer:String,id:String):Uri {val i=item(peer,id);check(i.row.size<=TransferProtocol.MAX_FILE) {"单个文件超过 ${TransferProtocol.MAX_FILE_LABEL}，手机原文件已保留"};return i.uri}
     private fun digest(i:Item,active:()->Boolean):String {
         check(active()) {"请求已取消"}
         val hash=MessageDigest.getInstance("SHA-256");var size=0L

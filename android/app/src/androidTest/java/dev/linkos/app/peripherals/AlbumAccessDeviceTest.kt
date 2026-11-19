@@ -41,7 +41,7 @@ class AlbumAccessDeviceTest {
             val reply=sent.last()
             assertTrue(reply,reply.contains("\"phase\":\"failed\""))
             assertTrue(reply,reply.contains("共享存储已关闭，请在手机为这台电脑开启共享存储"))
-            assertFalse(reply,reply.contains("2 GiB"))
+            assertFalse(reply,reply.contains(dev.linkos.core.TransferProtocol.MAX_FILE_LABEL))
             assertFalse(sent.any {it.contains("peripheral_listing") || it.contains("peripheral_delivery")})
         } finally {
             controller.disconnected(socket)

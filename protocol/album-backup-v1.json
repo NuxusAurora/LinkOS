@@ -3,7 +3,7 @@
   "scope": "Authenticated trusted session. Optional image/video album backup to PC; keep phone originals by default. Ordinary folders stay read-only.",
   "operations": {
     "album": "MediaStore images+videos, exclude pending/trashed, all-files access plus per-peer sharing enabled; paged <=4096 UTF-8 bytes, <=50 rows, <=20000 items (overflow fails before transfer). offset=0 refreshes session-scoped random handles.",
-    "album_fetch": "entry is session media handle. Transfer-v1 exact request/transfer binding and verified atomic receive, <=2 GiB/file.",
+    "album_fetch": "entry is session media handle. Transfer-v1 exact request/transfer binding and verified atomic receive, within transfer-v1 limits.file_bytes (100 GB/file).",
     "album_verify": "sha256 lowercase 64 hex; hashes phone current bytes and size. Only matching verified handles can enter cleanup.",
     "album_delete": "User separately confirmed exact batch and one-shot token on desktop. Hash PC copy first; Android system WRITE request grants only this item, no deletion yet; ready means permission granted, not deleted.",
     "album_commit": "entry addresses ready album_delete request ID, matching sha256. Computer rehashes final copy AFTER Android grant, then phone hashes current media AGAIN before resolver.delete. Complete both request IDs. Disconnect/cancel/revoke/changed/missing/unverified fail closed.",

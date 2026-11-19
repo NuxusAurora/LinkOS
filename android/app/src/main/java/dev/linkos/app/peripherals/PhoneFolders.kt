@@ -83,7 +83,7 @@ class PhoneFolders(private val context:Context) {
     }
     @Synchronized fun file(peer:String,id:String):Pair<Uri,String> {
         if(storage.owns(id))return storage.file(peer,id)
-        val h=handle(peer,id);folderCheck(!h.row.directory && h.row.size<=dev.linkos.core.TransferProtocol.MAX_FILE,"只能打开不超过 2 GiB 的文件")
+        val h=handle(peer,id);folderCheck(!h.row.directory && h.row.size<=dev.linkos.core.TransferProtocol.MAX_FILE,"只能打开不超过 ${dev.linkos.core.TransferProtocol.MAX_FILE_LABEL} 的文件")
         folderCheck(dev.linkos.core.TransferProtocol.validName(h.row.name),"文件名称无法在电脑保存，请先重命名")
         return DocumentsContract.buildDocumentUriUsingTree(h.tree,h.document) to h.row.name
     }

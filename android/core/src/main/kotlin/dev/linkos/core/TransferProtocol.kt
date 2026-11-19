@@ -26,7 +26,8 @@ object TransferProtocol {
     fun validAck(offset:Long,confirmed:Long,sent:Long,size:Long,window:Boolean) =
         offset>confirmed && offset<=sent && (if(window) offset%CHUNK==0L || offset==size else offset==sent)
     const val HEADER = 40
-    const val MAX_FILE = 2147483648L
+    const val MAX_FILE = 100_000_000_000L
+    const val MAX_FILE_LABEL = "100 GB"
     fun validId(id: String) = id.matches(Regex("[0-9a-f]{32}"))
     fun validName(name: String): Boolean {
         if (name.isEmpty() || name.toByteArray().size > 180 || name.trim() != name || name in listOf(".","..") || name.endsWith('.') || name.any { Character.isISOControl(it) || it in "\\/:<>\"|?*" }) return false

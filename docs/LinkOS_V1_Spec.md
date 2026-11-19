@@ -53,7 +53,7 @@ Android Room 保存 device_id、device_name、public_key、last_seen；私钥放
 
 Android Storage Access Framework / Windows 原生文件选择器选择用户文件；图片、视频、PDF、ZIP、普通文件统一走双向流式分块传输。按用户追加授权，认证可信设备默认自动接收，可关闭恢复逐文件确认，身份与 SHA-256 检查保持。Windows 目录为用户 Documents/LinkOS/Received，可配置；Android 使用 MediaStore 的 Download/LinkOS/Received，用户可在本应用列表直接点开，不自动执行文件。顶部进度胶囊可展开/收起，显示真实字节、进度与耗时，完成后收起；保留 Compose / Tauri 技术栈。
 
-契约为 `protocol/transfer-v1.json`：包含 id、名称、长度、SHA-256、分块偏移、确认、取消和错误。2 GiB 上限、64 KiB 二进制分块、逐块 ACK；每连接一个任务，Windows 最多两个任务；决定超时 120 秒、块超时 30 秒。不做断点续传。拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后发布，取消/断连清理。Android OkHttp 在应用回调前组帧，不能把合法分块的缓冲限制当成恶意服务端的严格内存上限。
+契约为 `protocol/transfer-v1.json`：包含 id、名称、长度、SHA-256、分块偏移、确认、取消和错误。100 GB 上限、64 KiB 二进制分块、逐块 ACK；每连接一个任务，Windows 最多两个任务；决定超时 120 秒、块超时 30 秒。不做断点续传。拒绝路径穿越、保留设备名、绝对路径；重名不覆盖；临时文件校验后发布，取消/断连清理。Android OkHttp 在应用回调前组帧，不能把合法分块的缓冲限制当成恶意服务端的严格内存上限。
 
 验收：100 MiB 视频哈希一致；显示耗时、平均吞吐和内存峰值，不预先承诺网速；取消、重名、断网、磁盘满、恶意路径测试。
 

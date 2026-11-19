@@ -241,7 +241,7 @@ GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；�
 
 先申请同worktree全局FIFO，构建core/Rust/前端、双APK/lint及正式EXE；headless LinkOS_API36/emulator-5580禁宿主剪贴板桥、安装本轮双APK后执行`node scripts/media-clipboard-device-test.mjs --ticket N --owner OWNER --exe <本轮EXE绝对路径>`。可选--python/--ffmpeg明确已有工具。入口使用每轮独立media-clip-<唯一号>/动态端口、CDP9237、实际EXE QR和原生clipboard夹具，自动恢复宿主剪贴板/清测试收件/仅撤销本轮新建可信记录/停止本实例与reverse。全程显式ADB目标；不能与其他桌面/剪贴板测试并行。
 
-本机业务操作：`scripts/desktop-api.py --method POST --path /v1/files/save-to-phone --json <device/path对象>`；返回accepted后GET /v1/files观察终态。旧客户端或超限明确失败，不自动转存旧收件位置。图片32MiB、视频256MiB剪贴板上限，显式save沿用2GiB。当前粘贴引用的私有文件属于运行依赖，不按测试缓存删除；日常安装/发布不在本轮范围。
+本机业务操作：`scripts/desktop-api.py --method POST --path /v1/files/save-to-phone --json <device/path对象>`；返回accepted后GET /v1/files观察终态。旧客户端或超限明确失败，不自动转存旧收件位置。图片32MiB、视频256MiB剪贴板上限，显式save沿用100 GB。当前粘贴引用的私有文件属于运行依赖，不按测试缓存删除；日常安装/发布不在本轮范围。
 
 ## 投屏交互与声音（2026-10-20）
 
@@ -1235,7 +1235,7 @@ rtk npx skills add dpearson2699/swift-ios-skills --skill widgetkit --skill activ
 2. 手机→电脑：点已连接电脑的“选择文件发送”，在系统选择器选图片、视频、PDF、ZIP 或其他文件；可信设备默认自动接收，电脑关闭对应手机“自动接收此手机”后显示确认弹窗，偏好重连保留。
 3. 电脑→手机：聊天页选择已连接手机，＋→从文件管理器选择；手机默认自动接收，聊天→设置关闭“可信设备自动接收”后显示底部确认请求。
 4. 顶部进度胶囊显示真实字节、百分比与耗时，可展开/收起及取消；对端完成长度/SHA-256 校验与保存后才显示完成。后台传输须启用前台服务，平台/OEM 限制与实际效果待本轮联测。
-5. Windows 默认 Documents/LinkOS/Received，可点“更改”选择目录；Android 存 Download/LinkOS/Received。重名另存，不覆盖、不自动打开/执行。2 GiB 上限、64 KiB 分块、每连接一个任务、Windows 同时最多两个。取消/断连需重新选文件发送。
+5. 超过旧 2 GiB 上限需要两端均更新。复跑双端边界向量与 API36 双向哈希见[文件维护](.agents/skills/linkos-feature-maintenance/references/files.md#单文件-100-gb2026-11-19)。Windows 默认 Documents/LinkOS/Received，可点“更改”选择目录；Android 存 Download/LinkOS/Received。重名另存，不覆盖、不自动打开/执行。100 GB 上限、64 KiB 分块、每连接一个任务、Windows 同时最多两个。取消/断连需重新选文件发送。
 
 | 功能 | 源码与所有者 |
 | --- | --- |

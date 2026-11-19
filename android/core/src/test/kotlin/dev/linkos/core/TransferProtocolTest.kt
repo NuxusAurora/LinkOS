@@ -4,6 +4,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TransferProtocolTest {
+    @Test fun sharedFileSizeLimits() {
+        val contract = JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText()).asJsonObject
+        assertEquals(contract["limits"].asJsonObject["file_bytes"].asLong, TransferProtocol.MAX_FILE)
+        val id = contract["vectors"].asJsonObject["id"].asString
+        val digest = "0".repeat(64)
+        val payload = byteArrayOf(1)
+        contract["file_size_vectors"].asJsonArray.forEach { vector ->
+            val (size, valid) = vector.asJsonArray.let { it[0].asLong to it[1].asBoolean }
+            val offer = FileControl("offer", id, name = "large.bin", size = size, sha256 = digest)
+            val saved = offer.copy(content = FileContent("save", "application/octet-stream"))
+            for (control in listOf(offer, saved, FileControl("ack", id, offset = size))) {
+                if (valid) {
+                    assertEquals(control, TransferProtocol.parse(TransferProtocol.encode(control)))
+                } else {
+                    assertThrows(IllegalArgumentException::class.java) { TransferProtocol.encode(control) }
+                    val withinLimit = if (control.type == "ack") control.copy(offset = size - 1)
+                        else control.copy(size = size - 1)
+                    val overLimit = TransferProtocol.encode(withinLimit).replace((size - 1).toString(), size.toString())
+                    assertThrows(IllegalArgumentException::class.java) { TransferProtocol.parse(overLimit) }
+                }
+            }
+            if (size == 0L) return@forEach
+            val offset = size - 1
+            if (valid) {
+                val decoded = TransferProtocol.decode(TransferProtocol.chunk(id, offset, payload))
+                assertEquals(offset, decoded.offset)
+                assertArrayEquals(payload, decoded.payload)
+            } else {
+                assertThrows(IllegalArgumentException::class.java) { TransferProtocol.chunk(id, offset, payload) }
+                val forged = TransferProtocol.chunk(id, 0, payload)
+                java.nio.ByteBuffer.wrap(forged).putLong(32, offset)
+                assertThrows(IllegalArgumentException::class.java) { TransferProtocol.decode(forged) }
+            }
+        }
+    }
+
     @Test fun sharedWindowAckVectors() {
         val w=JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText()).asJsonObject["window"].asJsonObject
         assertEquals(w["in_flight_bytes"].asInt,TransferProtocol.WINDOW_BYTES);assertEquals(w["ack_bytes"].asInt,TransferProtocol.ACK_BYTES)

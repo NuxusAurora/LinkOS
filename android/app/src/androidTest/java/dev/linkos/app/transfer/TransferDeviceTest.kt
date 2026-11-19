@@ -35,7 +35,19 @@ class TransferDeviceTest {
         val transport=object:PairingTransport {
             override suspend fun open(target:PairingTarget)=PairingClient().open(target).also {assertTrue("Wi-Fi transfer window must be negotiated",it.transferWindowV1);assertTrue("Wi-Fi continuous stream must be negotiated",it.transferStreamV1)}
         }
-        val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),transport,scope,extension=files)
+        // The production connection also negotiates notifications, games and optional modules.
+        val fileSession = object : SessionExtension by files {
+            override suspend fun frame(frame: SessionFrame) {
+                if (TransferProtocol.handles(frame)) files.frame(frame)
+                else android.util.Log.d("LinkOSTransferTest", "Ignoring ${SessionRouter.controlType(frame)}")
+            }
+        }
+        val controller=PairingController(RoomComputerStore(db.computers()),PhoneKey(alias),transport,scope,extension=fileSession)
+        val failures = setOf("failed", "rejected", "cancelled")
+        suspend fun awaitPhase(direction: String, phase: String, timeoutMs: Long): TransferState =
+            withTimeout(timeoutMs) {
+                files.state.first { it.direction == direction && (it.phase == phase || it.phase in failures) }
+            }.also { assertEquals(it.detail, phase, it.phase) }
         val baseline=android.os.Debug.getPss()
         val peak=java.util.concurrent.atomic.AtomicLong(baseline)
         val sample=scope.launch(Dispatchers.IO) {while(isActive) {peak.updateAndGet {value -> maxOf(value,android.os.Debug.getPss())};delay(100)}}
@@ -43,11 +55,11 @@ class TransferDeviceTest {
             withTimeout(5000) {controller.state.first {it.loaded}};withContext(Dispatchers.Main) {controller.pair(qr)}
             withTimeout(25000) {controller.state.first {it.connectedId==target.serverId}}
             withContext(Dispatchers.Main) {files.send(object:SelectedFile {override val name="benchmark.mp4";override fun open()=FileInputStream(source)})}
-            val sent=withTimeout(240000) {files.state.first {it.phase=="completed" && it.direction=="send"}}
+            val sent=awaitPhase("send", "completed", 240_000)
             assertEquals(source.length(),sent.bytes)
-            withTimeout(30000) {files.state.first {it.phase=="offered" && it.direction=="receive"}}
+            awaitPhase("receive", "offered", 30_000)
             withContext(Dispatchers.Main) {files.accept()}
-            val done=withTimeout(240000) {files.state.first {it.phase=="completed" && it.direction=="receive"}}
+            val done=awaitPhase("receive", "completed", 240_000)
             assertEquals(source.length(),done.bytes)
             val collection=android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
             received=context.contentResolver.query(collection,arrayOf(android.provider.MediaStore.Downloads._ID),"${android.provider.MediaStore.Downloads.RELATIVE_PATH}=? AND ${android.provider.MediaStore.Downloads.OWNER_PACKAGE_NAME}=?",arrayOf("Download/LinkOS/TestReceived/",context.packageName),"${android.provider.MediaStore.Downloads._ID} DESC")!!.use {c->assertTrue(c.moveToFirst());android.content.ContentUris.withAppendedId(collection,c.getLong(0))}

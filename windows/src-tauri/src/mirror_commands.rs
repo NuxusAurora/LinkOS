@@ -28,7 +28,7 @@ pub async fn status(state:&Sessions)->Result<Value,String>{let (hub,files)={let 
 async fn send_files(state:&Sessions,c:Files,batch:&str)->Result<Value,String>{
     if c.paths.is_empty()||c.paths.len()>20 || !["content","share","save"].contains(&c.mode.as_str()) || (c.mode=="content")!=(c.editor>0){return Err("每次最多拖入20个文件，请选择交付方式".into())}
     let paths:Vec<PathBuf>=c.paths.iter().map(PathBuf::from).collect();
-    for p in &paths {crate::runtime_config::reject_links(p)?;if !p.is_absolute()||!p.is_file()||std::fs::metadata(p).map_err(|_|"文件不可读")?.len()>crate::transfer_protocol::MAX_FILE{return Err("请选择不超过2GiB的普通文件".into())}}
+    for p in &paths {crate::runtime_config::reject_links(p)?;if !p.is_absolute()||!p.is_file()||std::fs::metadata(p).map_err(|_|"文件不可读")?.len()>crate::transfer_protocol::MAX_FILE{return Err(format!("请选择不超过 {} 的普通文件", crate::transfer_protocol::MAX_FILE_LABEL))}}
     let (hub,files)={let s=state.lock().await;(s.mirror.clone(),s.files.clone())};let (device,_,_)=hub.context(&c.id)?;let mut completed=Vec::new();let mut delivery_detail=String::new();
     for path in paths {
         if !hub.batch_live(&c.id,batch){return Err("文件批次已结束".into())}
