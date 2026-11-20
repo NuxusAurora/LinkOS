@@ -1,4 +1,4 @@
-0.2.35/code38 的候选构建、双端签名差分和发布状态见[发布记录](docs/verification/Release_0.2.35_2026-11-19.md)。Android 差分设备测试的输入目录见[更新维护](.agents/skills/linkos-feature-maintenance/references/package-delta.md)。
+0.2.35/code38 已发布官网。候选构建、双端签名差分和公网核验见[发布记录](docs/verification/Release_0.2.35_2026-11-19.md)。Android 差分设备测试的输入目录见[更新维护](.agents/skills/linkos-feature-maintenance/references/package-delta.md)。
 
 2026-11-06 LinkOS0.2.34/code37已发布新官网space.nuxusaurora.com，包含USB及反向画面优化；应用实现3fae954，公告校验修正d50e08d。#1379第一阶段、#1384实际Linux差分Rust补验/主包发布、#1388公告恢复/四公网完整SHA/新旧公告通过，限定解耦通过；清理结果集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。实体RD-059/060/066/114/115仍待集中，无日常安装/Git推送。
 
