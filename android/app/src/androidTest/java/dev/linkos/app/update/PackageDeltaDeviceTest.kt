@@ -10,7 +10,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class PackageDeltaDeviceTest {
  @Suppress("DEPRECATION") @Test fun rebuildActualApkAndVerifyOriginalSignerSet() {
-  val context=InstrumentationRegistry.getInstrumentation().targetContext;val root=File(context.getExternalFilesDir(null),"release-delta")
+  val context=InstrumentationRegistry.getInstrumentation().targetContext;val root=File(context.filesDir,"release-delta")
   val offer=DeltaOffer.parse(File(root,"delta.json").readText());val base=File(root,"base.apk");val patch=File(root,"from-${offer.baseVersion}.ldp");val output=File(root,"rebuilt.apk");output.delete()
   try {
    BinaryDelta.apply(base,patch,output,offer);assertEquals(offer.targetSha,BinaryDelta.sha(output))
