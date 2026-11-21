@@ -1,3 +1,5 @@
+旧域名 Android 迁移。手机 0.2.33 在应用更新页检查、下载并安装 0.2.34，再从 0.2.34 检查新域名上的 0.2.35。旧站提供原签名完整 APK 和同域清单。发布核对及复跑见[迁移记录](docs/verification/Legacy_Android_Update_Bridge_2026-11-21.md)。
+
 0.2.35/code38 已发布官网。候选构建、双端签名差分和公网核验见[发布记录](docs/verification/Release_0.2.35_2026-11-19.md)。Android 差分设备测试的输入目录见[更新维护](.agents/skills/linkos-feature-maintenance/references/package-delta.md)。
 
 2026-11-06 LinkOS0.2.34/code37已发布新官网space.nuxusaurora.com，包含USB及反向画面优化；应用实现3fae954，公告校验修正d50e08d。#1379第一阶段、#1384实际Linux差分Rust补验/主包发布、#1388公告恢复/四公网完整SHA/新旧公告通过，限定解耦通过；清理结果集中[发布记录](docs/verification/Release_0.2.34_2026-11-06.md)。实体RD-059/060/066/114/115仍待集中，无日常安装/Git推送。
