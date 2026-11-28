@@ -166,7 +166,11 @@ class MainActivity : ComponentActivity() {
                             onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
-                            onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing)
+                            onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing,
+                            onShowBluetoothPairing={
+                                if (hasPermissions()) pairing.controller.showBluetoothPairing()
+                                else requestScan()
+                            })
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,

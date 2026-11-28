@@ -17,7 +17,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.journeyapps.barcodescanner.BarcodeEncoder
 
-@Composable fun PeerPairingDialog(qr:String,onDismiss:()->Unit) {
+@Composable fun PeerPairingDialog(qr:String,onDismiss:()->Unit,bluetooth:Boolean=false) {
     // Keep credentials out of SavedState and never persist or log the bitmap.
     val bitmap=remember(qr){runCatching {BarcodeEncoder().encodeBitmap(qr,BarcodeFormat.QR_CODE,640,640,mapOf(EncodeHintType.CHARACTER_SET to "UTF-8")).asImageBitmap()}.getOrNull()}
     val configuration=LocalConfiguration.current
@@ -26,6 +26,7 @@ import com.journeyapps.barcodescanner.BarcodeEncoder
         text={Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(bitmap!=null)Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){Image(bitmap,"LinkOS 绑定二维码",Modifier.size(side).background(Color.White).padding(8.dp))}
             else Text("二维码生成失败，请重试",color=MaterialTheme.colorScheme.error)
+            if (bluetooth) Text("打开另一台设备的 LinkOS，选择「扫码绑定」")
             Text("等待扫码 · 2 分钟内有效",style=MaterialTheme.typography.bodyMedium)
         }},confirmButton={TextButton(onClick=onDismiss){Text("关闭")}})
 }

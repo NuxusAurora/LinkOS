@@ -49,6 +49,8 @@ USB 调试有线模式实现ecf10a1，第一阶段最终#1373及#1370/#1371有�
 
 2026-10-24连续流式传输与胶囊打开开发：入口references/files.md的连续流节、references/chat-bluetooth.md的胶囊打开节，实际结果集中docs/verification/Transfer_Stream_2026-10-24.md，未测不当通过。
 
+2026-11-28 安卓蓝牙二维码配对与重连维护见[安卓互连蓝牙节](references/android-peers.md#android-蓝牙配对与重连2026-11-28)。Android 系统配对与 LinkOS 身份认证都需要完成，第一阶段与实体范围见 HANDOFF 及唯一真机清单。
+
 2026-10-24安卓手机/平板可信互连（用户确认聊天、文件/图片/视频、共享剪贴板）的源码、Wi-Fi接收端、二维码、身份/生命周期与验证维护见[安卓互连](references/android-peers.md)。阶段按本轮交接/唯一真机清单，不能把源码接入当作小米/vivo实体通过。
 
 2026-10-24 Wi-Fi文件传输窗口d2735f8已由#1054固定1fdbc4f合入：#1050/#1052通过，1MiB在途/256KiB累计ACK；API36双向100MiB最终SHA一致，实体RD-097待集中。入口见[文件指导](references/files.md#wi-fi-传输窗口2026-10-24)，准确基准/环境/限制/原始缓存已清及primary保护保留集中 `docs/verification/Transfer_Window_2026-10-24.md`，不把模拟器当Wi-Fi；双端日常已由#1058本地同版本覆盖，安装/保全见docs/verification/Transfer_Deploy_2026-10-24.md，未发布/推送。

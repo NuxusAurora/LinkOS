@@ -4,6 +4,15 @@
 
 用户于2026-10-24确认可信绑定、聊天、文件/图片/视频互传及共享剪贴板。设计/解耦约定：`docs/plans/Android_Peers.md`；契约：`protocol/pairing-v1.json`的android_peer；当前阶段以交接和唯一真机清单为准。
 
+## Android 蓝牙配对与重连（2026-11-28）
+
+两端 LinkOS 均需包含支持版本。先在 Android 系统设置中配对两台设备，授权 LinkOS「附近设备」并开启蓝牙通道。一端在「添加设备」显示「蓝牙二维码」，另一端用「扫码绑定」。实体与测试结果见 HANDOFF 和唯一真机清单。
+
+- `AndroidPeerBluetoothListener` 随 `LinkRuntime` 和蓝牙开关监听，仅接收已系统配对的 RFCOMM 对端。监听 UUID 由原身份指纹确定，QR 使用独立的临时 `bt://bonded/linkos-peer` 标识；`AndroidPeerBluetoothClient` 有界尝试系统已配对设备，拿到匹配的 TLS pin 后才交给 Controller。
+- `AndroidPeerBluetoothSession` 用 `BluetoothTlsStream` 和已有帧编解码，使用专用 Android ALPN 和原身份根签发的内存 TLS 叶证书。系统观察到的蓝牙远端地址用于回连，可信库仅保存经 challenge/auth/ready 验证后的地址。两端无 Wi-Fi 时也无需交换 Wi-Fi 端点。已有 Wi-Fi 端点可与真实蓝牙回连地址共存。
+- `PairingController` 仍是单一信任与业务会话所有者。关闭蓝牙、撤销权限或退出活动 owner 让蓝牙适配器关闭选定的 socket。停用邀请对应的通道会撤掉该二维码。Android 蓝牙会话和 Android Wi-Fi 会话使用相同的受限业务分派。
+- 回归入口为 core `PeerPairingTest` 和 API36 `AndroidPeerBluetoothDeviceTest`。后者使用真实 Keystore/Room 与生产蓝牙 TLS/帧、以 TCP 回环代替 RFCOMM 字节流，覆盖错 pin、签名配对、实际保存地址、聊天、重连和双端解绑。真机还要覆盖关闭 Wi-Fi 后的系统配对、扫码、断开重连和权限/蓝牙关闭。
+
 ## 通知协同追加（2026-10-24）
 
 用户反馈互连总体试用成功，下一批选择通知同步/原按钮/回复。设计`docs/plans/Android_Peer_Notifications.md`；维护同时查`notifications.md`新节。PeerWebSocket/PairingClient只在请求且回显X-LinkOS-Peer-Notifications:1时提供peerNotificationsV1。Android路由新增PeerNotificationSession，旧peer不注册实际发布源，不发送通知；原Windows路由不变。不可直接把所有外设路由向安卓开放。
@@ -14,15 +23,15 @@ app RemoteNotificationAlerts只订阅快照，最多10条系统提醒/250ms合�
 
 测试入口：core RemoteNotificationsTest与原NotificationControllerTest/PeerWebSocketTest；app AndroidPeerNotificationDeviceTest用两个Keystore/Room、生产TLS和真实NLS、独立UID notificationFixture，再通过本机镜像PendingIntent/RemoteInput逆向TLS到原应用，验证无重复/旧回调/过滤/单应用关闭/断开及无效回复本地反馈。RemoteNotificationUiDeviceTest是纯呈现夹具，不插可信库；等待实际语义帧/编辑器关闭，按FIFO验证手机/平板/窄屏大字及实际截图，再清理本轮截图。旧AndroidPeerDeviceTest/NotificationDeviceTest继续回归。实现da65a87，#1093功能及#1097最终UI通过，实体RD-100待集中；准确证据/失败/限制见docs/verification/Android_Peer_Notifications_2026-10-24.md。
 
-整合main的transfer-window时保留客户端请求/回显能力；安卓监听端本轮不回显该可选能力，双向沿兼容逐块模式，不能把一端开启窗口造成16帧突发与8帧有界队列冲突。通用连接/二维码错误/本机名称与无障碍连接动作使用“设备/对端”；电脑专属5位码和蓝牙选择入口仍明确电脑。
+整合main的transfer-window时保留客户端请求/回显能力；安卓监听端本轮不回显该可选能力，双向沿兼容逐块模式，不能把一端开启窗口造成16帧突发与8帧有界队列冲突。通用连接/二维码错误/本机名称与无障碍连接动作使用“设备/对端”；电脑专属 5 位码仍明确电脑。
 
 ## 入口与归属
 
 - core `PairingController`复用唯一可信库和选中会话；`PeerPairingTicket`持有短期二维码令牌及单调过期；incoming和主动连接共用receiveSession、解绑及名称同步。旧Room schema2表名不代表限制对端平台。`PeerSessionRouter`只按已协商能力选原桌面路由或安卓的聊天/文件/剪贴板路由。
-- `PeerTlsCertificate.chain/identity`通过PhoneIdentity.sign生成短期IP SAN叶证书及pathLen0的原身份根；app `PhoneKey.tls`只在RAM生成P-256 TLS密钥，原Keystore别名/私钥/授权不变，仅签署证书，禁止导出或替换原身份。客户端验证两张证书、原根公钥pin、签名/有效期/用途/数值IP SAN；仍把原身份公钥交给Controller。旧Windows单自签证书路径不变，蓝牙不接受此新链。接收端专用BCJSSE context/bctls1.86（与core BC族相同），不全局注册provider；保持TLS1.3/AES256，握手后再次核对实际协议/套件。不要用启用TLS1.2、取消hostname校验、扩展旧Keystore密钥摘要权限来绕过系统适配。客户端仅在能力回显后发送peer_endpoint。
+- `PeerTlsCertificate.chain/identity`通过PhoneIdentity.sign生成短期IP SAN叶证书及pathLen0的原身份根；app `PhoneKey.tls`只在RAM生成P-256 TLS密钥，原Keystore别名/私钥/授权不变，仅签署证书，禁止导出或替换原身份。客户端验证两张证书、原根公钥pin、签名/有效期/用途/数值IP SAN；仍把原身份公钥交给Controller。Windows 蓝牙单自签证书与 Android 专用蓝牙双证书链各走对应 TLS 验证入口。接收端专用BCJSSE context/bctls1.86（与core BC族相同），不全局注册provider；保持TLS1.3/AES256，握手后再次核对实际协议/套件。不要用启用TLS1.2、取消hostname校验、扩展旧Keystore密钥摘要权限来绕过系统适配。客户端仅在能力回显后发送peer_endpoint。
 - app `AndroidPeerListener`只负责Wi-Fi IPv4 TCP53317和UDP53318路由提示、TLS/WebSocket有界I/O；监听随LinkRuntime原前后台owner和Wi-Fi偏好启停，网络地址变化重建证书。正式不监听loopback；测试构造参数可指定两个loopback地址/独立身份，不是产品假在线设备。
 - `PeerWebSocket`校验HTTP/协商和masked final帧；不提供通用HTTP、任意路径、媒体socket或分片功能。最多2个socket、20次TLS连接/分钟、15秒认证、8帧输出/8帧输入；EOF、超长、错误掩码、队列满及取消关闭原socket；writer在IO，不阻塞主线程。
-- PairingScreen/PeerPairingDialog与MainActivity仅显示快照及发命令：添加设备→显示二维码；另一端扫码。二维码不进SavedState/Room/日志。安卓主机本轮只提供二维码，不提供5位码/蓝牙接收；旧电脑5位码及蓝牙客户端入口保留。
+- PairingScreen/PeerPairingDialog与MainActivity仅显示快照及发命令：添加设备→显示二维码；另一端扫码。二维码不进SavedState/Room/日志。安卓主机提供 Wi-Fi 与蓝牙二维码；5 位码仍用于电脑。
 - 新链接的peer_endpoint只能指向观察到的TCP源IPv4；只有签名/票据或原可信公钥验证后才写入。UDP只提供路由提示。两端同时连接按低fingerprint作为发起方选路；一个已有无关设备不会被入站替换。暂停/新选择/关通道的generation变化阻止迟到认证。
 - 继续复用AndroidFileAccess/MediaStore目的地、原接收开关与AndroidClipboard焦点/锁屏限制。Android接收路由不启用通知、外设、投屏、声音或远控；主设备页在安卓会话隐藏电脑协同/通知入口。应用设置保留本机原偏好。
 

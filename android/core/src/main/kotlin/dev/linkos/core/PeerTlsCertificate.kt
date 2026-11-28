@@ -12,6 +12,7 @@ import java.util.Date
 /** Builds a short-lived IP SAN certificate by signing in the existing non-exportable identity. */
 object PeerTlsCertificate {
     fun create(identity:PhoneIdentity,publicKey:ByteArray,hosts:List<String>,now:Long=System.currentTimeMillis()):X509Certificate {
+        require(hosts.isNotEmpty())
         return issue(identity,publicKey,publicKey,hosts,false,now)
     }
     /** TLS uses an in-memory key; the persistent Keystore identity signs both certificates. */
@@ -37,7 +38,7 @@ object PeerTlsCertificate {
         return key.copyOf()
     }
     private fun issue(identity:PhoneIdentity,issuerKey:ByteArray,subjectKey:ByteArray,hosts:List<String>,ca:Boolean,now:Long):X509Certificate {
-        require((ca && hosts.isEmpty()) || (!ca && hosts.isNotEmpty() && hosts.size<=16))
+        require(if (ca) hosts.isEmpty() else hosts.size <= 16)
         val algorithm=AlgorithmIdentifier(X9ObjectIdentifiers.ecdsa_with_SHA256)
         val names=hosts.distinct().map {host->
             PairingProtocol.validateEndpoint("wss://$host:53317/linkos")

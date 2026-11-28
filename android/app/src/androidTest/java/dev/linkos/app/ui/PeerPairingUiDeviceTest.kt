@@ -33,6 +33,9 @@ class PeerPairingUiDeviceTest {
         try {
             i.runOnMainSync {runtime.controller.disconnect()}
             click("＋ 添加");node("添加设备")
+            if (runtime.controller.state.value.policy.bluetooth) {
+                assertTrue(node("蓝牙二维码").isEnabled)
+            }
             val deadline=System.currentTimeMillis()+15_000
             while(runtime.controller.state.value.localEndpoint.isEmpty() && System.currentTimeMillis()<deadline)Thread.sleep(100)
             click("显示二维码");node("绑定另一台安卓设备");node("LinkOS 绑定二维码")

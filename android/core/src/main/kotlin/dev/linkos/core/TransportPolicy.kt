@@ -10,6 +10,9 @@ class SessionProtocolException(message: String, cause: Throwable? = null) : Exce
 data class TransportPolicy(val wifi: Boolean = true, val bluetooth: Boolean = true, val usb:Boolean=false) {
     fun allows(endpoint: String) = when(UsbTransport.kind(endpoint)){2->usb;1->bluetooth;else->wifi}
     fun candidates(target: PairingTarget): List<PairingTarget> {
+        if (target.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE) {
+            return if (bluetooth && target.token.isNotEmpty() && target.alternateEndpoint.isEmpty()) listOf(target) else emptyList()
+        }
         val addresses = endpoints(target.endpoint, target.alternateEndpoint)
         return addresses.filter(::allows).map { address -> target.copy(endpoint = address, alternateEndpoint = addresses.firstOrNull { it != address } ?: "") }
     }

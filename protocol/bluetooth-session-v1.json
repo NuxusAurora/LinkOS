@@ -29,5 +29,12 @@
   "listing_contract": "Authenticated directory pages, including the complete envelope, remain within the 4096-byte text limit. Large directories use next-offset pagination; other controls and authentication retain the same limit.",
   "optional_name_sync": "Pinned TLS ALPN linkos-name-sync-v1 or linkos-content-v1; only if selected, exchange authenticated device_name per pairing-v1.json after ready and after local rename. New clients prefer content then name-sync; old clients retain original frames. Content ALPN additionally permits transfer-v1 offer.content under existing clipboard/receive consent; no identity/permission changes.",
   "optional_call_notifications": "Prefer pinned ALPN linkos-route-switch-v1, then linkos-call-notifications-v1, then linkos-content-v1 then linkos-name-sync-v1; route-switch implies call/content/name sync, call implies content/name sync. Call metadata is authenticated only; no new permissions.",
+  "android_peer": {
+    "scope": "Android to Android only. Legacy Windows RFCOMM UUID, numeric-code lookup and single-certificate pinning are unchanged.",
+    "service_uuid": "Java UUID.nameUUIDFromBytes of UTF-8 LinkOS/android-peer/v1/<lowercase 64-hex SPKI fingerprint> (version 3), registered by secure RFCOMM. Only system-bonded Classic devices may be used.",
+    "tls": "TLS 1.3 / TLS_AES_256_GCM_SHA384 with required ALPN linkos-android-peer-bt-v1. Host sends short-lived P-256 RAM leaf and the identity root. Pin the original root SPKI and check signatures, expiry and constraints. This hostless transport does not use an IP SAN.",
+    "framing": "Same bounded masked client / unmasked server RFC6455 frames as the RFCOMM transport, without HTTP upgrade. ALPN enables Android peer routing, name metadata, content and Android peer notifications; no desktop control capabilities.",
+    "limits": "Invitation lookup tries up to eight bonded candidates in parallel groups of two with 7.5 seconds per candidate. No app credential is sent before pin verification. Listener allows up to two sockets and twenty accepts per minute, fifteen seconds for handshake and for auth, and closes sockets on owner stop."
+  },
   "optional_route_switch": "linkos-route-switch-v1 permits only the authenticated route_switch controls in pairing-v1.json after ready. Keep each explicitly enabled channel available; no radio/permission changes or business replay. Old peers do not receive unnegotiated controls."
 }

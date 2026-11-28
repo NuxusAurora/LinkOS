@@ -9,7 +9,10 @@ class PeerPairingTicket(private val nanos:()->Long=System::nanoTime) {
     private var deadline=0L
     fun create(name:String,id:String,endpoint:String,now:Long):String {
         require(PairingProtocol.validName(name) && PairingProtocol.validId(id))
-        PairingProtocol.validateEndpoint(endpoint);require(endpoint.startsWith("wss://"))
+        if (endpoint != PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE) {
+            PairingProtocol.validateEndpoint(endpoint)
+            require(endpoint.startsWith("wss://"))
+        }
         token=nonce();deadline=nanos()+120_000_000_000L
         return Gson().toJson(mapOf("v" to 1,"name" to name,"server_id" to id,"endpoint" to endpoint,"token" to token,"expires" to now+120))
     }

@@ -46,6 +46,43 @@ class PeerPairingTest {
         assertTrue(runCatching {PeerPairingTicket.endpoint(endpoint,"192.168.1.3")}.isFailure)
         assertTrue(runCatching {PeerPairingTicket.endpoint(endpoint.dropLast(1)+",\"endpoint\":\"x\"}","192.168.1.2")}.isFailure)
     }
+    @Test fun bluetoothInvitationIsOnlyATransientBluetoothRoute() {
+        val ticket = PeerPairingTicket()
+        val address = PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
+        val qr = ticket.create("平板", "a".repeat(64), address, 100)
+        val target = PairingProtocol.parseQr(qr, 100)
+        assertEquals(address, target.endpoint)
+        assertEquals(listOf(target), TransportPolicy(wifi = false).candidates(target))
+        assertTrue(TransportPolicy(bluetooth = false).candidates(target).isEmpty())
+        assertTrue(TransportPolicy().candidates(target.copy(token = "")).isEmpty())
+        assertTrue(runCatching { TransportPolicy.endpoints(address) }.isFailure)
+        assertTrue(runCatching {
+            PairingProtocol.parseQr(qr.dropLast(1) + ""","alternate_endpoint":"wss://192.168.1.2:53317/linkos"}""", 100)
+        }.isFailure)
+        assertEquals(listOf("bt://AA:01:02:03:04:05/linkos-peer"),
+            TransportPolicy.endpoints("bt://AA:01:02:03:04:05/linkos-peer"))
+    }
+
+    @Test fun bluetoothInvocationSurvivesWifiChangeAndClosesWhenBluetoothStops() = runTest {
+        val owner = PairingController(Store(), Identity(), object : PairingTransport {
+            override suspend fun open(target: PairingTarget): SecureConnection = error("unused")
+        },
+            backgroundScope, StandardTestDispatcher(testScheduler))
+        runCurrent()
+        owner.bluetoothListening(true)
+        owner.showBluetoothPairing()
+        runCurrent()
+        val qr = owner.state.value.pairingQr
+        assertTrue(qr.isNotEmpty())
+        owner.listening("wss://192.168.1.2:53317/linkos")
+        owner.setPolicy(TransportPolicy(wifi = false))
+        assertEquals(qr, owner.state.value.pairingQr)
+        owner.bluetoothListening(false)
+        assertEquals("", owner.state.value.pairingQr)
+        assertFalse(owner.state.value.automaticPaused)
+        assertFalse(owner.state.value.bluetoothPairingQr)
+    }
+
     @Test fun certificateRetainsIdentityAndNumericSan() {
         val key=Identity();val cert=PeerTlsCertificate.create(key,key.publicKey(false),listOf("127.0.0.1","192.168.1.2"))
         cert.checkValidity();cert.verify(key.pair.public)

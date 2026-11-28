@@ -20,6 +20,12 @@ object PairingProtocol {
     const val CONTENT_ALPN="linkos-content-v1"
     const val CALL_NOTIFICATIONS_ALPN="linkos-call-notifications-v1"
     const val ROUTE_SWITCH_ALPN="linkos-route-switch-v1"
+    const val ANDROID_PEER_BLUETOOTH_ALPN = "linkos-android-peer-bt-v1"
+    const val ANDROID_PEER_BLUETOOTH_INVITE = "bt://bonded/linkos-peer"
+    private val bluetoothEndpoint = Regex("bt://([0-9A-F]{2}(?::[0-9A-F]{2}){5})/linkos(?:-peer)?")
+
+    fun isAndroidPeerBluetooth(endpoint: String) =
+        endpoint.endsWith("/linkos-peer") && bluetoothEndpoint.matches(endpoint)
     fun isName(text:String)=runCatching {
         val value=com.google.gson.JsonParser.parseString(text).asJsonObject.get("type")
         value?.isJsonPrimitive==true && value.asJsonPrimitive.isString && value.asString=="device_name"
@@ -46,7 +52,7 @@ object PairingProtocol {
     fun validateEndpoint(endpoint: String) {
         if(endpoint.startsWith("usb://")){require(UsbTransport.isUsb(endpoint)){"USB 地址无效"};return}
         if(endpoint.startsWith("bt://")){
-            val m=Regex("bt://([0-9A-F]{2}(?::[0-9A-F]{2}){5})/linkos").matchEntire(endpoint)?:error("蓝牙地址无效")
+            val m=bluetoothEndpoint.matchEntire(endpoint)?:error("蓝牙地址无效")
             val bytes=m.groupValues[1].split(':').map {it.toInt(16)};require(bytes.any {it!=0} && bytes[0] and 1==0);return
         }
         val match = Regex("wss://([0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+):([0-9]+)/linkos").matchEntire(endpoint) ?: error("需要 wss://IPv4:端口/linkos 地址")
@@ -79,7 +85,11 @@ object PairingProtocol {
         require((f.keys == required || f.keys == required + "alternate_endpoint") && f["v"] == "1") { "不支持的绑定二维码" }
         val t = PairingTarget(f.getValue("name"), f.getValue("server_id"), f.getValue("endpoint"), f.getValue("token"), f.getValue("expires").toLong(), f["alternate_endpoint"] ?: "")
         require(validName(t.name) && validId(t.serverId) && decode(t.token).size == 32) { "无效绑定二维码" }
-        validateEndpoint(t.endpoint)
+        if (t.endpoint == ANDROID_PEER_BLUETOOTH_INVITE) {
+            require("alternate_endpoint" !in f)
+        } else {
+            validateEndpoint(t.endpoint)
+        }
         if ("alternate_endpoint" in f) {
             validateEndpoint(t.alternateEndpoint)
             require(UsbTransport.kind(t.endpoint) != UsbTransport.kind(t.alternateEndpoint)) { "备用地址必须使用另一种通道" }

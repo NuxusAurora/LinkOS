@@ -16,6 +16,9 @@ import kotlin.coroutines.resumeWithException
 class PairingClient(private val app: android.content.Context? = null, private val onFailure:(Throwable,Boolean)->Unit={_,_->},private val socketFactory:javax.net.SocketFactory?=null) : PairingTransport {
     override suspend fun open(target: PairingTarget): SecureConnection {
         PairingProtocol.validateEndpoint(target.endpoint)
+        if (target.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE || PairingProtocol.isAndroidPeerBluetooth(target.endpoint)) {
+            return AndroidPeerBluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
+        }
         if (target.endpoint.startsWith("bt://")) return BluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
         return openWifi(target)
     }
@@ -100,12 +103,16 @@ class PairingClient(private val app: android.content.Context? = null, private va
     }
 }
 
-internal class PinnedTrust(private val expected: String, private val expectedHost: String) : X509TrustManager {
+internal class PinnedTrust(
+    private val expected: String,
+    private val expectedHost: String,
+    private val androidPeerBluetooth: Boolean = false,
+) : X509TrustManager {
     override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
     override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) { throw CertificateException("不支持客户端证书") }
     override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-        if(expectedHost.isNotEmpty() && chain?.size==2) {
-            try {PeerTlsCertificate.identity(chain.toList(),expected);return}
+        if (androidPeerBluetooth || (expectedHost.isNotEmpty() && chain?.size == 2)) {
+            try {PeerTlsCertificate.identity(requireNotNull(chain).toList(),expected);return}
             catch(error:Exception){throw CertificateException("安卓接收端身份链无效",error)}
         }
         if (chain == null || chain.size != 1) throw CertificateException("需要固定身份的自签证书")

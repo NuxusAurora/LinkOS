@@ -75,6 +75,7 @@ class LinkRuntime(val app:Application) {
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})
     val peerListener=AndroidPeerListener(app,controller,identity,scope)
+    private val bluetoothPeerListener=dev.linkos.app.pairing.AndroidPeerBluetoothListener(app,controller,identity,scope)
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
     private val backgroundEnabledMutable=MutableStateFlow(preferences.getBoolean("background-enabled",true));val backgroundEnabled=backgroundEnabledMutable.asStateFlow()
     private val receivedMutable=MutableStateFlow<List<dev.linkos.app.transfer.ReceivedFile>>(emptyList());val received=receivedMutable.asStateFlow()
@@ -135,8 +136,19 @@ class LinkRuntime(val app:Application) {
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){
         foregroundStop?.cancel();foregroundStop=null
-        if(connectionActivity()){controller.setAutomaticActive(true);peerListener.active(controller.state.value.policy.wifi)}
-        else foregroundStop=scope.launch {delay(500);if(!connectionActivity()){controller.setAutomaticActive(false);peerListener.active(false)}}
+        if (connectionActivity()) {
+            controller.setAutomaticActive(true)
+            val policy = controller.state.value.policy
+            peerListener.active(policy.wifi)
+            bluetoothPeerListener.active(policy.bluetooth)
+        } else foregroundStop = scope.launch {
+            delay(500)
+            if (!connectionActivity()) {
+                controller.setAutomaticActive(false)
+                peerListener.active(false)
+                bluetoothPeerListener.active(false)
+            }
+        }
     }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()

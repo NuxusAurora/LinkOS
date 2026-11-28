@@ -13,6 +13,7 @@ interface ComputerStore {
 interface PhoneIdentity { fun publicKey(requireExisting: Boolean): ByteArray; fun sign(bytes: ByteArray): ByteArray }
 sealed interface SessionFrame { data class Text(val value:String):SessionFrame; data class Binary(val value:ByteArray):SessionFrame }
 interface SecureConnection {
+    val observedEndpoint: String get() = ""
     val reverseDesktopV1:Boolean get()=false
     val reverseDesktopHdV1:Boolean get()=false
     val routeSwitchV1:Boolean get()=false
@@ -41,7 +42,7 @@ interface SessionExtension {
     fun renamed(peerId:String,name:String) {}
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
-data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false)
+data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false, val localBluetoothReady:Boolean=false, val bluetoothPairingQr:Boolean=false)
 
 class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"},private val onIncomingFailure:(Throwable)->Unit={}, private val softBus: SoftBusCore = SoftBusCore(), private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
@@ -61,30 +62,58 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private var offerPending=false
     fun listening(endpoint:String) {
         if(endpoint.isNotEmpty()){PairingProtocol.validateEndpoint(endpoint);require(endpoint.startsWith("wss://"))}
-        if(endpoint!=state.value.localEndpoint){cancelPairing();hidePairing();mutable.value=state.value.copy(localEndpoint=endpoint)}
+        if (endpoint == state.value.localEndpoint) return
+        if (!state.value.bluetoothPairingQr) cancelPairing()
+        mutable.value = state.value.copy(localEndpoint = endpoint)
     }
-    fun showPairing() {
-        if(!state.value.loaded || !state.value.policy.wifi || state.value.localEndpoint.isEmpty()){message("请连接同一 Wi-Fi 后重试");return}
+    fun bluetoothListening(ready: Boolean) {
+        if (ready == state.value.localBluetoothReady) return
+        if (!ready && state.value.bluetoothPairingQr) cancelPairing()
+        mutable.value = state.value.copy(localBluetoothReady = ready)
+    }
+    fun showPairing() = showPairing(bluetooth = false)
+    fun showBluetoothPairing() = showPairing(bluetooth = true)
+    private fun showPairing(bluetooth: Boolean) {
+        val snapshot = state.value
+        if (!snapshot.loaded) return
+        if (bluetooth && (!snapshot.policy.bluetooth || !snapshot.localBluetoothReady)) {
+            message("请开启蓝牙，在系统设置中配对两台设备，并允许附近设备权限")
+            return
+        }
+        if (!bluetooth && (!snapshot.policy.wifi || snapshot.localEndpoint.isEmpty())) {
+            message("请连接同一 Wi-Fi 后重试")
+            return
+        }
+        val endpoint = if (bluetooth) PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE else snapshot.localEndpoint
         offerWasPaused=state.value.automaticPaused
         disconnect()
         val current=++offerGeneration
         offerPending=true
+        mutable.value = state.value.copy(bluetoothPairingQr = bluetooth)
         scope.launch {
             try {
                 val key=withContext(cryptoDispatcher){identity.publicKey(checkedDevices().isNotEmpty())}
-                if(current!=offerGeneration || state.value.localEndpoint.isEmpty())return@launch
+                if (current != offerGeneration) return@launch
                 offerPending=false
-                val qr=peerTicket.create(deviceName(),PairingProtocol.fingerprint(key),state.value.localEndpoint,now())
+                val qr=peerTicket.create(deviceName(),PairingProtocol.fingerprint(key),endpoint,now())
                 mutable.value=state.value.copy(pairingQr=qr,message="等待另一台设备扫码")
-            } catch(e:CancellationException){throw e} catch(_:Exception){if(current==offerGeneration){offerPending=false;message("绑定二维码无法生成，请检查设备身份或网络")}}
+            } catch(e:CancellationException){throw e} catch(_:Exception){if(current==offerGeneration){cancelPairing();message("绑定二维码无法生成，请检查设备身份或连接通道")}}
         }
     }
-    fun hidePairing(){offerGeneration++;offerPending=false;peerTicket.clear();mutable.value=state.value.copy(pairingQr="")}
+    fun hidePairing(){offerGeneration++;offerPending=false;peerTicket.clear();mutable.value=state.value.copy(pairingQr="", bluetoothPairingQr=false)}
     fun cancelPairing(){if(!offerPending && state.value.pairingQr.isEmpty())return;incomingPending.toList().forEach {it.cancel()};hidePairing();if(!offerWasPaused)allowAutomatic()}
     fun expirePairing(){if(state.value.pairingQr.isNotEmpty() && !peerTicket.valid()){cancelPairing();message("二维码已过期，请重新生成")}}
 
     /** Called only by the bounded TLS listener; authentication and trust stay in this owner. */
-    fun incoming(raw:SecureConnection,source:String):Job=scope.launch {
+    fun incoming(raw:SecureConnection,source:String):Job = incoming(raw, source, bluetooth = false)
+    fun incomingBluetooth(raw: SecureConnection, endpoint: String): Job = incoming(raw, endpoint, bluetooth = true)
+
+    private fun incoming(raw:SecureConnection,source:String,bluetooth:Boolean):Job=scope.launch {
+        fun listening() = automaticActive && !removing && if (bluetooth) {
+            state.value.policy.bluetooth && state.value.localBluetoothReady
+        } else {
+            state.value.policy.wifi
+        }
         val incomingJob=currentCoroutineContext().job
         incomingPending.add(incomingJob)
         var adopted:SecureConnection?=null
@@ -92,7 +121,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         val invitation=offerGeneration
         val lifecycleGeneration=generation
         try {
-            require(raw.androidPeerV1 && state.value.loaded && state.value.policy.wifi && automaticActive && !removing)
+            require(raw.androidPeerV1 && state.value.loaded && listening())
             val own=withContext(cryptoDispatcher){identity.publicKey(checkedDevices().isNotEmpty())}
             val ownId=PairingProtocol.fingerprint(own)
             val nonce=PeerPairingTicket.nonce()
@@ -102,15 +131,23 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 require(withContext(cryptoDispatcher){PairingProtocol.verify(ownId,nonce,auth)})
                 val publicKey=PairingProtocol.decode(auth.public_key)
                 val id=PairingProtocol.fingerprint(publicKey);require(id!=ownId)
-                val endpoint=PeerPairingTicket.endpoint(raw.receive(),source)
+                val endpoint = if (bluetooth) {
+                    require(PairingProtocol.isAndroidPeerBluetooth(source))
+                    PairingProtocol.validateEndpoint(source)
+                    source
+                } else {
+                    PeerPairingTicket.endpoint(raw.receive(), source)
+                }
                 val devices=checkedDevices()
                 val saved=devices.firstOrNull {it.deviceId==id}
                 require(saved!=null || devices.size<64)
                 if(auth.mode=="resume")require(saved!=null && saved.publicKey==auth.public_key && !state.value.automaticPaused)
-                else require(auth.mode=="pair" && invitation==offerGeneration && peerTicket.consume(auth.token))
-                TrustedComputer(id,auth.name,auth.public_key,endpoint,now())
+                else require(auth.mode=="pair" && invitation==offerGeneration &&
+                    state.value.bluetoothPairingQr==bluetooth && peerTicket.consume(auth.token))
+                val addresses = TransportPolicy.endpoints(saved?.endpoint.orEmpty(), saved?.alternateEndpoint.orEmpty(), endpoint)
+                TrustedComputer(id,auth.name,auth.public_key,endpoint,now(),addresses.firstOrNull { it != endpoint }.orEmpty())
             }
-            require(automaticActive && state.value.policy.wifi && !removing)
+            require(listening())
             // A pause, new scan, transport change or newer authenticated session cancels late auth.
             require(generation==lifecycleGeneration || preferredIncoming(peer.deviceId,ownId))
             val existing=state.value.connectedId ?: activeTarget?.serverId
@@ -119,18 +156,18 @@ class PairingController(private val store: ComputerStore, private val identity: 
             store.save(peer)
             val saved=checkedDevices()
             ensureActive()
-            require(automaticActive && state.value.policy.wifi && !removing)
+            require(listening())
             require(generation==lifecycleGeneration || preferredIncoming(peer.deviceId,ownId))
             incomingPending.remove(incomingJob)
             closeConnection()
             current=generation
             val socket=object:SecureConnection by raw {override val serverPublicKey=PairingProtocol.decode(peer.publicKey)}
             adopted=socket;connection=socket;job=incomingJob
-            activeTarget=PairingTarget(peer.deviceName,peer.deviceId,peer.endpoint)
+            activeTarget=PairingTarget(peer.deviceName,peer.deviceId,peer.endpoint,alternateEndpoint=peer.alternateEndpoint)
             hidePairing();automaticBlocked.remove(peer.deviceId);softBus.connected(peer.deviceId,peer.endpoint)
             raw.send("""{"v":1,"type":"ready","server_id":"$ownId","session_id":"${PeerPairingTicket.nonce()}"}""")
             extension?.connected(activeTarget!!,socket)
-            mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,busy=false,automaticPaused=false,androidPeer=true,message="已连接 · Wi-Fi")
+            mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,busy=false,automaticPaused=false,androidPeer=true,message="已连接 · "+UsbTransport.label(peer.endpoint))
             if(socket.nameSyncV1)socket.send(PairingProtocol.encodeName(deviceName()))
             receiveSession(socket,peer.deviceId,current)
         } catch(e:CancellationException){throw e}
@@ -316,6 +353,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (previous == policy) return
         val target = activeTarget
         mutable.value = state.value.copy(policy = policy)
+        if (state.value.bluetoothPairingQr && !policy.bluetooth || !state.value.bluetoothPairingQr && !policy.wifi) cancelPairing()
         softBus.reset()
         automaticWake.trySend(Unit)
         if(state.value.keySearching) {closeConnection(); message("配对码查找已取消；请重新输入配对码"); return}
@@ -371,7 +409,16 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 require(route.token.isEmpty() || devices.any {it.deviceId==route.serverId} || devices.size<64) {"可信设备数量已达上限"}
                 if (route.token.isEmpty()) require(devices.any { it.deviceId == route.serverId }) { "设备已解除绑定" }
                 val key = withContext(cryptoDispatcher) { identity.publicKey(devices.isNotEmpty()) }
-                val socket = withTimeout(15_000) { transport.open(route) }; opened = socket; connection = socket
+                val bluetoothInvite = route.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
+                val bluetoothPeer = bluetoothInvite || PairingProtocol.isAndroidPeerBluetooth(route.endpoint)
+                val socket = withTimeout(if (bluetoothInvite) 33_000L else 15_000L) { transport.open(route) }
+                opened = socket; connection = socket
+                val endpoint = if (bluetoothInvite) {
+                    require(PairingProtocol.isAndroidPeerBluetooth(socket.observedEndpoint))
+                    PairingProtocol.validateEndpoint(socket.observedEndpoint)
+                    socket.observedEndpoint
+                } else route.endpoint
+                require(!bluetoothPeer || socket.androidPeerV1)
                 // Transport guarantees certificate validation; enforce identity again at the domain boundary.
                 require(PairingProtocol.fingerprint(socket.serverPublicKey) == route.serverId) { "设备身份不匹配" }
                 withTimeout(15_000) {
@@ -381,26 +428,29 @@ class PairingController(private val store: ComputerStore, private val identity: 
                     if (route.token.isNotEmpty()) require(route.expires > now()) { "绑定凭据已过期" }
                     val name=deviceName();require(PairingProtocol.validName(name))
                     val auth = AuthMessage(mode = if (route.token.isEmpty()) "resume" else "pair", public_key = PairingProtocol.b64(key), name = name, token = route.token)
-                    if(socket.androidPeerV1)withTimeout(10_000){while(state.value.localEndpoint.isEmpty())delay(50)}
+                    if (socket.androidPeerV1 && !bluetoothPeer) withTimeout(10_000) {
+                        while (state.value.localEndpoint.isEmpty()) delay(50)
+                    }
                     val signature = withContext(cryptoDispatcher) { identity.sign(PairingProtocol.transcript(target.serverId, nonce, auth)) }
                     credentialsSent = true
                     socket.send(PairingProtocol.encode(auth.copy(signature = PairingProtocol.b64(signature))))
-                    if(socket.androidPeerV1)socket.send(PeerPairingTicket.encodeEndpoint(state.value.localEndpoint))
+                    if (socket.androidPeerV1 && !bluetoothPeer) socket.send(PeerPairingTicket.encodeEndpoint(state.value.localEndpoint))
                     val ready = PairingProtocol.fields(socket.receive())
                     require(ready.keys == setOf("v","type","server_id","session_id") && ready["v"] == "1" && ready["type"] == "ready" && ready["server_id"] == target.serverId)
                     require(PairingProtocol.decode(ready.getValue("session_id")).size == 32)
                 }
                 val old = devices.find { it.deviceId == target.serverId }
-                val addresses = TransportPolicy.endpoints(old?.endpoint ?: "", old?.alternateEndpoint ?: "", target.endpoint, target.alternateEndpoint,route.endpoint)
+                val addresses = TransportPolicy.endpoints(old?.endpoint.orEmpty(), old?.alternateEndpoint.orEmpty(),
+                    target.endpoint.takeUnless { bluetoothInvite }.orEmpty(), target.alternateEndpoint, endpoint)
                 store.save(TrustedComputer(target.serverId, old?.deviceName ?: target.name, PairingProtocol.b64(socket.serverPublicKey), addresses.first(), now(), addresses.getOrElse(1) { "" }))
                 val saved = checkedDevices()
                 ensureActive()
                 authenticated = true
-                softBus.connected(target.serverId,route.endpoint)
+                softBus.connected(target.serverId,endpoint)
                 resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
                 activeTarget = resumeTarget
-                attached = true; extension?.connected(route,socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = route.endpoint, busy = false, androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(route.endpoint))
+                attached = true; extension?.connected(route.copy(endpoint = endpoint),socket)
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = endpoint, busy = false, androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(endpoint))
                 if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
                 receiveSession(socket,target.serverId,current)
             } catch (_: TimeoutCancellationException) {
@@ -415,7 +465,11 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if (retry && !authenticated && generation == current) softBus.routeUnavailable(target.serverId,route.endpoint)
                 if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message(when(error) {
-                    is TransportUnavailableException -> if(retry) "设备暂不可达，等待重连" else "验证未完成，请重试连接"
+                    is TransportUnavailableException -> when {
+                        route.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE -> error.message ?: "请检查两台设备的系统蓝牙配对"
+                        retry -> "设备暂不可达，等待重连"
+                        else -> "验证未完成，请重试连接"
+                    }
                     is SessionAuthenticationException -> "设备身份或 TLS 校验失败；已停止连接，请检查绑定"
                     is SessionProtocolException -> "会话协议或消息无效；已停止连接，请检查两端版本"
                     else -> "连接已结束或验证失败。请检查对端、网络、二维码有效期及是否已解绑"
