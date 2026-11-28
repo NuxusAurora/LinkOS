@@ -1,5 +1,15 @@
 # 真机待测清单
 
+## RD-118 两台 Android 蓝牙配对与重连（2026-11-28）
+
+- 状态：**待用户集中真机测试**。实现 `18586abe9d11f7832894a84fc698eeaa9e1783a1`，基线 `e027bb348c98abc3b84c75b1cbd1e002ec3077c6`。0.2.35/code38 是本次调试构建的版本字段，当前正式发布的同版本 APK 不含本实现。
+- 第一阶段 #1423：独立 worktree 使用 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon --max-workers=3 -Pkotlin.compiler.execution.strategy=in-process`，214 项 core 回归、双 APK 和 lint（0 errors，57 warnings，6 hints）通过。被测 19 文件 SHA-256 清单摘要 `6a2ba83350f9a7eb8cedd9d5f6c443bd061a47d9675018bfdcc34184239a5115`，提交前两份新 Kotlin 文件仅移除末尾空行。调试 APK `10c68b0cdf6ef1b5785ff6bed2cb13678691e7c9a2c2dfd57610ed5c4ba22460`，仪器 APK `7175f3a66d2e14141c5431718d7e780d1ef680d5ea9fbefe42e063de2a573c80`。
+- Android Studio Emulator 37.1.11 / AOSP API36 x86_64，`adb -s emulator-5580 shell am instrument -w -r -e class <类> dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。已关闭系统 Wi-Fi 时，`pairing.AndroidPeerBluetoothDeviceTest` 1 项通过，生产 Bluetooth TLS/帧走本机字节流，覆盖拒绝错误身份、Keystore/Room 绑定、地址保存、聊天、断开重连和双方解绑。恢复 Wi-Fi 后 `pairing.AndroidPeerDeviceTest`、`pairing.PinnedTrustDeviceTest`、`ui.PeerPairingUiDeviceTest` 共 5 项通过，检查 Wi-Fi 双向文件与回连、证书 pin、二维码解码及关闭清理。实际预览暗色竖屏「蓝牙二维码」与缺少系统配对提示，适配现有自动换行按钮组和邀请关闭/过期状态。未跑实体 RFCOMM/SDP、系统配对或摄像头扫码。
+- 解耦检查通过。RFCOMM 适配层独占已配对设备查找、socket 生命周期及有界帧，Controller 独占邀请、身份、Room 与会话选择，Compose 读快照并派发操作。新端点与 ALPN 只进入 Android 协同业务分派。原 Wi-Fi 与 Windows 路径分别通过适用回归或静态入口检查。
+- 准备：两台支持 Classic Bluetooth 的 Android 安装包含实现的同签版本。到系统蓝牙设置互相配对并确认系统弹窗，允许 LinkOS「附近设备」权限。两端开启 LinkOS 蓝牙通道，并关闭系统 Wi-Fi 排除替代路径。拿设备对应资源票后，所有 ADB 命令显式 `-s <设备序列号>`。
+- 步骤与通过标准：A「添加设备 → 蓝牙二维码」，B「扫码绑定」。双方显示「已连接 · 蓝牙」且身份匹配，传一条消息和一份校验文件。断开再恢复，原身份免重绑回连。选测试设备解除绑定，确认两端均移除。复测交换扫码角色，以及二维码过期、取消、关闭蓝牙、撤销附近设备权限、未系统配对几个路径，均须结束二维码或连接，不产生新信任。用已绑定的 Wi-Fi 记录再扫码时，确认身份仍只有一条并保留两种可用地址。真实系统确认由用户完成。
+- 清理：恢复模拟器 Wi-Fi，卸载自有调试包和夹具，关闭本轮启动的 AVD。已删除任务专属 5,387 文件、160,585,961 逻辑字节的包、构建缓存与原始证据。正式发布和日常安装等待后续。
+
 ## RD-117 单文件 100 GB（2026-11-19）
 
 - 状态：**待用户集中真机测试**。实现 d5abb83370535c27d45625dadb080c573aa33b3d；第一阶段 #1411 通过。两个协议实现验证 100,000,000,000 字节及最后一个字节偏移合法，超出 1 字节拒绝；Kotlin 212、Rust 291、Node 39、应用与测试 APK 构建及 lint 通过（#1410 的生产输入一致）。Android 16/API36 AOSP x86_64、LinkOS_API36/emulator-5580 使用真实 TLS 与 ADB reverse，连续流/窗口能力协商，双向各 100 MiB，SHA-256 均为 a772570f573ad404b04ac683c258453061bbe0c7f74f44dd49f677c7599bdea2。

@@ -1,3 +1,5 @@
+2026-11-28 两台 Android 的 LinkOS 蓝牙配对与重连已实现 `18586ab`。#1423 自动回归及 API36 通过，包含关闭 Wi-Fi 时的 Bluetooth TLS 字节流联调、原 Wi-Fi 二维码回归、蓝牙入口和系统配对提示，限定解耦检查通过。实体蓝牙与系统配对待 [RD-118](docs/verification/Real_Device_Pending.md#rd-118-两台-android-蓝牙配对与重连2026-11-28)。修复尚未发布。
+
 2026-11-22 日常 Windows LinkOS 已从 0.2.33 覆盖安装到 0.2.35 并重启。#1421 原签名、安装登记、运行 EXE/API、新域名更新检查和原数据保留通过。详细安装范围见[发布记录](docs/verification/Release_0.2.35_2026-11-19.md#2026-11-22-日常-windows-安装)。
 
 2026-11-21 旧域名 Android 已发布 0.2.34/code37 迁移更新。老版本从 `nuxusaurora.cn` 安装原签名 0.2.34 后，内置更新地址改用 `space.nuxusaurora.com`，可继续更新到 0.2.35/code38。#1419 三版覆装保留数据、双站公网清单及旧站完整包 SHA-256 校验通过。手机系统安装待实体确认。见[迁移记录](docs/verification/Legacy_Android_Update_Bridge_2026-11-21.md)。
