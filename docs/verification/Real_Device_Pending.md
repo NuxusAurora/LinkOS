@@ -2,7 +2,7 @@
 
 ## RD-118 两台 Android 蓝牙配对与重连（2026-11-28）
 
-可验收正式候选版本为 **0.2.36/code39**，源码 `b8efb2e`，#1425 通过同签覆装、差分和蓝牙字节流复验。正式下载状态见[发布记录](Release_0.2.36_2026-11-28.md)。
+官网已发布 **0.2.36/code39**，可用于双端实体测试，源码 `b8efb2e`，#1425 通过同签覆装、差分和蓝牙字节流复验。正式下载状态见[发布记录](Release_0.2.36_2026-11-28.md)。
 
 - 状态：**待用户集中真机测试**。实现 `18586abe9d11f7832894a84fc698eeaa9e1783a1`，基线 `e027bb348c98abc3b84c75b1cbd1e002ec3077c6`。0.2.35/code38 是本次调试构建的版本字段，当前正式发布的同版本 APK 不含本实现。
 - 第一阶段 #1423：独立 worktree 使用 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon --max-workers=3 -Pkotlin.compiler.execution.strategy=in-process`，214 项 core 回归、双 APK 和 lint（0 errors，57 warnings，6 hints）通过。被测 19 文件 SHA-256 清单摘要 `6a2ba83350f9a7eb8cedd9d5f6c443bd061a47d9675018bfdcc34184239a5115`，提交前两份新 Kotlin 文件仅移除末尾空行。调试 APK `10c68b0cdf6ef1b5785ff6bed2cb13678691e7c9a2c2dfd57610ed5c4ba22460`，仪器 APK `7175f3a66d2e14141c5431718d7e780d1ef680d5ea9fbefe42e063de2a573c80`。

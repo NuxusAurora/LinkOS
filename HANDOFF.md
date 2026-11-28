@@ -1,6 +1,6 @@
-2026-11-28 LinkOS 0.2.36/code39 正式候选 `b8efb2e` 的签名构建、0.2.35 精确差分及 API36 回归通过。包含两台 Android 的蓝牙绑定与重连。#1425 第一阶段和 #1426 导出及私有暂存通过，正式发布和真机验收见[发布记录](docs/verification/Release_0.2.36_2026-11-28.md)。
+2026-11-28 LinkOS 0.2.36/code39 已发布官网，包含两台 Android 通过蓝牙绑定与重连。#1425 签名构建和 API36，#1426 双端差分及暂存，#1427 合入，#1428 正式发布和四公网载荷完整 SHA-256 均通过。实体仍按 RD-118 与原更新清单集中验收。详情见[发布记录](docs/verification/Release_0.2.36_2026-11-28.md)。
 
-2026-11-28 两台 Android 的 LinkOS 蓝牙配对与重连已实现 `18586ab`。#1423 自动回归及 API36 通过，包含关闭 Wi-Fi 时的 Bluetooth TLS 字节流联调、原 Wi-Fi 二维码回归、蓝牙入口和系统配对提示，限定解耦检查通过。实体蓝牙与系统配对待 [RD-118](docs/verification/Real_Device_Pending.md#rd-118-两台-android-蓝牙配对与重连2026-11-28)。修复尚未发布。
+2026-11-28 两台 Android 的 LinkOS 蓝牙配对与重连已实现 `18586ab`。#1423 自动回归及 API36 通过，包含关闭 Wi-Fi 时的 Bluetooth TLS 字节流联调、原 Wi-Fi 二维码回归、蓝牙入口和系统配对提示，限定解耦检查通过。实体蓝牙与系统配对待 [RD-118](docs/verification/Real_Device_Pending.md#rd-118-两台-android-蓝牙配对与重连2026-11-28)。修复随 0.2.36 正式发布。
 
 2026-11-22 日常 Windows LinkOS 已从 0.2.33 覆盖安装到 0.2.35 并重启。#1421 原签名、安装登记、运行 EXE/API、新域名更新检查和原数据保留通过。详细安装范围见[发布记录](docs/verification/Release_0.2.35_2026-11-19.md#2026-11-22-日常-windows-安装)。
 
