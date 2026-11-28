@@ -2,6 +2,8 @@
 
 ## RD-118 两台 Android 蓝牙配对与重连（2026-11-28）
 
+可验收正式候选版本为 **0.2.36/code39**，源码 `b8efb2e`，#1425 通过同签覆装、差分和蓝牙字节流复验。正式下载状态见[发布记录](Release_0.2.36_2026-11-28.md)。
+
 - 状态：**待用户集中真机测试**。实现 `18586abe9d11f7832894a84fc698eeaa9e1783a1`，基线 `e027bb348c98abc3b84c75b1cbd1e002ec3077c6`。0.2.35/code38 是本次调试构建的版本字段，当前正式发布的同版本 APK 不含本实现。
 - 第一阶段 #1423：独立 worktree 使用 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug --offline --no-daemon --max-workers=3 -Pkotlin.compiler.execution.strategy=in-process`，214 项 core 回归、双 APK 和 lint（0 errors，57 warnings，6 hints）通过。被测 19 文件 SHA-256 清单摘要 `6a2ba83350f9a7eb8cedd9d5f6c443bd061a47d9675018bfdcc34184239a5115`，提交前两份新 Kotlin 文件仅移除末尾空行。调试 APK `10c68b0cdf6ef1b5785ff6bed2cb13678691e7c9a2c2dfd57610ed5c4ba22460`，仪器 APK `7175f3a66d2e14141c5431718d7e780d1ef680d5ea9fbefe42e063de2a573c80`。
 - Android Studio Emulator 37.1.11 / AOSP API36 x86_64，`adb -s emulator-5580 shell am instrument -w -r -e class <类> dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。已关闭系统 Wi-Fi 时，`pairing.AndroidPeerBluetoothDeviceTest` 1 项通过，生产 Bluetooth TLS/帧走本机字节流，覆盖拒绝错误身份、Keystore/Room 绑定、地址保存、聊天、断开重连和双方解绑。恢复 Wi-Fi 后 `pairing.AndroidPeerDeviceTest`、`pairing.PinnedTrustDeviceTest`、`ui.PeerPairingUiDeviceTest` 共 5 项通过，检查 Wi-Fi 双向文件与回连、证书 pin、二维码解码及关闭清理。实际预览暗色竖屏「蓝牙二维码」与缺少系统配对提示，适配现有自动换行按钮组和邀请关闭/过期状态。未跑实体 RFCOMM/SDP、系统配对或摄像头扫码。
