@@ -1638,3 +1638,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 两台 Android 先在「添加设备」完成可信绑定。在相册、文件管理器或浏览器选「分享 → LinkOS 发送到设备」，选择接收手机、平板或电脑，核对内容并点「发送」。未连接的已绑定设备可在列表内点选重连。文本到聊天，普通文件到收件；发送端每批最多 20 个文件。
 
 第一阶段在独立 worktree 持测试票运行 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`。在专用 Wi-Fi AVD 安装两个 debug APK，按 AndroidPeerDeviceTest 原回归准备有效的一秒 MP4 到应用 files/album-test.mp4；结束清理本轮夹具。运行 `adb -s emulator-5580 shell am instrument -w -e class dev.linkos.app.relay.TaskRelayDeviceTest,dev.linkos.app.relay.DirectSharePeerDeviceTest,dev.linkos.app.pairing.AndroidPeerDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。直发联测需 AVD 当前会话空闲；测试以独立 Keystore 和 Room 对端连接实际应用，点击生产发送按钮并逐字节比较双向收件。
+
+0.2.38/code41 包含设备直发和蓝牙扫码修复。构建沿原双平台签名流程和精确 0.2.37 差分；公告源文件遵守仓库 LF 换行规范。验收与发布状态见 [0.2.38 记录](docs/verification/Release_0.2.38_2026-12-01.md)。

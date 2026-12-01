@@ -154,3 +154,5 @@ FIFO冻结后跑Python差分/发布契约、Kotlin核心和Rust交叉向量/错�
 2026-11-06 Space公告校验：nginx既有sub_filter在HTML首个<head>后注入 /__aurora_route.js，磁盘公告仍保持原字节；publish-linkos-notes.py只在响应预期加入同一42字节脚本，不关闭路由/登录/注入。先核旧磁盘SHA、原子追加及历史保持，再比完整响应。失败先回滚、定位后另取号恢复，不盲目重跑。Linux zlib1.3与Windows zlib-ng会生成不同但同格式差分；正式变体必须实际拉回Rust重建校验，重打包精确元数据/哈希与回执，禁止把旧压缩摘要冒充新载荷。
 
 当前新官网证据：0.2.34/code37源3fae954，#1379应用/AVD、#1384 Linux差分Rust补验与主发布、#1388公告注入适配/四公网完整SHA通过，正式摘要/失败更正/清理及实体限制集中 docs/verification/Release_0.2.34_2026-11-06.md；原生/OEM安装体验仍RD-059/060/066/114/115待用户集中。
+
+0.2.38/code41 原签名与精确 0.2.37 双端差分维护见 [本版验证](../../../../docs/verification/Release_0.2.38_2026-12-01.md)。Windows 公告与 Android 资产使用同一个 LF 文档，打包前按仓库 .gitattributes 检查原始换行。
