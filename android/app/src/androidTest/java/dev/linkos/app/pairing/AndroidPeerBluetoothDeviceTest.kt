@@ -18,6 +18,18 @@ import java.util.UUID
 /** Exercises the production Bluetooth TLS/framing over a local byte stream, without RF or system bonding. */
 @RunWith(AndroidJUnit4::class)
 class AndroidPeerBluetoothDeviceTest {
+    @Test fun scannedInvitationReachesProductionBluetoothPermissionCheck() = runBlocking {
+        val app = object : android.content.ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
+            override fun checkSelfPermission(permission: String): Int = android.content.pm.PackageManager.PERMISSION_DENIED
+        }
+        val qr = PeerPairingTicket().create("Android", "a".repeat(64),
+            PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE, 100)
+        val target = PairingProtocol.parseQr(qr, 101)
+        val failure = runCatching { PairingClient(app).open(target) }.exceptionOrNull()
+        assertTrue("Bluetooth permission check was not reached: ${failure?.javaClass?.simpleName}",
+            failure is TransportUnavailableException && failure.message == "请允许 LinkOS 使用附近设备")
+    }
+
     @Test fun pinnedBluetoothPairingStoresObservedRoutesAndSupportsResumeAndRevoke() = runBlocking {
         val app = InstrumentationRegistry.getInstrumentation().targetContext
         val aliases = List(2) { "android-bt-peer-${UUID.randomUUID()}" }

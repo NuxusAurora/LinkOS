@@ -167,10 +167,7 @@ class MainActivity : ComponentActivity() {
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
                             onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing,
-                            onShowBluetoothPairing={
-                                if (hasPermissions()) pairing.controller.showBluetoothPairing()
-                                else requestScan()
-                            })
+                            onShowBluetoothPairing=pairing.controller::showBluetoothPairing)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,
@@ -233,7 +230,7 @@ class MainActivity : ComponentActivity() {
         pairing.runtime.foregroundStarted(this,true)
         restoreBackground()
     }
-    override fun onStop() { foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
+    override fun onStop() { if (pairing.state.value.bluetoothPairingQr) pairing.controller.cancelPairing(); foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
     override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
     private fun releaseIfStopped(){if(!foreground && !pickingFile && !pendingBackground && !permissionSetup.busy)pairing.runtime.foregroundStarted(this,false)}
     override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }

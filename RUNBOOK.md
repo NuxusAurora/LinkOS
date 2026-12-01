@@ -91,6 +91,8 @@ ADB下载失败的固定官方归档恢复及代理诊断见[ADB维护指导](.a
 
 2026-10-24连续流与胶囊打开实现cd8a50b/#1071固定021b07c合入：FIFO后复用窗口节全回归/双APK-lint/API36双向100MiB入口，另运行TransferStreamTest、CopyGestureDeviceTest及AndroidPeerDeviceTest；#1069第一阶段通过。#1073仅日常电脑原签名正常桌面覆盖/实际EXE162b9d43与原数据保持、原手机Wi-Fi恢复；用户先只更新电脑，手机未装，完整流式/打开按钮须之后手机更新。准确构建安装配方、签名/协商/背压/EOF约束、预览与原始资料已清限制集中docs/verification/Transfer_Stream_2026-10-24.md；实体RD-097/099待集中，不发布或推送。
 
+安卓蓝牙邀请窗口可提前打开，等待超过两分钟会自动换码。系统蓝牙或 LinkOS 通道未就绪时，按码下提示准备两台设备。扫码端请使用包含正式扫码入口修复的版本。回归 `AndroidPeerBluetoothDeviceTest` 时需执行整个类，覆盖正式客户端分派和 TLS 字节流。
+
 安卓通过蓝牙配对（2026-11-28）：两端使用支持此功能的新版，在 Android 系统蓝牙设置先互相配对，授予 LinkOS「附近设备」权限并开启其蓝牙通道。一端在「添加设备」点「蓝牙二维码」，另一端点「扫码绑定」。实体蓝牙另按唯一真机清单验收。按测试 FIFO 运行 `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`，API36 用 `pairing.AndroidPeerBluetoothDeviceTest` 验证 Bluetooth TLS/帧与绑定，用 `ui.PeerPairingUiDeviceTest` 回归二维码入口。详细边界见[安卓互连维护](.agents/skills/linkos-feature-maintenance/references/android-peers.md#android-蓝牙配对与重连2026-11-28)。
 
 安卓互连（2026-10-24）：两端需包含本功能的新APK，同Wi-Fi，在“添加设备→显示二维码”生成120秒一次邀请，另一端“扫码绑定”；可信后复用聊天、文件/媒体及共享剪贴板。电脑5位码和蓝牙客户端保持，安卓接收端本轮仅Wi-Fi二维码；遵守原系统焦点/锁屏/接收开关。维护/测试命令见[android-peers.md](.agents/skills/linkos-feature-maintenance/references/android-peers.md)，实际证据/第二阶段限制见[记录](docs/verification/Android_Peers_2026-10-24.md)。不以模拟器双角色代替小米/vivo局域网和厂商后台验收。

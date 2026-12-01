@@ -15,8 +15,13 @@ import kotlin.coroutines.resumeWithException
 
 class PairingClient(private val app: android.content.Context? = null, private val onFailure:(Throwable,Boolean)->Unit={_,_->},private val socketFactory:javax.net.SocketFactory?=null) : PairingTransport {
     override suspend fun open(target: PairingTarget): SecureConnection {
-        PairingProtocol.validateEndpoint(target.endpoint)
-        if (target.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE || PairingProtocol.isAndroidPeerBluetooth(target.endpoint)) {
+        val invitation = target.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
+        if (invitation) {
+            require(target.token.isNotEmpty() && target.alternateEndpoint.isEmpty())
+        } else {
+            PairingProtocol.validateEndpoint(target.endpoint)
+        }
+        if (invitation || PairingProtocol.isAndroidPeerBluetooth(target.endpoint)) {
             return AndroidPeerBluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)
         }
         if (target.endpoint.startsWith("bt://")) return BluetoothClient(requireNotNull(app) { "蓝牙需要应用上下文" }).open(target)

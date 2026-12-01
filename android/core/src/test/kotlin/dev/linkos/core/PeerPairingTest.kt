@@ -63,21 +63,33 @@ class PeerPairingTest {
             TransportPolicy.endpoints("bt://AA:01:02:03:04:05/linkos-peer"))
     }
 
-    @Test fun bluetoothInvocationSurvivesWifiChangeAndClosesWhenBluetoothStops() = runTest {
+    @Test fun bluetoothInvitationShowsOfflineRotatesAndClosesOnDismiss() = runTest {
         val owner = PairingController(Store(), Identity(), object : PairingTransport {
             override suspend fun open(target: PairingTarget): SecureConnection = error("unused")
         },
-            backgroundScope, StandardTestDispatcher(testScheduler))
+            backgroundScope, StandardTestDispatcher(testScheduler),
+            initialPolicy = TransportPolicy(wifi = false, bluetooth = false),
+            peerTicket = PeerPairingTicket { testScheduler.currentTime * 1_000_000 })
         runCurrent()
-        owner.bluetoothListening(true)
         owner.showBluetoothPairing()
         runCurrent()
         val qr = owner.state.value.pairingQr
         assertTrue(qr.isNotEmpty())
         owner.listening("wss://192.168.1.2:53317/linkos")
         owner.setPolicy(TransportPolicy(wifi = false))
+        owner.bluetoothListening(true)
         assertEquals(qr, owner.state.value.pairingQr)
         owner.bluetoothListening(false)
+        runCurrent()
+        val offlineQr = owner.state.value.pairingQr
+        assertTrue(offlineQr.isNotEmpty() && offlineQr != qr)
+        testScheduler.advanceTimeBy(120_001L)
+        owner.expirePairing()
+        runCurrent()
+        assertTrue(owner.state.value.pairingQr.isNotEmpty() && owner.state.value.pairingQr != offlineQr)
+        owner.cancelPairing()
+        owner.expirePairing()
+        runCurrent()
         assertEquals("", owner.state.value.pairingQr)
         assertFalse(owner.state.value.automaticPaused)
         assertFalse(owner.state.value.bluetoothPairingQr)

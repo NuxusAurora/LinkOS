@@ -25,6 +25,21 @@ class PeerPairingUiDeviceTest {
         error("Missing UI: $label")
     }
     private fun click(label:String){var n:AccessibilityNodeInfo?=node(label);while(n!=null && !n.isClickable)n=n.parent;assertTrue(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))}
+    private fun checkRenderedQr(expected: String, filename: String) {
+        val bitmap = i.uiAutomation.takeScreenshot()!!
+        try {
+            val pixels = IntArray(bitmap.width * bitmap.height)
+            bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+            val source = com.google.zxing.RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+            val decoded = com.google.zxing.qrcode.QRCodeReader().decode(
+                com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(source)))
+            assertTrue("Screenshot must encode the current invitation", expected == decoded.text)
+            java.io.File(i.targetContext.filesDir, filename).outputStream().use {
+                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+            }
+        } finally { bitmap.recycle() }
+    }
+
     @Test fun invitationIsScannableAndDismissesWithoutSavingCredentials() {
         val context=i.targetContext
         val runtime=(context.applicationContext as LinkApplication).runtime
@@ -33,8 +48,21 @@ class PeerPairingUiDeviceTest {
         try {
             i.runOnMainSync {runtime.controller.disconnect()}
             click("＋ 添加");node("添加设备")
-            if (runtime.controller.state.value.policy.bluetooth) {
-                assertTrue(node("蓝牙二维码").isEnabled)
+            val originalPolicy = runtime.controller.state.value.policy
+            try {
+                i.runOnMainSync { runtime.setTransports(originalPolicy.wifi, false) }
+                click("蓝牙二维码")
+                node("连接前请开启 LinkOS 蓝牙通道")
+                val state = runtime.controller.state.value
+                val address = PairingProtocol.parseQr(state.pairingQr, System.currentTimeMillis()/1000).endpoint
+                assertEquals(PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE, address)
+                node("LinkOS 绑定二维码")
+                checkRenderedQr(state.pairingQr, "bt-peer-ui.png")
+                click("关闭")
+                node("添加设备")
+                assertTrue(runtime.controller.state.value.pairingQr.isEmpty())
+            } finally {
+                i.runOnMainSync { runtime.setTransports(originalPolicy.wifi, originalPolicy.bluetooth) }
             }
             val deadline=System.currentTimeMillis()+15_000
             while(runtime.controller.state.value.localEndpoint.isEmpty() && System.currentTimeMillis()<deadline)Thread.sleep(100)
@@ -42,11 +70,7 @@ class PeerPairingUiDeviceTest {
             val state=runtime.controller.state.value
             assertTrue(state.pairingQr.isNotEmpty())
             assertEquals(state.localEndpoint,PairingProtocol.parseQr(state.pairingQr,System.currentTimeMillis()/1000).endpoint)
-            val bitmap=i.uiAutomation.takeScreenshot()!!
-            val pixels=IntArray(bitmap.width*bitmap.height);bitmap.getPixels(pixels,0,bitmap.width,0,0,bitmap.width,bitmap.height)
-            val qr=com.google.zxing.qrcode.QRCodeReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(bitmap.width,bitmap.height,pixels)))).text
-            assertTrue("Screenshot QR must preserve the full UTF-8 invitation",state.pairingQr==qr)
-            java.io.File(context.filesDir,"android-peer-ui.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()
+            checkRenderedQr(state.pairingQr, "android-peer-ui.png")
             click("关闭");Thread.sleep(150);assertEquals("",runtime.controller.state.value.pairingQr)
         } finally {i.runOnMainSync {runtime.controller.cancelPairing();if(!wasPaused)runtime.controller.allowAutomatic()}}
     }

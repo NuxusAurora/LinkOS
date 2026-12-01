@@ -16,7 +16,8 @@ class PeerPairingTicket(private val nanos:()->Long=System::nanoTime) {
         token=nonce();deadline=nanos()+120_000_000_000L
         return Gson().toJson(mapOf("v" to 1,"name" to name,"server_id" to id,"endpoint" to endpoint,"token" to token,"expires" to now+120))
     }
-    fun valid()=token.isNotEmpty() && nanos()<deadline
+    fun expired() = token.isNotEmpty() && nanos() >= deadline
+    fun valid()=token.isNotEmpty() && !expired()
     fun consume(value:String):Boolean {
         if(!valid() || !java.security.MessageDigest.isEqual(value.toByteArray(),token.toByteArray()))return false
         clear();return true

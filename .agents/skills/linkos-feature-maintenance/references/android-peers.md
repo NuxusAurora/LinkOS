@@ -6,6 +6,8 @@
 
 ## Android 蓝牙配对与重连（2026-11-28）
 
+修正后的 `PairingClient.open` 先识别仅限二维码的蓝牙邀请标识，再对真实地址执行通用校验。正式入口的权限拒绝仪器用例与既有 TLS 字节流用例均需运行。添加设备可在本机蓝牙未就绪时显示二维码；连接仍依赖双端权限、系统配对和蓝牙通道。控制器在弹窗打开时轮换 120 秒单次令牌，监听丢失时更新令牌，关闭、离开页面或退后台撤销邀请。UI 只读取快照。Wi-Fi 邀请仍依赖有效的本机地址。
+
 两端 LinkOS 均需包含支持版本。先在 Android 系统设置中配对两台设备，授权 LinkOS「附近设备」并开启蓝牙通道。一端在「添加设备」显示「蓝牙二维码」，另一端用「扫码绑定」。实体与测试结果见 HANDOFF 和唯一真机清单。
 
 - `AndroidPeerBluetoothListener` 随 `LinkRuntime` 和蓝牙开关监听，仅接收已系统配对的 RFCOMM 对端。监听 UUID 由原身份指纹确定，QR 使用独立的临时 `bt://bonded/linkos-peer` 标识；`AndroidPeerBluetoothClient` 有界尝试系统已配对设备，拿到匹配的 TLS pin 后才交给 Controller。

@@ -25,7 +25,15 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
     ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true,
     onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onUsb:(TrustedComputer)->Unit={},onShowPairing:()->Unit={},onHidePairing:()->Unit={},onShowBluetoothPairing:()->Unit={}) {
-    if(state.pairingQr.isNotEmpty())PeerPairingDialog(state.pairingQr,onHidePairing,state.bluetoothPairingQr)
+    if (state.pairingQr.isNotEmpty()) {
+        val hint = if (!state.bluetoothPairingQr) null else when {
+            !state.policy.bluetooth -> "连接前请开启 LinkOS 蓝牙通道"
+            !hasPermissions -> "连接前请允许 LinkOS 使用附近设备"
+            !state.localBluetoothReady -> "请开启系统蓝牙，并在系统设置中配对两台设备"
+            else -> "两台设备在系统蓝牙中配对后，用另一台设备扫码"
+        }
+        PeerPairingDialog(state.pairingQr, onHidePairing, hint)
+    }
     DisposableEffect(Unit){onDispose(onHidePairing)}
     var settings by rememberSaveable { mutableStateOf(false) }
     var removing by remember {mutableStateOf<String?>(null)}
@@ -83,11 +91,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
                 Button(onClick = onScan, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
                 OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("输入配对码") }
                 OutlinedButton(onClick=onShowPairing,enabled=!state.busy && state.loaded && state.policy.wifi){Text("显示二维码")}
-                if (state.policy.bluetooth) {
-                    OutlinedButton(onClick=onShowBluetoothPairing, enabled=!state.busy && state.loaded) {
-                        Text("蓝牙二维码")
-                    }
-                }
+                OutlinedButton(onClick=onShowBluetoothPairing, enabled=state.loaded) { Text("蓝牙二维码") }
                 if(state.devices.isNotEmpty()) TextButton(onClick = if(state.automaticPaused) onAutomatic else onDisconnect) {
                     Text(if(state.automaticPaused) "恢复自动连接" else "暂停连接")
                 }
