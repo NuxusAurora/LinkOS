@@ -39,6 +39,7 @@ pub fn valid_name(name: &str) -> bool {
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum Control {
     #[serde(rename="offer")] Offer { v: u8, id: String, name: String, size: u64, sha256: String, #[serde(default,skip_serializing_if="Option::is_none",deserialize_with="present_content")] content:Option<Content> },
+    #[serde(rename="resume_accept")] ResumeAccept { v:u8,id:String,offset:u64 },
     #[serde(rename="accept")] Accept { v: u8, id: String },
     #[serde(rename="reject")] Reject { v: u8, id: String },
     #[serde(rename="ack")] Ack { v: u8, id: String, offset: u64 },
@@ -49,13 +50,13 @@ pub enum Control {
 }
 impl Control {
     pub fn content(&self)->Option<&Content>{match self{Self::Offer{content,..}=>content.as_ref(),_=>None}}
-    pub fn id(&self) -> &str { match self { Self::Offer{id,..}|Self::Accept{id,..}|Self::Reject{id,..}|Self::Ack{id,..}|Self::Finish{id,..}|Self::Complete{id,..}|Self::Cancel{id,..}|Self::Error{id,..} => id } }
+    pub fn id(&self) -> &str { match self { Self::Offer{id,..}|Self::ResumeAccept{id,..}|Self::Accept{id,..}|Self::Reject{id,..}|Self::Ack{id,..}|Self::Finish{id,..}|Self::Complete{id,..}|Self::Cancel{id,..}|Self::Error{id,..} => id } }
     pub fn validate(&self) -> Result<(), String> {
-        let v = match self { Self::Offer{v,..}|Self::Accept{v,..}|Self::Reject{v,..}|Self::Ack{v,..}|Self::Finish{v,..}|Self::Complete{v,..}|Self::Cancel{v,..}|Self::Error{v,..} => v };
+        let v = match self { Self::Offer{v,..}|Self::ResumeAccept{v,..}|Self::Accept{v,..}|Self::Reject{v,..}|Self::Ack{v,..}|Self::Finish{v,..}|Self::Complete{v,..}|Self::Cancel{v,..}|Self::Error{v,..} => v };
         if *v != 1 || !valid_id(self.id()) { return Err("文件协议版本或任务标识无效".into()); }
         match self {
             Self::Offer{name,size,sha256,content,..} if !valid_name(name) || *size > MAX_FILE || sha256.len()!=64 || !sha256.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)) || content.as_ref().is_some_and(|c|!c.valid(*size)) => Err("文件名称、大小、用途或校验值无效".into()),
-            Self::Ack{offset,..} if *offset > MAX_FILE => Err("文件偏移无效".into()),
+            Self::ResumeAccept{offset,..}|Self::Ack{offset,..} if *offset > MAX_FILE => Err("文件偏移无效".into()),
             Self::Error{code,..} if !["busy","invalid","storage","checksum","timeout","source","disconnected"].contains(&code.as_str()) => Err("错误代码无效".into()),
             _ => Ok(())
         }

@@ -11,11 +11,12 @@ pub struct Progress {
     pub id:String, pub device_id:String, pub device_name:String, pub name:String, pub direction:String,
     pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
     pub location:String,
+    #[serde(default)] pub retryable:bool,
     pub history:bool,
     pub purpose:String,
     #[serde(skip_serializing)] pub source_tag:Option<(u64,u32)>,
 }
-#[derive(Serialize)] pub struct Snapshot { pub received_dir:String,pub tasks:Vec<Progress>,pub detail:Option<String> }
+#[derive(Serialize)] pub struct Snapshot { pub resume_enabled:bool,pub received_dir:String,pub tasks:Vec<Progress>,pub detail:Option<String> }
 #[derive(Serialize,Deserialize)] #[serde(deny_unknown_fields)] struct Settings { version:u8,received_dir:PathBuf }
 pub type SourceValid=Arc<dyn Fn()->bool+Send+Sync>;
 pub trait ContentLease:Send+Sync {fn directory(&self)->PathBuf;fn file_name(&self,original:&str,_id:&str)->Result<String,String>{Ok(original.into())}fn apply(&self,path:&Path)->Result<(),String>;}
@@ -27,16 +28,42 @@ pub struct SendHandle {pub id:String,cancel:Arc<AtomicBool>,connection:Arc<Mutex
 impl SendHandle {pub fn connected(&self)->bool{self.connection.lock().is_ok_and(|live|*live)}pub fn snapshot(&self)->Option<Progress>{self.progress.lock().ok().and_then(|p|p.clone())}}
 impl Drop for SendHandle {fn drop(&mut self){self.cancel.store(true,Ordering::Release);}}
 struct State { peers:BTreeMap<String,Peer>,tasks:BTreeMap<String,Progress>,received_dir:PathBuf,sequence:u64,config_error:Option<String> }
-pub struct Hub { state:Mutex<State>,history:Mutex<crate::received_history::Store>,history_error:Mutex<Option<String>>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress>,content_access:Mutex<Option<Arc<dyn ContentAccess>>> }
+pub struct Hub { resume_enabled:AtomicBool,resume_write:Mutex<()>,resume:Mutex<BTreeMap<String,ResumeSlot>>, recent:Mutex<std::collections::VecDeque<(Progress,PathBuf)>>, state:Mutex<State>,history:Mutex<crate::received_history::Store>,history_error:Mutex<Option<String>>, slots:Arc<Semaphore>,settings:PathBuf, confined:Option<PathBuf>, progress_tx:tokio::sync::broadcast::Sender<Progress>,content_access:Mutex<Option<Arc<dyn ContentAccess>>> }
 impl Hub {
     pub fn new(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir,None)}
     pub fn confined(dir:PathBuf,received_dir:PathBuf)->Arc<Self> {Self::create(dir,received_dir.clone(),Some(received_dir))}
-    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { history:Mutex::new(crate::received_history::Store::new(dir.join("received-history.json"))),history_error:Mutex::new(None),state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0,config_error:None}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0,content_access:Mutex::new(None) }) }
+    fn create(dir:PathBuf,received_dir:PathBuf,confined:Option<PathBuf>)->Arc<Self> { Arc::new(Self { resume_enabled:AtomicBool::new(std::fs::read(dir.join("file-resume.setting")).is_ok_and(|v|v==b"1")),resume_write:Mutex::new(()),resume:Mutex::new(BTreeMap::new()),recent:Mutex::default(),history:Mutex::new(crate::received_history::Store::new(dir.join("received-history.json"))),history_error:Mutex::new(None),state:Mutex::new(State {peers:BTreeMap::new(),tasks:BTreeMap::new(),received_dir,sequence:0,config_error:None}),slots:Arc::new(Semaphore::new(2)),settings:dir.join("transfer-settings.json"),confined,progress_tx:tokio::sync::broadcast::channel(64).0,content_access:Mutex::new(None) }) }
     pub fn content_access(&self,access:Arc<dyn ContentAccess>){*self.content_access.lock().unwrap()=Some(access);}
     pub fn save_to_phone(&self,device:&str,path:PathBuf)->Result<(),String>{
         self.validate_send_path(&path)?;
         let content=protocol::Content::for_name(path.file_name().and_then(|n|n.to_str()).ok_or("文件名称无效")?,"save");
         self.request(device,Input::Content(path,content,Arc::new(||true),None))
+    }
+    pub fn resume_enabled(&self)->bool{self.resume_enabled.load(Ordering::Acquire)}
+    pub fn set_resume(&self,enabled:bool)->Result<(),String>{
+        let _guard=self.resume_write.lock().map_err(|_|"续传设置不可用")?;
+        let parent=self.settings.parent().ok_or("设置目录不可用")?;
+        std::fs::create_dir_all(parent).map_err(|_|"不能创建设置目录")?;
+        crate::trust::atomic_write(&parent.join("file-resume.setting"),if enabled{b"1"}else{b"0"})?;
+        self.resume_enabled.store(enabled,Ordering::Release);
+        if !enabled{self.resume.lock().unwrap().clear()}
+        Ok(())
+    }
+    pub fn benchmark_directory(&self)->std::io::Result<tempfile::TempDir> {
+        if let Some(root)=&self.confined {
+            let fixtures=root.parent().ok_or_else(||std::io::Error::other("实例目录无效"))?.join("fixtures");
+            std::fs::create_dir_all(&fixtures)?;
+            return tempfile::tempdir_in(fixtures)
+        }
+        tempfile::tempdir()
+    }
+    pub fn retry(&self,device:&str,id:&str)->Result<(),String>{
+        let mut recent=self.recent.lock().map_err(|_|"重传记录不可用")?;
+        let pos=recent.iter().position(|(r,_)|r.device_id==device && r.id==id).ok_or("找不到可重传的文件")?;
+        let (row,path)=&recent[pos];
+        if row.purpose=="save"{self.save_to_phone(device,path.clone())?}else{self.send_path(device,path.clone())?}
+        recent.remove(pos);
+        Ok(())
     }
     pub fn subscribe(&self)->tokio::sync::broadcast::Receiver<Progress>{self.progress_tx.subscribe()}
     fn validate_directory(&self,path:&Path)->Result<(),String> {
@@ -69,8 +96,12 @@ impl Hub {
     pub fn configuration_error(&self)->Option<String>{self.state.lock().unwrap().config_error.clone()}
     pub fn snapshot(&self)->Snapshot {
         let (received_dir,mut tasks,config_error)={let s=self.state.lock().unwrap();(if s.config_error.is_some(){String::new()}else{s.received_dir.to_string_lossy().into()},s.tasks.values().cloned().collect::<Vec<_>>(),s.config_error.clone())};
+        for (row,_) in self.recent.lock().unwrap().iter(){
+            if let Some(task)=tasks.iter_mut().find(|t|t.id==row.id && t.device_id==row.device_id){task.retryable=true}
+            else {tasks.push(row.clone())}
+        }
         for e in self.history.lock().unwrap().entries(){if !tasks.iter().any(|t|t.device_id==e.device_id&&t.id==e.id){tasks.push(Self::historical(e));}}
-        Snapshot{received_dir,tasks,detail:config_error.or_else(||self.history_error.lock().unwrap().clone())}
+        Snapshot{resume_enabled:self.resume_enabled(),received_dir,tasks,detail:config_error.or_else(||self.history_error.lock().unwrap().clone())}
     }
     fn historical(e:&crate::received_history::Entry)->Progress {
         Progress{id:e.id.clone(),device_id:e.device_id.clone(),device_name:e.device_name.clone(),name:e.name.clone(),direction:"receive".into(),phase:"completed".into(),size:e.size,bytes:e.size,updated_at:e.received_at,location:e.location.to_string_lossy().into(),detail:if e.device_id.is_empty(){"已有收件"}else{"已接收"}.into(),history:true,..Default::default()}
@@ -163,6 +194,8 @@ impl Hub {
         sender.send(Input::Wire(message)).await.map_err(|_|"文件连接已关闭".into())
     }
     pub fn close_device(&self,id:&str) {
+        self.recent.lock().unwrap().retain(|(r,_)|r.device_id!=id);
+        self.resume.lock().unwrap().remove(id);
         let peers:Vec<_>={let s=self.state.lock().unwrap();s.peers.values().filter(|p|p.device==id).map(|p|(p.cancel.clone(),p.live.clone())).collect()};
         for(cancel,live) in peers {cancel.store(true,Ordering::Relaxed);*live.lock().unwrap()=false;}
     }
@@ -177,10 +210,17 @@ impl Hub {
         self.attach_stream(session,device,name,auto_receive,content_v1,window_v1,false)
     }
     pub fn attach_stream(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool)->(Guard,mpsc::Receiver<Message>) {
+        self.attach_resume(session,device,name,auto_receive,content_v1,window_v1,stream_v1,false)
+    }
+    pub fn attach_resume(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool,resume_v1:bool)->(Guard,mpsc::Receiver<Message>) {
+        let checkpoint={
+            let mut slots=self.resume.lock().unwrap();
+            if resume_v1 {Some(slots.entry(device.clone()).or_default().clone())}else{slots.remove(&device);None}
+        };
         let (tx,rx)=mpsc::channel(if window_v1 || stream_v1 {32}else{8});let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
         {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone(),content_v1,stream_v1});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
+        let engine=Engine {checkpoint,retry_path:None,tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
@@ -189,10 +229,19 @@ pub struct Guard {hub:Arc<Hub>,session:String,cancel:Arc<AtomicBool>,live:Arc<Mu
 impl Drop for Guard {fn drop(&mut self) {
     self.cancel.store(true,Ordering::Relaxed);*self.live.lock().unwrap()=false;self.task.abort();
     let mut s=self.hub.state.lock().unwrap();s.peers.remove(&self.session);s.sequence+=1;let sequence=s.sequence;
-    if let Some(task)=s.tasks.get_mut(&self.session){if ["preparing","waiting","offered","transferring","verifying"].contains(&task.phase.as_str()){task.phase="failed".into();task.detail="连接已断开，未完成文件已清理".into();task.updated_at=sequence;}}
+    if let Some(task)=s.tasks.get_mut(&self.session){if ["preparing","waiting","offered","transferring","verifying"].contains(&task.phase.as_str()){task.phase="failed".into();task.detail="连接已断开，请在重新连接后重传".into();task.updated_at=sequence;}}
 } }
-struct Receiving { file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64,acknowledged:u64 }
-impl Drop for Receiving {fn drop(&mut self) {self.file.take(); let _=std::fs::remove_file(&self.temp);} }
+type ResumeSlot=Arc<Mutex<Option<(String,Receiving)>>>;
+struct ResumeLease {slot:ResumeSlot,key:String,live:Arc<Mutex<bool>>}
+struct Receiving { lease:Option<ResumeLease>,file:Option<std::fs::File>,temp:PathBuf,dir:PathBuf,hash:Sha256,offset:u64,acknowledged:u64 }
+impl Drop for Receiving {fn drop(&mut self) {if let Some(lease)=self.lease.take(){
+        if !*lease.live.lock().unwrap() && self.offset>0 && self.file.is_some(){
+            let current=Receiving{lease:None,file:self.file.take(),temp:std::mem::take(&mut self.temp),dir:self.dir.clone(),hash:self.hash.clone(),offset:self.offset,acknowledged:self.acknowledged};
+            *lease.slot.lock().unwrap()=Some((lease.key,current));
+            return
+        }
+    }
+    self.file.take();if !self.temp.as_os_str().is_empty(){let _=std::fs::remove_file(&self.temp);}} }
 struct Published {path:PathBuf,keep:bool}
 impl Drop for Published {fn drop(&mut self){if !self.keep {let _=std::fs::remove_file(&self.path);}}}
 async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,action:impl FnOnce()->Result<T,String>+Send+'static)->Result<T,String>{
@@ -205,7 +254,7 @@ async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,
 }
 struct Sending {file:File,offset:u64,awaiting:u64,accepted:bool,finished:bool}
 struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant,source_valid:Option<SourceValid>,source_tag:Option<(u64,u32)>,content_lease:Option<Arc<dyn ContentLease>>}
-struct Engine {tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
+struct Engine {checkpoint:Option<ResumeSlot>,retry_path:Option<PathBuf>,tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=self.tracked_progress.as_ref().and_then(|p|p.lock().ok().and_then(|p|p.clone())).or_else(||s.tasks.get(&self.session).cloned()).unwrap_or_default();
@@ -214,13 +263,22 @@ impl Engine {
         s.sequence=s.sequence.max(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64).saturating_add(1);let updated_at=s.sequence;
         let purpose=self.active.as_ref().and_then(|a|a.offer.content()).map(|c|c.purpose.clone()).unwrap_or(previous.purpose);
         let source_tag=self.active.as_ref().and_then(|a|a.source_tag).or(previous.source_tag);
-        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag,history:false};
+        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag,history:false,retryable:false};
         if let Some(progress)=&self.tracked_progress{*progress.lock().unwrap()=Some(row.clone());}
         s.tasks.insert(self.session.clone(),row.clone());let _=self.hub.progress_tx.send(row);
     }
     async fn emit(&self,c:Control)->Result<(),String> {if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}self.output.send(Message::Text(c.text().into())).await.map_err(|_|"连接已断开".into())}
-    fn clear(&mut self){self.active=None;self.permit=None;self.tracked_cancel=None;self.tracked_id=None;self.tracked_progress=None;}
-    fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);self.clear();}
+    fn remember_failed(&mut self){
+        let Some(path)=self.retry_path.take() else{return};
+        let row=self.hub.state.lock().unwrap().tasks.get(&self.session).cloned();
+        if let Some(mut row)=row.filter(|r|r.direction=="send" && !r.id.is_empty()) {
+            row.phase="failed".into();row.retryable=true;
+            let mut recent=self.hub.recent.lock().unwrap();
+            recent.push_front((row,path));recent.truncate(12);
+        }
+    }
+    fn clear(&mut self){self.retry_path=None;self.active=None;self.permit=None;self.tracked_cancel=None;self.tracked_id=None;self.tracked_progress=None;}
+    fn terminal(&mut self,phase:&str,detail:&str) {let bytes=self.hub.state.lock().unwrap().tasks.get(&self.session).map(|p|p.bytes).unwrap_or(0);self.progress(phase,bytes,detail);if phase=="failed"{self.remember_failed()}self.clear();}
     async fn fail(&mut self,code:&str,detail:&str) {if let Some(a)=&self.active {let _=self.emit(Control::Error {v:1,id:a.offer.id().into(),code:code.into()}).await;}self.terminal("failed",detail);}
     async fn run(mut self,mut input:mpsc::Receiver<Input>) {
         loop {
@@ -266,6 +324,7 @@ impl Engine {
                 self.active.as_mut().unwrap().source_valid=valid;
                 self.active.as_mut().unwrap().source_tag=tag;
                 self.progress("preparing",0,"正在校验所选文件…");
+                if self.tracked_progress.is_none() && self.active.as_ref().unwrap().offer.content().is_none_or(|content|content.purpose=="save"){self.retry_path=Some(path.clone());}
                 let mut file=File::open(path).await.map_err(|_|"无法读取所选文件")?;
                 let meta=file.metadata().await.map_err(|_|"无法读取文件大小")?;
                 if !meta.is_file() || meta.len()>MAX_FILE {return Err(format!("请选择不超过 {} 的普通文件", protocol::MAX_FILE_LABEL));}
@@ -299,6 +358,13 @@ impl Engine {
         let Some(a)=&self.active else {return Ok(())};
         if a.offer.id()!=c.id() {return Err("文件任务标识不匹配".into());}
         match c {
+            Control::ResumeAccept{offset,..} if self.checkpoint.is_some()=>{
+                let size=match a.offer {Control::Offer{size,content:None,..}=>size,_=>0};
+                if size<64*1024*1024 || offset==0 || offset>size || (offset!=size && offset%CHUNK as u64!=0){return Err("无效续传偏移".into())}
+                let send=self.active.as_mut().unwrap().send.as_mut().filter(|s|!s.accepted && !s.finished).ok_or("续传状态无效")?;
+                send.file.seek(std::io::SeekFrom::Start(offset)).await.map_err(|_|"无法定位发送文件")?;
+                send.offset=offset;send.awaiting=offset;send.accepted=true;self.pump().await?;
+            }
             Control::Accept{..} if a.send.as_ref().is_some_and(|s|!s.accepted && s.offset==0 && s.awaiting==0 && !s.finished)=>{self.active.as_mut().unwrap().send.as_mut().unwrap().accepted=true;self.pump().await?;},
             Control::Ack{offset,..} if a.send.is_some()=> {
                 let size=match a.offer {Control::Offer{size,..}=>size,_=>0};
@@ -319,15 +385,40 @@ impl Engine {
         let a=self.active.as_ref().ok_or("请求已失效")?;let id=a.offer.id().to_string();
         let content_dir=a.content_lease.as_ref().map(|c|c.directory());
         let dir=content_dir.clone().unwrap_or_else(||self.hub.state.lock().unwrap().received_dir.clone());let hub=self.hub.clone();let task_id=id.clone();
-        let receiving=file_work(self.live.clone(),self.cancel.clone(),move||{
+        let key=match &a.offer {Control::Offer{name,size,sha256,content:None,..} if *size>=64*1024*1024=>Some(format!("{name}/{size}/{sha256}")),_=>None};
+        let lease=self.checkpoint.as_ref().zip(key).map(|(slot,key)|ResumeLease{slot:slot.clone(),key,live:self.live.clone()});
+        let cached=lease.as_ref().and_then(|lease|lease.slot.lock().unwrap().take().filter(|(key,r)|key==&lease.key && r.dir==dir).map(|(_,r)|r));
+        let mut receiving=if let Some(saved)=cached{
+            file_work(self.live.clone(),self.cancel.clone(),move||{
+                use std::io::{Read,Seek};
+                let mut saved=saved;
+                let file=saved.file.as_mut().ok_or("续传文件已关闭")?;
+                let mut valid=file.metadata().map_err(|_|"无法读取断点")?.len()==saved.offset;
+                file.rewind().map_err(|_|"无法定位断点")?;
+                let mut hash=Sha256::new();let mut buffer=[0u8;CHUNK];
+                let mut remaining=saved.offset;
+                while valid && remaining>0{
+                    let count=remaining.min(CHUNK as u64) as usize;
+                    if file.read_exact(&mut buffer[..count]).is_err(){valid=false;break}
+                    hash.update(&buffer[..count]);remaining-=count as u64;
+                }
+                if !valid || hash.finalize()!=saved.hash.clone().finalize(){
+                    file.set_len(0).map_err(|_|"无法重建断点")?;file.rewind().map_err(|_|"无法定位断点")?;
+                    saved.offset=0;saved.acknowledged=0;saved.hash=Sha256::new();
+                }
+                Ok(saved)
+            }).await?
+        }else{file_work(self.live.clone(),self.cancel.clone(),move||{
             if content_dir.is_none(){hub.validate_directory(&dir)?;}else{crate::runtime_config::reject_links(&dir)?;}std::fs::create_dir_all(&dir).map_err(|_|"无法创建收件目录")?;
             let temp=dir.join(format!(".linkos-{task_id}.partial"));
-            let file=std::fs::OpenOptions::new().write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
-            Ok(Receiving{file:Some(file),temp,dir,hash:Sha256::new(),offset:0,acknowledged:0})
-        }).await?;
+            let file=std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&temp).map_err(|_|"无法创建临时文件，请检查空间和权限")?;
+            Ok(Receiving{lease:None,file:Some(file),temp,dir,hash:Sha256::new(),offset:0,acknowledged:0})
+        }).await?};
+        receiving.lease=lease;
+        let offset=receiving.offset;
         self.active.as_mut().unwrap().receive=Some(receiving);
         self.active.as_mut().unwrap().deadline=Instant::now()+Duration::from_secs(30);
-        self.emit(Control::Accept {v:1,id}).await?;self.progress("transferring",0,"正在接收");Ok(())
+        self.emit(if offset>0{Control::ResumeAccept{v:1,id,offset}}else{Control::Accept {v:1,id}}).await?;self.progress("transferring",offset,"正在接收");Ok(())
     }
     async fn pump(&mut self)->Result<(),String> {
         let window=if self.window_v1 {protocol::WINDOW_BYTES}else{CHUNK as u64};
@@ -390,7 +481,7 @@ impl Engine {
         self.emit(Control::Complete{v:1,id}).await?;self.clear();Ok(())
     }
 }
-impl Drop for Engine {fn drop(&mut self) {if self.active.is_some() {self.terminal("failed","连接已断开，未完成文件已清理");}}}
+impl Drop for Engine {fn drop(&mut self) {if self.active.is_some() {self.terminal("failed","连接已断开，请在重新连接后重传");}}}
 pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
     if !protocol::valid_name(name) {return Err("文件名称无效".into());}
     let path=Path::new(name);let stem=path.file_stem().and_then(|s|s.to_str()).unwrap_or(name);let extension=path.extension().and_then(|s|s.to_str());
@@ -533,7 +624,7 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         std::fs::write(dir.join("same.txt"),b"old").unwrap();let temp=dir.join(".partial");std::fs::write(&temp,b"new").unwrap();
         assert_eq!(commit(&temp,&dir,"same.txt").unwrap(),dir.join("same (1).txt"));assert_eq!(std::fs::read(dir.join("same.txt")).unwrap(),b"old");
         assert!(commit(&temp,&dir,"../escape").is_err());
-        std::fs::write(&temp,b"pending").unwrap();drop(Receiving {file:None,temp:temp.clone(),dir:dir.clone(),hash:Sha256::new(),offset:0,acknowledged:0});assert!(!temp.exists());
+        std::fs::write(&temp,b"pending").unwrap();drop(Receiving {lease:None,file:None,temp:temp.clone(),dir:dir.clone(),hash:Sha256::new(),offset:0,acknowledged:0});assert!(!temp.exists());
         std::fs::remove_file(dir.join("same.txt")).unwrap();std::fs::remove_file(dir.join("same (1).txt")).unwrap();std::fs::remove_dir(dir).unwrap();
     }
 }

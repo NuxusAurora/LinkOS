@@ -271,3 +271,5 @@ USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.
 
 2026-10-28 LinkOS软总线核心首版：维护入口[软总线指导](references/softbus-core.md)，复用原可信会话、失败路由降序/每设备退避/网络合并唤醒；不重放业务，阶段见SoftBus_Core_2026-10-28。
 2026-10-28悬浮通知面板移除独占LinkOS标题、三标签与收起同行维护见[通知指导](references/notifications.md#2026-10-28-悬浮面板紧凑顶栏)。实现18e8190，#1315/#1316第一阶段通过；原生DPI仍RD-065，无日常安装/发布/推送。
+
+Wi-Fi 测速、失败重传、可选断点续传见 [文件指导](references/files.md#局域网测速失败重传与断点续传)。Android 手机出码见 [安卓互连指导](references/android-peers.md#android-wi-fi-五位码)。

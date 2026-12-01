@@ -24,7 +24,7 @@ object PairingKeyProtocol {
     private val n = curve.curve.decodePoint(hex("03d8bbd6c639c62937b04d997f38c3770719c629d7014d49a24b4f98baa1292b49"))
     private fun hex(text: String) = text.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     fun normalize(value: String): String = value.trim(' ').also {
-        require(value.length <= 16 && it.length == 5 && it.all { c -> c in '0'..'9' }) { "请输入电脑显示的 5 位配对码" }
+        require(value.length <= 16 && it.length == 5 && it.all { c -> c in '0'..'9' }) { "请输入对方设备显示的 5 位配对码" }
     }
     fun nonce(): String = PairingProtocol.b64(ByteArray(32).also { SecureRandom().nextBytes(it) })
     private fun randomScalar(): BigInteger {
@@ -93,6 +93,42 @@ object PairingKeyProtocol {
             keys.clientConfirmation.fill(0); keys.serverConfirmation.fill(0)
             return Session(nonce, finish, keys.encryption)
         }
+    }
+    class Responder internal constructor(val challenge: String, private val nonce: String,
+        private val expected: ByteArray, private val encryption: ByteArray) : AutoCloseable {
+        fun offer(text: String, qr: String): String {
+            val f = fields(text)
+            require(f.keys == setOf("v","type","nonce","proof") && f["v"]=="1" && f["type"]=="key_finish" && f["nonce"]==nonce)
+            require(MessageDigest.isEqual(expected, PairingProtocol.decode(f.getValue("proof"))))
+            val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.ENCRYPT_MODE, SecretKeySpec(encryption,"AES"), GCMParameterSpec(128,iv))
+                updateAAD("LinkOS/key/offer/v1\n$nonce\n".toByteArray())
+            }
+            val sealed = PairingProtocol.b64(cipher.doFinal(qr.toByteArray()))
+            val encodedIv = PairingProtocol.b64(iv)
+            return """{"v":1,"type":"key_offer","nonce":"$nonce","iv":"$encodedIv","sealed":"$sealed"}"""
+        }
+        override fun close() { expected.fill(0); encryption.fill(0) }
+    }
+    fun respond(code: String, request: String): Responder {
+        val f = fields(request)
+        require(f.keys == setOf("v","type","nonce","element") && f["v"]=="1" && f["type"]=="key_start")
+        val nonce = f.getValue("nonce")
+        require(PairingProtocol.decode(nonce).size == 32)
+        val pa = point(f.getValue("element"))
+        val w = password(code)
+        val y = randomScalar()
+        val pb = mul(curve.g,y).add(mul(n,w)).normalize()
+        val unmasked = pa.subtract(mul(m,w)).normalize()
+        require(!unmasked.isInfinity)
+        val keys = schedule("LinkOS/key/phone/v1\n$nonce".toByteArray(), "LinkOS/key/computer/v1".toByteArray(),
+            pa.getEncoded(false), pb.getEncoded(false), mul(unmasked,y).getEncoded(false), scalarBytes(w))
+        val element = PairingProtocol.b64(pb.getEncoded(false))
+        val proof = PairingProtocol.b64(keys.serverConfirmation)
+        keys.serverConfirmation.fill(0)
+        val challenge = """{"v":1,"type":"key_challenge","nonce":"$nonce","element":"$element","proof":"$proof"}"""
+        return Responder(challenge,nonce,keys.clientConfirmation,keys.encryption)
     }
     class Session internal constructor(private val nonce: String, val finish: String, private val encryption: ByteArray) : AutoCloseable {
         fun open(text: String, now: Long): PairingTarget {

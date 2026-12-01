@@ -428,6 +428,13 @@
     },
     {
       "method": "POST",
+      "path": "/v1/files/speed",
+      "body": {"device":"trusted device ID"},
+      "result": "Request negotiated Wi-Fi benchmark; device speed_detail in status includes the phone-reported directional results."
+    },
+    {"method":"PUT","path":"/v1/files/resume","body":{"enabled":true},"result":"Save standalone big-file resume preference for future Wi-Fi connections."},
+    {
+      "method": "POST",
       "path": "/v1/files/send",
       "body": {
         "device": "64 lowercase hex trusted ID",
@@ -450,7 +457,7 @@
       "body": {
         "device": "trusted ID",
         "id": "32 hex task ID",
-        "action": "accept/reject/cancel"
+        "action": "accept/reject/cancel/retry"
       },
       "result": "Existing transfer command."
     },

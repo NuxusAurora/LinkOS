@@ -80,12 +80,13 @@ class AndroidPeerListener(
         socket.startHandshake()
         require(socket.session.protocol=="TLSv1.3" && socket.session.cipherSuite=="TLS_AES_256_GCM_SHA384")
         val input=socket.inputStream;val output=socket.outputStream
-        val capabilities=PeerWebSocket.upgrade(input,output)
+        val capabilities=PeerWebSocket.upgrade(input,output,context.getSharedPreferences("linkos-chat",0).getBoolean("file-resume",false))
         val inbox=SessionInbox(8)
         val outgoing=Channel<PeerWebSocket.Frame>(8)
         val pending=java.util.concurrent.atomic.AtomicInteger()
         val raw=object:SecureConnection {
             override val androidPeerV1=true
+            override val resumeFilesV1=capabilities.resumeFiles
             override val peerNotificationsV1=capabilities.notifications
             override val nameSyncV1=capabilities.names
             override val contentV1=capabilities.content
@@ -122,13 +123,21 @@ class AndroidPeerListener(
             val socket=DatagramSocket(null)
             try {
                 socket.reuseAddress=true;socket.bind(InetSocketAddress(TrustedDiscoveryProtocol.PORT));udp=socket
+                val codes = PeerCodeDiscovery()
                 var window=System.nanoTime();var count=0
                 while(isActive) {
-                    val packet=DatagramPacket(ByteArray(513),513);socket.receive(packet)
+                    val packet=DatagramPacket(ByteArray(PairingKeyProtocol.LIMIT+1),PairingKeyProtocol.LIMIT+1);socket.receive(packet)
                     if(System.nanoTime()-window>1_000_000_000L){window=System.nanoTime();count=0}
-                    if(++count>16 || packet.length>512 || packet.address !is Inet4Address)continue
+                    if(++count>16 || packet.length>PairingKeyProtocol.LIMIT || packet.address !is Inet4Address)continue
                     val response=runCatching {
-                        val fields=PairingProtocol.fields(BluetoothFrames.text(packet.data.copyOf(packet.length)))
+                        val text = BluetoothFrames.text(packet.data.copyOf(packet.length))
+                        val fields=PairingProtocol.fields(text)
+                        if (fields["type"]?.startsWith("key_") == true) {
+                            val invitation = controller.state.value
+                            val reply = codes.reply(packet.socketAddress, text, fields, invitation) ?: return@runCatching null
+                            if (controller.state.value.pairingQr != invitation.pairingQr) return@runCatching null
+                            return@runCatching reply.toByteArray()
+                        }
                         require(fields.keys==setOf("v","type","server_id","nonce") && fields["v"]=="1" && fields["type"]=="trusted_probe" && fields["server_id"]==id)
                         val nonce=fields.getValue("nonce");require(PairingProtocol.decode(nonce).size==32)
                         """{"v":1,"type":"trusted_offer","server_id":"$id","nonce":"$nonce","port":53317}""".toByteArray()

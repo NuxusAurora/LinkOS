@@ -167,7 +167,27 @@ class MainActivity : ComponentActivity() {
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
                             onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing,
-                            onShowBluetoothPairing=pairing.controller::showBluetoothPairing)
+                            onShowBluetoothPairing=pairing.controller::showBluetoothPairing,speedPanel={
+                                val runtime=pairing.runtime
+                                val resume=runtime.resumeEnabled.collectAsStateWithLifecycle().value
+                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+                                    Text("大文件断点续传",Modifier.weight(1f))
+                                    Switch(checked=resume,onCheckedChange=runtime::setFileResume)
+                                }
+                                Text("64 MiB 起，下次 Wi-Fi 连接生效",style=MaterialTheme.typography.bodySmall)
+                                val retries=runtime.files.retries.collectAsStateWithLifecycle().value
+                                retries.filter {it.peer==pairingState.connectedId}.forEach { row->
+                                    TextButton(onClick={runCatching {runtime.files.retry(row.peer,row.id)}.onFailure {runtime.files.message(it.message?:"重传失败")}}){Text("重传 "+row.name)}
+                                }
+                                val speed=pairing.runtime.speed
+                                val status=speed.state.collectAsStateWithLifecycle().value
+                                if(status.available) {
+                                    TextButton(onClick={if(status.running)speed.cancel() else speed.start()}) {
+                                        Text(if(status.running)"取消测速" else "局域网测速")
+                                    }
+                                    if(status.detail.isNotEmpty())Text(status.detail)
+                                }
+                            })
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,

@@ -33,7 +33,7 @@ internal class PairingKeyClient(
             val found = bluetooth(normalized)
             if(found != null) return found
         }
-        error("未找到配对码对应的电脑")
+        error("未找到配对码对应的设备")
     }
     private suspend fun wifi(key: String): PairingTarget? =
         socketIo({ DatagramSocket() }) { socket ->
@@ -42,7 +42,7 @@ internal class PairingKeyClient(
             val cm = context.getSystemService(ConnectivityManager::class.java)
             val network = cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
                 ?: cm.activeNetwork
-            network?.bindSocket(socket)
+            if(wifiTargets?.all {it.address?.isLoopbackAddress==true}!=true)network?.bindSocket(socket)
             val interfaceName = network?.let { cm.getLinkProperties(it)?.interfaceName }
             val targets = wifiTargets ?: buildList {
                 add(InetSocketAddress("255.255.255.255", PairingKeyProtocol.PORT))

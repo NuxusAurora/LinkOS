@@ -53,7 +53,13 @@ class LinkRuntime(val app:Application) {
         check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
     }).apply {restore(preferences.getBoolean("clipboard-enabled",true),preferences.getBoolean("clipboard-pending",false))}
     val mediaClipboard=dev.linkos.app.clipboard.AndroidMediaClipboard(app,fileAccess,clipboardAccess,clipboard,scope)
-    val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
+    val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)},resumeDir=app.cacheDir.resolve("file-resume"))
+    val resumeEnabled=MutableStateFlow(preferences.getBoolean("file-resume",false))
+    fun setFileResume(value:Boolean){
+        preferences.edit().putBoolean("file-resume",value).apply()
+        resumeEnabled.value=value
+    }
+    val speed=LanSpeed(scope,files,fileAccess)
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
         val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
@@ -70,7 +76,7 @@ class LinkRuntime(val app:Application) {
     private val identity=PhoneKey()
     val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=PeerSessionRouter(
-            SessionRouter(listOf(ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
+            SessionRouter(listOf(LanSpeed::handles to speed,ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
         keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value})

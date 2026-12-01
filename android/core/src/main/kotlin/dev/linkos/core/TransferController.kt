@@ -12,7 +12,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.atomic.AtomicBoolean
 
-interface SelectedFile {val name:String;val content:FileContent? get()=null;fun valid()=true;fun release(){};fun open():InputStream}
+interface SelectedFile {val retryable:Boolean get()=false;val name:String;val content:FileContent? get()=null;fun valid()=true;fun release(){};fun open():InputStream}
 interface PendingFile {val stream:OutputStream;fun commit():String;fun abort();fun discard()=abort()}
 fun interface ReceiveDestination {fun create(name:String):PendingFile;fun create(offer:FileControl):PendingFile {require(offer.content==null){"此接收端不支持媒体用途"};return create(offer.name)}}
 data class TransferState(
@@ -20,9 +20,29 @@ data class TransferState(
     val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String="",val purpose:String=""
 ) {val active get()=phase in setOf("preparing","waiting","offered","transferring","verifying")}
 
-class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime,private val autoReceive:()->Boolean={false}):SessionExtension {
+class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime,private val autoReceive:()->Boolean={false},private val resumeDir:java.io.File?=null):SessionExtension {
     private val mutable=MutableStateFlow(TransferState());val state=mutable.asStateFlow()
     private val lifecycle=Any()
+    data class Retry(val id:String,val peer:String,val name:String)
+    private val sources=linkedMapOf<String,Pair<Retry,SelectedFile>>()
+    private val mutableRetries=MutableStateFlow<List<Retry>>(emptyList())
+    val retries=mutableRetries.asStateFlow()
+    private fun rememberFailure(peer:String,id:String,file:SelectedFile)=synchronized(lifecycle) {
+        if(!file.retryable || file.content!=null)return@synchronized
+        sources.entries.removeAll {it.value.first.peer==peer && it.value.second===file}
+        sources[id]=Retry(id,peer,file.name) to file
+        while(sources.size>12)sources.remove(sources.keys.first())
+        mutableRetries.value=sources.values.map {it.first}.reversed()
+    }
+    fun retry(peer:String,id:String)=synchronized(lifecycle) {
+        val (row,file)=requireNotNull(sources[id]){"重传记录已过期"}
+        require(row.peer==peer);sendTo(peer,file)
+        sources.remove(id);mutableRetries.value=sources.values.map {it.first}.reversed()
+    }
+    override fun removed(peerId:String) {synchronized(lifecycle){
+        sources.entries.removeAll {it.value.first.peer==peerId};mutableRetries.value=sources.values.map {it.first}.reversed()
+    }}
+
     @Volatile private var socket:SecureConnection?=null
     @Volatile private var engine:Engine?=null
     private var worker:Job?=null
@@ -30,7 +50,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lifecycle) {
         socket?.let { disconnected(it) };socket=connection
         mutable.value=state.value.copy(connectedId=target.serverId,deviceName=target.name,detail="安全连接已就绪，选择文件发送")
-        val next=Engine(connection);engine=next;worker=scope.launch(io) {next.run()}
+        val next=Engine(connection,target.serverId);engine=next;worker=scope.launch(io) {next.run()}
     }
     override suspend fun frame(frame:SessionFrame) {
         val current=engine?:throw TransportUnavailableException("文件连接已关闭")
@@ -41,7 +61,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
     override fun disconnected(connection:SecureConnection)=synchronized(lifecycle) {
         if(socket!==connection)return
         socket=null;val old=engine;engine=null;old?.cancelled?.set(true);worker?.cancel();worker=null
-        mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，未完成文件已清理" else state.value.detail)
+        mutable.value=state.value.copy(connectedId=null,phase=if(state.value.active) "failed" else state.value.phase,detail=if(state.value.active) "连接已断开，请在重新连接后重传" else state.value.detail)
     }
     fun sendTo(peerId:String,file:SelectedFile,started:(String)->Unit={})=synchronized(lifecycle) {
         check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"};send(file,started)
@@ -56,7 +76,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
     fun cancel() {engine?.cancelled?.set(true);enqueue(Input.Cancel)}
     fun message(detail:String) {mutable.value=state.value.copy(detail=detail)}
     private fun enqueue(input:Input) {if(engine?.queue?.trySend(input)?.isSuccess!=true) message("请先建立安全连接，再传输文件")}
-    private inner class Engine(val connection:SecureConnection) {
+    private inner class Engine(val connection:SecureConnection,val peer:String) {
         val queue=Channel<Input>(if(connection.transferWindowV1 || connection.transferStreamV1)32 else 8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
         var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
         var selected:SelectedFile?=null
@@ -72,7 +92,9 @@ class TransferController(private val destination:ReceiveDestination,private val 
             source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false
             try {oldSource?.close()} finally {try{oldPending?.discard()}finally{oldSelected?.release()}}
         }
-        fun end(phase:String,detail:String) {publish(phase,detail=detail);cleanup()}
+        fun end(phase:String,detail:String) {
+            if(phase=="failed")selected?.let {f->offer?.let {rememberFailure(peer,it.id,f)}}
+            publish(phase,detail=detail);cleanup()}
         fun fail(code:String,detail:String) {offer?.let {runCatching {emit(FileControl("error",it.id,code=code))}};end("failed",detail)}
         fun streaming()=connection.transferStreamV1 && accepted && source!=null && !finished
         fun writable()=connection.queuedBytes+TransferProtocol.CHUNK+TransferProtocol.HEADER<=TransferProtocol.WINDOW_BYTES
@@ -83,9 +105,14 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     if(streaming())select {queue.onReceive {it};onTimeout(if(writable())0 else 2) {Input.Pump}} else queue.receive()
                 }
                 if(next==null) {fail("timeout","等待超时，请重新发送");continue}
-                try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {fail("storage",e.message?:"传输失败，请检查文件或存储空间")} finally {if(next is Input.Send)sendPending.set(false)}
+                try {handle(next)} catch(e:CancellationException) {throw e} catch(e:Exception) {if(!live())break;fail("storage",e.message?:"传输失败，请检查文件或存储空间")} finally {if(next is Input.Send)sendPending.set(false)}
                 if(next==Input.Pump)yield()
-            }} finally {runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send)runCatching{queued.file.release()}}}
+            }} finally {
+                if(!live()) {
+                    selected?.let {f->offer?.let {rememberFailure(peer,it.id,f)}}
+                    (pending as? ResumeFile)?.let {runCatching {it.suspendFile()};pending=null}
+                }
+                runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send)runCatching{queued.file.release()}}}
         }
         fun begin(o:FileControl,direction:String) {
             check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false;started=nanos();deadline=nanos()+120_000_000_000
@@ -118,15 +145,23 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun accept() {
             val o=offer!!;check(live() && !cancelled.get())
-            val created=destination.create(o)
+            val created=if(connection.resumeFilesV1 && resumeDir!=null && o.content==null && o.size>=64L*1024*1024)
+                ResumeFile.open(resumeDir,peer,o,destination) else destination.create(o)
             pending=created;check(live() && !cancelled.get())
-            hash=MessageDigest.getInstance("SHA-256");deadline=nanos()+30_000_000_000
-            emit(FileControl("accept",o.id));publish("transferring",0,"正在接收")
+            hash=(created as? ResumeFile)?.digest?:MessageDigest.getInstance("SHA-256");offset=(created as? ResumeFile)?.offset?:0L;acknowledged=offset;deadline=nanos()+30_000_000_000
+            emit(if(offset>0) FileControl("resume_accept",o.id,offset=offset) else FileControl("accept",o.id));publish("transferring",offset,"正在接收")
         }
         fun control(c:FileControl) {
             if(c.type=="offer") {require(c.content==null || connection.contentV1){"未协商媒体传输"};if(offer!=null || sendPending.get()) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");if(autoReceive() || c.content?.purpose=="clipboard")accept();return}
             val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}
             when(c.type) {
+                "resume_accept" -> {
+                    require(connection.resumeFilesV1 && o.content==null && o.size>=64L*1024*1024 && !accepted && !finished && awaiting==0L)
+                    require(c.offset in 1..o.size && c.offset%TransferProtocol.CHUNK==0L)
+                    val stream=requireNotNull(source);var left=c.offset
+                    while(left>0){val skipped=stream.skip(left);if(skipped>0)left-=skipped else {require(stream.read()>=0);left--}}
+                    offset=c.offset;awaiting=c.offset;accepted=true;pump()
+                }
                 "accept" -> {require(source!=null && !accepted && offset==0L && awaiting==0L && !finished);accepted=true;if(!connection.transferStreamV1 || writable())pump()}
                 "ack" -> {require(source!=null && (!finished || connection.transferStreamV1) && TransferProtocol.validAck(c.offset,offset,awaiting,o.size,connection.transferWindowV1 || connection.transferStreamV1)) {"文件确认偏移无效"};offset=c.offset;if(!finished)publish("transferring",detail="正在发送");if(!connection.transferStreamV1)pump()}
                 "finish" -> finish()

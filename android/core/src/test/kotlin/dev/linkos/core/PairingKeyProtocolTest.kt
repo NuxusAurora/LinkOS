@@ -7,6 +7,18 @@ import java.io.File
 import java.math.BigInteger
 
 class PairingKeyProtocolTest {
+    @org.junit.Test fun androidHostRejectsWrongCodeAndWrongConfirmation() {
+        val client=PairingKeyProtocol.start("00123")
+        PairingKeyProtocol.respond("00124",client.request).use {wrong->
+            org.junit.Assert.assertTrue(runCatching {client.confirm(wrong.challenge)}.isFailure)
+        }
+        PairingKeyProtocol.respond("00123",client.request).use {right->
+            client.confirm(right.challenge).use {session->
+                org.junit.Assert.assertTrue(runCatching {right.offer(session.finish.replace("key_finish","key_probe"),"private")}.isFailure)
+            }
+        }
+    }
+
     private val spec = JsonParser.parseString(File("../../protocol/pairing-v1.json").readText()).asJsonObject
     private val v get() = spec["key_vector"].asJsonObject
     private fun client(code: String = "01234") = PairingKeyProtocol.Client(code, v["nonce"].asString, BigInteger(v["x"].asString, 16))

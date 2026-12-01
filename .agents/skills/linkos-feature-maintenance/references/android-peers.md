@@ -52,3 +52,7 @@ incoming认证Job由Controller登记；解绑先取消并join迟到可信库写�
 真机集中验收：小米手机/vivo平板两端都装新APK，同Wi-Fi互换显示/扫码角色，绑定、双向聊天/文件/相册媒体/剪贴板开关、锁屏/后台/网络恢复/解绑。AP隔离与OEM权限不以loopback测试代替；本轮不声称可绕过系统剪贴板限制。
 
 系统分享可将本机文字、链接、单件或多件文件送到已绑定的 Android 设备。入口及批次维护见[设备直发](task-relay.md)，收件沿用本节的可信会话和 AndroidFileAccess。
+
+## Android Wi-Fi 五位码
+
+PairingController 在 Wi-Fi 二维码邀请生成时同时签发随机五位码，关闭时一并撤销。PeerCodeDiscovery 在原 UDP 53318 监听内处理有界 SPAKE2 消息，复用 PairingKeyProtocol 双向证明与加密邀请，一票五次启动。PairingKeyClient 完成查找后走原 TLS pin、签名、Room 信任与单次令牌流程。蓝牙二维码和 Windows 数字码仍走原入口。API36 AndroidPeerDeviceTest 在两个独立身份间用五位码配对，再验证双向数据、重连和撤销。

@@ -252,7 +252,7 @@ fn token_is_single_use_and_store_survives_restart() {
     assert_eq!(s.trust.permissions(&id),["files_auto_receive"]);
     s.trust.auto_receive(&id,false).unwrap();
     assert!(!TrustStore::open(path.clone()).unwrap().receives_automatically(&id));
-    s.sessions.insert("old-connection".into(),SessionPeer {id:id.clone(),transport:"Wi-Fi",ended:watch::channel(false).1,route_switch:None}); s.revoke(&id).unwrap();
+    s.sessions.insert("old-connection".into(),SessionPeer {speed:None,speed_detail:String::new(),id:id.clone(),transport:"Wi-Fi",ended:watch::channel(false).1,route_switch:None}); s.revoke(&id).unwrap();
     assert!(s.sessions.is_empty());
     assert!(s.authorize(&resume,id,Instant::now()).is_err());
     std::fs::remove_file(path).unwrap(); std::fs::remove_dir(dir).unwrap();
@@ -441,6 +441,44 @@ async fn android_transfer_host() {
         }
         tokio::time::sleep(Duration::from_millis(40)).await;
     }}).await.ok();service.stop().await;
+}
+
+#[tokio::test(flavor="multi_thread",worker_threads=2)]
+#[ignore="API36 LanTransferDeviceTest; isolated identity and generated files only"]
+async fn android_lan_speed_resume_host(){
+    let root=bridge_root("lan-speed-resume");
+    let received=root.join("received");
+    let fixtures=root.join("fixtures");
+    std::fs::create_dir_all(&received).unwrap();std::fs::create_dir_all(&fixtures).unwrap();
+    let source=fixtures.join("pc-retry-test.bin");
+    std::fs::File::create(&source).unwrap().set_len(80*1024*1024).unwrap();
+    let mut service=SessionService::isolated(root.join("state"),received);
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Speed Test PC".into()).unwrap();
+    let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
+    qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
+    crate::trust::atomic_write(&root.join("bridge.json"),&serde_json::to_vec(&serde_json::json!({"qr":serde_json::to_string(&qr).unwrap()})).unwrap()).unwrap();
+    let mut requested=false;let mut sent=false;let mut retried=false;let mut displayed=false;
+    let result=timeout(Duration::from_secs(240),async {
+        while !root.join("stop").exists(){
+            if let Some(peer)=service.snapshot().devices.into_iter().find(|p|p.connected){
+                let id=peer.device.device_id;
+                if !requested && peer.speed_detail.is_some(){requested=service.request_speed(&id).is_ok()}
+                displayed|=peer.speed_detail.as_deref().is_some_and(|v|v.contains("手机下载") && v.contains("手机上传"));
+                let tasks=service.files.snapshot().tasks;
+                if !sent && tasks.iter().any(|p|p.name.starts_with("retry-") && p.phase=="completed" && p.direction=="receive"){
+                    sent=service.files.send_path(&id,source.clone()).is_ok()
+                }
+                if !retried {
+                    if let Some(row)=tasks.iter().find(|p|p.name=="pc-retry-test.bin" && p.retryable && p.phase=="failed"){
+                        retried=service.files.retry(&id,&row.id).is_ok();
+                    }
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }).await;
+    service.stop().await;
+    assert!(result.is_ok() && requested && displayed && sent && retried,"requested {requested}, displayed {displayed}, sent {sent}, retried {retried}");
 }
 
 #[tokio::test]

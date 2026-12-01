@@ -69,8 +69,8 @@ class AndroidPeerDeviceTest {
         }
         val transfers=(0..1).map {TransferController(destination,scope,autoReceive={true})}
         val owners=(0..1).map {index->PairingController(RoomComputerStore(databases[index].computers()),identities[index],PairingClient(context,onFailure={e,_->failed("client $index",e)},socketFactory=BoundSockets("127.0.0.${index+1}")),scope,
-            extension=SessionRouter(listOf(ChatProtocol::handles to chats[index],ClipboardProtocol::handles to clips[index],TransferProtocol::handles to transfers[index])),deviceName={if(index==0)"测试手机" else "测试平板"},onIncomingFailure={failed("auth $index",it)})}
-        val listeners=(0..1).map {index->AndroidPeerListener(context,owners[index],identities[index],scope,routes={listOf("127.0.0.${index+1}")},discoveryEnabled=false,onFailure={failed("listener $index",it)})}
+            extension=SessionRouter(listOf(ChatProtocol::handles to chats[index],ClipboardProtocol::handles to clips[index],TransferProtocol::handles to transfers[index])),deviceName={if(index==0)"测试手机" else "测试平板"},onIncomingFailure={failed("auth $index",it)},keyResolver=PairingKeyClient(context,listOf(InetSocketAddress("127.0.0.1",PairingKeyProtocol.PORT))))}
+        val listeners=(0..1).map {index->AndroidPeerListener(context,owners[index],identities[index],scope,routes={listOf("127.0.0.${index+1}")},discoveryEnabled=index==0,onFailure={failed("listener $index",it)})}
         val names=mutableListOf<String>()
         suspend fun await(predicate:()->Boolean){withTimeout(30_000){while(!predicate())delay(40)}}
         suspend fun send(index:Int,name:String,bytes:ByteArray,content:FileContent?=null) {
@@ -102,7 +102,7 @@ class AndroidPeerDeviceTest {
             try {assertTrue(probe.androidPeerV1);assertEquals("challenge",PairingProtocol.fields(withTimeout(5_000){probe.receive()})["type"])} finally {probe.close()}
             delay(100);failures.clear()
             phase="pair"
-            withContext(Dispatchers.Main){owners[1].pair(qr)}
+            withContext(Dispatchers.Main){owners[1].pairKey(owners[0].state.value.peerCode)}
             await {owners.all {it.state.value.connectedId!=null}}
             assertTrue(owners.all {it.state.value.androidPeer})
             assertTrue(owners.all {it.state.value.devices.size==1})

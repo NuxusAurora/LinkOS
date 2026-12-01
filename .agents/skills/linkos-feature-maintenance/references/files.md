@@ -135,3 +135,13 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 ## 相册备份与可选清理（2026-10-23）
 
 独立相册能力复用原传输的请求/transfer精确关联、SHA-256及原子接收，完成后再校验电脑最终副本及手机当前内容。默认保留原文件；明确确认及系统授权后重验并清理仅对应已备份相册项，普通共享目录仍只读。源码、清单、API、取消/变化拒绝及验证集中[相册备份指导](album-backup.md)，第一阶段#920通过、实体RD-090待集中。
+
+## 局域网测速、失败重传与断点续传
+
+手机在设备管理选择已连电脑，电脑在文件记录的接收设置中选择手机。两端都支持 X-LinkOS-Speed 时可发起。Android 的 LanSpeed 编排同方向 16 MiB 内存基线与普通文件收发；Windows lan_speed.rs 只监听本次已认证会话的本机地址，验证对端地址、短时凭据。更改数据长度、顺序、超时或结果文案时同步检查两端与 transfer-v1。手机和电脑的正常收件目录会各出现一个测试文件。
+
+失败记录按原可信设备和发送源保留最近 12 条，Windows Hub 与 Android TransferController 分别拥有本次运行的记录。UI 只能按记录标识请求重传。剪贴板、投屏临时租约不复用。只要接收方拒绝或主动取消，就按该次决定结束。
+
+普通文件达到 64 MiB、双方协商 X-LinkOS-File-Resume 且至少一端单独开启后，重试可用 resume_accept 直接从接收偏移开始。设置在下次 Wi-Fi 连接生效，蓝牙或旧端照常完整发送。Android ResumeFile 使用应用缓存并在恢复时重新计算前缀摘要；Windows Hub 以已打开的临时文件、滚动摘要保存进程内断点。双方仍按完整长度和 SHA-256 验收。Windows 退出会失去其接收断点，两端进程退出会失去本端的近期重传列表。
+
+检查 Android core 的 ResumeFileTest、API36 LanTransferDeviceTest 和 AndroidPeerDeviceTest，及 Windows cargo test transfer。模拟器速度只用于验证流程；真实吞吐由实体联合测试确定。

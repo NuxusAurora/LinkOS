@@ -8,6 +8,8 @@ use std::{path::PathBuf,sync::Arc};
 #[serde(deny_unknown_fields)]
 pub struct AlbumStart {pub device:String,pub directory:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
+pub struct ResumeSetting { pub enabled:bool }
+#[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct AlbumScan {pub device:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct AlbumBegin {pub id:String,pub directory:String}
@@ -15,7 +17,7 @@ pub struct AlbumBegin {pub id:String,pub directory:String}
 #[serde(deny_unknown_fields)]
 pub struct AlbumCleanup {pub id:String,pub token:String}
 #[derive(Debug)]
-pub enum Command { GameStatus,GameAction(ModuleAction),ModuleStatus,ModuleAction(ModuleAction), RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
+pub enum Command { Speed(AlbumScan),ResumeFiles(ResumeSetting),GameStatus,GameAction(ModuleAction),ModuleStatus,ModuleAction(ModuleAction), RelayStatus,RelaySend(RelaySend),RelayOpen(Task),AlbumStatus, AlbumScan(AlbumScan), AlbumCatalog(crate::album_backup::CatalogQuery), AlbumThumbnail(crate::album_backup::ThumbnailQuery), AlbumSelect(crate::album_backup::Selection), AlbumSelectRange(crate::album_backup::RangeSelection), AlbumBegin(AlbumBegin), AlbumPause(Id), AlbumResume(Id), AlbumStart(AlbumStart), AlbumPrepare(Id), AlbumCleanup(AlbumCleanup), AlbumCancel(Id), Files, Send(FileSend), SaveToPhone(FileSend), FileAction(FileAction), Reveal(Task), Open(Task), Thumbnail(Task), ReceivedFolder, Peripherals, PeripheralDevices, DriverWebsite, PeripheralRequest(PeripheralRequest), CopyPhoto(Id), PhotoPreview(Id), Screen, StopScreen(Id), Clipboard, ClipboardConfigure(Configuration) }
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
 pub struct ModuleAction{pub action:String}
 #[derive(Debug,Deserialize)] #[serde(deny_unknown_fields)]
@@ -45,10 +47,12 @@ pub fn route(method:&str,path:&str,body:&[u8])->Result<Command,u16>{
         ("GET","/v1/relay")=>Command::RelayStatus,
         ("POST","/v1/relay/send")=>{let c:RelaySend=decode(body)?;if !hex(&c.device,64) || crate::task_relay::url(&c.url).is_none(){return Err(400)}Command::RelaySend(c)},
         ("POST","/v1/relay/open")=>{let c:Task=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32){return Err(400)}Command::RelayOpen(c)},
+        ("PUT","/v1/files/resume")=>Command::ResumeFiles(decode(body)?),
+        ("POST","/v1/files/speed")=>{let c:AlbumScan=decode(body)?;if !hex(&c.device,64){return Err(400)} Command::Speed(c)},
         ("GET","/v1/files")=>Command::Files,
         ("POST","/v1/files/send")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::Send(c)},
         ("POST","/v1/files/save-to-phone")=>{let c:FileSend=decode(body)?;if !hex(&c.device,64) || c.path.is_empty() || c.path.len()>4096 || c.path.chars().any(char::is_control){return Err(400)}Command::SaveToPhone(c)},
-        ("POST","/v1/files/action")=>{let c:FileAction=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32) || !["accept","reject","cancel"].contains(&c.action.as_str()){return Err(400)}Command::FileAction(c)},
+        ("POST","/v1/files/action")=>{let c:FileAction=decode(body)?;if !hex(&c.device,64) || !hex(&c.id,32) || !["accept","reject","cancel","retry"].contains(&c.action.as_str()){return Err(400)}Command::FileAction(c)},
         ("POST","/v1/files/reveal")=>{let c:Task=decode(body)?;if (!c.device.is_empty()&&!hex(&c.device,64)) || !hex(&c.id,32){return Err(400)}Command::Reveal(c)},
         ("POST","/v1/files/open")=>{let c:Task=decode(body)?;if (!c.device.is_empty()&&!hex(&c.device,64)) || !hex(&c.id,32){return Err(400)}Command::Open(c)},
         ("POST","/v1/files/thumbnail")=>{let c:Task=decode(body)?;if (!c.device.is_empty()&&!hex(&c.device,64)) || !hex(&c.id,32){return Err(400)}Command::Thumbnail(c)},
@@ -126,10 +130,12 @@ pub async fn execute(state:&Sessions,c:Command)->Result<Value,String>{
         Command::AlbumCleanup(c)=>{state.lock().await.album.cleanup(&c.id,&c.token)?;Ok(json!({"accepted":true}))},
         Command::AlbumCancel(c)=>{state.lock().await.album.cancel(&c.id)?;Ok(json!({"accepted":true}))},
 
+        Command::ResumeFiles(c)=>{state.lock().await.files.set_resume(c.enabled)?;Ok(json!({"accepted":true}))},
+        Command::Speed(c)=>{state.lock().await.request_speed(&c.device)?;Ok(json!({"accepted":true}))},
         Command::Files=>{let hub=state.lock().await.files.clone();blocking(move||value(hub.snapshot())).await},
         Command::Send(c)=>{let hub=state.lock().await.files.clone();send_file(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},
         Command::SaveToPhone(c)=>{let hub=state.lock().await.files.clone();save_to_phone(hub,c.device,c.path.into()).await?;Ok(json!({"accepted":true}))},
-        Command::FileAction(c)=>{let hub=state.lock().await.files.clone();blocking(move||{let input=match c.action.as_str(){"accept"=>transfer::Input::Accept(c.id),"reject"=>transfer::Input::Reject(c.id),"cancel"=>transfer::Input::Cancel(c.id),_=>return Err("未知文件操作".into())};hub.request(&c.device,input)}).await?;Ok(json!({"accepted":true}))},
+        Command::FileAction(c)=>{let hub=state.lock().await.files.clone();blocking(move||{if c.action=="retry"{return hub.retry(&c.device,&c.id)}let input=match c.action.as_str(){"accept"=>transfer::Input::Accept(c.id),"reject"=>transfer::Input::Reject(c.id),"cancel"=>transfer::Input::Cancel(c.id),_=>return Err("未知文件操作".into())};hub.request(&c.device,input)}).await?;Ok(json!({"accepted":true}))},
         Command::Reveal(c)=>{let hub=state.lock().await.files.clone();reveal(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Open(c)=>{let hub=state.lock().await.files.clone();open_file(hub,c.device,c.id).await?;Ok(json!({"accepted":true}))},
         Command::Thumbnail(c)=>{let hub=state.lock().await.files.clone();value(thumbnail(hub,c.device,c.id).await?)},

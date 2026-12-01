@@ -1640,3 +1640,11 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 第一阶段在独立 worktree 持测试票运行 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`。在专用 Wi-Fi AVD 安装两个 debug APK，按 AndroidPeerDeviceTest 原回归准备有效的一秒 MP4 到应用 files/album-test.mp4；结束清理本轮夹具。运行 `adb -s emulator-5580 shell am instrument -w -e class dev.linkos.app.relay.TaskRelayDeviceTest,dev.linkos.app.relay.DirectSharePeerDeviceTest,dev.linkos.app.pairing.AndroidPeerDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。直发联测需 AVD 当前会话空闲；测试以独立 Keystore 和 Room 对端连接实际应用，点击生产发送按钮并逐字节比较双向收件。
 
 0.2.38/code41 包含设备直发和蓝牙扫码修复。构建沿原双平台签名流程和精确 0.2.37 差分；公告源文件遵守仓库 LF 换行规范。验收与发布状态见 [0.2.38 记录](docs/verification/Release_0.2.38_2026-12-01.md)。
+
+## Wi-Fi 测速与中断重传
+
+电脑文件记录 → 接收设置 → 局域网测速，或手机设备管理 → 已连电脑 → 局域网测速。两端均需更新；结果以手机方向标注，16 MiB 测试文件经普通收件流程校验。桌面 API 以 POST /v1/files/speed 发起，GET /v1/status 的设备 speed_detail 提供结果。文件失败后原发送端的失败记录可重传。至少一端单独启用“大文件断点续传”后重连 Wi-Fi；64 MiB 起生效。Windows API 使用 PUT /v1/files/resume 和 POST /v1/files/action 的 retry。原文件无法读取时需要重新选择。
+
+安卓互配时一端生成 Wi-Fi 绑定二维码和五位码，另一端选择输入配对码。功能和复测入口见文件维护及 Android 互连指导。
+
+模拟器复验用 API36 和 Windows 隔离测试宿主。运行 Rust 忽略用例 session::tests::android_lan_speed_resume_host，LINKOS_BRIDGE_OUTPUT 指向本轮专用目录，将生成的 bridge.json 复制到模拟器应用私有 files/lan-transfer-bridge.json。运行 LanTransferDeviceTest#speedAndInterruptedUpload；结束后在宿主目录创建 stop 并检查宿主退出码。AndroidPeerDeviceTest 的双身份用例需预置合法短视频 files/album-test.mp4。
