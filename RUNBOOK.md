@@ -1628,3 +1628,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 2026-11-06通知回复：更新双端后，原通知有单个自由文本RemoteInput（含Wearable扩展）时显示原回复；无快捷回复但有原Activity入口且可信宽带/投屏能力就绪时，可点击“打开并投屏”，手机沿原页面/系统确认后打开原通知，已有投屏复用。普通无动作“仅查看”，不提供通用自动发送。入口/边界及维护见[通知指导](.agents/skills/linkos-feature-maintenance/references/notifications.md#2026-11-06-回复入口与原通知投屏接续)，准确阶段和复验集中[记录](docs/verification/Notification_Reply_Completion_2026-11-06.md)，实体RD-116。原`/v1/notifications`及`/v1/notifications/action`即可查询/调用新原button，未新增任意Intent/路径API。FIFO下构建双APK及notificationFixture，再运行`scripts/notification-device-test.py --ticket N --owner OWNER --serial emulator-5580 --out <独立目录>`；脚本只接受专用qemu AVD，保全原单APK/监听、允许debug版本降级后恢复，不用于真手机。独立CARGO_TARGET_DIR，结束确认整个宿主树和自有AVD停止；原生11项及浏览器四组配方详见指导。
 
 共享剪贴板在手机无保存选择时默认开启，电脑首次认证连接选定一个可信设备。电脑聊天框 Ctrl+V 可暂存一张最多 16 MiB 的 PNG 截图，点发送传给当前设备；文字草稿保留。
+
+0.2.37 恢复入口为 docs/verification/Release_0.2.37_2026-12-01.md。公告回归读取当前版本对应的公告正文；提取 NSIS 后的隔离 API 烟测需保持票号对应 AVD 在线。
