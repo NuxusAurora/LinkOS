@@ -4,6 +4,8 @@ const fs=require('node:fs');
 const count=fs.readdirSync(path.join(__dirname,'../../docs/releases')).filter(n=>/^\d+\.\d+\.\d+\.md$/.test(n)).length;
 const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),'utf8')).version;
 (async()=>{
+ const {releaseNoteText}=await import("../src/release-notes.mjs");
+ const expected=releaseNoteText(fs.readFileSync(path.join(__dirname,"../../docs/releases",version+".md"),"utf8"));
  const browser=await chromium.launch({headless:true,executablePath:process.env.LINKOS_BROWSER});
  try{
   const page=await browser.newPage(),errors=[];page.on('pageerror',e=>errors.push(String(e)));
@@ -14,7 +16,7 @@ const version=JSON.parse(fs.readFileSync(path.join(__dirname,'../package.json'),
    const section=page.locator('#desktop .release-notes');await section.waitFor();
    const items=section.locator('details');assert.equal(await items.count(),count);
    assert.equal(await items.first().getAttribute('open'),'');
-   assert((await items.first().innerText()).includes(`LinkOS ${version}`));assert.match(await items.first().innerText(),/Wi-Fi/);
+   assert((await items.first().innerText()).includes(`LinkOS ${version}`));assert((await items.first().innerText()).includes(expected.split('\n').find(line=>line.startsWith('• '))));
    const previous=section.locator('summary').filter({hasText:/^LinkOS 0\.2\.17$/}).locator('..');assert.equal(await previous.getAttribute('open'),null);
    await previous.locator('summary').click();assert.match(await previous.innerText(),/防火墙/);
    await previous.locator('summary').click();assert.equal(await previous.getAttribute('open'),null);

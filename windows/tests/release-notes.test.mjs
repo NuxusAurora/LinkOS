@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
-import {releaseNotes} from '../src/release-notes.mjs';
+import {releaseNotes,releaseNoteText} from '../src/release-notes.mjs';
 
 test('release announcements sort numerically and reject mismatched or empty documents',()=>{
   const notes=releaseNotes({
@@ -21,6 +21,6 @@ test('every bundled version uses the canonical website announcement',()=>{
   const notes=releaseNotes(documents);
   assert.equal(notes.length,Object.keys(documents).length);
   assert.equal(notes[0].version,JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8')).version);
-  assert(notes[0].text.includes('Wi-Fi'));
+  assert.equal(notes[0].text,releaseNoteText(documents[notes[0].version+".md"]));
   assert(notes.find(n=>n.version==='0.2.13')?.text.includes('麦克风驱动'));
 });

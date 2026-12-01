@@ -17,7 +17,8 @@ class ReleaseNotesDeviceTest {
         val version=context.packageManager.getPackageInfo(context.packageName,0).versionName.orEmpty()
         val bodyMarker=notes.first().text.lineSequence().first {it.isNotBlank()}
         assertEquals(context.assets.list("releases").orEmpty().count {it.endsWith(".md")},notes.size);assertEquals(version,notes.first().version)
-        assertTrue(notes.first().text.contains("Wi-Fi"));assertTrue(notes.first().text.contains("Android"))
+        val source=context.assets.open("releases/$version.md").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        assertEquals(releaseNoteText(source),notes.first().text)
         assertTrue(notes.first {it.version=="0.2.17"}.text.contains("防火墙"))
         val activity=ins.startActivitySync(Intent(context,AppUpdateActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         fun find(node:AccessibilityNodeInfo?,text:String):AccessibilityNodeInfo? {
