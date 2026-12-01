@@ -48,3 +48,5 @@ BCJSSE适配必须向SSLContext.init显式传入Android平台SecureRandom（null
 incoming认证Job由Controller登记；解绑先取消并join迟到可信库写入，再删除信任，防止撤销后复活。claim前完成快照读取，claim后至会话发布不挂起。自动拨号保留pending incoming并用已认证同peer身份及稳定fingerprint仲裁；显式暂停/取消/关闭owner仍取消pending。对应非可取消存储及双向拨号竞态有core反例。
 
 真机集中验收：小米手机/vivo平板两端都装新APK，同Wi-Fi互换显示/扫码角色，绑定、双向聊天/文件/相册媒体/剪贴板开关、锁屏/后台/网络恢复/解绑。AP隔离与OEM权限不以loopback测试代替；本轮不声称可绕过系统剪贴板限制。
+
+系统分享可将本机文字、链接、单件或多件文件送到已绑定的 Android 设备。入口及批次维护见[设备直发](task-relay.md)，收件沿用本节的可信会话和 AndroidFileAccess。
