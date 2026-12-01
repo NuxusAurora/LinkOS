@@ -101,7 +101,7 @@ Wi-Fi传输窗口（2026-10-24）：源码/约束见 `.agents/skills/linkos-feat
 
 0.2.20/code23已发布：13ed8c4/#1038第一阶段、#1044导出、#1046固定328f348合入及#1047一次发布/四公网完整SHA/同版本双平台公告通过；日常Windows实际EXE/API0.2.20、原身份/一绑定/87收件保持，手机用户确认0.2.20。临时包/原始资料/缓存已清，实体任务接力RD-096及异常更新仍唯一清单；准确结果/限制集中[发布记录](docs/verification/Release_0.2.20_2026-10-24.md)。
 
-轻量任务接力：手机系统分享→LinkOS 接力；两端设备→任务接力，电脑可发链接回手机并打开收到的链接/PDF/图片。维护入口[task-relay](.agents/skills/linkos-feature-maintenance/references/task-relay.md)，构建/真实TLS/API36/原生和浏览器复跑集中[记录](docs/verification/Task_Relay_2026-10-24.md)。GET /v1/relay、POST /v1/relay/send {device,url}、POST /v1/relay/open {device,id}沿用scripts/desktop-api.py和原认证；文件仍用/v1/files。第一阶段#1034通过，实体RD-096待集中，原始产物按本轮清理结果不能继续引用。
+轻量任务接力：手机系统分享→LinkOS 发送到设备；两端设备→任务接力，电脑可发链接回手机并打开收到的链接/PDF/图片。维护入口[task-relay](.agents/skills/linkos-feature-maintenance/references/task-relay.md)，构建/真实TLS/API36/原生和浏览器复跑集中[记录](docs/verification/Task_Relay_2026-10-24.md)。GET /v1/relay、POST /v1/relay/send {device,url}、POST /v1/relay/open {device,id}沿用scripts/desktop-api.py和原认证；文件仍用/v1/files。第一阶段#1034通过，实体RD-096待集中，原始产物按本轮清理结果不能继续引用。
 
 0.2.19/code22已发布服务器及对应官网公告，#1024/#1025原签名/精确0.2.18差分、七公告与API36通过，#1027四公网完整SHA通过；版本说明Nginx白名单修正7ec2c97经#1031实际应用及公网精确读取通过。后续发布须保留`windows/<数字三段版本>/latest.json`只读路由，不能用根latest可读代替该端点验证。命令、摘要、历史检查更正与清理集中[发布记录](docs/verification/Release_0.2.19_2026-10-24.md)，不把模拟器或发布当实体通过。
 
@@ -1632,3 +1632,9 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 共享剪贴板在手机无保存选择时默认开启，电脑首次认证连接选定一个可信设备。电脑聊天框 Ctrl+V 可暂存一张最多 16 MiB 的 PNG 截图，点发送传给当前设备；文字草稿保留。
 
 0.2.37 恢复入口为 docs/verification/Release_0.2.37_2026-12-01.md。公告回归读取当前版本对应的公告正文；提取 NSIS 后的隔离 API 烟测需保持票号对应 AVD 在线。
+
+## Android 系统分享直发
+
+两台 Android 先在「添加设备」完成可信绑定。在相册、文件管理器或浏览器选「分享 → LinkOS 发送到设备」，选择接收手机、平板或电脑，核对内容并点「发送」。未连接的已绑定设备可在列表内点选重连。文本到聊天，普通文件到收件；发送端每批最多 20 个文件。
+
+第一阶段在独立 worktree 持测试票运行 Gradle `:core:test :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug`。在专用 Wi-Fi AVD 安装两个 debug APK，按 AndroidPeerDeviceTest 原回归准备有效的一秒 MP4 到应用 files/album-test.mp4；结束清理本轮夹具。运行 `adb -s emulator-5580 shell am instrument -w -e class dev.linkos.app.relay.TaskRelayDeviceTest,dev.linkos.app.relay.DirectSharePeerDeviceTest,dev.linkos.app.pairing.AndroidPeerDeviceTest dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。直发联测需 AVD 当前会话空闲；测试以独立 Keystore 和 Room 对端连接实际应用，点击生产发送按钮并逐字节比较双向收件。

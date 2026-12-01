@@ -24,6 +24,7 @@ class MirrorShareActivity:ComponentActivity() {
         token=savedInstanceState?.getString("batch")?:""
         @Suppress("DEPRECATION")
         val rows=runCatching {when(intent.action){Intent.ACTION_SEND->listOfNotNull(intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM));Intent.ACTION_SEND_MULTIPLE->intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.toList()?:emptyList();else->emptyList()}.filterIsInstance<Uri>()}.getOrDefault(emptyList())
+        val expectedSession=intent.getStringExtra("mirrorSession") ?: runtime.mirror.state.value.id
         val readable=intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION!=0
         onBackPressedDispatcher.addCallback(this){files.cancel(token);finish()}
         setContent {val detail by files.detail.collectAsStateWithLifecycle();val mirror by runtime.mirror.state.collectAsStateWithLifecycle();var problem by remember {mutableStateOf("")};var started by remember {mutableStateOf(token.isNotEmpty())}
@@ -31,9 +32,9 @@ class MirrorShareActivity:ComponentActivity() {
                 Text("发送到镜像电脑",style=MaterialTheme.typography.titleLarge)
                 Text(if(started)detail else "${rows.size}个文件")
                 if(problem.isNotEmpty())Text(problem,color=MaterialTheme.colorScheme.error)
-                if(!mirror.active)Text("请先开始交互投屏")
+                if(!mirror.active || mirror.id!=expectedSession)Text("请先开始交互投屏")
                 if(!readable)Text("请通过系统分享选择文件")
-                if(!started)Button(enabled=readable && mirror.active && rows.size in 1..20 && rows.all {it.scheme=="content"},onClick={runCatching {token=files.send(rows);started=true}.onFailure {problem=it.message?:"无法发送"}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("发送")}
+                if(!started)Button(enabled=readable && mirror.active && mirror.id==expectedSession && rows.size in 1..20 && rows.all {it.scheme=="content"},onClick={runCatching {check(runtime.mirror.current(expectedSession)){"镜像已结束"};token=files.send(rows);started=true}.onFailure {problem=it.message?:"无法发送"}},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("发送")}
                 OutlinedButton(onClick={files.cancel(token);finish()},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(files.busy(token))"取消发送" else "关闭")}
             }}}
         }
