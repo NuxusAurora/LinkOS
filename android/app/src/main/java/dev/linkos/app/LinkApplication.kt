@@ -51,7 +51,7 @@ class LinkRuntime(val app:Application) {
     val clipboardCopyGesture=dev.linkos.app.clipboard.ClipboardCopyGesture()
     val clipboard=ClipboardController(clipboardAccess,persist={enabled,pending->
         check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
-    }).apply {restore(preferences.getBoolean("clipboard-enabled",false),preferences.getBoolean("clipboard-pending",false))}
+    }).apply {restore(preferences.getBoolean("clipboard-enabled",true),preferences.getBoolean("clipboard-pending",false))}
     val mediaClipboard=dev.linkos.app.clipboard.AndroidMediaClipboard(app,fileAccess,clipboardAccess,clipboard,scope)
     val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)})
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={

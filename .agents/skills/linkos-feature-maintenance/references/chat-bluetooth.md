@@ -113,3 +113,5 @@ cd8a50b/#1069实际API36原生两项及面板预览通过；用户本轮仅更�
 - 设计docs/plans/USB_Bluetooth_Compatibility.md；准确票号/源码/发布与未测集中docs/verification/USB_Bluetooth_Compatibility_2026-10-25.md，实体USB/配对/SDP/插拔/双向实收待唯一清单。
 
 原生泵在对端EOF时显式shutdown Duplex写半部，不能只drop split半部使会话等待；WinRT公布地址前复用原endpoint严格校验，非法驱动地址进入后备。官方API语义参考https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-socket-options 与 https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-wsaqueryset-for-set-service 。
+
+Windows 主窗和小球共用 chat.ts 输入框。PNG paste 按收件人暂存，可移除；发送调用 chat_send_screenshot，限制 16 MiB，使用 send_tracked 跟踪普通附件并在终态释放临时目录。文字仍走 chat_send。

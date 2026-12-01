@@ -136,6 +136,13 @@ impl Hub {
     }
     pub fn attach_content(self:&Arc<Self>,session:String,id:String,content_v1:bool)->(Guard,mpsc::Receiver<Message>){
         let (tx,rx)=mpsc::channel(32);let mut s=self.state.lock().unwrap();
+        if s.device.is_none() && s.config_error.is_none() && self.path.as_ref().is_some_and(|p|matches!(p.try_exists(),Ok(false))) {
+            let first=Some(id.clone());
+            match self.save(&first) {
+                Ok(())=>s.device=first,
+                Err(error)=>s.config_error=Some(error),
+            }
+        }
         if s.device.as_ref()==Some(&id){s.epoch=s.epoch.wrapping_add(1);}
         if s.device.as_ref()==Some(&id){let _=tx.try_send(Control::Mode{v:1,enabled:"on".into()}.message().unwrap());}
         s.sequence=self.access.sequence();

@@ -10,7 +10,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   host.innerHTML=`<header class="chat-header"><div><h2>聊天</h2><small class="chat-connection">正在读取连接…</small></div>${compact?'<button class="chat-collapse secondary" aria-label="收起聊天">⌄</button><button class="chat-hide secondary" aria-label="隐藏悬浮小球">×</button>':'<button class="show-ball secondary">悬浮小球</button>'}</header><label class="chat-peer-label">发送给 <select class="chat-peer" aria-label="聊天设备"></select></label>
     <div class="chat-messages" role="log" aria-label="聊天记录"></div><div class="chat-file-status" aria-live="polite"></div>
     <div class="attachment-panel" hidden><div class="attachment-title"><strong>最近文件</strong><button class="attachment-close secondary" aria-label="关闭文件面板">×</button></div><small class="recent-scope"></small><div class="recent-files"></div><button type="button" class="system-picker secondary">选择文件</button></div>
-    <form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片、视频或文件">＋</button><textarea class="chat-draft" rows="1" aria-label="消息或验证码" placeholder="输入消息"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
+    <div class="chat-screenshot" hidden>截图.png <button type="button" class="secondary">移除</button></div><form class="chat-compose"><button type="button" class="chat-attach secondary" aria-label="添加图片、视频或文件">＋</button><textarea class="chat-draft" rows="1" aria-label="消息或验证码" placeholder="输入消息"></textarea><button class="chat-send" type="submit">发送</button></form><p class="chat-notice" role="status"></p>`;
   const el=<T extends HTMLElement>(s:string)=>host.querySelector<T>(s)!;
   if(!compact){
     el(".chat-header h2").textContent="聊天";
@@ -20,6 +20,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   }
   let devices:Device[]=[];let selected="";let messages:Message[]=[];let messageKey="";let deviceKey="";let tasks:Task[]=[];let uploading=false;let picking=false;let disposed=false;
   const drafts=new Map<string,string>();
+  const screenshots=new Map<string,File>();
   const native=isTauri();
   function changeRecipient(value:string){
     if(value===selected)return;
@@ -29,9 +30,30 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   const unsubscribe=context?.subscribe(state=>changeRecipient(state.selected));
   function notice(text:string){el(".chat-notice").textContent=text;notify(text)}
   async function action(command:string,args?:Record<string,unknown>){try{return await invoke(command,args)}catch(e){notice(String(e));return undefined}}
-  function controls(){const online=devices.some(d=>d.device_id===selected && d.connected);el<HTMLButtonElement>(".chat-send").disabled=!native||!online||!el<HTMLTextAreaElement>(".chat-draft").value.trim();el<HTMLButtonElement>(".chat-attach").disabled=!native;el<HTMLButtonElement>(".system-picker").disabled=!native||picking||uploading;}
+  function controls(){const screenshot=screenshots.has(selected);el(".chat-screenshot").hidden=!screenshot;const online=devices.some(d=>d.device_id===selected && d.connected);el<HTMLButtonElement>(".chat-send").disabled=!native||!online||uploading||(!screenshot&&!el<HTMLTextAreaElement>(".chat-draft").value.trim());el<HTMLButtonElement>(".chat-attach").disabled=!native;el<HTMLButtonElement>(".system-picker").disabled=!native||picking||uploading;}
   const draft=el<HTMLTextAreaElement>(".chat-draft");draft.addEventListener("input",controls);
-  el(".chat-compose").addEventListener("submit",async e=>{e.preventDefault();const text=draft.value,recipient=selected;if(!text.trim())return;if(new TextEncoder().encode(text).length>2048){notice("消息最多 2048 字节");return}try{await invoke("chat_send",{device:recipient,text});if(selected===recipient && draft.value===text)draft.value="";if(drafts.get(recipient)===text)drafts.delete(recipient);controls();await refresh()}catch(e){notice(String(e))}});
+  draft.addEventListener("paste",event=>{
+    const image=Array.from(event.clipboardData?.items??[]).find(item=>item.type==="image/png")?.getAsFile();
+    if(!image)return;
+    event.preventDefault();
+    if(!selected){notice("先选择接收设备");return}
+    if(image.size>16*1024*1024){notice("截图最大 16 MB");return}
+    screenshots.set(selected,image);controls();
+  });
+  el(".chat-screenshot button").onclick=()=>{screenshots.delete(selected);controls()};
+  el(".chat-compose").addEventListener("submit",async e=>{e.preventDefault();const text=draft.value,recipient=selected;const image=screenshots.get(recipient);
+    if(uploading)return;
+    if(image){
+      uploading=true;controls();
+      try{
+        await invoke("chat_send_screenshot",await image.arrayBuffer(),{headers:{"x-device":recipient}});
+        if(screenshots.get(recipient)===image)screenshots.delete(recipient);
+        notice("截图已发送");
+      }catch(error){notice(String(error))}
+      finally{uploading=false;controls()}
+      return;
+    }
+    if(!text.trim())return;if(new TextEncoder().encode(text).length>2048){notice("消息最多 2048 字节");return}try{await invoke("chat_send",{device:recipient,text});if(selected===recipient && draft.value===text)draft.value="";if(drafts.get(recipient)===text)drafts.delete(recipient);controls();await refresh()}catch(e){notice(String(e))}});
   draft.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();el<HTMLFormElement>(".chat-compose").requestSubmit()}});
   el<HTMLSelectElement>(".chat-peer").onchange=()=>{const next=el<HTMLSelectElement>(".chat-peer").value;if(context)context.select(next);else changeRecipient(next);};
   if(!compact){el(".show-ball").textContent="通知小球";el(".show-ball").onclick=()=>void action("show_chat_ball");}

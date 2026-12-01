@@ -44,7 +44,9 @@ class ClipboardDeviceTest {
             }
         } finally {access.close()}
     }
-    @Test fun settingsAreAccessibleAndRemainOffByDefault() {
+    @Test fun settingsReflectSavedChoiceOrDefaultOn() {
+        val app=i.targetContext.applicationContext as dev.linkos.app.LinkApplication
+        assertEquals(app.getSharedPreferences("linkos-chat",0).getBoolean("clipboard-enabled",true),app.runtime.clipboard.state.value.enabled)
         i.targetContext.startActivity(Intent(i.targetContext,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("chat",true))
         waitNode("消息输入")
         click(waitNode("设置"))

@@ -44,6 +44,8 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     let dir=std::env::temp_dir().join(format!("linkos-single-clipboard-{}",sha2_id(&crate::session_protocol::random().unwrap())));
     let hub=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();let phone="a".repeat(64);
     let (_guard,mut out)=hub.attach("s".into(),phone.clone());
+    assert_eq!(hub.snapshot().device,Some(phone.clone()));
+    assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Mode{enabled,..} if enabled=="on"));
     let set=|enabled:&str|serde_json::to_string(&Control::Set{v:1,enabled:enabled.into()}).unwrap();
     hub.route("s",&set("on")).unwrap();assert_eq!(hub.snapshot().device,Some(phone.clone()));assert!(!hub.snapshot().ready);
     assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Set{enabled,..} if enabled=="on"));
@@ -55,7 +57,8 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     hub.select(None).unwrap();hub.route("s",&set("on")).unwrap();
     for enabled in ["off","on"] {assert!(matches!(Control::parse(out.try_recv().unwrap().to_text().unwrap()).unwrap(),Control::Set{enabled:actual,..} if actual==enabled));}
     hub.route("s",&set("off")).unwrap();assert!(hub.snapshot().device.is_none());
-    let reopened=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();assert!(reopened.snapshot().device.is_none());
+    let reopened=Hub::open(dir.clone(),Arc::new(Memory::default())).unwrap();let (_guard,mut output)=reopened.attach("again".into(),phone);
+    assert!(reopened.snapshot().device.is_none());assert!(output.try_recv().is_err());
     std::fs::remove_dir_all(dir).unwrap();
 }
 #[test] fn failed_phone_setting_preserves_corrupt_preferences_and_stays_disabled(){

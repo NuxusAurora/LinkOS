@@ -59,7 +59,7 @@ Android ClipboardController通过persist(enabled,pending)注入组合层的单�
 
 ## 关键约束
 
-1. 默认关闭，电脑只为一个可信身份开启；绑定不自动开启。双方 mode on 才接收/发送正文。关闭后丢弃待发数据；解绑使旧会话失效。认证锁保持到 Windows 原生写入结束，防止撤销竞态。
+1. Android 未保存开关时默认开启；Windows 在首次认证会话且无设置文件时保存该设备。已有关闭或选定设备优先，损坏设置保持关闭。双方 mode on 才接收/发送正文。关闭后丢弃待发数据；解绑使旧会话失效。认证锁保持到 Windows 原生写入结束，防止撤销竞态。
 2. 文本 2048 UTF-8 字节，完整控制包 4096；未知/重复字段、JSON 类型、ID、控制字符、UTF-8/尺寸都在业务解析层校验，不放宽配对解析器。20 控制包/秒，pending 20，ACK 10 秒；只确认实际原生写入成功。
 3. 模式回复只在状态改变时发送，防止 on 回环。远端文本写入更新全局原生序号/手机 expected text；禁止转发到其他手机。事件去重保存最多64个 ID/摘要，不建立内容历史；失败写入不登记成功摘要。
 4. 只持久化 Windows clipboard-settings.json v1 的可选手机身份与 Android linkos-chat 开关；损坏设置报错，不把未知内容视作空列表。Windows 写 pending/fsync/MoveFileEx，失败不发布授权。
