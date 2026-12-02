@@ -142,6 +142,8 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 
 失败记录按原可信设备和发送源保留最近 12 条，Windows Hub 与 Android TransferController 分别拥有本次运行的记录。UI 只能按记录标识请求重传。剪贴板、投屏临时租约不复用。只要接收方拒绝或主动取消，就按该次决定结束。
 
-普通文件达到 64 MiB、双方协商 X-LinkOS-File-Resume 且至少一端单独开启后，重试可用 resume_accept 直接从接收偏移开始。设置在下次 Wi-Fi 连接生效，蓝牙或旧端照常完整发送。Android ResumeFile 使用应用缓存并在恢复时重新计算前缀摘要；Windows Hub 以已打开的临时文件、滚动摘要保存进程内断点。双方仍按完整长度和 SHA-256 验收。Windows 退出会失去其接收断点，两端进程退出会失去本端的近期重传列表。
+普通文件达到 64 MiB 后，新 WSS 会话协商 X-LinkOS-File-Resume-Offer，RFCOMM 在 TLS 中选择 linkos-mesh-resume-offer-v1 或安卓互联的 linkos-android-mesh-resume-offer-v1。Android TransferController 和 Windows transfer Engine 在文件准备或收到 offer 时读取设置，任一端开启即可影响下一次传输或重试，已开始的任务保留原设置。只有协商成功才允许新增 offer.resume:true。旧 Wi-Fi 仍可用原建连协商，旧蓝牙完整重传。媒体和剪贴板不使用断点。恢复时仍按原可信设备、文件名、大小和 SHA-256 核验，继续执行整文件校验和原有发布流程。Android 使用私有暂存，Windows 接收断点仅在进程内有效。
 
 检查 Android core 的 ResumeFileTest、API36 LanTransferDeviceTest 和 AndroidPeerDeviceTest，及 Windows cargo test transfer。模拟器速度只用于验证流程；真实吞吐由实体联合测试确定。
+
+定向复验为双端按传输设置快照测试、transfer-v1 共享向量以及 AndroidPeerBluetoothDeviceTest 中运行生产握手的 TLS 字节流。实体中断与重传见 RD-123。

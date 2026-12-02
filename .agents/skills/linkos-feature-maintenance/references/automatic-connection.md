@@ -21,7 +21,7 @@
 ## 界面与移除项
 
 - 两端聊天删除重复“自动连接”按钮及教程式空态；保留消息/文件、草稿、发送状态、错误、连接入口及后台设置。
-- Android PairingScreen：设备名/状态、扫码、暂停/恢复；地址/身份/重试/解绑在设备详情，Wi-Fi/蓝牙/权限/系统设置在连接设置。使用可换行 FlowRow、语义字体、48dp触摸目标；状态与操作分层，系统深浅色适配。
+- Android DeviceManagementScreen 显示本机和各台设备状态、重连及暂停/恢复。地址、名称与解绑在每台设备详情，PairingScreen 处理扫码、数字码和二维码。Compose 仅读状态和发命令，认证及链路生命周期由 PairingController / MeshLinks 持有。
 - Windows main/pairing/modules：删除宣传副标题、Sprint/英文编号、附近广播面板及定时查询；设备优先，添加手机按需显示二维码，设置采用现有t-acc（aria/inert/减少动态效果），身份/解绑在详情。连接状态来自后端，二维码过期/消费/错误及时隐藏。
 - 已删除 app `ui/DiscoveryScreen.kt`、`discovery/DiscoveryViewModel.kt`、`bluetooth/AndroidBleScanner.kt`、Windows `bluetooth.rs` 和相关 Tauri 广播命令；Android 不再申请 BLUETOOTH_SCAN。`protocol/discovery-v1.json`、两端纯编解码及core DiscoveryController/测试只保留历史兼容资料，没有运行时入口；不要重新挂回UI。
 

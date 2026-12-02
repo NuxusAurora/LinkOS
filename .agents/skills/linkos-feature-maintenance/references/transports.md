@@ -61,7 +61,7 @@ connection_settings::address仍优先已保存且有效的候选；旧虚拟地�
 普通认证、控制及手机目录响应的完整UTF-8信封均为4096字节；目录通过next偏移分页。Android `SessionTextLimits` 同时约束Wi-Fi与蓝牙出站，入站也保持原限制。修改须同步peripheral-v1、bluetooth-session-v1及两端边界回归，不能恢复历史65536/60000大页例外。2026-10-16整合证据见Feature_Isolation_Integration_2026-10-16；旧#143仅为历史。
 
 ## 连接处直接切换（2026-10-23）
-- 手机连接行布局：`ConnectionTransportRow` 供首页和设备管理复用，左侧重新连接/正在连接（已连时为状态），右侧 `ConnectionTransportPicker` Wi-Fi/蓝牙；同一Row、不换行，按钮统一48dp高，左侧弹性宽度、短标签单行，busy禁用。首页/管理保留各自原重连可用条件，通道选择仍只看认证快照。布局修改须检查320dp/1.3倍字体、正常/连接中/已连与深浅色；定向入口 `ConnectionSwitchDeviceTest`，准确证据见 `docs/verification/Connection_Inline_2026-10-23.md`。
+- 手机首页用当前设备卡和管理入口呈现状态。DeviceManagementScreen 在当前设备卡显示 ConnectionTransportPicker，离线设备逐台重连，其他设备的高级通道选择位于详情。只读连接状态来自 PairingState。保留 48dp 操作区、语义标签和窄屏换行。复验入口 ConnectionSwitchDeviceTest，证据见 Android_Multi_Device_2026-12-01。
 - 手机 `PhoneLayout.kt::ConnectionTransportPicker` 通过 MainActivity/LinkRuntime 调用 PairingController；选择目标时启用目标并保留另一通道的原开关，优先尝试目标，临时不可达回退已启用路线。地址缺失仍由用户从系统配对列表选择；取消和权限失败不先断开。原信任校验、单会话和业务不重放不变。
 - Windows `desktop_control::select_transport` 启动目标监听并保留备用监听及原开关；对已认证会话发送协商过的切换请求，实际通道以状态快照为准。旧手机未协商能力时明确提示不支持；手机关闭目标通道时不会被远端启用。
 - 能力协商和固定消息见 `protocol/pairing-v1.json`；TLS pin、信任与启用策略不因此改变。旧版对端不会收到新消息。先覆盖真实TLS/Wi-Fi协商、蓝牙ALPN、关闭目标、旧端、断连清理与单会话，再按队列执行模拟器及真机矩阵。

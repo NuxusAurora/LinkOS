@@ -277,3 +277,5 @@ USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.
 Wi-Fi 测速、失败重传、可选断点续传见 [文件指导](references/files.md#局域网测速失败重传与断点续传)。Android 手机出码见 [安卓互连指导](references/android-peers.md#android-wi-fi-五位码)。
 
 混合链路及端点业务见[软总线指导](references/softbus-core.md#混合链路中继)，共享成员及回执见[聊天指导](references/chat-bluetooth.md#多设备共享会话消息)。
+
+安卓多设备、设备首页/设备管理/聊天布局及按传输续传入口见 [软总线](references/softbus-core.md#安卓多设备并行连接)、[模块导航](references/modules.md)、[聊天](references/chat-bluetooth.md) 与 [文件](references/files.md#局域网测速失败重传与断点续传)。范围和证据见 Android_Multi_Device_2026-12-01。

@@ -123,3 +123,5 @@ Windows 主窗和小球共用 chat.ts 输入框。PNG paste 按收件人暂存�
 端点的 MeshControlSession 与 Windows mesh_crypto 复用 chat-v1 的 chat 和 chat_ack 校验。按原始已认证发送者及消息 ID 去重，回执归原始接收设备。Android 四节点测试经两个中继送达消息并返回回执，同一消息重新加密后再到达仍只显示一次。票 #1472 Android 221 项通过，Windows 294 项通过、31 项忽略。后续 #1479 验证双端聊天页、独立的组会话握手、文本分发和每台设备的回执。成员在两端相互勾选后在线。单设备聊天和共享会话各自拥有消息列表及草稿。设置及共享记录按本次运行维护，离线成员在该条消息下显示未送达。
 
 Android SharedChat.kt 拥有成员、连接和回执，ChatScreen.kt + MainActivity.kt 呈现。Windows shared_chat.rs 复用 chat::Hub，chat.ts 负责成员对话框，调试用本机认证 API 位于 GET/POST /v1/chat/shared 和 PUT /v1/chat/shared/members。能力协商和端点隔离见 protocol/mesh-crypto-v1.json，Android MeshBusinessDeviceTest 与 Windows real_tls_pair_replay_resume_revoke_and_shutdown 覆盖真实回环路径。
+
+聊天页连接卡显示当前设备和真实的待连目标/通道，取消只发本地连接命令。已有会话仍可发送。消息、共享会话和收到的文件各有页签，草稿和附件入口沿既有权限边界。布局、取消、已连接和禁用输入的定向入口为 ChatConnectionLayoutDeviceTest。

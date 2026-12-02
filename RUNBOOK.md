@@ -1660,3 +1660,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 混合中继供已绑定设备在直连不可达时自动使用。剪贴板和通知仍按原功能开关。聊天页打开「共享会话」，从「成员」选最多八台已绑定设备，并在对方设备添加本机。在线成员接收新文本，消息行显示回执数。Windows 用已认证本机 API 查询、配置和发送共享消息。复验入口为 MeshBusinessDeviceTest、Windows real_tls_pair_replay_resume_revoke_and_shutdown 和现有配对回归。先领测试票。
 
 0.2.39/code42 使用原签名工具和公开 0.2.38 载荷重建双端差分。候选与验收命令对应的证据见 [0.2.39 记录](docs/verification/Release_0.2.39_2026-12-01.md)。
+
+设备首页的“管理全部设备”进入设备管理，添加设备支持扫码、数字码及显示二维码。连接列表区分当前业务设备和认证组网邻居。64 MiB 起的普通大文件可按下一次传输设置启用续传，两端更新后适用于 Wi-Fi 和蓝牙。安卓复验跑 AndroidMultiDeviceTest、AndroidPeerBluetoothDeviceTest、ConnectionSwitchDeviceTest、ChatConnectionLayoutDeviceTest，Windows 复验跑 cargo test --bin linkos。 [验证记录](docs/verification/Android_Multi_Device_2026-12-01.md)
