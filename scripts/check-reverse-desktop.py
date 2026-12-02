@@ -82,7 +82,7 @@ def main():
                 if diagnostic.returncode==0:(output/name).write_bytes(diagnostic.stdout)
             raise RuntimeError(text[-6000:]+'\nState: '+failure.stdout.decode('utf-8',errors='replace'))
         (output/'phone.png').write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-phone.png'))
-        for name in ('reverse-desktop-source.jpg','reverse-desktop-source.json'):
+        for name in ('reverse-desktop-source.jpg','reverse-desktop-source.json','reverse-desktop-collapsed.png'):
             (output/name).write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/'+name))
         (output/'performance.json').write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-performance.json'))
         report=json.loads(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-passed.json'))
@@ -101,7 +101,7 @@ def main():
     finally:
         # This package was launched by this run on the dedicated emulator only.
         subprocess.run([str(adb),'-s',SERIAL,'shell','am','force-stop','dev.linkos.app'],capture_output=True,timeout=10)
-        subprocess.run([str(adb),'-s',SERIAL,'shell','run-as','dev.linkos.app','rm','-f','files/reverse-desktop-qr.json','files/reverse-desktop-phone.png','files/reverse-desktop-passed.json','files/reverse-desktop-failure.json','files/reverse-desktop-failure.png','files/reverse-desktop-tree.txt','files/reverse-desktop-source.jpg','files/reverse-desktop-source.json','files/reverse-desktop-performance.json'],capture_output=True,timeout=10)
+        subprocess.run([str(adb),'-s',SERIAL,'shell','run-as','dev.linkos.app','rm','-f','files/reverse-desktop-qr.json','files/reverse-desktop-phone.png','files/reverse-desktop-passed.json','files/reverse-desktop-failure.json','files/reverse-desktop-failure.png','files/reverse-desktop-tree.txt','files/reverse-desktop-source.jpg','files/reverse-desktop-source.json','files/reverse-desktop-performance.json','files/reverse-desktop-collapsed.png'],capture_output=True,timeout=10)
         if host and host.poll() is None:
             (output/'done').write_text('interrupted')
             try:host.wait(timeout=8)

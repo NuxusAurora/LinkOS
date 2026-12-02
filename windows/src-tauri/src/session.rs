@@ -680,6 +680,7 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
             if !media_path && req.headers().get("x-linkos-reverse-desktop").is_some_and(|v|v=="1"){
                 reverse_desktop_v1=1;response.headers_mut().insert("x-linkos-reverse-desktop","1".parse().unwrap());
                 if req.headers().get("x-linkos-reverse-desktop-hd").is_some_and(|v|v=="1"){reverse_desktop_v1=2;response.headers_mut().insert("x-linkos-reverse-desktop-hd","1".parse().unwrap());}
+                if req.headers().get("x-linkos-desktop-toolbar").is_some_and(|v|v=="1"){reverse_desktop_v1|=4;response.headers_mut().insert("x-linkos-desktop-toolbar","1".parse().unwrap());}
             }
             if games_v1 {response.headers_mut().insert("x-linkos-games","1".parse().unwrap());}
             optional_modules=!media_path && req.headers().get("x-linkos-optional-modules").is_some_and(|v|v=="1");
@@ -830,7 +831,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let games=shared.lock().map_err(|_|"状态不可用")?.games.clone();
     let (_game_guard,mut game_output)=if games_v1 {let(g,r)=games.attach(session_id.clone());(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let reverse_desktop=shared.lock().map_err(|_|"状态不可用")?.reverse_desktop.clone();
-    let (_desktop_guard,mut desktop_output)=if reverse_desktop_v1!=0 && protocol::broadband(transport) {let profile=if reverse_desktop_v1==2{crate::reverse_desktop::Profile::Hd}else{crate::reverse_desktop::Profile::Legacy};let(g,r)=reverse_desktop.attach_profile(session_id.clone(),profile);(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
+    let (_desktop_guard,mut desktop_output)=if reverse_desktop_v1!=0 && protocol::broadband(transport) {let profile=if reverse_desktop_v1 & 2 !=0{crate::reverse_desktop::Profile::Hd}else{crate::reverse_desktop::Profile::Legacy};let(g,r)=reverse_desktop.attach_controls(session_id.clone(),profile,reverse_desktop_v1 & 4 !=0);(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let (mut speed,mut speed_output)=crate::lan_speed::Responder::new();
     let (mut sink,mut reader)=ws.split();
     let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);

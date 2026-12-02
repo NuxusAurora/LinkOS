@@ -5,7 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -29,44 +35,87 @@ class ReverseDesktopActivity:ComponentActivity(){
     override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
     override fun onPause(){runtime.reverseDesktop.stop();super.onPause()}
     override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(!hasFocus)runtime.reverseDesktop.stop()}
+    private var startOnFocus=true
+    override fun onWindowFocusChanged(hasFocus:Boolean){
+        super.onWindowFocusChanged(hasFocus)
+        if(!hasFocus)runtime.reverseDesktop.stop()
+        else if(startOnFocus){
+            startOnFocus=false
+            if(runtime.reverseDesktop.state.value.supported)runCatching {runtime.reverseDesktop.start("traditional")}
+        }
+    }
 }
 
 @Composable internal fun ReverseDesktopPage(state:ReverseDesktopState,controller:ReverseDesktopController,back:()->Unit){
-    var problem by remember {mutableStateOf("")};var keyboard by rememberSaveable {mutableStateOf(false)};var draft by rememberSaveable {mutableStateOf("")}
-    fun act(block:()->Unit){runCatching(block).onSuccess{problem=""}.onFailure{problem=it.message?:"操作失败"}}
-    LaunchedEffect(state.active){if(!state.active)keyboard=false}
-    Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
-        PhoneHeader("使用我的电脑",back=back)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(selected=state.mode=="phone",onClick={act{controller.mode("phone")}},label={Text("手机模式",style=MaterialTheme.typography.bodyLarge)},enabled=state.phase!="starting")
-            FilterChip(selected=state.mode=="traditional",onClick={act{controller.mode("traditional")}},label={Text("传统模式",style=MaterialTheme.typography.bodyLarge)},enabled=state.phase!="starting")
+    var problem by remember(state.id) { mutableStateOf("") }
+    fun act(command:()->Unit) { runCatching(command).onSuccess { problem="" }.onFailure { problem=it.message?:"操作失败" } }
+    if(!state.active) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding()){
+            PhoneHeader("使用我的电脑",back=back)
+            Text(problem.ifEmpty {state.detail},Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodyLarge)
+            Spacer(Modifier.weight(1f))
+            Button(onClick={act { controller.start("traditional") }},enabled=state.supported && state.phase!="stopping",
+                modifier=Modifier.fillMaxWidth().padding(16.dp).heightIn(min=48.dp)){Text("开始使用")}
         }
-        Text(problem.ifEmpty {state.detail},Modifier.padding(horizontal=16.dp,vertical=6.dp),style=MaterialTheme.typography.bodyLarge,color=if(problem.isNotEmpty() || state.phase=="failed")MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-        if(state.active){
-            Row(Modifier.weight(1f).fillMaxWidth()){
-                DesktopViewport(state,Modifier.weight(1f).fillMaxHeight(),onClick={x,y,button,view->act{controller.click(x,y,button,view)}},onScroll={delta,view->act{controller.scroll(delta,view)}},onError={controller.stop(it)})
-                Column(Modifier.widthIn(min=80.dp,max=112.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text("应用",Modifier.padding(8.dp),style=MaterialTheme.typography.titleMedium)
-                    if(state.windows.isEmpty())Text("暂无窗口",Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium)
-                    state.windows.forEach {window->
-                        if(window.token==state.selected)FilledTonalButton(onClick={act{controller.select(window.token)}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),contentPadding=PaddingValues(8.dp)){Text(window.title,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)}
-                        else TextButton(onClick={act{controller.select(window.token)}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),contentPadding=PaddingValues(8.dp)){Text(window.title,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)}
+        return
+    }
+
+    var expanded by rememberSaveable(state.id) { mutableStateOf(true) }
+    var keyboard by rememberSaveable(state.id) { mutableStateOf(false) }
+    var draft by rememberSaveable(state.id) { mutableStateOf("") }
+    val input=state.canInput
+    val extended=input && state.toolbar && state.mode=="traditional"
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff0c0d11)).safeDrawingPadding().imePadding()){
+        val sidebarWidth=(maxWidth*.16f).coerceIn(132.dp,196.dp)
+        Row(Modifier.fillMaxSize()){
+            Box(Modifier.weight(1f).fillMaxHeight()){
+                DesktopViewport(state,Modifier.fillMaxSize(),
+                    onClick={x,y,button,view->act{controller.click(x,y,button,view)}},
+                    onScroll={delta,view->act{controller.scroll(delta,view)}},onError=controller::stop)
+                val status=problem.ifEmpty { if(state.frame==null)state.detail else "" }
+                if(status.isNotEmpty())Text(status,Modifier.align(Alignment.Center).background(Color(0xe0242730),RoundedCornerShape(8.dp)).padding(10.dp),
+                    style=MaterialTheme.typography.bodyMedium,color=Color.White)
+                if(keyboard && expanded){
+                    val focus=remember { FocusRequester() }
+                    val ime=LocalSoftwareKeyboardController.current
+                    LaunchedEffect(Unit){focus.requestFocus();ime?.show()}
+                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xff21242c)).padding(6.dp),
+                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                        OutlinedTextField(draft,{if(it.toByteArray().size<=1024 && it.none(Char::isISOControl))draft=it},
+                            label={Text("输入到电脑")},singleLine=true,modifier=Modifier.weight(1f).focusRequester(focus),
+                            colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedLabelColor=Color.White))
+                        ToolbarButton("输入",enabled=input && draft.isNotEmpty()){act{controller.text(draft);draft="";keyboard=false}}
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                TextButton(onClick={keyboard=!keyboard},enabled=state.canInput){Text("键盘")}
-                listOf("enter" to "回车","backspace" to "退格","escape" to "Esc","tab" to "Tab").forEach{(key,title)->TextButton(onClick={act{controller.key(key)}},enabled=state.canInput){Text(title)}}
-                TextButton(onClick={controller.stop()}){Text("停止",color=MaterialTheme.colorScheme.error)}
+            if(expanded) Column(Modifier.width(sidebarWidth).fillMaxHeight().padding(horizontal=6.dp,vertical=4.dp)){
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    ToolbarButton("收起",Modifier.fillMaxWidth()){keyboard=false;expanded=false}
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        ToolbarButton("键盘",Modifier.weight(1f),input){keyboard=!keyboard}
+                        ToolbarButton("Esc",Modifier.weight(1f),input){act{controller.key("escape")}}
+                    }
+                    Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                        ToolbarButton("复制",Modifier.weight(1f),extended){act{controller.key("copy")}}
+                        ToolbarButton("粘贴",Modifier.weight(1f),extended){act{controller.key("paste")}}
+                    }
+                    ToolbarButton("显示所有应用",Modifier.fillMaxWidth(),extended){act{controller.key("apps")}}
+                    ToolbarButton("返回桌面",Modifier.fillMaxWidth(),extended){act{controller.key("desktop")}}
+                    if(!state.toolbar)Text("更新电脑端可使用全部操作",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
+                }
+                Spacer(Modifier.height(4.dp))
+                ToolbarButton("停止",Modifier.fillMaxWidth(),stop=true){controller.stop()}
             }
-            if(keyboard)Row(Modifier.fillMaxWidth().padding(8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                OutlinedTextField(value=draft,onValueChange={if(it.toByteArray().size<=1024 && it.none {c->c.isISOControl()})draft=it},label={Text("输入到电脑")},singleLine=true,modifier=Modifier.weight(1f))
-                Button(onClick={act{controller.text(draft);draft=""}},enabled=state.canInput && draft.isNotEmpty()){Text("输入")}
-            }
-        }else{
-            Spacer(Modifier.weight(1f))
-            Button(onClick={act{controller.start()}},enabled=state.supported && state.phase!="stopping",modifier=Modifier.fillMaxWidth().padding(20.dp).heightIn(min=52.dp)){Text("开始使用",style=MaterialTheme.typography.titleMedium)}
         }
+        if(!expanded)ToolbarButton("展开",Modifier.align(Alignment.CenterEnd).padding(end=4.dp)){expanded=true}
+    }
+}
+
+@Composable private fun ToolbarButton(label:String,modifier:Modifier=Modifier,enabled:Boolean=true,stop:Boolean=false,onClick:()->Unit){
+    Button(onClick,modifier.heightIn(min=48.dp),enabled=enabled,shape=RoundedCornerShape(8.dp),
+        colors=ButtonDefaults.buttonColors(containerColor=if(stop)Color(0xff422427) else Color(0xff242730),
+            contentColor=if(stop)Color(0xffffa5a4) else Color(0xfff2f3f7),disabledContainerColor=Color(0xff191b21),disabledContentColor=Color(0xff90949c)),
+        contentPadding=PaddingValues(horizontal=5.dp,vertical=4.dp)){
+        Text(label,style=MaterialTheme.typography.labelLarge)
     }
 }

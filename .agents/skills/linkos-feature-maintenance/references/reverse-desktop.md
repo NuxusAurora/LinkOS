@@ -6,6 +6,12 @@
 
 2026-10-31 用户明确授权开始实现。设计见 `docs/plans/Reverse_Desktop.md`。首版第一阶段#1345实际API36/TLS/原生画面、输入、模式、停止恢复通过，复用#1344未变回归；功能证据、摘要与限制集中 `docs/verification/Reverse_Desktop_2026-10-31.md`。2026-11-01用户授权后随0.2.33/code36正式发布，签名实包、差分和公告结果见 `docs/verification/Release_0.2.33_2026-10-31.md`；实体RD-114继续待集中，未代装日常/推送Git。
 
+## 传统模式横屏操作栏（2026-12-01）
+
+手机使用传统桌面时，DesktopViewport 保持同一个实时视图。展开时画面与右边栏分别占位，收起时仅在完整画面右侧叠加展开按钮。切换只更新本地 Compose 状态；用户点击画面仍按实际绘制矩形、缩放和当前 view 换算坐标。键盘文字、Esc 和停止沿用原租约。复制/粘贴操作电脑当前应用的剪贴板；显示所有应用打开 Windows 固定 AppsFolder，返回桌面最小化窗口。四项新增操作须协商 X-LinkOS-Desktop-Toolbar、处于传统模式且当前视图有效，拒绝任意路径和自定义组合键。旧电脑可继续使用基础操作。
+
+从设备页进入后首次获焦启动传统模式，失焦即停；停止后需再次显式启动。固定操作及非法自由键覆盖在 reverse-desktop-v1 共享向量。ReverseDesktopDeviceTest 通过已认证的 Windows 桌面检查展开、彻底收起、画面增宽、连续三次切换期间同一租约新帧和收起后的触控。API36 与实体触控结果分别记录。
+
 ## 入口与职责
 
 - APK `desktop/ReverseDesktopActivity.kt`、`DesktopViewport.kt`；设备页 `PhoneAction.Desktop` 导航。沿用 Compose PhoneTheme/PhoneHeader；手机/传统模式、右侧实际窗口列表、缩放/平移、轻点/双击/长按右键、滚动、文字和固定特殊键。标题/状态/操作保留大字，模式与键盘栏可横向滚动；不将第三方 Windows 字体放大或任意应用重新排版说成已实现。

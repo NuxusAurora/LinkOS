@@ -18,6 +18,7 @@ interface SecureConnection {
     val relayed:Boolean get() = false
     val reverseDesktopV1:Boolean get()=false
     val reverseDesktopHdV1:Boolean get()=false
+    val reverseDesktopToolbar:Boolean get()=false
     val routeSwitchV1:Boolean get()=false
     val optionalModulesV1:Boolean get()=false
     val resumeFilesV1:Boolean get()=false

@@ -34,6 +34,21 @@ async fn frame(rx:&mut mpsc::Receiver<Message>)->Vec<u8>{loop{let m=tokio::time:
 #[tokio::test]async fn lost_phone_ack_stops_worker_and_restores_backend(){let(h,_,d)=hub();let(_g,mut rx)=h.attach("s".into());h.route("s",&command("start",1,serde_json::json!({"mode":"traditional"}))).unwrap();frame(&mut rx).await;tokio::time::timeout(Duration::from_secs(5),async{while h.snapshot().active{tokio::time::sleep(Duration::from_millis(50)).await}}).await.unwrap();assert!(d.load(Ordering::SeqCst));assert_eq!(h.snapshot().phase,"failed");}
 #[tokio::test]async fn repeated_or_retired_start_never_restarts_a_lease(){let(h,_,_)=hub();let(_g,mut rx)=h.attach("s".into());let start=command("start",1,serde_json::json!({"mode":"traditional"}));h.route("s",&start).unwrap();frame(&mut rx).await;h.route("s",&start).unwrap();assert!(h.snapshot().active);h.stop(ID).unwrap();h.shutdown().await;assert!(!h.snapshot().active);h.route("s",&start).unwrap();assert!(!h.snapshot().active);}
 #[tokio::test]async fn revocation_removes_route_before_late_reader_input(){let(h,c,d)=hub();let(_g,mut rx)=h.attach("s".into());h.route("s",&command("start",1,serde_json::json!({"mode":"phone"}))).unwrap();frame(&mut rx).await;h.detach("s");assert!(h.route("s",&command("click",2,serde_json::json!({"view":7,"x":10,"y":10,"button":"left"}))).is_err());h.shutdown().await;assert_eq!(c.load(Ordering::SeqCst),0);assert!(d.load(Ordering::SeqCst));}
+#[tokio::test]
+async fn toolbar_actions_require_negotiation_traditional_mode_and_current_view(){
+    for (extension,mode,view,accepted) in [(false,"traditional",7,false),(true,"phone",7,false),(true,"traditional",6,false),(true,"traditional",7,true)]{
+        let(h,calls,_)=hub();let(_guard,mut rx)=h.attach_controls("s".into(),Profile::Legacy,extension);
+        h.route("s",&command("start",1,serde_json::json!({"mode":mode}))).unwrap();
+        frame(&mut rx).await;
+        for(i,key)in ["copy","paste","apps","desktop"].iter().enumerate(){
+            assert_eq!(extension,h.route("s",&command("key",2+i as u64,serde_json::json!({"view":view,"key":key}))).is_ok());
+        }
+        h.route("s",&command("ack",10,serde_json::json!({"frame":1}))).unwrap();
+        frame(&mut rx).await;
+        assert_eq!(calls.load(Ordering::SeqCst),if accepted{4}else{0});
+        h.stop(ID).unwrap();h.shutdown().await;
+    }
+}
 #[test]fn hd_packets_stay_inside_existing_transport_bound_and_preserve_metadata(){
     let c=Capture{jpeg:vec![42;MAX_HD_JPEG],width:1920,height:1200,view:19};let parts=packets(ID,7,&c,Profile::Hd);assert_eq!(parts.len(),13);
     let mut restored=vec![];for(p,i)in parts.iter().zip(0..){assert!(p.len()<=60056);assert_eq!(&p[..4],b"LRD2");assert_eq!(u32::from_be_bytes(p[36..40].try_into().unwrap()),7);assert_eq!(u32::from_be_bytes(p[48..52].try_into().unwrap())as usize,MAX_HD_JPEG);assert_eq!(u32::from_be_bytes(p[52..56].try_into().unwrap())as usize,i*MAX_JPEG);restored.extend_from_slice(&p[56..]);}assert_eq!(restored,c.jpeg);

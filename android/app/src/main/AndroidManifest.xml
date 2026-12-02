@@ -28,7 +28,7 @@
     <application android:name=".LinkApplication" android:allowBackup="false" android:dataExtractionRules="@xml/data_extraction_rules" android:usesCleartextTraffic="false" android:label="LinkOS" android:icon="@drawable/ic_linkos" android:theme="@style/Theme.LinkOS" android:supportsRtl="true">
         <meta-data android:name="com.xiaomi.xms.APP_ID" android:value="@string/xiaomi_island_app_id" />
         <meta-data android:name="com.xiaomi.xms.BUILD_TYPE_DEBUG" android:value="${xiaomiIslandDebug}" />
-        <activity android:name=".desktop.ReverseDesktopActivity" android:exported="false" android:theme="@style/Theme.LinkOS"/>
+        <activity android:name=".desktop.ReverseDesktopActivity" android:screenOrientation="sensorLandscape" android:exported="false" android:theme="@style/Theme.LinkOS"/>
         <provider android:name=".clipboard.ClipboardFileProvider" android:authorities="${applicationId}.clipboard" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/clipboard_paths"/></provider>
         <provider android:name=".update.UpdateFileProvider" android:authorities="${applicationId}.update" android:exported="false" android:grantUriPermissions="true"><meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/></provider>
         <service android:name=".modules.ModuleBridgeService" android:exported="true" android:permission="dev.linkos.permission.OPTIONAL_MODULE"/>

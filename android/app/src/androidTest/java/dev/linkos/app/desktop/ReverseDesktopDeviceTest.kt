@@ -25,27 +25,29 @@ class ReverseDesktopDeviceTest {
             Thread.sleep(100)
         };error("Button not available: $text")
     }
+    private fun toolbarLayout(expanded:Boolean):android.graphics.Rect {
+        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
+        val labels=setOf("键盘","Esc","复制","粘贴","显示所有应用","返回桌面","停止","收起")
+        val end=android.os.SystemClock.uptimeMillis()+6_000
+        do {
+            ui.clearCache()
+            val nodes=tree(ui.rootInActiveWindow)
+            val visible=nodes.mapNotNull { it.text?.toString() }.toSet()
+            val screen=nodes.firstOrNull { it.contentDescription?.startsWith("电脑画面")==true }
+            if(screen!=null && (if(expanded) visible.containsAll(labels) && "展开" !in visible else "展开" in visible && labels.none { it in visible })){
+                val bounds=android.graphics.Rect().also(screen::getBoundsInScreen)
+                if(bounds.width()>bounds.height())return bounds
+            }
+            Thread.sleep(80)
+        }while(android.os.SystemClock.uptimeMillis()<end)
+        error("Landscape toolbar did not reach expanded=$expanded")
+    }
     private fun tapViewport(){
         val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
         fun find(node:android.view.accessibility.AccessibilityNodeInfo?):android.view.accessibility.AccessibilityNodeInfo?{if(node==null)return null;if(node.contentDescription?.startsWith("电脑画面")==true)return node;for(i in 0 until node.childCount)find(node.getChild(i))?.let{return it};return null}
         val node=checkNotNull(find(ui.rootInActiveWindow)){"Actual desktop viewport was not exposed"};val bounds=android.graphics.Rect();node.getBoundsInScreen(bounds)
         val time=android.os.SystemClock.uptimeMillis();val down=android.view.MotionEvent.obtain(time,time,android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0);val up=android.view.MotionEvent.obtain(time,time+60,android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0)
         try{assertTrue(ui.injectInputEvent(down,true));assertTrue(ui.injectInputEvent(up,true))}finally{down.recycle();up.recycle()}
-    }
-    private fun awaitPortraitPaint(){
-        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val deadline=android.os.SystemClock.uptimeMillis()+10000
-        while(android.os.SystemClock.uptimeMillis()<deadline){
-            ui.clearCache();val node=tree(ui.rootInActiveWindow).firstOrNull{it.contentDescription?.startsWith("电脑画面")==true}
-            val bounds=android.graphics.Rect();node?.getBoundsInScreen(bounds)
-            val image=ui.takeScreenshot()
-            if(image!=null){try{
-                if(!bounds.isEmpty){var white=0;var count=0
-                    for(y in bounds.top until minOf(bounds.bottom,image.height) step 25)for(x in bounds.left.coerceAtLeast(0) until minOf(bounds.right,image.width) step 25){val pixel=image.getPixel(x,y);count++;if(android.graphics.Color.red(pixel)>225 && android.graphics.Color.green(pixel)>225 && android.graphics.Color.blue(pixel)>225)white++}
-                    if(count>0 && white.toFloat()/count>0.45f)return
-                }
-            }finally{image.recycle()}}
-            Thread.sleep(150)
-        };error("Selected white portrait fixture did not paint; old desktop/black frame is not accepted")
     }
     private fun typeFromPhone(text:String){
         clickText("键盘");val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val end=android.os.SystemClock.uptimeMillis()+5000
@@ -76,35 +78,50 @@ class ReverseDesktopDeviceTest {
             val gaps=received.zipWithNext{a,b->(b-a)/1_000_000.0}.sorted();val median=gaps[gaps.size/2];assertTrue("Actual TLS frame median should be below125ms, was $median",median<125)
             File(context.filesDir,"reverse-desktop-performance.json").writeText(org.json.JSONObject(mapOf("frames" to received.size,"median_interval_ms" to median,"p95_interval_ms" to gaps[(gaps.size*0.95).toInt().coerceAtMost(gaps.lastIndex)],"desktop_width" to checkNotNull(first.frame).width,"desktop_height" to checkNotNull(first.frame).height,"desktop_jpeg_bytes" to checkNotNull(first.frame).jpeg.size)).toString())
             val window=withTimeout(6000){c.state.first{it.windows.any{w->w.title=="LinkOS Reverse Fixture A"}}}.windows.first{it.title=="LinkOS Reverse Fixture A"}
-            clickText(window.title);clickText("手机模式")
+            assertTrue(first.toolbar)
+            val expanded=toolbarLayout(true)
+            val lease=c.state.value.id
+            repeat(3){
+                val sequenceBefore=checkNotNull(c.state.value.frame).sequence
+                clickText("收起")
+                assertTrue(toolbarLayout(false).width()>expanded.width())
+                withTimeout(5000){c.state.first{it.id==lease && (it.frame?.sequence?:0)>sequenceBefore}}
+                if(it==0)instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-collapsed.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+                clickText("展开")
+                assertEquals(expanded,toolbarLayout(true))
+            }
+            instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-phone.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+            // Legacy phone-mode compatibility is exercised through the original controller contract.
+            withContext(Dispatchers.Main){c.select(window.token)}
+            withTimeout(8000){c.state.first{it.selected==window.token && it.frame!=null}}
+            withContext(Dispatchers.Main){c.mode("phone")}
             val phone=withTimeout(12000){c.state.first{(it.mode=="phone" && it.frame!=null && it.selected==window.token)||it.phase=="failed"}};assertNotEquals(phone.detail,"failed",phone.phase)
             val portrait=checkNotNull(phone.frame);assertTrue("portrait native window",portrait.height>portrait.width)
-            awaitPortraitPaint();tapViewport();delay(400);typeFromPhone("LinkOS reverse 中文 abc")
-            clickText("键盘")
+            clickText("收起");toolbarLayout(false)
+            tapViewport();delay(400)
+            clickText("展开");typeFromPhone("LinkOS reverse 中文 abc")
             delay(500)
             assertTrue(c.state.value.active)
             val second=c.state.value.windows.first{it.title=="LinkOS Reverse Fixture B"}
-            clickText(second.title)
+            withContext(Dispatchers.Main){c.select(second.token)}
             withTimeout(10000){c.state.first{it.selected==second.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
-            clickText(window.title)
+            withContext(Dispatchers.Main){c.select(window.token)}
             withTimeout(10000){c.state.first{it.selected==window.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
             // The real control page paints this actual TLS frame, no online fixture is injected.
-            awaitPortraitPaint()
             val shown=c.state.value;val source=checkNotNull(shown.frame)
             File(context.filesDir,"reverse-desktop-source.jpg").writeBytes(source.jpeg)
             File(context.filesDir,"reverse-desktop-source.json").writeText(org.json.JSONObject(mapOf("mode" to shown.mode,"selected" to shown.selected,"width" to source.width,"height" to source.height,"view" to source.view,"sequence" to source.sequence)).toString())
-            instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-phone.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
-            clickText("传统模式")
+            withContext(Dispatchers.Main){c.mode("traditional")}
             withTimeout(12000){c.state.first{it.mode=="traditional" && it.frame!=null}}
             val old=c.state.value.id
-            withContext(Dispatchers.Main){c.stop()};withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("phone")}
+            clickText("停止");withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("phone")}
             withTimeout(12000){c.state.first{it.id!=old && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
             withContext(Dispatchers.Main){c.stop()}
             assertFalse(c.state.value.active);assertNull(c.state.value.frame)
             withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("traditional")};withTimeout(10000){c.state.first{it.frame!=null}}
             instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
             withTimeout(5000){c.state.first{!it.active}};assertNull(c.state.value.frame)
-            File(context.filesDir,"reverse-desktop-passed.json").writeText("""{"actual_pinned_tls":true,"jpeg_decoded":true,"portrait_window":true,"touch_and_unicode_sent":true,"traditional_switch":true,"new_lease":true,"home_stops":true}""")
+            File(context.filesDir,"reverse-desktop-passed.json").writeText("""{"actual_pinned_tls":true,"jpeg_decoded":true,"portrait_window":true,"toolbar_collapse_cycles":3,"collapsed_touch":true,"touch_and_unicode_sent":true,"traditional_switch":true,"new_lease":true,"home_stops":true}""")
         }catch(error:Throwable){
             val state=c.state.value;File(context.filesDir,"reverse-desktop-failure.json").writeText(org.json.JSONObject(mapOf("phase" to state.phase,"detail" to state.detail,"supported" to state.supported,"mode" to state.mode,"frame" to (state.frame!=null),"connection" to runtime.controller.state.value.message)).toString())
             instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-failure.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}

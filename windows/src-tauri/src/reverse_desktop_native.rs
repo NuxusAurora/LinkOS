@@ -46,6 +46,9 @@ pub fn create()->Result<Box<dyn Backend>,String>{
         fn CloseDesktop(desktop:Handle)->i32;
         fn SetThreadDpiAwarenessContext(context:Handle)->Handle;
     }
+    #[link(name="shell32")]unsafe extern "system" {
+        fn ShellExecuteW(parent:Handle,operation:*const u16,file:*const u16,parameters:*const u16,directory:*const u16,show:i32)->Handle;
+    }
     #[link(name="gdi32")]unsafe extern "system" {
         fn CreateCompatibleDC(dc:Handle)->Handle;fn DeleteDC(dc:Handle)->i32;
         fn CreateDIBSection(dc:Handle,info:*const BitmapInfo,usage:u32,bits:*mut *mut c_void,section:Handle,offset:u32)->Handle;
@@ -190,6 +193,16 @@ pub fn create()->Result<Box<dyn Backend>,String>{
                 },
                 Action::Scroll{delta,..}=>{if self.mode==Mode::Phone {let point=Point{x:(r.left+r.right)/2,y:(r.top+r.bottom)/2};if unsafe{GetAncestor(WindowFromPoint(point),2)}!=self.entries[&self.selected].handle as Handle{return Err("应用被其他窗口遮挡，请重新选择应用".into())}if unsafe{SetCursorPos(point.x,point.y)}==0{return Err("电脑指针无法定位".into())}}inputs.push(mouse(0x800,*delta as i32 as u32))},
                 Action::Text{text,..}=>for unit in text.encode_utf16(){inputs.push(key(0,unit,4));inputs.push(key(0,unit,6));},
+                Action::Key{key:k,..} if k=="apps"=>{
+                    let folder:Vec<u16>="shell:AppsFolder".encode_utf16().chain(Some(0)).collect();
+                    let result=unsafe{ShellExecuteW(null_mut(),std::ptr::null(),folder.as_ptr(),std::ptr::null(),std::ptr::null(),1)};
+                    return if result as isize>32{Ok(())}else{Err("电脑无法打开应用列表".into())};
+                },
+                Action::Key{key:k,..} if matches!(k.as_str(),"copy"|"paste"|"desktop")=>{
+                    let (modifier,letter)=match k.as_str(){"copy"=>(0x11,0x43),"paste"=>(0x11,0x56),_=>(0x5b,0x4d)};
+                    if unsafe{GetAsyncKeyState(letter as i32)}<0{return Err("电脑正在输入，请稍后重试".into())}
+                    inputs.extend([key(modifier,0,0),key(letter,0,0),key(letter,0,2),key(modifier,0,2)]);
+                },
                 Action::Key{key:k,..}=>{let vk=match k.as_str(){"enter"=>13,"backspace"=>8,"tab"=>9,"escape"=>27,"left"=>37,"up"=>38,"right"=>39,"down"=>40,"delete"=>46,_=>return Err("按键无效".into())};inputs.push(key(vk,0,0));inputs.push(key(vk,0,2));},
                 _=>return Err("电脑操作无效".into())
             }

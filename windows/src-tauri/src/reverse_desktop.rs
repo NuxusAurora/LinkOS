@@ -33,6 +33,7 @@ impl Action {
     pub fn identity(&self)->(u8,&str,u64) {match self {
         Self::Start{v,id,seq,..}|Self::Stop{v,id,seq}|Self::Ack{v,id,seq,..}|Self::Mode{v,id,seq,..}|Self::Select{v,id,seq,..}|Self::Click{v,id,seq,..}|Self::Scroll{v,id,seq,..}|Self::Text{v,id,seq,..}|Self::Key{v,id,seq,..}=>(*v,id,*seq)
     }}
+    fn toolbar(&self)->bool {matches!(self,Self::Key{key,..} if matches!(key.as_str(),"copy"|"paste"|"apps"|"desktop"))}
     fn view(&self)->Option<u32>{match self {Self::Click{view,..}|Self::Scroll{view,..}|Self::Text{view,..}|Self::Key{view,..}=>Some(*view),_=>None}}
 }
 pub fn handles(text:&str)->bool {serde_json::from_str::<serde_json::Value>(text).ok().and_then(|v|v["type"].as_str().map(|s|s.starts_with("desktop_"))).unwrap_or(false)}
@@ -46,7 +47,7 @@ pub fn parse(text:&str)->Result<Action,String>{
         Action::Click{x,y,button,..}=>*x<=10000 && *y<=10000 && ["left","right","double"].contains(&button.as_str()),
         Action::Scroll{delta,..}=>*delta!=0 && delta.unsigned_abs()<=1200,
         Action::Text{text,..}=>!text.is_empty() && text.len()<=1024 && !text.chars().any(|c|c.is_control()),
-        Action::Key{key,..}=>["enter","backspace","tab","escape","left","right","up","down","delete"].contains(&key.as_str()),
+        Action::Key{key,..}=>action.toolbar() || ["enter","backspace","tab","escape","left","right","up","down","delete"].contains(&key.as_str()),
         _=>true
     };
     if !valid || action.view()==Some(0){return Err("电脑操作参数无效".into())} Ok(action)
@@ -64,7 +65,7 @@ pub trait Backend {
 type Factory=Arc<dyn Fn()->Result<Box<dyn Backend>,String>+Send+Sync>;
 #[derive(Clone,Default,Serialize)]pub struct Snapshot {pub id:String,pub active:bool,pub phase:String,pub detail:String}
 struct Running {session:String,id:String,cancel:Arc<AtomicBool>,input:sync::SyncSender<Action>,sequence:u64,done:Arc<AtomicBool>}
-#[derive(Clone)]struct Route{output:mpsc::Sender<Message>,profile:Profile}
+#[derive(Clone)]struct Route{output:mpsc::Sender<Message>,profile:Profile,toolbar:bool}
 #[derive(Default)]struct Inner {routes:BTreeMap<String,Route>,used:BTreeMap<String,BTreeSet<String>>,running:Option<Running>,snapshot:Snapshot}
 pub struct Hub {inner:Mutex<Inner>,factory:Factory}
 pub struct Guard {hub:Arc<Hub>,session:String}
@@ -75,12 +76,14 @@ impl Hub {
     pub fn snapshot(&self)->Snapshot{self.inner.lock().unwrap().snapshot.clone()}
     pub(crate) fn detach(&self,session:&str){let mut s=self.inner.lock().unwrap();s.routes.remove(session);s.used.remove(session);if let Some(r)=&s.running {if r.session==session{r.cancel.store(true,Ordering::Release)}}}
     pub fn attach(self:&Arc<Self>,session:String)->(Guard,mpsc::Receiver<Message>){self.attach_profile(session,Profile::Legacy)}
-    pub fn attach_profile(self:&Arc<Self>,session:String,profile:Profile)->(Guard,mpsc::Receiver<Message>){let(tx,rx)=mpsc::channel(if profile==Profile::Hd{16}else{4});self.inner.lock().unwrap().routes.insert(session.clone(),Route{output:tx,profile});(Guard{hub:self.clone(),session},rx)}
+    pub fn attach_profile(self:&Arc<Self>,session:String,profile:Profile)->(Guard,mpsc::Receiver<Message>){self.attach_controls(session,profile,false)}
+    pub fn attach_controls(self:&Arc<Self>,session:String,profile:Profile,toolbar:bool)->(Guard,mpsc::Receiver<Message>){let(tx,rx)=mpsc::channel(if profile==Profile::Hd{16}else{4});self.inner.lock().unwrap().routes.insert(session.clone(),Route{output:tx,profile,toolbar});(Guard{hub:self.clone(),session},rx)}
     pub fn stop(&self,id:&str)->Result<(),String>{if !crate::audio_share::valid_id(id){return Err("电脑会话标识无效".into())}let s=self.inner.lock().unwrap();if let Some(r)=&s.running{if r.id==id{r.cancel.store(true,Ordering::Release)}}Ok(())}
     pub async fn shutdown(&self){let done={let s=self.inner.lock().unwrap();s.running.as_ref().map(|r|{r.cancel.store(true,Ordering::Release);r.done.clone()})};if let Some(done)=done{while !done.load(Ordering::Acquire){tokio::time::sleep(Duration::from_millis(10)).await}}}
     pub fn route(self:&Arc<Self>,session:&str,text:&str)->Result<(),String>{
         let action=parse(text)?;let (_,id,seq)=action.identity();let id=id.to_owned();let mut s=self.inner.lock().map_err(|_|"电脑状态不可用")?;
-        let Route{output,profile}=s.routes.get(session).ok_or("电脑会话已结束")?.clone();
+        let Route{output,profile,toolbar}=s.routes.get(session).ok_or("电脑会话已结束")?.clone();
+        if action.toolbar() && !toolbar{return Err("未协商桌面工具栏".into())}
         if let Action::Start{mode,..}=action {
             let used=s.used.entry(session.into()).or_default();if used.contains(&id){return Ok(())}
             if used.len()>=256{let _=output.try_send(state(&id,"failed","请重新连接电脑后开始",mode,vec![],"",0));return Ok(())}used.insert(id.clone());
@@ -109,6 +112,7 @@ impl Hub {
                 for i in 0..8 {if cancel.load(Ordering::Acquire){break}let action=if i==0{input.recv_timeout(wait).ok()}else{input.try_recv().ok()};let Some(action)=action else{break};last=Instant::now();
                     #[cfg(test)]if !matches!(&action,Action::Ack{..}){eprintln!("reverse worker: action {}",match &action{Action::Select{..}=>"select",Action::Mode{..}=>"mode",_=>"input"});}
                     if action.view().is_some_and(|v|v!=view){continue}
+                    if action.toolbar() && mode!=Mode::Traditional {continue}
                     match action {
                         Action::Ack{frame,..}=>{if frame==sequence{acknowledged=frame}},
                         Action::Mode{mode:next,..}=>{mode=next;let selected=backend.selected();backend.configure(mode,if mode==Mode::Phone && selected.is_empty(){windows.first().map(|w|w.token.as_str())}else{None})?;view=0;list_at=Instant::now()-Duration::from_secs(3)},
