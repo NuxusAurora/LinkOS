@@ -1543,6 +1543,8 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 
 ### RD-129 全组网剪贴板、共享会话与聊天附件（待用户集中真机测试）
 
+和快捷控制集成提交 `f13a31639b7201a6d020e0d75e9cd90e90927b70`。#1534 复验核心 212 项、API36 仪器 16 项、双 APK 前缀 dd79260caa0eaf5a / 01c55509784316c0，Windows 同输入结果见下文。包含首页、聊天下拉与拍照、系统文件管理器界面与收件回弹。
+
 实现 `2fe92812be54af5b307439f2a4266ee27162dab5`。第一阶段 #1527、#1531 在 Windows 和 LinkOS_API36（emulator-5580）完成。Windows 前端 39、Rust 298 通过（31 项限定环境另测）。Android 核心 225 项。四个独立 Android Keystore 身份经真实回环 WSS 连接，关闭中继节点的本机共享后，未互绑叶节点收到普通文本和 MP4，独立 UID 粘贴视频 MIME、SHA-256 一致。无扩展名文件和自定义后缀附件由三个端点确认收到，另验证退出共享、私聊继续、PNG 原生粘贴及撤销订阅/敏感本地复制。 API36 仪器 7 项，含聊天下拉与相机入口、JPEG 多收件人分发、取消清理；截图已实看。固件与 OEM 系统相机回传尚待实机。自动入口为 AndroidMultiDeviceTest、MeshBusinessDeviceTest、MeshRelayDeviceTest、MediaClipboardDeviceTest 的组网 PNG 用例、ChatCameraDeviceTest、ChatConnectionLayoutDeviceTest 与 Rust routed_desktops_exchange_complete_transfer_frames。
 
 准备两台 Android 和一台 Windows，构成 A—B—C，仅分别绑定邻居。各端更新到本版本，先开 A/C 共享，B 关闭共享；双向复制普通文字、图片、实际拍摄的 MP4，在第三方应用粘贴并核对内容或哈希。让 B 加入再退出，切换 Wi-Fi/蓝牙、拔掉中继及撤销绑定，观察停止和重连。打开共享会话，发送文本、无扩展名文件及自定义后缀；核对三端接收、确认、存储和每台回执。检查电脑优先、点聊天标题切到手机、草稿分离。私聊与共享会话分别从「＋ → 拍照」拍摄、取消、拒绝权限，拍摄时切换对端和断连，核对发送对象、照片完整性及缓存释放。
