@@ -9,6 +9,8 @@ import android.widget.EditText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,42 +21,103 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.widget.doAfterTextChanged
+import dev.linkos.app.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal enum class DesktopKeyboard { Closed, Compact, System }
 
 private fun validDraft(text:String)=text.toByteArray().size<=1024 && text.none(Char::isISOControl)
 
 @Composable internal fun DesktopCompactInput(
-    draft:String,onDraft:(String)->Unit,submit:()->Unit,system:()->Unit,close:()->Unit,modifier:Modifier,enabled:Boolean
+    draft:String,onDraft:(String)->Unit,submit:()->Unit,remoteBackspace:()->Unit,
+    system:()->Unit,close:()->Unit,modifier:Modifier,enabled:Boolean
 ){
+    val resources=LocalResources.current
     var numbers by rememberSaveable { mutableStateOf(false) }
     var shift by rememberSaveable { mutableStateOf(false) }
+    var chinese by rememberSaveable { mutableStateOf(false) }
+    var pinyin by rememberSaveable { mutableStateOf("") }
+    val dictionary by produceState<DesktopPinyin?>(null,chinese,resources) {
+        if(chinese && value==null) {
+            value=withContext(Dispatchers.IO) {
+                resources.openRawResource(R.raw.desktop_pinyin).bufferedReader().use(DesktopPinyin::read)
+            }
+        }
+    }
+    val candidates=remember(dictionary,pinyin) { dictionary?.candidates(pinyin).orEmpty() }
     val rows=if(numbers)listOf("1234567890","@#%&*()-+",",.!?/:_") else listOf("qwertyuiop","asdfghjkl","zxcvbnm")
-    fun append(value:String){val next=draft+value;if(validDraft(next))onDraft(next)}
+    fun append(value:String):Boolean {
+        val next=draft+value
+        if(!validDraft(next))return false
+        onDraft(next)
+        return true
+    }
+    fun choose(candidate:DesktopPinyin.Candidate) {
+        if(append(candidate.text))pinyin=pinyin.drop(candidate.letters)
+    }
+    fun keepUnconvertedLetters():Boolean {
+        if(pinyin.isNotEmpty() && !append(pinyin))return false
+        pinyin=""
+        return true
+    }
     Column(modifier.background(Color(0xff181a20)).verticalScroll(rememberScrollState()).padding(4.dp),
         verticalArrangement=Arrangement.spacedBy(3.dp)){
         Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-            Key("系统输入法",Modifier.weight(1f),onClick=system)
-            Key("关闭键盘",Modifier.weight(1f),onClick=close)
+            Key(if(chinese)"英文" else "中文",Modifier.weight(1f)){
+                if(keepUnconvertedLetters()){chinese=!chinese;numbers=false;shift=false}
+            }
+            Key("系统输入法",Modifier.weight(1.5f)){if(keepUnconvertedLetters())system()}
+            Key("关闭键盘",Modifier.weight(1.5f)){if(keepUnconvertedLetters())close()}
         }
-        Text(draft.ifEmpty {"输入到电脑"},Modifier.fillMaxWidth().padding(5.dp),maxLines=1,overflow=TextOverflow.Ellipsis,
-            style=MaterialTheme.typography.bodyMedium,color=if(draft.isEmpty())Color.LightGray else Color.White)
+        val preview=draft+pinyin
+        Text(preview.ifEmpty {"输入到电脑"},Modifier.fillMaxWidth().padding(5.dp),maxLines=1,overflow=TextOverflow.Ellipsis,
+            style=MaterialTheme.typography.bodyMedium,color=if(preview.isEmpty())Color.LightGray else Color.White)
+        if(chinese){
+            Box(Modifier.fillMaxWidth().height(42.dp),contentAlignment=Alignment.CenterStart){
+                if(candidates.isNotEmpty()){
+                    LazyRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(3.dp)){
+                        items(candidates){candidate->
+                            Key(candidate.text,Modifier.widthIn(min=48.dp).padding(horizontal=1.dp)){choose(candidate)}
+                        }
+                    }
+                }else if(pinyin.isNotEmpty()){
+                    Text(if(dictionary==null)"正在加载拼音" else "无候选",Modifier.padding(horizontal=5.dp),
+                        style=MaterialTheme.typography.labelLarge,color=Color.LightGray)
+                }
+            }
+        }
         for(row in rows)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(2.dp)){
-            for(char in row){val value=if(shift && !numbers)char.uppercase() else char.toString()
-                Key(value,Modifier.weight(1f)){append(value);shift=false}
+            for(char in row){
+                val value=if(shift && !numbers)char.uppercase() else char.toString()
+                Key(value,Modifier.weight(1f)){
+                    if(chinese && !numbers){
+                        if(pinyin.length<DesktopPinyin.MAX_LETTERS)pinyin+=value
+                    }else append(value)
+                    shift=false
+                }
             }
         }
         Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){
-            Key(if(numbers)"ABC" else "123",Modifier.weight(1f)){numbers=!numbers}
-            Key(if(shift)"小写" else "大写",Modifier.weight(1f)){shift=!shift;numbers=false}
-            Key("空格",Modifier.weight(1f)){append(" ")}
-            Key("退格",Modifier.weight(1f)){if(draft.isNotEmpty())onDraft(draft.substring(0,draft.offsetByCodePoints(draft.length,-1)))}
-            Key("输入",Modifier.weight(1f),enabled && draft.isNotEmpty(),submit)
+            Key(if(numbers)"ABC" else "123",Modifier.weight(1f),pinyin.isEmpty()){numbers=!numbers}
+            Key(if(shift)"小写" else "大写",Modifier.weight(1f),!chinese){shift=!shift;numbers=false}
+            Key("空格",Modifier.weight(1f),pinyin.isEmpty() || candidates.isNotEmpty()){
+                if(pinyin.isEmpty())append(" ") else candidates.firstOrNull()?.let(::choose)
+            }
+            Key("退格",Modifier.weight(1f),enabled || preview.isNotEmpty()){
+                when {
+                    pinyin.isNotEmpty() -> pinyin=pinyin.dropLast(1)
+                    draft.isNotEmpty() -> onDraft(draft.substring(0,draft.offsetByCodePoints(draft.length,-1)))
+                    else -> remoteBackspace()
+                }
+            }
+            Key("输入",Modifier.weight(1f),enabled && draft.isNotEmpty() && pinyin.isEmpty(),submit)
         }
     }
 }
@@ -62,7 +125,8 @@ private fun validDraft(text:String)=text.toByteArray().size<=1024 && text.none(C
 @Composable private fun Key(label:String,modifier:Modifier,enabled:Boolean=true,onClick:()->Unit){
     Box(modifier.height(42.dp).background(Color(0xff2b2e37),RoundedCornerShape(5.dp))
         .clickable(enabled=enabled,role=Role.Button,onClick=onClick),contentAlignment=Alignment.Center){
-        Text(label,color=if(enabled)Color.White else Color.Gray,style=MaterialTheme.typography.labelLarge,maxLines=1)
+        Text(label,Modifier.padding(horizontal=3.dp),color=if(enabled)Color.White else Color.Gray,
+            style=MaterialTheme.typography.labelLarge,maxLines=1)
     }
 }
 

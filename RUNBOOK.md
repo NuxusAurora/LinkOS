@@ -1684,7 +1684,9 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 设备首页顶部为本机真实名称与连接开关，目标文件接收端另列。关闭本机连接后测试真实端口停止接受连接，再开启时检查监听恢复。管理页从我的设备起，连接帮助位于传输区后；图标沿用已识别设备类型。API36 的 ConnectionSwitchDeviceTest 及 core PairingControllerTest 覆盖入口、停用及恢复。
 
-安卓首页的「使用我的电脑」「屏幕投屏」仅支持单击。前往「设置 → 可选组件 → 游戏」管理游戏组件。
+安卓首页单击「使用我的电脑」或「屏幕投屏」开始或停止。已连接支持投屏的电脑时，「屏幕投屏」单击直接打开 Android 系统确认。长按可调整默认开启的「允许电脑控制」「共享声音」，或进入「控制权限」。设置及核对命令见[投屏维护](.agents/skills/linkos-feature-maintenance/references/screen-mirroring.md)。
+
+「使用我的电脑 → 键盘」可在紧凑键盘点「中文」使用离线拼音。提交后仍可继续输入，草稿为空时「退格」删除电脑当前输入框的字符。验证见[横屏输入](.agents/skills/linkos-feature-maintenance/references/reverse-desktop.md#横屏输入)。前往「设置 → 可选组件 → 游戏」管理游戏组件。
 
 聊天点顶部设备条展开选择；点「＋ → 拍照」，点快门拍照、按住录像，松开预览后可重拍或发送。蓝牙与改名回归 AndroidPeerBluetoothDeviceTest、速度与详情 ConnectionSwitchDeviceTest、拍摄 ChatCameraDeviceTest；射频另行实测。
 

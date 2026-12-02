@@ -50,7 +50,9 @@ async fn android_reverse_desktop_host(){
     api.stop().await;sessions.lock().await.stop().await;
     assert!(result.is_ok(),"reverse desktop instrument timed out");
     assert!(audio_passed,"Android did not cross the four-packet audio acknowledgement window");
-    let input=std::fs::read_to_string(root.join("fixture-input.txt")).unwrap();assert!(input.contains("LinkOS reverse 中文 abc"),"native input did not reach own fixture: {input:?}");
+    let input=std::fs::read_to_string(root.join("fixture-input.txt")).unwrap();
+    assert!(input.contains("LinkOS reverse 中文 abc中") && !input.contains("LinkOS reverse 中文 abc中文"),
+        "native input did not receive compact Pinyin and Backspace: {input:?}");
     assert!(!sessions.lock().await.reverse_desktop.snapshot().active);
     crate::trust::atomic_write(&root.join("host-passed.json"),b"{\"native_unicode_input\":true,\"lease_stopped\":true}").unwrap();
 }

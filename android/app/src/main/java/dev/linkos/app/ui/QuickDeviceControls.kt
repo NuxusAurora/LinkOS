@@ -36,9 +36,10 @@ import dev.linkos.app.audio.startPhoneHeadphones
 import dev.linkos.app.audio.AudioShareService
 import dev.linkos.app.peripherals.CaptureService
 import dev.linkos.app.peripherals.MicrophoneSource
+import dev.linkos.app.screen.ScreenOptions
 
 private enum class Quick(val title:String,val icon:String,val hasOptions:Boolean=false) {
-    Desktop("使用我的电脑","device"), Screen("屏幕投屏","cast"),
+    Desktop("使用我的电脑","device"), Screen("屏幕投屏","cast",true),
     Audio("共享耳机","audio",true), Camera("开启摄像头","camera"),
     Microphone("开启麦克风","microphone",true), Folders("共享文件夹","folder",true)
 }
@@ -221,6 +222,10 @@ private enum class Quick(val title:String,val icon:String,val hasOptions:Boolean
         }
     }
     val item=menu ?: return
+    if(item==Quick.Screen){
+        ScreenOptions(screen.active || legacy.active) { menu=null }
+        return
+    }
     if(item==Quick.Folders){
         Dialog(onDismissRequest={menu=null}){
             Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh){

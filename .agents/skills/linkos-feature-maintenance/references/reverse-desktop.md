@@ -16,7 +16,9 @@
 
 ### 横屏输入
 
-`DesktopKeyboard.kt` 提供默认紧凑输入区。它替换右侧工具栏，保留画面完整高度，支持字母、大小写、数字、标点和退格。系统输入法用于中文候选及其他语言；单行 EditText 禁止全屏提取编辑，保留组合文本，上方只占一行，可切回紧凑键盘继续同一草稿。只有提交才发送原有 desktop_text，按 1024 UTF-8 字节和无控制字符校验。输入法实际高度及候选行为由设备输入法决定。验证首页直接投屏、停止/断开返回、两种键盘的画幅与同一草稿、Windows 标记输入框收到中英文，再验证 Win+Tab 进入系统任务视图。
+`DesktopKeyboard.kt` 提供默认紧凑输入区。它替换右侧工具栏，保留画面完整高度，支持字母、大小写、数字和标点。「中文」切换到离线全拼，点击候选或用空格确认首项，再点「输入」提交草稿。退格先清当前拼音，再按 Unicode 码点删本地草稿，清空后通过原 `desktop_key.backspace` 删除电脑当前输入框的内容。紧凑键盘提交后保持打开。系统输入法可继续使用，单行 EditText 保留组合文本及草稿，禁用全屏提取编辑。提交继续用 `desktop_text`，按 1024 UTF-8 字节及无控制字符校验。两种电脑操作仍校验当前租约和实际画面代际。
+
+`DesktopPinyin.kt` 只读取本地 `res/raw/desktop_pinyin.tsv` 并匹配整词或可消费的拼音前缀。词表从 AOSP PinyinIME 的 Apache 2.0 数据提交 `49aebad1c1cfbbcaa9288ffed5161e79e57c3679` 转换，原 NOTICE 随 APK。使用 `py -3 -B scripts/update-desktop-pinyin.py <本地 PinyinIME checkout>` 重建。词表不保留个人输入历史。通过真 TLS 与 Windows 原生夹具检查系统 IME 中文、紧凑拼音提交及远端退格后的实际文本。
 
 ## 入口与职责
 

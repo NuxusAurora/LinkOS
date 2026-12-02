@@ -105,6 +105,49 @@ class ReverseDesktopDeviceTest {
     private suspend fun awaitHome(){
         withTimeout(6000){while(resumed() !is MainActivity)delay(60)}
     }
+    private suspend fun quickProjectionHonorsSavedOptions(runtime:dev.linkos.app.LinkRuntime) {
+        val instrument=InstrumentationRegistry.getInstrumentation()
+        val ui=instrument.uiAutomation
+        val prefs=instrument.targetContext.getSharedPreferences("screen-options",android.content.Context.MODE_PRIVATE)
+        val keys=listOf("allow-control","share-sound")
+        val prior=keys.associateWith { key -> prefs.getBoolean(key,true).takeIf { prefs.contains(key) } }
+        try {
+            prefs.edit().apply { keys.forEach { putBoolean(it,false) } }.commit()
+            clickText("屏幕投屏")
+            val pending=withTimeout(6000){runtime.screenVideo.state.first{it.phase=="consent"}}
+            assertTrue(pending.active)
+            val mirror=withTimeout(6000){runtime.mirror.state.first{it.id==pending.id}}
+            assertFalse(mirror.control)
+            assertFalse(mirror.audio)
+            val cancel=withTimeout(6000){
+                var button:android.view.accessibility.AccessibilityNodeInfo?=null
+                while(button==null){
+                    ui.clearCache()
+                    val root=ui.rootInActiveWindow
+                    if(root?.packageName?.toString()=="com.android.systemui"){
+                        button=root.findAccessibilityNodeInfosByViewId("android:id/button2").firstOrNull()
+                            ?: tree(root).firstOrNull { it.isClickable && it.text?.toString() in listOf("Cancel","取消") }
+                    }
+                    if(button==null)delay(70)
+                }
+                button
+            }
+            assertTrue(cancel.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            withTimeout(6000){runtime.screenVideo.state.first{!it.active}}
+            val screen=withTimeout(6000){
+                var activity:dev.linkos.app.screen.ScreenActivity?=null
+                while(activity==null){
+                    activity=resumed() as? dev.linkos.app.screen.ScreenActivity
+                    if(activity==null)delay(70)
+                }
+                activity
+            }
+            withContext(Dispatchers.Main){screen.finish()}
+            awaitHome()
+        } finally {
+            prefs.edit().apply { prior.forEach { (key,value) -> if(value==null)remove(key) else putBoolean(key,value) } }.commit()
+        }
+    }
     private suspend fun typeFromPhone(text:String){
         val instrument=InstrumentationRegistry.getInstrumentation()
         val normal=toolbarLayout(true)
@@ -119,7 +162,6 @@ class ReverseDesktopDeviceTest {
             File(instrument.targetContext.filesDir,"reverse-desktop-$name.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
             image.recycle()
         }}
-        capture("compact")
         clickText("系统输入法")
         val editor=withTimeout(5000){var field:EditText?=null
             while(field==null){field=withContext(Dispatchers.Main){resumed()?.currentFocus as? EditText};if(field==null)delay(80)}
@@ -143,7 +185,26 @@ class ReverseDesktopDeviceTest {
         val end=android.os.SystemClock.uptimeMillis()+5000
         while(android.os.SystemClock.uptimeMillis()<end){
             instrument.uiAutomation.clearCache()
-            if(tree(instrument.uiAutomation.rootInActiveWindow).any{it.text?.toString()==text}){clickText("输入");return}
+            if(tree(instrument.uiAutomation.rootInActiveWindow).any{it.text?.toString()==text}){
+                clickText("输入")
+                clickText("中文")
+                for(letter in "zhongwen")clickText(letter.toString())
+                withTimeout(5000){
+                    while(true){
+                        instrument.uiAutomation.clearCache()
+                        if(tree(instrument.uiAutomation.rootInActiveWindow).any {it.text?.toString()=="中文"})break
+                        delay(70)
+                    }
+                }
+                capture("compact")
+                clickText("中文")
+                clickText("q")
+                clickText("退格")
+                clickText("输入")
+                clickText("退格")
+                clickText("关闭键盘")
+                return
+            }
             delay(50)
         }
         error("Switching keyboards must preserve the composed draft")
@@ -184,6 +245,7 @@ class ReverseDesktopDeviceTest {
             // The Windows probe publishes off only after receiving more PCM than the four-packet window.
             withTimeout(15000){mesh.state.first{target.serverId !in it.sinks && !it.enabled && target.serverId in it.peers}}
             awaitHome()
+            quickProjectionHonorsSavedOptions(runtime)
             val monitor=instrument.addMonitor(ReverseDesktopActivity::class.java.name,null,false)
             val otherId="0".repeat(64).takeUnless { it==target.serverId } ?: "1".repeat(64)
             try {

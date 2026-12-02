@@ -87,7 +87,13 @@ class ReverseDesktopActivity:ComponentActivity(){
     var draft by rememberSaveable(state.id) { mutableStateOf("") }
     val input=state.canInput
     val extended=input && state.toolbar && state.mode=="traditional"
-    fun submit(){if(input && draft.isNotEmpty())act{controller.text(draft);draft="";keyboard=DesktopKeyboard.Closed}}
+    fun submit(){
+        if(input && draft.isNotEmpty())act{
+            controller.text(draft)
+            draft=""
+            if(keyboard==DesktopKeyboard.System)keyboard=DesktopKeyboard.Closed
+        }
+    }
     BackHandler(keyboard!=DesktopKeyboard.Closed){
         keyboard=if(keyboard==DesktopKeyboard.System)DesktopKeyboard.Compact else DesktopKeyboard.Closed
     }
@@ -106,7 +112,7 @@ class ReverseDesktopActivity:ComponentActivity(){
                     style=MaterialTheme.typography.bodyMedium,color=Color.White)
                 if(keyboard==DesktopKeyboard.System)DesktopSystemInput(draft,{draft=it},::submit,{keyboard=DesktopKeyboard.Compact},Modifier.fillMaxWidth().align(Alignment.BottomCenter))
             }
-            if(keyboard==DesktopKeyboard.Compact)DesktopCompactInput(draft,{draft=it},::submit,
+            if(keyboard==DesktopKeyboard.Compact)DesktopCompactInput(draft,{draft=it},::submit,{act{controller.key("backspace")}},
                 {keyboard=DesktopKeyboard.System},{keyboard=DesktopKeyboard.Closed},Modifier.width(keyboardWidth).fillMaxHeight(),input)
             else if(expanded && keyboard==DesktopKeyboard.Closed) Column(Modifier.width(sidebarWidth).fillMaxHeight().padding(horizontal=6.dp,vertical=4.dp)){
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){

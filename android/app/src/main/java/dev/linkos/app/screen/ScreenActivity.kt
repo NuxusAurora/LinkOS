@@ -35,6 +35,17 @@ class ScreenActivity:ComponentActivity() {
     private var expectedProjection=""
     private var resumed by mutableStateOf(false)
     private val soundPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()){beginProjection()}
+    private val preferences by lazy { ScreenPreferences(this) }
+    private fun requestProjection(peer:String, control:Boolean, sound:Boolean){
+        val supported=runtime.mirror.state.value.supported
+        problem=""
+        launchPeer=peer
+        allowControl=control && supported
+        allowSound=sound && supported
+        if(allowSound && ContextCompat.checkSelfPermission(this,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            soundPermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        else beginProjection()
+    }
     private fun beginProjection(){
         try {
             if(openToken.isNotEmpty() && runtime.notificationAccess.opening(openToken)?.peer!=launchPeer){problem="通知已更新或请求已失效，请从电脑重新打开";cancelOpen();return}
@@ -63,7 +74,7 @@ class ScreenActivity:ComponentActivity() {
             val screen by runtime.screenVideo.state.collectAsStateWithLifecycle()
             val mirror by runtime.mirror.state.collectAsStateWithLifecycle()
             var control by rememberSaveable {mutableStateOf(true)}
-            var sound by rememberSaveable {mutableStateOf(openToken.isEmpty())}
+            var sound by rememberSaveable {mutableStateOf(false)}
             var selected by rememberSaveable {mutableStateOf(runtime.notificationAccess.opening(openToken)?.peer?:pairing.connectedId?:"")}
             var choosing by rememberSaveable {mutableStateOf(false)}
             val opening=if(openToken.isNotEmpty())runtime.notificationAccess.opening(openToken) else null
@@ -84,9 +95,7 @@ class ScreenActivity:ComponentActivity() {
                 if(!resumed || quickPeer==null)return@LaunchedEffect
                 intent.removeExtra("quickPeer")
                 if(quickPeer!=screen.peer || !screen.wifi || screen.active)return@LaunchedEffect
-                launchPeer=quickPeer;allowControl=control && mirror.supported;allowSound=sound && mirror.supported
-                if(allowSound && ContextCompat.checkSelfPermission(this@ScreenActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    soundPermission.launch(android.Manifest.permission.RECORD_AUDIO) else beginProjection()
+                requestProjection(quickPeer,preferences.control,preferences.sound)
             }
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -105,9 +114,11 @@ class ScreenActivity:ComponentActivity() {
                         if(pairing.devices.size>1 && !screen.active && openToken.isEmpty())TextButton(onClick={choosing=!choosing}){Text(if(choosing)"收起电脑列表" else "更换电脑")}
                         HorizontalDivider()
                         if(mirror.supported && !screen.active) {
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("允许电脑控制");Switch(control,onCheckedChange={control=it})}
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("共享声音");Switch(sound,onCheckedChange={sound=it})}
-                            Row {TextButton(onClick={startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))}){Text("控制权限")};TextButton(onClick={getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()}){Text("选择输入法")};TextButton(onClick={startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))}){Text("输入法设置")}}
+                            if(openToken.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("允许电脑控制");Switch(control,onCheckedChange={control=it})}
+                                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text("共享声音");Switch(sound,onCheckedChange={sound=it})}
+                            }
+                            Row {if(openToken.isNotEmpty())TextButton(onClick={startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))}){Text("控制权限")};TextButton(onClick={getSystemService(android.view.inputmethod.InputMethodManager::class.java).showInputMethodPicker()}){Text("选择输入法")};TextButton(onClick={startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS))}){Text("输入法设置")}}
                         }
                         if(problem.isNotEmpty())Text(problem,color=MaterialTheme.colorScheme.error)
                         Text(screen.detail,style=MaterialTheme.typography.bodyLarge)
@@ -116,8 +127,8 @@ class ScreenActivity:ComponentActivity() {
                             FilledTonalButton(onClick={runtime.screenVideo.stop(screen.id)},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text("停止投屏")}
                         } else {
                             Button(enabled=screen.peer==selected && screen.wifi && selected.isNotEmpty() && (openToken.isEmpty() || opening?.peer==selected),onClick={
-                                problem="";launchPeer=selected;allowControl=control&&mirror.supported;allowSound=sound&&mirror.supported
-                                if(allowSound && ContextCompat.checkSelfPermission(this@ScreenActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)soundPermission.launch(android.Manifest.permission.RECORD_AUDIO) else beginProjection()
+                                if(openToken.isEmpty())requestProjection(selected,preferences.control,preferences.sound)
+                                else requestProjection(selected,control,sound)
                             },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(openToken.isEmpty())"开始投屏" else "投屏并打开通知")}
                         }
                         Text("每次开始需系统确认；受保护内容可能无法显示。",style=MaterialTheme.typography.bodySmall)

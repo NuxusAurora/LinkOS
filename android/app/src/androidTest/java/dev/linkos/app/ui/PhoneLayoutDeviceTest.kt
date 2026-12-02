@@ -68,11 +68,12 @@ class PhoneLayoutDeviceTest {
             }
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
-        for (entry in listOf("使用我的电脑","屏幕投屏")) {
-            val button = clickable(entry) ?: error("缺少 $entry")
-            assertTrue(button.isClickable)
-            assertFalse(button.isLongClickable)
-        }
+        val desktop = checkNotNull(clickable("使用我的电脑"))
+        assertTrue(desktop.isClickable)
+        assertFalse(desktop.isLongClickable)
+        val screen = checkNotNull(clickable("屏幕投屏"))
+        assertTrue(screen.isClickable)
+        assertTrue(screen.isLongClickable)
         assertNull(find("游戏", false))
         options("共享耳机","耳机连接位置")
         options("开启麦克风","手机输入设备")
@@ -90,6 +91,59 @@ class PhoneLayoutDeviceTest {
         automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
+    }
+
+    @Test fun screenOptionsDefaultOnAndRememberChangesWithoutStartingProjection() {
+        val context=instrumentation.targetContext
+        val preferences=context.getSharedPreferences("screen-options", android.content.Context.MODE_PRIVATE)
+        val keys=listOf("allow-control","share-sound")
+        val previous=keys.associateWith { key -> preferences.getBoolean(key,true).takeIf { preferences.contains(key) } }
+        fun openOptions() {
+            val deadline=android.os.SystemClock.elapsedRealtime()+5000
+            do {
+                val tile=clickable("屏幕投屏")
+                if(tile?.isLongClickable==true && tile.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)){
+                    assertNotNull(find("控制权限"))
+                    return
+                }
+                Thread.sleep(80)
+            } while(android.os.SystemClock.elapsedRealtime()<deadline)
+            error("屏幕投屏卡片未恢复长按操作")
+        }
+        fun switch(label:String):AccessibilityNodeInfo {
+            assertNotNull(find(label))
+            return checkNotNull(clickable(label)).also { assertTrue(it.isCheckable) }
+        }
+        val runtime=(context.applicationContext as dev.linkos.app.LinkApplication).runtime
+        val initialScreen=runtime.screenVideo.state.value
+        try {
+            preferences.edit().apply { keys.forEach { remove(it) } }.commit()
+            launch(true)
+            click("设备")
+            openOptions()
+            for (label in listOf("允许电脑控制","共享声音")) {
+                assertTrue(switch(label).isChecked)
+                click(label)
+                assertFalse(switch(label).isChecked)
+            }
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            openOptions()
+            assertFalse(switch("允许电脑控制").isChecked)
+            assertFalse(switch("共享声音").isChecked)
+            click("控制权限")
+            val deadline=android.os.SystemClock.elapsedRealtime()+5000
+            while (automation.rootInActiveWindow?.packageName?.toString()!="com.android.settings" &&
+                android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(100)
+            assertEquals("com.android.settings", automation.rootInActiveWindow?.packageName?.toString())
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            assertNotNull(find("屏幕投屏"))
+            assertEquals(initialScreen.id,runtime.screenVideo.state.value.id)
+            assertEquals(initialScreen.active,runtime.screenVideo.state.value.active)
+        } finally {
+            preferences.edit().apply {
+                previous.forEach { (key,value) -> if(value==null) remove(key) else putBoolean(key,value) }
+            }.commit()
+        }
     }
 
     @Test fun headphonePopupUsesDeviceNamesAndIndependentVolumeWithoutLeavingHome() {

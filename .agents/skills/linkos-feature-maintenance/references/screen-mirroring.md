@@ -157,4 +157,4 @@ UI落实：ios-hig清晰层级/安全边距/48dp控件；widgetkit单状态/单�
 
 ScreenActivity可接收LinkRuntime私有PendingIntent的`notificationOpen`随机票，向通知适配器查询原peer，仍由原投屏控制器及系统确认开始。真正streaming且页面resumed后才消费原通知contentIntent；原有同peer投屏直接复用，声音默认关。取消/失效不打开原App，失败只停止本页新建的精确投屏ID；正常结束接续页面不停止已交给用户操作的投屏。原通知和票归通知适配器，不传正文/Intent到协议或持久化。维护/实际阶段统一[通知指导](notifications.md#2026-11-06-回复入口与原通知投屏接续)。
 
-安卓首页「屏幕投屏」仅提供单击启动或停止，启动仍由 ScreenActivity 处理系统投屏授权。
+安卓首页单击「屏幕投屏」时，已连接可投屏的电脑直接进入系统共享确认。正在投屏时单击停止，离线时进入选机页面。长按在首页打开投屏选项。「允许电脑控制」和「共享声音」默认开启，选择存于 Android 私有偏好，由 `ScreenActivity` 在下次启动时读取。菜单里的「控制权限」打开系统无障碍设置，用户自行启用「LinkOS控制」。开关按原协商支持、录音授权和控制服务实际状态生效。通知接续使用该次独立选项。按 FIFO 用 `PhoneLayoutDeviceTest` 核对开关与系统设置入口，使用可信 TLS 联调核对首页单击、系统取消与设置生效。
