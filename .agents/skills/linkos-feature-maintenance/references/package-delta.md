@@ -158,3 +158,5 @@ FIFO冻结后跑Python差分/发布契约、Kotlin核心和Rust交叉向量/错�
 0.2.38/code41 原签名与精确 0.2.37 双端差分维护见 [本版验证](../../../../docs/verification/Release_0.2.38_2026-12-01.md)。Windows 公告与 Android 资产使用同一个 LF 文档，打包前按仓库 .gitattributes 检查原始换行。
 
 0.2.39/code42 复用既有版本入口、原签名、公开 0.2.38 精确差分及双端公告。核对 API 36 覆装和更新、正式 NSIS 的签名与重建、隔离 EXE API。证据和 SHA-256 见 [发布记录](../../../../docs/verification/Release_0.2.39_2026-12-01.md)。
+
+0.2.40 的八处版本入口、原签名、准确旧包与模拟器更新验收参见 [发布记录](../../../../docs/verification/Release_0.2.40_2026-12-01.md)。
