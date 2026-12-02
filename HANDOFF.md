@@ -1,3 +1,7 @@
+2026-12-01 移除 Android 和 Windows「任务接力」页面及电脑本机 `/v1/relay`。最初实现 `b7c7463`，集成 `964262d`。系统分享「LinkOS 发送到设备」沿用原组件标识，文本走聊天，文件走收件。限定解耦复核通过，分享页仅负责确认目标和分享批次，认证、回执、存储及取消归原控制器。两端保留现有导航和控件，API36 及 Edge 已检查受影响界面。
+
+最终 #1508 通过 Android core 221 项、双 APK、lint 0 错误、API36 直发与首页 5 项，以及隔离 TLS 回执和 PDF/PNG 收件 SHA；Windows Node 39 项、TS/Vite、Edge 界面 22 项通过，运行输入一致，复用 #1499 Rust 292 项及 Python 8 项。初次 Edge 脚本的首页工具数量已校正，旧 Android 整页用例的通知入口需滚动，本轮最终使用已通过的同步区定向用例。原 RD-096 已结束，系统分享实体范围并入 [RD-120](docs/verification/Real_Device_Pending.md#rd-120-android-系统分享直发及双向收件)。本轮未发布或安装日常版。
+
 2026-12-01 安卓后台文件传输系统优先已实现 `c0a294d7`。#1503 核心 221、双 APK、lint 和 API36 仪器 19 项通过。当前 AVD 核对系统拒绝后的回退，正式上岛和小米签名开通后实机呈现待 [RD-128](docs/verification/Real_Device_Pending.md#rd-128-安卓系统实时传输通知2026-12-01)。[验证与解耦记录](docs/verification/System_Transfer_Island_2026-12-01.md)
 
 2026-12-01 Android 无障碍服务名称改为「LinkOS控制」（a0695b42）。#1494 Android 构建、APK 资源绑定与 API36 系统设置显示验证通过。实体显示待 [RD-089](docs/verification/Real_Device_Pending.md#2026-10-23--rd-089-复制操作触发胶囊短焦点)，Chrome 自动同步沿用原验证状态。
