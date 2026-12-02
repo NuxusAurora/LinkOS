@@ -1238,4 +1238,4 @@ Windows 文件记录的接收设置、Android 设备管理提供测速与大文�
 
 0.2.39/code42 已发布官网，包含 Android 统一二维码、可信设备多跳中继及共享会话。#1482 第一阶段通过，#1484 完整下载核对四载荷 SHA-256、五个更新清单及公告。实体配对和混合链路按 RD-124、RD-125 集中验收。 [发布记录](docs/verification/Release_0.2.39_2026-12-01.md)
 
-安卓多设备连接与三页新布局已在候选 72a4401a 完成，可保留原会话并逐台显示在线状态。Android/Windows 大文件续传改为下一次传输生效，适用于 Wi-Fi 和蓝牙。第一阶段 #1510 / #1488，实体按 RD-123、RD-125 集中验收。 [验证记录](docs/verification/Android_Multi_Device_2026-12-01.md)
+安卓多设备连接与三页新布局已在组合候选 3febda9f 完成，可保留原会话并逐台显示在线状态。Android/Windows 大文件续传改为下一次传输生效，适用于 Wi-Fi 和蓝牙。最终第一阶段复验 #1513，实体按 RD-123、RD-125 集中验收。 [验证记录](docs/verification/Android_Multi_Device_2026-12-01.md)
