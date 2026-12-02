@@ -24,12 +24,20 @@ class ReverseDesktopActivity:ComponentActivity(){
     private val runtime get()=(application as LinkApplication).runtime
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge()
+        startOnFocus=savedInstanceState?.getBoolean("startOnFocus",false) ?: true
         setContent{val state by runtime.reverseDesktop.state.collectAsStateWithLifecycle();PhoneTheme{Surface(Modifier.fillMaxSize()){ReverseDesktopPage(state,runtime.reverseDesktop,::finish)}}}
     }
+    private var startOnFocus=true
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("startOnFocus",startOnFocus);super.onSaveInstanceState(outState)}
     override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
     override fun onPause(){runtime.reverseDesktop.stop();super.onPause()}
     override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(!hasFocus)runtime.reverseDesktop.stop()}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(!hasFocus)runtime.reverseDesktop.stop()
+        else if(startOnFocus){
+            startOnFocus=false
+            if(runtime.reverseDesktop.state.value.supported)runCatching {runtime.reverseDesktop.start("traditional")}
+                .onFailure {android.widget.Toast.makeText(this,it.message ?: "连接电脑失败",android.widget.Toast.LENGTH_LONG).show()}
+        }}
 }
 
 @Composable internal fun ReverseDesktopPage(state:ReverseDesktopState,controller:ReverseDesktopController,back:()->Unit){
@@ -38,22 +46,10 @@ class ReverseDesktopActivity:ComponentActivity(){
     LaunchedEffect(state.active){if(!state.active)keyboard=false}
     Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
         PhoneHeader("使用我的电脑",back=back)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            FilterChip(selected=state.mode=="phone",onClick={act{controller.mode("phone")}},label={Text("手机模式",style=MaterialTheme.typography.bodyLarge)},enabled=state.phase!="starting")
-            FilterChip(selected=state.mode=="traditional",onClick={act{controller.mode("traditional")}},label={Text("传统模式",style=MaterialTheme.typography.bodyLarge)},enabled=state.phase!="starting")
-        }
         Text(problem.ifEmpty {state.detail},Modifier.padding(horizontal=16.dp,vertical=6.dp),style=MaterialTheme.typography.bodyLarge,color=if(problem.isNotEmpty() || state.phase=="failed")MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
         if(state.active){
             Row(Modifier.weight(1f).fillMaxWidth()){
                 DesktopViewport(state,Modifier.weight(1f).fillMaxHeight(),onClick={x,y,button,view->act{controller.click(x,y,button,view)}},onScroll={delta,view->act{controller.scroll(delta,view)}},onError={controller.stop(it)})
-                Column(Modifier.widthIn(min=80.dp,max=112.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-                    Text("应用",Modifier.padding(8.dp),style=MaterialTheme.typography.titleMedium)
-                    if(state.windows.isEmpty())Text("暂无窗口",Modifier.padding(8.dp),style=MaterialTheme.typography.bodyMedium)
-                    state.windows.forEach {window->
-                        if(window.token==state.selected)FilledTonalButton(onClick={act{controller.select(window.token)}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),contentPadding=PaddingValues(8.dp)){Text(window.title,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)}
-                        else TextButton(onClick={act{controller.select(window.token)}},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp),contentPadding=PaddingValues(8.dp)){Text(window.title,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodyMedium)}
-                    }
-                }
             }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal=8.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 TextButton(onClick={keyboard=!keyboard},enabled=state.canInput){Text("键盘")}
@@ -66,7 +62,7 @@ class ReverseDesktopActivity:ComponentActivity(){
             }
         }else{
             Spacer(Modifier.weight(1f))
-            Button(onClick={act{controller.start()}},enabled=state.supported && state.phase!="stopping",modifier=Modifier.fillMaxWidth().padding(20.dp).heightIn(min=52.dp)){Text("开始使用",style=MaterialTheme.typography.titleMedium)}
+            Button(onClick={act{controller.start("traditional")}},enabled=state.supported && state.phase!="stopping",modifier=Modifier.fillMaxWidth().padding(20.dp).heightIn(min=52.dp)){Text("开始使用",style=MaterialTheme.typography.titleMedium)}
         }
     }
 }

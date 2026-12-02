@@ -27,6 +27,7 @@ class PeripheralActivity:ComponentActivity() {
     private var permissionId:String?=null
     private var sharingPeer:String?=null
     private var startId:String?=null
+    private var localCaptureId by mutableStateOf<String?>(null)
     private var started=false
     private var message by mutableStateOf("")
     private var revision by mutableStateOf(0)
@@ -46,6 +47,7 @@ class PeripheralActivity:ComponentActivity() {
         super.onCreate(savedInstanceState)
         permissionId=savedInstanceState?.getString("permissionId");sharingPeer=savedInstanceState?.getString("sharingPeer")
         startId=savedInstanceState?.getString("startId")?:intent.getStringExtra("startId")
+        localCaptureId=savedInstanceState?.getString("localCaptureId")
         intent.removeExtra("startId")
         section=savedInstanceState?.getString("section")?:intent.getStringExtra("section")?:"capture"
         getSystemService(android.app.NotificationManager::class.java).cancel(7301)
@@ -53,6 +55,10 @@ class PeripheralActivity:ComponentActivity() {
             val state by runtime.peripherals.state.collectAsStateWithLifecycle()
             val controls=remember {CaptureService.preview.map {it.copy(bitmap=null,rotation=0)}.distinctUntilChanged()}
             val preview by controls.collectAsStateWithLifecycle(CapturePreview())
+            LaunchedEffect(localCaptureId,state.camera,state.microphone) {
+                val selected=state.requests.firstOrNull {it.id==localCaptureId} ?: return@LaunchedEffect
+                if((selected.op=="camera" && state.camera) || (selected.op=="microphone" && state.microphone))finish()
+            }
             LaunchedEffect(Unit) {
                 if(savedInstanceState==null && intent.getBooleanExtra("startPhoto",false)) {
                     intent.removeExtra("startPhoto")
@@ -66,20 +72,10 @@ class PeripheralActivity:ComponentActivity() {
                         CameraCaptureScreen(window,preview.photoBusy,preview.microphone,onBack=::finish,onStop={stopService(Intent(this@PeripheralActivity,CaptureService::class.java))},onShutter=photo?.let {r->{startService(Intent(this@PeripheralActivity,CaptureService::class.java).putExtra("id",r.id).putExtra("shutter",true));Unit}})
                     } else {
                     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                        PhoneHeader(if(section=="folders")"共享文件夹" else "摄像头与麦克风",back=::finish)
+                        PhoneHeader(if(section=="folders")"共享文件夹" else when(section){"camera"->"摄像头";"microphone"->"麦克风";else->"设备请求"},back=::finish)
                         Text(state.deviceName.ifEmpty {"尚未连接电脑"},style=MaterialTheme.typography.titleMedium)
                         if(section!="folders")Text(state.detail,style=MaterialTheme.typography.bodyMedium)
                         if(section!="folders") {
-                        listOf(listOf("scan" to "扫描","photo" to "拍照给电脑"),listOf("camera" to "开启摄像头","microphone" to "开启麦克风")).forEach {actions->
-                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                actions.forEach {(op,label)->
-                                    Button(enabled=op=="scan" || (state.connectedId!=null && state.requests.none {it.op==op} && permissionId==null),onClick={
-                                        if(op=="scan")startActivity(Intent(this@PeripheralActivity,dev.linkos.app.scan.DocumentScanActivity::class.java).putExtra("capture",true))
-                                        else runCatching {runtime.peripherals.startLocal(op)}.onFailure {message=it.message?:"无法开始"}
-                                    },modifier=Modifier.weight(1f).heightIn(min=48.dp)) {Text(label)}
-                                }
-                            }
-                        }
                         if(message.isNotEmpty())Text(message,style=MaterialTheme.typography.bodySmall)
                         if(state.audioChoices.isNotEmpty()) {
                             Text("接收手机声音的设备",style=MaterialTheme.typography.titleSmall)
@@ -127,7 +123,7 @@ class PeripheralActivity:ComponentActivity() {
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);section=intent.getStringExtra("section")?:"capture";startId=intent.getStringExtra("startId");intent.removeExtra("startId");consumeStart()}
     override fun onPostResume(){super.onPostResume();window.decorView.post {consumeStart()}}
     private fun consumeStart(){if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || permissionId!=null)return;val id=startId?:return;startId=null;if(runtime.peripherals.active(id))begin(id)}
-    override fun onSaveInstanceState(outState:Bundle){outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);outState.putString("startId",startId);super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putString("localCaptureId",localCaptureId);outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);outState.putString("startId",startId);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();revision++}
     override fun onStart(){super.onStart();started=true;runtime.foregroundStarted(this,true)}
     override fun onStop(){started=false;releaseIfStopped();super.onStop()}
@@ -136,6 +132,7 @@ class PeripheralActivity:ComponentActivity() {
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
         if(r.op=="album_delete"){startActivity(Intent(this,AlbumCleanupActivity::class.java).putExtra("id",id));return}
+        localCaptureId=r.id.takeIf {r.local && r.op in setOf("camera","microphone")}
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
         if(checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED)startCapture(id)else{permissionId=id;permission.launch(name)}
     }

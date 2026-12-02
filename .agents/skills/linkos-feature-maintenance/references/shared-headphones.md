@@ -1,5 +1,7 @@
 2026-11-05 USB 调试模式新增独立宽带路由，原 Wi-Fi 能力判定允许已认证 USB，保留各功能系统确认/权限与断开清理；入口与两阶段证据统一见 [USB 有线连接](usb-wired.md)。手机连接处改为48dp的三项菜单（Wi-Fi/蓝牙/USB），取代旧双 FilterChip；UI 显示实际通道。实体 USB/媒体观感仍待集中。
 
+设备首页的「共享耳机」点按开始/停止当前可信 Wi-Fi 会话。长按在电脑耳机与手机耳机之间选择，手机端按 AudioManager 热插拔结果选择输出，系统要求的采集确认由 AudioShareActivity 发起。仅真实 streaming 状态标蓝。用 PhoneLayoutDeviceTest 查看面板，双端音质、实体耳机路由与权限撤回按真机清单复验。
+
 # 共享耳机
 
 2026-10-22双向来源静音：手机发送分支新增`audio/MediaMuteLease.kt`，Service独占租约，Application仅组合遗留恢复；不改共用PlaybackRecorder或投屏。实现15688ba/#870双APK/lint0错误/core4/API36定向5通过，静音下独立UID合成媒体仍采集到非零PCM；真实双向听感及OEM重开RD-047，未安装日常/发布。失败/强杀限制、摘要与命令集中[本轮记录](../../../../docs/verification/Shared_Headphones_Mute_2026-10-22.md)。后续修改先核对持久标记、重复租约拒绝、原本静音保持、失败回滚与Service销毁；强杀仅能下次应用启动尝试恢复，不能承诺立即恢复。

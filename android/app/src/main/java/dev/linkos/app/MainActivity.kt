@@ -132,7 +132,8 @@ class MainActivity : ComponentActivity() {
                     PhoneAction.Adb->startActivity(Intent(this@MainActivity,dev.linkos.app.adb.AdbSetupActivity::class.java))
                     PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
                     PhoneAction.Audio->startActivity(Intent(this@MainActivity,dev.linkos.app.audio.AudioShareActivity::class.java))
-                    PhoneAction.Peripheral,PhoneAction.Folders->startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Folders)"folders" else "capture"))
+                    PhoneAction.Folders -> startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section","folders"))
+                    PhoneAction.Camera,PhoneAction.Microphone -> startActivity(Intent(this@MainActivity,dev.linkos.app.peripherals.PeripheralActivity::class.java).putExtra("section",if(action==PhoneAction.Camera)"camera" else "microphone"))
                     PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))
                     PhoneAction.PeerNotifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.RemoteNotificationsActivity::class.java))
                     PhoneAction.Update->startActivity(Intent(this@MainActivity,dev.linkos.app.update.AppUpdateActivity::class.java))
@@ -165,7 +166,7 @@ class MainActivity : ComponentActivity() {
                     if(screen.active)ActivePhoneOperation(when(screen.phase){"consent"->"等待投屏确认";"streaming"->"正在投屏 · ${screen.name}";else->"正在准备投屏"},{navigate(PhoneAction.Screen)},{pairing.runtime.screenVideo.stop(screen.id)})
                     if(legacyScreen.active)ActivePhoneOperation(if(legacyScreen.phase=="consent")"等待投屏确认" else "正在投屏 · ${legacyScreen.name}",{navigate(PhoneAction.Screen)},{pairing.runtime.screen.stop(legacyScreen.id)})
                     if(audio.active)ActivePhoneOperation(when(audio.phase){"consent"->"等待声音共享确认";"streaming"->"正在共享耳机";else->"正在准备共享耳机"},{navigate(PhoneAction.Audio)},{pairing.runtime.audio.stop(audio.id)})
-                    if(captureActive)ActivePhoneOperation("手机外设使用中",{navigate(PhoneAction.Peripheral)},{stopService(Intent(this@MainActivity,dev.linkos.app.peripherals.CaptureService::class.java))})
+                    if(captureActive)ActivePhoneOperation("手机外设使用中",{navigate(if(dev.linkos.app.peripherals.CaptureService.preview.value.camera)PhoneAction.Camera else PhoneAction.Microphone)},{stopService(Intent(this@MainActivity,dev.linkos.app.peripherals.CaptureService::class.java))})
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider("$tab/${page?.name.orEmpty()}") {
                         if (page == PhoneAction.Devices) DeviceManagementScreen(
@@ -243,6 +244,7 @@ class MainActivity : ComponentActivity() {
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
                             remoteNotifications = remoteNotifications, onClipboard = pairing.runtime::setClipboard,
+                            quickControls={dev.linkos.app.ui.QuickDeviceControls(pairing.runtime,navigate,permissionSetup::requestStorage)},
                             onNotifications = { enabled ->
                                 runCatching { pairing.runtime.notificationAccess.setEnabled(enabled) }
                                     .onFailure { pairing.controller.message("通知设置无法保存") }

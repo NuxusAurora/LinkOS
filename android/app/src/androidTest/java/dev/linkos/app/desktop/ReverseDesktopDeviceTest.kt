@@ -61,12 +61,13 @@ class ReverseDesktopDeviceTest {
         val fixture=File(context.filesDir,"reverse-desktop-qr.json");val qr=fixture.readText().also{fixture.delete()};val target=PairingProtocol.parseQr(qr,System.currentTimeMillis()/1000)
         val owner=Any()
         try {
-            withContext(Dispatchers.Main){runtime.foregroundStarted(owner,true);context.startActivity(Intent(context,ReverseDesktopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            withContext(Dispatchers.Main){runtime.foregroundStarted(owner,true)}
             withTimeout(8000){runtime.controller.state.first{it.loaded}}
             withContext(Dispatchers.Main){runtime.controller.disconnect();runtime.controller.pair(qr)}
             withTimeout(25000){runtime.controller.state.first{it.connectedId==target.serverId}}
-            withContext(Dispatchers.Main){assertTrue(c.state.value.supported);c.start("traditional")}
+            withContext(Dispatchers.Main){assertTrue(c.state.value.supported);context.startActivity(Intent(context,ReverseDesktopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
             val first=withTimeout(12000){c.state.first{it.frame!=null || it.phase=="failed"}};assertNotEquals(first.detail,"failed",first.phase)
+            assertEquals("traditional",first.mode)
             assertNotNull(decodeDesktopFrame(checkNotNull(first.frame)))
             val firstBitmap=checkNotNull(android.graphics.BitmapFactory.decodeByteArray(checkNotNull(first.frame).jpeg,0,checkNotNull(first.frame).jpeg.size))
             try{var bright=0;var count=0;for(y in 0 until firstBitmap.height step 24)for(x in 0 until firstBitmap.width step 24){count++;val p=firstBitmap.getPixel(x,y);if(android.graphics.Color.red(p)>220 && android.graphics.Color.green(p)>220 && android.graphics.Color.blue(p)>220)bright++};assertTrue("First desktop must include the visible white fixture, not a pointer-only black surface",bright>count/100)}finally{firstBitmap.recycle()}
@@ -76,7 +77,8 @@ class ReverseDesktopDeviceTest {
             val gaps=received.zipWithNext{a,b->(b-a)/1_000_000.0}.sorted();val median=gaps[gaps.size/2];assertTrue("Actual TLS frame median should be below125ms, was $median",median<125)
             File(context.filesDir,"reverse-desktop-performance.json").writeText(org.json.JSONObject(mapOf("frames" to received.size,"median_interval_ms" to median,"p95_interval_ms" to gaps[(gaps.size*0.95).toInt().coerceAtMost(gaps.lastIndex)],"desktop_width" to checkNotNull(first.frame).width,"desktop_height" to checkNotNull(first.frame).height,"desktop_jpeg_bytes" to checkNotNull(first.frame).jpeg.size)).toString())
             val window=withTimeout(6000){c.state.first{it.windows.any{w->w.title=="LinkOS Reverse Fixture A"}}}.windows.first{it.title=="LinkOS Reverse Fixture A"}
-            clickText(window.title);clickText("手机模式")
+            // Exercise compatibility with earlier clients at the protocol boundary.
+            withContext(Dispatchers.Main){c.select(window.token);c.mode("phone")}
             val phone=withTimeout(12000){c.state.first{(it.mode=="phone" && it.frame!=null && it.selected==window.token)||it.phase=="failed"}};assertNotEquals(phone.detail,"failed",phone.phase)
             val portrait=checkNotNull(phone.frame);assertTrue("portrait native window",portrait.height>portrait.width)
             awaitPortraitPaint();tapViewport();delay(400);typeFromPhone("LinkOS reverse 中文 abc")
@@ -84,9 +86,9 @@ class ReverseDesktopDeviceTest {
             delay(500)
             assertTrue(c.state.value.active)
             val second=c.state.value.windows.first{it.title=="LinkOS Reverse Fixture B"}
-            clickText(second.title)
+            withContext(Dispatchers.Main){c.select(second.token)}
             withTimeout(10000){c.state.first{it.selected==second.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
-            clickText(window.title)
+            withContext(Dispatchers.Main){c.select(window.token)}
             withTimeout(10000){c.state.first{it.selected==window.token && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
             // The real control page paints this actual TLS frame, no online fixture is injected.
             awaitPortraitPaint()
@@ -94,7 +96,7 @@ class ReverseDesktopDeviceTest {
             File(context.filesDir,"reverse-desktop-source.jpg").writeBytes(source.jpeg)
             File(context.filesDir,"reverse-desktop-source.json").writeText(org.json.JSONObject(mapOf("mode" to shown.mode,"selected" to shown.selected,"width" to source.width,"height" to source.height,"view" to source.view,"sequence" to source.sequence)).toString())
             instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-phone.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
-            clickText("传统模式")
+            withContext(Dispatchers.Main){c.mode("traditional")}
             withTimeout(12000){c.state.first{it.mode=="traditional" && it.frame!=null}}
             val old=c.state.value.id
             withContext(Dispatchers.Main){c.stop()};withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("phone")}
