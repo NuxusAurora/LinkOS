@@ -42,6 +42,52 @@ class ReverseDesktopDeviceTest {
         }while(android.os.SystemClock.uptimeMillis()<end)
         error("Landscape toolbar did not reach expanded=$expanded")
     }
+    private var markerPosition:Pair<Float,Float>?=null
+    private suspend fun marker(controller:ReverseDesktopController,color:IntArray):Pair<Float,Float> {
+        // Match a solid color patch in the live JPEG, independent of Windows DPI or fixture position.
+        return withTimeout(9000){
+            var last=0L
+            while(true){
+                val state=controller.state.first{it.phase=="failed" || (it.frame?.sequence?:0)>last}
+                check(state.mode=="traditional" && state.canInput){state.detail}
+                val frame=checkNotNull(state.frame)
+                last=frame.sequence
+                val bitmap=checkNotNull(decodeDesktopFrame(frame))
+                fun match(x:Int,y:Int):Boolean {
+                    val rgb=bitmap.getPixel(x,y)
+                    return kotlin.math.abs(android.graphics.Color.red(rgb)-color[0])<17 &&
+                        kotlin.math.abs(android.graphics.Color.green(rgb)-color[1])<17 &&
+                        kotlin.math.abs(android.graphics.Color.blue(rgb)-color[2])<17
+                }
+                try {
+                    val saved=markerPosition
+                    if(saved!=null){
+                        if(match((saved.first*bitmap.width).toInt(),(saved.second*bitmap.height).toInt()))return@withTimeout saved
+                    }else for(y in 6 until bitmap.height-8 step 5)for(x in 8 until bitmap.width-12 step 6){
+                        if(match(x,y) && match(x+10,y+6) && match(x+10,y-5) && match(x-6,y+6))
+                            return@withTimeout (x.toFloat()/bitmap.width to y.toFloat()/bitmap.height).also { markerPosition=it }
+                    }
+                }finally{bitmap.recycle()}
+                delay(100)
+            }
+            error("Marker was not found")
+        }
+    }
+
+    private suspend fun touchTraditionalFixture(controller:ReverseDesktopController) {
+        val point=marker(controller,intArrayOf(240,20,185))
+        val frame=checkNotNull(controller.state.value.frame)
+        val bounds=toolbarLayout(false)
+        val scale=minOf(bounds.width().toFloat()/frame.width,bounds.height().toFloat()/frame.height)
+        val x=bounds.exactCenterX()+(point.first-.5f)*frame.width*scale
+        val y=bounds.exactCenterY()+(point.second-.5f)*frame.height*scale
+        val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
+        val time=android.os.SystemClock.uptimeMillis()
+        val down=android.view.MotionEvent.obtain(time,time,android.view.MotionEvent.ACTION_DOWN,x,y,0)
+        val up=android.view.MotionEvent.obtain(time,time+60,android.view.MotionEvent.ACTION_UP,x,y,0)
+        try{assertTrue(ui.injectInputEvent(down,true));assertTrue(ui.injectInputEvent(up,true))}finally{down.recycle();up.recycle()}
+        marker(controller,intArrayOf(20,225,150))
+    }
     private fun tapViewport(){
         val ui=InstrumentationRegistry.getInstrumentation().uiAutomation
         fun find(node:android.view.accessibility.AccessibilityNodeInfo?):android.view.accessibility.AccessibilityNodeInfo?{if(node==null)return null;if(node.contentDescription?.startsWith("电脑画面")==true)return node;for(i in 0 until node.childCount)find(node.getChild(i))?.let{return it};return null}
@@ -86,11 +132,16 @@ class ReverseDesktopDeviceTest {
                 clickText("收起")
                 assertTrue(toolbarLayout(false).width()>expanded.width())
                 withTimeout(5000){c.state.first{it.id==lease && (it.frame?.sequence?:0)>sequenceBefore}}
+                if(it==0)touchTraditionalFixture(c)
                 if(it==0)instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-collapsed.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
                 clickText("展开")
                 assertEquals(expanded,toolbarLayout(true))
             }
             instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-phone.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
+            clickText("复制");marker(c,intArrayOf(235,150,20))
+            clickText("粘贴");marker(c,intArrayOf(40,115,235))
+            clickText("显示所有应用");marker(c,intArrayOf(165,55,230))
+            clickText("返回桌面");marker(c,intArrayOf(240,75,35))
             // Legacy phone-mode compatibility is exercised through the original controller contract.
             withContext(Dispatchers.Main){c.select(window.token)}
             withTimeout(8000){c.state.first{it.selected==window.token && it.frame!=null}}

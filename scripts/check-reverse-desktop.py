@@ -86,6 +86,11 @@ def main():
             (output/name).write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/'+name))
         (output/'performance.json').write_bytes(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-performance.json'))
         report=json.loads(device('exec-out','run-as','dev.linkos.app','cat','files/reverse-desktop-passed.json'))
+        native=json.loads((output/'toolbar-native.json').read_text(encoding='utf-8-sig'))
+        assert all(native[k] for k in ('traditional_collapsed_touch','native_ctrl_c','native_ctrl_v','desktop_minimized_fixture'))
+        if native['clipboard_initially_empty']:
+            assert native['actual_clipboard_copy'] and native['actual_clipboard_paste']
+        report.update(native)
         # Same native Hub is visible/stoppable through the actual authenticated HTTP service.
         spec=importlib.util.spec_from_file_location('reverse_desktop_api',ROOT/'scripts/desktop-api.py');api=importlib.util.module_from_spec(spec);spec.loader.exec_module(api)
         status=api.call(output/'state','GET','/v1/reverse-desktop')
