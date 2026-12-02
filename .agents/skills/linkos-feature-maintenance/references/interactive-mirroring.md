@@ -9,7 +9,7 @@
 ## 源码与依赖
 
 - 协议：`protocol/mirror-control-v1.json`、`mirror-audio-v1.json`，Kotlin `MirrorProtocol.kt`/`MirrorAudioProtocol.kt`及Rust `mirror_protocol.rs`/`mirror_audio_protocol.rs`共用向量。只在已认证Wi-Fi控制会话显式请求/回显X-LinkOS-Mirror:1后协商；音频另有当前父会话绑定的签名TLS连接。旧端继续纯观看，BLE不授信。
-- Android core `MirrorController.kt`拥有能力、会话/几何/编辑器代际、速率、交付及取消；`ScreenVideoController.kt`只暴露只读绑定并注入结束回调。app `mirror/AndroidMirrorInput.kt`、`MirrorAccessibilityService.kt`、`MirrorImeService.kt`负责系统手势和编辑器；不读/导出界面树、输入框正文。`LinkRuntime.kt`组合所有适配，不让core依赖UI。
+- Android core `MirrorController.kt`拥有能力、会话/几何/编辑器代际、速率、交付及取消；`ScreenVideoController.kt`只暴露只读绑定并注入结束回调。app `mirror/AndroidMirrorInput.kt`、`MirrorAccessibilityService.kt`、`MirrorImeService.kt`负责系统手势和编辑器；不读/导出界面树、输入框正文。Android 无障碍列表显示「LinkOS控制」，名称来自 `res/values/mirror_strings.xml` 的 `mirror_control_name`。改显示名称时沿用原服务组件，核对 APK 的 manifest 资源引用和系统设置列表。`LinkRuntime.kt`组合所有适配，不让core依赖UI。
 - `screen/ScreenVideoCaptureService.kt`唯一拥有MediaProjection/VirtualDisplay；`mirror/MirrorAudioSender.kt`借用projection，`audio/PlaybackRecorder.kt`只拥有AudioRecord，不能停止父projection。原共享声音独立拥有的wrapper仍走原互斥路径，照片预览不协商控制/声音。声音失败不切换麦克风、不更改系统默认输出。
 - Android `MirrorFiles.kt`复用TransferController/AndroidFileAccess完成文件，`MirrorContentProvider.kt`仅临时只读内容，`MirrorDeliveryActivity.kt`通知点击后系统分享，`MirrorShareActivity.kt` 仅由普通分享页的“发送到镜像文件架”打开，核对传入的活动镜像会话并要求显式点击发送。系统入口见[设备直发](direct-share.md)。全部在app/mirror；公开收件和临时授权分开，取消不删除正式收件。
 - Windows `mirror.rs`纯Hub依赖只读视频绑定；`mirror_audio_sink.rs`注入输出Factory、独立有界工作线程，`mirror_drag.rs`提供Shell IDataObject/CF_HDROP原生复制。`mirror_commands.rs`组合原文件引擎、批次/回执、精确窗口；`session.rs`做签名会话分派，`main.rs`组合。慢文件/COM/音频工作不持Sessions全局锁。`transfer.rs`的tracked handle只取消自己的当前请求，所有终态Engine.clear必须清令牌。

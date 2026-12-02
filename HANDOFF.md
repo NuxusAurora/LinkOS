@@ -1,3 +1,7 @@
+2026-12-01 安卓后台文件传输系统优先已实现 `c0a294d7`。#1503 核心 221、双 APK、lint 和 API36 仪器 19 项通过。当前 AVD 核对系统拒绝后的回退，正式上岛和小米签名开通后实机呈现待 [RD-128](docs/verification/Real_Device_Pending.md#rd-128-安卓系统实时传输通知2026-12-01)。[验证与解耦记录](docs/verification/System_Transfer_Island_2026-12-01.md)
+
+2026-12-01 Android 无障碍服务名称改为「LinkOS控制」（a0695b42）。#1494 Android 构建、APK 资源绑定与 API36 系统设置显示验证通过。实体显示待 [RD-089](docs/verification/Real_Device_Pending.md#2026-10-23--rd-089-复制操作触发胶囊短焦点)，Chrome 自动同步沿用原验证状态。
+
 2026-11-28 LinkOS 0.2.36/code39 已发布官网，包含两台 Android 通过蓝牙绑定与重连。#1425 签名构建和 API36，#1426 双端差分及暂存，#1427 合入，#1428 正式发布和四公网载荷完整 SHA-256 均通过。实体仍按 RD-118 与原更新清单集中验收。详情见[发布记录](docs/verification/Release_0.2.36_2026-11-28.md)。
 
 2026-11-28 两台 Android 的 LinkOS 蓝牙配对与重连已实现 `18586ab`。#1423 自动回归及 API36 通过，包含关闭 Wi-Fi 时的 Bluetooth TLS 字节流联调、原 Wi-Fi 二维码回归、蓝牙入口和系统配对提示，限定解耦检查通过。实体蓝牙与系统配对待 [RD-118](docs/verification/Real_Device_Pending.md#rd-118-两台-android-蓝牙配对与重连2026-11-28)。修复随 0.2.36 正式发布。

@@ -148,7 +148,6 @@ internal fun clipboardLabel(state:ClipboardState)=when {
             }
             PhoneSection("同步")
             PhoneGroup {
-                HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("共享剪贴板",clipboardLabel(clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("通知同步",notificationLabel(notifications),"bell"){onAction(PhoneAction.Notifications)}

@@ -19,6 +19,8 @@ android {
         versionCode = 42
         versionName = "0.2.39"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        resValue("string", "xiaomi_island_app_id", providers.gradleProperty("linkosXiaomiIslandAppId").orElse("").get())
+        resValue("string", "xiaomi_island_business", providers.gradleProperty("linkosXiaomiIslandBusiness").orElse("").get())
     }
     buildFeatures { compose = true }
     // OSGi manifests are not Android runtime resources (BC provider/tls/util jars share it).
@@ -31,7 +33,13 @@ android {
     providers.gradleProperty("gameTestAssets").orNull?.let { sourceSets.getByName("androidTest").assets.srcDir(it) }
     providers.gradleProperty("gamepadTestAssets").orNull?.let { sourceSets.getByName("androidTest").assets.srcDir(it) }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }
-    buildTypes { release { isMinifyEnabled = false } }
+    buildTypes {
+        debug { manifestPlaceholders["xiaomiIslandDebug"] = "true" }
+        release {
+            manifestPlaceholders["xiaomiIslandDebug"] = "false"
+            isMinifyEnabled = false
+        }
+    }
 }
 tasks.named("preBuild") { dependsOn(releaseNoteAssets) }
 kotlin { jvmToolchain(21) }

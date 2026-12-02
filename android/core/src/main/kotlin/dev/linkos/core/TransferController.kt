@@ -17,7 +17,8 @@ interface PendingFile {val stream:OutputStream;fun commit():String;fun abort();f
 fun interface ReceiveDestination {fun create(name:String):PendingFile;fun create(offer:FileControl):PendingFile {require(offer.content==null){"此接收端不支持媒体用途"};return create(offer.name)}}
 data class TransferState(
     val connectedId:String?=null,val deviceName:String="",val id:String="",val name:String="",val direction:String="",val phase:String="idle",
-    val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String="",val purpose:String=""
+    val size:Long=0,val bytes:Long=0,val elapsedMs:Long=0,val detail:String="选择已连接的电脑，开始互传",val location:String="",val purpose:String="",
+    val userInitiated:Boolean=false
 ) {val active get()=phase in setOf("preparing","waiting","offered","transferring","verifying")}
 
 class TransferController(private val destination:ReceiveDestination,private val scope:CoroutineScope,private val io:CoroutineDispatcher=Dispatchers.IO,private val nanos:()->Long=System::nanoTime,private val autoReceive:()->Boolean={false},private val resumeDir:java.io.File?=null):SessionExtension {
@@ -82,9 +83,9 @@ class TransferController(private val destination:ReceiveDestination,private val 
         var selected:SelectedFile?=null
         var offset=0L;var awaiting=0L;var acknowledged=0L;var accepted=false;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
         fun live()=engine===this && socket===connection
-        fun publish(phase:String,bytes:Long=offset,detail:String,location:String=state.value.location)=synchronized(lifecycle) {
+        fun publish(phase:String,bytes:Long=offset,detail:String,location:String=state.value.location,userInitiated:Boolean=state.value.userInitiated)=synchronized(lifecycle) {
             if(!live())return
-            val o=offer;mutable.value=state.value.copy(id=o?.id?:state.value.id,name=o?.name?:state.value.name,size=o?.size?:state.value.size,phase=phase,bytes=bytes,elapsedMs=(nanos()-started)/1000000,detail=detail,location=location)
+            val o=offer;mutable.value=state.value.copy(id=o?.id?:state.value.id,name=o?.name?:state.value.name,size=o?.size?:state.value.size,phase=phase,bytes=bytes,elapsedMs=(nanos()-started)/1000000,detail=detail,location=location,userInitiated=userInitiated)
         }
         fun emit(c:FileControl)=synchronized(lifecycle) {check(live());connection.send(TransferProtocol.encode(c))}
         fun cleanup() {
@@ -116,7 +117,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun begin(o:FileControl,direction:String) {
             check(offer==null);cancelled.set(false);offer=o;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false;started=nanos();deadline=nanos()+120_000_000_000
-            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=o.content?.purpose?:"")}
+            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=o.content?.purpose?:"",userInitiated=direction=="send" && o.content?.purpose!="clipboard")}
         }
         suspend fun handle(input:Input) {
             when(input) {
@@ -134,7 +135,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     source=input.file.open();offer=offer!!.copy(size=size,sha256=digest.digest().joinToString("") {"%02x".format(it)})
                     currentCoroutineContext().ensureActive();check(input.file.valid()){ "复制内容已变化，请重新复制" };if(cancelled.get()) {end("cancelled","已取消发送");return};emit(offer!!);deadline=nanos()+120_000_000_000;publish("waiting",0,"等待对方接收")
                 }
-                Input.Accept -> if(offer!=null && source==null && pending==null && state.value.phase=="offered") accept()
+                Input.Accept -> if(offer!=null && source==null && pending==null && state.value.phase=="offered") accept(userInitiated=true)
                 Input.Reject -> if(offer!=null && source==null && pending==null) {emit(FileControl("reject",offer!!.id));end("rejected","已拒绝接收")}
                 Input.Cancel -> if(offer!=null) {emit(FileControl("cancel",offer!!.id));end("cancelled","传输已取消，未完成文件已清理")}
                 is Input.Frame -> when(val frame=input.frame) {
@@ -143,13 +144,13 @@ class TransferController(private val destination:ReceiveDestination,private val 
                 }
             }
         }
-        fun accept() {
+        fun accept(userInitiated:Boolean=false) {
             val o=offer!!;check(live() && !cancelled.get())
             val created=if(connection.resumeFilesV1 && resumeDir!=null && o.content==null && o.size>=64L*1024*1024)
                 ResumeFile.open(resumeDir,peer,o,destination) else destination.create(o)
             pending=created;check(live() && !cancelled.get())
             hash=(created as? ResumeFile)?.digest?:MessageDigest.getInstance("SHA-256");offset=(created as? ResumeFile)?.offset?:0L;acknowledged=offset;deadline=nanos()+30_000_000_000
-            emit(if(offset>0) FileControl("resume_accept",o.id,offset=offset) else FileControl("accept",o.id));publish("transferring",offset,"正在接收")
+            emit(if(offset>0) FileControl("resume_accept",o.id,offset=offset) else FileControl("accept",o.id));publish("transferring",offset,"正在接收",userInitiated=userInitiated)
         }
         fun control(c:FileControl) {
             if(c.type=="offer") {require(c.content==null || connection.contentV1){"未协商媒体传输"};if(offer!=null || sendPending.get()) {emit(FileControl("error",c.id,code="busy"));return};begin(c,"receive");publish("offered",0,"请求向你发送文件");if(autoReceive() || c.content?.purpose=="clipboard")accept();return}
