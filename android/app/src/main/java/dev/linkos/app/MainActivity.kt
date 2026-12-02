@@ -157,7 +157,6 @@ class MainActivity : ComponentActivity() {
                             startActivity(dev.linkos.app.desktop.ReverseDesktopActivity.forDevice(this@MainActivity,target))
                         else android.widget.Toast.makeText(this@MainActivity,"请先连接支持投屏的电脑",android.widget.Toast.LENGTH_SHORT).show()
                     }
-                    PhoneAction.Games->startActivity(Intent(this@MainActivity,dev.linkos.app.games.GamesActivity::class.java))
                     PhoneAction.Modules->startActivity(Intent(this@MainActivity,dev.linkos.app.modules.OptionalModuleActivity::class.java))
                     PhoneAction.Adb->startActivity(Intent(this@MainActivity,dev.linkos.app.adb.AdbSetupActivity::class.java))
                     PhoneAction.Screen->startActivity(Intent(this@MainActivity,dev.linkos.app.screen.ScreenActivity::class.java))
@@ -209,7 +208,7 @@ class MainActivity : ComponentActivity() {
                             onAdd = { returnToDeviceManager = true; page = PhoneAction.Add },
                             onJoin = pairing.controller::joinDevice, onConnect = pairing.controller::resume,
                             onTransport = ::switchTransport, onUsb = { pairing.controller.switchUsb(it) },
-                            onBluetooth = { chooseBluetooth(it) }, onRename = pairing.controller::rename,
+                            onBluetooth = { chooseBluetooth(it) },
                             onRemove = pairing.controller::remove, onConnectionSettings = { page = PhoneAction.Connection },
                             transferPanel = {
                                 val runtime = pairing.runtime
@@ -237,22 +236,7 @@ class MainActivity : ComponentActivity() {
                                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerLow)
                                 val speed = runtime.speed
                                 val status = speed.state.collectAsStateWithLifecycle().value
-                                if (status.available) {
-                                    PhoneRow(if (status.running) "取消测速" else "局域网测速") {
-                                        if (status.running) speed.cancel() else speed.start()
-                                    }
-                                    if (status.detail.isNotEmpty()) {
-                                        Text(status.detail, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                                            style = MaterialTheme.typography.bodyMedium)
-                                    }
-                                } else {
-                                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
-                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                        Text("局域网测速", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        Text("连接支持测速的设备后可用", style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    }
-                                }
+                                LanSpeedControl(status, onStart = speed::start, onCancel = speed::cancel)
                             })
                         else if (page == PhoneAction.Add) Column {
                             PhoneHeader("添加设备", back = closePage)

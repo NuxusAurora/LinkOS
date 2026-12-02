@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import dev.linkos.app.games.GamesActivity
+import dev.linkos.app.ui.PhoneRow
 import dev.linkos.app.LinkApplication
 import dev.linkos.app.ui.PhoneHeader
 import dev.linkos.app.ui.PhoneTheme
@@ -38,6 +40,9 @@ class OptionalModuleActivity:ComponentActivity() {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)){
             PhoneHeader("可选组件",back={finish()})
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                PhoneRow("游戏", symbol="game") {
+                    startActivity(Intent(this@OptionalModuleActivity, GamesActivity::class.java))
+                }
                 Text("手机手柄",style=MaterialTheme.typography.titleLarge)
                 Text(detail,style=MaterialTheme.typography.bodyMedium)
                 if(installed){

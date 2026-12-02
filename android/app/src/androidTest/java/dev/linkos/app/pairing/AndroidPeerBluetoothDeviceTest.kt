@@ -36,9 +36,11 @@ class AndroidPeerBluetoothDeviceTest {
         val keys = aliases.map(::PhoneKey)
         val addresses = listOf("bt://AA:01:02:03:04:05/linkos-peer", "bt://AA:01:02:03:04:06/linkos-peer")
         val databases = List(2) { Room.inMemoryDatabaseBuilder(app, TrustDatabase::class.java).build() }
+        val names = arrayOf("原手机", "原平板")
         val chats = List(2) { ChatController() }
         val warnings = java.util.concurrent.ConcurrentLinkedQueue<Throwable>()
         val ownersScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        val shared = List(2) { SharedChat(ownersScope) }
         val listener = ServerSocket(0, 2, InetAddress.getLoopbackAddress())
         val peerTls = keys[0].tls(emptyList(), false)
         val ids = keys.map { PairingProtocol.fingerprint(it.publicKey(false)) }
@@ -46,6 +48,7 @@ class AndroidPeerBluetoothDeviceTest {
             val socket = Socket(listener.inetAddress, listener.localPort).apply { soTimeout = 7_000 }
             try {
                 return AndroidPeerBluetoothSession.openClient(id, addresses[0], socket.getInputStream(), socket.getOutputStream(), socket).also {
+                    socket.soTimeout = 0 // The production connection uses heartbeat and shutdown after its handshake.
                     assertTrue("pinned Android RFCOMM negotiates per-transfer resume", it.resumeOfferV1)
                 }
             } catch (error: Exception) {
@@ -61,6 +64,7 @@ class AndroidPeerBluetoothDeviceTest {
                     dial(target.serverId)
                 }
             }, ownersScope, initialPolicy = TransportPolicy(wifi = false), extension = chats[index],
+                deviceName = { names[index] }, meshEnabled = true, sharedChat = shared[index],
                 onIncomingFailure = { warnings.add(it) })
         }
         val accept = launch(Dispatchers.IO) {
@@ -119,8 +123,38 @@ class AndroidPeerBluetoothDeviceTest {
             withContext(Dispatchers.Main) { owners[1].disconnect() }
             await { owners.all { it.state.value.connectedId == null } }
             phase = "resume"
-            withContext(Dispatchers.Main) { owners[1].resume(owners[1].state.value.devices.single()) }
+            withContext(Dispatchers.Main) {
+                names[0] = "重连后的手机"
+                names[1] = "重连后的平板"
+                owners[1].resume(owners[1].state.value.devices.single())
+            }
             await { owners.all { it.state.value.connectedId != null } }
+            await { owners.indices.all { owners[it].state.value.devices.single().deviceName == names[1 - it] } }
+            phase = "Bluetooth-only shared chat"
+            withContext(Dispatchers.Main) {
+                // The primary session sends no rename here. Each endpoint learns the new name from the mesh link.
+                names[0] = "组网手机"
+                names[1] = "组网平板"
+                owners[1].setAutomaticActive(true)
+            }
+            withTimeout(40_000) {
+                owners.forEachIndexed { index, _ ->
+                    shared[index].state.first { it.online == setOf(ids[1 - index]) }
+                }
+            }
+            await { owners.indices.all { owners[it].state.value.devices.single().deviceName == names[1 - it] } }
+            databases.forEachIndexed { i, db -> assertEquals(names[1 - i], db.computers().list().single().deviceName) }
+            val texts = listOf("手机的蓝牙共享消息", "平板的蓝牙共享消息")
+            withContext(Dispatchers.Main) { shared.forEachIndexed { i, group -> group.send(texts[i]) } }
+            await {
+                shared.indices.all { i ->
+                    val peer = ids[1 - i]
+                    val messages = shared[i].state.value.messages
+                    messages.any { it.text == texts[i] && it.delivery[peer] == "delivered" } &&
+                        messages.any { it.text == texts[1 - i] && it.sender == peer }
+                }
+            }
+            assertTrue(chats.all { chat -> chat.state.value.messages.none { it.text in texts } })
             phase = "revoke"
             withContext(Dispatchers.Main) { owners[1].remove(ids[0]) }
             await { owners.all { it.state.value.devices.isEmpty() && it.state.value.connectedId == null } }

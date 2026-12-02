@@ -78,6 +78,8 @@ class MeshBusinessDeviceTest {
                 }
             }
             waitFor("Shared subscriptions") { (1..3).all { groups[it].state.value.online.size == 2 } }
+            // Phone 2 is reachable only through the relay. Its forwarded beacon cannot rename a trusted record.
+            assertEquals("Phone 2", controllers[1].state.value.devices.single { it.deviceId == ids[2] }.deviceName)
             withContext(Dispatchers.Main) { groups[1].send("共享会话一条消息") }
             waitFor("Two authenticated receipts") {
                 groups[1].state.value.messages.singleOrNull()?.delivery?.values?.count { it == "delivered" } == 2

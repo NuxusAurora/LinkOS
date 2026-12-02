@@ -46,8 +46,11 @@ struct Shared {
 impl Shared {
     fn rename_peer(&mut self,session:&str,name:String)->Result<(),String> {
         if self.fault.is_some() {return Err("信任存储不可用".into())}
-        let id=&self.sessions.get(session).ok_or("会话已结束")?.id;
-        let mut device=self.trust.list().into_iter().find(|d|&d.device_id==id).ok_or("设备已撤销")?;
+        let id=self.sessions.get(session).ok_or("会话已结束")?.id.clone();
+        self.remember_peer_name(&id, name)
+    }
+    fn remember_peer_name(&mut self,id:&str,name:String)->Result<(),String> {
+        let mut device=self.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?;
         if device.device_name==name {return Ok(())}
         device.device_name=name;
         let result=self.trust.save(device);
@@ -757,12 +760,13 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         let id = protocol::verify_mesh(&server_id, &challenge, &auth)?;
         let session = protocol::random()?;
         let (mesh, _guard, output) = {
-            let state = shared.lock().map_err(|_| "状态不可用")?;
+            let mut state = shared.lock().map_err(|_| "状态不可用")?;
             if state.fault.is_some() || !state.trust.list().iter().any(|d| d.device_id == id && d.public_key == auth.public_key) {
                 return Err("中继设备未绑定".into());
             }
             let mesh = state.mesh.clone();
             let (guard, output) = mesh.attach(id.clone(), session.clone())?;
+            state.remember_peer_name(&id, auth.name.clone())?;
             (mesh, guard, output)
         };
         timeout(Duration::from_secs(3), ws.send(Message::Text(

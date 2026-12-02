@@ -14,6 +14,7 @@ internal class MeshLinks(
     acceptSocket: (String, SecureConnection) -> Unit,
     private val sharedChat: SharedChat?,
     private val audioAccept: ((String, SecureConnection) -> Unit)? = null,
+    private val onDirectName: suspend (String, String) -> Unit,
     private val onLinksChanged: (Map<String, String>, Set<String>) -> Unit
 ) {
     private data class Link(val socket: SecureConnection, val outgoing: Boolean, val endpoint: String)
@@ -205,7 +206,7 @@ internal class MeshLinks(
 
     suspend fun serve(
         socket: SecureConnection, peer: TrustedComputer, endpoint: String, outgoing: Boolean,
-        onRegistered: () -> Unit = {}
+        onRegistered: suspend () -> Unit = {}
     ) {
         if (!allowed(peer, endpoint)) return
         val key=withContext(crypto) { identity.publicKey(true) }
@@ -256,7 +257,12 @@ internal class MeshLinks(
                     continue
                 }
                 if(packet.destination==local && packet.payload[0]==20.toByte()){
-                    if(routes.learn(packet,peer.deviceId) && packet.hops>1){
+                    if (!routes.learn(packet, peer.deviceId)) continue
+                    // Only the authenticated neighbour can name itself. Forwarded advertisements are routing hints.
+                    if (packet.hops == 8 && packet.source == peer.deviceId) {
+                        routes.route(peer.deviceId)?.peer?.let { onDirectName(peer.deviceId, it.deviceName) }
+                    }
+                    if(packet.hops>1){
                         links.forEach { (id,target) ->
                             if(id!=peer.deviceId && id!=packet.source && routes.route(id)?.via==id)
                                 runCatching { target.socket.sendBinary(packet.copy(destination=id,hops=packet.hops-1).encode()) }

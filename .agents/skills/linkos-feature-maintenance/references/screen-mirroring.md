@@ -156,3 +156,5 @@ UI落实：ios-hig清晰层级/安全边距/48dp控件；widgetkit单状态/单�
 # 通知打开接续（2026-11-06）
 
 ScreenActivity可接收LinkRuntime私有PendingIntent的`notificationOpen`随机票，向通知适配器查询原peer，仍由原投屏控制器及系统确认开始。真正streaming且页面resumed后才消费原通知contentIntent；原有同peer投屏直接复用，声音默认关。取消/失效不打开原App，失败只停止本页新建的精确投屏ID；正常结束接续页面不停止已交给用户操作的投屏。原通知和票归通知适配器，不传正文/Intent到协议或持久化。维护/实际阶段统一[通知指导](notifications.md#2026-11-06-回复入口与原通知投屏接续)。
+
+安卓首页「屏幕投屏」仅提供单击启动或停止，启动仍由 ScreenActivity 处理系统投屏授权。

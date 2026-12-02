@@ -125,4 +125,12 @@ Android SharedChat.kt 和 Windows shared_chat.rs 面向本次已认证的全部�
 聊天页连接卡显示当前设备和真实的待连目标/通道，取消只发本地连接命令。已有会话仍可发送。消息、共享会话和收到的文件各有页签，草稿和附件入口沿既有权限边界。布局、取消、已连接和禁用输入的定向入口为 ChatConnectionLayoutDeviceTest。
 
 
-手机两种会话的「＋」提供拍照、图片和视频、文件。MainActivity 在启动选择器或系统相机前固定会话和收件设备，保存状态以便 Activity 重建。ChatCamera 用现有 FileProvider 的 system-photo/chat 子目录接收系统相机返回的完整 JPEG，只临时授予本次 URI 的读写权。取消、启动异常、无效内容和最后一个发送工作器释放时删除原图；拍摄后的组网变化不会把原图发给新加入的设备。回归入口是 ChatConnectionLayoutDeviceTest 和 ChatCameraDeviceTest。
+手机两种会话的「＋」提供拍照、图片和视频、文件。MainActivity 在启动选择器或拍摄页前固定会话与收件设备，并保存状态供 Activity 重建。非导出的 ChatCaptureActivity 在预览快门点按拍照、长按录像、松开结束，支持重拍与确认。首次录像按需申请麦克风权限，拒绝后可录无声视频。ChatCaptureSession 独占本次预览相机与录制器，后台或取消时释放并丢弃未完成内容。ChatCamera 在缓存内按拍摄 UUID 校验 JPEG 或 MP4 后交给原收件设备；最后一个发送工作器释放后删除临时文件。回归入口为 ChatConnectionLayoutDeviceTest 与 ChatCameraDeviceTest，后者使用带摄像头的模拟器检查快门、原始媒体和多收件人释放。
+
+### 仅蓝牙发送私聊与共享消息
+
+已绑定设备的私聊沿当前可信业务会话发送。Android 的 `ChatController` 和 Windows 的 `chat::Hub` 共用 chat-v1 收件回执；发送入口不要求 Wi-Fi。两条通道均开启时沿实际选中的连接发送，也可在设备的连接方式切到蓝牙。断开后未确认的消息标为失败，切换通道不会自动重发。系统蓝牙配对、附近设备权限和可信身份验证仍适用。
+
+共享会话独立于当前私聊对象。Android `MeshLinks` 按启用的通道建立已绑定邻居连接，蓝牙握手协商 mesh 后再由 `SharedChat` 对各在线组端点发送。Windows `serve_bluetooth` 同样把协商的组网能力交给认证会话路由。用 API36 的 `AndroidPeerBluetoothDeviceTest` 复测关闭 Wi-Fi 策略时的两端私聊、共享文本及各自回执。该测试用本地字节流承载生产蓝牙 TLS/分帧；实体 RFCOMM 射频和 Windows 适配器需另测。
+
+安卓聊天设备栏由 ChatScreen.kt 的 ChatPeerSwitcher 展开。整块顶部 Surface 可切换，正在连接时保留独立取消按钮。顶部即当前项，列表复用同一设备卡，列出其余已绑定设备（含离线）及共享会话。列表限高可滚动；选中卡按实测坐标移到顶部，列表淡出收起，动画结束重新核对绑定后才切换草稿和会话。返回键可收起。仪器 ChatConnectionLayoutDeviceTest 从图标侧点击，核对离线、已连接与共享会话切换。

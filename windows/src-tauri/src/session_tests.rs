@@ -425,9 +425,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     mesh_authenticate(&mut first_relay, &key).await;
     assert!(first_relay.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
     let mut second_relay = connect_with_features(port, identity.certificate.clone(), false, true).await;
-    mesh_authenticate(&mut second_relay, &second).await;
+    let resumed = mesh_authenticate(&mut second_relay, &second).await;
     assert!(second_relay.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
     assert_eq!(shared.lock().unwrap().sessions.len(), 1);
+    assert_eq!(shared.lock().unwrap().trust.list().into_iter().find(|d| d.device_id == second_id).unwrap().device_name, resumed.name);
 
     let first_der = key.verifying_key().to_public_key_der().unwrap();
     let sign = |identity: &SigningKey, bytes: &[u8]| {
