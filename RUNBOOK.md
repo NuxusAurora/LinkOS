@@ -1,3 +1,5 @@
+2026-12-01 安卓后台文件传输优先使用系统实时通知。使用与原后台胶囊相同的开关，从可信会话发起文件发送或手动接收，再切到桌面查看进度。运行条件、超级岛构建属性、四边胶囊回退和复跑命令见[系统实时通知维护](.agents/skills/linkos-feature-maintenance/references/island-overlay.md#系统实时通知优先2026-12-01)。
+
 0.2.36/code39 已发布官网。使用既有双端签名发布流程，以官网可下载的精确 0.2.35 为差分基线。构建、设备仪器、正式载荷与发布状态见[发布记录](docs/verification/Release_0.2.36_2026-11-28.md)。
 
 2026-11-22 日常 Windows 已运行 0.2.35。旧版从旧域名检查仍显示 0.2.33 时，使用新官网的正式签名 NSIS 覆盖安装，然后从本机 API 核对版本和新站更新检查。具体证据见[日常安装记录](docs/verification/Release_0.2.35_2026-11-19.md#2026-11-22-日常-windows-安装)。
@@ -129,7 +131,7 @@ APK连接行（2026-10-23，78a40b4）：首页和设备管理共用ConnectionTr
 
 胶囊手动粘贴提示（2026-10-23）：共享ready且无短反馈时显示“点击粘贴至电脑”，contentDescription同义；点击复用原真实焦点读取、立即释放/原ACK状态，无新内容显示“未粘贴”且保持收起。最终0521dda/#908已同签覆盖日常Huawei，原绑定/设置/无障碍保持，动作提示及无新内容不展开已实体预览；成功文字及展开收起的最终版实体组合待RD-089。Chrome自动触发#904未通过，手动路径真实实收通过，RD-089自动项不能称通过。准确版本/视觉结果集中[记录](docs/verification/Daily_Copy_Paste_2026-10-23.md)。
 
-手机复制自动同步（2026-10-23）：在用户启用现有LinkOS无障碍、共享剪贴板已就绪且手机已解锁、紧凑胶囊可见时，精确复制按钮事件触发短焦点，仅同步新文本并立即释放；不打开主界面、不展开聊天、不恢复隐藏，识别不到仍可手动轻点胶囊。无障碍系统确认由用户完成；功能不要求启动投屏。入口为ClipboardCopyGesture/MirrorAccessibilityService/ChatService/AndroidClipboard，维护见[剪贴板指导](.agents/skills/linkos-feature-maintenance/references/clipboard.md#无障碍复制触发胶囊2026-10-23)。FIFO后构建core/双APK/lint，显式API36 emulator-5580运行CopyGestureDeviceTest（2项）和ClipboardDeviceTest#nativeClipboardWriteSensitivityAndProtocolGates（1项）；#901第一阶段通过，实际配对电脑实收/常用App/OEM/键盘与取消矩阵待RD-089，准确命令/摘要/失败与清理见[记录](docs/verification/Copy_Gesture_Focus_2026-10-23.md)。不自动安装日常版本。
+手机复制自动同步（2026-10-23）：在用户从 Android 系统设置 → 无障碍启用「LinkOS控制」、共享剪贴板已就绪且手机已解锁、紧凑胶囊可见时，精确复制按钮事件触发短焦点，仅同步新文本并立即释放；不打开主界面、不展开聊天、不恢复隐藏，识别不到仍可手动轻点胶囊。无障碍系统确认由用户完成；功能不要求启动投屏。入口为ClipboardCopyGesture/MirrorAccessibilityService/ChatService/AndroidClipboard，维护见[剪贴板指导](.agents/skills/linkos-feature-maintenance/references/clipboard.md#无障碍复制触发胶囊2026-10-23)。FIFO后构建core/双APK/lint，显式API36 emulator-5580运行CopyGestureDeviceTest（2项）和ClipboardDeviceTest#nativeClipboardWriteSensitivityAndProtocolGates（1项）；#901第一阶段通过，实际配对电脑实收/常用App/OEM/键盘与取消矩阵待RD-089，准确命令/摘要/失败与清理见[记录](docs/verification/Copy_Gesture_Focus_2026-10-23.md)。不自动安装日常版本。
 
 A5文档/视频缩略图（2026-10-22）：`content_thumbnail.rs`接完成收件路径，PDF用系统第一页渲染、视频直接媒体抽帧并保留Shell回退；Office用系统内容图或已装LibreOffice的独立配置/私有副本，纯色系统图回退重渲染。缺组件显示短状态；安装组件后重启可清掉失败内存缓存。原件/历史与打开保持；thumbnail API单独100秒，其余API保持30秒。源码、格式、限额、FIFO和生成夹具/原生复跑集中[维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md#a5-文档与视频缩略图2026-10-22)和[验收记录](docs/verification/A5_Content_Thumbnails_2026-10-22.md)；第一阶段#897通过，实体待RD-088。本轮未替换日常/发布。
 

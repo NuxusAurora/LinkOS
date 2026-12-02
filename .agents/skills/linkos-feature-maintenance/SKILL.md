@@ -15,6 +15,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-12-01 安卓后台文件传输系统优先，HyperOS 3 超级岛、Android 16 Live Updates 与四边胶囊回退的源码、开通条件和验证入口见[系统实时通知](references/island-overlay.md#系统实时通知优先2026-12-01)。
+
 2026-11-06电脑通知回复完善：原动作/Wearable回复优先、原contentIntent的系统确认投屏接续和“仅查看”提示，维护见[通知指导](references/notifications.md#2026-11-06-回复入口与原通知投屏接续)；实现/实际阶段以Notification_Reply_Completion_2026-11-06记录为准，不能把开发状态或夹具当微信/QQ真机送达通过。
 
 USB 调试有线模式实现ecf10a1，第一阶段最终#1373及#1370/#1371有效子范围通过；维护[USB 有线连接](references/usb-wired.md)，设计 `docs/plans/USB_Wired.md`，准确摘要/限制/原始资料已清集中USB_Wired_2026-11-05，实体RD-115待集中；未发布或日常安装。

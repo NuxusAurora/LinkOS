@@ -9,6 +9,7 @@ pub const QR_TTL: u64 = 120;
 pub const NAME_SYNC_ALPN: &[u8] = b"linkos-name-sync-v1";
 pub const CONTENT_ALPN: &[u8] = b"linkos-content-v1";
 pub const CALL_NOTIFICATIONS_ALPN: &[u8] = b"linkos-call-notifications-v1";
+pub const RESUME_OFFER_ALPN: &[u8] = b"linkos-mesh-resume-offer-v1";
 pub const MESH_ALPN: &[u8] = b"linkos-mesh-v1";
 pub const ROUTE_SWITCH_ALPN: &[u8] = b"linkos-route-switch-v1";
 #[derive(Serialize,Deserialize)]

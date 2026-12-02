@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TransferProtocolTest {
+    @Test fun sharedResumeOfferVectors() {
+        val vectors = JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText())
+            .asJsonObject["resume_offer_vectors"].asJsonObject
+        vectors["valid"].asJsonArray.forEachIndexed { index, row ->
+            val offer = TransferProtocol.parse(row.asString)
+            assertEquals(index == 1, offer.resume)
+            assertEquals(offer, TransferProtocol.parse(TransferProtocol.encode(offer)))
+        }
+        vectors["invalid"].asJsonArray.forEach { row ->
+            org.junit.Assert.assertTrue(row.asString, runCatching { TransferProtocol.parse(row.asString) }.isFailure)
+        }
+    }
+
     @Test fun sharedFileSizeLimits() {
         val contract = JsonParser.parseString(javaClass.classLoader!!.getResource("transfer-v1.json")!!.readText()).asJsonObject
         assertEquals(contract["limits"].asJsonObject["file_bytes"].asLong, TransferProtocol.MAX_FILE)

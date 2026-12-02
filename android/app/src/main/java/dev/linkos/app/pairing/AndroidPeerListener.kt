@@ -88,6 +88,7 @@ class AndroidPeerListener(
             override val androidPeerV1=true
             override val meshV1=capabilities.mesh
             override val resumeFilesV1=capabilities.resumeFiles
+            override val resumeOfferV1=capabilities.resumeOffer
             override val peerNotificationsV1=capabilities.notifications
             override val nameSyncV1=capabilities.names
             override val contentV1=capabilities.content

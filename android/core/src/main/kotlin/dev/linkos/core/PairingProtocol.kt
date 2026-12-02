@@ -19,6 +19,8 @@ object PairingProtocol {
     const val NAME_SYNC_ALPN="linkos-name-sync-v1"
     const val CONTENT_ALPN="linkos-content-v1"
     const val CALL_NOTIFICATIONS_ALPN="linkos-call-notifications-v1"
+    const val RESUME_OFFER_ALPN = "linkos-mesh-resume-offer-v1"
+    const val ANDROID_RESUME_OFFER_ALPN = "linkos-android-mesh-resume-offer-v1"
     const val MESH_ALPN = "linkos-mesh-v1"
     const val ANDROID_MESH_ALPN = "linkos-android-mesh-v1"
     const val ROUTE_SWITCH_ALPN="linkos-route-switch-v1"

@@ -12,12 +12,14 @@ internal class MeshLinks(
     private val name: () -> String,
     canAccept: (String) -> Boolean,
     acceptSocket: (String, SecureConnection) -> Unit,
-    private val sharedChat: SharedChat?
+    private val sharedChat: SharedChat?,
+    private val onLinksChanged: (Map<String, String>) -> Unit
 ) {
     private data class Link(val socket: SecureConnection, val outgoing: Boolean, val endpoint: String)
     private val links = mutableMapOf<String, Link>()
     private val dialing = mutableMapOf<String, Job>()
     private val attempts = mutableMapOf<String, Long>()
+    private val requested = linkedSetOf<String>()
     private val seen = LinkedHashMap<String, Long>()
     @Volatile private var devices = emptyMap<String, TrustedComputer>()
     private var policy = TransportPolicy(false, false)
@@ -62,6 +64,14 @@ internal class MeshLinks(
         return forward(packet, null)
     }
 
+    fun retry(peer: String) {
+        if (peer !in devices || peer in links || peer in dialing) return
+        requested.add(peer)
+        attempts.remove(peer)
+    }
+
+    private fun publishLinks() = onLinksChanged(links.mapValues { it.value.endpoint })
+
     fun configure(active: Boolean, state: PairingState) {
         enabled = active && state.loaded && !state.automaticPaused && (state.policy.wifi || state.policy.bluetooth)
         devices = state.devices.associateBy { it.deviceId }
@@ -70,24 +80,30 @@ internal class MeshLinks(
             !enabled || id !in devices || !policy.allows(link.endpoint)
         }.map { it.key }
         obsolete.forEach { links.remove(it)?.socket?.close() }
+        if (obsolete.isNotEmpty()) publishLinks()
         if (!enabled) {
             dialing.values.forEach(Job::cancel)
             dialing.clear()
             attempts.clear()
+            requested.clear()
             seen.clear()
             endpoint.stop()
             group?.stop()
             groupDials.clear()
         }
         attempts.keys.retainAll(devices.keys)
+        requested.retainAll(devices.keys)
     }
 
     fun schedule() {
         if (!enabled || dialing.isNotEmpty() || links.size >= MAX_LINKS) return
         val now = monotonic()
-        val peer = devices.values.filter {
+        val eligible = devices.values.filter {
             it.deviceId !in links && (attempts[it.deviceId]?.let { deadline -> deadline <= now } ?: true)
-        }.minByOrNull { attempts[it.deviceId] ?: Long.MIN_VALUE } ?: return
+        }
+        val peer = eligible.firstOrNull { it.deviceId in requested }
+            ?: eligible.minByOrNull { attempts[it.deviceId] ?: Long.MIN_VALUE } ?: return
+        requested.remove(peer.deviceId)
         attempts[peer.deviceId] = now + 30_000
         val task = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -167,6 +183,7 @@ internal class MeshLinks(
         if (outgoing) dialing.remove(peer.deviceId)
         try {
             onRegistered()
+            publishLinks()
             var rateAt = monotonic()
             var count = 0
             while (allowed(peer, endpoint) && links[peer.deviceId] === link) {
@@ -183,7 +200,10 @@ internal class MeshLinks(
                 else if (packet.hops > 1) forward(packet.copy(hops = packet.hops - 1), peer.deviceId)
             }
         } finally {
-            if (links[peer.deviceId] === link) links.remove(peer.deviceId)
+            if (links[peer.deviceId] === link) {
+                links.remove(peer.deviceId)
+                publishLinks()
+            }
         }
     }
 

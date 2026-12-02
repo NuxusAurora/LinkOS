@@ -21,6 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import dev.linkos.app.pairing.PairingViewModel
 import dev.linkos.app.ui.PairingScreen
 import com.journeyapps.barcodescanner.ScanContract
@@ -35,6 +38,7 @@ import dev.linkos.app.transfer.ReceivedFile
 import dev.linkos.app.transfer.ImagePickerContract
 import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
+import dev.linkos.app.dynamicisland.SystemTransferIsland
 import dev.linkos.app.ui.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,7 +46,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 class MainActivity : ComponentActivity() {
     private val permissionSetup=PermissionSetup(this){permissionRevision++;releaseIfStopped();restoreBackground()}
     private val pairing: PairingViewModel by viewModels()
-    private var scanWasPaused=false
+    private var scanningQr = false
     private var pickingFile=false
     private var pendingBackground=false
     private var backgroundPrompted=false
@@ -59,7 +63,9 @@ class MainActivity : ComponentActivity() {
     private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument(),::sendSelected)
     private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelected)
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
-        result.contents?.let { pairing.controller.pair(it) } ?: run { if(!scanWasPaused) pairing.controller.allowAutomatic() }
+        scanningQr = false
+        result.contents?.let { pairing.controller.pair(it) }
+        releaseIfStopped()
     }
     private val permissions = arrayOf(Manifest.permission.BLUETOOTH_CONNECT)
     private var requested = false
@@ -74,7 +80,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
-        scanWasPaused = savedInstanceState?.getBoolean("scanWasPaused") ?: false
+        scanningQr = savedInstanceState?.getBoolean("scanningQr") ?: false
+        if (scanningQr) pairing.runtime.foregroundStarted(this, true)
         pickingFile = savedInstanceState?.getBoolean("pickingFile") ?: false
         pendingBackground = savedInstanceState?.getBoolean("pendingBackground") ?: false
         backgroundPrompted = savedInstanceState?.getBoolean("backgroundPrompted") ?: false
@@ -101,6 +108,11 @@ class MainActivity : ComponentActivity() {
             val captureActive by captureFlow.collectAsStateWithLifecycle(initialValue=false)
             var tab by rememberSaveable { mutableStateOf(0) }
             var page by rememberSaveable { mutableStateOf<PhoneAction?>(null) }
+            var returnToDeviceManager by rememberSaveable { mutableStateOf(false) }
+            val closePage = {
+                page = if (page == PhoneAction.Add && returnToDeviceManager) PhoneAction.Devices else null
+                returnToDeviceManager = false
+            }
             var receivedFilesRequest by rememberSaveable {mutableStateOf(0)}
             val pages = rememberSaveableStateHolder()
             val smsGranted=androidx.compose.runtime.remember(permissionRevision){hasSmsPermission()}
@@ -125,10 +137,10 @@ class MainActivity : ComponentActivity() {
                     PhoneAction.Notifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.NotificationSettingsActivity::class.java))
                     PhoneAction.PeerNotifications->startActivity(Intent(this@MainActivity,dev.linkos.app.notifications.RemoteNotificationsActivity::class.java))
                     PhoneAction.Update->startActivity(Intent(this@MainActivity,dev.linkos.app.update.AppUpdateActivity::class.java))
-                    else->page=action
+                    else -> { returnToDeviceManager = false; page = action }
                 }
             }
-            BackHandler(enabled=page!=null){page=null}
+            BackHandler(enabled = page != null, onBack = closePage)
             androidx.compose.runtime.LaunchedEffect(chatRequest) {
                 if(intent.action==Intent.ACTION_SEND){
                     val shared=intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
@@ -146,7 +158,8 @@ class MainActivity : ComponentActivity() {
                 intent.removeExtra("pickImage");intent.removeExtra("pickFile")
                 if(image || file){tab=1;page=null;pickFile(image)}
             }
-            PhoneTheme {
+            val monochrome = page == PhoneAction.Devices || page == PhoneAction.Add || (page == null && tab != 2)
+            PhoneTheme(monochrome = monochrome) {
                 Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.surfaceContainerLow,contentColor=MaterialTheme.colorScheme.onBackground) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
                     if(transferState.phase!="idle")TransferIsland(transferState,onCancel=pairing.files::cancel)
@@ -156,39 +169,59 @@ class MainActivity : ComponentActivity() {
                     if(captureActive)ActivePhoneOperation("手机外设使用中",{navigate(PhoneAction.Peripheral)},{stopService(Intent(this@MainActivity,dev.linkos.app.peripherals.CaptureService::class.java))})
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider("$tab/${page?.name.orEmpty()}") {
-                        if(page==PhoneAction.Devices || page==PhoneAction.Add) Column {
-                            PhoneHeader(if(page==PhoneAction.Add)"添加设备" else "设备管理",back={page=null})
-                            PairingScreen(pairingState, onScan = {
-                            scanWasPaused=pairing.state.value.automaticPaused
-                            pairing.controller.disconnect()
-                            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE).setPrompt("扫描另一台设备的 LinkOS 绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
-                        }, onConnect = pairing.controller::resume, onDisconnect = pairing.controller::disconnect, onRemove = pairing.controller::remove,
-                            onTransports = pairing.runtime::setTransports, onBluetooth = {chooseBluetooth(it)},
-                            onAutomatic=pairing.controller::allowAutomatic,onPermission=::requestScan,
-                            onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
-                            onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
-                            onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing,
-                            speedPanel={
-                                val runtime=pairing.runtime
-                                val resume=runtime.resumeEnabled.collectAsStateWithLifecycle().value
-                                Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-                                    Text("大文件断点续传",Modifier.weight(1f))
-                                    Switch(checked=resume,onCheckedChange=runtime::setFileResume)
-                                }
-                                Text("64 MiB 起，下次 Wi-Fi 连接生效",style=MaterialTheme.typography.bodySmall)
-                                val retries=runtime.files.retries.collectAsStateWithLifecycle().value
-                                retries.filter {it.peer==pairingState.connectedId}.forEach { row->
-                                    TextButton(onClick={runCatching {runtime.files.retry(row.peer,row.id)}.onFailure {runtime.files.message(it.message?:"重传失败")}}){Text("重传 "+row.name)}
-                                }
-                                val speed=pairing.runtime.speed
-                                val status=speed.state.collectAsStateWithLifecycle().value
-                                if(status.available) {
-                                    TextButton(onClick={if(status.running)speed.cancel() else speed.start()}) {
-                                        Text(if(status.running)"取消测速" else "局域网测速")
+                        if (page == PhoneAction.Devices) DeviceManagementScreen(
+                            pairingState, onBack = closePage,
+                            onAdd = { returnToDeviceManager = true; page = PhoneAction.Add },
+                            onPause = pairing.controller::disconnect, onContinue = pairing.controller::allowAutomatic,
+                            onJoin = pairing.controller::joinDevice, onConnect = pairing.controller::resume,
+                            onTransport = ::switchTransport, onUsb = { pairing.controller.switchUsb(it) },
+                            onBluetooth = { chooseBluetooth(it) }, onRename = pairing.controller::rename,
+                            onRemove = pairing.controller::remove, onConnectionSettings = { page = PhoneAction.Connection },
+                            transferPanel = {
+                                val runtime = pairing.runtime
+                                val resume = runtime.resumeEnabled.collectAsStateWithLifecycle().value
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text("大文件断点续传", style = MaterialTheme.typography.bodyLarge)
+                                        Text("64 MiB 起，下一次传输生效", style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    if(status.detail.isNotEmpty())Text(status.detail)
+                                    Switch(checked = resume, onCheckedChange = runtime::setFileResume,
+                                        colors = phoneActionSwitchColors(),
+                                        modifier = Modifier.semantics { contentDescription = "大文件断点续传" })
+                                }
+                                val retries = runtime.files.retries.collectAsStateWithLifecycle().value
+                                retries.filter { it.peer == pairingState.connectedId }.forEach { row ->
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerLow)
+                                    PhoneRow("重传 " + row.name) {
+                                        runCatching { runtime.files.retry(row.peer, row.id) }
+                                            .onFailure { runtime.files.message(it.message ?: "重传失败") }
+                                    }
+                                }
+                                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerLow)
+                                val speed = runtime.speed
+                                val status = speed.state.collectAsStateWithLifecycle().value
+                                if (status.available) {
+                                    PhoneRow(if (status.running) "取消测速" else "局域网测速", status.detail) {
+                                        if (status.running) speed.cancel() else speed.start()
+                                    }
+                                } else {
+                                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                        Text("局域网测速", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("连接支持测速的设备后可用", style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                             })
+                        else if (page == PhoneAction.Add) Column {
+                            PhoneHeader("添加设备", back = closePage)
+                            PairingScreen(pairingState, onScan = ::scanDevice, hasPermissions = hasPermissions(),
+                                onKey = pairing.controller::pairKey, onShowPairing = pairing.controller::showPairing,
+                                onHidePairing = pairing.controller::cancelPairing,
+                                onCancelBinding = pairing.controller::cancelPairingAttempt)
                         }
                         else if(page!=null || tab==2) PhoneSettings(
                             PhonePreferences(deviceName,clipboard,otp,smsGranted,backgroundEnabled,background,automatic,notifications,pairingState.policy.wifi,pairingState.policy.bluetooth,nearbyGranted,openAfterReceive),page,
@@ -206,12 +239,17 @@ class MainActivity : ComponentActivity() {
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
-                            onReconnect={pairing.controller.resume(it,it.endpoint)},onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},remoteNotifications=remoteNotifications)
+                            remoteNotifications = remoteNotifications, onClipboard = pairing.runtime::setClipboard,
+                            onNotifications = { enabled ->
+                                runCatching { pairing.runtime.notificationAccess.setEnabled(enabled) }
+                                    .onFailure { pairing.controller.message("通知设置无法保存") }
+                            })
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
                             onConnection={page=PhoneAction.Devices},transfer=transferState,receivedFilesRequest=receivedFilesRequest,
                             shared=sharedChatState,onMembers=pairing.runtime.sharedChat::select,
+                            onCancelConnection=pairing.controller::cancelPairingAttempt,
                             onSendShared={try { pairing.runtime.sharedChat.send(it); true }
                                 catch(e: Exception) { pairing.controller.message(e.message ?: "消息发送失败"); false }})
                         }
@@ -248,16 +286,29 @@ class MainActivity : ComponentActivity() {
         }
     }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);pairing.runtime.clipboardAccess.focus(hasFocus)}
+    private fun scanDevice() {
+        scanningQr = true
+        pairing.runtime.foregroundStarted(this, true)
+        runCatching {
+            qrScan.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
+                .setPrompt("扫描另一台设备的 LinkOS 绑定二维码").setBeepEnabled(false).setOrientationLocked(false))
+        }.onFailure {
+            scanningQr = false
+            releaseIfStopped()
+            pairing.controller.message("无法打开扫码，请使用配对码")
+        }
+    }
+
     override fun onStart() {
         super.onStart()
         foreground = true
         pairing.runtime.foregroundStarted(this,true)
         restoreBackground()
     }
-    override fun onStop() { if (pairing.state.value.bluetoothPairingQr) pairing.controller.cancelPairing(); foreground = false; if(!pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
+    override fun onStop() { if (pairing.state.value.bluetoothPairingQr) pairing.controller.cancelPairing(); foreground = false; if(!scanningQr && !pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
     override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
-    private fun releaseIfStopped(){if(!foreground && !pickingFile && !pendingBackground && !permissionSetup.busy)pairing.runtime.foregroundStarted(this,false)}
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanWasPaused",scanWasPaused); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
+    private fun releaseIfStopped(){if(!foreground && !scanningQr && !pickingFile && !pendingBackground && !permissionSetup.busy)pairing.runtime.foregroundStarted(this,false)}
+    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanningQr",scanningQr); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     private fun hasSmsPermission()=ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
@@ -293,7 +344,7 @@ class MainActivity : ComponentActivity() {
         backgroundPrompted=true
         pendingBackground=true
         if(!hasPermissions()){pendingBackground=true;requestScan();return}
-        if(!Settings.canDrawOverlays(this)){pendingBackground=true;overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
+        if(!canStartBackgroundIsland()){overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
         if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else {pendingBackground=false;releaseIfStopped();startChatService()}
     }
@@ -301,10 +352,11 @@ class MainActivity : ComponentActivity() {
         if(permissionSetup.busy || !foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return
         // Restoring the app must not launch a permission cascade. Explicitly enabling
         // the capsule still uses setBackground() and its individual system requests.
-        if(pairing.state.value.devices.isEmpty() || !Settings.canDrawOverlays(this))return
+        if(pairing.state.value.devices.isEmpty() || !canStartBackgroundIsland())return
         if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
         setBackground(true)
     }
+    private fun canStartBackgroundIsland()=Settings.canDrawOverlays(this) || SystemTransferIsland.canUseWithoutOverlay(this)
     private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}
     private fun openReceived(file:ReceivedFile){
         try{val view=Intent(Intent.ACTION_VIEW).setDataAndType(file.uri,file.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

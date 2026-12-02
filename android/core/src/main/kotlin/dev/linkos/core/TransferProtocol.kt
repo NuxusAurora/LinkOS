@@ -17,10 +17,13 @@ data class FileContent(val purpose:String,val mime:String) {
         }
     }
 }
-data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "",val content:FileContent?=null)
+data class FileControl(val type: String, val id: String, val name: String = "", val size: Long = 0, val sha256: String = "", val offset: Long = 0, val code: String = "",val content:FileContent?=null, val resume:Boolean=false)
 object TransferProtocol {
     fun handles(frame:SessionFrame)=frame is SessionFrame.Binary || SessionRouter.controlType(frame) in setOf("offer","accept","resume_accept","reject","ack","finish","complete","cancel","error")
     const val CHUNK = 65536
+    const val RESUME_MIN_BYTES = 64L * 1024 * 1024
+    const val RESUME_OFFER_HEADER = "X-LinkOS-File-Resume-Offer"
+    fun resumeEligible(offer: FileControl) = offer.content == null && offer.size >= RESUME_MIN_BYTES
     const val WINDOW_BYTES = 16 * CHUNK
     const val ACK_BYTES = 4 * CHUNK
     fun validAck(offset:Long,confirmed:Long,sent:Long,size:Long,window:Boolean) =
@@ -38,6 +41,7 @@ object TransferProtocol {
         val map = linkedMapOf<String,Any>("v" to 1,"type" to c.type,"id" to c.id)
         when(c.type) { "offer" -> { map["name"]=c.name; map["size"]=c.size; map["sha256"]=c.sha256 }; "ack","resume_accept" -> map["offset"]=c.offset; "error" -> map["code"]=c.code }
         c.content?.let {map["content"]=linkedMapOf("purpose" to it.purpose,"mime" to it.mime)}
+        if (c.resume) map["resume"] = true
         return Gson().toJson(map).also { parse(it) }
     }
     fun parse(text: String): FileControl {
@@ -52,6 +56,9 @@ object TransferProtocol {
                     val values=mutableMapOf<String,String>();r.beginObject()
                     while(r.hasNext()){val k=r.nextName();require(k !in values && r.peek()==JsonToken.STRING);values[k]=r.nextString()};r.endObject()
                     require(values.keys==setOf("purpose","mime"));content=FileContent(values.getValue("purpose"),values.getValue("mime"));fields[key]=""
+                } else if (key == "resume") {
+                    require(r.peek() == JsonToken.BOOLEAN && r.nextBoolean())
+                    fields[key] = "true"
                 } else {val token=r.peek(); require(token == if(key in setOf("v","size","offset")) JsonToken.NUMBER else JsonToken.STRING); fields[key]=r.nextString()}
             }
             r.endObject(); require(r.peek()==JsonToken.END_DOCUMENT)
@@ -59,10 +66,11 @@ object TransferProtocol {
         require(fields["v"]=="1" && validId(fields.getValue("id")))
         val type=fields.getValue("type")
         val extra=when(type) { "offer" -> setOf("name","size","sha256"); "ack","resume_accept" -> setOf("offset"); "error" -> setOf("code"); "accept","reject","finish","complete","cancel" -> emptySet(); else -> error("不支持的文件消息") }
-        require(fields.keys==setOf("v","type","id")+extra+(if(type=="offer" && content!=null)setOf("content")else emptySet()))
+        require(fields.keys==setOf("v","type","id")+extra+(if(type=="offer" && content!=null)setOf("content")else emptySet())+(if(type=="offer" && "resume" in fields)setOf("resume")else emptySet()))
         fun number(key: String): Long = fields.getValue(key).also { require(it.matches(Regex("0|[1-9][0-9]*"))) }.toLong().also { require(it in 0..MAX_FILE) }
-        return FileControl(type,fields.getValue("id"),fields["name"]?:"",if(type=="offer") number("size") else 0,fields["sha256"]?:"",if(type=="ack" || type=="resume_accept") number("offset") else 0,fields["code"]?:"",content).also {
+        return FileControl(type,fields.getValue("id"),fields["name"]?:"",if(type=="offer") number("size") else 0,fields["sha256"]?:"",if(type=="ack" || type=="resume_accept") number("offset") else 0,fields["code"]?:"",content, resume = "resume" in fields).also {
             if(type=="offer") require(validName(it.name) && PairingProtocol.validId(it.sha256) && (content?.valid(it.size)!=false))
+            if(it.resume) require(resumeEligible(it))
             if(type=="error") require(it.code in setOf("busy","invalid","storage","checksum","timeout","source","disconnected"))
         }
     }

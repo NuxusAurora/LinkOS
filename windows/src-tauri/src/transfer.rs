@@ -46,7 +46,6 @@ impl Hub {
         std::fs::create_dir_all(parent).map_err(|_|"不能创建设置目录")?;
         crate::trust::atomic_write(&parent.join("file-resume.setting"),if enabled{b"1"}else{b"0"})?;
         self.resume_enabled.store(enabled,Ordering::Release);
-        if !enabled{self.resume.lock().unwrap().clear()}
         Ok(())
     }
     pub fn benchmark_directory(&self)->std::io::Result<tempfile::TempDir> {
@@ -210,17 +209,13 @@ impl Hub {
         self.attach_stream(session,device,name,auto_receive,content_v1,window_v1,false)
     }
     pub fn attach_stream(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool)->(Guard,mpsc::Receiver<Message>) {
-        self.attach_resume(session,device,name,auto_receive,content_v1,window_v1,stream_v1,false)
+        self.attach_resume(session,device,name,auto_receive,content_v1,window_v1,stream_v1,protocol::ResumeCapability::None)
     }
-    pub fn attach_resume(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool,resume_v1:bool)->(Guard,mpsc::Receiver<Message>) {
-        let checkpoint={
-            let mut slots=self.resume.lock().unwrap();
-            if resume_v1 {Some(slots.entry(device.clone()).or_default().clone())}else{slots.remove(&device);None}
-        };
+    pub fn attach_resume(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool,resume_capability:protocol::ResumeCapability)->(Guard,mpsc::Receiver<Message>) {
         let (tx,rx)=mpsc::channel(if window_v1 || stream_v1 {32}else{8});let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
         {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone(),content_v1,stream_v1});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {checkpoint,retry_path:None,tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
+        let engine=Engine {resume_capability,retry_path:None,tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
@@ -253,8 +248,8 @@ async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,
     }).await.map_err(|_|"文件工作任务失败")?
 }
 struct Sending {file:File,offset:u64,awaiting:u64,accepted:bool,finished:bool}
-struct Active {offer:Control,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant,source_valid:Option<SourceValid>,source_tag:Option<(u64,u32)>,content_lease:Option<Arc<dyn ContentLease>>}
-struct Engine {checkpoint:Option<ResumeSlot>,retry_path:Option<PathBuf>,tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
+struct Active {offer:Control,resume_receive:bool,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant,source_valid:Option<SourceValid>,source_tag:Option<(u64,u32)>,content_lease:Option<Arc<dyn ContentLease>>}
+struct Engine {resume_capability:protocol::ResumeCapability,retry_path:Option<PathBuf>,tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=self.tracked_progress.as_ref().and_then(|p|p.lock().ok().and_then(|p|p.clone())).or_else(||s.tasks.get(&self.session).cloned()).unwrap_or_default();
@@ -304,7 +299,12 @@ impl Engine {
         }else{None}}else{None};
         self.permit=Some(self.hub.slots.clone().try_acquire_owned().map_err(|_|"最多同时传输两个文件")?);
         self.cancel.store(false,Ordering::Relaxed);self.started=Instant::now();
-        self.active=Some(Active {offer,receive:None,send:None,deadline:Instant::now()+Duration::from_secs(120),source_valid:None,source_tag:None,content_lease});
+        let resume_receive = direction == "receive" && match self.resume_capability {
+            protocol::ResumeCapability::None => false,
+            protocol::ResumeCapability::Legacy => true,
+            protocol::ResumeCapability::PerTransfer => offer.resume_requested() || self.hub.resume_enabled(),
+        };
+        self.active=Some(Active {offer,resume_receive,receive:None,send:None,deadline:Instant::now()+Duration::from_secs(120),source_valid:None,source_tag:None,content_lease});
         let mut s=self.hub.state.lock().unwrap();s.tasks.insert(self.session.clone(),Progress {direction:direction.into(),..Default::default()});Ok(())
     }
     async fn handle(&mut self,input:Input)->Result<(),String> {
@@ -320,7 +320,9 @@ impl Engine {
                 if source_content.as_ref().is_some_and(|(c,_,_)|c.purpose=="clipboard"){name=format!("剪贴板{}.{}",if source_content.as_ref().unwrap().0.mime.starts_with("image/"){"图片"}else{"视频"},path.extension().and_then(|x|x.to_str()).unwrap_or("bin"));}
                 let id=if let Some(id)=self.tracked_id.take(){id}else{let mut random=[0u8;16];getrandom::fill(&mut random).map_err(|_|"随机数不可用")?;random.iter().map(|b|format!("{b:02x}")).collect::<String>()};
                 let (content,valid,tag)=source_content.map(|(c,v,t)|(Some(c),Some(v),t)).unwrap_or((None,None,None));
-                self.reserve(Control::Offer {v:1,id:id.clone(),name,size:0,sha256:String::new(),content},"send").await?;
+                let request_resume = self.resume_capability == protocol::ResumeCapability::PerTransfer
+                    && content.is_none() && self.hub.resume_enabled();
+                self.reserve(Control::Offer {resume:false, v:1,id:id.clone(),name,size:0,sha256:String::new(),content},"send").await?;
                 self.active.as_mut().unwrap().source_valid=valid;
                 self.active.as_mut().unwrap().source_tag=tag;
                 self.progress("preparing",0,"正在校验所选文件…");
@@ -329,7 +331,7 @@ impl Engine {
                 let meta=file.metadata().await.map_err(|_|"无法读取文件大小")?;
                 if !meta.is_file() || meta.len()>MAX_FILE {return Err(format!("请选择不超过 {} 的普通文件", protocol::MAX_FILE_LABEL));}
                 if self.active.as_ref().unwrap().offer.content().is_some_and(|c|!c.valid(meta.len())){return Err("媒体格式或剪贴板大小不支持".into())}
-                if let Control::Offer{size,..}=&mut self.active.as_mut().unwrap().offer{*size=meta.len();}
+                if let Control::Offer{size,resume,..}=&mut self.active.as_mut().unwrap().offer{*size=meta.len();*resume=request_resume && *size>=protocol::RESUME_MIN_BYTES;}
                 let mut hash=Sha256::new();let mut buffer=vec![0u8;CHUNK];let mut total=0;
                 loop {if self.cancel.load(Ordering::Relaxed)||self.tracked_cancel.as_ref().is_some_and(|c|c.load(Ordering::Acquire)) {self.terminal("cancelled","已取消发送");return Ok(());}let n=file.read(&mut buffer).await.map_err(|_|"读取文件失败")?;if n==0 {break;}total+=n as u64;if total>MAX_FILE {return Err(format!("单个文件超过 {}", protocol::MAX_FILE_LABEL));}hash.update(&buffer[..n]);}
                 if total!=meta.len() {return Err("文件已变化，请重新选择".into());}
@@ -351,6 +353,9 @@ impl Engine {
     async fn control(&mut self,c:Control)->Result<(),String> {
         if let Control::Offer{..}=&c {
             if c.content().is_some() && !self.content_v1{return Err("未协商媒体用途".into())}
+            if c.resume_requested() && self.resume_capability != protocol::ResumeCapability::PerTransfer {
+                return Err("未协商按传输续传".into());
+            }
             if self.active.is_some() || self.send_pending.load(Ordering::SeqCst) {self.emit(Control::Error {v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
             if let Err(_)=self.reserve(c.clone(),"receive").await {self.emit(Control::Error{v:1,id:c.id().into(),code:"busy".into()}).await?;return Ok(());}
             self.progress("offered",0,"请求向你发送文件");if self.auto_receive.load(Ordering::Relaxed) || c.content().is_some_and(|c|c.purpose=="clipboard") {self.accept().await?;}return Ok(());
@@ -358,9 +363,9 @@ impl Engine {
         let Some(a)=&self.active else {return Ok(())};
         if a.offer.id()!=c.id() {return Err("文件任务标识不匹配".into());}
         match c {
-            Control::ResumeAccept{offset,..} if self.checkpoint.is_some()=>{
+            Control::ResumeAccept{offset,..} if self.resume_capability != protocol::ResumeCapability::None=>{
                 let size=match a.offer {Control::Offer{size,content:None,..}=>size,_=>0};
-                if size<64*1024*1024 || offset==0 || offset>size || (offset!=size && offset%CHUNK as u64!=0){return Err("无效续传偏移".into())}
+                if size<protocol::RESUME_MIN_BYTES || offset==0 || offset>size || (offset!=size && offset%CHUNK as u64!=0){return Err("无效续传偏移".into())}
                 let send=self.active.as_mut().unwrap().send.as_mut().filter(|s|!s.accepted && !s.finished).ok_or("续传状态无效")?;
                 send.file.seek(std::io::SeekFrom::Start(offset)).await.map_err(|_|"无法定位发送文件")?;
                 send.offset=offset;send.awaiting=offset;send.accepted=true;self.pump().await?;
@@ -385,8 +390,11 @@ impl Engine {
         let a=self.active.as_ref().ok_or("请求已失效")?;let id=a.offer.id().to_string();
         let content_dir=a.content_lease.as_ref().map(|c|c.directory());
         let dir=content_dir.clone().unwrap_or_else(||self.hub.state.lock().unwrap().received_dir.clone());let hub=self.hub.clone();let task_id=id.clone();
-        let key=match &a.offer {Control::Offer{name,size,sha256,content:None,..} if *size>=64*1024*1024=>Some(format!("{name}/{size}/{sha256}")),_=>None};
-        let lease=self.checkpoint.as_ref().zip(key).map(|(slot,key)|ResumeLease{slot:slot.clone(),key,live:self.live.clone()});
+        let key=match &a.offer {Control::Offer{name,size,sha256,content:None,..} if a.resume_receive && *size>=protocol::RESUME_MIN_BYTES=>Some(format!("{name}/{size}/{sha256}")),_=>None};
+        let lease = key.map(|key| {
+            let slot = self.hub.resume.lock().unwrap().entry(self.device.clone()).or_default().clone();
+            ResumeLease { slot, key, live: self.live.clone() }
+        });
         let cached=lease.as_ref().and_then(|lease|lease.slot.lock().unwrap().take().filter(|(key,r)|key==&lease.key && r.dir==dir).map(|(_,r)|r));
         let mut receiving=if let Some(saved)=cached{
             file_work(self.live.clone(),self.cancel.clone(),move||{
@@ -499,11 +507,72 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 #[cfg(test)] #[path="transfer_window_tests.rs"] mod window_tests;
 #[cfg(test)] mod tests {
     use super::*;
+    #[tokio::test]
+    async fn next_offer_uses_current_preference_on_a_live_connection() {
+        use protocol::ResumeCapability::PerTransfer;
+        async fn next(wire: &mut mpsc::Receiver<Message>) -> Control {
+            let frame = tokio::time::timeout(Duration::from_secs(3), wire.recv()).await.unwrap().unwrap();
+            Control::parse(frame.to_text().unwrap()).unwrap()
+        }
+        async fn until(mut predicate: impl FnMut() -> bool) {
+            tokio::time::timeout(Duration::from_secs(3), async {
+                while !predicate() {
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }).await.unwrap();
+        }
+        let dir = std::env::temp_dir().join(format!("linkos-resume-live-{}", crate::peripheral_protocol::random_id()));
+        let inbox = dir.join("received");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let hub = Hub::new(dir.clone(), inbox);
+        let peer = "a".repeat(64);
+        let offer = |n: &str, resume| Control::Offer {
+            v: 1, id: n.repeat(32), name: "large.bin".into(),
+            size: protocol::RESUME_MIN_BYTES, sha256: "0".repeat(64), content: None, resume
+        };
+        let route = |session, frame: Control| hub.route(session, Message::Text(frame.text().into())).unwrap();
+        let (first, mut first_wire) = hub.attach_resume("first".into(), peer.clone(), "Peer".into(),
+            true, false, false, false, PerTransfer);
+        route("first", offer("1", true));
+        assert!(matches!(next(&mut first_wire).await, Control::Accept { .. }));
+        let chunk = protocol::chunk(&"1".repeat(32), 0, &vec![0; CHUNK]).unwrap();
+        hub.route("first", Message::Binary(chunk.into())).unwrap();
+        assert!(matches!(next(&mut first_wire).await, Control::Ack { .. }));
+        drop(first);
+        until(|| hub.resume.lock().unwrap().get(&peer).is_some_and(|slot| slot.lock().unwrap().is_some())).await;
+
+        let (active, mut wire) = hub.attach_resume("attached".into(), peer.clone(), "Peer".into(),
+            false, false, false, false, PerTransfer);
+        route("attached", offer("2", false));
+        until(|| hub.snapshot().tasks.iter().any(|p| p.id == "2".repeat(32) && p.phase == "offered")).await;
+        hub.set_resume(true).unwrap();
+        hub.request(&peer, Input::Accept("2".repeat(32))).unwrap();
+        assert!(matches!(next(&mut wire).await, Control::Accept { .. }));
+        route("attached", Control::Cancel { v: 1, id: "2".repeat(32) });
+        until(|| hub.snapshot().tasks.iter().any(|p| p.id == "2".repeat(32) && p.phase == "cancelled")).await;
+
+        route("attached", offer("3", false));
+        until(|| hub.snapshot().tasks.iter().any(|p| p.id == "3".repeat(32) && p.phase == "offered")).await;
+        hub.set_resume(false).unwrap();
+        hub.request(&peer, Input::Accept("3".repeat(32))).unwrap();
+        assert!(matches!(next(&mut wire).await, Control::ResumeAccept { offset, .. } if offset == CHUNK as u64));
+        route("attached", Control::Cancel { v: 1, id: "3".repeat(32) });
+        until(|| hub.snapshot().tasks.iter().any(|p| p.id == "3".repeat(32) && p.phase == "cancelled")).await;
+
+        let source = dir.join("source.bin");
+        std::fs::File::create(&source).unwrap().set_len(protocol::RESUME_MIN_BYTES).unwrap();
+        hub.set_resume(true).unwrap();
+        hub.send_path(&peer, source).unwrap();
+        assert!(next(&mut wire).await.resume_requested());
+        drop(active);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[tokio::test]async fn two_real_receipts_survive_same_session_and_hub_restart_with_thumbnail(){
         let dir=std::env::temp_dir().join(format!("linkos-history-engine-{}",crate::peripheral_protocol::random_id()));let inbox=dir.join("received");std::fs::create_dir_all(&inbox).unwrap();
         let hub=Hub::new(dir.join("state"),inbox.clone());hub.load().unwrap();let device="a".repeat(64);let(guard,mut rx)=hub.attach("s".into(),device.clone(),"Phone".into(),true);
         let mut cursor=std::io::Cursor::new(Vec::new());image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(200,100,image::Rgb([10,80,140]))).write_to(&mut cursor,image::ImageFormat::Png).unwrap();let bytes=cursor.into_inner();
-        for n in 1..=2 {let id=n.to_string().repeat(32);let offer=Control::Offer{v:1,id:id.clone(),name:"same.png".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(&bytes)),content:None};hub.route("s",Message::Text(offer.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Accept{..}));hub.route("s",Message::Binary(protocol::chunk(&id,0,&bytes).unwrap().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Ack{..}));hub.route("s",Message::Text(Control::Finish{v:1,id}.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Complete{..}));}
+        for n in 1..=2 {let id=n.to_string().repeat(32);let offer=Control::Offer{resume:false, v:1,id:id.clone(),name:"same.png".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(&bytes)),content:None};hub.route("s",Message::Text(offer.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Accept{..}));hub.route("s",Message::Binary(protocol::chunk(&id,0,&bytes).unwrap().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Ack{..}));hub.route("s",Message::Text(Control::Finish{v:1,id}.text().into())).unwrap();assert!(matches!(Control::parse(rx.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Complete{..}));}
         assert_eq!(hub.snapshot().tasks.len(),2);drop(guard);drop(hub);
         let restored=Hub::new(dir.join("state"),inbox);restored.load().unwrap();let rows=restored.snapshot().tasks;assert_eq!(rows.len(),2);assert!(rows.iter().all(|r|r.history));assert!(rows.iter().any(|r|r.name=="same (1).png"));
         for row in rows{let p=restored.thumbnail(&row.device_id,&row.id).unwrap();assert_eq!((p.width,p.height),(160,80));assert!(restored.received_location(&"b".repeat(64),&row.id).is_err());}
@@ -542,7 +611,7 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
         let dir=std::env::temp_dir().join(format!("linkos-completed-send-{}",crate::peripheral_protocol::random_id()));let received=dir.join("Received");std::fs::create_dir_all(&received).unwrap();let source=dir.join("empty.txt");std::fs::write(&source,b"").unwrap();let hub=Hub::new(dir.clone(),received.clone());let (guard,mut wire)=hub.attach("session".into(),"phone".into(),"phone".into(),true);
         async fn next(wire:&mut mpsc::Receiver<Message>)->Control{let m=tokio::time::timeout(Duration::from_secs(3),wire.recv()).await.unwrap().unwrap();Control::parse(m.to_text().unwrap()).unwrap()}
         let handle=hub.send_tracked("phone",source.clone()).unwrap();let offer=next(&mut wire).await;assert_eq!(offer.id(),handle.id);hub.route("session",Message::Text(Control::Accept{v:1,id:handle.id.clone()}.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Finish{..}));hub.route("session",Message::Text(Control::Complete{v:1,id:handle.id.clone()}.text().into())).unwrap();tokio::time::timeout(Duration::from_secs(3),async{while !hub.snapshot().tasks.iter().any(|p|p.phase=="completed"){tokio::time::sleep(Duration::from_millis(5)).await}}).await.unwrap();drop(handle);
-        let id="d".repeat(32);let incoming=Control::Offer{v:1,id:id.clone(),name:"incoming.txt".into(),size:0,sha256:format!("{:x}",Sha256::digest(b"")),content:None};hub.route("session",Message::Text(incoming.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Accept{..}));hub.route("session",Message::Text(Control::Finish{v:1,id:id.clone()}.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Complete{..}));assert!(hub.snapshot().tasks.iter().any(|p|p.id==id&&p.phase=="completed"));assert_eq!(std::fs::read(received.join("incoming.txt")).unwrap(),b"");drop(guard);std::fs::remove_dir_all(dir).unwrap();
+        let id="d".repeat(32);let incoming=Control::Offer{resume:false, v:1,id:id.clone(),name:"incoming.txt".into(),size:0,sha256:format!("{:x}",Sha256::digest(b"")),content:None};hub.route("session",Message::Text(incoming.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Accept{..}));hub.route("session",Message::Text(Control::Finish{v:1,id:id.clone()}.text().into())).unwrap();assert!(matches!(next(&mut wire).await,Control::Complete{..}));assert!(hub.snapshot().tasks.iter().any(|p|p.id==id&&p.phase=="completed"));assert_eq!(std::fs::read(received.join("incoming.txt")).unwrap(),b"");drop(guard);std::fs::remove_dir_all(dir).unwrap();
     }
     #[tokio::test]async fn dropping_tracked_send_before_publish_cannot_cancel_the_next_file(){
         let dir=std::env::temp_dir().join(format!("linkos-owned-send-{}",crate::peripheral_protocol::random_id()));std::fs::create_dir_all(&dir).unwrap();let source=dir.join("original.txt");std::fs::write(&source,b"original").unwrap();let hub=Hub::new(dir.clone(),dir.join("Received"));let (_guard,mut wire)=hub.attach("session".into(),"phone".into(),"phone".into(),true);

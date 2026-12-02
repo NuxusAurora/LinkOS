@@ -8,7 +8,7 @@ import java.util.Base64
 /** Deliberately small RFC6455 server adapter: one bounded, unfragmented message per frame. */
 object PeerWebSocket {
     data class Frame(val opcode:Int,val bytes:ByteArray)
-    data class Capabilities(val content:Boolean,val names:Boolean,val notifications:Boolean=false,val resumeFiles:Boolean=false, val mesh:Boolean=false)
+    data class Capabilities(val content:Boolean,val names:Boolean,val notifications:Boolean=false,val resumeFiles:Boolean=false, val mesh:Boolean=false, val resumeOffer:Boolean=false)
     fun upgrade(input:InputStream,output:OutputStream,resumeEnabled:Boolean=false):Capabilities {
         val bytes=java.io.ByteArrayOutputStream()
         var tail=0
@@ -34,15 +34,17 @@ object PeerWebSocket {
         val key=headers.getValue("sec-websocket-key")
         require(PairingProtocol.decode(key).size==16 && headers["host"]?.isNotEmpty()==true)
         val accept=Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key+"258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toByteArray(Charsets.US_ASCII)))
-        val resumeFiles=headers["x-linkos-file-resume"]=="1" || (resumeEnabled && headers["x-linkos-file-resume"]=="supported")
+        val resumeOffer = headers[TransferProtocol.RESUME_OFFER_HEADER.lowercase(java.util.Locale.ROOT)] == "1"
+        val resumeFiles = !resumeOffer && (headers["x-linkos-file-resume"] == "1" ||
+            (resumeEnabled && headers["x-linkos-file-resume"] == "supported"))
         val names=headers["x-linkos-name-sync"]=="1"
         val content=headers["x-linkos-content"]=="1"
         val notifications=headers["x-linkos-peer-notifications"]=="1"
         val mesh = headers["x-linkos-mesh"] == "1"
         output.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\nX-LinkOS-Android-Peer: 1\r\n"+
-            (if(mesh)"X-LinkOS-Mesh: 1\r\n" else "")+(if(resumeFiles)"X-LinkOS-File-Resume: 1\r\n" else "")+(if(names)"X-LinkOS-Name-Sync: 1\r\n" else "")+(if(content)"X-LinkOS-Content: 1\r\n" else "")+(if(notifications)"X-LinkOS-Peer-Notifications: 1\r\n" else "")+"\r\n").toByteArray(Charsets.US_ASCII))
+            (if(mesh)"X-LinkOS-Mesh: 1\r\n" else "")+(if(resumeOffer)"${TransferProtocol.RESUME_OFFER_HEADER}: 1\r\n" else "")+(if(resumeFiles)"X-LinkOS-File-Resume: 1\r\n" else "")+(if(names)"X-LinkOS-Name-Sync: 1\r\n" else "")+(if(content)"X-LinkOS-Content: 1\r\n" else "")+(if(notifications)"X-LinkOS-Peer-Notifications: 1\r\n" else "")+"\r\n").toByteArray(Charsets.US_ASCII))
         output.flush()
-        return Capabilities(content,names,notifications,resumeFiles,mesh)
+        return Capabilities(content,names,notifications,resumeFiles,mesh,resumeOffer)
     }
     private fun byte(input:InputStream)=input.read().also {require(it>=0){"连接已关闭"}}
     private fun readFully(input:InputStream,bytes:ByteArray) {

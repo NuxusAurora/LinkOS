@@ -353,7 +353,7 @@ async fn requested_photo_uses_exact_transfer_and_copies_only_after_hash_commit()
         .route(
             "s",
             Message::Text(
-                Control::Offer { content:None,
+                Control::Offer { resume:false, content:None,
                     v: 1,
                     id: tid.into(),
                     name: "photo.jpg".into(),

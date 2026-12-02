@@ -1,37 +1,66 @@
 package dev.linkos.app.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.linkos.core.*
 import dev.linkos.app.transfer.ReceivedFile
+import dev.linkos.core.*
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun ChatScreen(pairing:PairingState,chat:ChatState,files:List<ReceivedFile>,
-    onSend:(String)->Boolean,onCopy:(String)->Unit,onPick:(Boolean)->Unit,onOpen:(ReceivedFile)->Unit,
-    onConnection:()->Unit,transfer:TransferState,receivedFilesRequest:Int=0,
+@Composable
+fun ChatScreen(
+    pairing: PairingState,
+    chat: ChatState,
+    files: List<ReceivedFile>,
+    onSend: (String) -> Boolean,
+    onCopy: (String) -> Unit,
+    onPick: (Boolean) -> Unit,
+    onOpen: (ReceivedFile) -> Unit,
+    onConnection: () -> Unit,
+    transfer: TransferState,
+    receivedFilesRequest: Int = 0,
     shared: SharedChatState = SharedChatState(),
     onMembers: (Set<String>) -> Unit = {},
-    onSendShared: (String) -> Boolean = { false }
+    onSendShared: (String) -> Boolean = { false },
+    onCancelConnection: () -> Unit = {},
 ) {
-    var draft by rememberSaveable {mutableStateOf("")}
-    var sharedDraft by rememberSaveable {mutableStateOf("")}
-    var sharedError by remember {mutableStateOf(false)}
-    var showShared by rememberSaveable {mutableStateOf(false)}
-    var memberPicker by remember {mutableStateOf(false)}
+    var draft by rememberSaveable { mutableStateOf("") }
+    var sharedDraft by rememberSaveable { mutableStateOf("") }
+    var sharedError by remember { mutableStateOf(false) }
+    var memberPicker by remember { mutableStateOf(false) }
+    var attachments by remember { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var handledFilesRequest by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(receivedFilesRequest) {
+        if (receivedFilesRequest != handledFilesRequest) {
+            tab = 2
+            attachments = false
+            handledFilesRequest = receivedFilesRequest
+        }
+    }
+
     if (memberPicker) {
-        var selection by remember { mutableStateOf(shared.members.intersect(pairing.devices.map { it.deviceId }.toSet())) }
+        val trusted = pairing.devices.map { it.deviceId }.toSet()
+        var selection by remember { mutableStateOf(shared.members.intersect(trusted)) }
         AlertDialog(
             onDismissRequest = { memberPicker = false },
             title = { Text("共享会话成员") },
@@ -40,103 +69,369 @@ import dev.linkos.app.transfer.ReceivedFile
                     Text("在对方设备上也选中本机即可共享新消息。")
                     pairing.devices.forEach { device ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(device.deviceId in selection, enabled = device.deviceId in selection || selection.size < 8,
+                            Checkbox(
+                                device.deviceId in selection,
+                                enabled = device.deviceId in selection || selection.size < 8,
                                 onCheckedChange = { enabled ->
                                     selection = if (enabled) selection + device.deviceId else selection - device.deviceId
-                                }, modifier = Modifier.semantics { contentDescription = device.deviceName })
+                                },
+                                modifier = Modifier.semantics { contentDescription = device.deviceName },
+                            )
                             Text(device.deviceName)
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { onMembers(selection); memberPicker = false }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { memberPicker = false }) { Text("取消") } }
+            confirmButton = { TextButton(onClick = { onMembers(selection.intersect(trusted)); memberPicker = false }) { Text("保存") } },
+            dismissButton = { TextButton(onClick = { memberPicker = false }) { Text("取消") } },
         )
     }
-    var attachments by remember {mutableStateOf(false)}
-    var showFiles by rememberSaveable {mutableStateOf(false)}
-    var handledFilesRequest by rememberSaveable {mutableStateOf(0)}
-    LaunchedEffect(receivedFilesRequest) {
-        if(receivedFilesRequest!=handledFilesRequest){showFiles=true;showShared=false;attachments=false;handledFilesRequest=receivedFilesRequest}
+
+    val connecting = pairing.connectingId != null || pairing.connectingName.isNotBlank()
+    val peerId = pairing.connectedId ?: pairing.connectingId
+        ?: pairing.devices.firstOrNull { it.deviceId in pairing.onlineIds }?.deviceId
+        ?: pairing.devices.firstOrNull()?.deviceId
+    val peer = pairing.devices.firstOrNull { it.deviceId == peerId }
+    val messages = chat.messages.filter { it.peerId == peerId }
+    val showShared = tab == 1
+    val typing = WindowInsets.isImeVisible
+    val directReady = pairing.connectedId != null && chat.connectedId == pairing.connectedId
+    val attachmentReady = pairing.connectedId != null && transfer.connectedId == pairing.connectedId && !transfer.active
+    val textReady = if (showShared) shared.members.isNotEmpty() else !connecting || pairing.connectedId != null
+    val sendReady = if (showShared) shared.online.isNotEmpty() else directReady
+    val text = if (showShared) sharedDraft else draft
+    val placeholder = when {
+        showShared && shared.members.isEmpty() -> "添加成员后可发送消息"
+        showShared && shared.online.isEmpty() -> "成员上线后可发送消息"
+        !showShared && !directReady -> "连接后可发送消息"
+        else -> "输入消息"
     }
-    val peer=pairing.connectedId?:pairing.devices.firstOrNull()?.deviceId
-    val messages=chat.messages.filter {it.peerId==peer}
-    val typing=WindowInsets.isImeVisible
+
     Column(Modifier.fillMaxSize()) {
-        PhoneHeader("聊天",action={TextButton(onClick=onConnection){Text("设备")}})
-        Column(Modifier.weight(1f).padding(horizontal=20.dp)) {
-            if(!typing) {
-                if (showShared) {
-                    if (sharedError) Text("消息未发送，请重试", color = MaterialTheme.colorScheme.error)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${shared.online.size} / ${shared.members.size} 台在线", Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall)
-                        TextButton(onClick = { memberPicker = true }) { Text("成员") }
-                    }
-                } else {
-                Text(pairing.devices.firstOrNull{it.deviceId==peer}?.deviceName?:"未连接设备",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(pairing.message!="等待设备连接")Text(pairing.message,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-                if(pairing.connectedId==null)TextButton(onClick=onConnection){Text("连接设备")}
-                }
-                Row(Modifier.fillMaxWidth().padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected=!showFiles && !showShared,onClick={showFiles=false;showShared=false},label={Text("消息")})
-                    FilterChip(selected=showShared,onClick={showFiles=false;showShared=true;attachments=false},label={Text("共享会话")})
-                    FilterChip(selected=showFiles,onClick={showFiles=true;showShared=false},label={Text("收到的文件")})
+        PhoneHeader("聊天", prominent = true)
+        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+            if (!typing) {
+                ChatConnectionCard(pairing, peer, connecting, onConnection, onCancelConnection)
+                ChatTabs(tab) { selected ->
+                    tab = selected
+                    attachments = false
                 }
             }
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                if (showShared) items(shared.messages, key = { "shared-${it.sender}-${it.id}" }) { message ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (message.sender == null) Arrangement.End else Arrangement.Start) {
-                        Surface(shape = RoundedCornerShape(16.dp), color = if (message.sender == null)
-                            MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 340.dp)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(message.text)
-                                val status = if (message.sender == null) {
-                                    val delivered = message.delivery.values.count { it == "delivered" }
-                                    "$delivered / ${message.delivery.size} 台已送达"
-                                } else pairing.devices.firstOrNull { it.deviceId == message.sender }?.deviceName ?: "对端"
-                                Text(status, style = MaterialTheme.typography.labelSmall)
-                            }
-                        }
-                    }
+            if (showShared) {
+                if (sharedError) Text("消息未发送，请重试", color = MaterialTheme.colorScheme.error)
+                if (!typing) Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "${shared.online.size} / ${shared.members.size} 台在线",
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { memberPicker = true }) { Text("成员") }
                 }
-                if(!showFiles && !showShared)items(messages,key={"message-${it.id}"}) {message->
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.outgoing)Arrangement.End else Arrangement.Start) {
-                        Surface(shape=RoundedCornerShape(16.dp),color=if(message.outgoing)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,modifier=Modifier.widthIn(max=340.dp)) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text(message.text)
-                                Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Text(if(message.outgoing)when(message.status){"delivered"->"已送达";"failed"->"未送达";else->"发送中"}else pairing.devices.firstOrNull{it.deviceId==message.peerId}?.deviceName?:"对端",style=MaterialTheme.typography.labelSmall)
-                                    TextButton(onClick={onCopy(message.text)},contentPadding=PaddingValues(horizontal=8.dp)){Text("复制")}
+            }
+            val empty = when (tab) {
+                1 -> shared.messages.isEmpty()
+                2 -> files.isEmpty() && (transfer.phase != "completed" || transfer.location.isEmpty())
+                else -> messages.isEmpty()
+            }
+            if (empty) {
+                val (symbol, title, description) = when (tab) {
+                    1 -> Triple("chat", "还没有共享消息",
+                        if (shared.members.isEmpty()) "选择成员后即可共享新消息" else "发送消息，和在线成员共享")
+                    2 -> Triple("folder", "暂无收到的文件", "")
+                    else -> Triple("chat", "还没有消息",
+                        if (directReady) "发送消息开始聊天" else "连接完成后，就可以和设备互传消息和文件")
+                }
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    ChatEmptyState(symbol, title, description, compact = typing)
+                }
+            } else {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    when (tab) {
+                        1 -> items(shared.messages, key = { "shared-${it.sender}-${it.id}" }) { message ->
+                            val sent = message.sender == null
+                            val status = if (sent) {
+                                val delivered = message.delivery.values.count { it == "delivered" }
+                                "$delivered / ${message.delivery.size} 台已送达"
+                            } else pairing.devices.firstOrNull { it.deviceId == message.sender }?.deviceName ?: "对端"
+                            ChatBubble(message.text, status, sent)
+                        }
+                        2 -> {
+                            items(files, key = { "file-${it.uri}" }) { file ->
+                                OutlinedButton(onClick = { onOpen(file) }, modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(file.name)
+                                        Text(fileSize(file.size), style = MaterialTheme.typography.labelSmall)
+                                    }
                                 }
                             }
+                            if (transfer.phase == "completed" && transfer.location.isNotEmpty()) {
+                                item { Text(transfer.location, style = MaterialTheme.typography.bodySmall) }
+                            }
+                        }
+                        else -> items(messages, key = { "message-${it.id}" }) { message ->
+                            val status = if (message.outgoing) when (message.status) {
+                                "delivered" -> "已送达"
+                                "failed" -> "未送达"
+                                else -> "发送中"
+                            } else pairing.devices.firstOrNull { it.deviceId == message.peerId }?.deviceName ?: "对端"
+                            ChatBubble(message.text, status, message.outgoing, onCopy = { onCopy(message.text) })
                         }
                     }
-                }
-                if(showFiles) {
-                    if(files.isEmpty())item{Text("暂无收到的文件",style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-                    items(files,key={"file-${it.uri}"}) {file->
-                        OutlinedButton(onClick={onOpen(file)},modifier=Modifier.fillMaxWidth()) {
-                            Column(Modifier.fillMaxWidth()){Text(file.name);Text(fileSize(file.size),style=MaterialTheme.typography.labelSmall)}
-                        }
-                    }
-                    if(transfer.phase=="completed" && transfer.location.isNotEmpty())item{Text(transfer.location,style=MaterialTheme.typography.bodySmall)}
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(bottom=8.dp),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (!showShared) Box {
-                    OutlinedButton(onClick={attachments=true},enabled=pairing.connectedId!=null && !transfer.active,modifier=Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp).semantics{contentDescription="添加图片、视频或文件"},contentPadding=PaddingValues(12.dp)){Text("＋")}
-                    DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}) {
-                        DropdownMenuItem(text={Text("图片和视频")},onClick={attachments=false;onPick(true)})
-                        DropdownMenuItem(text={Text("文件")},onClick={attachments=false;onPick(false)})
+                    ChatComposerButton(
+                        "添加图片、视频或文件", attachmentReady, arrow = false,
+                        onClick = { attachments = true },
+                    )
+                    DropdownMenu(expanded = attachments && attachmentReady, onDismissRequest = { attachments = false }) {
+                        DropdownMenuItem(text = { Text("图片和视频") }, onClick = { attachments = false; onPick(true) })
+                        DropdownMenuItem(text = { Text("文件") }, onClick = { attachments = false; onPick(false) })
                     }
                 }
-                val text = if (showShared) sharedDraft else draft
-                OutlinedTextField(text,onValueChange={ if(it.toByteArray().size<=2048) { if (showShared) sharedDraft=it else draft=it } },placeholder={Text("输入消息")},modifier=Modifier.weight(1f).semantics{contentDescription="消息输入"},maxLines=3)
-                TextButton(onClick={
-                    if (showShared) { sharedError = !onSendShared(sharedDraft); if (!sharedError) sharedDraft = "" }
-                    else if(onSend(draft)) { draft=""; showFiles=false }
-                },enabled=(if (showShared) shared.online.isNotEmpty() else pairing.connectedId!=null) && ChatProtocol.validText(text),modifier=Modifier.heightIn(min=48.dp)){Text("发送")}
+                if (textReady) {
+                    OutlinedTextField(
+                        text,
+                        onValueChange = { value ->
+                            if (value.toByteArray().size <= 2048) {
+                                if (showShared) sharedDraft = value else draft = value
+                            }
+                        },
+                        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f).semantics { contentDescription = "消息输入" },
+                        shape = RoundedCornerShape(14.dp),
+                        maxLines = 3,
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surface,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                            disabledContainerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                    )
+                } else {
+                    Surface(
+                        Modifier.weight(1f).semantics(mergeDescendants = true) {
+                            contentDescription = "消息输入"
+                            disabled()
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    ) {
+                        Box(Modifier.heightIn(min = 56.dp).padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.CenterStart) {
+                            Text(placeholder, style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                ChatComposerButton("发送", sendReady && ChatProtocol.validText(text), arrow = true) {
+                    if (showShared) {
+                        sharedError = !onSendShared(sharedDraft)
+                        if (!sharedError) sharedDraft = ""
+                    } else if (onSend(draft)) {
+                        draft = ""
+                        tab = 0
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatConnectionCard(
+    pairing: PairingState,
+    peer: TrustedComputer?,
+    connecting: Boolean,
+    onManage: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val pendingDevice = pairing.devices.firstOrNull { it.deviceId == pairing.connectingId }
+    val pendingName = pairing.connectingName.ifBlank { pendingDevice?.deviceName ?: "设备" }
+    val connected = pairing.connectedId != null
+    val connectingOnly = connecting && !connected
+    val meshEndpoint = peer?.deviceId?.let { pairing.meshEndpoints[it] }
+    val title = when {
+        connected -> peer?.deviceName ?: "当前设备"
+        connectingOnly -> pendingName
+        else -> peer?.deviceName ?: "未连接设备"
+    }
+    val detail = when {
+        connected && pairing.message == "已连接 · 中继" -> pairing.message
+        connected -> "已连接".let { if (pairing.activeEndpoint.isNotBlank()) "$it · ${UsbTransport.label(pairing.activeEndpoint)}" else it }
+        connectingOnly -> pairing.message.takeIf { it.startsWith("正在") } ?: "正在连接并验证"
+        pairing.automaticPaused -> "连接已暂停"
+        meshEndpoint != null -> "组网在线 · ${UsbTransport.label(meshEndpoint)}"
+        else -> pairing.message.takeUnless { it == "等待设备连接" } ?: "等待设备连接"
+    }
+    Surface(
+        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+        shape = RoundedCornerShape(14.dp),
+        color = colors.surface,
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                ChatIconTile(
+                    if (pairing.androidPeer || connectingOnly) "phone" else "device",
+                    Modifier.size(48.dp),
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (connectingOnly) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp)
+                        if (connected || !connectingOnly && meshEndpoint != null) Canvas(Modifier.size(6.dp)) { drawCircle(colors.primary) }
+                        Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    }
+                }
+                if (connectingOnly) OutlinedButton(
+                    onClick = onCancel,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                ) { Text("取消") }
+                else TextButton(
+                    onClick = onManage,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                ) { Text(if (connected || meshEndpoint != null) "管理" else "连接设备") }
+            }
+            if (connecting && connected) {
+                HorizontalDivider(Modifier.padding(top = 6.dp), color = colors.surfaceContainerLow)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp)
+                    Text("正在连接 $pendingName", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = colors.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    TextButton(onClick = onCancel, modifier = Modifier.heightIn(min = 48.dp)) { Text("取消") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatTabs(selected: Int, onSelect: (Int) -> Unit) {
+    TabRow(
+        selectedTabIndex = selected,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.primary,
+        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+    ) {
+        listOf("消息", "共享会话", "收到的文件").forEachIndexed { index, label ->
+            Tab(
+                selected = selected == index,
+                onClick = { onSelect(index) },
+                modifier = Modifier.heightIn(min = 48.dp),
+                text = { Text(label, textAlign = TextAlign.Center) },
+                selectedContentColor = MaterialTheme.colorScheme.primary,
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChatIconTile(symbol: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.primary,
+    ) {
+        Box(contentAlignment = Alignment.Center) { PhoneSymbol(symbol) }
+    }
+}
+
+@Composable
+private fun ChatEmptyState(symbol: String, title: String, description: String, compact: Boolean) {
+    Column(
+        Modifier.padding(horizontal = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        if (!compact) ChatIconTile(symbol, Modifier.size(66.dp))
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center)
+        if (!compact && description.isNotBlank()) {
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun ChatBubble(text: String, status: String, sent: Boolean, onCopy: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sent) Arrangement.End else Arrangement.Start) {
+        Surface(
+            Modifier.widthIn(max = 340.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = if (sent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
+        ) {
+            Column(Modifier.padding(12.dp)) {
+                Text(text)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(status, style = MaterialTheme.typography.labelSmall)
+                    if (onCopy != null) TextButton(onClick = onCopy, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                        Text("复制")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChatComposerButton(label: String, enabled: Boolean, arrow: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier.size(width = 48.dp, height = 56.dp).semantics { contentDescription = label },
+        shape = RoundedCornerShape(12.dp),
+        color = when {
+            !enabled -> colors.surfaceVariant.copy(alpha = .5f)
+            arrow -> phoneActionBlue()
+            else -> colors.primaryContainer
+        },
+        contentColor = when {
+            !enabled -> colors.onSurfaceVariant.copy(alpha = .68f)
+            arrow -> colors.onPrimary
+            else -> colors.primary
+        },
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            val ink = LocalContentColor.current
+            Canvas(Modifier.size(20.dp)) {
+                val x = size.width / 2
+                val y = size.height / 2
+                val reach = size.minDimension * .34f
+                val stroke = 2.dp.toPx()
+                drawLine(ink, Offset(x, y - reach), Offset(x, y + reach), stroke, StrokeCap.Round)
+                if (arrow) {
+                    drawLine(ink, Offset(x - reach * .8f, y - reach * .2f), Offset(x, y - reach), stroke, StrokeCap.Round)
+                    drawLine(ink, Offset(x + reach * .8f, y - reach * .2f), Offset(x, y - reach), stroke, StrokeCap.Round)
+                } else {
+                    drawLine(ink, Offset(x - reach, y), Offset(x + reach, y), stroke, StrokeCap.Round)
+                }
             }
         }
     }

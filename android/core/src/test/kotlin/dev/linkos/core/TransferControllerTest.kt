@@ -70,7 +70,7 @@ class TransferControllerTest {
             override fun abort() {aborted++}
         }
     }
-    private class Connection:SecureConnection {
+    private class Connection(override val resumeOfferV1: Boolean = false):SecureConnection {
         val outgoing=Channel<SessionFrame>(8);override val serverPublicKey=byteArrayOf()
         var largestFrame=0
         override suspend fun receive():String=error("unused")
@@ -78,6 +78,63 @@ class TransferControllerTest {
         override fun sendBinary(bytes:ByteArray) {largestFrame=maxOf(largestFrame,bytes.size);check(outgoing.trySend(SessionFrame.Binary(bytes)).isSuccess)}
         override fun close() {outgoing.close()}
     }
+    @Test fun nextFileCanResumeOnTheEstablishedConnectionAndAnOfferedFileKeepsItsSetting() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val root = java.nio.file.Files.createTempDirectory("linkos-next-transfer").toFile()
+        val sink = Sink()
+        val enabled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val peer = "b".repeat(64)
+        val socket = Connection(resumeOfferV1 = true)
+        val controller = TransferController(sink, scope, resumeDir = root, resumeEnabled = enabled::get)
+        val initial = FileControl("offer", "1".repeat(32), "large.bin", TransferProtocol.RESUME_MIN_BYTES, "0".repeat(64))
+
+        suspend fun wire(control: FileControl) {
+            controller.frame(SessionFrame.Text(TransferProtocol.encode(control)))
+        }
+        suspend fun response() = withTimeout(3_000) {
+            TransferProtocol.parse((socket.outgoing.receive() as SessionFrame.Text).value)
+        }
+        suspend fun offered(offer: FileControl) {
+            wire(offer)
+            withTimeout(3_000) { controller.state.first { it.phase == "offered" && it.id == offer.id } }
+        }
+
+        try {
+            ResumeFile.open(root, peer, initial, sink).apply {
+                stream.write(ByteArray(TransferProtocol.CHUNK))
+                suspendFile()
+            }
+            controller.connected(PairingTarget("Peer", peer, ""), socket)
+            offered(initial)
+            enabled.set(true)
+            controller.accept()
+            assertEquals("accept", response().type)
+            wire(FileControl("cancel", initial.id))
+            withTimeout(3_000) { controller.state.first { it.phase == "cancelled" } }
+
+            val next = initial.copy(id = "2".repeat(32))
+            offered(next)
+            enabled.set(false)
+            controller.accept()
+            assertEquals(FileControl("resume_accept", next.id, offset = TransferProtocol.CHUNK.toLong()), response())
+            wire(FileControl("cancel", next.id))
+            withTimeout(3_000) { controller.state.first { it.phase == "cancelled" } }
+
+            ResumeFile.open(root, peer, initial, sink).apply {
+                stream.write(ByteArray(TransferProtocol.CHUNK))
+                suspendFile()
+            }
+            val requested = initial.copy(id = "3".repeat(32), resume = true)
+            offered(requested)
+            controller.accept()
+            assertEquals(FileControl("resume_accept", requested.id, offset = TransferProtocol.CHUNK.toLong()), response())
+        } finally {
+            controller.disconnected(socket)
+            scope.coroutineContext.job.cancelAndJoin()
+            root.deleteRecursively()
+        }
+    }
+
     @Test fun trustedAutoReceiveCompletesWithoutUiAcceptance()=runBlocking {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default);val sink=Sink();val sender=TransferController(Sink(),scope);val receiver=TransferController(sink,scope,autoReceive={true});val a=Connection();val b=Connection()
         try {
@@ -86,6 +143,7 @@ class TransferControllerTest {
             val bytes=ByteArray(100000){(it%251).toByte()}
             sender.send(object:SelectedFile {override val name="自动接收.txt";override fun open()=ByteArrayInputStream(bytes)})
             withTimeout(5000){sender.state.first {it.phase=="completed"}};assertArrayEquals(bytes,sink.committed)
+            assertTrue(sender.state.value.userInitiated);assertFalse(receiver.state.value.userInitiated)
         }finally {sender.disconnected(a);receiver.disconnected(b);scope.cancel()}
     }
     @Test fun chunksRequireAcceptanceAndBothDirectionsCompleteWithMatchingContent()= runBlocking {
@@ -97,8 +155,10 @@ class TransferControllerTest {
                 val sender=if(reverse) right else left;val receiver=if(reverse) left else right;val sink=if(reverse) leftSink else rightSink
                 val bytes=ByteArray(200000) {(it%251).toByte()}
                 sender.send(object:SelectedFile {override val name="视频.mp4";override fun open()=ByteArrayInputStream(bytes)})
-                withTimeout(5000) {receiver.state.first {it.phase=="offered"}};assertNull(sink.committed)
+                val offered=withTimeout(5000) {receiver.state.first {it.phase=="offered"}}
+                assertFalse(offered.userInitiated);assertNull(sink.committed)
                 receiver.accept();withTimeout(5000) {sender.state.first {it.phase=="completed"}}
+                assertTrue(receiver.state.value.userInitiated)
                 assertArrayEquals(bytes,sink.committed);assertEquals(bytes.size.toLong(),receiver.state.value.bytes)
             }
             assertTrue(a.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER);assertTrue(b.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER)

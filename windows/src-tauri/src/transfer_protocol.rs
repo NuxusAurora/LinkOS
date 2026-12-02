@@ -1,5 +1,20 @@
 use serde::{Deserialize, Serialize};
 pub const CHUNK: usize = 65536;
+pub const RESUME_MIN_BYTES: u64 = 64 * 1024 * 1024;
+pub const RESUME_OFFER_HEADER: &str = "x-linkos-file-resume-offer";
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum ResumeCapability { None, Legacy, PerTransfer }
+
+fn is_false(value: &bool) -> bool { !*value }
+
+fn present_resume<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<bool, D::Error> {
+    if bool::deserialize(deserializer)? {
+        Ok(true)
+    } else {
+        Err(serde::de::Error::custom("resume must be true when present"))
+    }
+}
 pub const WINDOW_BYTES: u64 = 16 * CHUNK as u64;
 pub const ACK_BYTES: u64 = 4 * CHUNK as u64;
 pub fn valid_ack(offset:u64,confirmed:u64,sent:u64,size:u64,window:bool)->bool {
@@ -38,7 +53,8 @@ pub fn valid_name(name: &str) -> bool {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum Control {
-    #[serde(rename="offer")] Offer { v: u8, id: String, name: String, size: u64, sha256: String, #[serde(default,skip_serializing_if="Option::is_none",deserialize_with="present_content")] content:Option<Content> },
+    #[serde(rename="offer")] Offer { v: u8, id: String, name: String, size: u64, sha256: String, #[serde(default,skip_serializing_if="Option::is_none",deserialize_with="present_content")] content:Option<Content>,
+        #[serde(default,skip_serializing_if="is_false",deserialize_with="present_resume")] resume: bool },
     #[serde(rename="resume_accept")] ResumeAccept { v:u8,id:String,offset:u64 },
     #[serde(rename="accept")] Accept { v: u8, id: String },
     #[serde(rename="reject")] Reject { v: u8, id: String },
@@ -49,6 +65,7 @@ pub enum Control {
     #[serde(rename="error")] Error { v: u8, id: String, code: String },
 }
 impl Control {
+    pub fn resume_requested(&self) -> bool { matches!(self, Self::Offer { resume: true, .. }) }
     pub fn content(&self)->Option<&Content>{match self{Self::Offer{content,..}=>content.as_ref(),_=>None}}
     pub fn id(&self) -> &str { match self { Self::Offer{id,..}|Self::ResumeAccept{id,..}|Self::Accept{id,..}|Self::Reject{id,..}|Self::Ack{id,..}|Self::Finish{id,..}|Self::Complete{id,..}|Self::Cancel{id,..}|Self::Error{id,..} => id } }
     pub fn validate(&self) -> Result<(), String> {
@@ -56,6 +73,7 @@ impl Control {
         if *v != 1 || !valid_id(self.id()) { return Err("文件协议版本或任务标识无效".into()); }
         match self {
             Self::Offer{name,size,sha256,content,..} if !valid_name(name) || *size > MAX_FILE || sha256.len()!=64 || !sha256.bytes().all(|b|b.is_ascii_digit()||(b'a'..=b'f').contains(&b)) || content.as_ref().is_some_and(|c|!c.valid(*size)) => Err("文件名称、大小、用途或校验值无效".into()),
+            Self::Offer { size, content, resume: true, .. } if *size < RESUME_MIN_BYTES || content.is_some() => Err("此文件不支持续传".into()),
             Self::ResumeAccept{offset,..}|Self::Ack{offset,..} if *offset > MAX_FILE => Err("文件偏移无效".into()),
             Self::Error{code,..} if !["busy","invalid","storage","checksum","timeout","source","disconnected"].contains(&code.as_str()) => Err("错误代码无效".into()),
             _ => Ok(())
@@ -82,6 +100,20 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
 #[cfg(test)] mod tests {
     use super::*;
     #[test]
+    fn shared_resume_offer_vectors() {
+        let contract: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
+        let vectors = &contract["resume_offer_vectors"];
+        for (index, value) in vectors["valid"].as_array().unwrap().iter().enumerate() {
+            let offer = Control::parse(value.as_str().unwrap()).unwrap();
+            assert_eq!(offer.resume_requested(), index == 1);
+            assert_eq!(Control::parse(&offer.text()).unwrap().resume_requested(), index == 1);
+        }
+        for value in vectors["invalid"].as_array().unwrap() {
+            assert!(Control::parse(value.as_str().unwrap()).is_err(), "{value}");
+        }
+    }
+
+    #[test]
     fn shared_file_size_limits() {
         let contract: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
         assert_eq!(contract["limits"]["file_bytes"].as_u64().unwrap(), MAX_FILE);
@@ -92,7 +124,7 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
             let valid = vector[1].as_bool().unwrap();
             for content in [None, Some(Content::for_name("large.bin", "save"))] {
                 let offer = Control::Offer {
-                    v: 1, id: id.into(), name: "large.bin".into(), size,
+                    resume:false, v: 1, id: id.into(), name: "large.bin".into(), size,
                     sha256: "0".repeat(64), content,
                 };
                 assert_eq!(Control::parse(&offer.text()).is_ok(), valid, "offer size {size}");
@@ -124,7 +156,7 @@ pub fn decode(data: &[u8]) -> Result<(&str,u64,&[u8]),String> {
         let j:serde_json::Value=serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap();
         for v in j["media_vectors"]["valid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_ok(),"{v}")}
         for v in j["media_vectors"]["invalid"].as_array().unwrap(){assert!(Control::parse(v.as_str().unwrap()).is_err(),"{v}")}
-        let text=Control::Offer{v:1,id:"a".repeat(32),name:"file.txt".into(),size:0,sha256:"0".repeat(64),content:None}.text();assert!(!text.contains("content"));
+        let text=Control::Offer{resume:false, v:1,id:"a".repeat(32),name:"file.txt".into(),size:0,sha256:"0".repeat(64),content:None}.text();assert!(!text.contains("content"));
     }
     #[test] fn shared_vectors_and_malicious_inputs() {
         let json: serde_json::Value = serde_json::from_str(include_str!("../../../protocol/transfer-v1.json")).unwrap(); let v=&json["vectors"];

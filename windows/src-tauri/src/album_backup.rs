@@ -322,7 +322,7 @@ mod tests {
                     }
                     "album_fetch"=>{
                         let tid=random_id();phone.route("album-test",&serde_json::json!({"v":1,"type":"peripheral_delivery","id":id,"transfer":tid}).to_string()).unwrap();
-                        let data=b"abc";let offer=Control::Offer{v:1,id:tid.clone(),name:format!("{tid}.bin"),size:3,sha256:format!("{:x}",Sha256::digest(data)),content:None};
+                        let data=b"abc";let offer=Control::Offer{resume:false, v:1,id:tid.clone(),name:format!("{tid}.bin"),size:3,sha256:format!("{:x}",Sha256::digest(data)),content:None};
                         files.route("album-test",Message::Text(offer.text().into())).unwrap();
                         assert!(matches!(Control::parse(file_out.recv().await.unwrap().to_text().unwrap()).unwrap(),Control::Accept{..}));
                         files.route("album-test",Message::Binary(fp::chunk(&tid,0,data).unwrap().into())).unwrap();file_out.recv().await.unwrap();

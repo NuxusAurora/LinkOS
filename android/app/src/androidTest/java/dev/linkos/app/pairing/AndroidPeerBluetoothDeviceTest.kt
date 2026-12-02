@@ -45,7 +45,9 @@ class AndroidPeerBluetoothDeviceTest {
         fun dial(id: String): SecureConnection {
             val socket = Socket(listener.inetAddress, listener.localPort).apply { soTimeout = 7_000 }
             try {
-                return AndroidPeerBluetoothSession.openClient(id, addresses[0], socket.getInputStream(), socket.getOutputStream(), socket)
+                return AndroidPeerBluetoothSession.openClient(id, addresses[0], socket.getInputStream(), socket.getOutputStream(), socket).also {
+                    assertTrue("pinned Android RFCOMM negotiates per-transfer resume", it.resumeOfferV1)
+                }
             } catch (error: Exception) {
                 socket.close()
                 throw error

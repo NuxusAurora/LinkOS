@@ -53,7 +53,8 @@ class LinkRuntime(val app:Application) {
         check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
     }).apply {restore(preferences.getBoolean("clipboard-enabled",true),preferences.getBoolean("clipboard-pending",false))}
     val mediaClipboard=dev.linkos.app.clipboard.AndroidMediaClipboard(app,fileAccess,clipboardAccess,clipboard,scope)
-    val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)},resumeDir=app.cacheDir.resolve("file-resume"))
+    val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)},
+        resumeDir=app.cacheDir.resolve("file-resume"), resumeEnabled={preferences.getBoolean("file-resume",false)})
     val resumeEnabled=MutableStateFlow(preferences.getBoolean("file-resume",false))
     fun setFileResume(value:Boolean){
         preferences.edit().putBoolean("file-resume",value).apply()

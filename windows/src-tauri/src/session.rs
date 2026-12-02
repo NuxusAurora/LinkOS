@@ -1,4 +1,5 @@
 use crate::{identity::Identity, session_protocol::{self as protocol, Auth, PairingQr}, trust::{TrustStore, TrustedDevice}};
+use crate::transfer_protocol::{ResumeCapability, RESUME_OFFER_HEADER};
 use futures_util::{SinkExt, StreamExt};
 use serde::Serialize;
 use std::{collections::BTreeMap, net::Ipv4Addr, path::PathBuf, sync::{Arc, Mutex}, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
@@ -347,7 +348,7 @@ impl SessionService {
         if self.bluetooth_task.as_ref().is_some_and(ServiceTask::running) {return Err("蓝牙服务已经开启".into());}
         self.stop_bluetooth().await;
         let mut identity=Identity::load(&self.dir,vec![])?;
-        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::MESH_ALPN.to_vec(),protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
+        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::RESUME_OFFER_ALPN.to_vec(),protocol::MESH_ALPN.to_vec(),protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
         let shared=self.shared_state()?;
         {
             let state = shared.lock().map_err(|_|"状态不可用")?;
@@ -629,7 +630,7 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
         Some((socket.local_addr().map_err(|_|"本机地址不可用")?.ip(), socket.peer_addr().map_err(|_|"对端地址不可用")?.ip(), tls.clone()))
     } else {None};
     let resume_allowed=shared.lock().map_err(|_|"状态不可用")?.files.resume_enabled();
-    let mut resume_files=false;
+    let mut resume_capability = ResumeCapability::None;
     let mut mesh=false;
     let mut speed_enabled=false;
     let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch)=timeout(Duration::from_secs(15),async {
@@ -657,8 +658,13 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
             automatic_audio=!media_path && req.headers().get("x-linkos-experience").is_some_and(|v|v=="1");
             route_switch=!media_path && req.headers().get("x-linkos-route-switch").is_some_and(|v|v=="1");
             if route_switch {response.headers_mut().insert("x-linkos-route-switch","1".parse().unwrap());}
-            resume_files=lan.is_some() && !media_path && req.headers().get("x-linkos-file-resume").is_some_and(|v|v=="1" || (resume_allowed && v=="supported"));
-            if resume_files {response.headers_mut().insert("x-linkos-file-resume","1".parse().unwrap());}
+            if !media_path && req.headers().get(RESUME_OFFER_HEADER).is_some_and(|v| v == "1") {
+                resume_capability = ResumeCapability::PerTransfer;
+                response.headers_mut().insert(RESUME_OFFER_HEADER, "1".parse().unwrap());
+            } else if lan.is_some() && !media_path && req.headers().get("x-linkos-file-resume").is_some_and(|v| v == "1" || (resume_allowed && v == "supported")) {
+                resume_capability = ResumeCapability::Legacy;
+                response.headers_mut().insert("x-linkos-file-resume", "1".parse().unwrap());
+            }
             speed_enabled=lan.is_some() && !media_path && req.headers().get("x-linkos-speed").is_some_and(|v|v=="1");
             if speed_enabled {
                 response.headers_mut().insert("x-linkos-speed","1".parse().unwrap());
@@ -689,7 +695,7 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
         Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch,lan.filter(|_|speed_enabled),resume_files,mesh).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch,lan.filter(|_|speed_enabled),resume_capability,mesh).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -702,14 +708,20 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm:
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
                 let Some(stream)=timeout(Duration::from_secs(15),bluetooth_bootstrap(stream,&shared)).await.map_err(|_|"蓝牙查找超时")?? else {return Ok(());};
                 let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
-                let mesh=stream.get_ref().1.alpn_protocol()==Some(protocol::MESH_ALPN);
+                let alpn = stream.get_ref().1.alpn_protocol();
+                let resume_capability = if alpn == Some(protocol::RESUME_OFFER_ALPN) {
+                    ResumeCapability::PerTransfer
+                } else {
+                    ResumeCapability::None
+                };
+                let mesh = resume_capability == ResumeCapability::PerTransfer || alpn == Some(protocol::MESH_ALPN);
                 let route_switch=mesh || stream.get_ref().1.alpn_protocol()==Some(protocol::ROUTE_SWITCH_ALPN);
                 let call_notifications=route_switch || stream.get_ref().1.alpn_protocol()==Some(protocol::CALL_NOTIFICATIONS_ALPN);
                 let content_v1=call_notifications || stream.get_ref().1.alpn_protocol()==Some(protocol::CONTENT_ALPN);
                 let name_sync=content_v1 || stream.get_ref().1.alpn_protocol()==Some(protocol::NAME_SYNC_ALPN);
                 let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
                 let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
-                authenticated_modules(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications,false,false,false,false,0,route_switch,None,false,mesh).await
+                authenticated_modules(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications,false,false,false,false,0,route_switch,None,resume_capability,mesh).await
             };let _=run.await;});
             tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
         }
@@ -729,9 +741,9 @@ async fn authenticated_call_capabilities<S:tokio::io::AsyncRead+tokio::io::Async
     authenticated_transfer_window(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,false,false).await
 }
 async fn authenticated_transfer_window<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool)->Result<(),String>{
-    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false,0,false,None,false,false).await
+    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false,0,false,None,ResumeCapability::None,false).await
 }
-async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool,reverse_desktop_v1:u8,route_switch:bool,lan:Option<crate::lan_speed::Route>,resume_files:bool,mesh_enabled:bool)->Result<(),String>{
+async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool,reverse_desktop_v1:u8,route_switch:bool,lan:Option<crate::lan_speed::Route>,resume_capability:ResumeCapability,mesh_enabled:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
     let (speed_tx,mut speed_rx)=watch::channel(0u64);
     let (route_tx,mut route_rx)=watch::channel(None::<&'static str>);
@@ -786,7 +798,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     }
     let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
     let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.receives_automatically(&id))};
-    let (_files_guard,mut output)=files.attach_resume(session_id.clone(),id.clone(),name,auto_receive,content_v1,transfer_window && protocol::broadband(transport),transfer_stream && protocol::broadband(transport),resume_files);
+    let (_files_guard,mut output)=files.attach_resume(session_id.clone(),id.clone(),name,auto_receive,content_v1,transfer_window && protocol::broadband(transport),transfer_stream && protocol::broadband(transport),resume_capability);
     let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
     let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
     let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
