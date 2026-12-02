@@ -1,5 +1,11 @@
 # 共享文本剪贴板与短信验证码维护
 
+## Android 系统选词菜单（2026-12-02）
+
+标准选词工具栏可能只报告菜单打开和关闭，点击「复制」没有单独的无障碍点击事件。ClipboardCopyGesture 继续识别明确标为复制的按钮（含布局与图片按钮），另在同一共享会话内记住有「复制」动作的菜单来源包和时间。菜单须在十秒内关闭，随后 1.2 秒内收到系统包 com.android.systemui 的 ViewGroup 文本复制公告，内容精确匹配该系统包当前语言的 clipboard_text_copied 资源。资源缺失时跳过此路径。选择文字、菜单出现、普通应用通知单独均不能启动读取。
+
+MirrorAccessibilityService 从系统包资源解析提示，不取窗口节点。ChatService 拥有紧凑胶囊的短焦点并在读取后立即释放；AndroidClipboard 仍校验新单条纯文本与实际焦点，Controller 负责订阅、去重及回执。修改事件类型时同时核对 mirror_accessibility.xml、服务、识别器与 CopyGestureDeviceTest。独立 UID 的 ClipboardSourceActivity 用真正的系统选词菜单；只有测试 APK 使用 WindowInspector 定位自己窗口内的按钮。各厂商公告、常用 App、实际 Windows 粘贴按 RD-089 验收。
+
 ## 全组网剪贴板（2026-12-01）
 
 组端点由已认证邻居发现并建立端到端连接。普通文本、图片和视频按当前开启共享的端点分别投递，可跨未直接绑定的设备。群通道的剪贴板只接受 mode、普通 text 与 ack。Android 的 GroupClipboard 与 Windows Hub::attach_group 分别拥有每个连接的接收状态、限速、去重和回执。一次本地复制同时遇到私聊和组通道时优先使用组订阅。验证码保留给原来的私聊会话，系统标记的敏感 Android 文本不进入组广播。组连接不能修改远端设置。
