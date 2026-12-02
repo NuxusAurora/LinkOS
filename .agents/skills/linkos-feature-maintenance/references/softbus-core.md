@@ -1,5 +1,7 @@
 # LinkOS 软总线核心
 
+设备首页本机连接开关通过 `LinkRuntime.setConnectionEnabled` 保存独立的 `device-connection-enabled` 偏好，并由 `PairingController` 拒绝已关闭状态下的恢复、绑定、切换和自动重连。运行时立即关闭 Wi-Fi 与蓝牙监听、活动会话和组网通道。开启时按保存的传输偏好和前后台条件恢复。系统无线电开关和设备信任记录仍由原入口管理。修改后运行 PairingControllerTest 的 masterSwitch 回归，以及 Android ConnectionSwitchDeviceTest 的实际监听启停回归。
+
 2026-10-28 用户授权本应用手机/电脑自动选路与断线恢复；设计见 `docs/plans/SoftBus_Core.md`。这是复用现有可信会话的首版，不宣称OpenHarmony互通或业务无损迁移。
 
 ## 入口与边界

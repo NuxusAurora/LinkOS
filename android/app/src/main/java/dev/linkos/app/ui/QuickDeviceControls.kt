@@ -104,7 +104,7 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
     }
     val headphones=remember(menu,revision){ AudioShareService.headphones(context) }
     var headphone by rememberSaveable { mutableIntStateOf(preferences.getInt("headphone",-1)) }
-    val folderOn=remember(peer,revision){peer!=null && !folders.paused(peer) && ((Environment.isExternalStorageManager() && folders.allEnabled(peer)) || folders.names(peer).isNotEmpty())}
+    val folderOn=remember(peer,revision){peer!=null && folders.active(peer)}
     fun active(item:Quick)=when(item){
         Quick.Audio -> meshAudio.ready || audio.phase=="streaming"
         Quick.Camera -> peripherals.camera
@@ -180,12 +180,14 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
                 }
                 Quick.Folders -> {
                     check(peer!=null){"请先连接电脑"}
-                    if(folderOn)runtime.peripheralAccess.pauseSharing(peer) else {
-                        if(folders.paused(peer))folders.pause(peer,false)
-                        if(folders.names(peer).isEmpty()){
-                            folders.setAll(peer,true)
-                            if(!Environment.isExternalStorageManager()) storagePermission()
+                    when {
+                        folderOn -> runtime.peripheralAccess.pauseSharing(peer)
+                        folders.wantsAll(peer) -> {
+                            folders.pause(peer,false)
+                            if(!Environment.isExternalStorageManager())storagePermission()
                         }
+                        folders.hasSelection(peer) -> folders.pause(peer,false)
+                        else -> context.startActivity(dev.linkos.app.peripherals.FolderSelectionActivity.intent(context,peer,start=true))
                     }
                     revision++
                 }
@@ -222,6 +224,24 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
         }
     }
     val item=menu ?: return
+    if(item==Quick.Folders){
+        Dialog(onDismissRequest={menu=null}){
+            Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh){
+                Column(Modifier.fillMaxWidth().padding(16.dp)){
+                    val all=peer?.let(folders::wantsAll)
+                    Option("共享所有文件夹",all==true,peer!=null){
+                        peer?.let { runtime.peripheralAccess.chooseFolderScope(it,null);revision++ }
+                        menu=null
+                    }
+                    Option("共享指定文件夹",all==false,peer!=null){
+                        menu=null
+                        peer?.let { context.startActivity(dev.linkos.app.peripherals.FolderSelectionActivity.intent(context,it)) }
+                    }
+                }
+            }
+        }
+        return
+    }
     Dialog(onDismissRequest={menu=null}) {
         Surface(shape=RoundedCornerShape(26.dp),color=MaterialTheme.colorScheme.surfaceContainerHigh){
             Column(Modifier.fillMaxWidth().heightIn(max=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp*0.85f).padding(20.dp)){
@@ -306,7 +326,7 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
                         peripherals.audioChoices.forEach { output->Option(output.name,false,true){runtime.peripherals.selectAudio(output.id);menu=null} }
                     }
                 }
-                if(item in setOf(Quick.Folders,Quick.Screen,Quick.Games)){
+                if(item in setOf(Quick.Screen,Quick.Games)){
                     TextButton(onClick={menu=null;navigate(item.page)},modifier=Modifier.fillMaxWidth()){
                         Text(if(item==Quick.Games)"打开游戏" else "更多设置")
                     }

@@ -196,3 +196,5 @@ PeripheralActivity的自动启动在onPostResume后投递到窗口队列，避�
 QuickDeviceControls 连接现有控制器。摄像头和麦克风在首页申请相应运行时权限，绑定当时的电脑。电脑接受与本次 startLocal 匹配的请求后，PhonePeripherals 直接启动 CaptureService，卡片以实际媒体流回执变蓝。摄像头卡片只有点按，麦克风保留长按选择输入；停止只针对该请求。电脑主动请求继续走 PeripheralActivity 接收流程。长按麦克风可选 AudioManager 枚举的输入，AudioRecord 初始化时应用选择，设备消失报错。共享文件夹按当前可信电脑的授权和真实存储权限显示开启；长按可进选择目录。AudioShareConsentActivity 的手动授权请求按进入时的可信电脑核对，手机声音沿用系统共享确认。ReverseDesktopActivity 首次获得焦点时发起传统模式，失焦释放。维护设备首页验证用 PhoneLayoutDeviceTest 和 FolderSharingLayoutDeviceTest。
 
 MainActivity 由实际采集状态驱动 CaptureOperationBanner。启停时按顶部对齐展开或收拢高度，同时渐显渐隐；ReceiveFileOpenDeviceTest 验证内容在两个方向经过多个中间位置。
+
+共享文件夹长按菜单由 QuickDeviceControls 绘制，仅含“共享所有文件夹”和“共享指定文件夹”。FolderSelectionActivity 给同一可信电脑编辑只读 SAF 目录列表，首次直接进入系统目录选择器，有现存目录时可增删；保存才更新范围，返回保留旧选择。PhoneFolders 分开存储范围与暂停状态；曾授权的显式目录保留兼容，开启指定模式不会请求所有文件权限。PhonePeripherals 在范围变更时撤销旧的目录/相册请求和句柄，界面不处理文件协议。FolderQuickModeDeviceTest 复验真实 DocumentsUI、取消、隔离保存和暂停/恢复。

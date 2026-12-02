@@ -49,7 +49,7 @@ interface SessionExtension {
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false, val localBluetoothReady:Boolean=false, val bluetoothPairingQr:Boolean=false, val peerCode:String="", val meshEndpoints: Map<String,String> = emptyMap(), val pairingRevision: Int = 0,
-    val connectingId: String? = null, val connectingName: String = "", val mobileNeighbours:Set<String> = emptySet()) {
+    val connectingId: String? = null, val connectingName: String = "", val mobileNeighbours:Set<String> = emptySet(), val connectionEnabled:Boolean=true) {
     fun isMobile(id:String) = if(id==connectedId) androidPeer else id in mobileNeighbours
     fun preferredOnline() = devices.filter { it.deviceId in onlineIds }.minWithOrNull(
         compareBy<TrustedComputer> { isMobile(it.deviceId) }.thenBy { it.deviceId!=connectedId })
@@ -99,6 +99,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     fun showPairing() = showPairing(bluetooth = !state.value.policy.wifi || state.value.localEndpoint.isEmpty())
     fun showBluetoothPairing() = showPairing(bluetooth = true)
     private fun showPairing(bluetooth: Boolean) {
+        if(!connectionAllowed())return
         val snapshot = state.value
         if (!snapshot.loaded) return
         if (!bluetooth && (!snapshot.policy.wifi || snapshot.localEndpoint.isEmpty())) {
@@ -390,14 +391,36 @@ class PairingController(private val store: ComputerStore, private val identity: 
             withTimeoutOrNull(waitMillis){automaticWake.receive()}
         }
     } }
+    fun setConnectionEnabled(enabled:Boolean) {
+        if(state.value.connectionEnabled==enabled)return
+        mutable.value=state.value.copy(connectionEnabled=enabled)
+        if(enabled) {
+            allowAutomatic()
+        } else {
+            automaticActive=false
+            hidePairing()
+            mesh?.configure(false,state.value)
+            closeConnection()
+            mutable.value=state.value.copy(automaticPaused=true,message="本机连接已关闭")
+        }
+    }
+
+    private fun connectionAllowed():Boolean {
+        if(state.value.connectionEnabled)return true
+        message("请先开启本机连接")
+        return false
+    }
+
     fun setAutomaticActive(active: Boolean) {
-        val changed=automaticActive!=active
-        automaticActive = active
-        mesh?.configure(active, state.value)
-        if(active && changed)automaticWake.trySend(Unit)
-        if (!active && (connection != null || job?.isActive == true || lookupJob?.isActive == true || extraPairJob?.isActive == true || incomingPending.isNotEmpty())) closeConnection()
+        val enabled=active && state.value.connectionEnabled
+        val changed=automaticActive!=enabled
+        automaticActive = enabled
+        mesh?.configure(enabled, state.value)
+        if(enabled && changed)automaticWake.trySend(Unit)
+        if (!enabled && (connection != null || job?.isActive == true || lookupJob?.isActive == true || extraPairJob?.isActive == true || incomingPending.isNotEmpty())) closeConnection()
     }
     fun allowAutomatic() {
+        if(!state.value.connectionEnabled)return
         automaticBlocked.clear()
         softBus.reset()
         mutable.value = state.value.copy(automaticPaused = false, message = "等待设备连接")
@@ -426,6 +449,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
 
     fun joinDevice(device: TrustedComputer) {
+        if(!connectionAllowed())return
         val saved = state.value.devices.firstOrNull { it.deviceId == device.deviceId } ?: return
         if (!hasOnlineConnections() || state.value.connectedId == saved.deviceId) {
             resume(saved)
@@ -443,6 +467,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
 
     fun pair(qr: String) {
+        if(!connectionAllowed())return
         if (!state.value.loaded || removing || extraPairJob?.isActive == true || state.value.keySearching) return
         try {
             val target = PairingProtocol.parseQr(qr, now())
@@ -462,6 +487,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     fun pairKey(input: String) {
+        if(!connectionAllowed())return
         if (!state.value.loaded || removing || state.value.busy) return
         val key = try { PairingKeyProtocol.normalize(input) } catch (_: Exception) { message("请输入对方设备显示的 5 位配对码"); return }
         val resolver = keyResolver ?: run { message("此版本不支持配对码绑定"); return }
@@ -515,6 +541,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
 
     fun resume(device: TrustedComputer, address: String = device.endpoint) {
+        if(!connectionAllowed())return
         if (!state.value.loaded || removing) return
         try {
             val saved = state.value.devices.first { it.deviceId == device.deviceId }
@@ -528,6 +555,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     }
     /** One explicit user command: select a route and replace the authenticated session. */
     fun switchUsb(device:TrustedComputer):Boolean {
+        if(!connectionAllowed())return false
         if(!state.value.loaded || state.value.busy || removing)return false
         val saved=state.value.devices.firstOrNull {it.deviceId==device.deviceId}?:return false
         mutable.value=state.value.copy(policy=state.value.policy.copy(usb=true),automaticPaused=false)
@@ -536,6 +564,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         return true
     }
     fun switchTransport(device: TrustedComputer, bluetooth: Boolean, address: String = ""): Boolean {
+        if(!connectionAllowed())return false
         if (!state.value.loaded || state.value.busy || removing) return false
         val saved = state.value.devices.firstOrNull { it.deviceId == device.deviceId } ?: return false
         val endpoints = try { TransportPolicy.endpoints(saved.endpoint, saved.alternateEndpoint, address) }
@@ -570,6 +599,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if (!policy.wifi && !policy.bluetooth && !policy.usb) { closeConnection(); message("连接通道均已关闭") }
     }
     private fun connect(target: PairingTarget, preferredBluetooth: Boolean? = null, preferredUsb:Boolean=false) {
+        if(!connectionAllowed())return
         closeConnection(cancelIncoming=false)
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty() && !(target.token.isEmpty() && (meshBusiness != null || state.value.policy.wifi && trustedResolver!=null))) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }

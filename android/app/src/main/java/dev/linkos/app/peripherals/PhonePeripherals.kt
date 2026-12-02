@@ -119,6 +119,11 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
         folders.pause(peer,true)
         cancelFolderRequests(peer)
     }
+    fun chooseFolderScope(peer:String,trees:List<android.net.Uri>?,start:Boolean=false) {
+        check(controller.state.value.connectedId==peer){"电脑已断开"}
+        if(trees==null)folders.chooseAll(peer) else folders.chooseSelected(peer,trees,start)
+        cancelFolderRequests(peer)
+    }
     fun unshare(peer:String) {
         folders.remove(peer)
         cancelFolderRequests(peer)

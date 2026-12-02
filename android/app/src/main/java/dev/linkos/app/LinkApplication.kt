@@ -107,8 +107,11 @@ class LinkRuntime(val app:Application) {
         meshBusiness=PeerSessionRouter(
             SessionRouter(listOf(NotificationProtocol::handles to notifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat))))
-    internal val disconnectTimes=dev.linkos.app.pairing.DeviceDisconnectTimes(
-        scope,controller.state,app.getSharedPreferences("device-disconnect-times",0)).state
+    init { controller.setConnectionEnabled(preferences.getBoolean("device-connection-enabled",true)) }
+    private val deviceHistory=dev.linkos.app.pairing.DeviceDisconnectTimes(
+        scope,controller.state,app.getSharedPreferences("device-disconnect-times",0))
+    internal val disconnectTimes=deviceHistory.state
+    internal val rememberedPhones=deviceHistory.mobileDevices
     val peerListener=AndroidPeerListener(app,controller,identity,scope)
     private val bluetoothPeerListener=dev.linkos.app.pairing.AndroidPeerBluetoothListener(app,controller,identity,scope)
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
@@ -173,6 +176,12 @@ class LinkRuntime(val app:Application) {
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){
         foregroundStop?.cancel();foregroundStop=null
+        if(!controller.state.value.connectionEnabled) {
+            controller.setAutomaticActive(false)
+            peerListener.active(false)
+            bluetoothPeerListener.active(false)
+            return
+        }
         if (connectionActivity()) {
             controller.setAutomaticActive(true)
             val policy = controller.state.value.policy
@@ -186,6 +195,15 @@ class LinkRuntime(val app:Application) {
                 bluetoothPeerListener.active(false)
             }
         }
+    }
+    fun setConnectionEnabled(enabled:Boolean) {
+        if(controller.state.value.connectionEnabled==enabled)return
+        if(!preferences.edit().putBoolean("device-connection-enabled",enabled).commit()) {
+            controller.message("无法保存本机连接设置")
+            return
+        }
+        controller.setConnectionEnabled(enabled)
+        refreshConnectionActivity()
     }
     fun setTransports(wifi:Boolean,bluetooth:Boolean){
         preferences.edit().putBoolean("wifi-enabled",wifi).putBoolean("bluetooth-enabled",bluetooth).apply()

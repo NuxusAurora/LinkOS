@@ -17,6 +17,8 @@ internal class DeviceDisconnectTimes(
         (value as? Long)?.let { id to it }
     }.toMap())
     val state=mutable.asStateFlow()
+    private val phones=MutableStateFlow(preferences.getStringSet("mobile-devices",emptySet()).orEmpty().toSet())
+    val mobileDevices=phones.asStateFlow()
 
     init {
         scope.launch {
@@ -25,6 +27,11 @@ internal class DeviceDisconnectTimes(
                 if(!snapshot.loaded)return@collect
                 val online=snapshot.onlineIds
                 val known=snapshot.devices.mapTo(HashSet()) {it.deviceId}
+                val mobile=(phones.value.intersect(known)-online)+online.filter(snapshot::isMobile)
+                if(mobile!=phones.value){
+                    preferences.edit().putStringSet("mobile-devices",mobile).apply()
+                    phones.value=mobile
+                }
                 val updated=mutable.value.filterKeys {it in known && it !in online}.toMutableMap()
                 for(id in prior-online)if(id in known)updated[id]=now()
                 prior=online

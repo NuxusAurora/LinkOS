@@ -63,6 +63,56 @@ class ConnectionSwitchDeviceTest {
         }
     }
 
+    @Test fun masterSwitchStopsLocalListenerAndSurvivesActivityRecreation() = kotlinx.coroutines.runBlocking {
+        val i=InstrumentationRegistry.getInstrumentation()
+        val context=i.targetContext
+        val runtime=(context.applicationContext as dev.linkos.app.LinkApplication).runtime
+        val prefs=context.getSharedPreferences("linkos-chat",0)
+        val original=runtime.controller.state.value
+        val existed=prefs.contains("device-connection-enabled")
+        val monitor=i.addMonitor(MainActivity::class.java.name,null,false)
+        context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val activity=checkNotNull(monitor.waitForActivityWithTimeout(5000)) as MainActivity
+        i.removeMonitor(monitor)
+        try {
+            i.runOnMainSync {
+                runtime.setTransports(true,original.policy.bluetooth)
+                runtime.setConnectionEnabled(true)
+            }
+            val online=kotlinx.coroutines.withTimeout(20000){runtime.controller.state.first {it.localEndpoint.startsWith("wss://")}}
+            val endpoint=java.net.URI(online.localEndpoint)
+            assertNotNull(java.net.NetworkInterface.getByInetAddress(java.net.InetAddress.getByName(endpoint.host)))
+            fun find(node:AccessibilityNodeInfo?):AccessibilityNodeInfo? {
+                if(node==null)return null
+                if(node.contentDescription?.toString()=="本机连接")return node
+                return (0 until node.childCount).firstNotNullOfOrNull {find(node.getChild(it))}
+            }
+            suspend fun tapSwitch(){
+                var item=kotlinx.coroutines.withTimeout(7000){
+                    var entry:AccessibilityNodeInfo?=null
+                    while(entry==null){i.uiAutomation.clearCache();entry=find(i.uiAutomation.rootInActiveWindow);if(entry==null)kotlinx.coroutines.delay(50)}
+                    checkNotNull(entry)
+                }
+                while(!item.isClickable && item.parent!=null)item=item.parent
+                assertTrue(item.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            }
+            tapSwitch()
+            kotlinx.coroutines.withTimeout(5000){runtime.controller.state.first {!it.connectionEnabled && it.localEndpoint.isEmpty() && it.onlineIds.isEmpty()}}
+            assertFalse(prefs.getBoolean("device-connection-enabled",true))
+            val failed=runCatching {java.net.Socket().use {it.connect(java.net.InetSocketAddress(endpoint.host,endpoint.port),1000)}}.exceptionOrNull()
+            assertTrue("LinkOS listener must stop accepting TCP",failed is java.io.IOException)
+            i.runOnMainSync {activity.recreate()}
+            i.waitForIdleSync()
+            assertFalse(runtime.controller.state.value.connectionEnabled)
+            tapSwitch()
+            kotlinx.coroutines.withTimeout(20000){runtime.controller.state.first {it.connectionEnabled && it.localEndpoint.isNotEmpty()}}
+            assertTrue(prefs.getBoolean("device-connection-enabled",false))
+        } finally {
+            i.runOnMainSync {runtime.setTransports(original.policy.wifi,original.policy.bluetooth);runtime.setConnectionEnabled(original.connectionEnabled)}
+            if(!existed)prefs.edit().remove("device-connection-enabled").commit()
+        }
+    }
+
     @Test fun deviceCardExposesThreeRoutesAndDisablesWhileConnecting() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val ui = instrument.uiAutomation
@@ -82,7 +132,8 @@ class ConnectionSwitchDeviceTest {
         var notifications: Boolean? = null
         var pickedRoute: String? = null
         var joined: TrustedComputer? = null
-        var paused = false
+        var localPower:Boolean?=null
+        var pickedDevice:TrustedComputer?=null
         var added = false
         var selected: TrustedComputer? = null
 
@@ -161,11 +212,13 @@ class ConnectionSwitchDeviceTest {
                                         if (home) {
                                             DeviceHome(snapshot, TransferState(), ClipboardState(enabled = true),
                                                 NotificationState(enabled = true, available = true), { action = it }, { media = it },
-                                                onClipboard = { clipboard = it }, onNotifications = { notifications = it })
+                                                localName="本机测试名称",onLocalConnection={localPower=it},
+                                                onClipboard={clipboard=it},onNotifications={notifications=it},
+                                                onPickDevice={device,image->pickedDevice=device;media=image})
                                         } else {
                                             DeviceManagementScreen(
-                                                snapshot, onBack = {}, onAdd = { added = true }, onPause = { paused = true },
-                                                onContinue = {}, onJoin = { joined = it }, onConnect = { device, _ -> selected = device },
+                                                snapshot, onBack = {}, onAdd = { added = true },
+                                                onJoin = { joined = it }, onConnect = { device, _ -> selected = device },
                                                 onTransport = { device, bluetooth ->
                                                     assertEquals(primary, device)
                                                     pickedRoute = if (bluetooth) "蓝牙" else "Wi-Fi"
@@ -190,7 +243,11 @@ class ConnectionSwitchDeviceTest {
 
         try {
             show(home = true, meshOnline = true)
-            node("已连接 · Wi-Fi")
+            node("本机测试名称")
+            node("本机移动设备")
+            tap("本机连接")
+            assertEquals(false,localPower)
+            node("发送至 末夜")
             tap("扫码")
             assertEquals(PhoneAction.ScanPairing,action)
             screenshot("connection-device-home.png")
@@ -198,6 +255,7 @@ class ConnectionSwitchDeviceTest {
             assertEquals(true, media)
             tap("发文件")
             assertEquals(false, media)
+            assertEquals(primary,pickedDevice)
             tap("管理全部设备 · 2 台")
             assertEquals(PhoneAction.Devices, action)
             tap("共享剪贴板开关", scroll = true)
@@ -208,18 +266,21 @@ class ConnectionSwitchDeviceTest {
             show(home = false)
             node("已断开")
             show(home = false, compact = true)
-            node("本机 · Wi-Fi 已连接")
             node("我的设备 · 2")
             node("${deviceDisconnectTime(1_790_000_000L)} 断开")
             screenshot("connection-device-management.png")
             show(home=false,compact=true,light=true)
-            node("本机 · Wi-Fi 已连接")
             node("重新连接")
             screenshot("connection-device-management-light.png")
             tap("＋ 添加设备")
             assertTrue(added)
-            tap("暂停连接")
-            assertTrue(paused)
+            node("电脑")
+            node("移动设备")
+            val texts=tree(ui.rootInActiveWindow).map { it.text?.toString() }
+            assertFalse("暂停连接" in texts || "本机 · Wi-Fi 已连接" in texts)
+            val lastTransfer=Rect().also(node("局域网测速",scroll=true)::getBoundsInScreen)
+            val helpRow=Rect().also(node("查看连接帮助",scroll=true)::getBoundsInScreen)
+            assertTrue("帮助行应位于所有传输入口之后",helpRow.top>=lastTransfer.bottom)
             tap("重新连接")
             assertEquals(peer, joined)
 

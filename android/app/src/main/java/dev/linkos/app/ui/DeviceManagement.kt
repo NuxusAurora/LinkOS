@@ -38,8 +38,6 @@ import java.time.format.DateTimeFormatter
     state: PairingState,
     onBack: () -> Unit,
     onAdd: () -> Unit,
-    onPause: () -> Unit,
-    onContinue: () -> Unit,
     onJoin: (TrustedComputer) -> Unit,
     onConnect: (TrustedComputer, String) -> Unit,
     onTransport: (TrustedComputer, Boolean) -> Unit,
@@ -49,6 +47,7 @@ import java.time.format.DateTimeFormatter
     onRemove: (String) -> Unit,
     onConnectionSettings: () -> Unit,
     disconnectTimes: Map<String,Long> = emptyMap(),
+    mobileDevices:Set<String> = emptySet(),
     transferPanel: @Composable ColumnScope.() -> Unit
 ) {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -57,29 +56,13 @@ import java.time.format.DateTimeFormatter
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备管理", back = onBack, prominent = true, action = {
-            Button(onClick = onAdd, shape = RoundedCornerShape(14.dp), modifier = Modifier.heightIn(min = 48.dp),
+            Button(onClick = onAdd, enabled=state.connectionEnabled,shape = RoundedCornerShape(14.dp), modifier = Modifier.heightIn(min = 48.dp),
                 colors = phoneActionButtonColors()) {
                 Text("＋ 添加设备")
             }
         })
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                val wifiReady = state.policy.wifi && state.localEndpoint.isNotEmpty()
-                val bluetoothReady = state.policy.bluetooth && state.localBluetoothReady
-                val localOnline = !state.automaticPaused && (wifiReady || bluetoothReady)
-                val local = when {
-                    state.automaticPaused -> "本机 · 连接已暂停"
-                    wifiReady -> "本机 · Wi-Fi 已连接"
-                    bluetoothReady -> "本机 · 蓝牙已就绪"
-                    else -> "本机 · 通道未就绪"
-                }
-                ManagementStatus(local,localOnline,Modifier.padding(start=4.dp,top=4.dp))
-                if (state.message != "等待设备连接" && (state.busy || (state.onlineIds.isEmpty() && state.devices.isNotEmpty()))) {
-                    Text(state.message, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant)
-                }
-            }
             item { PhoneSection("我的设备 · ${state.devices.size}") }
             if (state.devices.isEmpty()) item { Text("未绑定设备", Modifier.padding(horizontal = 4.dp), color = colors.onSurfaceVariant) }
             if(state.devices.isNotEmpty())item {
@@ -91,6 +74,8 @@ import java.time.format.DateTimeFormatter
                                 if(index>0)HorizontalDivider(color=colors.outlineVariant.copy(alpha=0.5f))
                                 val endpoint=if(state.connectedId==device.deviceId)state.activeEndpoint else state.meshEndpoints[device.deviceId]
                                 val online=device.deviceId in state.onlineIds
+                                val mobile=state.isMobile(device.deviceId) || device.deviceId in mobileDevices ||
+                                    PairingProtocol.isAndroidPeerBluetooth(device.endpoint) || PairingProtocol.isAndroidPeerBluetooth(device.alternateEndpoint)
                                 val status=if(online) {
                                     endpoint?.takeIf {it.isNotBlank()}?.let {"已连接 · " + dev.linkos.core.UsbTransport.label(it)} ?: "已连接"
                                 }else disconnectTimes[device.deviceId]?.let(::deviceDisconnectTime)?.let {"$it 断开"} ?: "已断开"
@@ -102,7 +87,10 @@ import java.time.format.DateTimeFormatter
                                         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                                         Surface(Modifier.size(40.dp), shape=RoundedCornerShape(10.dp),
                                             color=colors.surfaceContainerLow,contentColor=if(online) colors.onSurface else colors.onSurfaceVariant){
-                                            Box(contentAlignment=Alignment.Center){PhoneSymbol(if(state.isMobile(device.deviceId)) "phone" else "device")}
+                                            Box(contentAlignment=Alignment.Center){
+                                                PhoneSymbol(if(mobile)"phone" else "device",
+                                                    Modifier.semantics {contentDescription=if(mobile)"移动设备" else "电脑"})
+                                            }
                                         }
                                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                                             Text(device.deviceName,style=MaterialTheme.typography.titleMedium)
@@ -111,7 +99,7 @@ import java.time.format.DateTimeFormatter
                                         if(online)PhoneSymbol("next",Modifier.size(18.dp))
                                     }
                                     if(!online){
-                                        OutlinedButton(onClick={onJoin(device)},enabled=!state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth),
+                                        OutlinedButton(onClick={onJoin(device)},enabled=state.connectionEnabled && !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth),
                                             shape=RoundedCornerShape(50),border=BorderStroke(1.dp,if(state.busy)colors.outlineVariant else phoneActionBlue()),
                                             colors=ButtonDefaults.outlinedButtonColors(contentColor=phoneActionBlue()),
                                             contentPadding=PaddingValues(horizontal=12.dp)) {Text("重新连接")}
@@ -123,9 +111,8 @@ import java.time.format.DateTimeFormatter
                 }
             }
             item {
-                TextButton(onClick=if(state.automaticPaused)onContinue else onPause,modifier=Modifier.heightIn(min=48.dp)){
-                    Text(if(state.automaticPaused)"恢复连接" else "暂停连接")
-                }
+                PhoneSection("传输")
+                PhoneGroup(transferPanel)
             }
             item {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,
@@ -133,10 +120,6 @@ import java.time.format.DateTimeFormatter
                     Text("没有找到设备？", color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { help = true }, modifier = Modifier.heightIn(min = 48.dp)) { Text("查看连接帮助") }
                 }
-            }
-            item {
-                PhoneSection("传输")
-                PhoneGroup(transferPanel)
             }
         }
     }

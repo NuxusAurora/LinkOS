@@ -197,6 +197,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     notifications: NotificationState,
     onAction: (PhoneAction) -> Unit,
     onPick: (Boolean) -> Unit,
+    localName:String,
+    onLocalConnection:(Boolean)->Unit,
     remoteNotifications: RemoteNotificationState = RemoteNotificationState(),
     onClipboard: (Boolean) -> Unit = {},
     onNotifications: (Boolean) -> Unit = {},
@@ -206,33 +208,26 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备", prominent = true, action = {
-            FilledTonalButton(onClick = { onAction(PhoneAction.ScanPairing) }, shape = RoundedCornerShape(14.dp),
+            FilledTonalButton(onClick = { onAction(PhoneAction.ScanPairing) }, enabled=state.connectionEnabled,shape = RoundedCornerShape(14.dp),
                 modifier = Modifier.heightIn(min = 48.dp)) { Text("扫码") }
         })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
-            val current = state.devices.firstOrNull { it.deviceId == state.connectedId }
-            val target = state.preferredOnline()
-                ?: state.devices.firstOrNull()
-            val online = target != null && target.deviceId in state.onlineIds
+            val target=state.preferredOnline() ?: state.devices.firstOrNull()
+            val online=target!=null && target.deviceId in state.onlineIds && state.connectionEnabled
             PhoneGroup {
-                Surface(onClick = { onAction(if (target == null) PhoneAction.Add else PhoneAction.Devices) },
-                    color = colors.surface) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DeviceIcon(if (target!=null && state.isMobile(target.deviceId)) "phone" else "device", target == null || online, Modifier.size(46.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(target?.deviceName ?: "添加设备", style = MaterialTheme.typography.titleLarge)
-                            val status = when {
-                                state.busy && current == null -> "正在连接…"
-                                current != null && current==target -> "已连接 · " + UsbTransport.label(state.activeEndpoint)
-                                target == null -> "扫码或输入五位配对码"
-                                state.automaticPaused -> "连接已暂停"
-                                else -> deviceConnectionLabel(state, target.deviceId)
-                            }
-                            DeviceStatus(status, online)
-                        }
+                Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,
+                    horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                    DeviceIcon("phone",state.connectionEnabled,Modifier.size(46.dp).semantics {contentDescription="本机移动设备"})
+                    Column(Modifier.weight(1f)){
+                        Text(localName,style=MaterialTheme.typography.titleLarge)
+                        Text(when { !state.connectionEnabled->"本机连接已关闭"; !state.policy.wifi && !state.policy.bluetooth && !state.policy.usb->"未启用连接方式"; else->"本机连接已开启" },
+                            style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                     }
+                    Switch(checked=state.connectionEnabled,onCheckedChange=onLocalConnection,
+                        modifier=Modifier.semantics {contentDescription="本机连接"},colors=phoneActionSwitchColors())
                 }
+                if(target!=null && online)Text("发送至 ${target.deviceName}",Modifier.padding(start=16.dp,end=16.dp,bottom=8.dp),
+                    style=MaterialTheme.typography.bodySmall,color=colors.onSurfaceVariant)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     val enabled = target!=null && online && !state.busy && !transfer.active
@@ -250,7 +245,7 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                     }
                 }
             }
-            if (state.connectedId == null && state.message != "等待设备连接" && state.onlineIds.isEmpty()) {
+            if (state.connectionEnabled && state.connectedId == null && state.message != "等待设备连接" && state.onlineIds.isEmpty()) {
                 Text(state.message, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant)
             }

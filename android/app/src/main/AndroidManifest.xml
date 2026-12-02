@@ -59,6 +59,7 @@
         <activity android:name=".audio.AudioShareConsentActivity" android:exported="false" android:excludeFromRecents="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".screen.ScreenVideoCaptureService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <activity android:name=".screen.ScreenActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
+        <activity android:name=".peripherals.FolderSelectionActivity" android:exported="false" />
         <activity android:name=".peripherals.PeripheralActivity" android:exported="false" android:launchMode="singleTop" android:theme="@style/Theme.LinkOS" />
         <receiver android:name=".clipboard.OtpSmsReceiver" android:exported="true" android:permission="android.permission.BROADCAST_SMS">
             <intent-filter><action android:name="android.provider.Telephony.SMS_RECEIVED" /></intent-filter>

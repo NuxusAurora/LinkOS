@@ -81,6 +81,40 @@ class PairingControllerTest {
     private fun trustedStore() = Store().apply {
         data.add(TrustedComputer(serverId,"PC",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",100))
     }
+    @Test fun masterSwitchClosesTrustSessionAndBlocksEveryPathUntilReenabled()=runTest {
+        val store=trustedStore()
+        val device=store.data.single()
+        val opened=mutableListOf<Socket>()
+        val controller=PairingController(store,identity,object:PairingTransport{
+            override suspend fun open(target:PairingTarget):SecureConnection=Socket().also { opened+=it }
+        },backgroundScope,StandardTestDispatcher(testScheduler)){100}
+        runCurrent()
+        controller.setAutomaticActive(true);runCurrent()
+        opened.single().challenge();opened.single().ready();runCurrent()
+        assertEquals(device.deviceId,controller.state.value.connectedId)
+        val policy=controller.state.value.policy
+        controller.setConnectionEnabled(false);runCurrent()
+        assertNull(controller.state.value.connectedId)
+        assertTrue(controller.state.value.onlineIds.isEmpty())
+        controller.setAutomaticActive(true);controller.allowAutomatic();controller.joinDevice(device)
+        controller.resume(device);controller.pair(qr());controller.pairKey("12345")
+        controller.showPairing();controller.networkAvailable()
+        assertFalse(controller.switchTransport(device,true,bt))
+        assertFalse(controller.switchUsb(device))
+        advanceTimeBy(40_000);runCurrent()
+        assertEquals(1,opened.size)
+        assertFalse(controller.state.value.connectionEnabled)
+        assertTrue(controller.state.value.pairingQr.isEmpty())
+        assertEquals(policy,controller.state.value.policy)
+        assertEquals(device.deviceId,store.data.single().deviceId)
+        controller.setConnectionEnabled(true)
+        controller.setAutomaticActive(true);runCurrent()
+        assertEquals(2,opened.size)
+        opened.last().challenge();opened.last().ready();runCurrent()
+        assertEquals(device.deviceId,controller.state.value.connectedId)
+        controller.disconnect()
+    }
+
     @Test fun usbSelectionRetainsBothRadioAddressesAndUsesOriginalIdentity() = runTest {
         val store=trustedStore();store.data[0]=store.data[0].copy(alternateEndpoint=bt)
         val original=store.data.single();val socket=Socket();val attempts=mutableListOf<String>()

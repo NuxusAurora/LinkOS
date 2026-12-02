@@ -114,6 +114,7 @@ class MainActivity : ComponentActivity() {
             val notifications by pairing.runtime.notifications.state.collectAsStateWithLifecycle()
             val remoteNotifications by pairing.runtime.remoteNotifications.state.collectAsStateWithLifecycle()
             val audio by pairing.runtime.audio.state.collectAsStateWithLifecycle()
+            val rememberedPhones by pairing.runtime.rememberedPhones.collectAsStateWithLifecycle()
             val disconnectTimes by pairing.runtime.disconnectTimes.collectAsStateWithLifecycle()
             val meshAudio by pairing.runtime.meshAudio.state.collectAsStateWithLifecycle()
             val screen by pairing.runtime.screenVideo.state.collectAsStateWithLifecycle()
@@ -204,9 +205,8 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.weight(1f)) {
                         pages.SaveableStateProvider("$tab/${page?.name.orEmpty()}") {
                         if (page == PhoneAction.Devices) DeviceManagementScreen(
-                            pairingState, disconnectTimes=disconnectTimes, onBack = closePage,
+                            pairingState, disconnectTimes=disconnectTimes, mobileDevices=rememberedPhones, onBack = closePage,
                             onAdd = { returnToDeviceManager = true; page = PhoneAction.Add },
-                            onPause = pairing.controller::disconnect, onContinue = pairing.controller::allowAutomatic,
                             onJoin = pairing.controller::joinDevice, onConnect = pairing.controller::resume,
                             onTransport = ::switchTransport, onUsb = { pairing.controller.switchUsb(it) },
                             onBluetooth = { chooseBluetooth(it) }, onRename = pairing.controller::rename,
@@ -277,6 +277,7 @@ class MainActivity : ComponentActivity() {
                             onNearby=::requestScan,onBluetoothSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
+                            localName=deviceName,onLocalConnection=pairing.runtime::setConnectionEnabled,
                             remoteNotifications = remoteNotifications, onClipboard = pairing.runtime::setClipboard,
                             onPickDevice={device,image ->
                                 if(device.deviceId==pairingState.connectedId)pickFile(image)
@@ -334,6 +335,7 @@ class MainActivity : ComponentActivity() {
     }
     override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);pairing.runtime.clipboardAccess.focus(hasFocus)}
     private fun scanDevice() {
+        if(!pairing.state.value.connectionEnabled){pairing.controller.message("请先开启本机连接");return}
         scanningQr = true
         pairing.runtime.foregroundStarted(this, true)
         runCatching {

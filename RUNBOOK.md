@@ -1677,3 +1677,7 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 首页扫码点开直接配对；传输横幅左右滑动仅关闭当前提示，新传输仍展示。外设状态条跟随实际采集，进出均以高度和透明度过渡。
 
 本轮设备列表与耳机弹窗的仪器截图保存在调试应用的私有 filesDir。持测试票从已选模拟器读取本轮截图，例如在 PowerShell 7.4+ 执行 `adb -s emulator-5580 exec-out run-as dev.linkos.app cat files/connection-device-management.png > connection-device-management.png`。其他用例替换为其实际生成的文件名；将宿主输出放入本票缓存，核对后清理。
+
+在手机长按“共享文件夹”选择共享范围。指定模式可添加或移除目录后保存，关闭状态下设置范围后，单击卡片即可按保存的范围开启；再次点按暂停。选择器取消和断线不会将选择授权给其他电脑。相关 API36 仪器为 FolderQuickModeDeviceTest。
+
+设备首页顶部为本机真实名称与连接开关，目标文件接收端另列。关闭本机连接后测试真实端口停止接受连接，再开启时检查监听恢复。管理页从我的设备起，连接帮助位于传输区后；图标沿用已识别设备类型。API36 的 ConnectionSwitchDeviceTest 及 core PairingControllerTest 覆盖入口、停用及恢复。
