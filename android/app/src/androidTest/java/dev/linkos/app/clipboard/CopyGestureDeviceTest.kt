@@ -36,9 +36,40 @@ class CopyGestureDeviceTest {
         assertNull(detector.recognize(event("复制",pkg="dev.linkos.app"),"dev.linkos.app"))
         assertNull(detector.recognize(event("复制").apply {isPassword=true},"dev.linkos.app"))
         assertNull(detector.recognize(event("复制").apply {eventTime-=2000},"dev.linkos.app"))
+        assertNull(detector.recognize(event("分享").apply {
+            className="android.widget.LinearLayout";contentDescription="复制"
+        },"dev.linkos.app"))
+        assertNotNull(ClipboardCopyGesture().recognize(event("Copy").apply {
+            className="android.widget.ImageButton";text.clear();contentDescription="Copy"
+        },"dev.linkos.app"))
         val copy=event("复制")
         assertNotNull(detector.recognize(copy,"dev.linkos.app"))
         assertNull(detector.recognize(copy,"dev.linkos.app"))
+    }
+
+    @Test fun nativeMenuNeedsFreshSystemConfirmationInTheSameSession() {
+        val detector=ClipboardCopyGesture()
+        var time=SystemClock.uptimeMillis()-700
+        fun signal(type:Int,pkg:String,label:String?,epoch:Long):Long? {
+            val e=AccessibilityEvent.obtain(type).apply {
+                packageName=pkg
+                className=if(type==AccessibilityEvent.TYPE_ANNOUNCEMENT)"android.view.ViewGroup" else "android.widget.FrameLayout"
+                eventTime=time++
+                if(label!=null)text.add(label)
+            }
+            return detector.recognize(e,"dev.linkos.app",epoch){"Text copied"}
+        }
+        fun menu(label:String?,pkg:String="fixture",epoch:Long=1L) =
+            signal(AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,pkg,label,epoch)
+        fun notice(pkg:String=ClipboardCopyGesture.SYSTEM_UI,epoch:Long=1L,label:String="Text copied") =
+            signal(AccessibilityEvent.TYPE_ANNOUNCEMENT,pkg,label,epoch)
+        assertNull(notice())
+        assertNull(menu("Copy"));assertNull(notice())
+        assertNull(menu(null));assertNull(notice("fixture"));assertNull(notice(label="Clipboard"))
+        assertNull(notice(epoch=2))
+        assertNull(menu("Copy"));assertNull(menu(null));assertNull(menu("Other",pkg="other"))
+        assertNull(notice())
+        assertNull(menu("Copy"));assertNull(menu(null));assertNotNull(notice());assertNull(notice())
     }
 
     /** Real cross-UID events/focus/native clipboard, with an explicit protocol adapter.
@@ -72,9 +103,9 @@ class CopyGestureDeviceTest {
             while(SystemClock.uptimeMillis()<until){if(test())return;Thread.sleep(60)}
             fail(message)
         }
-        fun source(value:String,stale:Boolean=false,automatic:Boolean=true){
+        fun source(value:String,stale:Boolean=false,automatic:Boolean=true,toolbar:Boolean=false){
             context.startActivity(Intent().setComponent(ComponentName(i.context.packageName,ClipboardSourceActivity::class.java.name))
-                .putExtra("text",value).putExtra("automatic",automatic).putExtra("stale",stale)
+                .putExtra("text",value).putExtra("automatic",automatic).putExtra("stale",stale).putExtra("toolbar",toolbar)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             waitFor("external source did not focus"){ui.rootInActiveWindow?.packageName?.toString()==i.context.packageName}
             waitFor("copy button missing"){allNodes().any {it.text?.toString()==if(automatic)"复制" else "复制测试文本"}}
@@ -166,9 +197,29 @@ class CopyGestureDeviceTest {
                 runBlocking {runtime.clipboard.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_ack",id=sent.id,status="applied"))))}
             }
             waitFor("manual applied ACK did not show paste success"){allNodes().any {it.stateDescription?.toString()=="粘贴成功"}}
+            // Exercise the platform selection toolbar in the other UID. Its Copy action
+            // is hosted by a layout, unlike the fixture's stand-alone Button above.
+            source("unused",automatic=false,toolbar=true)
+            val selectedText="NativeToolbarCopyFixture"
+            waitFor("selectable text missing"){allNodes().any {it.text?.toString()==selectedText}}
+            ui.waitForIdle(250,3000)
+            val target=allNodes().first {it.text?.toString()==selectedText}
+            val bounds=Rect().also(target::getBoundsInScreen)
+            val point="${bounds.left+12} ${bounds.centerY()}"
+            shell("input touchscreen swipe $point $point ${android.view.ViewConfiguration.getLongPressTimeout()+450}")
+            fun nativeButton()=allNodes().firstNotNullOfOrNull {
+                it.contentDescription?.toString()?.takeIf {label->label.startsWith("native-copy ")}
+            }
+            waitFor("native selection menu missing"){nativeButton()!=null}
+            val (_,x,y)=nativeButton()!!.split(' ')
+            shell("input tap ${x.toInt()} ${y.toInt()}")
+            waitFor("native toolbar copy was not synchronized"){messages.any {
+                it.type=="clipboard" && it.text==selectedText
+            }}
+            assertReleased()
             i.runOnMainSync {runtime.clipboard.setEnabled(false)}
             source("disabled copy");Thread.sleep(600);tapCopy();Thread.sleep(700)
-            assertEquals("disabled sharing sent data",2,messages.count {it.type=="clipboard"});assertReleased()
+            assertEquals("disabled sharing sent data",3,messages.count {it.type=="clipboard"});assertReleased()
             tapLabel("LinkOS 灵动岛")
             waitFor("manual fallback lost chat"){allNodes().any {it.text?.toString()=="隐藏"}}
             tapLabel("LinkOS 灵动岛")
@@ -191,7 +242,7 @@ class CopyGestureDeviceTest {
                 runBlocking {runtime.clipboard.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled="on"))))}
             }
             source("hidden copy");Thread.sleep(600);tapCopy();Thread.sleep(700)
-            assertEquals("hidden capsule sent data",2,messages.count {it.type=="clipboard"})
+            assertEquals("hidden capsule sent data",3,messages.count {it.type=="clipboard"})
             assertFalse("copy restored hidden capsule",allNodes().any {it.contentDescription?.startsWith("LinkOS 灵动岛")==true})
             assertReleased()
         } finally {

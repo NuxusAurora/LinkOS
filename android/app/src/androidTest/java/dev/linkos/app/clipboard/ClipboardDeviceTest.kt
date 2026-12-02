@@ -26,7 +26,11 @@ class ClipboardDeviceTest {
     @Test fun nativeClipboardWriteSensitivityAndProtocolGates() {
         // Native adapter/extension test; this socket is not a device or authentication claim.
         i.targetContext.startActivity(Intent(i.targetContext,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("chat",true))
-        waitNode("消息输入")
+        val deadline=android.os.SystemClock.uptimeMillis()+10000
+        while(i.uiAutomation.rootInActiveWindow?.packageName!=i.targetContext.packageName &&
+            android.os.SystemClock.uptimeMillis()<deadline)Thread.sleep(80)
+        assertEquals("LinkOS needs actual focus for the native read",i.targetContext.packageName,
+            i.uiAutomation.rootInActiveWindow?.packageName?.toString())
         val access=AndroidClipboard(i.targetContext);val controller=ClipboardController(access);val socket=Socket()
         try {
             i.runOnMainSync {

@@ -55,8 +55,10 @@ class ChatService:Service() {
     private var automaticCopyAfter:Long?=null
     private var automaticCopyEpoch=0L
     private val copyListener=object:dev.linkos.app.clipboard.ClipboardCopyGesture.Listener {
+        override fun available() = !expanded && island!=null && runtime.backgroundEnabled.value &&
+            runtime.clipboard.ready() && unlocked()
         override fun copied(notBefore:Long){
-            if(expanded || island==null || !runtime.backgroundEnabled.value || !runtime.clipboard.ready() || !unlocked())return
+            if(!available())return
             beginClipboardFocus(notBefore)
         }
         override fun cancel(){cancelClipboardTap()}
@@ -196,6 +198,7 @@ class ChatService:Service() {
         }
     }
     private fun cancelClipboardTap(){
+        runtime.clipboardCopyGesture.forgetMenu()
         clipboardTapPending=false
         automaticCopyAfter=null
         clipboardFocusTimeout?.cancel();clipboardFocusTimeout=null

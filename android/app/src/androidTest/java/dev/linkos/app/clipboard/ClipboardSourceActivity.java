@@ -7,12 +7,45 @@ import android.graphics.Color;
 import android.graphics.Insets;
 import android.os.Bundle;
 import android.view.WindowInsets;
+import android.view.ActionMode;
+import android.view.View;
+import android.view.inspector.WindowInspector;
+import android.graphics.Rect;
+import java.util.ArrayList;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /** Separate APK/UID; uses only platform APIs so it can run without the target app's libraries. */
 public final class ClipboardSourceActivity extends Activity {
+    private TextView title;
+
+    @Override public void onActionModeStarted(ActionMode mode) {
+        super.onActionModeStarted(mode);
+        if (mode.getType() == ActionMode.TYPE_FLOATING) publishCopyBounds(30);
+    }
+
+    // Only this external fixture can see its own non-focusable popup. Publish the
+    // platform button's actual location so instrumentation can tap it across UIDs.
+    private void publishCopyBounds(int attempts) {
+        if (isDestroyed() || attempts == 0) return;
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            if (root == getWindow().getDecorView()) continue;
+            ArrayList<View> matches = new ArrayList<>();
+            root.findViewsWithText(matches, getString(android.R.string.copy),
+                    View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            for (View view : matches) {
+                Rect visible = new Rect();
+                if (!view.isClickable() || !view.getGlobalVisibleRect(visible)) continue;
+                int[] xy = new int[2];
+                view.getLocationOnScreen(xy);
+                title.setContentDescription("native-copy " + (xy[0] + view.getWidth() / 2)
+                        + " " + (xy[1] + view.getHeight() / 2));
+                return;
+            }
+        }
+        title.postDelayed(() -> publishCopyBounds(attempts - 1), 50);
+    }
     @Override public void onCreate(Bundle savedInstanceState) {
         setTheme(android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(savedInstanceState);
@@ -27,7 +60,7 @@ public final class ClipboardSourceActivity extends Activity {
             view.setPadding(bars.left + 32, bars.top + 32, bars.right + 32, bars.bottom + 32);
             return insets;
         });
-        TextView title = new TextView(this);
+        title = new TextView(this);
         title.setTextColor(Color.BLACK);
         title.setTextSize(20);
         title.setText("独立应用剪贴板测试");
@@ -41,6 +74,13 @@ public final class ClipboardSourceActivity extends Activity {
             if (!automatic) copy.setText("已复制测试文本");
         });
         root.addView(copy);
+        if (getIntent().getBooleanExtra("toolbar", false)) {
+            TextView selectable = new TextView(this);
+            selectable.setText("NativeToolbarCopyFixture");
+            selectable.setTextIsSelectable(true);
+            selectable.setTextSize(22);
+            root.addView(selectable);
+        }
         setContentView(root);
     }
 }
