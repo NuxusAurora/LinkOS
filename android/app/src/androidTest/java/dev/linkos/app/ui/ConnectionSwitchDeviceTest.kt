@@ -185,7 +185,7 @@ class ConnectionSwitchDeviceTest {
         }
 
         val speed = androidx.compose.runtime.mutableStateOf(dev.linkos.app.pairing.SpeedState(available = true))
-        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false, light:Boolean=false) {
+        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false, light:Boolean=false, groupOnly:Boolean=false) {
             val snapshot = PairingState(
                 devices = listOf(primary, peer),
                 loaded = true,
@@ -194,6 +194,7 @@ class ConnectionSwitchDeviceTest {
                 connectedId = primary.deviceId,
                 activeEndpoint = primary.endpoint,
                 localEndpoint = primary.endpoint,
+                groupOnline = if(groupOnly) setOf(peer.deviceId) else emptySet(),
                 meshEndpoints = if (meshOnline) mapOf(peer.deviceId to peer.endpoint) else emptyMap()
             )
             instrument.runOnMainSync {
@@ -311,6 +312,11 @@ class ConnectionSwitchDeviceTest {
             assertCannotClick("选择连接方式")
             tap("关闭")
 
+            show(home = false, groupOnly = true)
+            node("已连接 · 中继")
+            tap("极光 设备详情")
+            node("已连接 · 中继")
+            tap("关闭")
             show(home = false, meshOnline = true)
             node("已连接 · Wi-Fi")
             node("已连接 · 蓝牙")

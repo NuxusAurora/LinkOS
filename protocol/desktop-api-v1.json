@@ -286,7 +286,7 @@
     {
       "method": "GET",
       "path": "/v1/status",
-      "result": "Existing session snapshot with public_key omitted from devices; connected/transport are authenticated backend state."
+      "result": "Existing session snapshot with public_key omitted from devices; connected/transport describe the private business session; network_transport reports an authenticated direct neighbour transport or 中继 for an authenticated group endpoint without a direct link. It grants no private-chat or transfer capability."
     },
     {
       "method": "PUT",

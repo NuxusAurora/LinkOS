@@ -71,12 +71,12 @@ import java.time.format.DateTimeFormatter
                         ordered.forEachIndexed { index,device ->
                             key(device.deviceId) {
                                 if(index>0)HorizontalDivider(color=colors.outlineVariant.copy(alpha=0.5f))
-                                val endpoint=if(state.connectedId==device.deviceId)state.activeEndpoint else state.meshEndpoints[device.deviceId]
+                                val route=state.connectedTransport(device.deviceId)
                                 val online=device.deviceId in state.onlineIds
                                 val mobile=state.isMobile(device.deviceId) || device.deviceId in mobileDevices ||
                                     PairingProtocol.isAndroidPeerBluetooth(device.endpoint) || PairingProtocol.isAndroidPeerBluetooth(device.alternateEndpoint)
                                 val status=if(online) {
-                                    endpoint?.takeIf {it.isNotBlank()}?.let {"已连接 · " + dev.linkos.core.UsbTransport.label(it)} ?: "已连接"
+                                    route?.takeIf {it.isNotBlank()}?.let {"已连接 · $it"} ?: "已连接"
                                 }else disconnectTimes[device.deviceId]?.let(::deviceDisconnectTime)?.let {"$it 断开"} ?: "已断开"
                                 Row(Modifier.fillMaxWidth().heightIn(min=74.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){

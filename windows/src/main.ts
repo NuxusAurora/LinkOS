@@ -22,6 +22,7 @@ import {mountPeripherals} from "./peripherals";
 import {mountScreen} from "./screen-panel";
 import {mountAudioShare} from "./audio-share";
 import {mountClipboard} from "./clipboard";
+import {visibleTransport} from "./connection-presentation.mjs";
 import {createPeerContext} from "./peer-context.mjs";
 import "./screen.css";
 import {mountPhoneUpdate} from "./phone-update";
@@ -130,18 +131,20 @@ function renderDevice(){
   const {devices,selected}=context.snapshot(),peer=devices.find(d=>d.device_id===selected);
   el("#device-name").textContent=peer?.device_name??"添加手机";
   el("#device-name").title=peer?.device_name??"添加手机";
-  el(".current-device-status").textContent=!available&&isTauri()?"连接状态暂不可用":peer?.connected?`已连接 · ${peer.transport??"正在读取通道"}`:peer?"未连接":"扫码或输入五位配对码";
+  const route=visibleTransport(peer);
+  el(".current-device-status").textContent=!available&&isTauri()?"连接状态暂不可用":route?`已连接 · ${route}`:peer?"未连接":"扫码或输入五位配对码";
   el(".device-choice").hidden=devices.length<2;
   document.querySelectorAll<HTMLElement>(".target-switch").forEach(b=>b.textContent=peer?.device_name??"选择手机");
   document.querySelectorAll<HTMLButtonElement>("[data-send]").forEach(b=>b.disabled=!isTauri()||!available||!peer?.connected||picking);
-  el(".home-device").dataset.connected=String(available&&Boolean(peer?.connected));
+  el(".home-device").dataset.connected=String(available&&Boolean(route));
+  el(".home-device").dataset.canDrop=String(available&&Boolean(peer?.connected));
   if(!el(".home-device").classList.contains("drag-over"))el(".device-drop-status").textContent=available&&peer?.connected?"拖入文件，发送到此手机":"连接手机后可拖入文件";
   updateRecent();
 }
 let peerKey="";
 context.subscribe(({devices,selected})=>{
-  const key=JSON.stringify(devices.map(d=>[d.device_id,d.device_name,d.connected]));
-  if(key!==peerKey){peerKey=key;select.replaceChildren(...devices.map(d=>new Option(d.device_name+(d.connected?" · 已连接":" · 离线"),d.device_id)));}
+  const key=JSON.stringify(devices.map(d=>[d.device_id,d.device_name,visibleTransport(d)]));
+  if(key!==peerKey){peerKey=key;select.replaceChildren(...devices.map(d=>new Option(d.device_name+(visibleTransport(d)===null?" · 离线":` · 已连接 · ${visibleTransport(d)}`),d.device_id)));}
   select.value=selected;renderDevice();
 });
 select.onchange=()=>context.select(select.value);
@@ -168,7 +171,7 @@ const drop=createDeviceDrop({
   target:()=>{const peer=context.snapshot();return view==="devices"&&!document.querySelector("dialog[open]")&&available&&peer.devices.some(d=>d.device_id===peer.selected&&d.connected)?peer.selected:"";},
   bounds:()=>el(".home-device").getBoundingClientRect(),
   scale:()=>window.devicePixelRatio,
-  highlight:active=>{el(".home-device").classList.toggle("drag-over",active);el(".device-drop-status").textContent=active?"松开发送到此手机":el(".home-device").dataset.connected==="true"?"拖入文件，发送到此手机":"连接手机后可拖入文件";},
+  highlight:active=>{el(".home-device").classList.toggle("drag-over",active);el(".device-drop-status").textContent=active?"松开发送到此手机":el(".home-device").dataset.canDrop==="true"?"拖入文件，发送到此手机":"连接手机后可拖入文件";},
   send:async(paths,device)=>{if(context.snapshot().selected!==device){toast("接收手机已变化，请重新拖入");return;}await chat.dropped(paths,true);},
   notify:toast
 });

@@ -1,9 +1,9 @@
 import { mountFirewall } from "./firewall";
 import {mountUsb} from "./usb";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import {connectionLabel} from "./connection-presentation.mjs";
+import {connectionLabel,visibleTransport} from "./connection-presentation.mjs";
 
-type Device = { device_id: string; device_name: string; connected: boolean; transport: string | null };
+type Device = { device_id: string; device_name: string; connected: boolean; network_transport?: string | null; transport: string | null };
 type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; addresses: string[]; device_name:string; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; wifi_endpoint: string; bluetooth_endpoint: string; key_attempts_remaining: number | null };
 type Qr = { svg: string; expires: number; key: string };
 
@@ -75,7 +75,8 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       for (const device of value.devices) {
         const row = document.createElement("div"); row.className = "trusted-row";
         const text = document.createElement("div"); const name = document.createElement("strong"); name.textContent = device.device_name;
-        const status = document.createElement("small"); status.textContent = `${device.connected ? `已连接 · ${device.transport ?? "读取中"}` : "未连接"}`;
+        const route=visibleTransport(device);
+        const status = document.createElement("small"); status.textContent = route ? `已连接 · ${route}` : "未连接";
         text.append(name,status);
         const remove = document.createElement("button"); remove.className = "secondary"; remove.textContent = "解除绑定"; remove.dataset.revoke = device.device_id;
         remove.addEventListener("click", () => void command("revoke_device", { id: device.device_id }));

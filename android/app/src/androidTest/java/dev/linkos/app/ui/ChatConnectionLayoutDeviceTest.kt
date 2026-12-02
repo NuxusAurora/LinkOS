@@ -171,6 +171,13 @@ class ChatConnectionLayoutDeviceTest {
             }
             node("测试手机")
             node("离线电脑")
+            ui.waitForIdle(350,3000)
+            val rows = listOf("测试平板","测试手机","离线电脑").map { label ->
+                val row = generateSequence(node(label)) { it.parent }.first { it.isClickable }
+                android.graphics.Rect().also(row::getBoundsInScreen)
+            }.sortedBy { it.top }
+            rows.zipWithNext().forEach { (a,b) -> assertEquals("设备行紧贴排列",a.bottom,b.top) }
+            assertEquals("共享会话仅在页签出现",1,tree(ui.rootInActiveWindow).count { it.text?.toString()=="共享会话" })
             ui.takeScreenshot()?.let { screenshot ->
                 val directory = instrument.targetContext.cacheDir
                 File(directory, "chat-device-menu.png").outputStream().use {

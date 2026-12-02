@@ -165,9 +165,13 @@ internal fun clipboardLabel(state:ClipboardState)=when {
 }
 
 internal fun deviceConnectionLabel(state: PairingState, id: String): String {
-    if (id == state.connectedId) return "当前设备 · " + dev.linkos.core.UsbTransport.label(state.activeEndpoint)
-    val endpoint = state.meshEndpoints[id] ?: return "未连接"
-    return "组网在线 · " + dev.linkos.core.UsbTransport.label(endpoint)
+    val route = state.connectedTransport(id) ?: return "未连接"
+    return when {
+        route == "中继" -> "已连接 · 中继"
+        route.isEmpty() -> "已连接"
+        id == state.connectedId -> "当前设备 · $route"
+        else -> "组网在线 · $route"
+    }
 }
 
 @Composable internal fun DeviceIcon(symbol: String, online: Boolean = true, modifier: Modifier = Modifier) {
@@ -212,8 +216,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                 modifier = Modifier.heightIn(min = 48.dp)) { Text("扫码") }
         })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
-            val target=state.preferredOnline() ?: state.devices.firstOrNull()
-            val online=target!=null && target.deviceId in state.onlineIds && state.connectionEnabled
+            val target=state.preferredOnline(state.primaryAndNeighbourIds) ?: state.devices.firstOrNull()
+            val online=target!=null && target.deviceId in state.primaryAndNeighbourIds
             PhoneGroup {
                 Row(Modifier.fillMaxWidth().padding(16.dp),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -303,7 +307,7 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     onUsb: (TrustedComputer) -> Unit = {}
 ) {
     var expanded by remember(device.deviceId) { mutableStateOf(false) }
-    val current = if (state.connectedId == device.deviceId) UsbTransport.label(state.activeEndpoint) else "连接方式"
+    val current = if (state.connectedId == device.deviceId) state.connectedTransport(device.deviceId).orEmpty().ifEmpty { "连接方式" } else "连接方式"
     val enabled = state.loaded && !state.busy
     Box {
         OutlinedButton(

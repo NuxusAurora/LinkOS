@@ -58,3 +58,5 @@ POST `/v1/files/thumbnail`严格`{device,id}`，由同一Hub解析完成收件�
 收件历史扩展：GET /v1/files附history标识与持久收件，open/reveal/thumbnail允许空device但仅精确匹配本地补录条目，不接受路径或发起网络操作；其余动作仍要求可信设备ID。实现/限制见desktop-workspace.md收件历史节。
 
 组网耳机使用独立的 `GET/PUT /v1/audio/group` 及对应的 Tauri 命令。界面、CLI 和本机认证 API 共用 `group_audio_commands`。set_mode 只改变本机参与意愿（off/source/sink）；source_volume 只影响当前向本机汇聚的指定设备，headphone_volume 调用当前真实耳机的 IAudioEndpointVolume。接口不传原始 PCM，进程新启动默认关闭。
+
+GET /v1/status 的 devices[].network_transport 优先显示已认证的一跳通道，其次显示多跳共享端点的「中继」；与当前私聊业务通道的 connected、transport 独立。界面可据此显示「已连接 · 中继」，私聊、发送文件等命令仍检查自身业务会话。

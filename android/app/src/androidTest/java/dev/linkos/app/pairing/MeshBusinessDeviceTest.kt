@@ -78,6 +78,9 @@ class MeshBusinessDeviceTest {
                 }
             }
             waitFor("Shared subscriptions") { (1..3).all { groups[it].state.value.online.size == 2 } }
+            waitFor("Authenticated group route") { controllers[1].state.value.connectedTransport(ids[2]) == "中继" }
+            assertTrue(controllers[1].state.value.connectedTransport(ids[0]) == "Wi-Fi")
+            assertFalse(ids[2] in controllers[1].state.value.primaryAndNeighbourIds)
             // Phone 2 is reachable only through the relay. Its forwarded beacon cannot rename a trusted record.
             assertEquals("Phone 2", controllers[1].state.value.devices.single { it.deviceId == ids[2] }.deviceName)
             withContext(Dispatchers.Main) { groups[1].send("共享会话一条消息") }
@@ -96,6 +99,8 @@ class MeshBusinessDeviceTest {
                 controllers[1].state.value.connectedId == ids[2] && controllers[2].state.value.connectedId == ids[1] &&
                     controllers[1].state.value.message == "已连接 · 中继" && controllers[2].state.value.message == "已连接 · 中继"
             }
+            withContext(Dispatchers.Main) { controllers[1].message("独立界面提示") }
+            assertEquals("中继", controllers[1].state.value.connectedTransport(ids[2]))
             waitFor("Feature opt-ins") { clips[1].ready() && clips[2].ready() && notifications[1].ready() && inbox[2].state.value.ready }
             withContext(Dispatchers.Main) {
                 chat[1].send("中继单设备消息")
@@ -111,6 +116,8 @@ class MeshBusinessDeviceTest {
             }
             assertEquals(1, groups[2].state.value.messages.size)
             assertFalse(copies[3].contains("中继剪贴板"))
+            withContext(Dispatchers.Main) { controllers.forEach { it.setAutomaticActive(false) } }
+            waitFor("Authenticated routes removed") { ids[2] !in controllers[1].state.value.onlineIds }
         } finally {
             withContext(Dispatchers.Main) {
                 controllers.forEach { it.setAutomaticActive(false) }
