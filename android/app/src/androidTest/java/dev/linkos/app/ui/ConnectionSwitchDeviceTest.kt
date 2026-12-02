@@ -1,5 +1,7 @@
 package dev.linkos.app.ui
 
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Rect
@@ -28,6 +30,8 @@ import dev.linkos.core.PairingState
 import dev.linkos.core.TransferState
 import dev.linkos.core.TrustedComputer
 import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancel
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +39,30 @@ import org.junit.runner.RunWith
 /** Renders UI state without writing pairing trust or opening a transport. */
 @RunWith(AndroidJUnit4::class)
 class ConnectionSwitchDeviceTest {
+    @Test fun onlyObservedDisconnectTimesAppearAndReconnectClearsThem() = kotlinx.coroutines.runBlocking {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val preferenceName="disconnect-test-"+java.util.UUID.randomUUID()
+        val prefs=context.getSharedPreferences(preferenceName,0)
+        val scope=kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob()+kotlinx.coroutines.Dispatchers.Main.immediate)
+        val device=TrustedComputer("a".repeat(64),"Phone A","","wss://127.0.0.1:12345/linkos",8)
+        val states=kotlinx.coroutines.flow.MutableStateFlow(PairingState(devices=listOf(device),loaded=true))
+        try {
+            val times=dev.linkos.app.pairing.DeviceDisconnectTimes(scope,states,prefs){123456789L}
+            assertTrue(times.state.value.isEmpty())
+            fun update(peer:String?) {states.value=states.value.copy(connectedId=peer)}
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main){update(device.deviceId)}
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main){update(null)}
+            kotlinx.coroutines.withTimeout(2000){times.state.first {it[device.deviceId]==123456789L}}
+            assertEquals(123456789L,prefs.getLong(device.deviceId,0))
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main){update(device.deviceId)}
+            kotlinx.coroutines.withTimeout(2000){times.state.first {it.isEmpty()}}
+            assertFalse(prefs.contains(device.deviceId))
+        } finally {
+            scope.cancel()
+            context.deleteSharedPreferences(preferenceName)
+        }
+    }
+
     @Test fun deviceCardExposesThreeRoutesAndDisablesWhileConnecting() {
         val instrument = InstrumentationRegistry.getInstrumentation()
         val ui = instrument.uiAutomation
@@ -98,7 +126,7 @@ class ConnectionSwitchDeviceTest {
         fun screenshot(name: String) {
             val bitmap = ui.takeScreenshot() ?: error("No screenshot available for $name")
             try {
-                File(requireNotNull(context.getExternalFilesDir(null)), name).outputStream().use {
+                File(context.filesDir, name).outputStream().use {
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
                 }
             } finally {
@@ -106,7 +134,7 @@ class ConnectionSwitchDeviceTest {
             }
         }
 
-        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false) {
+        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false, light:Boolean=false) {
             val snapshot = PairingState(
                 devices = listOf(primary, peer),
                 loaded = true,
@@ -119,31 +147,36 @@ class ConnectionSwitchDeviceTest {
             )
             instrument.runOnMainSync {
                 activity.setContent {
-                    PhoneTheme(monochrome = true) {
-                        Surface(
-                            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow
-                        ) {
-                            val density = LocalDensity.current
-                            CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 1.3f else density.fontScale)) {
-                                Box(if (compact) Modifier.width(320.dp).fillMaxHeight() else Modifier.fillMaxSize()) {
-                                    if (home) {
-                                        DeviceHome(snapshot, TransferState(), ClipboardState(enabled = true),
-                                            NotificationState(enabled = true, available = true), { action = it }, { media = it },
-                                            onClipboard = { clipboard = it }, onNotifications = { notifications = it })
-                                    } else {
-                                        DeviceManagementScreen(
-                                            snapshot, onBack = {}, onAdd = { added = true }, onPause = { paused = true },
-                                            onContinue = {}, onJoin = { joined = it }, onConnect = { device, _ -> selected = device },
-                                            onTransport = { device, bluetooth ->
-                                                assertEquals(primary, device)
-                                                pickedRoute = if (bluetooth) "蓝牙" else "Wi-Fi"
-                                            },
-                                            onUsb = { device -> assertEquals(primary, device); pickedRoute = "USB" },
-                                            onBluetooth = {}, onRename = { _, _ -> }, onRemove = {}, onConnectionSettings = {}
-                                        ) {
-                                            PhoneRow("大文件断点续传") {}
-                                            PhoneRow("局域网测速") {}
+                    val configuration=Configuration(LocalConfiguration.current)
+                    if(light)configuration.uiMode=(configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+                    CompositionLocalProvider(LocalConfiguration provides configuration) {
+                        PhoneTheme(monochrome = true) {
+                            Surface(
+                                Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow
+                            ) {
+                                val density = LocalDensity.current
+                                CompositionLocalProvider(LocalDensity provides Density(density.density, if (compact) 1.3f else density.fontScale)) {
+                                    Box(if (compact) Modifier.width(320.dp).fillMaxHeight() else Modifier.fillMaxSize()) {
+                                        if (home) {
+                                            DeviceHome(snapshot, TransferState(), ClipboardState(enabled = true),
+                                                NotificationState(enabled = true, available = true), { action = it }, { media = it },
+                                                onClipboard = { clipboard = it }, onNotifications = { notifications = it })
+                                        } else {
+                                            DeviceManagementScreen(
+                                                snapshot, onBack = {}, onAdd = { added = true }, onPause = { paused = true },
+                                                onContinue = {}, onJoin = { joined = it }, onConnect = { device, _ -> selected = device },
+                                                onTransport = { device, bluetooth ->
+                                                    assertEquals(primary, device)
+                                                    pickedRoute = if (bluetooth) "蓝牙" else "Wi-Fi"
+                                                },
+                                                onUsb = { device -> assertEquals(primary, device); pickedRoute = "USB" },
+                                                onBluetooth = {}, onRename = { _, _ -> }, onRemove = {}, onConnectionSettings = {},
+                                                disconnectTimes=if(compact)mapOf(peer.deviceId to 1_790_000_000L) else emptyMap()
+                                            ) {
+                                                PhoneRow("大文件断点续传") {}
+                                                PhoneRow("局域网测速") {}
+                                            }
                                         }
                                     }
                                 }
@@ -158,7 +191,8 @@ class ConnectionSwitchDeviceTest {
         try {
             show(home = true, meshOnline = true)
             node("已连接 · Wi-Fi")
-            node("使用我的电脑")
+            tap("扫码")
+            assertEquals(PhoneAction.ScanPairing,action)
             screenshot("connection-device-home.png")
             tap("发图片和视频")
             assertEquals(true, media)
@@ -171,11 +205,17 @@ class ConnectionSwitchDeviceTest {
             tap("通知同步开关", scroll = true)
             assertEquals(false, notifications)
 
+            show(home = false)
+            node("已断开")
             show(home = false, compact = true)
-            node("本机 · 已连接 Wi-Fi")
+            node("本机 · Wi-Fi 已连接")
             node("我的设备 · 2")
-            node("未连接")
+            node("${deviceDisconnectTime(1_790_000_000L)} 断开")
             screenshot("connection-device-management.png")
+            show(home=false,compact=true,light=true)
+            node("本机 · Wi-Fi 已连接")
+            node("重新连接")
+            screenshot("connection-device-management-light.png")
             tap("＋ 添加设备")
             assertTrue(added)
             tap("暂停连接")
@@ -183,9 +223,7 @@ class ConnectionSwitchDeviceTest {
             tap("重新连接")
             assertEquals(peer, joined)
 
-            val routeBounds = Rect().also(node("选择连接方式")::getBoundsInScreen)
-            val detailBounds = Rect().also(node("末夜 设备详情")::getBoundsInScreen)
-            assertTrue(routeBounds.right <= detailBounds.left)
+            tap("末夜 设备详情")
             tap("选择连接方式")
             tap("切换到蓝牙")
             assertEquals("蓝牙", pickedRoute)
@@ -197,13 +235,16 @@ class ConnectionSwitchDeviceTest {
             tap("切换到USB")
             assertEquals("USB", pickedRoute)
 
+            tap("关闭")
             show(home = false, compact = true, busy = true)
-            assertCannotClick("选择连接方式")
             assertCannotClick("重新连接")
+            tap("末夜 设备详情")
+            assertCannotClick("选择连接方式")
+            tap("关闭")
 
             show(home = false, meshOnline = true)
-            node("已连接")
-            node("组网在线 · 蓝牙")
+            node("已连接 · Wi-Fi")
+            node("已连接 · 蓝牙")
             screenshot("connection-multi-device.png")
             tap("极光 设备详情")
             tap("设为当前设备")

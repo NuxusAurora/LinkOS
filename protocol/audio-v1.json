@@ -15,7 +15,7 @@
   "packet": {"headerBytes": 28, "prefixHex": "4c50415501020000", "id": "16 bytes at offset8", "sequence": "big-endian uint32 at offset24, <=2147483647", "pcm": "offset28"},
   "flow": "one direction per session; monotonic consecutive packets; cumulative ACK only for sent sequence; max4 unacknowledged packets; discard fresh capture when full; bounded4 playback queue (Android drops oldest, Windows drops fresh); 3s no ACK/input stops; 10s start timeout after consent",
   "lifecycle": "stop/disconnect/revoke/token loss/endpoint loss/failure clear buffers and platform resources; obsolete IDs ignored after stop; new consent each phone capture",
-  "privacy": "memory only, no microphone or call-control APIs, no recording or default endpoint/Bluetooth pairing changes; capture is a copy, sender local playback remains; Windows loopback includes every application rendered on the explicitly selected endpoint, user must stop sharing for private calls",
+  "privacy": "memory only, no microphone or call-control APIs, no recording or default endpoint/Bluetooth pairing changes; sender media is muted before forwarding; playback verifies an actual headphone endpoint and stops on route loss, without speaker fallback; Windows loopback includes every application rendered on the explicitly selected endpoint, user must stop sharing for private calls",
   "vectors": [
     {"text":"{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"yes\",\"capture\":\"no\"}","valid":true},
     {"text":"{\"v\":1,\"type\":\"audio_environment\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"headphones\":\"maybe\",\"capture\":\"no\"}","valid":false},
@@ -24,5 +24,13 @@
     {"text":"{\"v\":1,\"type\":\"audio_start\",\"id\":\"000102030405060708090a0b0c0d0e0f\",\"anchor\":\"both\"}","valid":false}
   ],
   "packetVector": "4c50415501020000000102030405060708090a0b0c0d0e0f000000007fff0080",
+  "mesh": {
+    "transport": "Dedicated mutually authenticated group session over a pinned mesh path, independent of shared chat, files, clipboard and legacy audio sessions. No stored opt-in or automatic capture permission. A node in transit does not receive plaintext or audio membership.",
+    "envelope": "LMG2 routed type 24, 44 ASCII exclamation marks (reserved non-base64 stream field), followed by inner kind 31 hello / 32 answer / 33 text / 34 binary. Same group key proof, encryption, sequence and fragment limits. Encrypted open/ready proofs are linkos.mesh.audio.open.v1 and linkos.mesh.audio.ready.v1.",
+    "state": {"v":1,"type":"mesh_audio_state","mode":"off|sink|source","sink":"empty when off, own fingerprint when sink, selected sink fingerprint when source","name":"current device name","platform":"phone|computer"},
+    "ack": {"v":1,"type":"mesh_audio_ack","id":"00000000000000000000000000000000","sequence":"JSON integer, non-negative"},
+    "pcm": "Existing LPAU, 48 kHz stereo signed little-endian PCM16. Stream ID is 16 zero bytes; per-source sequence starts at 0 per enabled stream. Four unacknowledged packets per source. An acknowledged source feeds only its selected, ready receiver. Independently bounded per-source queues, gain before summation, saturate output.",
+    "lifecycle": "Advertise sink/source only after verifying selected headphone output or muted capture. Local stop, output loss and route revocation remove participation. Older mesh relays can forward the opaque envelope. Older endpoints ignore it."
+  },
   "usb_transport": "2026-11-05: Wi-Fi broadband capability clauses also apply to the explicit USB-debugging route defined by pairing-v1.usb. Same TLS/pin, signed trust authentication, bounded frames, per-feature permissions/system consent and cleanup. Bluetooth exclusions remain. Physical USB/OEM/media acceptance is pending; emulator ADB reverse evidence is not physical USB proof."
 }

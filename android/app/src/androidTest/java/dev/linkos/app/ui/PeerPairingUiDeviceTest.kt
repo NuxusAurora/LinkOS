@@ -40,6 +40,18 @@ class PeerPairingUiDeviceTest {
         } finally { bitmap.recycle() }
     }
 
+    @Test fun homeScanOpensThePairingCameraDirectly() {
+        val context=i.targetContext
+        context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val monitor=i.addMonitor(com.journeyapps.barcodescanner.CaptureActivity::class.java.name,null,false)
+        try {
+            click("扫码")
+            val scanner=checkNotNull(monitor.waitForActivityWithTimeout(5000)){"扫码应直接打开配对相机"}
+            assertTrue(scanner is com.journeyapps.barcodescanner.CaptureActivity)
+            i.runOnMainSync {scanner.finish()}
+        } finally {i.removeMonitor(monitor)}
+    }
+
     @Test fun invitationIsScannableAndDismissesWithoutSavingCredentials() {
         val context=i.targetContext
         val runtime=(context.applicationContext as LinkApplication).runtime
@@ -47,7 +59,7 @@ class PeerPairingUiDeviceTest {
         context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         try {
             i.runOnMainSync {runtime.controller.disconnect()}
-            click("＋ 添加");node("添加设备")
+            click("管理全部设备 · ${runtime.controller.state.value.devices.size} 台");click("＋ 添加设备");node("添加设备")
             val originalPolicy = runtime.controller.state.value.policy
             try {
                 i.runOnMainSync { runtime.setTransports(false, true) }

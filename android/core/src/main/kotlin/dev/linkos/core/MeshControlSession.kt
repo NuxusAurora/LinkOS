@@ -35,7 +35,9 @@ internal class MeshControlSession private constructor(
         const val HEARTBEAT = "mesh_heartbeat"
         const val OPEN_GROUP = "mesh_open_group"
         const val READY_GROUP = "mesh_ready_group"
-        private val lifecycle = setOf(OPEN, READY_ANDROID, READY_DESKTOP, CLOSE, HEARTBEAT, OPEN_GROUP, READY_GROUP)
+        const val OPEN_AUDIO = "linkos.mesh.audio.open.v1"
+        const val READY_AUDIO = "linkos.mesh.audio.ready.v1"
+        private val lifecycle = setOf(OPEN, READY_ANDROID, READY_DESKTOP, CLOSE, HEARTBEAT, OPEN_GROUP, READY_GROUP, OPEN_AUDIO, READY_AUDIO)
 
         fun initiate(
             local: String, destination: String, trustedPeer: (String) -> TrustedComputer?,

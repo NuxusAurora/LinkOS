@@ -56,7 +56,7 @@ data class PairingState(val devices: List<TrustedComputer> = emptyList(), val co
     val onlineIds: Set<String> get() = meshEndpoints.keys + listOfNotNull(connectedId)
 }
 
-class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"},private val onIncomingFailure:(Throwable)->Unit={}, private val softBus: SoftBusCore = SoftBusCore(), private val peerTicket: PeerPairingTicket = PeerPairingTicket(), meshEnabled: Boolean = false, private val meshBusiness: SessionExtension? = null, sharedChat: SharedChat? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
+class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"},private val onIncomingFailure:(Throwable)->Unit={}, private val softBus: SoftBusCore = SoftBusCore(), private val peerTicket: PeerPairingTicket = PeerPairingTicket(), meshEnabled: Boolean = false, private val meshBusiness: SessionExtension? = null, sharedChat: SharedChat? = null, meshAudio: ((String, SecureConnection) -> Unit)? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
     private val mutable = MutableStateFlow(PairingState(policy = initialPolicy))
     val state = mutable.asStateFlow()
     private var generation = 0
@@ -73,7 +73,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private val mesh = if (meshEnabled) MeshLinks(scope, transport, identity, cryptoDispatcher, deviceName,
         canAccept = { automaticActive && !removing && !state.value.automaticPaused &&
             meshBusiness != null && connection == null && (activeTarget == null || meshWaiting == it) },
-        acceptSocket = ::acceptRelayed, sharedChat = sharedChat,
+        acceptSocket = ::acceptRelayed, sharedChat = sharedChat, audioAccept = meshAudio,
         onLinksChanged = { endpoints, mobile -> mutable.value = state.value.copy(meshEndpoints = endpoints, mobileNeighbours = mobile) }) else null
     init {
         if (mesh != null) {

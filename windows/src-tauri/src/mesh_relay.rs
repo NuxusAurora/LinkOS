@@ -15,12 +15,21 @@ fn is_hex(bytes: &[u8]) -> bool {
     bytes.iter().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(byte))
 }
 
-#[derive(Default)]
 pub(crate) struct Relay {
     state: Mutex<State>,
     pub(crate) endpoints: crate::mesh_endpoint::Endpoints,
+    pub(crate) audio_endpoints:crate::mesh_endpoint::Endpoints,
     pub(crate) group_endpoints: crate::mesh_endpoint::Endpoints,
     pub(crate) group_chat: crate::shared_chat::SharedChat,
+}
+
+impl Default for Relay {
+    fn default()->Self {Self{state:Mutex::default(),endpoints:Default::default(),group_endpoints:Default::default(),
+        audio_endpoints:crate::mesh_endpoint::Endpoints::audio(),group_chat:Default::default()}}
+}
+const AUDIO_WRAPPER:&[u8]=b"\x18!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!";
+pub(crate) fn audio_payload(bytes:&[u8])->Option<&[u8]> {
+    bytes.strip_prefix(AUDIO_WRAPPER).filter(|b|matches!(b.first(),Some(31..=34)))
 }
 
 #[derive(Default)]
@@ -87,6 +96,7 @@ impl Relay {
     pub(crate) fn revoke(&self, peer: &str) {
         self.endpoints.revoke(peer);
         self.group_endpoints.revoke(peer);
+        self.audio_endpoints.revoke(peer);
         self.group_chat.remove(peer);
         if let Ok(mut state) = self.state.lock() {
             state.neighbours.remove(peer);
@@ -99,6 +109,8 @@ impl Relay {
     }
 
     pub(crate) fn originate(&self, local: &str, destination: &str, payload: &[u8]) -> Result<(), String> {
+        let wrapped;
+        let payload=if matches!(payload.first(),Some(31..=34)){wrapped=[AUDIO_WRAPPER,payload].concat();wrapped.as_slice()}else{payload};
         let group=payload.first().is_some_and(|b|(21..=24).contains(b));
         if payload.is_empty() || payload.len()>if group{33_000}else{MAX_PAYLOAD} || local.len()!=64 || destination.len()!=64 ||
             !is_hex(local.as_bytes()) || !is_hex(destination.as_bytes()) || local==destination {return Err("中继消息无效".into());}

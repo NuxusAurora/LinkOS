@@ -22,7 +22,11 @@ class LinkRuntime(val app:Application) {
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val db=Room.databaseBuilder(app,TrustDatabase::class.java,"linkos-trust.db").openHelperFactory(PreserveTrustOnCorruption()).addMigrations(TrustDatabase.MIGRATION_1_2).build()
     private val preferences=app.getSharedPreferences("linkos-chat",0)
-    private val deviceNameMutable=MutableStateFlow(preferences.getString("device-name","我的手机") ?: "我的手机")
+    private val deviceNameMutable=MutableStateFlow(
+        preferences.getString("device-name",null)
+            ?: runCatching { android.provider.Settings.Global.getString(app.contentResolver,"device_name") }.getOrNull()?.takeIf(PairingProtocol::validName)
+            ?: android.os.Build.MODEL.takeIf(PairingProtocol::validName) ?: "Android"
+    )
     private val nameSave=Mutex()
     val deviceName=deviceNameMutable.asStateFlow()
     val fileAccess=AndroidFileAccess(app)
@@ -80,6 +84,9 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     private val identity=PhoneKey()
+    val meshAudio=dev.linkos.app.audio.MeshAudioController(app,scope,
+        {runCatching { PairingProtocol.fingerprint(identity.publicKey(true)) }.getOrNull()},
+        { deviceName.value },{ if(audio.state.value.active)audio.stop() })
     val sharedChat = SharedChat(scope, services={ peer ->
         val groupFiles=TransferController(mediaClipboard.groupDestination(peer),scope,
             autoReceive={groupAutoReceive(peer)})
@@ -96,10 +103,12 @@ class LinkRuntime(val app:Application) {
             SessionRouter(listOf(LanSpeed::handles to speed,ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
-        keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value}, meshEnabled=true, sharedChat=sharedChat,
+        keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value}, meshEnabled=true, sharedChat=sharedChat, meshAudio=meshAudio::accept,
         meshBusiness=PeerSessionRouter(
             SessionRouter(listOf(NotificationProtocol::handles to notifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat))))
+    internal val disconnectTimes=dev.linkos.app.pairing.DeviceDisconnectTimes(
+        scope,controller.state,app.getSharedPreferences("device-disconnect-times",0)).state
     val peerListener=AndroidPeerListener(app,controller,identity,scope)
     private val bluetoothPeerListener=dev.linkos.app.pairing.AndroidPeerBluetoothListener(app,controller,identity,scope)
     private val running=MutableStateFlow(false);val background=running.asStateFlow()
@@ -113,7 +122,7 @@ class LinkRuntime(val app:Application) {
     val appUpdates=dev.linkos.app.update.AppUpdates(app,scope)
     private val updatePrompts=dev.linkos.app.update.UpdatePrompts(app,scope,appUpdates)
     private val automaticConnection=dev.linkos.app.pairing.AutomaticConnection(app,controller){peerListener.networkChanged()}
-    val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active})
+    val automaticAudio=dev.linkos.app.audio.AutomaticAudio(app,audio,scope,{foreground},{screen.state.value.active || screenVideo.state.value.active},groupAvailable={meshAudio.supports(meshAudio.localId()) || meshAudio.state.value.enabled})
     private fun notificationMirrorPeer():String? = screenVideo.state.value.let {s->
         s.peer?.takeIf {s.wifi && mirror.state.value.supported && notifications.peer()==it}
     }
@@ -152,12 +161,14 @@ class LinkRuntime(val app:Application) {
         }}
         scope.launch {screen.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {screenVideo.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
+        scope.launch {deviceName.collect { meshAudio.renamed() }}
+        scope.launch {meshAudio.state.map {it.enabled || it.peers.isNotEmpty()}.distinctUntilChanged().collect {refreshConnectionActivity();automaticAudio.refresh()}}
         scope.launch {audio.state.map {it.active}.distinctUntilChanged().collect {refreshConnectionActivity()}}
         scope.launch {notifications.state.map {it.enabled && it.available}.distinctUntilChanged().collect {refreshConnectionActivity()}}
     }
     fun captureStarted(owner:Any,value:Boolean){if(value)captureOwners.add(owner)else captureOwners.remove(owner);refreshConnectionActivity()}
     fun refreshRemoteNotificationAlerts(){remoteNotificationAlerts.render(remoteNotifications.state.value)}
-    private fun connectionActivity()=captureOwners.isNotEmpty() || foreground || running.value || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available) || (remoteNotifications.state.value.supported && remoteNotifications.state.value.enabled)
+    private fun connectionActivity()=captureOwners.isNotEmpty() || foreground || running.value || meshAudio.state.value.enabled || audio.state.value.active || screen.state.value.active || screenVideo.state.value.active || (notifications.state.value.enabled && notifications.state.value.available) || (remoteNotifications.state.value.supported && remoteNotifications.state.value.enabled)
     fun foregroundStarted(owner:Any,value:Boolean){if(value)foregroundOwners.add(owner)else foregroundOwners.remove(owner);refreshConnectionActivity()}
     fun backgroundStarted(value:Boolean){running.value=value;refreshConnectionActivity()}
     private fun refreshConnectionActivity(){

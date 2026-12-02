@@ -1,5 +1,7 @@
 :root {--resize-dur:300ms;--resize-ease:cubic-bezier(0.22,1,0.36,1);--modal-open-dur:250ms;--modal-close-dur:150ms;--modal-scale:0.96;--modal-scale-close:0.96;--modal-ease:cubic-bezier(0.22,1,0.36,1)}
-#app {padding-top:var(--activity-space,0px)}
+#app {padding-top:var(--activity-space,0px);transition:padding-top var(--resize-dur) var(--resize-ease)}
+.transfer-island[data-phase=failed] {touch-action:pan-y;user-select:none;cursor:grab}
+.transfer-island[data-phase=failed]:active {cursor:grabbing}
 .t-resize {
   transition:
     width  var(--resize-dur) var(--resize-ease),
@@ -51,6 +53,7 @@
 #island-location:focus-visible {outline:2px solid #b9d9ff;outline-offset:2px}
 button {transition:background 150ms ease,opacity 150ms ease,transform 150ms ease}button:active:enabled {transform:scale(.98)}
 @media (prefers-reduced-motion: reduce) {
+  #app {transition:none!important}
   .transfer-island {animation:none!important}
   .t-resize { transition: none !important; }
   .t-modal { transition: none !important; }

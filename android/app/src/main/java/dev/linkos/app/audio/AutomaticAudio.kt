@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.*
 
 /** App-lifetime device subscription; all audio resources remain owned by AudioShareService. */
 class AutomaticAudio(private val app:Application,private val audio:AudioShareController,scope:CoroutineScope,
-    private val foreground:()->Boolean,private val captureBusy:()->Boolean) {
+    private val foreground:()->Boolean,private val captureBusy:()->Boolean,private val groupAvailable:()->Boolean={false}) {
     private val prefs=app.getSharedPreferences("linkos-audio",0)
     private val enabledMutable=MutableStateFlow(prefs.getBoolean("automatic",true))
     val enabled=enabledMutable.asStateFlow()
@@ -33,6 +33,7 @@ class AutomaticAudio(private val app:Application,private val audio:AudioShareCon
                 val preferred=prefs.getInt("headphone",-1)
                 val headphone=(available.firstOrNull {it.id==preferred}?:available.firstOrNull())?.id?:-1
                 if(state.active || state.peer==null || !on)app.getSystemService(NotificationManager::class.java).cancel(NOTICE)
+                if(groupAvailable()) { app.getSystemService(NotificationManager::class.java).cancel(NOTICE);return@collect }
                 when(policy.decide(state,headphone,on,captureBusy())) {
                     AutomaticAudioPolicy.Action.PHONE_HEADPHONES->{
                         var id=""
@@ -53,8 +54,9 @@ class AutomaticAudio(private val app:Application,private val audio:AudioShareCon
     fun rememberHeadphone(id:Int){prefs.edit().putInt("headphone",id).apply()}
     fun refresh(){revision.value++}
     private fun offer(state:AudioShareState,consent:Boolean,headphone:Int=-1){
-        val intent=Intent(app,AudioShareActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        intent.putExtra("autoPeer",state.peer).putExtra("autoRoute",state.route).putExtra("autoAnchor",if(consent)"computer"else"phone").putExtra("autoHeadphone",headphone)
+        val peer=state.peer ?: return
+        val intent=AudioShareConsentActivity.intent(app,peer).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.putExtra("autoRoute",state.route).putExtra("autoAnchor",if(consent)"computer"else"phone").putExtra("autoHeadphone",headphone)
         if(foreground()){runCatching {app.startActivity(intent)}.onSuccess {return}}
         val notifications=app.getSystemService(NotificationManager::class.java)
         notifications.createNotificationChannel(NotificationChannel("linkos-auto-audio","共享耳机就绪",NotificationManager.IMPORTANCE_DEFAULT))

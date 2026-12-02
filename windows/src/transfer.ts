@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {createInboxThumbnails,fileType} from "./inbox-content";
+import {bindFailureSwipe} from "./transfer-failure-swipe";
 import {createPeerContext} from "./peer-context.mjs";
 
 type Device = {device_id:string;device_name:string;connected:boolean;permissions:string[];speed_detail?:string|null};
@@ -30,6 +31,15 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
   el("history-search").oninput=filterHistory;el("history-scope").onchange=filterHistory;
   let latestFiles:Files={received_dir:"",tasks:[]};
   let dismiss:ReturnType<typeof setTimeout>|undefined;let dismissedKey="";
+  const failedKey = (t: Task) => JSON.stringify([t.device_id, t.id, t.phase]);
+  const hiddenFailures = new Set<string>();
+  const resetSwipe = bindFailureSwipe(island,
+    () => focused?.phase === "failed" && !island.hidden ? failedKey(focused) : undefined,
+    key => {
+      hiddenFailures.add(key);
+      island.hidden = true;
+      document.documentElement.style.setProperty("--activity-space", "0px");
+    });
   function expand(value:boolean) {island.dataset.expanded=String(value);island.querySelector("button")!.setAttribute("aria-expanded",String(value));}
   island.querySelector("button")!.addEventListener("click",()=>expand(island.dataset.expanded!=="true"));
   function closeModal() {modal.classList.remove("is-open");modal.classList.add("is-closing");clearTimeout(closeTimer);const ms=matchMedia("(prefers-reduced-motion: reduce)").matches?0:parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--modal-close-dur"))||150;closeTimer=setTimeout(()=>{modal.close();modal.classList.remove("is-closing");},ms);}
@@ -73,8 +83,17 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
     el("received-path").textContent=files.received_dir;
     el("history-error").hidden=!files.detail;el("history-error").textContent=files.detail??"";
     focused=tasks.filter(t=>t.id&&!t.history).sort((a,b)=>Number(active(b))-Number(active(a)) || b.updated_at-a.updated_at)[0];
+    if (hiddenFailures.size) {
+      const currentFailures = new Set(tasks.filter(t => !t.history && t.phase === "failed").map(failedKey));
+      for (const key of hiddenFailures) if (!currentFailures.has(key)) hiddenFailures.delete(key);
+    }
     if(focused) {
-      const t=focused;const stateKey=t.id+t.phase;if(stateKey!==terminalKey)dismissedKey="";island.hidden=stateKey===dismissedKey;
+      const t=focused;const stateKey=failedKey(t);
+      if(stateKey!==terminalKey){dismissedKey="";resetSwipe();}
+      island.hidden=stateKey===dismissedKey || hiddenFailures.has(stateKey);
+      island.querySelector("button")!.title=t.phase==="failed"?"左右划动或按 Esc 关闭提示":"";
+      if(t.phase==="failed")island.querySelector("button")!.setAttribute("aria-keyshortcuts","Escape");
+      else island.querySelector("button")!.removeAttribute("aria-keyshortcuts");
       el("island-title").textContent=({preparing:"准备发送",waiting:"等待接收",offered:"收到文件请求",transferring:t.direction==="send"?"正在发送":"正在接收",verifying:"正在校验",completed:"传输完成",failed:"传输未完成",cancelled:"已取消",rejected:"未接收"} as Record<string,string>)[t.phase]??t.phase;
       el("island-file").textContent=t.name;el("island-detail").textContent=`${t.device_name} · ${t.detail}`;const percent=t.size?Math.min(100,Math.floor(t.bytes/t.size*100)):t.phase==="completed"?100:0;
       el("island-percent").textContent=t.phase==="completed"?"✓":["transferring","verifying"].includes(t.phase)?`${percent}%`:"";
@@ -95,7 +114,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
         else if(!active(t))collapse=setTimeout(()=>{if(!island.matches(":hover, :focus-within"))expand(false);},2500);
       }
       island.dataset.phase=t.phase;
-    } else {clearTimeout(collapse);clearTimeout(dismiss);terminalKey="";island.hidden=true;island.classList.remove("is-fading");island.inert=false;}
+    } else {resetSwipe();clearTimeout(collapse);clearTimeout(dismiss);terminalKey="";island.hidden=true;island.classList.remove("is-fading");island.inert=false;}
     const offer=tasks.find(t=>t.phase==="offered");
     if(offer) {
       el("receive-title").textContent="接收文件";el("receive-from").textContent=`${offer.device_name} 想与你分享一个文件`;el("receive-name").textContent=offer.name;el("receive-size").textContent=size(offer.size);el("receive-location").textContent=`保存到 ${files.received_dir}`;

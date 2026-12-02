@@ -193,4 +193,6 @@ PeripheralActivity的自动启动在onPostResume后投递到窗口队列，避�
 
 ### 设备首页快捷操作
 
-QuickDeviceControls 连接现有控制器。摄像头/麦克风本机发起走 startLocal、原系统权限与 CaptureService；停止只针对该请求。长按麦克风可选 AudioManager 枚举的输入，AudioRecord 初始化时应用选择，设备消失报错。共享文件夹按当前可信电脑的授权和真实存储权限显示开启；长按可进选择目录。AudioShareActivity 的手动快捷请求按进入时的可信电脑核对，手机声音沿用系统共享确认。ReverseDesktopActivity 首次获得焦点时发起传统模式，失焦释放。维护设备首页验证用 PhoneLayoutDeviceTest 和 FolderSharingLayoutDeviceTest。
+QuickDeviceControls 连接现有控制器。摄像头和麦克风在首页申请相应运行时权限，绑定当时的电脑。电脑接受与本次 startLocal 匹配的请求后，PhonePeripherals 直接启动 CaptureService，卡片以实际媒体流回执变蓝。摄像头卡片只有点按，麦克风保留长按选择输入；停止只针对该请求。电脑主动请求继续走 PeripheralActivity 接收流程。长按麦克风可选 AudioManager 枚举的输入，AudioRecord 初始化时应用选择，设备消失报错。共享文件夹按当前可信电脑的授权和真实存储权限显示开启；长按可进选择目录。AudioShareConsentActivity 的手动授权请求按进入时的可信电脑核对，手机声音沿用系统共享确认。ReverseDesktopActivity 首次获得焦点时发起传统模式，失焦释放。维护设备首页验证用 PhoneLayoutDeviceTest 和 FolderSharingLayoutDeviceTest。
+
+MainActivity 由实际采集状态驱动 CaptureOperationBanner。启停时按顶部对齐展开或收拢高度，同时渐显渐隐；ReceiveFileOpenDeviceTest 验证内容在两个方向经过多个中间位置。

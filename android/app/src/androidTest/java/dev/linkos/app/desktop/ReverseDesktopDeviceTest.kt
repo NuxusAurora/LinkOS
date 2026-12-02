@@ -1,7 +1,11 @@
 package dev.linkos.app.desktop
 
 import android.content.Intent
-import android.os.Bundle
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import dev.linkos.app.MainActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.linkos.app.LinkApplication
@@ -95,13 +99,54 @@ class ReverseDesktopDeviceTest {
         val time=android.os.SystemClock.uptimeMillis();val down=android.view.MotionEvent.obtain(time,time,android.view.MotionEvent.ACTION_DOWN,bounds.exactCenterX(),bounds.exactCenterY(),0);val up=android.view.MotionEvent.obtain(time,time+60,android.view.MotionEvent.ACTION_UP,bounds.exactCenterX(),bounds.exactCenterY(),0)
         try{assertTrue(ui.injectInputEvent(down,true));assertTrue(ui.injectInputEvent(up,true))}finally{down.recycle();up.recycle()}
     }
-    private fun typeFromPhone(text:String){
-        clickText("键盘");val ui=InstrumentationRegistry.getInstrumentation().uiAutomation;val end=android.os.SystemClock.uptimeMillis()+5000
+    private suspend fun resumed()=withContext(Dispatchers.Main){
+        ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()
+    }
+    private suspend fun awaitHome(){
+        withTimeout(6000){while(resumed() !is MainActivity)delay(60)}
+    }
+    private suspend fun typeFromPhone(text:String){
+        val instrument=InstrumentationRegistry.getInstrumentation()
+        val normal=toolbarLayout(true)
+        clickText("键盘");clickText("a");clickText("b");clickText("c")
+        val compact=tree(instrument.uiAutomation.rootInActiveWindow)
+        val viewport=checkNotNull(compact.firstOrNull{it.contentDescription?.startsWith("电脑画面")==true})
+        val bounds=android.graphics.Rect().also(viewport::getBoundsInScreen)
+        assertEquals("Compact input must preserve viewport height",normal.height(),bounds.height())
+        assertTrue(bounds.width()>=normal.width()/2)
+        assertFalse(compact.any{it.isEditable})
+        fun capture(name:String){instrument.uiAutomation.takeScreenshot()?.let { image ->
+            File(instrument.targetContext.filesDir,"reverse-desktop-$name.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)}
+            image.recycle()
+        }}
+        capture("compact")
+        clickText("系统输入法")
+        val editor=withTimeout(5000){var field:EditText?=null
+            while(field==null){field=withContext(Dispatchers.Main){resumed()?.currentFocus as? EditText};if(field==null)delay(80)}
+            checkNotNull(field)}
+        withTimeout(5000){while(!withContext(Dispatchers.Main){editor.rootWindowInsets?.isVisible(android.view.WindowInsets.Type.ime())==true})delay(80)}
+        withContext(Dispatchers.Main){
+            val imeHeight=editor.rootWindowInsets.getInsets(android.view.WindowInsets.Type.ime()).bottom
+            assertTrue("System IME leaves room above the single input row", editor.rootView.height-imeHeight>editor.height*2)
+            assertEquals("abc",editor.text.toString())
+            val info=EditorInfo()
+            val connection=checkNotNull(editor.onCreateInputConnection(info))
+            assertTrue(info.imeOptions and EditorInfo.IME_FLAG_NO_EXTRACT_UI != 0)
+            assertTrue(info.imeOptions and EditorInfo.IME_FLAG_NO_FULLSCREEN != 0)
+            connection.setSelection(0,editor.length())
+            assertTrue(connection.setComposingText("zhong",1))
+            assertTrue(connection.commitText(text,1))
+            assertEquals(text,editor.text.toString())
+        }
+        delay(300);capture("system")
+        clickText("紧凑键盘")
+        val end=android.os.SystemClock.uptimeMillis()+5000
         while(android.os.SystemClock.uptimeMillis()<end){
-            ui.clearCache();val field=tree(ui.rootInActiveWindow).firstOrNull{it.isEditable}
-            if(field!=null){field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_FOCUS);val args=Bundle().apply{putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,text)};if(field.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,args)){clickText("输入");return}}
-            Thread.sleep(100)
-        };error("Phone keyboard input was not available")
+            instrument.uiAutomation.clearCache()
+            if(tree(instrument.uiAutomation.rootInActiveWindow).any{it.text?.toString()==text}){clickText("输入");return}
+            delay(50)
+        }
+        error("Switching keyboards must preserve the composed draft")
     }
     @Test fun actualWindowsJpegTouchUnicodeModesAndPauseStop()=runBlocking {
         val instrument=InstrumentationRegistry.getInstrumentation();val context=instrument.targetContext
@@ -114,17 +159,41 @@ class ReverseDesktopDeviceTest {
             withContext(Dispatchers.Main){runtime.controller.disconnect();runtime.controller.pair(qr)}
             withTimeout(25000){runtime.controller.state.first{it.connectedId==target.serverId}}
             assertTrue(c.state.value.supported)
+            fun openHome(){context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))}
+            openHome();awaitHome()
+            val mesh=runtime.meshAudio
+            withTimeout(30000){mesh.state.first{target.serverId in it.sinks}}
+            withContext(Dispatchers.Main){mesh.start(target.serverId)}
+            val ui=instrument.uiAutomation
+            withTimeout(14000){
+                var confirmed=false
+                while(!confirmed){
+                    ui.clearCache()
+                    val root=ui.rootInActiveWindow
+                    val pkg=root?.packageName?.toString().orEmpty()
+                    if(pkg=="com.android.systemui"){
+                        val button=root?.findAccessibilityNodeInfosByViewId("android:id/button1")?.firstOrNull()
+                        confirmed=button?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)==true
+                    }else if(pkg.endsWith("permissioncontroller")){
+                        root?.findAccessibilityNodeInfosByViewId("$pkg:id/permission_allow_one_time_button")?.firstOrNull()
+                            ?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+                    }
+                    delay(90)
+                }
+            }
+            // The Windows probe publishes off only after receiving more PCM than the four-packet window.
+            withTimeout(15000){mesh.state.first{target.serverId !in it.sinks && !it.enabled && target.serverId in it.peers}}
+            awaitHome()
             val monitor=instrument.addMonitor(ReverseDesktopActivity::class.java.name,null,false)
             val otherId="0".repeat(64).takeUnless { it==target.serverId } ?: "1".repeat(64)
             try {
                 context.startActivity(ReverseDesktopActivity.forDevice(context,otherId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 val stale=checkNotNull(monitor.waitForActivityWithTimeout(6000))
-                withTimeout(5000){while(!withContext(Dispatchers.Main){stale.hasWindowFocus()})delay(30)}
+                withTimeout(6000){while(!withContext(Dispatchers.Main){stale.isDestroyed})delay(30)}
                 assertFalse("A tap for a different device must not start the active desktop",c.state.value.active)
-                withContext(Dispatchers.Main){stale.finish()}
-                withTimeout(5000){while(!withContext(Dispatchers.Main){stale.isDestroyed})delay(30)}
+                awaitHome()
             }finally{instrument.removeMonitor(monitor)}
-            context.startActivity(ReverseDesktopActivity.forDevice(context,target.serverId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            clickText("使用我的电脑")
             val first=withTimeout(12000){c.state.first{it.frame!=null || it.phase=="failed"}};assertNotEquals(first.detail,"failed",first.phase)
             assertEquals("traditional",first.mode)
             assertNotNull(decodeDesktopFrame(checkNotNull(first.frame)))
@@ -177,21 +246,24 @@ class ReverseDesktopDeviceTest {
             withContext(Dispatchers.Main){c.mode("traditional")}
             withTimeout(12000){c.state.first{it.mode=="traditional" && it.frame!=null}}
             val old=c.state.value.id
-            clickText("停止");withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("phone")}
+            clickText("停止");awaitHome()
+            withTimeout(5000){c.state.first{it.phase=="stopped"}}
+            clickText("使用我的电脑")
             withTimeout(12000){c.state.first{it.id!=old && it.frame!=null || it.phase=="failed"}}.also{assertNotEquals(it.detail,"failed",it.phase)}
-            withContext(Dispatchers.Main){c.stop()}
-            assertFalse(c.state.value.active);assertNull(c.state.value.frame)
-            withTimeout(5000){c.state.first{it.phase=="stopped"}};withContext(Dispatchers.Main){c.start("traditional")};withTimeout(10000){c.state.first{it.frame!=null}}
             instrument.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_HOME)
-            withTimeout(5000){c.state.first{!it.active}};assertNull(c.state.value.frame)
-            File(context.filesDir,"reverse-desktop-passed.json").writeText("""{"actual_pinned_tls":true,"jpeg_decoded":true,"portrait_window":true,"toolbar_collapse_cycles":3,"collapsed_touch":true,"touch_and_unicode_sent":true,"traditional_switch":true,"new_lease":true,"home_stops":true}""")
+            withTimeout(6000){c.state.first{it.phase=="stopped"}};assertNull(c.state.value.frame)
+            openHome();awaitHome();clickText("使用我的电脑")
+            withTimeout(10000){c.state.first{it.frame!=null}}
+            withContext(Dispatchers.Main){runtime.controller.disconnect()}
+            withTimeout(6000){c.state.first{!it.supported && !it.active}};awaitHome()
+            File(context.filesDir,"reverse-desktop-passed.json").writeText("""{"actual_pinned_tls":true,"jpeg_decoded":true,"portrait_window":true,"toolbar_collapse_cycles":3,"collapsed_touch":true,"touch_and_unicode_sent":true,"traditional_switch":true,"new_lease":true,"home_stops":true,"stop_returns_home":true,"disconnect_returns_home":true,"compact_height_preserved":true,"android_composing_text":true,"mesh_audio_ack_window":true}""")
         }catch(error:Throwable){
             val state=c.state.value;File(context.filesDir,"reverse-desktop-failure.json").writeText(org.json.JSONObject(mapOf("phase" to state.phase,"detail" to state.detail,"supported" to state.supported,"mode" to state.mode,"frame" to (state.frame!=null),"connection" to runtime.controller.state.value.message)).toString())
             instrument.uiAutomation.takeScreenshot()?.let{image->File(context.filesDir,"reverse-desktop-failure.png").outputStream().use{image.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};image.recycle()}
             File(context.filesDir,"reverse-desktop-tree.txt").writeText(tree(instrument.uiAutomation.rootInActiveWindow).joinToString("\n"){"${it.className}: ${it.text} / ${it.contentDescription} click=${it.isClickable} enabled=${it.isEnabled}"})
             throw error
         }finally{
-            withContext(Dispatchers.Main){c.stop();runtime.controller.remove(target.serverId);runtime.foregroundStarted(owner,false)}
+            withContext(Dispatchers.Main){runtime.meshAudio.stop();c.stop();runtime.controller.remove(target.serverId);runtime.foregroundStarted(owner,false)}
         }
     }
     @Test fun decoderRejectsDimensionsBeforeBitmapAllocation(){

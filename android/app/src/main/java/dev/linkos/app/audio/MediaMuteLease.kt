@@ -5,7 +5,8 @@ import android.media.AudioManager
 
 /** Owned only by the phone-to-headphones sender, never by the shared recorder. */
 internal class MediaMuteLease private constructor(private val context:Context) : AutoCloseable {
-    private var closed=false
+    @Volatile private var closed=false
+    fun healthy()=!closed && context.getSystemService(AudioManager::class.java).isStreamMute(AudioManager.STREAM_MUSIC)
     override fun close() = synchronized(Companion) {
         if(!closed) { closed=true; if(active===this) {active=null;recover(context)} }
     }

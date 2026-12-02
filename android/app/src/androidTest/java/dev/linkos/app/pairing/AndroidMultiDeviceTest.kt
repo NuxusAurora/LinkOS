@@ -11,6 +11,9 @@ import dev.linkos.app.clipboard.AndroidClipboard
 import dev.linkos.app.clipboard.AndroidMediaClipboard
 import dev.linkos.app.clipboard.ClipboardPasteActivity
 import dev.linkos.app.transfer.AndroidFileAccess
+import dev.linkos.core.HeadphoneMixer
+import dev.linkos.core.MeshAudioChannel
+import dev.linkos.core.MeshAudioPresence
 import dev.linkos.core.FileControl
 import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -102,6 +105,7 @@ class AndroidMultiDeviceTest {
                 SharedPeerServices(files,clips[index].groupSession(peer,files))
             },mediaProgress=media[index]::progress)
         }
+        val audioNodes = keys.indices.map { AudioNode(scope,ids[it],"Phone $it") }
         val controllers = keys.indices.map { index ->
             val client = PairingClient(app, socketFactory = LocalAddressSockets(ips[index]))
             val transport = object : PairingTransport {
@@ -113,7 +117,8 @@ class AndroidMultiDeviceTest {
             val connectionStore = if (index == 0) delayFirstNameRefresh(store, refreshingName, finishNameRefresh) else store
             PairingController(connectionStore, keys[index], transport, scope,
                 extension = chats[index], initialPolicy = TransportPolicy(wifi = true, bluetooth = false),
-                deviceName = { "Phone $index" }, meshEnabled = true, sharedChat = groups[index])
+                deviceName = { "Phone $index" }, meshEnabled = true, sharedChat = groups[index],
+                meshAudio = audioNodes[index].channel::accept)
         }
         val listeners = keys.indices.map { i ->
             AndroidPeerListener(app, controllers[i], keys[i], scope, routes = { listOf(ips[i]) },
@@ -180,6 +185,10 @@ class AndroidMultiDeviceTest {
             assertEquals(ids[1], controllers[0].state.value.connectedId)
             assertEquals(setOf(ids[1], ids[2], ids[3]), controllers[0].state.value.devices.map { it.deviceId }.toSet())
             assertTrue(currentDevices.isNotEmpty() && currentDevices.all { it == ids[1] })
+
+            assertTrue(controllers[1].state.value.devices.none {it.deviceId==ids[2]})
+            assertTrue(controllers[3].state.value.devices.none {it.deviceId==ids[2]})
+            withContext(Dispatchers.Main) { checkAudioAcrossStar(audioNodes) }
 
             withContext(Dispatchers.Main) {
                 chats[0].send("原会话继续收发")
@@ -300,6 +309,85 @@ class AndroidMultiDeviceTest {
                 load(null)
                 aliases.forEach(::deleteEntry)
             }
+        }
+    }
+
+    /** The controllers supply authenticated sockets. Their test endpoints exchange real PCM blocks. */
+    private class AudioNode(scope:CoroutineScope,val id:String,name:String) {
+        private var presence=MeshAudioPresence("off","",name,"phone")
+        val peers=mutableMapOf<String,MeshAudioPresence>()
+        val delivered=mutableMapOf<String,Int>()
+        val stalled=mutableListOf<String>()
+        val mixer=HeadphoneMixer()
+
+        val channel=MeshAudioChannel(scope,{id},{presence},{peer,state->
+            if(state==null)peers.remove(peer) else peers[peer]=state
+            if(presence.mode=="sink" && state?.mode=="source" && state.sink==id) mixer.attach(peer,100)
+            else mixer.remove(peer)
+        },{peer,pcm->
+            check(mixer.offer(peer,pcm)) { "Unexpected audio source $peer" }
+            delivered[peer]=(delivered[peer] ?: 0)+1
+        },{peer->stalled.add(peer)})
+
+        fun role(mode:String,sink:String=""){
+            presence=presence.copy(mode=mode,sink=sink)
+            if(mode!="sink")mixer.clear()
+            channel.announce()
+        }
+    }
+
+    private suspend fun checkAudioAcrossStar(nodes:List<AudioNode>) {
+        // The middle phone forwards authenticated traffic without joining the audio session.
+        val (transit,first,sink,second)=nodes
+        suspend fun until(label:String,ready:()->Boolean){
+            try { withTimeout(35_000){while(!ready())delay(25)} }
+            catch(e:kotlinx.coroutines.TimeoutCancellationException){
+                error("$label: peers=${nodes.map {it.peers.values.map {p->p.name to p.mode}}}, blocks=${sink.delivered}")
+            }
+        }
+        fun pcm(left:Int,right:Int):ByteArray {
+            val bytes=java.nio.ByteBuffer.allocate(480*4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            repeat(480){bytes.putShort(left.toShort());bytes.putShort(right.toShort())}
+            return bytes.array()
+        }
+        fun render(left:Int,right:Int){
+            val samples=ShortArray(480*2)
+            sink.mixer.render(samples,IntArray(samples.size))
+            assertTrue("All interleaved stereo frames must reflect both authenticated source gains",
+                samples.indices.all {samples[it].toInt()==if(it%2==0)left else right})
+        }
+        val a=pcm(6000,-3000)
+        val b=pcm(2200,1400)
+        try {
+            sink.role("sink",sink.id)
+            first.role("source",sink.id)
+            second.role("source",sink.id)
+            until("both independent group audio paths are ready"){
+                listOf(first,second).all {node->
+                    node.peers[sink.id]?.mode=="sink" && sink.peers[node.id]?.let {it.mode=="source" && it.sink==sink.id}==true
+                }
+            }
+            first.channel.sendPcm(sink.id,a)
+            second.channel.sendPcm(sink.id,b)
+            until("both PCM sources arrived"){sink.delivered[first.id]==1 && sink.delivered[second.id]==1}
+            render(8200,-1600)
+
+            sink.mixer.volume(first.id,25)
+            second.channel.sendPcm(sink.id,b)
+            first.channel.sendPcm(sink.id,a)
+            until("new independent gains applied"){sink.delivered[first.id]==2 && sink.delivered[second.id]==2}
+            render(3700,650)
+
+            first.role("off")
+            until("one source left"){sink.peers[first.id]?.mode=="off"}
+            second.channel.sendPcm(sink.id,b)
+            until("other source still streams"){sink.delivered[second.id]==3}
+            render(2200,1400)
+            assertEquals(2,sink.delivered[first.id])
+            assertTrue(transit.delivered.isEmpty() && first.delivered.isEmpty() && second.delivered.isEmpty())
+            assertTrue(nodes.all {it.stalled.isEmpty()})
+        } finally {
+            first.role("off");second.role("off");sink.role("off")
         }
     }
 

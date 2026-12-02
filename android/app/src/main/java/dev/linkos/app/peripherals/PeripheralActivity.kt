@@ -27,7 +27,6 @@ class PeripheralActivity:ComponentActivity() {
     private var permissionId:String?=null
     private var sharingPeer:String?=null
     private var startId:String?=null
-    private var localCaptureId by mutableStateOf<String?>(null)
     private var started=false
     private var message by mutableStateOf("")
     private var revision by mutableStateOf(0)
@@ -47,7 +46,6 @@ class PeripheralActivity:ComponentActivity() {
         super.onCreate(savedInstanceState)
         permissionId=savedInstanceState?.getString("permissionId");sharingPeer=savedInstanceState?.getString("sharingPeer")
         startId=savedInstanceState?.getString("startId")?:intent.getStringExtra("startId")
-        localCaptureId=savedInstanceState?.getString("localCaptureId")
         intent.removeExtra("startId")
         section=savedInstanceState?.getString("section")?:intent.getStringExtra("section")?:"capture"
         getSystemService(android.app.NotificationManager::class.java).cancel(7301)
@@ -55,10 +53,6 @@ class PeripheralActivity:ComponentActivity() {
             val state by runtime.peripherals.state.collectAsStateWithLifecycle()
             val controls=remember {CaptureService.preview.map {it.copy(bitmap=null,rotation=0)}.distinctUntilChanged()}
             val preview by controls.collectAsStateWithLifecycle(CapturePreview())
-            LaunchedEffect(localCaptureId,state.camera,state.microphone) {
-                val selected=state.requests.firstOrNull {it.id==localCaptureId} ?: return@LaunchedEffect
-                if((selected.op=="camera" && state.camera) || (selected.op=="microphone" && state.microphone))finish()
-            }
             LaunchedEffect(Unit) {
                 if(savedInstanceState==null && intent.getBooleanExtra("startPhoto",false)) {
                     intent.removeExtra("startPhoto")
@@ -123,7 +117,7 @@ class PeripheralActivity:ComponentActivity() {
     override fun onNewIntent(intent:Intent){super.onNewIntent(intent);setIntent(intent);section=intent.getStringExtra("section")?:"capture";startId=intent.getStringExtra("startId");intent.removeExtra("startId");consumeStart()}
     override fun onPostResume(){super.onPostResume();window.decorView.post {consumeStart()}}
     private fun consumeStart(){if(!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) || permissionId!=null)return;val id=startId?:return;startId=null;if(runtime.peripherals.active(id))begin(id)}
-    override fun onSaveInstanceState(outState:Bundle){outState.putString("localCaptureId",localCaptureId);outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);outState.putString("startId",startId);super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putString("section",section);outState.putString("permissionId",permissionId);outState.putString("sharingPeer",sharingPeer);outState.putString("startId",startId);super.onSaveInstanceState(outState)}
     override fun onResume(){super.onResume();revision++}
     override fun onStart(){super.onStart();started=true;runtime.foregroundStarted(this,true)}
     override fun onStop(){started=false;releaseIfStopped();super.onStop()}
@@ -132,7 +126,6 @@ class PeripheralActivity:ComponentActivity() {
     private fun begin(id:String) {
         val r=runtime.peripherals.current(id)?:return
         if(r.op=="album_delete"){startActivity(Intent(this,AlbumCleanupActivity::class.java).putExtra("id",id));return}
-        localCaptureId=r.id.takeIf {r.local && r.op in setOf("camera","microphone")}
         val name=if(r.op=="microphone")Manifest.permission.RECORD_AUDIO else Manifest.permission.CAMERA
         if(checkSelfPermission(name)==PackageManager.PERMISSION_GRANTED)startCapture(id)else{permissionId=id;permission.launch(name)}
     }

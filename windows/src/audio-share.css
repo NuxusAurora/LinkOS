@@ -11,3 +11,7 @@
 .audio-panel :focus-visible{outline:2px solid currentColor;outline-offset:3px}
 .audio-panel [hidden]{display:none}
 @media(max-width:600px){.audio-heading{align-items:flex-start}.audio-settings p{font-size:14px}}
+
+.group-audio,.group-sources,.group-audio label{display:grid;gap:8px}
+.group-audio select{font:inherit;color:inherit;background:var(--bg,#fff);border:1px solid var(--line,#d4d4d4);border-radius:6px;padding:8px;min-height:40px;max-width:100%}
+.group-sources:empty{display:none}

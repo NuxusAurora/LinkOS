@@ -353,6 +353,8 @@
         "accepted": true
       }
     },
+    {"method":"GET","path":"/v1/audio/group","result":"Local participation mode, ready state, selected sink, headphone_volume and opted-in mesh peers with individual receive gain."},
+    {"method":"PUT","path":"/v1/audio/group","body":"One exact action: set_mode with mode off/source/sink, source_volume with selected 64-hex device and integer value 0..100, or headphone_volume with integer value 0..100. Device volume adjusts this sink's gain for that source; headphone_volume uses its active physical headphone endpoint.","result":"Group audio snapshot."},
     {
       "method": "GET",
       "path": "/v1/audio/status",

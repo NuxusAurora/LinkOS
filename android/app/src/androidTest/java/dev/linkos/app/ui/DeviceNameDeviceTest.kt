@@ -25,7 +25,7 @@ class DeviceNameDeviceTest {
     private fun click(label:String){var n:AccessibilityNodeInfo?=find(label);while(n!=null && !n.isClickable)n=n.parent;assertTrue(n!!.performAction(AccessibilityNodeInfo.ACTION_CLICK))}
     @Test fun customNameSettingsValidatePersistAndDoNotChangeTrust() {
         val context=instrument.targetContext;val prefs=context.getSharedPreferences("linkos-chat",0)
-        val existed=prefs.contains("device-name");val old=prefs.getString("device-name","我的手机")!!
+        val existed=prefs.contains("device-name");val old=(context.applicationContext as dev.linkos.app.LinkApplication).runtime.deviceName.value
         val runtime=(context.applicationContext as LinkApplication).runtime
         kotlinx.coroutines.runBlocking {kotlinx.coroutines.withTimeout(5000){runtime.controller.state.first {it.loaded}}}
         val before=runtime.controller.state.value.devices
@@ -50,9 +50,9 @@ class DeviceNameDeviceTest {
             val deadline=System.currentTimeMillis()+5000
             while(prefs.getString("device-name","")!="我的华为手机" && System.currentTimeMillis()<deadline)Thread.sleep(50)
             assertEquals("我的华为手机",prefs.getString("device-name",""));assertEquals(before,runtime.controller.state.value.devices)
-            automation.takeScreenshot()?.let {bitmap->java.io.File(context.getExternalFilesDir(null),"device-name-settings.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
+            automation.takeScreenshot()?.let {bitmap->java.io.File(context.filesDir,"device-name-settings.png").outputStream().use {bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)};bitmap.recycle()}
         } catch(error:Throwable) {
-            java.io.File(context.getExternalFilesDir(null),"device-name-failure.txt").writeText(tree(automation.rootInActiveWindow).joinToString("\n"){it.toString()})
+            java.io.File(context.filesDir,"device-name-failure.txt").writeText(tree(automation.rootInActiveWindow).joinToString("\n"){it.toString()})
             throw error
         } finally {
             instrument.runOnMainSync {runtime.setDeviceName(old)}

@@ -23,6 +23,16 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             context.startService(Intent(context,CaptureService::class.java).putExtra("flipId",request.id))
             return
         }
+        if (request.local && request.op in setOf("camera", "microphone")) {
+            val camera = request.op == "camera"
+            val permission = if (camera) android.Manifest.permission.CAMERA else android.Manifest.permission.RECORD_AUDIO
+            check(context.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                if (camera) "请允许相机权限后重试" else "请允许麦克风权限后重试"
+            }
+            controller.status(request.id, "waiting", if (camera) "正在开启摄像头" else "正在开启麦克风")
+            context.startForegroundService(Intent(context, CaptureService::class.java).putExtra("id", request.id))
+            return
+        }
         when(request.op) {
             "album_delete" -> {controller.status(request.id,"waiting","请在手机确认清理已备份内容");present(request)}
             "camera","microphone","photo" -> {controller.status(request.id,"waiting",if(request.op=="photo")"正在打开拍照界面" else "正在开启手机采集");present(request)}

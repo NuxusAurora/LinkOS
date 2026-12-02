@@ -84,3 +84,5 @@
 
 
 2026-10-12固定身份换网发现与自定义名称见[可信设备指导](trusted-device-discovery.md)。实现7b915ca/#234第一阶段通过，发现只提供候选，原pin/SAN/签名/ready与持久化继续决定连接；RD-045待真机。既有绑定的电脑显示名可在手机本地编辑，不从广播或电脑新名称自动覆盖。
+
+首页右上扫码入口用 PhoneAction.ScanPairing 直接启动已注册的配对 CaptureActivity，数字码与出示码保留在设备管理添加入口。DeviceManagement 使用 DeviceListShape 的连续曲率列表。详情区和离线重新连接按钮并列，忙时重连单独禁用。DeviceDisconnectTimes 只保存实际观察到的在线转离线时间，未知断开时间仅显示已断开。API36 用 PeerPairingUiDeviceTest 和 ConnectionSwitchDeviceTest 复验直达扫码、热区和重连状态；设备列表的两张浅深色截图从应用私有目录读取。

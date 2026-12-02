@@ -61,7 +61,7 @@ class PhoneLayoutDeviceTest {
             assertNotNull(find(expect))
             if(entry=="开启麦克风")assertTrue(freshTree().any {it.text?.toString()?.startsWith("内置麦克风")==true})
             automation.takeScreenshot()?.let { bitmap ->
-                java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "quick-$entry.png").outputStream().use {
+                java.io.File(instrumentation.targetContext.filesDir, "quick-$entry.png").outputStream().use {
                     bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
                 }
                 bitmap.recycle()
@@ -72,11 +72,61 @@ class PhoneLayoutDeviceTest {
         options("开启麦克风","手机输入设备")
         assertNull(find("摄像头与麦克风",false))
         assertNotNull(find("开启摄像头"));assertNotNull(find("共享文件夹"))
-        click("使用我的电脑");assertNotNull(find("开始使用"))
-        assertNull(find("手机模式",false));click("返回")
+        click("使用我的电脑");assertNotNull(find("开启摄像头"))
+        assertNull(find("开始使用",false));assertNull(find("手机模式",false))
         assertNull(find("拍照",false))
         click("设置");click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
+    }
+
+    @Test fun headphonePopupUsesDeviceNamesAndIndependentVolumeWithoutLeavingHome() {
+        val context=instrumentation.targetContext
+        val runtime=(context.applicationContext as dev.linkos.app.LinkApplication).runtime
+        val prefs=context.getSharedPreferences("quick-devices",android.content.Context.MODE_PRIVATE)
+        val savedAnchor=prefs.getString("anchor",null)
+        val savedVolume=runtime.meshAudio.state.value.sources.first {it.local}.volume
+        val name=runtime.deviceName.value
+        try {
+            prefs.edit().remove("anchor").commit()
+            context.startActivity(Intent(context,MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK).putExtra("audioOptions",true))
+            assertNotNull(find("耳机连接位置"))
+            val local=find(name) ?: error("缺少手机设备名称")
+            var selection:AccessibilityNodeInfo?=local
+            while(selection!=null && !selection.isCheckable && !selection.isSelected)selection=selection.parent
+            assertTrue("Phone headphones must be the default route",selection?.isChecked==true || selection?.isSelected==true)
+            fun slider(label:String):AccessibilityNodeInfo {
+                var node=find("$label 音量") ?: error("缺少音量: $label")
+                while(node.rangeInfo==null && node.parent!=null)node=node.parent
+                return node
+            }
+            val localSlider=slider(name)
+            val newValue=if(savedVolume<50)76 else 24
+            assertTrue(localSlider.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.id,
+                Bundle().apply {putFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE,newValue.toFloat())}))
+            val deadline=android.os.SystemClock.elapsedRealtime()+3000
+            while(runtime.meshAudio.state.value.sources.first {it.local}.volume!=newValue && android.os.SystemClock.elapsedRealtime()<deadline)Thread.sleep(50)
+            assertEquals(newValue,runtime.meshAudio.state.value.sources.first {it.local}.volume)
+            assertFalse(slider("尚未连接设备").isEnabled)
+            assertNull(find("自动共享耳机",false))
+            click("更多设置")
+            assertNotNull(find("自动共享耳机"));assertNotNull(find("耳机连接位置"))
+            instrumentation.runOnMainSync {
+                val active=androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                    .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED)
+                assertTrue(active.any {it is MainActivity})
+            }
+            click("收起设置")
+            assertNotNull(find("更多设置"))
+            val collapsedBy=android.os.SystemClock.elapsedRealtime()+3000
+            while(matches("自动共享耳机").isNotEmpty() && android.os.SystemClock.elapsedRealtime()<collapsedBy)Thread.sleep(50)
+            assertTrue("收起后自动共享开关应离开弹窗",matches("自动共享耳机").isEmpty())
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+            assertNotNull(find("开启麦克风"))
+        } finally {
+            prefs.edit().putString("anchor",savedAnchor).commit()
+            runtime.meshAudio.volume(runtime.meshAudio.localId(),savedVolume)
+        }
     }
 
     @Test fun deviceHomeShowsSyncActionsWithoutTaskRelay() {

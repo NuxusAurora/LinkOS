@@ -131,11 +131,13 @@ impl Stream for audio_bridge::Bridge {
     }
 }
 pub trait Access: Send + Sync {
+    fn headphone_volume(&self,_endpoint:&str,_value:Option<u8>)->Result<u8,String>{Err("耳机不支持音量调节".into())}
     fn start(&self, endpoint: &str, capture: bool) -> Result<Box<dyn Stream>, String>;
     fn devices(&self)->Result<Vec<audio_bridge::Device>,String>{Ok(Vec::new())}
 }
 struct Native;
 impl Access for Native {
+    fn headphone_volume(&self,endpoint:&str,value:Option<u8>)->Result<u8,String>{audio_bridge::headphone_volume(endpoint,value)}
     fn devices(&self)->Result<Vec<audio_bridge::Device>,String>{audio_bridge::devices()}
     fn start(&self, endpoint: &str, capture: bool) -> Result<Box<dyn Stream>, String> {
         Ok(Box::new(audio_bridge::Bridge::start(endpoint, capture)?))
@@ -187,6 +189,7 @@ struct State {
     configuration_failed:bool,
 }
 pub struct Hub {
+    pub(crate) group:Mutex<crate::group_audio::Group>,
     state: Mutex<State>,
     access: Arc<dyn Access>,
 }
@@ -214,7 +217,7 @@ fn state_message(id: &str, phase: &str, detail: &str) -> Message {
 impl Hub {
     pub fn new(access: Arc<dyn Access>) -> Self {
         Self {
-            access,
+            access,group:Mutex::default(),
             state: Mutex::new(State {
                 peers: BTreeMap::new(),
                 active: None,
@@ -309,13 +312,25 @@ impl Hub {
         row.volume = s.volume;
         row
     }
+    pub fn group_output_volume(&self,value:u8)->Result<(),String>{
+        self.group.lock().unwrap().output_volume(self.access.as_ref(),value)
+    }
+    pub fn group_mode(&self,mode:crate::group_audio::Mode)->Result<(),String>{
+        let state=self.state.lock().map_err(|_|"声音状态不可用")?;
+        if mode!=crate::group_audio::Mode::Off && state.active.is_some(){return Err("请先停止当前声音共享".into())}
+        self.group.lock().unwrap().set(mode);
+        Ok(())
+    }
     pub fn configure(&self, playback: String, capture: String) -> Result<(), String> {
         let mut s = self.state.lock().unwrap();
-        if s.active.is_some() {
+        if s.active.is_some() || self.group.lock().unwrap().enabled() {
             return Err("请先停止共享再更换设备".into());
         }
         if playback.len() > 1024 || capture.len() > 1024 {
             return Err("设备标识无效".into());
+        }
+        if !playback.is_empty() && s.devices.iter().any(|d|d.id==playback && !d.headphones){
+            return Err("共享播放端只能选择耳机".into());
         }
         if let Some(path)=&s.settings{crate::runtime_config::reject_links(path)?;crate::runtime_config::reject_links(&path.with_extension("pending"))?;crate::trust::atomic_write(path,&serde_json::to_vec(&serde_json::json!({"v":1,"playback":playback,"capture":capture})).map_err(|_|"声音设置编码失败")?)?;}
         s.playback = playback;
@@ -331,7 +346,7 @@ impl Hub {
     }
     fn endpoints(s:&State)->(String,String){
         if s.configuration_failed{return(String::new(),String::new())}
-        let playback=if s.playback.is_empty(){s.devices.iter().find(|d|d.headphones && d.default).or_else(||s.devices.iter().find(|d|d.headphones)).map(|d|d.id.clone()).unwrap_or_default()}else{s.playback.clone()};
+        let playback=if s.playback.is_empty(){s.devices.iter().find(|d|d.headphones && d.default).or_else(||s.devices.iter().find(|d|d.headphones)).map(|d|d.id.clone()).unwrap_or_default()}else if s.devices.iter().any(|d|d.id==s.playback && !d.headphones){String::new()}else{s.playback.clone()};
         let capture=if s.capture.is_empty(){s.devices.iter().find(|d|d.default).map(|d|d.id.clone()).unwrap_or_default()}else{s.capture.clone()};(playback,capture)
     }
     pub fn refresh_environment(&self){
@@ -368,7 +383,7 @@ impl Hub {
         match c {
             Control::Start { id, anchor, .. } => {
                 let p = s.peers.get(session).unwrap();
-                if !p.wifi || s.active.is_some() {
+                if !p.wifi || s.active.is_some() || self.group.lock().unwrap().enabled() {
                     return p
                         .output
                         .try_send(state_message(
@@ -493,6 +508,15 @@ impl Hub {
     }
     pub fn tick(&self) {
         let mut s = self.state.lock().unwrap();
+        {
+            let mut group=self.group.lock().unwrap();
+            if group.enabled(){
+                let(playback,capture)=Self::endpoints(&s);
+                let play=if s.devices.iter().any(|d|d.id==playback && d.headphones){playback.as_str()}else{""};
+                let capture=if s.devices.iter().any(|d|d.id==capture){capture.as_str()}else{""};
+                group.tick(self.access.as_ref(),play,capture);
+            }
+        }
         let Some(a) = s.active.as_mut() else { return };
         if !a.io.healthy() || Instant::now() >= a.deadline {
             Self::end(&mut s, "failed", "声音设备或连接不可用，请重新开始", true);

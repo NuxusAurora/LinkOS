@@ -147,3 +147,11 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 检查 Android core 的 ResumeFileTest、API36 LanTransferDeviceTest 和 AndroidPeerDeviceTest，及 Windows cargo test transfer。模拟器速度只用于验证流程；真实吞吐由实体联合测试确定。
 
 定向复验为双端按传输设置快照测试、transfer-v1 共享向量以及 AndroidPeerBluetoothDeviceTest 中运行生产握手的 TLS 字节流。实体中断与重传见 RD-123。
+
+Android 首页 TransferIsland 用 Compose 双向 SwipeToDismissBox 跟随拖动，当前位置超过阈值后用 AnimatedVisibility 收拢占用高度。隐藏状态按传输 ID 保存，进度和完成事件不会重新弹出。手势和无障碍关闭只作用于呈现，取消任务仍需点“取消传输”。ReceiveFileOpenDeviceTest 校验左右滑、归位中间帧和新任务。
+
+## Windows 顶部失败提示的关闭手势（2026-12-02）
+
+`windows/src/transfer.ts` 仅对当前失败任务启用 `transfer-failure-swipe.ts`。鼠标或触屏左右拖过阈值可关闭，短拖回弹，纵向拖动交还滚动；聚焦标题后也可按 Esc 关闭。已关闭的提示按设备、任务和阶段记忆，轮询不会重新打开。传输记录、重传、接收确认及新任务继续使用原业务状态。布局用 padding-top 过渡释放顶部空间，系统“减少动态效果”会立即归位。
+
+在已取票的隔离 Vite 服务运行 `node windows/tests/transfer-failure-swipe.check.cjs`，沿用 LINKOS_UI_URL、PLAYWRIGHT_MODULE 和 LINKOS_BROWSER。用例覆盖双向拖动、短拖、布局归位、失败历史、新任务、活动传输和键盘关闭。实际 Windows 触屏手感另行实机确认。

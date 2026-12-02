@@ -12,7 +12,8 @@ internal class MeshEndpoint(
     private val canAccept: (String) -> Boolean,
     private val acceptSocket: (String, SecureConnection) -> Unit,
     private val clock: () -> Long,
-    private val group: Boolean = false
+    private val group: Boolean = false,
+    private val audio: Boolean = false
 ) {
     private data class Opening(val proof: MeshControlSession.Pending, val result: CompletableDeferred<SecureConnection>)
     private data class Candidate(val channel: MeshControlSession, val since: Long)
@@ -20,9 +21,9 @@ internal class MeshEndpoint(
     private val candidates = mutableMapOf<String, Candidate>()
     private val sockets = java.util.concurrent.ConcurrentHashMap<String,Socket>()
     private var localId: String? = null
-    private val offset = if (group) 20 else 0
-    private val openProof = if (group) MeshControlSession.OPEN_GROUP else MeshControlSession.OPEN
-    private val readyProof = if (group) MeshControlSession.READY_GROUP else MeshControlSession.READY_ANDROID
+    private val offset = if (audio) 30 else if (group) 20 else 0
+    private val openProof = if (audio) MeshControlSession.OPEN_AUDIO else if (group) MeshControlSession.OPEN_GROUP else MeshControlSession.OPEN
+    private val readyProof = if (audio) MeshControlSession.READY_AUDIO else if (group) MeshControlSession.READY_GROUP else MeshControlSession.READY_ANDROID
 
     fun busy(peer: String) = peer in opening || peer in candidates || sockets.containsKey(peer)
     fun restrict(peers: Set<String>) {
@@ -97,8 +98,8 @@ internal class MeshEndpoint(
                 else socket.channel.open(peer, record)
             socket.lastSeen = clock()
             when (frame.value) {
-                MeshControlSession.READY_ANDROID, MeshControlSession.READY_DESKTOP, MeshControlSession.READY_GROUP -> {
-                    if (group != (frame.value == MeshControlSession.READY_GROUP)) return
+                MeshControlSession.READY_ANDROID, MeshControlSession.READY_DESKTOP, MeshControlSession.READY_GROUP, MeshControlSession.READY_AUDIO -> {
+                    if (group && frame.value != readyProof || !group && frame.value !in setOf(MeshControlSession.READY_ANDROID, MeshControlSession.READY_DESKTOP)) return
                     val pending = opening[peer] ?: return
                     if (socket.ready) return
                     socket.android = frame.value == MeshControlSession.READY_ANDROID

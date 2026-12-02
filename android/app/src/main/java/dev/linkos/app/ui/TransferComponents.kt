@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +46,15 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
     }
 }
 
+@Composable fun CaptureOperationBanner(active:Boolean,onOpen:()->Unit,onStop:()->Unit) {
+    AnimatedVisibility(visible=active,
+        enter=androidx.compose.animation.expandVertically(tween(300),expandFrom=Alignment.Top) +
+            androidx.compose.animation.fadeIn(tween(180)),
+        exit=shrinkVertically(tween(300),shrinkTowards=Alignment.Top) + fadeOut(tween(180))) {
+        ActivePhoneOperation("手机外设使用中",onOpen,onStop)
+    }
+}
+
 @Composable fun DeviceGlyph(modifier:Modifier=Modifier,phone:Boolean=false) {
     val ink=MaterialTheme.colorScheme.onSurface;val fill=MaterialTheme.colorScheme.surfaceVariant
     Canvas(modifier.size(68.dp)) {
@@ -54,10 +64,12 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun TransferIsland(state:TransferState,onCancel:()->Unit) {
     if(state.phase=="idle")return
     var expanded by remember(state.id) {mutableStateOf(true)}
     var visible by remember(state.id) {mutableStateOf(true)}
+    var dismissed by rememberSaveable(state.id) {mutableStateOf(false)}
     LaunchedEffect(state.id,state.phase) {
         visible=true
         if(state.phase=="completed") {kotlinx.coroutines.delay(2500);visible=false}
@@ -67,27 +79,38 @@ fun fileSize(bytes:Long):String = when {bytes>=1048576 -> String.format(Locale.R
     val progress by animateFloatAsState(ratio,label="文件进度")
     val title=when(state.phase) {"preparing"->"准备发送";"waiting"->"等待接收";"offered"->"收到文件请求";"transferring"->if(state.direction=="send") "正在发送" else "正在接收";"verifying"->"正在校验";"completed"->"传输完成";"failed"->"传输未完成";"rejected"->"未接收";else->"已取消"}
     val phase = when { state.phase=="completed" -> IslandConnectionPhase.CONNECTED; state.active -> IslandConnectionPhase.CONNECTING; else -> null }
-    AnimatedVisibility(visible=visible,exit=fadeOut(tween(220)) +
-        shrinkVertically(animationSpec=tween(320), shrinkTowards=Alignment.Top)) {
-    IslandSurface(phase, Modifier.padding(horizontal=20.dp,vertical=10.dp).widthIn(max=520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
-    Column(Modifier.fillMaxWidth()
-        .animateContentSize(spring(dampingRatio=.82f,stiffness=400f)).clickable(role=Role.Button,onClickLabel=if(expanded) "收起传输详情" else "展开传输详情") {expanded=!expanded}.padding(horizontal=20.dp,vertical=14.dp).semantics {contentDescription="$title ${state.name}";stateDescription=if(expanded) "已展开" else "已收起"}) {
-        Row(verticalAlignment=Alignment.CenterVertically) {
-            Text(if(state.phase=="completed") "✓" else "L",color=if(state.phase=="completed") Color(0xff6fe49b) else Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=12.dp))
-            Text(title,Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.titleSmall)
-            Text(if(state.phase in setOf("transferring","verifying")) "${(ratio*100).toInt()}%" else if(expanded) "收起" else "详情",color=Color(0xffc9c9cf),style=MaterialTheme.typography.labelMedium)
+    key(state.connectedId,state.id) {
+        val swipe=rememberSwipeToDismissBoxState()
+        LaunchedEffect(swipe.currentValue) {
+            if(swipe.currentValue!=SwipeToDismissBoxValue.Settled)dismissed=true
         }
-        if(expanded) {
-            Spacer(Modifier.height(14.dp));Text(state.name,color=Color.White,style=MaterialTheme.typography.bodyMedium)
-            if(state.phase in setOf("transferring","verifying","completed")) {Spacer(Modifier.height(12.dp));LinearProgressIndicator(progress={progress},Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=Color(0xff79b8ff),trackColor=Color(0xff444448));Spacer(Modifier.height(8.dp))
-                Text("${fileSize(state.bytes)} / ${fileSize(state.size)}"+(if(state.elapsedMs>0) " · ${String.format(Locale.ROOT,"%.1f",state.elapsedMs/1000.0)} 秒" else ""),color=Color(0xffc9c9cf),style=MaterialTheme.typography.labelSmall)}
-            Text(state.detail,color=Color(0xffc9c9cf),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=8.dp))
-            if(state.active && state.phase!="offered") TextButton(onClick=onCancel,modifier=Modifier.align(Alignment.End)) {Text("取消传输",color=Color(0xffb9d9ff))}
+        AnimatedVisibility(visible=visible && !dismissed,exit=fadeOut(tween(220)) +
+            shrinkVertically(animationSpec=tween(320), shrinkTowards=Alignment.Top)) {
+            SwipeToDismissBox(state=swipe,backgroundContent={},modifier=Modifier.semantics {
+                dismiss { dismissed=true;true }
+            }) {
+                IslandSurface(phase, Modifier.padding(horizontal=20.dp,vertical=10.dp).widthIn(max=520.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))) {
+                    Column(Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio=.82f,stiffness=400f))
+                        .clickable(role=Role.Button,onClickLabel=if(expanded) "收起传输详情" else "展开传输详情") {expanded=!expanded}
+                        .padding(horizontal=20.dp,vertical=14.dp)
+                        .semantics {contentDescription="$title ${state.name}";stateDescription=if(expanded) "已展开" else "已收起"}) {
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text(if(state.phase=="completed") "✓" else "L",color=if(state.phase=="completed") Color(0xff6fe49b) else Color.White,fontWeight=FontWeight.Bold,modifier=Modifier.padding(end=12.dp))
+                            Text(title,Modifier.weight(1f),color=Color.White,style=MaterialTheme.typography.titleSmall)
+                            Text(if(state.phase in setOf("transferring","verifying")) "${(ratio*100).toInt()}%" else if(expanded) "收起" else "详情",color=Color(0xffc9c9cf),style=MaterialTheme.typography.labelMedium)
+                        }
+                        if(expanded) {
+                            Spacer(Modifier.height(14.dp));Text(state.name,color=Color.White,style=MaterialTheme.typography.bodyMedium)
+                            if(state.phase in setOf("transferring","verifying","completed")) {Spacer(Modifier.height(12.dp));LinearProgressIndicator(progress={progress},Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=Color(0xff79b8ff),trackColor=Color(0xff444448));Spacer(Modifier.height(8.dp))
+                                Text("${fileSize(state.bytes)} / ${fileSize(state.size)}"+(if(state.elapsedMs>0) " · ${String.format(Locale.ROOT,"%.1f",state.elapsedMs/1000.0)} 秒" else ""),color=Color(0xffc9c9cf),style=MaterialTheme.typography.labelSmall)}
+                            Text(state.detail,color=Color(0xffc9c9cf),style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(top=8.dp))
+                            if(state.active && state.phase!="offered") TextButton(onClick=onCancel,modifier=Modifier.align(Alignment.End)) {Text("取消传输",color=Color(0xffb9d9ff))}
+                        }
+                    }
+                }
+            }
         }
     }
-    }
-}
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

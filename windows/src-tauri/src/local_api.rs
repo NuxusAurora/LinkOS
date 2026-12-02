@@ -127,6 +127,8 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("PUT","/v1/channels/bluetooth")=>serde_json::from_slice(body).map(Command::Bluetooth).map_err(|_|400),
         ("POST","/v1/chat")=>serde_json::from_slice(body).map(Command::ChatSend).map_err(|_|400),
         ("POST","/v1/connection/stop")=>serde_json::from_slice::<EmptyRequest>(body).map(|_|Command::Stop).map_err(|_|400),
+        ("GET","/v1/audio/group")=>Ok(Command::GroupAudio(None)),
+        ("PUT","/v1/audio/group")=>serde_json::from_slice::<crate::group_audio_commands::Action>(body).ok().filter(|a|a.valid()).map(|a|Command::GroupAudio(Some(a))).ok_or(400),
         ("GET","/v1/audio/status")=>Ok(Command::AudioStatus),
         ("GET","/v1/audio/devices")=>Ok(Command::AudioDevices),
         ("PUT","/v1/audio/configuration")=>{

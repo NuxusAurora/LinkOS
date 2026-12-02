@@ -1,6 +1,18 @@
+组网传输由 PairingController 组合 MeshLinks 的独立音频端点。MeshAudioChannel 仅接受经过签名握手的身份，按来源分别检查序号、ACK 和可接收角色；用户开启并选择输出后才发送。LinkRuntime.meshAudio 管理参与状态和授权令牌，QuickDeviceControls 在本页读取设备名、输出与音量，更多设置就地展开。连接数与参与声音的来源数分别计算。Windows 的 group_audio 与专用端点使用相同 audio-v1 契约。修改时同步核对 AndroidMultiDeviceTest 的跨中继并发样本、单源调音和退出断言，以及 Windows 端组音频测试。
+
+## 组网手机耳机与外放约束（2026-12-02）
+
+默认耳机接手机。组协调层以设备身份调用 AndroidAudioSink.attach/offer/volume/remove；HeadphoneMixer 为每项来源分别缓存最多 160 ms 的 48 kHz 双声道 PCM16。播放线程按 20 ms 分块对齐，缺失源补零，缓存满时仅丢该源最旧的完整立体声帧。各源先施加各自的 0–100% 增益再相加，输出饱和至 int16，离开或停止即时清队列。耳机所在手机的滑块读取和设置实际 STREAM_MUSIC 音量；系统耳机总静音、限音和总音量仍作用于所有来源。每个远端设备的滑块只改变对应 PCM 来源。Android 普通应用不能单独衰减其它应用在同一部耳机手机上正在播放的原声。接收端将本机控制标为“耳机总音量”；媒体播放捕获只能复制允许录制的声音。系统媒体音量组见 [Android 媒体音量](https://developer.android.com/media/platform/output) 与[媒体播放捕获](https://developer.android.com/media/platform/av-capture)。
+
+GroupAudioService 持有 AndroidAudioSink 和 AndroidAudioSource 所用的系统资源，单一进程一次只运行一个组角色，并与旧的 AudioShareService 互斥。作为组发送端，须在当前本机前台完成 Android MediaProjection 确认，再使用单次令牌；接收方无需录音权限。开始采集前取得媒体静音租约，采集线程逐包检查静音，用户取消静音、令牌撤销、停止或服务销毁时结束并释放。HeadphoneOutput 先以静音试播验证实际路由，API 33+ 同时核对系统媒体去向，API 36+ 排除多输出。每次写入都再次核对；设备移除、系统即将外放或路由变化时立即置零、暂停并冲洗缓冲区。A2DP 蓝牙音箱与耳机共用设备类型，只有蓝牙设备类可确认为佩戴式耳机或耳机时才接受，未知类别与权限缺失均不回退到音箱。
+
+Windows 发送、接收共用 audio_bridge::Bridge，开始前静音全部当前非耳机 render 端点；发送时也静音所选采集端。接收仅打开 Windows 标为 Headphones 或 Headset 的活跃 render 端点。原生 helper 再次核对 form factor，传输时检查端点状态和扬声器静音情况，热插新增未受保护的外放端点会终止当前路由。每份租约独立回收并恢复任务前的静音状态；headphone_volume 仅操作显式选定的真实耳机，不自动解除静音。手动旧单对、自动旧单对和组共享沿用相同原生保护入口。系统通知、通话和其它系统保留声音的行为由平台仲裁；耳机断开时系统通知回调与硬件实际切换的间隔需在真实设备复验。
+
+定向回归入口为 HeadphoneMixerTest（独立音量、不同到达时间、饱和、丢包、离开与清理）、AudioShareDeviceTest.aBuiltInSpeakerCannotBeOpenedEvenWithItsExactEndpointId 和 audio_bridge::tests::non_headphone_outputs_are_guarded_in_both_directions。组网联测与真机听感以当轮 HANDOFF 和唯一真机清单为准。
+
 2026-11-05 USB 调试模式新增独立宽带路由，原 Wi-Fi 能力判定允许已认证 USB，保留各功能系统确认/权限与断开清理；入口与两阶段证据统一见 [USB 有线连接](usb-wired.md)。手机连接处改为48dp的三项菜单（Wi-Fi/蓝牙/USB），取代旧双 FilterChip；UI 显示实际通道。实体 USB/媒体观感仍待集中。
 
-设备首页的「共享耳机」点按开始/停止当前可信 Wi-Fi 会话。长按在电脑耳机与手机耳机之间选择，手机端按 AudioManager 热插拔结果选择输出，系统要求的采集确认由 AudioShareActivity 发起。仅真实 streaming 状态标蓝。用 PhoneLayoutDeviceTest 查看面板，双端音质、实体耳机路由与权限撤回按真机清单复验。
+设备首页的「共享耳机」点按开始/停止当前可信 Wi-Fi 会话。长按在电脑耳机与手机耳机之间选择，手机端按 AudioManager 热插拔结果选择输出，系统要求的采集确认由 AudioShareConsentActivity 发起。仅真实 streaming 状态标蓝。用 PhoneLayoutDeviceTest 查看面板，双端音质、实体耳机路由与权限撤回按真机清单复验。
 
 # 共享耳机
 
@@ -12,7 +24,7 @@
 
 2026-10-18授权自动检测和开启：0.2.0的真实endpoint枚举、能力协商、自动策略/系统确认与持久设置见[自动体验指导](automatic-experience.md)。下述历史显式发起规则由该轮授权按相应范围更新；本轮听感与靠近/后台证据尚未完成。
 
-2026-10-16手机布局：设备页耳机入口复用AudioShareActivity，PhoneHeader统一返回，MainActivity以AudioShareState.active展示跨页停止并传准确id给原stop命令；音频方向/设备/系统确认及服务生命周期不改。布局验证与限制集中导航指导及Phone_Device_Layout计划；原声音证据不自动扩展为新版界面验收。
+2026-10-16手机布局：旧版设备页耳机入口曾使用现已移除的独立页面，PhoneHeader统一返回，MainActivity以AudioShareState.active展示跨页停止并传准确id给原stop命令；音频方向/设备/系统确认及服务生命周期不改。布局验证与限制集中导航指导及Phone_Device_Layout计划；原声音证据不自动扩展为新版界面验收。
 
 2026-10-15用户自行实测确认通过，RD-047本次共享耳机间断问题关闭；实现92e3fbb已在main，本次没有源码修复或新增代理测试。后续不再仅凭下述#312旧失败启动诊断修复。反馈原文、未重新核对的版本/时长与未单独核实扩展矩阵见[专项补充](../../../../docs/verification/Shared_Audio_Matrix_2026-10-13.md#用户自行验收补充2026-10-15)，当前状态以唯一清单顶部为准；下方均保留各轮历史证据。
 
@@ -26,7 +38,7 @@
 
 - `protocol/audio-v1.json`包含严格控制、LPAU PCM帧及双端向量；0.2.0新增协商后的audio_environment，未协商旧端不发。自动接收仅真实耳机/可用端点事件；手机采集仍每次系统确认。仅可信认证Wi-Fi；蓝牙会话明确失败。
 - Android core `AudioShareController.kt`独立拥有方向/随机ID/ACK窗口/超时，只读StateFlow；`LinkApplication.kt`一次注册router、tick和活跃连接条件。core不依赖投屏/外设/Compose。
-- app `audio/AudioShareService.kt`拥有`PlaybackCapture.kt`单次AudioRecord/MediaProjection适配器、耳机AudioTrack、设备回调/有界缓冲；`AudioShareActivity.kt`权限/耳机方向及音量；MainActivity聊天入口。新service非导出，FGS mediaProjection/mediaPlayback类型；不申请排他focus、不改通信模式、不采集麦克风/通话。通知停止Intent以随机会话id作identifier，不用FLAG_UPDATE_CURRENT覆盖另一代token。
+- app `audio/AudioShareService.kt`拥有`PlaybackCapture.kt`单次AudioRecord/MediaProjection适配器、耳机AudioTrack、设备回调/有界缓冲；`AudioShareConsentActivity.kt`仅承接系统同意；QuickDeviceControls 的首页弹窗负责方向与音量。新service非导出，FGS mediaProjection/mediaPlayback类型；不申请排他focus、不改通信模式、不采集麦克风/通话。通知停止Intent以随机会话id作identifier，不用FLAG_UPDATE_CURRENT覆盖另一代token。
 - Windows `audio_share.rs`Hub管理认证会话、唯一方向、endpoint配置/音量/ACK/期限/状态，平台通过Access/Stream替换；`audio_bridge.rs`管理原生子进程、启动超时和有界PCM管道；`native-camera/shared_audio.h`WASAPI shared render/loopback，复用`linkos-media-bridge.exe`独立`--share-*`模式，无摄像头注册、默认设备或蓝牙操作。
 - session.rs认证后attach、guard detach、revoke、文本/二进制各单次分派；main.rs仅命令/tick注册。`audio-share.ts/css`现有聊天中的分组设备/状态/停止及独立接收音量，不持有网络/平台资源。
 
@@ -59,3 +71,11 @@ Windowshelper启动读取READY有3秒上限，失败先kill/wait再join；线程
 原“发送端可能本地出声”现在仅适用于Android；用户明确要求电脑发送只在耳机出声、结束恢复。`audio_bridge.rs` 独占 MuteLease 子进程，先获取 STATE 原mute值再发送 MUTE 并等待 READY，失败清理，capture Stream 销毁后以 stdin EOF 释放。`shared_mute.h` 持有 endpoint mutex 与 IAudioEndpointVolume，不依赖Hub/UI/网络；仅修改当前明确render端的mute位。原值true保持true，外部取消静音使租约结束、Hub健康检查停止，不重新静音。父程序强制退出也关闭管道；强制子进程终止时 Bridge 用已知原值有界恢复，不覆盖另一租约。默认设备、音量、蓝牙及Android采集不改。
 
 更新时检查 STATE→MUTE→READY 两阶段、防超时脱离线程、启动回滚、capture故障、断连/撤销/id停止/退出路径；不能先杀静音租约再声称析构已恢复。离线端点恢复可能失败，记录限制。原生测试 `scripts/shared-audio-mute-check.py`，Rust原生Stream故障测试；实际声卡的静音采集与用户听感分开确认。界面保持既有分组/语义标签/禁用状态，仅短状态“耳机播放中 · 电脑已静音”，去除介绍性段落，采集字段明确所有声音。准确证据集中Desktop_Audio_API_2026-10-13，第二阶段统一RD-047。
+
+电脑耳机接收手机播放音频时，AudioShareConsentActivity 在 Android 14+ 用 MediaProjectionConfig.createConfigForDefaultDisplay() 请求一次系统确认。AudioShareService 只为这条音频通道建立 AudioPlaybackCapture，不创建虚拟显示。手机耳机播放电脑声音走 AudioTrack。QuickCaptureDeviceTest 在 API36 确认系统弹窗后检查音频通道启动。
+
+### Windows 组网共享与混音
+
+`group_audio.rs` 管理本机开关、远端状态、源增益和唯一的静音采集或耳机播放流。`group_audio_commands.rs` 共用于本机 API 和 Tauri，`windows/src/group-audio.ts` 只显示当前状态、参与方式及音量。普通单向共享与组网共享互斥。选择电脑作为发声源会等待已开启的耳机节点，优先手机，其次按设备指纹确定目标；取得原生静音采集流后才发布 source。选择电脑作为汇聚端必须有当前已验证的耳机，多个来源按样点加权相加并饱和限幅，再送往同一个播放流。本机耳机音量走实际耳机端点，每个来源的音量只改变该来源的混音增益。
+
+`mesh_endpoint.rs` 的独立音频握手和 `mesh_relay.rs` 保留包装允许中间节点转发。会话状态与 PCM 只在已验证的音频端点分发；聊天、剪贴板和文件沿用各自通道。来源切换或撤销时丢弃旧缓冲；每源最多保留四包，发送窗口四包，超过三秒无确认释放流。更新时运行 `group_audio::tests`、`mesh_endpoint::tests`、原 audio_share 与本机 API 回归，核对 Windows 页面真实耳机总音量和各设备增益，以及经中间节点的混音/断开。软件样本混音与实物耳机听感分别记录。

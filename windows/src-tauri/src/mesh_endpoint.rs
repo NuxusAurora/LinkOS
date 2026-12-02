@@ -16,6 +16,7 @@ const MAX_PEERS: usize = 8;
 
 #[derive(Default)]
 pub(crate) struct Endpoints {
+    audio:bool,
     state: Mutex<State>,
 }
 
@@ -38,7 +39,7 @@ struct Peer {
 pub(crate) struct Accepted {
     owner: Arc<Relay>,
     local: String,
-    group: bool,
+    base:u8,
     pub peer: String,
     pub id: String,
     pub input: mpsc::Receiver<Message>,
@@ -46,7 +47,7 @@ pub(crate) struct Accepted {
 
 impl Accepted {
     fn endpoint(&self) -> &Endpoints {
-        if self.group { &self.owner.group_endpoints } else { &self.owner.endpoints }
+        match self.base {30=>&self.owner.audio_endpoints,20=>&self.owner.group_endpoints,_=>&self.owner.endpoints}
     }
 }
 
@@ -65,21 +66,21 @@ impl Accepted {
         let packet = {
             let mut state = self.endpoint().state.lock().map_err(|_| "中继状态不可用")?;
             let peer = state.active.get_mut(&self.peer).filter(|p| p.id == self.id).ok_or("中继已断开")?;
-            seal(peer, text, self.group)?
+            seal(peer, text, self.base)?
         };
         self.owner.originate(&self.local, &self.peer, &packet)
     }
 
     pub(crate) fn send_binary(&self,bytes:&[u8])->Result<(),String> {
         let limit=crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER;
-        if !self.group || bytes.is_empty() || bytes.len()>limit{return Err("无效组文件帧".into())}
+        if self.base==0 || bytes.is_empty() || bytes.len()>limit{return Err("无效组文件帧".into())}
         let mut state=self.endpoint().state.lock().map_err(|_|"组网状态不可用")?;
         let peer=state.active.get_mut(&self.peer).filter(|p| p.id==self.id).ok_or("组会话已断开")?;
         for (index,chunk) in bytes.chunks(32768).enumerate(){
             let offset=(index*32768) as u32;
             let plain=[&[0u8][..],&(bytes.len() as u32).to_be_bytes(),&offset.to_be_bytes(),chunk].concat();
             let encrypted=peer.channel.seal_bounded(&plain,32_778)?;
-            let packet=[&[24][..],peer.id.as_bytes(),&encrypted].concat();
+            let packet=[&[self.base+4][..],peer.id.as_bytes(),&encrypted].concat();
             self.owner.originate(&self.local,&self.peer,&packet)?;
         }
         Ok(())
@@ -93,6 +94,8 @@ impl Accepted {
 }
 
 impl Endpoints {
+    pub(crate) fn audio()->Self {Self{audio:true,..Self::default()}}
+    fn base(&self,group:bool)->u8 {if self.audio{30}else if group{20}else{0}}
     pub(crate) fn set_signer(&self, key: Arc<SigningKey>) -> Result<(), String> {
         self.state.lock().map_err(|_| "中继状态不可用")?.signer = Some(key);
         Ok(())
@@ -112,7 +115,7 @@ impl Endpoints {
         let pending=mesh_crypto::initiate(local,remote,|bytes|{
             let sig:Signature=signer.sign(bytes);Ok(sig.to_der().as_bytes().to_vec())
         })?;
-        let offer=[&[21][..],pending.hello.key.as_bytes(),b"\n",pending.hello.signature.as_bytes()].concat();
+        let offer=[&[self.base(true)+1][..],pending.hello.key.as_bytes(),b"\n",pending.hello.signature.as_bytes()].concat();
         relay.originate(local,remote,&offer)?;
         s.dials.insert(remote.to_string(),(Instant::now(),pending));Ok(())
     }
@@ -131,7 +134,9 @@ impl Endpoints {
         if protocol::fingerprint(pinned) != source { return Ok(None); }
         let mut state = self.state.lock().map_err(|_| "中继状态不可用")?;
         state.pending.retain(|_, (at, _, _)| at.elapsed() < Duration::from_secs(10));
-        let base = if group { 20 } else { 0 };
+        let base=self.base(group);
+        let open=if self.audio{mesh_crypto::OPEN_AUDIO}else if group{mesh_crypto::OPEN_GROUP}else{mesh_crypto::OPEN};
+        let ready=if self.audio{mesh_crypto::READY_AUDIO}else if group{mesh_crypto::READY_GROUP}else{mesh_crypto::READY_DESKTOP};
         let max=if group {64} else {MAX_PEERS};
         match kind.checked_sub(base).unwrap_or(0) {
             HELLO if available && !state.active.contains_key(source) && !state.pending.contains_key(source) && state.pending.len() < max => {
@@ -149,8 +154,8 @@ impl Endpoints {
                 let Some((at,dial))=state.dials.remove(source) else{return Ok(None)};
                 if at.elapsed()>=Duration::from_secs(8){return Ok(None)}
                 let mut channel=dial.finish(pinned,&handshake(body)?)?;
-                let encrypted=channel.seal_control(mesh_crypto::OPEN_GROUP)?;
-                let packet=[&[23][..],channel.session_id().as_bytes(),&encrypted].concat();
+                let encrypted=channel.seal_control(open)?;
+                let packet=[&[base+3][..],channel.session_id().as_bytes(),&encrypted].concat();
                 relay.originate(local,source,&packet)?;
                 state.pending.insert(source.into(),(Instant::now(),channel,true));
             }
@@ -158,7 +163,7 @@ impl Endpoints {
                 let id = std::str::from_utf8(&body[1..45]).map_err(|_| "中继会话标识无效")?;
                 let record = &body[45..];
                 if let Some(active) = state.active.get_mut(source).filter(|p| p.id == id) {
-                    if kind==24 {
+                    if kind==base+4 {
                         let plain=active.channel.open_bounded(record,32778)?;
                         if let Some(frame)=fragment(&mut active.fragment,&plain)? {
                             active.input.try_send(Message::Binary(frame.into())).map_err(|_|"组文件通道繁忙")?;
@@ -171,7 +176,7 @@ impl Endpoints {
                     }else{active.channel.open_control(record)?};
                     active.last_seen = Instant::now();
                     match text.as_str() {
-                        mesh_crypto::HEARTBEAT | mesh_crypto::OPEN | mesh_crypto::READY_ANDROID | mesh_crypto::READY_DESKTOP | mesh_crypto::OPEN_GROUP | mesh_crypto::READY_GROUP => {}
+                        mesh_crypto::HEARTBEAT | mesh_crypto::OPEN | mesh_crypto::READY_ANDROID | mesh_crypto::READY_DESKTOP | mesh_crypto::OPEN_GROUP | mesh_crypto::READY_GROUP | mesh_crypto::OPEN_AUDIO | mesh_crypto::READY_AUDIO => {}
                         mesh_crypto::CLOSE => { state.active.remove(source); }
                         _ => if active.input.try_send(Message::Text(text.into())).is_err() { state.active.remove(source); },
                     }
@@ -179,16 +184,15 @@ impl Endpoints {
                     let Some((_, channel,initiated)) = state.pending.get_mut(source).filter(|(_, c,_)| c.session_id() == id) else {
                         return Ok(None);
                     };
-                    let expected = if *initiated { mesh_crypto::READY_GROUP } else if group { mesh_crypto::OPEN_GROUP } else { mesh_crypto::OPEN };
+                    let expected = if *initiated {ready}else{open};
                     if channel.open_control(record)? != expected { return Ok(None); }
                     let (_, channel,initiated) = state.pending.remove(source).ok_or("中继会话已结束")?;
                     let (input, receiver) = mpsc::channel(32);
                     let mut peer = Peer { channel, id: id.into(), last_seen: Instant::now(), input, fragment:None };
-                    let ready = if group { mesh_crypto::READY_GROUP } else { mesh_crypto::READY_DESKTOP };
-                    if !initiated {relay.originate(local, source, &seal(&mut peer, ready, group)?)?;}
+                    if !initiated {relay.originate(local, source, &seal(&mut peer, ready, base)?)?;}
                     state.active.insert(source.to_owned(), peer);
                     return Ok(Some(Accepted {
-                        owner: relay.clone(), local: local.into(), group, peer: source.into(), id: id.into(), input: receiver,
+                        owner: relay.clone(), local: local.into(), base, peer: source.into(), id: id.into(), input: receiver,
                     }));
                 }
             }
@@ -204,9 +208,9 @@ fn handshake(body: &[u8]) -> Result<mesh_crypto::Handshake, String> {
     Ok(mesh_crypto::Handshake { key: text(&body[1..89])?, signature: text(&body[90..])? })
 }
 
-fn seal(peer: &mut Peer, text: &str, group: bool) -> Result<Vec<u8>, String> {
-    let kind = if group { DATA + 20 } else { DATA };
-    let encrypted = if group {peer.channel.seal(text.as_bytes())?} else {peer.channel.seal_control(text)?};
+fn seal(peer: &mut Peer, text: &str, base:u8) -> Result<Vec<u8>, String> {
+    let kind = DATA+base;
+    let encrypted = if base!=0 {peer.channel.seal(text.as_bytes())?} else {peer.channel.seal_control(text)?};
     Ok([[kind].as_slice(), peer.id.as_bytes(), encrypted.as_slice()].concat())
 }
 
@@ -229,11 +233,15 @@ mod group_tests {
 
     // Two desktop endpoints share only their respective authenticated links to a router.
     #[test]
-    fn routed_desktops_exchange_complete_transfer_frames() {
+    fn routed_desktops_exchange_complete_transfer_frames(){routed(false)}
+    #[test]
+    fn routed_audio_has_independent_handshake_and_pcm_across_an_intermediate(){routed(true)}
+    fn routed(audio:bool) {
         let nodes:Vec<_>=(1u8..=3).map(|value|{
             let signer=Arc::new(SigningKey::from_slice(&[value;32]).unwrap());
             let relay=Arc::new(Relay::default());
-            relay.group_endpoints.set_signer(signer).unwrap();
+            relay.group_endpoints.set_signer(signer.clone()).unwrap();
+            relay.audio_endpoints.set_signer(signer).unwrap();
             let key=relay.group_endpoints.public_key().unwrap();
             (relay,protocol::fingerprint(&key),key)
         }).collect();
@@ -253,7 +261,11 @@ mod group_tests {
                         let (relay,local,_)=&nodes[*to];
                         if let Some((origin,body))=relay.receive(local,&nodes[*from].1,"link",&packet).unwrap(){
                             let key=relay.group_key(&origin).unwrap();
-                            let accepted=relay.group_endpoints.receive(relay,local,&origin,&key,&body,true,true).unwrap();
+                            let accepted=if audio{
+                                let inner=crate::mesh_relay::audio_payload(&body).expect("audio must traverse legacy group envelope");
+                                assert!(relay.group_endpoints.receive(relay,local,&origin,&key,&body,true,true).unwrap().is_none());
+                                relay.audio_endpoints.receive(relay,local,&origin,&key,inner,true,true)
+                            }else{relay.group_endpoints.receive(relay,local,&origin,&key,&body,true,true)}.unwrap();
                             if let Some(connection)=accepted{sessions.insert(*to,connection);}
                         }
                     }
@@ -271,12 +283,14 @@ mod group_tests {
             drain(&mut sessions);
         }
         let (left,right)=if nodes[0].1<nodes[2].1{(0,2)}else{(2,0)};
-        nodes[left].0.group_endpoints.dial(&nodes[left].0,&nodes[left].1,&nodes[right].1).unwrap();
+        let endpoint=if audio{&nodes[left].0.audio_endpoints}else{&nodes[left].0.group_endpoints};
+        endpoint.dial(&nodes[left].0,&nodes[left].1,&nodes[right].1).unwrap();
         drain(&mut sessions);
         assert_eq!(sessions.len(),2);
-        let mut bytes:Vec<_>=(0..crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER).map(|i|i as u8).collect();
+        let mut bytes=if audio{crate::audio_share::packet(&"0".repeat(32),0,&vec![42;7680]).unwrap()}
+            else{(0..crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER).map(|i|i as u8).collect()};
         for (from,to) in [(left,right),(right,left)] {
-            bytes.reverse();
+            if !audio{bytes.reverse();}
             sessions[&from].send_binary(&bytes).unwrap();
             drain(&mut sessions);
             let message=sessions.get_mut(&to).unwrap().input.try_recv().unwrap();

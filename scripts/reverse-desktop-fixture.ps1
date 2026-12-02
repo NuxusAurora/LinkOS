@@ -26,16 +26,31 @@ $form.Controls.Add($marker)
 $marker.BringToFront()
 $script:stage='idle'
 $shell=New-Object -ComObject Shell.Application
-function AppFolders {
-    foreach($window in $shell.Windows()){
-        try {
-            if([string]$window.Document.Folder.Self.Path -match '(?i)4234d49b-0245-4df3-b780-3893943456e1|^shell:AppsFolder$'){ $window }
-        }catch{}
-    }
+Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class FixtureWindow {
+    [DllImport("user32")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+    [DllImport("user32", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
+    [DllImport("user32")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
 }
-Add-Type -TypeDefinition 'using System;using System.Runtime.InteropServices;public static class FixtureWindow { [DllImport("user32")] public static extern IntPtr GetForegroundWindow(); }'
-$existingWindows=@($shell.Windows() | ForEach-Object {[int64]$_.HWND})
-$existingFolders=@(AppFolders | ForEach-Object {[int64]$_.HWND})
+"@
+function TaskViewForeground {
+    $handle=[FixtureWindow]::GetForegroundWindow()
+    [uint32]$shellPid=0
+    [void][FixtureWindow]::GetWindowThreadProcessId($handle,[ref]$shellPid)
+    $process=Get-Process -Id $shellPid -ErrorAction SilentlyContinue
+    if($process.ProcessName -notin @('explorer','ShellExperienceHost','ShellHost')){return $false}
+    $class=New-Object Text.StringBuilder 256
+    $title=New-Object Text.StringBuilder 256
+    [void][FixtureWindow]::GetClassName($handle,$class,256)
+    [void][FixtureWindow]::GetWindowText($handle,$title,256)
+    # Win10 uses a dedicated class. Win11 hosts the shell surface in a XAML island.
+    $knownTitle=$title.ToString() -match '^(Task View|\u4efb\u52a1\u89c6\u56fe|\u5de5\u4f5c\u6aa2\u8996)$'
+    return ($class.ToString() -eq 'MultitaskingViewFrame' -or $knownTitle)
+}
 $seed='LinkOS isolated toolbar fixture'
 $script:canUseClipboard=$false
 $script:copyReal=$false
@@ -85,28 +100,20 @@ $timer.Add_Tick({
         $marker.BackColor=[Drawing.Color]::FromArgb(40,115,235)
         $script:stage='pasted'
     }elseif($script:stage -eq 'pasted'){
-        $folder=@(AppFolders | Where-Object { [int64]$_.HWND -notin $existingFolders }) | Select-Object -First 1
-        if($folder){
-            if([int64]$folder.HWND -notin $existingWindows){$folder.Quit()}
+        if(TaskViewForeground){
+            [Windows.Forms.SendKeys]::SendWait('{ESC}')
             $form.Activate()
             $marker.BackColor=[Drawing.Color]::FromArgb(165,55,230)
             $script:stage='apps'
-        }elseif($existingFolders.Count -gt 0){
-            # Retain any Applications window that predated the fixture.
-            $available=AppFolders | Select-Object -First 1
-            if($available -and [int64]$available.HWND -eq [FixtureWindow]::GetForegroundWindow().ToInt64()){
-                $marker.BackColor=[Drawing.Color]::FromArgb(165,55,230);$script:stage='apps-existing'
-            }
         }
-    }elseif($script:stage -like 'apps*' -and $form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){
-        $openedFolder=$script:stage -eq 'apps'
+    }elseif($script:stage -eq 'apps' -and $form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){
         $script:stage='desktop'
         # Ask Explorer to undo its immediately preceding minimize-all, including the test windows.
         $shell.UndoMinimizeALL()
         $form.WindowState=[Windows.Forms.FormWindowState]::Normal;$form.Activate()
         $marker.BackColor=[Drawing.Color]::FromArgb(240,75,35)
         $report=@{traditional_collapsed_touch=$true;native_ctrl_c=$true;native_ctrl_v=$true;clipboard_initially_empty=$script:canUseClipboard;
-            actual_clipboard_copy=$script:copyReal;actual_clipboard_paste=$script:pasteReal;new_apps_folder=$openedFolder;desktop_minimized_fixture=$true}
+            actual_clipboard_copy=$script:copyReal;actual_clipboard_paste=$script:pasteReal;windows_task_view=$true;desktop_minimized_fixture=$true}
         [IO.File]::WriteAllText((Join-Path $Output 'toolbar-native.json'),($report|ConvertTo-Json -Compress),[Text.Encoding]::UTF8)
     }
     $rect=@{x=$form.Left;y=$form.Top;width=$form.Width;height=$form.Height}

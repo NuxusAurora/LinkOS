@@ -13,6 +13,7 @@ internal class MeshLinks(
     canAccept: (String) -> Boolean,
     acceptSocket: (String, SecureConnection) -> Unit,
     private val sharedChat: SharedChat?,
+    private val audioAccept: ((String, SecureConnection) -> Unit)? = null,
     private val onLinksChanged: (Map<String, String>, Set<String>) -> Unit
 ) {
     private data class Link(val socket: SecureConnection, val outgoing: Boolean, val endpoint: String)
@@ -34,6 +35,12 @@ internal class MeshLinks(
     private val group = sharedChat?.let { chat ->
         MeshEndpoint(identity, crypto, { routes.route(it)?.peer }, ::sendGroup, { routes.route(it)?.role in 1..2 }, chat::accept, ::monotonic, group = true)
     }
+    private val audio = audioAccept?.let { accept ->
+        MeshEndpoint(identity, crypto, { routes.route(it)?.peer },
+            { target, payload -> sendGroup(target, AUDIO_ENVELOPE + payload) },
+            { routes.route(it)?.role in 1..2 }, accept, ::monotonic, group = true, audio = true)
+    }
+    private val audioDials = mutableMapOf<String, Long>()
     private val groupDials = mutableMapOf<String, Long>()
     suspend fun connect(peer: String): SecureConnection = endpoint.open(peer)
 
@@ -50,21 +57,25 @@ internal class MeshLinks(
             } }
             advertised=monotonic()
         }
-        val group = group ?: return
-        val chat = checkNotNull(sharedChat)
-        chat.tick()
+        sharedChat?.tick()
         val members = routes.members()
+        group?.let { maintainGroup(it, members, groupDials, checkNotNull(sharedChat)::accept) }
+        audio?.let { maintainGroup(it, members, audioDials, checkNotNull(audioAccept)) }
+    }
+
+    private fun maintainGroup(group: MeshEndpoint, members: Set<String>, attempts: MutableMap<String,Long>,
+                              accept: (String, SecureConnection) -> Unit) {
         group.restrict(members)
         group.tick()
-        groupDials.keys.retainAll(members)
+        attempts.keys.retainAll(members)
         if (!enabled || links.isEmpty()) return
         val now = monotonic()
-        val next = members.firstOrNull { (routes.route(it)?.role==2 || localId.orEmpty()<it) && !group.busy(it) && (groupDials[it]?.let { deadline -> now >= deadline } ?: true) } ?: return
-        groupDials[next] = now + 15_000
+        val next = members.firstOrNull { (routes.route(it)?.role==2 || localId.orEmpty()<it) && !group.busy(it) && (attempts[it]?.let { deadline -> now >= deadline } ?: true) } ?: return
+        attempts[next] = now + 15_000
         scope.launch {
             try {
                 val socket = group.open(next)
-                if (enabled) chat.accept(next, socket) else socket.close()
+                if (enabled) accept(next, socket) else socket.close()
             } catch (_: TimeoutCancellationException) {
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Recheck on the next route attempt. */ }
@@ -114,6 +125,7 @@ internal class MeshLinks(
             seen.clear()
             endpoint.stop()
             group?.stop()
+            audio?.stop(); audioDials.clear()
             routes.clear();advertised=Long.MIN_VALUE
             groupDials.clear()
         }
@@ -223,7 +235,12 @@ internal class MeshLinks(
                 if(packet.source==local)continue
                 if(packet.groupData) {
                     if(routes.route(peer.deviceId)?.via!=peer.deviceId)continue
-                    if(packet.destination==local) group?.receive(packet.source,packet.payload)
+                    if(packet.destination==local) {
+                        val body = packet.payload
+                        if (body.size > AUDIO_ENVELOPE.size && AUDIO_ENVELOPE.indices.all { body[it] == AUDIO_ENVELOPE[it] }) {
+                            audio?.receive(packet.source, body.copyOfRange(AUDIO_ENVELOPE.size, body.size))
+                        } else group?.receive(packet.source, body)
+                    }
                     else if(packet.hops>1) {
                         val next=routes.route(packet.destination)?.via
                         if(next!=peer.deviceId) links[next]?.let { target -> runCatching {
@@ -283,5 +300,9 @@ internal class MeshLinks(
 
     private fun monotonic() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
-    private companion object { const val MAX_LINKS = 8 }
+    private companion object {
+        const val MAX_LINKS = 8
+        // Invalid as a base64 session ID. Older group endpoints safely ignore this stream.
+        val AUDIO_ENVELOPE = byteArrayOf(24) + ByteArray(44) { '!'.code.toByte() }
+    }
 }

@@ -73,13 +73,20 @@ class AudioShareDeviceTest {
         try {assertEquals(AudioTrack.STATE_INITIALIZED,track.state);assertEquals(48000,track.sampleRate);assertEquals(2,track.channelCount);track.setVolume(0f);track.play();assertEquals(7680,track.write(ByteArray(7680),0,7680,AudioTrack.WRITE_BLOCKING));track.stop();assertEquals(AudioTrack.PLAYSTATE_STOPPED,track.playState)}finally{track.release()}
         assertEquals(AudioTrack.STATE_UNINITIALIZED,track.state)
     }
+    @Test fun aBuiltInSpeakerCannotBeOpenedEvenWithItsExactEndpointId() {
+        val context=androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val audio=context.getSystemService(android.media.AudioManager::class.java)
+        val speaker=audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
+            .firstOrNull{it.type==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER}?:return
+        assertTrue(runCatching{HeadphoneOutput(context,speaker.id){}.use{it.prepare()}}.isFailure)
+    }
     @Test fun headphoneSelectorNeverIncludesSpeakerOrSco() {
         val c=InstrumentationRegistry.getInstrumentation().targetContext
         assertTrue(AudioShareService.headphones(c).none {it.type in setOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER,AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,AudioDeviceInfo.TYPE_BLUETOOTH_SCO)})
     }
     @Test fun disconnectedActivityHasNoAutomaticService() {
         val i=InstrumentationRegistry.getInstrumentation();val c=i.targetContext
-        val activity=i.startActivitySync(Intent(c,AudioShareActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val activity=i.startActivitySync(Intent(c,dev.linkos.app.MainActivity::class.java).putExtra("audioOptions",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         try {i.waitForIdleSync();assertFalse((c.applicationContext as dev.linkos.app.LinkApplication).runtime.audio.state.value.active)}finally{i.runOnMainSync {activity.finish()}}
     }
 }

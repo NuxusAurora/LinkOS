@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Camera, Microphone, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
+enum class PhoneAction { Devices, Add, ScanPairing, Screen, Audio, Camera, Microphone, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 private val lightActionBlue = Color(0xff0066cc)
@@ -206,8 +206,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
         PhoneHeader("设备", prominent = true, action = {
-            FilledTonalButton(onClick = { onAction(PhoneAction.Add) }, shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.heightIn(min = 48.dp)) { Text("＋ 添加") }
+            FilledTonalButton(onClick = { onAction(PhoneAction.ScanPairing) }, shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.heightIn(min = 48.dp)) { Text("扫码") }
         })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             val current = state.devices.firstOrNull { it.deviceId == state.connectedId }
@@ -231,7 +231,6 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                             }
                             DeviceStatus(status, online)
                         }
-                        PhoneSymbol("next", Modifier.size(18.dp))
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
@@ -255,10 +254,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                 Text(state.message, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant)
             }
-            if (!state.androidPeer) {
-                PhoneSection("电脑协同")
-                quickControls()
-            }
+            PhoneSection(if(state.androidPeer)"设备协同" else "电脑协同")
+            quickControls()
             PhoneSection("同步")
             PhoneGroup {
                 DeviceSyncRow("共享剪贴板", "clipboard", clipboard.enabled, onClipboard) { onAction(PhoneAction.Clipboard) }

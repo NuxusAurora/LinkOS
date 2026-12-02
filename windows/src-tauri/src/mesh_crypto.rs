@@ -10,6 +10,8 @@ pub(crate) const READY_ANDROID: &str = "mesh_ready_android";
 pub(crate) const READY_DESKTOP: &str = "mesh_ready_desktop";
 pub(crate) const CLOSE: &str = "mesh_close";
 pub(crate) const HEARTBEAT: &str = "mesh_heartbeat";
+pub(crate) const OPEN_AUDIO: &str = "linkos.mesh.audio.open.v1";
+pub(crate) const READY_AUDIO: &str = "linkos.mesh.audio.ready.v1";
 pub(crate) const OPEN_GROUP: &str = "mesh_open_group";
 pub(crate) const READY_GROUP: &str = "mesh_ready_group";
 const INVALID: &str = "无效中继密文或握手";
@@ -139,7 +141,7 @@ fn nonce(serial: u64) -> aead::Nonce {
 // Endpoint adapter. The caller gets the channel only after verifying the
 // original peer, and applies that peer's business settings on delivery.
 fn validate_control(raw: &str) -> Result<()> {
-    if matches!(raw, OPEN | READY_ANDROID | READY_DESKTOP | CLOSE | HEARTBEAT | OPEN_GROUP | READY_GROUP) {
+    if matches!(raw, OPEN | READY_ANDROID | READY_DESKTOP | CLOSE | HEARTBEAT | OPEN_GROUP | READY_GROUP | OPEN_AUDIO | READY_AUDIO) {
         Ok(())
     } else if crate::clipboard::handles(raw) {
         crate::clipboard::Control::parse(raw).map(|_| ()).map_err(|_| INVALID)

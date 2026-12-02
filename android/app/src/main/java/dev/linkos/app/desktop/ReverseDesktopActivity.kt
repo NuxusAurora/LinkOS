@@ -3,6 +3,8 @@ package dev.linkos.app.desktop
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -10,10 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -23,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.linkos.app.LinkApplication
-import dev.linkos.app.ui.PhoneHeader
 import dev.linkos.app.ui.PhoneTheme
 import dev.linkos.core.ReverseDesktopController
 import dev.linkos.core.ReverseDesktopState
@@ -35,45 +33,68 @@ class ReverseDesktopActivity:ComponentActivity(){
             Intent(context,ReverseDesktopActivity::class.java).putExtra(START_TARGET,authenticatedDevice)
     }
     private val runtime get()=(application as LinkApplication).runtime
-    override fun onCreate(savedInstanceState:Bundle?){
-        super.onCreate(savedInstanceState);enableEdgeToEdge()
-        startOnFocus=savedInstanceState?.getBoolean("startOnFocus",false) ?: true
-        setContent{val state by runtime.reverseDesktop.state.collectAsStateWithLifecycle();PhoneTheme{Surface(Modifier.fillMaxSize()){ReverseDesktopPage(state,runtime.reverseDesktop,::finish)}}}
-    }
+    private var lease by mutableStateOf<String?>(null)
     private var startOnFocus=true
-    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("startOnFocus",startOnFocus);super.onSaveInstanceState(outState)}
+    override fun onCreate(savedInstanceState:Bundle?){
+        super.onCreate(savedInstanceState)
+        if(savedInstanceState!=null){finish();return}
+        enableEdgeToEdge()
+        setContent {
+            val state by runtime.reverseDesktop.state.collectAsStateWithLifecycle()
+            val id=lease
+            LaunchedEffect(id,state.id,state.phase){
+                if(id!=null && (state.id!=id || !state.active))leave(state.detail)
+            }
+            BackHandler { leave("投屏已结束") }
+            PhoneTheme {
+                if(id!=null && state.id==id && state.active) ReverseDesktopPage(state,runtime.reverseDesktop){leave("投屏已结束")}
+                else Box(Modifier.fillMaxSize().background(Color(0xff0c0d11)),contentAlignment=Alignment.Center){
+                    Text("正在连接电脑",color=Color.White)
+                }
+            }
+        }
+    }
+    private fun leave(message:String?){
+        if(isFinishing)return
+        startOnFocus=false
+        if(lease!=null && lease==runtime.reverseDesktop.state.value.id)runtime.reverseDesktop.stop()
+        lease=null
+        if(!message.isNullOrBlank())Toast.makeText(this,message,Toast.LENGTH_SHORT).show()
+        finish()
+    }
     override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
-    override fun onPause(){startOnFocus=false;runtime.reverseDesktop.stop();super.onPause()}
+    override fun onPause(){leave(null);super.onPause()}
     override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
-    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(!hasFocus)runtime.reverseDesktop.stop()
-        else if(startOnFocus){
-            startOnFocus=false
-            val expected=intent.getStringExtra(START_TARGET)
-            if(expected!=null && expected==runtime.controller.state.value.connectedId && runtime.reverseDesktop.state.value.supported)runCatching {runtime.reverseDesktop.start("traditional")}
-                .onFailure {android.widget.Toast.makeText(this,it.message ?: "连接电脑失败",android.widget.Toast.LENGTH_LONG).show()}
-        }}
+    override fun onWindowFocusChanged(hasFocus:Boolean){
+        super.onWindowFocusChanged(hasFocus)
+        if(!hasFocus){if(lease!=null)leave(null);return}
+        if(!startOnFocus || isFinishing)return
+        startOnFocus=false
+        val target=intent.getStringExtra(START_TARGET)
+        if(target==null || target!=runtime.controller.state.value.connectedId || !runtime.reverseDesktop.state.value.supported){
+            leave("请先连接支持投屏的电脑");return
+        }
+        runCatching {runtime.reverseDesktop.start("traditional");lease=runtime.reverseDesktop.state.value.id}
+            .onFailure {leave(it.message ?: "连接电脑失败")}
+    }
 }
 
-@Composable internal fun ReverseDesktopPage(state:ReverseDesktopState,controller:ReverseDesktopController,back:()->Unit){
+@Composable internal fun ReverseDesktopPage(state:ReverseDesktopState,controller:ReverseDesktopController,stop:()->Unit){
     var problem by remember(state.id) { mutableStateOf("") }
     fun act(command:()->Unit) { runCatching(command).onSuccess { problem="" }.onFailure { problem=it.message?:"操作失败" } }
-    if(!state.active) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()){
-            PhoneHeader("使用我的电脑",back=back)
-            Text(problem.ifEmpty {state.detail},Modifier.padding(horizontal=16.dp),style=MaterialTheme.typography.bodyLarge)
-            Spacer(Modifier.weight(1f))
-            Button(onClick={act { controller.start("traditional") }},enabled=state.supported && state.phase!="stopping",
-                modifier=Modifier.fillMaxWidth().padding(16.dp).heightIn(min=48.dp)){Text("开始使用")}
-        }
-        return
-    }
-
     var expanded by rememberSaveable(state.id) { mutableStateOf(true) }
-    var keyboard by rememberSaveable(state.id) { mutableStateOf(false) }
+    var keyboard by rememberSaveable(state.id) { mutableStateOf(DesktopKeyboard.Closed) }
     var draft by rememberSaveable(state.id) { mutableStateOf("") }
     val input=state.canInput
     val extended=input && state.toolbar && state.mode=="traditional"
-    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff0c0d11)).safeDrawingPadding().imePadding()){
+    fun submit(){if(input && draft.isNotEmpty())act{controller.text(draft);draft="";keyboard=DesktopKeyboard.Closed}}
+    BackHandler(keyboard!=DesktopKeyboard.Closed){
+        keyboard=if(keyboard==DesktopKeyboard.System)DesktopKeyboard.Compact else DesktopKeyboard.Closed
+    }
+    BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xff0c0d11))
+        .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+        .then(if(keyboard==DesktopKeyboard.System)Modifier.imePadding() else Modifier)){
+        val keyboardWidth=(maxWidth*.46f).coerceAtMost(435.dp)
         val sidebarWidth=(maxWidth*.16f).coerceIn(132.dp,196.dp)
         Row(Modifier.fillMaxSize()){
             Box(Modifier.weight(1f).fillMaxHeight()){
@@ -83,24 +104,15 @@ class ReverseDesktopActivity:ComponentActivity(){
                 val status=problem.ifEmpty { if(state.frame==null)state.detail else "" }
                 if(status.isNotEmpty())Text(status,Modifier.align(Alignment.Center).background(Color(0xe0242730),RoundedCornerShape(8.dp)).padding(10.dp),
                     style=MaterialTheme.typography.bodyMedium,color=Color.White)
-                if(keyboard && expanded){
-                    val focus=remember { FocusRequester() }
-                    val ime=LocalSoftwareKeyboardController.current
-                    LaunchedEffect(Unit){focus.requestFocus();ime?.show()}
-                    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0xff21242c)).padding(6.dp),
-                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        OutlinedTextField(draft,{if(it.toByteArray().size<=1024 && it.none(Char::isISOControl))draft=it},
-                            label={Text("输入到电脑")},singleLine=true,modifier=Modifier.weight(1f).focusRequester(focus),
-                            colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedLabelColor=Color.White))
-                        ToolbarButton("输入",enabled=input && draft.isNotEmpty()){act{controller.text(draft);draft="";keyboard=false}}
-                    }
-                }
+                if(keyboard==DesktopKeyboard.System)DesktopSystemInput(draft,{draft=it},::submit,{keyboard=DesktopKeyboard.Compact},Modifier.fillMaxWidth().align(Alignment.BottomCenter))
             }
-            if(expanded) Column(Modifier.width(sidebarWidth).fillMaxHeight().padding(horizontal=6.dp,vertical=4.dp)){
+            if(keyboard==DesktopKeyboard.Compact)DesktopCompactInput(draft,{draft=it},::submit,
+                {keyboard=DesktopKeyboard.System},{keyboard=DesktopKeyboard.Closed},Modifier.width(keyboardWidth).fillMaxHeight(),input)
+            else if(expanded && keyboard==DesktopKeyboard.Closed) Column(Modifier.width(sidebarWidth).fillMaxHeight().padding(horizontal=6.dp,vertical=4.dp)){
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    ToolbarButton("收起",Modifier.fillMaxWidth()){keyboard=false;expanded=false}
+                    ToolbarButton("收起",Modifier.fillMaxWidth()){expanded=false}
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
-                        ToolbarButton("键盘",Modifier.weight(1f),input){keyboard=!keyboard}
+                        ToolbarButton("键盘",Modifier.weight(1f),input){keyboard=DesktopKeyboard.Compact}
                         ToolbarButton("Esc",Modifier.weight(1f),input){act{controller.key("escape")}}
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(4.dp)){
@@ -112,7 +124,7 @@ class ReverseDesktopActivity:ComponentActivity(){
                     if(!state.toolbar)Text("更新电脑端可使用全部操作",color=Color.LightGray,style=MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(4.dp))
-                ToolbarButton("停止",Modifier.fillMaxWidth(),stop=true){controller.stop()}
+                ToolbarButton("停止",Modifier.fillMaxWidth(),stop=true){stop()}
             }
         }
         if(!expanded)ToolbarButton("展开",Modifier.align(Alignment.CenterEnd).padding(end=4.dp)){expanded=true}

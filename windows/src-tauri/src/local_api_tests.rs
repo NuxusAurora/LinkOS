@@ -221,6 +221,14 @@ async fn audio_http_shares_ui_hub_and_exact_stop_is_instance_scoped(){
     let a=Server::start(dir.join("a"),service_handler(sessions.clone())).await.unwrap();
     let b=Server::start(dir.join("b"),service_handler(other.clone())).await.unwrap();
     let(pa,ta)=descriptor(&dir.join("a"));let(pb,tb)=descriptor(&dir.join("b"));
+    assert_eq!(json_body(&call(pa,&ta,"GET","/v1/audio/group","","").await)["mode"],"off");
+    let opt_in=call(pa,&ta,"PUT","/v1/audio/group",r#"{"action":"set_mode","mode":"source"}"#,"").await;
+    assert_eq!(json_body(&opt_in)["mode"],"source");assert_eq!(json_body(&opt_in)["ready"],false);
+    assert_eq!(json_body(&call(pb,&tb,"GET","/v1/audio/group","","").await)["mode"],"off");
+    for invalid in [r#"{"action":"set_mode","mode":"all"}"#,r#"{"action":"headphone_volume","value":101}"#,r#"{"action":"source_volume","device":"other","value":60}"#]{
+        assert!(call(pa,&ta,"PUT","/v1/audio/group",invalid,"").await.starts_with("HTTP/1.1 400"));
+    }
+    call(pa,&ta,"PUT","/v1/audio/group",r#"{"action":"set_mode","mode":"off"}"#,"").await;
     let configured=call(pa,&ta,"PUT","/v1/audio/configuration",r#"{"playback":"sink","capture":"source"}"#,"").await;
     assert!(configured.starts_with("HTTP/1.1 200"));assert_eq!(json_body(&configured)["capture"],"source");
     // This is the same adapter used by the Tauri commands, not a second state store.
@@ -237,6 +245,7 @@ async fn audio_http_shares_ui_hub_and_exact_stop_is_instance_scoped(){
     let old="000102030405060708090a0b0c0d0e0f";let new="100102030405060708090a0b0c0d0e0f";
     let start=|id|serde_json::json!({"v":1,"type":"audio_start","id":id,"anchor":"phone"}).to_string();
     hub.route("session",&start(old)).unwrap();rx.try_recv().unwrap();
+    assert!(call(pa,&ta,"PUT","/v1/audio/group",r#"{"action":"set_mode","mode":"sink"}"#,"").await.starts_with("HTTP/1.1 409"));
     assert!(call(pa,&ta,"PUT","/v1/audio/configuration",r#"{"playback":"changed","capture":"changed"}"#,"").await.starts_with("HTTP/1.1 409"));
     assert_eq!(hub.snapshot().capture,"source");
     let stop=|id|serde_json::json!({"id":id}).to_string();

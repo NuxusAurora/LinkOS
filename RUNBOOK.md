@@ -1670,3 +1670,10 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 设备首页可点按共享耳机、摄像头、麦克风、共享文件夹，长按选择耳机连接位置或麦克风输入设备。实际开启状态由系统与业务状态驱动。使用我的电脑按传统模式打开。维护见手机外设指导。
 
 2026-12-01 传统桌面横屏工具栏与收起/展开回归按[反向链路维护指导](.agents/skills/linkos-feature-maintenance/references/reverse-desktop.md)执行。四个新增固定操作须双端更新，画面、键盘、Esc 与停止兼容旧电脑。
+
+设备首页点摄像头或麦克风，首次使用在首页授权，再看卡片变蓝和电脑端接收。相机卡片点按启停，麦克风长按选择输入。耳机连在电脑时，在手机确认 Android 的录制或投放提示后即可共享允许捕获的播放音频。安卓定向复验在专用 API36 给 CAMERA / RECORD_AUDIO 权限后跑 QuickCaptureDeviceTest。
+
+组网耳机在耳机所在手机开启，其他设备各自开启共享，手机作为来源还需当次系统同意。长按首页“共享耳机”可查看参与设备并设置各来源增益；耳机所在手机显示实际系统耳机总音量。停止其中一路后其余来源继续。API36 的 AndroidMultiDeviceTest 通过四个独立身份验证中继、多源及退出；实体断耳机、双平台静音、听感按真机清单验收。
+首页扫码点开直接配对；传输横幅左右滑动仅关闭当前提示，新传输仍展示。外设状态条跟随实际采集，进出均以高度和透明度过渡。
+
+本轮设备列表与耳机弹窗的仪器截图保存在调试应用的私有 filesDir。持测试票从已选模拟器读取本轮截图，例如在 PowerShell 7.4+ 执行 `adb -s emulator-5580 exec-out run-as dev.linkos.app cat files/connection-device-management.png > connection-device-management.png`。其他用例替换为其实际生成的文件名；将宿主输出放入本票缓存，核对后清理。

@@ -79,13 +79,27 @@ fn parse_devices(bytes: Vec<u8>) -> Result<Vec<Device>, String> {
     }
     Ok(devices)
 }
+/// Read or explicitly change the selected physical headphone level; never switch or unmute an endpoint.
+pub fn headphone_volume(endpoint:&str,value:Option<u8>)->Result<u8,String>{
+    if endpoint.is_empty() || endpoint.len()>1024 || value.is_some_and(|v|v>100){return Err("耳机音量参数无效".into())}
+    let mut cmd=command();
+    cmd.args(["--share-headphone-volume",endpoint]);
+    if let Some(level)=value{cmd.arg(level.to_string());}
+    let mut child=cmd.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null())
+        .spawn().map_err(|_|"耳机音量组件无法启动")?;
+    let line=lease_line(&mut child);
+    if !finish_child(&mut child){return Err("所选耳机不可用".into())}
+    let bytes=line?;
+    std::str::from_utf8(&bytes).ok().and_then(|v|v.parse::<u8>().ok())
+        .filter(|v|*v<=100).ok_or_else(||"无法读取耳机音量".into())
+}
 pub struct Bridge {
     child: Child,
     pub capture: mpsc::Receiver<Vec<u8>>,
     playback: Option<mpsc::SyncSender<Vec<u8>>>,
     running: Arc<AtomicBool>,
     worker: Option<JoinHandle<()>>,
-    mute: Option<MuteLease>,
+    mutes: Vec<MuteLease>,
 }
 // Only the Windows capture adapter owns a system mute lease. The native child
 // also restores after parent death; it has no dependency on Hub, HTTP or UI.
@@ -172,16 +186,28 @@ impl Drop for MuteLease {
         }
     }
 }
+fn muted_endpoints(devices:&[Device],selected:&str,capture:bool)->Result<Vec<String>,String>{
+    let endpoint=devices.iter().find(|d|d.id==selected).ok_or("请选择仍在线的耳机或声音采集端")?;
+    if !capture && !endpoint.headphones {return Err("电脑播放端必须是已连接的耳机".into())}
+    let mut protected:Vec<_>=devices.iter().filter(|d|!d.headphones || (capture && d.id==selected))
+        .map(|d|d.id.clone()).collect();
+    protected.sort();
+    protected.dedup();
+    Ok(protected)
+}
 impl Bridge {
     pub fn start(device: &str, capture: bool) -> Result<Self, String> {
-        if !devices()?.iter().any(|d| d.id == device) {
-            return Err("请选择仍在线的耳机或声音采集端".into());
-        }
+        let endpoints=devices()?;
+        let protected=muted_endpoints(&endpoints,device,capture)?;
+        // Acquire every non-headphone output before starting WASAPI. Failed partial acquisition
+        // drops only our own leases and restores their original mute states.
+        let mut mutes=Vec::new();
+        for endpoint in protected {mutes.push(MuteLease::start(&endpoint)?);}
         let mut child = command()
             .arg(if capture {
-                "--share-capture"
+                "--share-muted-capture"
             } else {
-                "--share-play"
+                "--share-headphones"
             })
             .arg(device)
             .stdin(Stdio::piped())
@@ -214,12 +240,6 @@ impl Bridge {
             return Err("声音设备启动失败，请重新选择设备".into());
         }
         let mut stdout = ready.join().map_err(|_| "声音组件初始化失败")?;
-        let mute = if capture {
-            match MuteLease::start(device) {
-                Ok(lease) => Some(lease),
-                Err(error) => { let _ = child.kill(); let _ = child.wait(); return Err(error); }
-            }
-        } else { None };
         let running = Arc::new(AtomicBool::new(true));
         let flag = running.clone();
         let (tx, rx) = mpsc::sync_channel(4);
@@ -276,7 +296,7 @@ impl Bridge {
             playback,
             running,
             worker: Some(worker),
-            mute,
+            mutes,
         })
     }
     pub fn play(&self, bytes: &[u8], volume: u8) -> Result<(), String> {
@@ -292,7 +312,7 @@ impl Bridge {
     }
     pub fn healthy(&mut self) -> bool {
         self.running.load(Ordering::Acquire) && matches!(self.child.try_wait(), Ok(None))
-            && self.mute.as_mut().map_or(true, MuteLease::healthy)
+            && self.mutes.iter_mut().all(MuteLease::healthy)
     }
 }
 impl Drop for Bridge {
@@ -304,13 +324,24 @@ impl Drop for Bridge {
         if let Some(thread) = self.worker.take() {
             let _ = thread.join();
         }
-        self.mute.take();
+        self.mutes.clear();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[cfg(windows)]
+    fn non_headphone_outputs_are_guarded_in_both_directions(){
+        let endpoint=|id:&str,h|Device{id:id.into(),name:id.into(),headphones:h,default:false};
+        let routes=vec![endpoint("speaker",false),endpoint("dock",false),endpoint("buds",true)];
+        assert!(muted_endpoints(&routes,"speaker",false).is_err());
+        assert_eq!(muted_endpoints(&routes,"buds",false).unwrap(),["dock","speaker"]);
+        assert_eq!(muted_endpoints(&routes,"speaker",true).unwrap(),["dock","speaker"]);
+        assert_eq!(muted_endpoints(&routes,"buds",true).unwrap(),["buds","dock","speaker"]);
+        assert!(muted_endpoints(&routes,"departed",true).is_err());
+    }
     #[test]
     #[cfg(windows)]
     fn mute_lease_pipe_lifetime_and_invalid_start_are_bounded() {
@@ -377,7 +408,12 @@ mod tests {
             serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
         };
         let initial = mute_state();
+        let actual=devices().unwrap().into_iter().find(|device|device.id==endpoint).unwrap();
         for capture in [false, true] {
+            if !capture && !actual.headphones {
+                assert!(Bridge::start(&endpoint,false).is_err());
+                continue
+            }
             let mut bridge = Bridge::start(&endpoint, capture).unwrap();
             assert!(crate::audio_share::Stream::healthy(&mut bridge));
             assert_eq!(mute_state()["muted"], if capture { serde_json::json!(true) } else { initial["muted"].clone() });
@@ -403,7 +439,7 @@ mod tests {
         }
         // A killed mute guardian cannot leave the user's original state behind.
         let mut bridge=Bridge::start(&endpoint,true).unwrap();
-        let lease=bridge.mute.as_mut().unwrap();
+        let lease=bridge.mutes.iter_mut().find(|lease|lease.endpoint==endpoint).unwrap();
         lease.child.kill().unwrap();lease.child.wait().unwrap();
         assert!(!bridge.healthy());
         drop(bridge);

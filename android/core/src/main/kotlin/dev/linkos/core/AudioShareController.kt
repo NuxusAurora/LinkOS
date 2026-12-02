@@ -10,7 +10,7 @@ import java.io.StringReader
 import java.nio.ByteBuffer
 import java.security.SecureRandom
 
-data class AudioShareState(val peer:String?=null,val name:String="",val wifi:Boolean=false,val id:String="",val anchor:String="computer",val phase:String="idle",val detail:String="选择耳机所在端后开始",val volume:Int=70,val automatic:Boolean=false,val route:String="",val computerHeadphones:Boolean=false,val computerCapture:Boolean=false) {
+data class AudioShareState(val peer:String?=null,val name:String="",val wifi:Boolean=false,val id:String="",val anchor:String="phone",val phase:String="idle",val detail:String="选择耳机所在端后开始",val volume:Int=70,val automatic:Boolean=false,val route:String="",val computerHeadphones:Boolean=false,val computerCapture:Boolean=false) {
     val active get()=phase in setOf("consent","starting","ready","streaming")
 }
 data class AudioControl(val type:String,val id:String,val anchor:String="",val phase:String="",val detail:String="",val sequence:Int=-1,val headphones:String="",val capture:String="")

@@ -318,6 +318,7 @@ impl SessionService {
             let state = shared.lock().map_err(|_|"状态不可用")?;
             state.mesh.endpoints.set_signer(identity.signer.clone())?;
             state.mesh.group_endpoints.set_signer(identity.signer.clone())?;
+            state.mesh.audio_endpoints.set_signer(identity.signer.clone())?;
         }
         // A production LAN listener survives address changes. Accepted interfaces are checked below.
         let listener=TcpListener::bind((if parsed.is_loopback(){parsed}else{Ipv4Addr::UNSPECIFIED},self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
@@ -347,6 +348,7 @@ impl SessionService {
             let state = shared.lock().map_err(|_|"状态不可用")?;
             state.mesh.endpoints.set_signer(identity.signer.clone())?;
             state.mesh.group_endpoints.set_signer(identity.signer.clone())?;
+            state.mesh.audio_endpoints.set_signer(identity.signer.clone())?;
         }
         let(listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
         let(cancel,stop)=watch::channel(false); self.identity=identity.id.clone();
@@ -958,6 +960,16 @@ fn accept_mesh_record(
     let opened = {
         let Ok(mut state) = shared.lock() else { return };
         if state.fault.is_some() { return; }
+        if let Some(body)=crate::mesh_relay::audio_payload(body){
+            let Some(key)=mesh.group_key(origin) else{return};
+            if let Ok(Some(connection))=mesh.audio_endpoints.receive(mesh,local,origin,&key,body,true,true){
+                let audio=state.audio.clone();
+                let name=state.own_name.borrow().clone();
+                let local=local.to_owned();
+                tokio::spawn(async move {let _=crate::group_audio::serve(connection,audio,local,name).await;});
+            }
+            return
+        }
         if body.first().is_some_and(|b| (21..=24).contains(b)) {
             let Some(key)=mesh.group_key(origin) else{return};
             if let Ok(Some(connection))=mesh.group_endpoints.receive(mesh,local,origin,&key,body,true,true){
@@ -1126,7 +1138,10 @@ async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
                 if let Some(key)=public.as_deref(){
                     let name=shared.lock().map_err(|_|"状态不可用")?.own_name.borrow().clone();
                     mesh.advertise(&local,&peer,key,&name);
-                    for dest in mesh.desktops(&local){let _=mesh.group_endpoints.dial(&mesh,&local,&dest);}
+                    for dest in mesh.desktops(&local){
+                        let _=mesh.group_endpoints.dial(&mesh,&local,&dest);
+                        let _=mesh.audio_endpoints.dial(&mesh,&local,&dest);
+                    }
                 }
                 continue
             }

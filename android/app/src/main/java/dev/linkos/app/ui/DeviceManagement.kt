@@ -1,8 +1,19 @@
 package dev.linkos.app.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +48,7 @@ import java.time.format.DateTimeFormatter
     onRename: (String, String) -> Unit,
     onRemove: (String) -> Unit,
     onConnectionSettings: () -> Unit,
+    disconnectTimes: Map<String,Long> = emptyMap(),
     transferPanel: @Composable ColumnScope.() -> Unit
 ) {
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -58,20 +70,11 @@ import java.time.format.DateTimeFormatter
                 val localOnline = !state.automaticPaused && (wifiReady || bluetoothReady)
                 val local = when {
                     state.automaticPaused -> "本机 · 连接已暂停"
-                    wifiReady -> "本机 · 已连接 Wi-Fi"
+                    wifiReady -> "本机 · Wi-Fi 已连接"
                     bluetoothReady -> "本机 · 蓝牙已就绪"
                     else -> "本机 · 通道未就绪"
                 }
-                PhoneGroup {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 16.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        DeviceStatus(local, localOnline, Modifier.weight(1f))
-                        TextButton(onClick = if (state.automaticPaused) onContinue else onPause,
-                            modifier = Modifier.heightIn(min = 48.dp)) {
-                            Text(if (state.automaticPaused) "恢复连接" else "暂停连接")
-                        }
-                    }
-                }
+                ManagementStatus(local,localOnline,Modifier.padding(start=4.dp,top=4.dp))
                 if (state.message != "等待设备连接" && (state.busy || (state.onlineIds.isEmpty() && state.devices.isNotEmpty()))) {
                     Text(state.message, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant)
@@ -79,35 +82,49 @@ import java.time.format.DateTimeFormatter
             }
             item { PhoneSection("我的设备 · ${state.devices.size}") }
             if (state.devices.isEmpty()) item { Text("未绑定设备", Modifier.padding(horizontal = 4.dp), color = colors.onSurfaceVariant) }
-            items(state.devices, key = { it.deviceId }) { device ->
-                val current = state.connectedId == device.deviceId
-                val meshEndpoint = state.meshEndpoints[device.deviceId]
-                val online = current || meshEndpoint != null
-                val status = when {
-                    current -> "已连接"
-                    meshEndpoint != null -> deviceConnectionLabel(state, device.deviceId)
-                    else -> "未连接" + deviceLastSeen(device.lastSeen)?.let { " · $it" }.orEmpty()
-                }
-                PhoneGroup {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 78.dp).padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DeviceIcon(if (current && state.androidPeer) "phone" else "device", online, Modifier.size(42.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(device.deviceName, style = MaterialTheme.typography.titleMedium)
-                            DeviceStatus(status, online)
-                        }
-                        when {
-                            current -> ConnectionTransportPicker(state, device, onTransport, onUsb = onUsb)
-
-                            !online -> FilledTonalButton(onClick = { onJoin(device) }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth),
-                                shape = RoundedCornerShape(12.dp), modifier = Modifier.heightIn(min = 48.dp),
-                                contentPadding = PaddingValues(horizontal = 10.dp)) { Text("重新连接") }
-                        }
-                        IconButton(onClick = { detailId = device.deviceId },
-                            modifier = Modifier.semantics { contentDescription = "${device.deviceName} 设备详情" }) {
-                            PhoneSymbol("next", Modifier.size(18.dp))
+            if(state.devices.isNotEmpty())item {
+                val ordered=state.devices.sortedBy { it.deviceId !in state.onlineIds }
+                Surface(shape=DeviceListShape,color=colors.surface) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal=14.dp)) {
+                        ordered.forEachIndexed { index,device ->
+                            key(device.deviceId) {
+                                if(index>0)HorizontalDivider(color=colors.outlineVariant.copy(alpha=0.5f))
+                                val endpoint=if(state.connectedId==device.deviceId)state.activeEndpoint else state.meshEndpoints[device.deviceId]
+                                val online=device.deviceId in state.onlineIds
+                                val status=if(online) {
+                                    endpoint?.takeIf {it.isNotBlank()}?.let {"已连接 · " + dev.linkos.core.UsbTransport.label(it)} ?: "已连接"
+                                }else disconnectTimes[device.deviceId]?.let(::deviceDisconnectTime)?.let {"$it 断开"} ?: "已断开"
+                                Row(Modifier.fillMaxWidth().heightIn(min=74.dp),
+                                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                    Row(Modifier.weight(1f).clickable {detailId=device.deviceId}
+                                        .semantics {contentDescription="${device.deviceName} 设备详情"}
+                                        .heightIn(min=74.dp).padding(vertical=9.dp),
+                                        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                        Surface(Modifier.size(40.dp), shape=RoundedCornerShape(10.dp),
+                                            color=colors.surfaceContainerLow,contentColor=if(online) colors.onSurface else colors.onSurfaceVariant){
+                                            Box(contentAlignment=Alignment.Center){PhoneSymbol(if(state.isMobile(device.deviceId)) "phone" else "device")}
+                                        }
+                                        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
+                                            Text(device.deviceName,style=MaterialTheme.typography.titleMedium)
+                                            ManagementStatus(status,online,tintText=online)
+                                        }
+                                        if(online)PhoneSymbol("next",Modifier.size(18.dp))
+                                    }
+                                    if(!online){
+                                        OutlinedButton(onClick={onJoin(device)},enabled=!state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth),
+                                            shape=RoundedCornerShape(50),border=BorderStroke(1.dp,if(state.busy)colors.outlineVariant else phoneActionBlue()),
+                                            colors=ButtonDefaults.outlinedButtonColors(contentColor=phoneActionBlue()),
+                                            contentPadding=PaddingValues(horizontal=12.dp)) {Text("重新连接")}
+                                    }
+                                }
+                            }
                         }
                     }
+                }
+            }
+            item {
+                TextButton(onClick=if(state.automaticPaused)onContinue else onPause,modifier=Modifier.heightIn(min=48.dp)){
+                    Text(if(state.automaticPaused)"恢复连接" else "暂停连接")
                 }
             }
             item {
@@ -136,6 +153,7 @@ import java.time.format.DateTimeFormatter
         AlertDialog(onDismissRequest = { detailId = null }, title = { Text(selected.deviceName) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DeviceStatus(deviceConnectionLabel(state, selected.deviceId), selected.deviceId in state.onlineIds)
+                if(selected.deviceId==state.connectedId)ConnectionTransportPicker(state,selected,onTransport,onUsb=onUsb)
                 if (selected.deviceId != state.connectedId) {
                     TextButton(enabled = !state.busy, onClick = {
                         detailId = null
@@ -176,7 +194,7 @@ import java.time.format.DateTimeFormatter
     }
 }
 
-private fun deviceLastSeen(seconds: Long): String? {
+internal fun deviceDisconnectTime(seconds: Long): String? {
     if (seconds !in 1..253_402_300_799L) return null
     val time = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault())
     val today = LocalDate.now()
@@ -184,5 +202,38 @@ private fun deviceLastSeen(seconds: Long): String? {
         today -> time.format(DateTimeFormatter.ofPattern("HH:mm"))
         today.minusDays(1) -> "昨天 " + time.format(DateTimeFormatter.ofPattern("HH:mm"))
         else -> time.format(DateTimeFormatter.ofPattern("M月d日 HH:mm"))
+    }
+}
+
+@Composable private fun ManagementStatus(text:String,online:Boolean,modifier:Modifier=Modifier,tintText:Boolean=false){
+    val subdued=MaterialTheme.colorScheme.onSurfaceVariant
+    val dot=if(online) {if(isSystemInDarkTheme()) Color(0xff83c8a2) else Color(0xff387553)} else subdued
+    Row(modifier,verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+        Canvas(Modifier.size(8.dp)){
+            if(online)drawCircle(dot) else drawCircle(dot,radius=size.minDimension/2-0.6.dp.toPx(),style=Stroke(1.2.dp.toPx()))
+        }
+        Text(text,style=MaterialTheme.typography.bodyMedium,color=if(tintText)dot else subdued)
+    }
+}
+
+/** Each half-corner starts or ends tangent to the flat side with zero curvature. */
+private object DeviceListShape:Shape {
+    override fun createOutline(size:Size,layoutDirection:LayoutDirection,density:Density):Outline {
+        val r=minOf(with(density){21.dp.toPx()},size.minDimension/2)
+        val w=size.width
+        val h=size.height
+        val path=Path().apply {
+            fun corner(x:Float,y:Float,tx:Float,ty:Float,nx:Float,ny:Float) {
+                fun px(t:Float,n:Float)=x+r*(tx*t+nx*n)
+                fun py(t:Float,n:Float)=y+r*(ty*t+ny*n)
+                cubicTo(px(.42f,0f),py(.42f,0f),px(.68f,0f),py(.68f,0f),px(.84f,.16f),py(.84f,.16f))
+                cubicTo(px(1f,.32f),py(1f,.32f),px(1f,.58f),py(1f,.58f),px(1f,1f),py(1f,1f))
+            }
+            moveTo(r,0f);lineTo(w-r,0f);corner(w-r,0f,1f,0f,0f,1f)
+            lineTo(w,h-r);corner(w,h-r,0f,1f,-1f,0f)
+            lineTo(r,h);corner(r,h,-1f,0f,0f,-1f)
+            lineTo(0f,r);corner(0f,r,0f,-1f,1f,0f);close()
+        }
+        return Outline.Generic(path)
     }
 }
