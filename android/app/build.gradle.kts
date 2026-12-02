@@ -16,8 +16,8 @@ android {
         applicationId = "dev.linkos.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 42
-        versionName = "0.2.39"
+        versionCode = 43
+        versionName = "0.2.40"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         resValue("string", "xiaomi_island_app_id", providers.gradleProperty("linkosXiaomiIslandAppId").orElse("").get())
         resValue("string", "xiaomi_island_business", providers.gradleProperty("linkosXiaomiIslandBusiness").orElse("").get())
