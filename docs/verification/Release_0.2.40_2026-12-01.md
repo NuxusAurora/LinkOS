@@ -12,3 +12,9 @@
 | LinkOS.apk | 41825731 | 0c2270bf36c8988db98193ac675560dad7413cf1c7ab9568c38fac3221bb04fd |
 | windows-from-0.2.39.ldp | 19820274 | 1af36e797912b20bd84ae04682e585764143b58eae860cc01d3034242add133a |
 | android-from-0.2.39.ldp | 1559164 | 6af7b005466a66ef97330f04a60dfb2018175f511fa5c219d9b7a4d5e960feae |
+
+## 官网发布
+
+#1516 将已验收候选快进到本地 main。#1517 的服务器暂存文件逐一通过 SHA-256 校验，主发布器和公告发布器均返回 published。公网五份 JSON 与发布包一致，两个完整包与两个差分包均完整下载并通过上表 SHA-256。APK 连续下载两次超时后，通过核对 Content-Range 分段读取全部字节。官网入口、新旧公告和下载卡片均已核对。[官网更新公告](https://space.nuxusaurora.com/projects/linkos/updates/)
+
+已删除服务器私有暂存、分片和备份 126044792 逻辑字节。本地安装包、隔离实例、原始证据与构建缓存已清理；总量未单独保存。官网正式载荷可继续下载。
