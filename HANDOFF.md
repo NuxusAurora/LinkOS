@@ -1,3 +1,5 @@
+2026-12-02 安卓屏幕投屏支持单击进入系统确认、长按调整默认开启的控制和声音并打开控制权限。反向桌面的紧凑键盘支持离线拼音和电脑端退格，实现 `07973afe`。#1570 API36 首页、真实 TLS 与 Windows 原生输入联测通过。全量 lint 仍报既有的耳机权限问题，实体待 [RD-136](docs/verification/Real_Device_Pending.md#rd-136--屏幕投屏选项与反向桌面中文键盘待用户集中真机测试)。[验证与解耦记录](docs/verification/Screen_Quick_Options_2026-12-02.md)
+
 2026-12-01 移除 Android 和 Windows「任务接力」页面及电脑本机 `/v1/relay`。最初实现 `b7c7463`，集成 `964262d`。系统分享「LinkOS 发送到设备」沿用原组件标识，文本走聊天，文件走收件。限定解耦复核通过，分享页仅负责确认目标和分享批次，认证、回执、存储及取消归原控制器。两端保留现有导航和控件，API36 及 Edge 已检查受影响界面。
 
 最终 #1508 通过 Android core 221 项、双 APK、lint 0 错误、API36 直发与首页 5 项，以及隔离 TLS 回执和 PDF/PNG 收件 SHA；Windows Node 39 项、TS/Vite、Edge 界面 22 项通过，运行输入一致，复用 #1499 Rust 292 项及 Python 8 项。初次 Edge 脚本的首页工具数量已校正，旧 Android 整页用例的通知入口需滚动，本轮最终使用已通过的同步区定向用例。原 RD-096 已结束，系统分享实体范围并入 [RD-120](docs/verification/Real_Device_Pending.md#rd-120-android-系统分享直发及双向收件)。本轮未发布或安装日常版。
