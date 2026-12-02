@@ -1,5 +1,7 @@
 # 轻量任务接力 · 2026-10-24
 
+这是 0.2.20 时的历史验收。专用任务接力已移除，此文命令仅适用于历史提交。现行系统分享见 [维护指导](../../.agents/skills/linkos-feature-maintenance/references/direct-share.md)。
+
 实现b956a86d7c31cdcf87452179982a6a64ccd6bf75，基线main606cede8c157f2e4a409a215412e3fb7705bc045；独立codex/task-relay。用户授权实施；未替换日常安装、发布或推送。
 
 ## 交付

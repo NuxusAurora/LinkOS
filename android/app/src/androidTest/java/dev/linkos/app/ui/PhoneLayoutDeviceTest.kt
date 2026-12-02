@@ -61,6 +61,20 @@ class PhoneLayoutDeviceTest {
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
     }
 
+    @Test fun deviceHomeShowsSyncActionsWithoutTaskRelay() {
+        launch(true)
+        click("设备")
+        assertNull(find("任务接力", false))
+        if (find("通知同步", false) == null) {
+            assertTrue(freshTree().any {
+                it.isScrollable && it.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            })
+        }
+        assertNotNull(find("共享剪贴板"))
+        assertNotNull(find("通知同步"))
+        assertNull(find("任务接力", false))
+    }
+
     @Test fun peripheralActionsUseTwoOrderedRowsAndScanWorksOffline() {
         launch()
         click("摄像头与麦克风")

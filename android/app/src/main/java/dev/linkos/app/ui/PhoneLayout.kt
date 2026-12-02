@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Relay, Modules, Games, Adb, Desktop }
+enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 private val lightActionBlue = Color(0xff0066cc)
@@ -118,7 +118,6 @@ data class PhonePreferences(
                 drawArc(color,270f,90f,false,Offset(-4*u,12*u),Size(16*u,16*u),style=Stroke(1.6f*u))
                 drawArc(color,270f,90f,false,Offset(1*u,17*u),Size(6*u,6*u),style=Stroke(1.6f*u))
                 drawCircle(color,1f*u,Offset(4f*u,20f*u))}
-            "relay"->{line(3f,8f,20f,8f);line(16f,4f,20f,8f);line(20f,16f,3f,16f);line(7f,20f,3f,16f)}
             "back"->{line(15f,5f,8f,12f);line(8f,12f,15f,19f)}
             else->{box(2f,3f,20f,14f);line(12f,17f,12f,21f);line(7f,21f,17f,21f)}
         }
@@ -277,8 +276,6 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
             }
             PhoneSection("同步")
             PhoneGroup {
-                PhoneRow("任务接力", symbol = "relay") { onAction(PhoneAction.Relay) }
-                HorizontalDivider(color = colors.surfaceContainerLow)
                 DeviceSyncRow("共享剪贴板", "clipboard", clipboard.enabled, onClipboard) { onAction(PhoneAction.Clipboard) }
                 HorizontalDivider(color = colors.surfaceContainerLow)
                 DeviceSyncRow("通知同步", "bell", notifications.enabled, onNotifications,

@@ -490,12 +490,29 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
         }
     }).await.unwrap();
 
+    // The private session can enqueue its final control frame while the group opens.
+    let mut retired_channel = channel;
+    let mut is_private_teardown = |packet: &[u8]| {
+        if packet[165] != 3 {
+            return false;
+        }
+        assert_eq!(&packet[166..210], stream.as_bytes());
+        let control = retired_channel.open_control(&packet[210..]).unwrap();
+        assert!(matches!(control.as_str(), crate::mesh_crypto::CLOSE | crate::mesh_crypto::HEARTBEAT));
+        true
+    };
+
     let group_mesh = shared.lock().unwrap().mesh.clone();
     group_mesh.group_chat.select([second_id.clone()].into()).unwrap();
     let shared_opening = crate::mesh_crypto::initiate(&second_id, &desktop_id, |bytes| sign(&second, bytes)).unwrap();
     let shared_hello = [&[11], shared_opening.hello.key.as_bytes(), b"\n", shared_opening.hello.signature.as_bytes()].concat();
     second_relay.send(frame(shared_hello)).await.unwrap();
-    let answer = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    let answer = timeout(Duration::from_secs(3), async {
+        loop {
+            let packet = second_relay.next().await.unwrap().unwrap().into_data();
+            if !is_private_teardown(&packet) { break packet; }
+        }
+    }).await.unwrap();
     assert_eq!(answer[165], 12);
     let (key_text, sig_text) = std::str::from_utf8(&answer[166..]).unwrap().split_once('\n').unwrap();
     let mut channel = shared_opening.finish(desktop_key.as_bytes(), &crate::mesh_crypto::Handshake {
@@ -506,7 +523,12 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
         [&[13], stream.as_bytes(), &channel.seal_control(text).unwrap()].concat()
     };
     second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::OPEN_GROUP))).await.unwrap();
-    let answer = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    let answer = timeout(Duration::from_secs(3), async {
+        loop {
+            let packet = second_relay.next().await.unwrap().unwrap().into_data();
+            if !is_private_teardown(&packet) { break packet; }
+        }
+    }).await.unwrap();
     assert_eq!(answer[165], 13);
     assert_eq!(channel.open_control(&answer[210..]).unwrap(), crate::mesh_crypto::READY_GROUP);
     timeout(Duration::from_secs(3), async {
@@ -518,6 +540,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let id = timeout(Duration::from_secs(3), async {
         loop {
             let packet = second_relay.next().await.unwrap().unwrap().into_data();
+            if is_private_teardown(&packet) { continue; }
             let body = channel.open_control(&packet[210..]).unwrap();
             if let Ok(crate::chat::Control::Chat { id, text, .. }) = crate::chat::Control::parse(&body) {
                 assert_eq!(text, "在共享会话发出");
@@ -1005,11 +1028,11 @@ async fn blocked_writer_keeps_reader_and_revocation_responsive(){
 }
 
 #[tokio::test]
-#[ignore = "First-stage real API36 TaskRelayBridgeDeviceTest, queue required"]
-async fn android_task_relay_host(){
-    let root=bridge_root("task-relay-device");std::fs::create_dir_all(root.join("received")).unwrap();
+#[ignore = "First-stage real API36 DirectShareBridgeDeviceTest, queue required"]
+async fn android_direct_share_host(){
+    let root=bridge_root("direct-share-device");std::fs::create_dir_all(root.join("received")).unwrap();
     let mut service=SessionService::isolated(root.join("state"),root.join("received"));service.port=0;
-    service.start("127.0.0.1".into()).await.unwrap();service.qr("Task Relay Test PC".into()).unwrap();
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Direct Share Test PC".into()).unwrap();
     let qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
     crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
     let state=Arc::new(tokio::sync::Mutex::new(service));
@@ -1017,10 +1040,10 @@ async fn android_task_relay_host(){
     let api=crate::local_api::Server::start(root.join("state"),handler).await.unwrap();
     crate::trust::atomic_write(&root.join("ready.json"),br#"{"ready":true}"#).unwrap();
     let result=timeout(Duration::from_secs(180),async{while !root.join("host-finish").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}}).await;
-    let valid={let s=state.lock().await;let links=crate::task_relay::snapshot(&s.chat);let files=s.files.snapshot();
-        links.iter().any(|l|!l.outgoing && l.url=="https://example.com/phone-relay") && links.iter().any(|l|l.outgoing && l.url=="https://example.com/desktop-relay" && l.status=="delivered") && files.tasks.iter().filter(|t|t.direction=="receive" && t.phase=="completed").count()==2};
+    let valid={let s=state.lock().await;let links=s.chat.snapshot();let files=s.files.snapshot();
+        links.iter().any(|l|!l.outgoing && l.text=="https://example.com/phone-share") && links.iter().any(|l|l.outgoing && l.text=="https://example.com/desktop-share" && l.status=="delivered") && files.tasks.iter().filter(|t|t.direction=="receive" && t.phase=="completed").count()==2};
     api.stop().await;state.lock().await.stop().await;let _=std::fs::remove_file(root.join("qr.json"));
-    result.expect("relay host timed out");assert!(valid,"relay transport did not finish");
+    result.expect("direct share host timed out");assert!(valid,"direct share transport did not finish");
 }
 
 #[tokio::test]

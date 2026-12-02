@@ -104,29 +104,6 @@
     },
     {
       "method": "GET",
-      "path": "/v1/relay",
-      "result": "Read-only HTTP/HTTPS links derived from existing chat history, bounded by chat retention; id, peer_id, url, outgoing, status, received_at. No page fetch or automatic launch."
-    },
-    {
-      "method": "POST",
-      "path": "/v1/relay/send",
-      "body": {
-        "device": "64 lowercase hex",
-        "url": "HTTP/HTTPS, at most 2048 UTF-8 bytes"
-      },
-      "result": "Explicitly send through existing authenticated Chat Hub; ACK means received, not opened."
-    },
-    {
-      "method": "POST",
-      "path": "/v1/relay/open",
-      "body": {
-        "device": "64 lowercase hex",
-        "id": "32 lowercase hex"
-      },
-      "result": "User initiated default-browser open of the exact validated chat record; rejects missing/revoked/undelivered record. No arbitrary URL or file path accepted. Files use /v1/files/open."
-    },
-    {
-      "method": "GET",
       "path": "/v1/firewall",
       "result": "Read-only Windows Firewall snapshot: configured, restricted (conservative policy/block warning), disabled, profiles. Does not prove LAN reachability or cover third-party firewall."
     },
