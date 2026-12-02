@@ -79,6 +79,15 @@ class ScreenActivity:ComponentActivity() {
                 }
             }
             LaunchedEffect(pairing.devices,screen.peer,pairing.connectedId){if(selected.isEmpty())selected=screen.peer?:pairing.connectedId?:pairing.devices.firstOrNull()?.deviceId?:""}
+            LaunchedEffect(resumed,screen.peer) {
+                val quickPeer=intent.getStringExtra("quickPeer")
+                if(!resumed || quickPeer==null)return@LaunchedEffect
+                intent.removeExtra("quickPeer")
+                if(quickPeer!=screen.peer || !screen.wifi || screen.active)return@LaunchedEffect
+                launchPeer=quickPeer;allowControl=control && mirror.supported;allowSound=sound && mirror.supported
+                if(allowSound && ContextCompat.checkSelfPermission(this@ScreenActivity,android.Manifest.permission.RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    soundPermission.launch(android.Manifest.permission.RECORD_AUDIO) else beginProjection()
+            }
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {

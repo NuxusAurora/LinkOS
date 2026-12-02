@@ -11,7 +11,6 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 0.2.16/code19已发布服务器：34662a5/#911必要双端签名/差分与API36定向4项、#912导出、#913固定6eed154合入、#914原发布器一次发布和同版本双平台公告通过；四公网完整SHA/四JSON/官网卡片及公告字节一致。服务器25文件76,646,516、本地8730文件3,066,955,923逻辑字节任务包/备份/原始资料/缓存已删，管理worktree归档且磁盘/Git登记移除；共享依赖/正式载荷保持。公告源docs/releases/0.2.16.md，准确状态集中docs/verification/Release_0.2.16_2026-10-23.md，#915仅六文档收尾；未安装日常/推送Git，实体仍唯一清单，Chrome自动复制仍失败待兼容复测。
 
 
-扫描展平更新入口：[document-scan.md](references/document-scan.md)，DocumentGeometry/PaperOutline/DocumentWarpTest、拍照二级菜单与草稿边界；#687第一阶段通过，RD-069实体待测。
 
 # LinkOS 功能更新
 
@@ -122,9 +121,8 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 历史0.2.8/code11含扫描展平与拍照二级菜单，#690第一阶段/#691合入/#692一次发布通过；准确摘要与下载见[完整与差分更新](references/package-delta.md)，实体待唯一清单。
 
-2026-10-20扫描已随0.2.7/code10发布：7584929/#678第一阶段、#680固定候选合入及#681一次服务器发布通过；按用户要求省略公网完整载荷下载，仅清单/HEAD及服务器摘要通过。入口/准确摘要/清理集中[完整与差分更新](references/package-delta.md)和[扫描指导](references/document-scan.md)，实体RD-069及真实更新RD-059/060/066继续唯一清单。
+2026-10-20扫描已随0.2.7/code10发布：7584929/#678第一阶段、#680固定候选合入及#681一次服务器发布通过；按用户要求省略公网完整载荷下载，仅清单/HEAD及服务器摘要通过。历史发布摘要与清理集中[完整与差分更新](references/package-delta.md)，更新验收 RD-059/060/066 见唯一清单。
 
-手机文件扫描维护见[扫描指导](references/document-scan.md)：独立本地图像增强/系统相机、原图对照、PNG确认发送及私有缓存/字节快照归属；2026-10-19用户授权，开发与验收状态以本轮交接为准。
 
 2026-10-20服务器已更新0.2.6/code9：b54fc51/#668第一阶段、#669实际main及#670一次发布/四公网SHA通过，包含交互镜像与媒体剪贴板；旧公开载荷保持，未手动更新日常安装。版本/签名/差分及清理入口见[完整与差分更新](references/package-delta.md)，实体/App/Explorer/听感待唯一清单。
 
@@ -177,7 +175,7 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 
 | 功能 | 小节 | 当前状态（2026-09-28） |
 | --- | --- | --- |
-| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.8/code11包含展平与新扫描界面，#690第一阶段/#691main/#692一次发布通过；用户省略公网完整下载，清单/HEAD及服务器SHA通过，日常未手动安装，实体RD-069/059/060/066及原矩阵待集中，macOS待环境 |
+| Windows/APK完整签名包、差分重建/完整回退与发布 | [完整与差分更新](references/package-delta.md) | 0.2.8/code11包含展平与新扫描界面，#690第一阶段/#691main/#692一次发布通过；用户省略公网完整下载，清单/HEAD及服务器SHA通过，日常未手动安装，更新验收 RD-059/060/066 及原矩阵待集中，macOS待环境 |
 | 按功能权限、同步就绪、持久收件操作、设备优先导航/统一目标、通知筛选与操作文案 | [体验简化维护](references/ux-simplification.md) | 2026-10-18用户授权，开发/验证以本轮交接与唯一真机清单为准 |
 | 自动共享耳机/通知默认全部普通应用、启动及网络重连、Aurora签名双端更新 | [自动体验与发布指导](references/automatic-experience.md) | 2026-10-18用户授权；0.2.0/code3开发中，第一阶段/真机/发布分别留证 |
 | 双向可选媒体共享耳机、固定输出混播 | [共享耳机指导](references/shared-headphones.md) | 2026-10-13双向长时/后台真机#312已记录；电脑到手机耳机受控子范围通过，手机到电脑耳机间断待定位复测；当前分项见对应指导及RD-047 |
@@ -276,6 +274,6 @@ USB外接蓝牙兼容维护见[聊天与蓝牙指导](references/chat-bluetooth.
 
 Wi-Fi 测速、失败重传、可选断点续传见 [文件指导](references/files.md#局域网测速失败重传与断点续传)。Android 手机出码见 [安卓互连指导](references/android-peers.md#android-wi-fi-五位码)。
 
-混合链路及端点业务见[软总线指导](references/softbus-core.md#混合链路中继)，共享成员及回执见[聊天指导](references/chat-bluetooth.md#多设备共享会话消息)。
+多跳组网的路由与端点认证见[软总线指导](references/softbus-core.md)，跨设备复制普通文本、图片和视频见[剪贴板指导](references/clipboard.md)。共享会话自动加入、设备切换、任意格式附件与聊天拍照见[聊天指导](references/chat-bluetooth.md#多设备共享会话消息)。
 
 安卓多设备、设备首页/设备管理/聊天布局及按传输续传入口见 [软总线](references/softbus-core.md#安卓多设备并行连接)、[模块导航](references/modules.md)、[聊天](references/chat-bluetooth.md) 与 [文件](references/files.md#局域网测速失败重传与断点续传)。范围和证据见 Android_Multi_Device_2026-12-01。

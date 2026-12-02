@@ -53,9 +53,27 @@ class PhoneLayoutDeviceTest {
         if(find("未绑定电脑",false)!=null || find("扫码或输入五位配对码",false)!=null) {
             assertFalse(clickable("发文件")!!.isEnabled)
         }
-        for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "与可信设备同步")) {
-            click(entry);assertNotNull(find(title));click("返回");assertNotNull(find("发文件"))
+        fun options(entry:String,expect:String){
+            val node=find(entry) ?: error("缺少 $entry")
+            var target:AccessibilityNodeInfo?=node
+            while(target!=null && !target.isLongClickable)target=target.parent
+            assertTrue(target?.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK)==true)
+            assertNotNull(find(expect))
+            if(entry=="开启麦克风")assertTrue(freshTree().any {it.text?.toString()?.startsWith("内置麦克风")==true})
+            automation.takeScreenshot()?.let { bitmap ->
+                java.io.File(instrumentation.targetContext.getExternalFilesDir(null), "quick-$entry.png").outputStream().use {
+                    bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG,100,it)
+                }
+                bitmap.recycle()
+            }
+            automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
+        options("共享耳机","耳机连接位置")
+        options("开启麦克风","手机输入设备")
+        assertNull(find("摄像头与麦克风",false))
+        assertNotNull(find("开启摄像头"));assertNotNull(find("共享文件夹"))
+        click("使用我的电脑");assertNotNull(find("开始使用"))
+        assertNull(find("手机模式",false));click("返回")
         assertNull(find("拍照",false))
         click("设置");click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
@@ -75,15 +93,14 @@ class PhoneLayoutDeviceTest {
         assertNull(find("任务接力", false))
     }
 
-    @Test fun peripheralActionsUseTwoOrderedRowsAndScanWorksOffline() {
-        launch()
-        click("摄像头与麦克风")
-        val scan=clickable("扫描")!!;val photo=clickable("拍照给电脑")!!
-        val camera=clickable("开启摄像头")!!;val microphone=clickable("开启麦克风")!!
-        assertTrue(scan.isEnabled);assertFalse(photo.isEnabled);assertFalse(camera.isEnabled);assertFalse(microphone.isEnabled)
-        assertEquals(centerY(scan),centerY(photo))
-        assertEquals(centerY(camera),centerY(microphone))
-        assertTrue(centerY(camera)>centerY(scan))
+    @Test fun documentCaptureIsRemovedAndPairingQrCaptureStillResolves() {
+        val context=instrumentation.targetContext
+        val retired=Intent().setClassName(context,"dev.linkos.app.scan.DocumentScanActivity")
+        assertNull(retired.resolveActivityInfo(context.packageManager,0))
+        val pairing=com.journeyapps.barcodescanner.ScanOptions()
+            .setDesiredBarcodeFormats(com.journeyapps.barcodescanner.ScanOptions.QR_CODE)
+            .createScanIntent(context)
+        assertNotNull(pairing.resolveActivityInfo(context.packageManager,0))
     }
 
     @Test fun chatDraftAndFileSegmentSurviveNavigationAndActivityRecreation() {
@@ -119,7 +136,6 @@ class PhoneLayoutDeviceTest {
         assertNotNull(find(if(chat)"消息输入" else "设备"))
     }
     private fun tree(root:AccessibilityNodeInfo?):List<AccessibilityNodeInfo> = if(root==null)emptyList() else listOf(root)+(0 until root.childCount).flatMap{tree(root.getChild(it))}
-    private fun centerY(node:AccessibilityNodeInfo)=Rect().also(node::getBoundsInScreen).centerY()
     private fun freshTree():List<AccessibilityNodeInfo> {if(android.os.Build.VERSION.SDK_INT>=34)automation.clearCache();return tree(automation.rootInActiveWindow)}
     private fun matches(label:String)=freshTree().filter{it.text?.toString()==label || it.contentDescription?.toString()==label}
     private fun find(label:String,wait:Boolean=true):AccessibilityNodeInfo? {

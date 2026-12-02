@@ -49,7 +49,10 @@ interface SessionExtension {
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false, val localBluetoothReady:Boolean=false, val bluetoothPairingQr:Boolean=false, val peerCode:String="", val meshEndpoints: Map<String,String> = emptyMap(), val pairingRevision: Int = 0,
-    val connectingId: String? = null, val connectingName: String = "") {
+    val connectingId: String? = null, val connectingName: String = "", val mobileNeighbours:Set<String> = emptySet()) {
+    fun isMobile(id:String) = if(id==connectedId) androidPeer else id in mobileNeighbours
+    fun preferredOnline() = devices.filter { it.deviceId in onlineIds }.minWithOrNull(
+        compareBy<TrustedComputer> { isMobile(it.deviceId) }.thenBy { it.deviceId!=connectedId })
     val onlineIds: Set<String> get() = meshEndpoints.keys + listOfNotNull(connectedId)
 }
 
@@ -71,7 +74,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         canAccept = { automaticActive && !removing && !state.value.automaticPaused &&
             meshBusiness != null && connection == null && (activeTarget == null || meshWaiting == it) },
         acceptSocket = ::acceptRelayed, sharedChat = sharedChat,
-        onLinksChanged = { endpoints -> mutable.value = state.value.copy(meshEndpoints = endpoints) }) else null
+        onLinksChanged = { endpoints, mobile -> mutable.value = state.value.copy(meshEndpoints = endpoints, mobileNeighbours = mobile) }) else null
     init {
         if (mesh != null) {
             scope.launch { state.collect { mesh.configure(automaticActive, it) } }

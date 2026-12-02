@@ -6,7 +6,7 @@ use std::sync::Arc;
 pub type Sessions = Arc<tokio::sync::Mutex<SessionService>>;
 
 #[derive(Debug)]
-pub enum Command { Usb(crate::usb_commands::Command),ReverseDesktopStatus,ReverseDesktopStop(AudioStop), SystemSettings(crate::system_settings_commands::Command), FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SharedChatStatus, SharedChatSelect(SharedChatMembers), SharedChatSend(SharedChatMessage), SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
+pub enum Command { Usb(crate::usb_commands::Command),ReverseDesktopStatus,ReverseDesktopStop(AudioStop), SystemSettings(crate::system_settings_commands::Command), FirewallStatus,FirewallAllow, CallStatus,CallAction(CallAction),ShellSend(crate::shell_send_commands::Command), Mirror(crate::mirror_commands::Command), NotificationCenterStatus,NotificationCenter(NotificationCenter),UpdateStatus,UpdateConfigure(UpdateConfiguration),UpdateCheck,UpdateInstall(UpdateInstall),Operations(crate::desktop_operations::Command), NotificationStatus, NotificationConfigure(NotificationConfiguration), NotificationAction(NotificationAction), Status, ChatStatus, SharedChatStatus, SharedChatFile(SharedChatFile), SharedChatSend(SharedChatMessage), SelectTransport(TransportSelection), Wifi(Channel), Bluetooth(Channel), Stop, ChatSend(ChatMessage), AudioStatus, AudioDevices, AudioConfigure(AudioConfiguration), AudioVolume(AudioVolume), AudioStop(AudioStop) }
 #[derive(Debug,Deserialize)]#[serde(deny_unknown_fields)]pub struct NotificationCenter{pub action:CenterAction}
 #[derive(Debug,Clone,Copy,Deserialize,serde::Serialize)]#[serde(rename_all="lowercase",try_from="String")]pub enum CenterAction{Open,Collapse,Hide}
 impl TryFrom<String> for CenterAction{
@@ -56,7 +56,7 @@ pub async fn select_transport(state:&Sessions,selection:TransportSelection)->Res
 pub struct ChatMessage { pub device: String, pub text: String }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SharedChatMembers { pub devices: Vec<String> }
+pub struct SharedChatFile { pub path: String }
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SharedChatMessage { pub text: String }
@@ -157,7 +157,7 @@ pub async fn execute(state:&Sessions,command:Command)->Result<Value,String> {
         Command::NotificationConfigure(c)=>{state.lock().await.notification_permission(c.device,c.enabled)?;Ok(serde_json::json!({"accepted":true}))},
         Command::NotificationAction(c)=>Ok(serde_json::json!({"request":notification_action(state,c).await?})),
         Command::SharedChatStatus => serde_json::to_value(state.lock().await.shared_chat()?).map_err(|_| "共享会话状态编码失败".into()),
-        Command::SharedChatSelect(selection) => { state.lock().await.select_shared_chat(selection.devices)?; Ok(serde_json::json!({"accepted":true})) },
+        Command::SharedChatFile(file) => { let count=state.lock().await.send_shared_files(vec![file.path.into()])?; Ok(serde_json::json!({"recipients":count})) },
         Command::SharedChatSend(message) => { state.lock().await.send_shared_chat(&message.text)?; Ok(serde_json::json!({"accepted":true})) },
         Command::ChatSend(message)=>{state.lock().await.chat.send(&message.device,message.text)?;Ok(serde_json::json!({"accepted":true}))},
         Command::AudioStatus=>serde_json::to_value(audio_status(state).await?).map_err(|_|"声音状态编码失败".into()),

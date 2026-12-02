@@ -11,6 +11,10 @@ unsafe fn put(kind:u32,bytes:&[u8])->Result<(),String>{
     std::ptr::copy_nonoverlapping(bytes.as_ptr(),p.cast(),bytes.len());let _=GlobalUnlock(mem);
     if SetClipboardData(kind,Some(HANDLE(mem.0))).is_err(){let _=GlobalFree(Some(mem));return Err("剪贴板写入失败".into())}Ok(())
 }
+pub(super) unsafe fn has_origin()->bool{
+    IsClipboardFormatAvailable(format("LinkOS-Origin")).is_ok()
+}
+pub(super) unsafe fn mark_origin(){let _=put(format("LinkOS-Origin"),b"1\0");}
 pub(super) unsafe fn origin()->Result<(),String>{
     put(format("LinkOS-Origin"),b"1\0")?;
     for name in ["CanIncludeInClipboardHistory","CanUploadToCloudClipboard"]{put(format(name),&0u32.to_le_bytes())?;}Ok(())

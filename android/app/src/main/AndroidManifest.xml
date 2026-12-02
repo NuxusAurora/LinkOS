@@ -45,7 +45,6 @@
         </provider>
         <activity android:name=".peripherals.AlbumCleanupActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
         <activity android:name=".peripherals.SystemPhotoActivity" android:exported="false" android:theme="@style/Theme.LinkOS" />
-        <activity android:name=".scan.DocumentScanActivity" android:exported="false" android:launchMode="singleTask" android:theme="@style/Theme.LinkOS" />
         <service android:name=".notifications.PhoneNotificationListener" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

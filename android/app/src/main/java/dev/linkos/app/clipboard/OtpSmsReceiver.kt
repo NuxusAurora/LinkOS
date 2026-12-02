@@ -15,7 +15,7 @@ class OtpSmsReceiver:BroadcastReceiver() {
         if(intent.action!=Telephony.Sms.Intents.SMS_RECEIVED_ACTION)return
         if(ContextCompat.checkSelfPermission(context,Manifest.permission.RECEIVE_SMS)!=PackageManager.PERMISSION_GRANTED)return
         val runtime=(context.applicationContext as LinkApplication).runtime
-        if(!runtime.otpEnabled.value || !runtime.clipboard.ready())return
+        if(!runtime.otpEnabled.value || !runtime.clipboard.directReady())return
         val parts=runCatching {Telephony.Sms.Intents.getMessagesFromIntent(intent).toList()}.getOrNull()?:return
         if(parts.isEmpty() || parts.size>16 || parts.map {it.originatingAddress}.distinct().size!=1)return
         // SMSC timestamps describe the sender/carrier clock, not local delivery.

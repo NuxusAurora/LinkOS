@@ -1,5 +1,6 @@
 package dev.linkos.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -39,14 +40,17 @@ fun ChatScreen(
     transfer: TransferState,
     receivedFilesRequest: Int = 0,
     shared: SharedChatState = SharedChatState(),
-    onMembers: (Set<String>) -> Unit = {},
+    onSwitchPeer: (TrustedComputer) -> Unit = {},
+    onPickShared:(Boolean)->Unit = {},
+    onTakePhoto:(Boolean)->Unit = {},
     onSendShared: (String) -> Boolean = { false },
     onCancelConnection: () -> Unit = {},
 ) {
-    var draft by rememberSaveable { mutableStateOf("") }
+    var drafts by rememberSaveable { mutableStateOf(android.os.Bundle()) }
     var sharedDraft by rememberSaveable { mutableStateOf("") }
     var sharedError by remember { mutableStateOf(false) }
-    var memberPicker by remember { mutableStateOf(false) }
+    var peerMenu by remember { mutableStateOf(false) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var attachments by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var handledFilesRequest by rememberSaveable { mutableIntStateOf(0) }
@@ -58,51 +62,26 @@ fun ChatScreen(
         }
     }
 
-    if (memberPicker) {
-        val trusted = pairing.devices.map { it.deviceId }.toSet()
-        var selection by remember { mutableStateOf(shared.members.intersect(trusted)) }
-        AlertDialog(
-            onDismissRequest = { memberPicker = false },
-            title = { Text("共享会话成员") },
-            text = {
-                Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    Text("在对方设备上也选中本机即可共享新消息。")
-                    pairing.devices.forEach { device ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Checkbox(
-                                device.deviceId in selection,
-                                enabled = device.deviceId in selection || selection.size < 8,
-                                onCheckedChange = { enabled ->
-                                    selection = if (enabled) selection + device.deviceId else selection - device.deviceId
-                                },
-                                modifier = Modifier.semantics { contentDescription = device.deviceName },
-                            )
-                            Text(device.deviceName)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { onMembers(selection.intersect(trusted)); memberPicker = false }) { Text("保存") } },
-            dismissButton = { TextButton(onClick = { memberPicker = false }) { Text("取消") } },
-        )
-    }
-
     val connecting = pairing.connectingId != null || pairing.connectingName.isNotBlank()
-    val peerId = pairing.connectedId ?: pairing.connectingId
-        ?: pairing.devices.firstOrNull { it.deviceId in pairing.onlineIds }?.deviceId
-        ?: pairing.devices.firstOrNull()?.deviceId
-    val peer = pairing.devices.firstOrNull { it.deviceId == peerId }
+    val preferred=pairing.preferredOnline()
+    val peer=pairing.devices.firstOrNull { it.deviceId==chosen } ?: preferred
+        ?: pairing.devices.firstOrNull { it.deviceId==pairing.connectingId } ?: pairing.devices.firstOrNull()
+    val peerId=peer?.deviceId
+    LaunchedEffect(peerId, chosen, peerId in pairing.onlineIds) {
+        if(chosen==null && peer!=null && peerId in pairing.onlineIds && peerId!=pairing.connectedId && !connecting) onSwitchPeer(peer)
+    }
+    val draft=drafts.getString(peerId.orEmpty()).orEmpty()
+    fun setDraft(value:String){drafts=android.os.Bundle(drafts).apply {if(value.isEmpty())remove(peerId.orEmpty()) else putString(peerId.orEmpty(),value)}}
     val messages = chat.messages.filter { it.peerId == peerId }
     val showShared = tab == 1
     val typing = WindowInsets.isImeVisible
-    val directReady = pairing.connectedId != null && chat.connectedId == pairing.connectedId
-    val attachmentReady = pairing.connectedId != null && transfer.connectedId == pairing.connectedId && !transfer.active
-    val textReady = if (showShared) shared.members.isNotEmpty() else !connecting || pairing.connectedId != null
+    val directReady = peerId != null && pairing.connectedId == peerId && chat.connectedId == peerId
+    val attachmentReady = directReady && transfer.connectedId == peerId && !transfer.active
+    val textReady = if (showShared) shared.online.isNotEmpty() else !connecting || pairing.connectedId != null
     val sendReady = if (showShared) shared.online.isNotEmpty() else directReady
     val text = if (showShared) sharedDraft else draft
     val placeholder = when {
-        showShared && shared.members.isEmpty() -> "添加成员后可发送消息"
-        showShared && shared.online.isEmpty() -> "成员上线后可发送消息"
+        showShared && shared.online.isEmpty() -> "等待组网设备上线"
         !showShared && !directReady -> "连接后可发送消息"
         else -> "输入消息"
     }
@@ -111,7 +90,19 @@ fun ChatScreen(
         PhoneHeader("聊天", prominent = true)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             if (!typing) {
-                ChatConnectionCard(pairing, peer, connecting, onConnection, onCancelConnection)
+                Box {
+                    ChatConnectionCard(pairing, peer, connecting, {
+                        if (pairing.devices.isEmpty()) onConnection() else peerMenu=true
+                    }, onCancelConnection)
+                    DropdownMenu(expanded=peerMenu,onDismissRequest={peerMenu=false}) {
+                        pairing.devices.sortedBy { pairing.isMobile(it.deviceId) }.forEach { device ->
+                            DropdownMenuItem(text={Text(device.deviceName)},onClick={
+                                peerMenu=false;chosen=device.deviceId;tab=0
+                                if (pairing.connectedId!=device.deviceId) onSwitchPeer(device)
+                            })
+                        }
+                    }
+                }
                 ChatTabs(tab) { selected ->
                     tab = selected
                     attachments = false
@@ -129,7 +120,6 @@ fun ChatScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    TextButton(onClick = { memberPicker = true }) { Text("成员") }
                 }
             }
             val empty = when (tab) {
@@ -140,7 +130,7 @@ fun ChatScreen(
             if (empty) {
                 val (symbol, title, description) = when (tab) {
                     1 -> Triple("chat", "还没有共享消息",
-                        if (shared.members.isEmpty()) "选择成员后即可共享新消息" else "发送消息，和在线成员共享")
+                        if (shared.members.isEmpty()) "等待组网设备上线" else "发送消息，和在线成员共享")
                     2 -> Triple("folder", "暂无收到的文件", "")
                     else -> Triple("chat", "还没有消息",
                         if (directReady) "发送消息开始聊天" else "连接完成后，就可以和设备互传消息和文件")
@@ -192,14 +182,17 @@ fun ChatScreen(
                 verticalAlignment = Alignment.Bottom,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (!showShared) Box {
+                val canAttach=if(showShared)shared.online.isNotEmpty() else attachmentReady
+                val pick=if(showShared)onPickShared else onPick
+                Box {
                     ChatComposerButton(
-                        "添加图片、视频或文件", attachmentReady, arrow = false,
+                        "添加图片、视频或文件", canAttach, arrow = false,
                         onClick = { attachments = true },
                     )
-                    DropdownMenu(expanded = attachments && attachmentReady, onDismissRequest = { attachments = false }) {
-                        DropdownMenuItem(text = { Text("图片和视频") }, onClick = { attachments = false; onPick(true) })
-                        DropdownMenuItem(text = { Text("文件") }, onClick = { attachments = false; onPick(false) })
+                    DropdownMenu(expanded = attachments && canAttach, onDismissRequest = { attachments = false }) {
+                        DropdownMenuItem(text = { Text("拍照") }, onClick = { attachments=false; onTakePhoto(showShared) })
+                        DropdownMenuItem(text = { Text("图片和视频") }, onClick = { attachments = false; pick(true) })
+                        DropdownMenuItem(text = { Text("文件") }, onClick = { attachments = false; pick(false) })
                     }
                 }
                 if (textReady) {
@@ -207,7 +200,7 @@ fun ChatScreen(
                         text,
                         onValueChange = { value ->
                             if (value.toByteArray().size <= 2048) {
-                                if (showShared) sharedDraft = value else draft = value
+                                if (showShared) sharedDraft = value else setDraft(value)
                             }
                         },
                         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -243,7 +236,7 @@ fun ChatScreen(
                         sharedError = !onSendShared(sharedDraft)
                         if (!sharedError) sharedDraft = ""
                     } else if (onSend(draft)) {
-                        draft = ""
+                        setDraft("")
                         tab = 0
                     }
                 }
@@ -263,7 +256,7 @@ private fun ChatConnectionCard(
     val colors = MaterialTheme.colorScheme
     val pendingDevice = pairing.devices.firstOrNull { it.deviceId == pairing.connectingId }
     val pendingName = pairing.connectingName.ifBlank { pendingDevice?.deviceName ?: "设备" }
-    val connected = pairing.connectedId != null
+    val connected = peer!=null && pairing.connectedId==peer.deviceId
     val connectingOnly = connecting && !connected
     val meshEndpoint = peer?.deviceId?.let { pairing.meshEndpoints[it] }
     val title = when {
@@ -287,10 +280,10 @@ private fun ChatConnectionCard(
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChatIconTile(
-                    if (pairing.androidPeer || connectingOnly) "phone" else "device",
+                    if ((peer!=null && pairing.isMobile(peer.deviceId)) || connectingOnly) "phone" else "device",
                     Modifier.size(48.dp),
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f).clickable(onClickLabel="切换聊天设备",onClick=onManage), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -309,7 +302,7 @@ private fun ChatConnectionCard(
                     onClick = onManage,
                     modifier = Modifier.heightIn(min = 48.dp),
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                ) { Text(if (connected || meshEndpoint != null) "管理" else "连接设备") }
+                ) { Text(if (pairing.devices.isNotEmpty()) "切换" else "连接设备") }
             }
             if (connecting && connected) {
                 HorizontalDivider(Modifier.padding(top = 6.dp), color = colors.surfaceContainerLow)

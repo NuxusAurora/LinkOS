@@ -1,5 +1,7 @@
 package dev.linkos.app.desktop
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,23 +29,29 @@ import dev.linkos.core.ReverseDesktopController
 import dev.linkos.core.ReverseDesktopState
 
 class ReverseDesktopActivity:ComponentActivity(){
+    companion object {
+        private const val START_TARGET="desktopStartTarget"
+        fun forDevice(context:Context,authenticatedDevice:String?):Intent =
+            Intent(context,ReverseDesktopActivity::class.java).putExtra(START_TARGET,authenticatedDevice)
+    }
     private val runtime get()=(application as LinkApplication).runtime
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge()
+        startOnFocus=savedInstanceState?.getBoolean("startOnFocus",false) ?: true
         setContent{val state by runtime.reverseDesktop.state.collectAsStateWithLifecycle();PhoneTheme{Surface(Modifier.fillMaxSize()){ReverseDesktopPage(state,runtime.reverseDesktop,::finish)}}}
     }
-    override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
-    override fun onPause(){runtime.reverseDesktop.stop();super.onPause()}
-    override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
     private var startOnFocus=true
-    override fun onWindowFocusChanged(hasFocus:Boolean){
-        super.onWindowFocusChanged(hasFocus)
-        if(!hasFocus)runtime.reverseDesktop.stop()
+    override fun onSaveInstanceState(outState:Bundle){outState.putBoolean("startOnFocus",startOnFocus);super.onSaveInstanceState(outState)}
+    override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
+    override fun onPause(){startOnFocus=false;runtime.reverseDesktop.stop();super.onPause()}
+    override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
+    override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(!hasFocus)runtime.reverseDesktop.stop()
         else if(startOnFocus){
             startOnFocus=false
-            if(runtime.reverseDesktop.state.value.supported)runCatching {runtime.reverseDesktop.start("traditional")}
-        }
-    }
+            val expected=intent.getStringExtra(START_TARGET)
+            if(expected!=null && expected==runtime.controller.state.value.connectedId && runtime.reverseDesktop.state.value.supported)runCatching {runtime.reverseDesktop.start("traditional")}
+                .onFailure {android.widget.Toast.makeText(this,it.message ?: "连接电脑失败",android.widget.Toast.LENGTH_LONG).show()}
+        }}
 }
 
 @Composable internal fun ReverseDesktopPage(state:ReverseDesktopState,controller:ReverseDesktopController,back:()->Unit){

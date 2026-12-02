@@ -5,17 +5,22 @@ internal data class MeshRelayFrame(
     val source: String, val destination: String, val id: String, val hops: Int, val payload: ByteArray
 ) {
     fun encode(): ByteArray =
-        MAGIC + byteArrayOf(hops.toByte()) + (source + destination + id).toByteArray(Charsets.US_ASCII) + payload
+        (if (groupData) GROUP_MAGIC else MAGIC) + byteArrayOf(hops.toByte()) + (source + destination + id).toByteArray(Charsets.US_ASCII) + payload
 
+    val groupData get() = payload.firstOrNull()?.toInt() in 21..24
     companion object {
+        private val GROUP_MAGIC = "LMG2".toByteArray(Charsets.US_ASCII)
         private val MAGIC = "LMR1".toByteArray(Charsets.US_ASCII)
         private const val HEADER = 4 + 1 + 64 + 64 + 32
         private const val MAX_PAYLOAD = 4400
         private val messageId = Regex("[0-9a-f]{32}")
 
         fun read(bytes: ByteArray): MeshRelayFrame? {
-            if (bytes.size !in HEADER + 1..HEADER + MAX_PAYLOAD ||
-                !bytes.copyOfRange(0, 4).contentEquals(MAGIC)) return null
+            if (bytes.size <= HEADER) return null
+            val group = bytes[HEADER].toInt() in 21..24 && bytes.copyOfRange(0,4).contentEquals(GROUP_MAGIC)
+            if (bytes.size > HEADER + (if(group) 33_000 else MAX_PAYLOAD) ||
+                !group && !bytes.copyOfRange(0,4).contentEquals(MAGIC)) return null
+            if (!group && bytes[HEADER].toInt() in 21..24) return null
             val hops = bytes[4].toInt()
             if (hops !in 1..8) return null
             val source = bytes.copyOfRange(5, 69).toString(Charsets.US_ASCII)

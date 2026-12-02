@@ -73,7 +73,6 @@ class MeshBusinessDeviceTest {
                 listener.active(true)
                 controllers.forEach { it.setAutomaticActive(true) }
                 for (index in 1..3) {
-                    groups[index].select((1..3).filter { it != index }.map { ids[it] }.toSet())
                     clips[index].restore(true)
                     notifications[index].configure(enabled = true, available = true)
                 }
@@ -112,7 +111,6 @@ class MeshBusinessDeviceTest {
             assertFalse(copies[3].contains("中继剪贴板"))
         } finally {
             withContext(Dispatchers.Main) {
-                groups.forEach { it.select(emptySet()) }
                 controllers.forEach { it.setAutomaticActive(false) }
                 listener.active(false)
             }

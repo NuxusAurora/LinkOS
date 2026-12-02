@@ -43,6 +43,9 @@ class ChatConnectionLayoutDeviceTest {
             devices = listOf(phone, tablet), loaded = true, busy = true,
             message = "正在连接并验证 · Wi-Fi", connectingId = phone.deviceId, connectingName = phone.deviceName,
         ))
+        val online=mutableStateOf(emptySet<String>())
+        val camera=AtomicReference<Boolean?>()
+        val switched=AtomicReference<String?>()
         val cancelled = AtomicInteger()
         val sent = AtomicReference<String?>()
 
@@ -54,7 +57,7 @@ class ChatConnectionLayoutDeviceTest {
             do {
                 ui.clearCache()
                 tree(ui.rootInActiveWindow).firstOrNull {
-                    (it.text?.toString() == label || it.contentDescription?.toString() == label) && matches(it)
+                    (label in it.text?.toString().orEmpty().lines() || label in it.contentDescription?.toString().orEmpty().lines()) && matches(it)
                 }?.let { return it }
                 Thread.sleep(75)
             } while (System.nanoTime() < deadline)
@@ -95,7 +98,9 @@ class ChatConnectionLayoutDeviceTest {
                             ChatScreen(
                                 current, ChatState(connectedId = current.connectedId), emptyList(),
                                 onSend = { sent.set(it); true }, onCopy = {}, onPick = {}, onOpen = {},
-                                onConnection = {}, transfer = TransferState(connectedId = current.connectedId),
+                                onTakePhoto={camera.set(it)},
+                                shared=dev.linkos.core.SharedChatState(members=online.value,online=online.value),
+                                onSwitchPeer={switched.set(it.deviceId)}, onConnection = {}, transfer = TransferState(connectedId = current.connectedId),
                                 onCancelConnection = {
                                     cancelled.incrementAndGet()
                                     state.value = state.value.copy(busy = false, connectingId = null, connectingName = "",
@@ -110,7 +115,7 @@ class ChatConnectionLayoutDeviceTest {
             node("正在连接并验证 · Wi-Fi")
             node("还没有消息")
             ui.takeScreenshot()?.let { bitmap ->
-                instrument.targetContext.getExternalFilesDir(null)?.let { directory ->
+                instrument.targetContext.cacheDir.let { directory ->
                     File(directory, "chat-connecting-layout.png").outputStream().use {
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
                     }
@@ -124,7 +129,7 @@ class ChatConnectionLayoutDeviceTest {
             editableInput()
             assertEquals(1, cancelled.get())
             click("共享会话")
-            node("成员")
+            assertTrue(tree(ui.rootInActiveWindow).none { it.text?.toString()=="成员" })
             assertFalse("Sending to a shared session requires an online member", hasSendAction())
             click("收到的文件")
             node("暂无收到的文件")
@@ -136,6 +141,14 @@ class ChatConnectionLayoutDeviceTest {
             }
             node("测试手机")
             node("正在连接 测试平板")
+            click("添加图片、视频或文件")
+            node("图片和视频");node("文件");click("拍照")
+            assertEquals(false,camera.get())
+            instrument.runOnMainSync { online.value=setOf(phone.deviceId,tablet.deviceId) }
+            click("共享会话")
+            click("添加图片、视频或文件");click("拍照")
+            assertEquals(true,camera.get())
+            click("消息")
             val composer = editableInput()
             assertTrue(composer.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, Bundle().apply {
                 putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "当前会话仍可发送")
@@ -143,6 +156,24 @@ class ChatConnectionLayoutDeviceTest {
             click("发送")
             assertNotEquals("当前会话仍可发送", editableInput().text?.toString())
             assertEquals("当前会话仍可发送", sent.get())
+            instrument.runOnMainSync {
+                state.value=state.value.copy(androidPeer=true,connectingId=null,connectingName="",busy=false,
+                    meshEndpoints=mapOf(tablet.deviceId to tablet.endpoint),mobileNeighbours=emptySet())
+            }
+            node("测试平板")
+            assertEquals("首选在线电脑",tablet.deviceId,switched.get())
+            click("切换")
+            node("测试手机")
+            ui.takeScreenshot()?.let { screenshot ->
+                val directory = instrument.targetContext.cacheDir
+                File(directory, "chat-device-menu.png").outputStream().use {
+                    screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                screenshot.recycle()
+            }
+            click("测试手机")
+            node("测试手机")
+            assertEquals("切回已连接手机不重复发起连接", tablet.deviceId, switched.get())
         } finally {
             instrument.runOnMainSync { activity.finish() }
         }

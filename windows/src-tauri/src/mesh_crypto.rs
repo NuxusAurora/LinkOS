@@ -172,7 +172,10 @@ impl Channel {
     }
 
     pub(crate) fn seal(&mut self, bytes: &[u8]) -> Result<Vec<u8>> {
-        if bytes.is_empty() || bytes.len() > MAX_CONTROL || self.sent >= i64::MAX as u64 {
+        self.seal_bounded(bytes,MAX_CONTROL)
+    }
+    pub(crate) fn seal_bounded(&mut self,bytes:&[u8],limit:usize)->Result<Vec<u8>>{
+        if bytes.is_empty() || bytes.len() > limit || self.sent >= i64::MAX as u64 {
             return Err(INVALID);
         }
         self.sent += 1;
@@ -185,7 +188,10 @@ impl Channel {
     }
 
     pub(crate) fn open(&mut self, record: &[u8]) -> Result<Vec<u8>> {
-        if !(25..=MAX_CONTROL + 24).contains(&record.len()) {
+        self.open_bounded(record,MAX_CONTROL)
+    }
+    pub(crate) fn open_bounded(&mut self,record:&[u8],limit:usize)->Result<Vec<u8>>{
+        if !(25..=limit + 24).contains(&record.len()) {
             return Err(INVALID);
         }
         let serial = u64::from_be_bytes(record[..8].try_into().map_err(|_| INVALID)?);

@@ -37,3 +37,7 @@ Android MeshLinks 从 PairingController 的可信快照启动独立中继连接�
 PairingController 复用 TLS、二维码单次消费、签名与可信存储。已有常用会话或可信组网链路时，新增绑定完成后进入独立组网，保留原有连接。MainActivity 在系统扫码界面期间保留连接生命周期，结果或取消时释放。MeshLinks 持有最多八条不同邻居的链路，在撤销、通道关闭或连接结束时移除对应项。PairingState.onlineIds 只从真实认证链路和当前会话计算。
 
 共享会话使用组网。文件、私聊、单设备剪贴板与通知及电脑协同由当前设备的业务会话处理。设备管理的“重新连接”使新邻居入网，“设为当前设备”选择单设备操作目标。全局暂停作用于整个本机网络。更新入口时用 AndroidMultiDeviceTest 检查扫码双方向、仅组网时出码、原会话连续收发、各台回执和单台掉线。实体混合射频见 RD-125。
+
+## 全组网会话与剪贴板
+
+MeshGroupRoutes / mesh_relay 仅在已认证邻居连接上交换短期可达身份，按指纹学习下一跳。组端点复用临时 ECDH、双方签名和方向独立的 AES-GCM 密钥；邻居离开时清除经其学习的路由，无持久绑定写入。MeshEndpoint、mesh_endpoint 的新组会话给聊天和剪贴板提供独立文本/有界二进制通道；私聊与外设沿用本机固定绑定校验。报文、分片、限额与版本见 protocol/mesh-crypto-v1.json 的 network_group_v2。回归覆盖 AndroidMultiDeviceTest 的星形非互绑叶节点和 Windows real_tls_pair_replay_resume_revoke_and_shutdown。设备类型取认证握手能力，首页优先在线电脑，聊天切换仅替换当前业务连接。

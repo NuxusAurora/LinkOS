@@ -130,15 +130,15 @@ internal object MeshCrypto {
         private var received = 0L
         val sessionId get() = PairingProtocol.b64(id)
 
-        fun seal(bytes: ByteArray): ByteArray {
-            require(bytes.size in 1..SessionTextLimits.CONTROL_BYTES && sent < Long.MAX_VALUE)
+        fun seal(bytes: ByteArray, limit:Int=SessionTextLimits.CONTROL_BYTES): ByteArray {
+            require(bytes.size in 1..limit && sent < Long.MAX_VALUE)
             val serial = ++sent
             return ByteBuffer.allocate(8).putLong(serial).array() +
                 crypt(Cipher.ENCRYPT_MODE, sendKey, serial, bytes)
         }
 
-        fun open(record: ByteArray): ByteArray {
-            require(record.size in 25..(SessionTextLimits.CONTROL_BYTES + 24))
+        fun open(record: ByteArray, limit:Int=SessionTextLimits.CONTROL_BYTES): ByteArray {
+            require(record.size in 25..(limit + 24))
             val serial = ByteBuffer.wrap(record).long
             require(serial > received)
             val result = crypt(Cipher.DECRYPT_MODE, receiveKey, serial, record.copyOfRange(8, record.size))

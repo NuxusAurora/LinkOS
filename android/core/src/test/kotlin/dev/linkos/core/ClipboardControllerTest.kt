@@ -15,6 +15,64 @@ class ClipboardControllerTest {
     }
     private val target=PairingTarget("PC","a".repeat(64),"wss://127.0.0.1:53317/linkos")
     private fun mode(on:Boolean)=SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_mode",enabled=if(on)"on" else "off")))
+    @Test fun groupTextFanoutRequiresEachModeAndNeverExportsOtp()=runTest {
+        val writes=mutableListOf<String>()
+        val c=ClipboardController(ClipboardPort{text,_->writes+=text})
+        c.restore(true)
+        val peers=listOf("b","c","d").map { target.copy(serverId=it.repeat(64)) }
+        val sockets=peers.map { Socket() }
+        val routes=peers.mapIndexed { i,peer ->
+            c.groupSession(peer.serverId,TransferController(ReceiveDestination{error("unused")},this))
+                .also { it.connected(peer,sockets[i]) }
+        }
+        routes[0].frame(mode(true));routes[1].frame(mode(true))
+        assertTrue(c.ready())
+        assertFalse(c.capture("copied before subscribing",copiedAt=0))
+        assertTrue(c.capture("group text"))
+        val events=sockets.map{socket->socket.sent.map(ClipboardProtocol::parse).filter{it.type=="clipboard"}}
+        assertEquals(listOf(1,1,0),events.map{it.size})
+        assertEquals(events[0].single().id,events[1].single().id)
+        assertFalse(c.otp("验证码 123456"))
+        assertFalse(c.capture("sensitive",shareWithGroup=false))
+        val inbound=SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard",kind="text",
+            text="copied at another endpoint",id="e".repeat(32))))
+        routes[0].frame(inbound);routes[0].frame(inbound)
+        assertEquals(listOf("copied at another endpoint"),writes)
+        assertFalse(c.capture(writes.single()))
+        val lease=requireNotNull(c.groupMediaLease(peers[0].serverId))
+        routes[0].frame(mode(false));routes[0].frame(mode(true))
+        assertFalse(lease())
+        assertTrue(runCatching{routes[0].frame(SessionFrame.Text(ClipboardProtocol.encode(
+            ClipboardControl(type="clipboard_set",enabled="on"))))}.isFailure)
+        assertTrue(runCatching{routes[0].frame(SessionFrame.Text(ClipboardProtocol.encode(
+            ClipboardControl(type="clipboard",kind="otp",text="123456",id="a".repeat(32)))))}.isFailure)
+        c.setEnabled(false)
+        assertFalse(c.ready());assertNull(c.groupMediaLease(peers[1].serverId))
+        routes[1].frame(inbound)
+        assertEquals("disabled",ClipboardProtocol.parse(sockets[1].sent.last()).status)
+        assertEquals(1,writes.size)
+        routes.forEachIndexed{i,route->route.disconnected(sockets[i])}
+    }
+
+    @Test fun overlappingPrivateAndGroupSessionsDeliverOnceAndKeepOtpPrivate()=runTest {
+        val c=ClipboardController(ClipboardPort{_,_->})
+        val privateSocket=Socket();val sharedSocket=Socket()
+        c.restore(true);c.connected(target,privateSocket);c.frame(mode(true))
+        val route=c.groupSession(target.serverId,TransferController(ReceiveDestination{error("unused")},this))
+        route.connected(target,sharedSocket);route.frame(mode(true))
+        assertTrue(c.capture("ordinary"))
+        assertTrue(c.otp("验证码 765432"))
+        assertEquals(listOf("otp"),privateSocket.sent.map(ClipboardProtocol::parse).filter{it.type=="clipboard"}.map{it.kind})
+        assertEquals(listOf("text"),sharedSocket.sent.map(ClipboardProtocol::parse).filter{it.type=="clipboard"}.map{it.kind})
+        c.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled="off"))))
+        assertTrue(c.ready());assertTrue(c.capture("group remains on"))
+        assertFalse(c.otp("验证码 234567"))
+        route.disconnected(sharedSocket)
+        assertFalse(c.ready())
+        c.frame(SessionFrame.Text(ClipboardProtocol.encode(ClipboardControl(type="clipboard_set",enabled="on"))))
+        assertTrue(c.ready());assertTrue(c.capture("private fallback"))
+    }
+
     @Test fun sharedContract() {
         val vectors=JsonParser.parseString(javaClass.classLoader!!.getResource("clipboard-v1.json")!!.readText()).asJsonObject["vectors"].asJsonObject
         vectors["valid"].asJsonArray.forEach {ClipboardProtocol.parse(it.asString)}

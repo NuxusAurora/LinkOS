@@ -58,6 +58,15 @@ internal class MeshControlSession private constructor(
         }
     }
 
+    fun sealGroup(bytes:ByteArray):ByteArray {
+        require(isStillTrusted())
+        return channel.seal(bytes,32_778)
+    }
+    fun openGroup(origin:String,record:ByteArray):ByteArray {
+        require(origin==peer.deviceId && isStillTrusted())
+        return channel.open(record,32_778)
+    }
+
     fun seal(text: String): ByteArray {
         require(isStillTrusted())
         checkControl(text)

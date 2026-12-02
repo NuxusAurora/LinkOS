@@ -1,6 +1,18 @@
 package dev.linkos.app.pairing
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
+import android.content.Intent
+import android.provider.MediaStore
 import androidx.room.Room
+import dev.linkos.app.MainActivity
+import dev.linkos.app.clipboard.AndroidClipboard
+import dev.linkos.app.clipboard.AndroidMediaClipboard
+import dev.linkos.app.clipboard.ClipboardPasteActivity
+import dev.linkos.app.transfer.AndroidFileAccess
+import dev.linkos.core.FileControl
+import java.io.File
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.linkos.core.ChatController
@@ -9,6 +21,13 @@ import dev.linkos.core.PairingController
 import dev.linkos.core.PairingProtocol
 import dev.linkos.core.PairingTarget
 import dev.linkos.core.PairingTransport
+import dev.linkos.core.ClipboardController
+import dev.linkos.core.ClipboardPort
+import dev.linkos.core.PendingFile
+import dev.linkos.core.ReceiveDestination
+import dev.linkos.core.SelectedFile
+import dev.linkos.core.SharedPeerServices
+import dev.linkos.core.TransferController
 import dev.linkos.core.SharedChat
 import dev.linkos.core.TransportPolicy
 import dev.linkos.core.TrustedComputer
@@ -48,7 +67,41 @@ class AndroidMultiDeviceTest {
         val refreshingName = CompletableDeferred<Unit>()
         val finishNameRefresh = CompletableDeferred<Unit>()
         val chats = keys.map { ChatController() }
-        val groups = keys.map { SharedChat(scope) }
+        val receipts=keys.map { java.util.concurrent.ConcurrentHashMap<String,ByteArray>() }
+        val clipboardWrites=keys.map { CopyOnWriteArrayList<String>() }
+        val clips=keys.indices.map { index ->
+            ClipboardController(ClipboardPort { text,_->clipboardWrites[index].add(text) }).apply {
+                // Index 0 is the transit device. Its local clipboard stays off.
+                restore(index!=0)
+            }
+        }
+        val mediaRoot=File(app.filesDir,"clipboard/incoming/group-star-${UUID.randomUUID()}")
+        val natives=keys.map { AndroidClipboard(app) }
+        val media=keys.indices.map { i -> AndroidMediaClipboard(app,AndroidFileAccess(app),natives[i],clips[i],scope,File(mediaRoot,"node-$i")) }
+        val directUnused=TransferController(ReceiveDestination { error("No direct media route") },scope)
+        var videoSource:android.net.Uri?=null
+        val groups = keys.indices.map { index ->
+            SharedChat(scope, services={ peer ->
+                val destination=ReceiveDestination { name ->
+                    object:PendingFile {
+                        override val stream=java.io.ByteArrayOutputStream()
+                        override fun commit():String {
+                            check(receipts[index].putIfAbsent(name,stream.toByteArray())==null)
+                            return name
+                        }
+                        override fun abort(){stream.close()}
+                    }
+                }
+                val nativeDestination=media[index].groupDestination(peer)
+                val routed=object:ReceiveDestination {
+                    override fun create(name:String)=destination.create(name)
+                    override fun create(offer:FileControl)=
+                        if(offer.content==null)destination.create(offer.name) else nativeDestination.create(offer)
+                }
+                val files=TransferController(routed,scope,autoReceive={index!=3})
+                SharedPeerServices(files,clips[index].groupSession(peer,files))
+            },mediaProgress=media[index]::progress)
+        }
         val controllers = keys.indices.map { index ->
             val client = PairingClient(app, socketFactory = LocalAddressSockets(ips[index]))
             val transport = object : PairingTransport {
@@ -130,8 +183,6 @@ class AndroidMultiDeviceTest {
 
             withContext(Dispatchers.Main) {
                 chats[0].send("原会话继续收发")
-                groups[0].select(setOf(ids[1], ids[2], ids[3]))
-                (1..3).forEach { groups[it].select(setOf(ids[0])) }
             }
             await("ordinary chat receipt") {
                 chats[0].state.value.messages.singleOrNull { it.outgoing }?.status == "delivered"
@@ -140,6 +191,84 @@ class AndroidMultiDeviceTest {
             withContext(Dispatchers.Main) { groups[0].send("三台设备同时在线") }
             await("three delivery receipts") {
                 groups[0].state.value.messages.singleOrNull()?.delivery?.values?.count { it == "delivered" } == 3
+            }
+
+            // Phones 1 and 3 share only the binding to phone 0.
+            assertTrue(controllers[1].state.value.devices.none { it.deviceId==ids[3] })
+            await("automatic group reaches unbound leaves") { groups[1].state.value.online.size==3 }
+            await("both independent leaf subscriptions are ready") {
+                clips[1].groupMediaLease(ids[2])!=null && clips[1].groupMediaLease(ids[3])!=null
+            }
+            withContext(Dispatchers.Main) { assertTrue(clips[1].capture("跨未绑定设备复制")) }
+            await("both leaves can paste through a nonparticipating transit phone") {
+                listOf(2,3).all { clipboardWrites[it].toList()==listOf("跨未绑定设备复制") }
+            }
+            assertTrue(clipboardWrites[0].isEmpty() && clipboardWrites[1].isEmpty())
+            withContext(Dispatchers.Main) { clips[3].setEnabled(false) }
+            await("leaf opt-out propagates") { clips[1].groupMediaLease(ids[3])==null }
+            withContext(Dispatchers.Main) { assertTrue(clips[1].capture("仅已开启设备")) }
+            await("remaining leaf receives the next copy") { clipboardWrites[2].lastOrNull()=="仅已开启设备" }
+            assertEquals(listOf("跨未绑定设备复制"),clipboardWrites[3].toList())
+            // An AVD has one OS clipboard. Only leaf 1 captures; only leaf 2 is subscribed.
+            // Each simulated node owns its own authenticated session and native media cache.
+            assertTrue(controllers[1].state.value.devices.none { it.deviceId==ids[2] })
+            val instrumentation=InstrumentationRegistry.getInstrumentation()
+            app.startActivity(Intent(app,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            await("clipboard owner has focus"){instrumentation.uiAutomation.rootInActiveWindow?.packageName?.toString()==app.packageName}
+            val base=instrumentation.context.assets.open("clipboard-star.mp4").use { it.readBytes() }
+            // Valid MP4 padding makes the transfer span several encrypted binary frames.
+            val padding=java.nio.ByteBuffer.allocate(150_008).putInt(150_008).put("free".toByteArray(Charsets.US_ASCII)).array()
+            val video=base+padding
+            val catalogue=MediaStore.Downloads.EXTERNAL_CONTENT_URI
+            val uri=requireNotNull(app.contentResolver.insert(catalogue,ContentValues().apply{
+                put(MediaStore.MediaColumns.DISPLAY_NAME,"group-clipboard-${UUID.randomUUID()}.mp4")
+                put(MediaStore.MediaColumns.MIME_TYPE,"video/mp4")
+                put(MediaStore.MediaColumns.IS_PENDING,1)
+            }))
+            videoSource=uri
+            app.contentResolver.openOutputStream(uri)!!.use { it.write(video) }
+            app.contentResolver.update(uri,ContentValues().apply{put(MediaStore.MediaColumns.IS_PENDING,0)},null,null)
+            val manager=app.getSystemService(ClipboardManager::class.java)
+            withContext(Dispatchers.Main){
+                natives[1].connect(clips[1])
+                natives[1].onMedia={source,mime,time->media[1].capture(source,mime,directUnused,time)}
+                manager.setPrimaryClip(ClipData("Local movie",arrayOf("video/mp4"),ClipData.Item(uri)))
+                assertTrue(natives[1].captureFromFocusedWindow(true))
+            }
+            await("leaf acknowledged native MP4 commit"){clips[1].state.value.detail=="已同步到对端，可以粘贴"}
+            val pasted=withContext(Dispatchers.Main){requireNotNull(manager.primaryClip).getItemAt(0).uri!!}
+            assertEquals("${app.packageName}.clipboard",pasted.authority)
+            assertTrue(pasted.pathSegments.contains("node-2"))
+            org.junit.Assert.assertArrayEquals(video,app.contentResolver.openInputStream(pasted)!!.use{it.readBytes()})
+            val resultHash=java.security.MessageDigest.getInstance("SHA-256").digest(video).joinToString(""){"%02x".format(it)}
+            app.startActivity(Intent().setClassName(instrumentation.context.packageName,ClipboardPasteActivity::class.java.name)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            await("independent paste app reads video MIME and SHA-256"){
+                instrumentation.uiAutomation.rootInActiveWindow?.findAccessibilityNodeInfosByText("media-paste:video/mp4:$resultHash")
+                    ?.any{it.text?.toString()=="media-paste:video/mp4:$resultHash"}==true
+            }
+            app.startActivity(Intent(app,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            val bytes=ByteArray(150_007){ ((it*31+7)%251).toByte() }
+            for(name in listOf("LICENSE","资料.custom-format")) {
+                withContext(Dispatchers.Main) {
+                    groups[1].sendFile { object:SelectedFile {
+                        override val name=name
+                        override fun open()=bytes.inputStream()
+                    } }
+                }
+                await("group file requests acceptance on leaf") {
+                    groups[3].state.value.offers.any { it.name==name && it.connectedId==ids[1] }
+                }
+                assertTrue(name !in receipts[3].keys)
+                withContext(Dispatchers.Main) {
+                    groups[3].receiveDecision(groups[3].state.value.offers.single { it.name==name },true)
+                }
+                await("all recipients acknowledge same attachment") {
+                    groups[1].state.value.messages.singleOrNull { it.text=="文件 · $name" }
+                        ?.delivery?.values?.count { it=="delivered" }==3
+                }
+                for(index in listOf(0,2,3))org.junit.Assert.assertArrayEquals(bytes,receipts[index][name])
+                assertTrue(name !in receipts[1].keys)
             }
 
             withContext(Dispatchers.Main) {
@@ -158,10 +287,14 @@ class AndroidMultiDeviceTest {
         } finally {
             finishNameRefresh.complete(Unit)
             withContext(Dispatchers.Main) {
+                natives.forEach { it.close() }
+                if(videoSource!=null)app.getSystemService(ClipboardManager::class.java).clearPrimaryClip()
                 controllers.forEach { it.setAutomaticActive(false) }
                 listeners.forEach { it.active(false) }
             }
             scope.cancel()
+            videoSource?.let { app.contentResolver.delete(it,null,null) }
+            mediaRoot.deleteRecursively()
             databases.forEach { it.close() }
             KeyStore.getInstance("AndroidKeyStore").apply {
                 load(null)

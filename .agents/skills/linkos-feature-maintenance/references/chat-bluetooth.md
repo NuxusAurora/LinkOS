@@ -118,10 +118,11 @@ Windows 主窗和小球共用 chat.ts 输入框。PNG paste 按收件人暂存�
 
 ### 多设备共享会话消息
 
-用户将会话消息纳入多设备中继，与共享剪贴板、通知并行。共享范围按显式加入会话的已绑定设备确定，初始范围为加入后的新文本和逐设备回执。现有私聊记录按原设备保留。中继节点参与转发本身不授予会话成员权限。
+此前 #1472、#1479 验证过手动选成员的文本共享，当前版本已改为全组网自动参与。私聊消息仍按原设备保存。
 
-端点的 MeshControlSession 与 Windows mesh_crypto 复用 chat-v1 的 chat 和 chat_ack 校验。按原始已认证发送者及消息 ID 去重，回执归原始接收设备。Android 四节点测试经两个中继送达消息并返回回执，同一消息重新加密后再到达仍只显示一次。票 #1472 Android 221 项通过，Windows 294 项通过、31 项忽略。后续 #1479 验证双端聊天页、独立的组会话握手、文本分发和每台设备的回执。成员在两端相互勾选后在线。单设备聊天和共享会话各自拥有消息列表及草稿。设置及共享记录按本次运行维护，离线成员在该条消息下显示未送达。
-
-Android SharedChat.kt 拥有成员、连接和回执，ChatScreen.kt + MainActivity.kt 呈现。Windows shared_chat.rs 复用 chat::Hub，chat.ts 负责成员对话框，调试用本机认证 API 位于 GET/POST /v1/chat/shared 和 PUT /v1/chat/shared/members。能力协商和端点隔离见 protocol/mesh-crypto-v1.json，Android MeshBusinessDeviceTest 与 Windows real_tls_pair_replay_resume_revoke_and_shutdown 覆盖真实回环路径。
+Android SharedChat.kt 和 Windows shared_chat.rs 面向本次已认证的全部在线组端点发送文本与文件，入网后自动参与。私聊和共享草稿独立。每台收件端经独立 transfer-v1 工作器处理任意格式的普通文件，包括无扩展名文件，沿用名称、容量、确认、非覆盖保存和 SHA-256 校验；未绑定的新组网来源收到普通文件时显式确认。Windows 批次固定发送时的会话，终态逐台展示。调试用本机认证 API 为 GET/POST /v1/chat/shared 和 POST /v1/chat/shared/file（绝对文件路径）。Android ChatScreen + MainActivity、Windows chat.ts 的附件入口均可选择系统文件。协议回归见 MeshBusinessDeviceTest、AndroidMultiDeviceTest 及 Windows real_tls_pair_replay_resume_revoke_and_shutdown。
 
 聊天页连接卡显示当前设备和真实的待连目标/通道，取消只发本地连接命令。已有会话仍可发送。消息、共享会话和收到的文件各有页签，草稿和附件入口沿既有权限边界。布局、取消、已连接和禁用输入的定向入口为 ChatConnectionLayoutDeviceTest。
+
+
+手机两种会话的「＋」提供拍照、图片和视频、文件。MainActivity 在启动选择器或系统相机前固定会话和收件设备，保存状态以便 Activity 重建。ChatCamera 用现有 FileProvider 的 system-photo/chat 子目录接收系统相机返回的完整 JPEG，只临时授予本次 URI 的读写权。取消、启动异常、无效内容和最后一个发送工作器释放时删除原图；拍摄后的组网变化不会把原图发给新加入的设备。回归入口是 ChatConnectionLayoutDeviceTest 和 ChatCameraDeviceTest。

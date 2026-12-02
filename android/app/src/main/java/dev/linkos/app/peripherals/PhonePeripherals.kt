@@ -105,7 +105,15 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
         context.stopService(Intent(context,CaptureService::class.java))
         (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(7301)
     }
+    fun pauseSharing(peer:String) {
+        folders.pause(peer,true)
+        cancelFolderRequests(peer)
+    }
     fun unshare(peer:String) {
+        folders.remove(peer)
+        cancelFolderRequests(peer)
+    }
+    private fun cancelFolderRequests(peer:String) {
         album.clear();albumAuthorized.clear()
         if(controller.state.value.connectedId==peer)controller.state.value.requests.filter {it.op in setOf("roots","list","fetch","album","album_fetch","album_verify","album_delete","album_thumbnail")}.forEach {r->
             controller.finish(r.id,"failed","手机已撤回目录共享")
@@ -113,7 +121,6 @@ class PhonePeripherals(private val context:Context,private val files:TransferCon
             deliveries.remove(r.id)?.let {it.job.cancel();if(files.state.value.id==it.transfer)files.cancel();it.cleanup()}
             pendingCleanups.remove(r.id)?.invoke()
         }
-        folders.remove(peer)
     }
     override fun removed(peer:String){unshare(peer)}
 }

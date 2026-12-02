@@ -270,7 +270,7 @@ class CaptureService:Service() {
         check(minimum>0) {"麦克风不支持 48 kHz 录音"}
         val r=AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION,48000,AudioFormat.CHANNEL_IN_MONO,AudioFormat.ENCODING_PCM_16BIT,minimum.coerceAtLeast(7680))
         check(r.state==AudioRecord.STATE_INITIALIZED){r.release();"麦克风无法初始化"}
-        record=r;r.startRecording();check(r.recordingState==AudioRecord.RECORDSTATE_RECORDING)
+        record=r;MicrophoneSource.apply(this,r);r.startRecording();check(r.recordingState==AudioRecord.RECORDSTATE_RECORDING)
         audioRunning.set(true);mutable.value=mutable.value.copy(microphone=true,detail="麦克风正在使用");runtime.peripherals.status(id,"streaming","麦克风正在使用")
         audioThread=Thread({val bytes=ByteArray(1920);try {while(audioRunning.get() && runtime.peripherals.active(id)) {val n=r.read(bytes,0,bytes.size,AudioRecord.READ_BLOCKING);check(n>0 && n%2==0) {"麦克风读取失败"};if(audioRunning.get())runtime.peripherals.media(id,2,bytes.copyOf(n),SystemClock.elapsedRealtimeNanos()/1000)}}catch(e:Exception){if(audioRunning.get())main.post {runtime.peripherals.finish(id,"failed",e.message?:"麦克风读取失败");stop(id)}}},"LinkOS-microphone").apply {start()}
     }

@@ -109,12 +109,24 @@ class ReverseDesktopDeviceTest {
         val fixture=File(context.filesDir,"reverse-desktop-qr.json");val qr=fixture.readText().also{fixture.delete()};val target=PairingProtocol.parseQr(qr,System.currentTimeMillis()/1000)
         val owner=Any()
         try {
-            withContext(Dispatchers.Main){runtime.foregroundStarted(owner,true);context.startActivity(Intent(context,ReverseDesktopActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))}
+            withContext(Dispatchers.Main){runtime.foregroundStarted(owner,true)}
             withTimeout(8000){runtime.controller.state.first{it.loaded}}
             withContext(Dispatchers.Main){runtime.controller.disconnect();runtime.controller.pair(qr)}
             withTimeout(25000){runtime.controller.state.first{it.connectedId==target.serverId}}
-            withContext(Dispatchers.Main){assertTrue(c.state.value.supported);c.start("traditional")}
+            assertTrue(c.state.value.supported)
+            val monitor=instrument.addMonitor(ReverseDesktopActivity::class.java.name,null,false)
+            val otherId="0".repeat(64).takeUnless { it==target.serverId } ?: "1".repeat(64)
+            try {
+                context.startActivity(ReverseDesktopActivity.forDevice(context,otherId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                val stale=checkNotNull(monitor.waitForActivityWithTimeout(6000))
+                withTimeout(5000){while(!withContext(Dispatchers.Main){stale.hasWindowFocus()})delay(30)}
+                assertFalse("A tap for a different device must not start the active desktop",c.state.value.active)
+                withContext(Dispatchers.Main){stale.finish()}
+                withTimeout(5000){while(!withContext(Dispatchers.Main){stale.isDestroyed})delay(30)}
+            }finally{instrument.removeMonitor(monitor)}
+            context.startActivity(ReverseDesktopActivity.forDevice(context,target.serverId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             val first=withTimeout(12000){c.state.first{it.frame!=null || it.phase=="failed"}};assertNotEquals(first.detail,"failed",first.phase)
+            assertEquals("traditional",first.mode)
             assertNotNull(decodeDesktopFrame(checkNotNull(first.frame)))
             val firstBitmap=checkNotNull(android.graphics.BitmapFactory.decodeByteArray(checkNotNull(first.frame).jpeg,0,checkNotNull(first.frame).jpeg.size))
             try{var bright=0;var count=0;for(y in 0 until firstBitmap.height step 24)for(x in 0 until firstBitmap.width step 24){count++;val p=firstBitmap.getPixel(x,y);if(android.graphics.Color.red(p)>220 && android.graphics.Color.green(p)>220 && android.graphics.Color.blue(p)>220)bright++};assertTrue("First desktop must include the visible white fixture, not a pointer-only black surface",bright>count/100)}finally{firstBitmap.recycle()}

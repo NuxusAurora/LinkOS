@@ -42,8 +42,8 @@ class SharedClipboardDeviceTest {
             assertFalse("Disable emulator host clipboard sharing before testing LinkOS",clipboardEquals("LinkOS host-only preflight"))
             phase("clipboard_independent")
             withTimeout(45000){runtime.clipboard.state.first {it.enabled && it.peerEnabled && it.connected}}
-            withContext(Dispatchers.Main){runtime.clipboardAccess.write("phone clipboard 文本",false)}
-            withTimeout(10000){runtime.clipboard.state.first {it.detail=="已同步到电脑"}}
+            withContext(Dispatchers.Main){context.getSystemService(ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("Local copy","phone clipboard 文本"))}
+            withTimeout(10000){runtime.clipboard.state.first {it.detail in setOf("已同步到电脑","已同步到组网设备")}}
             phase("await_pc")
             withTimeout(30000){while(!clipboardEquals("desktop clipboard 文本"))delay(100)}
             if(InstrumentationRegistry.getArguments().getString("island")=="true")

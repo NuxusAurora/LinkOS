@@ -18,13 +18,13 @@ internal class MeshEndpoint(
     private data class Candidate(val channel: MeshControlSession, val since: Long)
     private val opening = mutableMapOf<String, Opening>()
     private val candidates = mutableMapOf<String, Candidate>()
-    private val sockets = mutableMapOf<String, Socket>()
+    private val sockets = java.util.concurrent.ConcurrentHashMap<String,Socket>()
     private var localId: String? = null
-    private val offset = if (group) 10 else 0
+    private val offset = if (group) 20 else 0
     private val openProof = if (group) MeshControlSession.OPEN_GROUP else MeshControlSession.OPEN
     private val readyProof = if (group) MeshControlSession.READY_GROUP else MeshControlSession.READY_ANDROID
 
-    fun busy(peer: String) = peer in opening || peer in candidates || peer in sockets
+    fun busy(peer: String) = peer in opening || peer in candidates || sockets.containsKey(peer)
     fun restrict(peers: Set<String>) {
         sockets.values.toList().filter { it.peer !in peers }.forEach(Socket::close)
         candidates.keys.retainAll(peers)
@@ -58,25 +58,25 @@ internal class MeshEndpoint(
             when (payload[0].toInt() - offset) {
                 HELLO -> receiveHello(peer, parseHandshake(payload))
                 ANSWER -> receiveAnswer(peer, parseHandshake(payload))
-                DATA -> receiveData(peer, payload)
+                DATA, BINARY -> if (group || payload[0].toInt()==DATA) receiveData(peer, payload)
             }
         } catch (e: CancellationException) { throw e }
         catch (_: Exception) { /* Invalid endpoint proof or stale ciphertext. */ }
     }
 
     private suspend fun receiveHello(peer: String, hello: MeshCrypto.Handshake) {
-        if (!canAccept(peer) || peer in sockets || peer in candidates || candidates.size >= 8) return
+        if (!canAccept(peer) || sockets.containsKey(peer) || peer in candidates || candidates.size >= (if(group)64 else 8)) return
         val local = ownId()
         if (peer in opening && local < peer) return
         val accepted = withContext(crypto) { MeshControlSession.accept(local, peer, hello, trust, identity::sign) }
-        if (!canAccept(peer) || trust(peer) == null || peer in sockets || peer in candidates || candidates.size >= 8) return
+        if (!canAccept(peer) || trust(peer) == null || sockets.containsKey(peer) || peer in candidates || candidates.size >= (if(group)64 else 8)) return
         candidates[peer] = Candidate(accepted.session, clock())
         if (!sendPacket(peer, handshake((ANSWER + offset).toByte(), accepted.answer))) candidates.remove(peer)
     }
 
     private fun receiveAnswer(peer: String, answer: MeshCrypto.Handshake) {
         val pending = opening[peer] ?: return
-        if (peer in sockets || peer in candidates) return
+        if (sockets.containsKey(peer) || peer in candidates) return
         val channel = pending.proof.finish(answer)
         val socket = Socket(peer, channel)
         sockets[peer] = socket
@@ -89,7 +89,12 @@ internal class MeshEndpoint(
         val record = payload.copyOfRange(45, payload.size)
         val socket = sockets[peer]
         if (socket?.stream == stream) {
-            val frame = socket.channel.open(peer, record)
+            if(group && payload[0].toInt()==offset+BINARY) {
+                if(socket.ready) socket.receiveFragment(socket.channel.openGroup(peer,record))
+                return
+            }
+            val frame = if(group) SessionFrame.Text(BluetoothFrames.text(socket.channel.openGroup(peer,record)))
+                else socket.channel.open(peer, record)
             socket.lastSeen = clock()
             when (frame.value) {
                 MeshControlSession.READY_ANDROID, MeshControlSession.READY_DESKTOP, MeshControlSession.READY_GROUP -> {
@@ -103,13 +108,13 @@ internal class MeshEndpoint(
                 MeshControlSession.CLOSE -> socket.terminate()
                 MeshControlSession.HEARTBEAT -> Unit
                 MeshControlSession.OPEN, MeshControlSession.OPEN_GROUP -> Unit
-                else -> if (socket.ready && (!group || ChatProtocol.handles(frame)) && socket.inbox.trySend(frame).isFailure) socket.close()
+                else -> if (socket.ready && socket.inbox.trySend(frame).isFailure) socket.close()
             }
             return
         }
         val candidate = candidates[peer] ?: return
         if (candidate.channel.sessionId != stream || !canAccept(peer)) return
-        if (candidate.channel.open(peer, record).value != openProof) return
+        if (payload[0].toInt()!=offset+DATA || candidate.channel.open(peer, record).value != openProof) return
         candidates.remove(peer)
         val incoming = Socket(peer, candidate.channel)
         incoming.android = true
@@ -141,26 +146,57 @@ internal class MeshEndpoint(
 
     private inner class Socket(val peer: String, val channel: MeshControlSession) : SecureConnection {
         val stream = channel.sessionId
-        val inbox = Channel<SessionFrame.Text>(32)
-        var ready = false
+        val inbox = Channel<SessionFrame>(32)
+        private var assembly:java.nio.ByteBuffer?=null
+        override val contentV1 get()=group
+        @Synchronized override fun sendBinary(bytes:ByteArray) {
+            require(group && ready && live && bytes.size in 1..TransferProtocol.CHUNK+TransferProtocol.HEADER)
+            var offsetInFrame=0
+            while(offsetInFrame<bytes.size) {
+                val count=minOf(32768,bytes.size-offsetInFrame)
+                val fragment=java.nio.ByteBuffer.allocate(9+count).put(0.toByte())
+                    .putInt(bytes.size).putInt(offsetInFrame).put(bytes,offsetInFrame,count).array()
+                val encrypted=channel.sealGroup(fragment)
+                check(sendPacket(peer,byteArrayOf((offset+BINARY).toByte())+stream.toByteArray(Charsets.US_ASCII)+encrypted))
+                offsetInFrame+=count
+            }
+            lastSent=clock()
+        }
+        fun receiveFragment(bytes:ByteArray) {
+            try {
+                val source=java.nio.ByteBuffer.wrap(bytes)
+                require(source.get()==0.toByte())
+                val total=source.int;val start=source.int
+                require(total in 1..TransferProtocol.CHUNK+TransferProtocol.HEADER && source.remaining() in 1..32768)
+                val output=if(start==0) java.nio.ByteBuffer.allocate(total).also { assembly=it } else requireNotNull(assembly)
+                require(output.capacity()==total && output.position()==start && output.remaining()>=source.remaining())
+                output.put(source);lastSeen=clock()
+                if(!output.hasRemaining()){
+                    assembly=null
+                    check(inbox.trySend(SessionFrame.Binary(output.array())).isSuccess)
+                }
+            } catch(_:Exception){ close() }
+        }
+        @Volatile var ready = false
+        @Volatile private var live = true
         var android = false
         var lastSeen = clock()
-        var lastSent = clock()
+        @Volatile var lastSent = clock()
         override val serverPublicKey get() = trust(peer)?.let { PairingProtocol.decode(it.publicKey) } ?: byteArrayOf()
         override val androidPeerV1 get() = android
         override val peerNotificationsV1 get() = android
         override val relayed get() = true
-        override suspend fun receive() = inbox.receive().value
+        override suspend fun receive() = (inbox.receive() as SessionFrame.Text).value
         override suspend fun receiveFrame(): SessionFrame = inbox.receive()
 
         override fun send(text: String) {
-            if (group) require(ChatProtocol.handles(SessionFrame.Text(text)))
+            if (group) SessionTextLimits.outgoing(text)
             if (!ready || !emit(text)) throw TransportUnavailableException("中继会话已断开")
         }
 
-        fun emit(text: String): Boolean {
-            if (sockets[peer] !== this) return false
-            val sealed = runCatching { channel.seal(text) }.getOrNull() ?: return false
+        @Synchronized fun emit(text: String): Boolean {
+            if (!live) return false
+            val sealed = runCatching { if(group) channel.sealGroup(SessionTextLimits.outgoing(text)) else channel.seal(text) }.getOrNull() ?: return false
             val sent = sendPacket(peer, byteArrayOf((DATA + offset).toByte()) + stream.toByteArray(Charsets.US_ASCII) + sealed)
             if (sent) lastSent = clock()
             return sent
@@ -171,8 +207,9 @@ internal class MeshEndpoint(
             terminate()
         }
 
-        fun terminate() {
-            if (sockets[peer] === this) sockets.remove(peer)
+        @Synchronized fun terminate() {
+            live=false
+            sockets.remove(peer,this)
             inbox.close()
         }
     }
@@ -181,6 +218,7 @@ internal class MeshEndpoint(
         const val HELLO = 1
         const val ANSWER = 2
         const val DATA = 3
+        const val BINARY = 4
 
         fun handshake(type: Byte, proof: MeshCrypto.Handshake): ByteArray =
             byteArrayOf(type) + "${proof.key}\n${proof.signature}".toByteArray(Charsets.US_ASCII)

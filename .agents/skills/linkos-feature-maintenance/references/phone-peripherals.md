@@ -20,9 +20,7 @@ Windows `peripherals.ts/css` 在 helper 可用且无已识别接收端/未手选
 
 用户最终选择外部官方下载，暂停 SysVAD 自研方案，原 VB-CABLE 继续保留。`scripts/check-audio-driver.ps1` 只读检查 Win32_SoundDevice 的制造商/硬件产品名，0 已安装、10 缺失、20 查询失败；禁用/问题设备不等于未安装。`scripts/installer-hooks.nsh` 的 `LINKOS_AUDIO_DRIVER_PROMPT` 只在交互安装明确缺失时提供默认“否”的原生询问，选择后打开固定 `https://vb-audio.com/Cable/`；静默更新在查询前跳过，异常不猜测缺失、不阻止安装。`scripts/build-release.ps1` 必须将检测脚本映射到安装根，不捆绑或自动下载驱动，不改默认设备或代替供应商/系统确认。测试入口 `scripts/test-audio-driver.ps1 -OutputDirectory <新目录>`，先取 FIFO；状态/范围集中 `docs/verification/Audio_Driver_Link_2026-10-22.md`，普通完整安装/浏览器及重启后组件实际验收见 RD-087。不能把 LinkOS 不分发驱动等同于供应商对所有商业使用免费授权。
 
-2026-10-20 最新入口：手机一级设备页移除独立“拍照”。`PeripheralActivity` 的“摄像头与麦克风”页固定两排等宽操作：第一排“扫描 / 拍照给电脑”，第二排“开启摄像头 / 开启麦克风”。扫描可离线打开 `DocumentScanActivity(capture=true)`；其余三项仍要求可信电脑连接并复用 `startLocal`、权限、互斥及原控制器生命周期。不要恢复 `PhoneLayout.PhotoMenu` 或第二套采集状态。
 
-独立「扫描文件」复用PhotoFileProvider的document-scan私有root，具体处理/授权/清理/发送边界见[扫描指导](document-scan.md)。普通系统拍照仍走原SystemPhotoActivity/PhonePeripherals；不要把扫描结果替换普通照片或恢复同类双authority注册。
 
 ## 照片复制提示（2026-10-19）
 
@@ -192,3 +190,7 @@ AVD数据边界：不得将同一个官方LinkOS_API36配自定义-datadir/-data
 PeripheralActivity的自动启动在onPostResume后投递到窗口队列，避免RESUMED之前消费startId而跳过系统相机/采集。测试覆盖选择前零桥启动、无效输出拒绝、启动失败不记偏好、pending关联/断连清空及真实TLS手机系统照片、双向麦克风、电脑直拍。第一阶段#589发现相机未自动打开与多个虚拟端需手机选择；修复后证据另见本轮验证报告，不能沿用失败票。
 
 对焦兼容：API36的NOT_FOCUSED_LOCKED表示一次对焦已结束，按Android Camera2Basic官方快门流程接受该终态；不把ACTIVE/PASSIVE_SCAN当完成。来源 https://android.googlesource.com/platform/developers/samples/android/+/refs/heads/main/media/Camera2Basic/kotlinApp/Application/src/main/java/com/example/android/camera2basic/Camera2BasicFragment.kt 。五秒仍未结束/测光未稳则失败；JPEG分辨率/质量与原传输保持，真实清晰度需真机。#595接收目录准备错误已补wrapper；12项组件实际11通过，firstScreen因先授CAMERA违背其前置失败，队列note中12pass为记载错误，以本条及下一轮结果为准。
+
+### 设备首页快捷操作
+
+QuickDeviceControls 连接现有控制器。摄像头/麦克风本机发起走 startLocal、原系统权限与 CaptureService；停止只针对该请求。长按麦克风可选 AudioManager 枚举的输入，AudioRecord 初始化时应用选择，设备消失报错。共享文件夹按当前可信电脑的授权和真实存储权限显示开启；长按可进选择目录。AudioShareActivity 的手动快捷请求按进入时的可信电脑核对，手机声音沿用系统共享确认。ReverseDesktopActivity 首次获得焦点时发起传统模式，失焦释放。维护设备首页验证用 PhoneLayoutDeviceTest 和 FolderSharingLayoutDeviceTest。

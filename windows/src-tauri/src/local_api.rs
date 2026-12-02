@@ -117,7 +117,11 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("POST","/v1/notifications/action")=>serde_json::from_slice(body).map(Command::NotificationAction).map_err(|_|400),
         ("GET","/v1/chat")=>Ok(Command::ChatStatus),
         ("GET","/v1/chat/shared")=>Ok(Command::SharedChatStatus),
-        ("PUT","/v1/chat/shared/members")=>serde_json::from_slice(body).map(Command::SharedChatSelect).map_err(|_|400),
+        ("POST","/v1/chat/shared/file")=>{
+            let file:crate::desktop_control::SharedChatFile=serde_json::from_slice(body).map_err(|_|400u16)?;
+            if file.path.is_empty() || file.path.len()>4096 || file.path.chars().any(char::is_control){return Err(400);}
+            Ok(Command::SharedChatFile(file))
+        },
         ("POST","/v1/chat/shared")=>serde_json::from_slice(body).map(Command::SharedChatSend).map_err(|_|400),
         ("PUT","/v1/channels/wifi")=>serde_json::from_slice(body).map(Command::Wifi).map_err(|_|400),
         ("PUT","/v1/channels/bluetooth")=>serde_json::from_slice(body).map(Command::Bluetooth).map_err(|_|400),
