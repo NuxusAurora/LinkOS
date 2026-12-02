@@ -1657,10 +1657,12 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 中继链路回归使用 Android MeshRelayDeviceTest、PeerPairingUiDeviceTest、AndroidPeerBluetoothDeviceTest，以及 Windows session::tests::real_tls_pair_replay_resume_revoke_and_shutdown。API36 使用 emulator-5580，真实双无线仍须两阶段取号验证。
 
-混合中继供已绑定设备在直连不可达时自动使用。剪贴板和通知仍按原功能开关。聊天页打开「共享会话」，从「成员」选最多八台已绑定设备，并在对方设备添加本机。在线成员接收新文本，消息行显示回执数。Windows 用已认证本机 API 查询、配置和发送共享消息。复验入口为 MeshBusinessDeviceTest、Windows real_tls_pair_replay_resume_revoke_and_shutdown 和现有配对回归。先领测试票。
+混合中继供已绑定设备在直连不可达时自动使用。剪贴板和通知仍按原功能开关。聊天页打开「共享会话」，在线组网设备自动参与，新消息显示回执数。Windows 用已认证本机 API 查询和发送共享消息。复验入口为 MeshBusinessDeviceTest、Windows real_tls_pair_replay_resume_revoke_and_shutdown 和现有配对回归。先领测试票。
 
 0.2.39/code42 使用原签名工具和公开 0.2.38 载荷重建双端差分。候选与验收命令对应的证据见 [0.2.39 记录](docs/verification/Release_0.2.39_2026-12-01.md)。
 
 设备首页的“管理全部设备”进入设备管理，添加设备支持扫码、数字码及显示二维码。连接列表区分当前业务设备和认证组网邻居。64 MiB 起的普通大文件可按下一次传输设置启用续传，两端更新后适用于 Wi-Fi 和蓝牙。安卓复验跑 AndroidMultiDeviceTest、AndroidPeerBluetoothDeviceTest、ConnectionSwitchDeviceTest、ChatConnectionLayoutDeviceTest，Windows 复验跑 cargo test --bin linkos。 [验证记录](docs/verification/Android_Multi_Device_2026-12-01.md)
 
 重建 0.2.40 双端差分时，使用官网 0.2.39/code42 原始完整包。验签、覆盖安装和隔离实例验证见 [发布记录](docs/verification/Release_0.2.40_2026-12-01.md)。
+
+更新组网内各端后，直接绑定的邻居可为间接设备中继共享聊天、附件和普通剪贴板；各端共享剪贴板按本机设置。点击聊天顶部的设备名可切换私聊。操作与测试入口见软总线、组聊天与剪贴板维护指导。

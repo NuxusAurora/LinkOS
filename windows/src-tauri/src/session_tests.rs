@@ -453,6 +453,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
         nonce += 1;
         let mut packet = format!("LMR1x{second_id}{desktop_id}{nonce:032x}").into_bytes();
         packet[4] = 8;
+        if body.first().is_some_and(|b|(21..=24).contains(b)){packet[..4].copy_from_slice(b"LMG2");}
         packet.extend(body);
         Message::Binary(packet.into())
     };
@@ -493,6 +494,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     // The private session can enqueue its final control frame while the group opens.
     let mut retired_channel = channel;
     let mut is_private_teardown = |packet: &[u8]| {
+        if packet[165]==20{return true}
         if packet[165] != 3 {
             return false;
         }
@@ -503,9 +505,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     };
 
     let group_mesh = shared.lock().unwrap().mesh.clone();
-    group_mesh.group_chat.select([second_id.clone()].into()).unwrap();
+    let presence=[&[20,1,second_der.as_bytes().len() as u8][..],second_der.as_bytes(),b"Second"].concat();
+    second_relay.send(frame(presence)).await.unwrap();
     let shared_opening = crate::mesh_crypto::initiate(&second_id, &desktop_id, |bytes| sign(&second, bytes)).unwrap();
-    let shared_hello = [&[11], shared_opening.hello.key.as_bytes(), b"\n", shared_opening.hello.signature.as_bytes()].concat();
+    let shared_hello = [&[21], shared_opening.hello.key.as_bytes(), b"\n", shared_opening.hello.signature.as_bytes()].concat();
     second_relay.send(frame(shared_hello)).await.unwrap();
     let answer = timeout(Duration::from_secs(3), async {
         loop {
@@ -513,14 +516,14 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
             if !is_private_teardown(&packet) { break packet; }
         }
     }).await.unwrap();
-    assert_eq!(answer[165], 12);
+    assert_eq!(answer[165], 22);
     let (key_text, sig_text) = std::str::from_utf8(&answer[166..]).unwrap().split_once('\n').unwrap();
     let mut channel = shared_opening.finish(desktop_key.as_bytes(), &crate::mesh_crypto::Handshake {
         key: key_text.into(), signature: sig_text.into(),
     }).unwrap();
     let stream = channel.session_id();
     let encode = |channel: &mut crate::mesh_crypto::Channel, text: &str| {
-        [&[13], stream.as_bytes(), &channel.seal_control(text).unwrap()].concat()
+        [&[23], stream.as_bytes(), &channel.seal_control(text).unwrap()].concat()
     };
     second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::OPEN_GROUP))).await.unwrap();
     let answer = timeout(Duration::from_secs(3), async {
@@ -529,7 +532,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
             if !is_private_teardown(&packet) { break packet; }
         }
     }).await.unwrap();
-    assert_eq!(answer[165], 13);
+    assert_eq!(answer[165], 23);
     assert_eq!(channel.open_control(&answer[210..]).unwrap(), crate::mesh_crypto::READY_GROUP);
     timeout(Duration::from_secs(3), async {
         while !group_mesh.group_chat.chat.connected_peers().contains(&second_id) {

@@ -1,5 +1,13 @@
 # 共享文本剪贴板与短信验证码维护
 
+## 全组网剪贴板（2026-12-01）
+
+组端点由已认证邻居发现并建立端到端连接。普通文本、图片和视频按当前开启共享的端点分别投递，可跨未直接绑定的设备。群通道的剪贴板只接受 mode、普通 text 与 ack。Android 的 GroupClipboard 与 Windows Hub::attach_group 分别拥有每个连接的接收状态、限速、去重和回执。一次本地复制同时遇到私聊和组通道时优先使用组订阅。验证码保留给原来的私聊会话，系统标记的敏感 Android 文本不进入组广播。组连接不能修改远端设置。
+
+Android 组合层给每个组文件引擎提供 AndroidMediaClipboard.groupDestination 与 ClipboardController.groupSession。Windows 组通道的剪贴板挂到同一个 Hub，捕获媒体按 MediaDispatch 的目标进入request_clipboard。此入口给每台设备独立等候传输槽位，持许可交给对应组会话或已绑定私聊会话。图片沿用 32 MiB 上限，视频沿用 256 MiB，上下行仍复用 transfer-v1 的大小与摘要校验。Windows Hub::poll 在同一系统剪贴板序号上先探测媒体，再探测普通文本；系统临时占用时保留序号、下一轮重试。发送端只准备一个原生快照，每个接收端有独立传输与订阅许可。收到远端写入时系统来源标志抑制回传。拒收、退出或本机新复制使旧的媒体提交失效。Android 观察到新的敏感或不支持的文件 URI 时也递增 revision，仅跳过发送。Android 仍需真实窗口焦点读取系统剪贴板。
+
+Windows 配置读取原 v1 的 device 并迁移到 v2 的 group_enabled，Android 的本机开关同时持久化 clipboard-group-enabled。更新时先核对 protocol/clipboard-v1.json，再核对 GroupClipboard、原生适配器及两端文件引擎的组通道路由。领票后运行 ClipboardControllerTest、Windows clipboard::tests 与 clipboard::media_tests。AndroidMultiDeviceTest 使用四个真实 TLS 端点检查未互绑叶节点、关闭中继和单叶退出。在同一 AVD 上由一个叶节点读取本地 MediaStore MP4，另一个叶节点签收、写入自己的缓存和系统剪贴板，独立 UID 的粘贴应用核对类型与 SHA-256。测试 APK 的 clipboard-star.mp4 是 ffmpeg 生成的一秒钟 32×24 纯色 H.264 视频，运行时添加合法 free box 覆盖跨帧传输。MediaClipboardDeviceTest.groupImagePastesFromNativeClipboardAndRevokedLeaseCannotReplaceIt 校验独立 UID 原生粘贴与作废许可。真机和大视频进度按当轮 HANDOFF 与唯一真机清单核验。
+
 ## 无新内容时展开聊天（2026-10-28）
 
 用户反馈持续“未粘贴”阻止展开，取代此前手动空/重复不展开要求。`ChatService.expandOrSyncClipboard/completeClipboardTap/expandPanel`：手动新内容发送接受仍保持收起，成功仅原ACK/媒体完成；无新内容、空/不支持/读取失败时释放一次焦点后展开聊天，1200ms手动焦点超时也回退。展开前取消旧反馈Job/覆盖文字，共享未就绪使用同一展开入口；已有展开点击收起，草稿和四动作保持。自动复制的空/重复/过期/失败仍静默且不展开；锁屏、隐藏、停止后不能由迟到回调展开。下节2026-10-23的手动“未粘贴”保持收起仅为历史行为。

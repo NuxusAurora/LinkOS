@@ -44,6 +44,18 @@ impl Hub {
         peer.output.try_send(Control::Chat{v:1,id:key.clone(),text:text.clone()}.message()).map_err(|_|"聊天队列已满或连接已断开")?;
         append(&mut s,id,Entry{id:key,peer_id:id.into(),text,outgoing:true,status:"sending".into(),received_at:now_ms(),sent_at:Some(Instant::now())});Ok(())
     }
+    pub(crate) fn connected_sessions(&self)->Vec<(String,String)> {
+        self.state.lock().unwrap().peers.iter().map(|(session,peer)|(session.clone(),peer.id.clone())).collect()
+    }
+    pub(crate) fn file_status(&self,peer:&str,id:&str,name:&str,outgoing:bool,status:&str){
+        let mut state=self.state.lock().unwrap();
+        let id=format!("file-{id}");
+        if let Some(row)=state.messages.get_mut(peer).and_then(|rows|rows.iter_mut().find(|row|row.id==id && row.outgoing==outgoing)) {
+            row.status=status.to_owned();
+        } else {
+            append(&mut state,peer,Entry{id,peer_id:peer.into(),text:format!("文件 · {name}"),outgoing,status:status.to_owned(),received_at:now_ms(),sent_at:None});
+        }
+    }
     pub(crate) fn connected_peers(&self) -> std::collections::BTreeSet<String> {
         self.state.lock().unwrap().peers.values().map(|p| p.id.clone()).collect()
     }

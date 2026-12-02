@@ -11,30 +11,4 @@
 .chat-shared-toggle[aria-pressed="true"] {
   font-weight: 650;
 }
-.chat-members {
-  max-width: min(26rem, calc(100% - 32px));
-  max-height: calc(100% - 32px);
-  color: inherit;
-  border: 1px solid currentColor;
-  border-radius: 12px;
-}
-.chat-member-options {
-  display: grid;
-  gap: 4px;
-  max-height: 40vh;
-  overflow: auto;
-}
-.chat-member-options label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-}
-.chat-member-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.chat-member-error:empty {
-  display: none;
-}
+

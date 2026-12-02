@@ -50,8 +50,13 @@ class LinkRuntime(val app:Application) {
     val clipboardAccess=dev.linkos.app.clipboard.AndroidClipboard(app)
     val clipboardCopyGesture=dev.linkos.app.clipboard.ClipboardCopyGesture()
     val clipboard=ClipboardController(clipboardAccess,persist={enabled,pending->
-        check(preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending).commit()) {"剪贴板设置无法保存"}
-    }).apply {restore(preferences.getBoolean("clipboard-enabled",true),preferences.getBoolean("clipboard-pending",false))}
+        val editor=preferences.edit().putBoolean("clipboard-enabled",enabled).putBoolean("clipboard-pending",pending)
+        if(pending || !preferences.contains("clipboard-group-enabled")){
+            editor.putBoolean("clipboard-group-enabled",if(pending)enabled else preferences.getBoolean("clipboard-enabled",true))
+        }
+        check(editor.commit()) {"剪贴板设置无法保存"}
+    }).apply {restore(preferences.getBoolean("clipboard-enabled",true),preferences.getBoolean("clipboard-pending",false),
+        preferences.getBoolean("clipboard-group-enabled",preferences.getBoolean("clipboard-enabled",true)))}
     val mediaClipboard=dev.linkos.app.clipboard.AndroidMediaClipboard(app,fileAccess,clipboardAccess,clipboard,scope)
     val files=TransferController(mediaClipboard,scope,autoReceive={preferences.getBoolean("auto-receive",true)},
         resumeDir=app.cacheDir.resolve("file-resume"), resumeEnabled={preferences.getBoolean("file-resume",false)})
@@ -75,7 +80,17 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     private val identity=PhoneKey()
-    val sharedChat = SharedChat(scope)
+    val sharedChat = SharedChat(scope, services={ peer ->
+        val groupFiles=TransferController(mediaClipboard.groupDestination(peer),scope,
+            autoReceive={groupAutoReceive(peer)})
+        SharedPeerServices(groupFiles,clipboard.groupSession(peer,groupFiles))
+    },received={ row -> scope.launch {
+        withContext(Dispatchers.IO){refreshReceived()}
+        receivedPresentation.completed(row,foreground)
+    } }, mediaProgress=mediaClipboard::progress)
+    private fun groupAutoReceive(peer:String):Boolean =
+        preferences.getBoolean("auto-receive",true) && controller.state.value.devices.any { it.deviceId==peer }
+
     val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=PeerSessionRouter(
             SessionRouter(listOf(LanSpeed::handles to speed,ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
@@ -122,7 +137,7 @@ class LinkRuntime(val app:Application) {
     init {
         mirrorFiles // register completed receipts before the first mirror delivery arrives
         clipboardAccess.connect(clipboard)
-        clipboardAccess.onMedia={uri,mime->mediaClipboard.capture(uri,mime,files)}
+        clipboardAccess.onMedia={uri,mime,copiedAt->mediaClipboard.capture(uri,mime,files,copiedAt)}
         scope.launch {while(isActive){delay(1000);controller.expirePairing();reverseDesktop.expire();audio.expire();chat.expire();clipboard.expire();peripherals.expire();screen.expire();screenVideo.expire();remoteNotifications.expire()}}
         scope.launch {remoteNotifications.state.collect {remoteNotificationAlerts.render(it)}}
         scope.launch {notifications.state.map {it.enabled}.distinctUntilChanged().collect {remoteNotifications.refreshConsent()}}

@@ -8,7 +8,7 @@
     "routing": "Do not revisit the ingress link. Prefer the direct destination; otherwise send to eligible neighbours with a decremented budget. Keep a bounded seen set indexed by source and packet ID. Transport source fields are routing hints only; verify endpoint identity before business delivery."
   },
   "handshake": {
-    "identity": "SHA-256 of trusted P-256 SPKI in lowercase hex. Obtain the verification key from local trust.",
+    "identity": "SHA-256 of trusted P-256 SPKI in lowercase hex. Private business endpoints resolve the verification key from local trust; group-only endpoints resolve the fingerprint from a live network_group_v2 announcement.",
     "points": "Fresh ephemeral P-256, uncompressed SEC1, 65 bytes. All base64 uses standard alphabet and padding.",
     "signature": "ECDSA P-256 SHA-256, strict ASN.1 DER.",
     "offer": "Sign ASCII LinkOS/mesh/offer/v1\\n then source ID, destination ID and initiator point in base64, each terminated by LF.",
@@ -19,7 +19,7 @@
     "offer": "Byte 1 followed by the 88-character base64 point, LF and base64 signature.",
     "answer": "Same encoding with byte 2. Verify against the outstanding offer and locally saved peer key.",
     "data": "Byte 3 followed by the 44-character base64 session ID and ciphertext record.",
-    "shared_chat": "Kinds 11, 12, 13 use the same formats but a separate ephemeral session and encrypted mesh_open_group / mesh_ready_group proof. Both sides must select the original peer. This channel admits only chat and chat_ack.",
+    "shared_chat": "Legacy selected-group kinds 11..13 are retired. Updated peers use network_group_v2 below.",
     "lifecycle": "Authenticated plaintext mesh_open_android confirms possession of the offer key. The responder returns mesh_ready_android or mesh_ready_desktop before any control frames. mesh_close terminates a session; mesh_heartbeat refreshes its idle budget."
   },
   "controls": {
@@ -31,6 +31,12 @@
     "kdf": "HKDF-SHA-256 with ECDH secret as IKM, session digest as salt, and LinkOS/mesh/i2r/v1 or LinkOS/mesh/r2i/v1 as info. Expand to 32 bytes per direction.",
     "encoding": "8 byte big-endian positive sequence followed by AES-256-GCM ciphertext and 16 byte tag. Plaintext is 1 through 4096 bytes.",
     "aead": "Nonce = four zero bytes then the sequence. AAD = raw session digest. Reject nonincreasing sequence and values above 2^63 minus 1. Advance receive sequence only after verification."
+  },
+  "network_group_v2": {
+    "presence": "On a mutually pinned mesh_resume hop, a type 20 LMR1 announcement carries role (0 router, 1 Android, 2 Windows), uint8 DER length, P-256 SPKI and UTF-8 device name. Header source is the key fingerprint. Forward the same event ID only to advertising neighbours, decrementing the 8-hop budget. Routes expire after 20 seconds and are never stored as device bindings.",
+    "authorization": "A route can open only a group session after both endpoints prove ownership of the announced keys. Group sockets accept shared chat, files and opt-in clipboard. Private business, notification, camera, input and storage authorization continue to require their existing explicit bindings.",
+    "transport": "LMG2 uses the LMR1 header and routes only to a learned next hop. Kinds 21/22/23 are HELLO/ANSWER/encrypted UTF-8 data, using mesh_open_group and mesh_ready_group. Android dials Windows; for like platforms the lower fingerprint dials. A relay never decrypts business payloads.",
+    "files": "Kind 24 encrypts one fragment per record. Plaintext is 00, uint32be total frame size, uint32be offset, 1..32768 data bytes. Per live session allow one assembly up to 65576 bytes. Delivery to the file engine requires exact offsets and a complete frame; regular length and SHA-256 verification still applies."
   },
   "vector": {
     "initiator_identity": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==",

@@ -262,6 +262,7 @@ impl crate::clipboard::Access for NativeClipboard {
             }
             OpenClipboard(None).map_err(|_| "剪贴板正忙")?;
             let _open = Open;
+            if media::has_origin(){return Ok(None)}
             let handle = GetClipboardData(13).map_err(|_| "剪贴板无法读取")?;
             let mem = windows::Win32::Foundation::HGLOBAL(handle.0);
             let bytes = GlobalSize(mem);
@@ -299,6 +300,8 @@ impl crate::clipboard::Access for NativeClipboard {
                 let _open = Open;
                 EmptyClipboard().map_err(|_| "剪贴板无法写入")?;
                 SetClipboardData(13, Some(HANDLE(mem.0))).map_err(|_| "剪贴板无法写入")?;
+                // Mark incoming data before releasing the native clipboard lock.
+                media::mark_origin();
                 // Tell Windows not to save remotely received text in OS history/cloud clipboard.
                 for name in ["CanIncludeInClipboardHistory", "CanUploadToCloudClipboard"] {
                     let name = name.encode_utf16().chain(Some(0)).collect::<Vec<_>>();

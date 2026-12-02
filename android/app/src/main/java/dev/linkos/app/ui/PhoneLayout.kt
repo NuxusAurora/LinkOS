@@ -198,7 +198,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     onPick: (Boolean) -> Unit,
     remoteNotifications: RemoteNotificationState = RemoteNotificationState(),
     onClipboard: (Boolean) -> Unit = {},
-    onNotifications: (Boolean) -> Unit = {}
+    onNotifications: (Boolean) -> Unit = {},
+    onPickDevice: (TrustedComputer,Boolean) -> Unit = { _,image -> onPick(image) }
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
@@ -208,7 +209,7 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
         })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 20.dp)) {
             val current = state.devices.firstOrNull { it.deviceId == state.connectedId }
-            val target = current ?: state.devices.firstOrNull { it.deviceId in state.meshEndpoints }
+            val target = state.preferredOnline()
                 ?: state.devices.firstOrNull()
             val online = target != null && target.deviceId in state.onlineIds
             PhoneGroup {
@@ -216,12 +217,12 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                     color = colors.surface) {
                     Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        DeviceIcon(if (state.androidPeer) "phone" else "device", target == null || online, Modifier.size(46.dp))
+                        DeviceIcon(if (target!=null && state.isMobile(target.deviceId)) "phone" else "device", target == null || online, Modifier.size(46.dp))
                         Column(Modifier.weight(1f)) {
                             Text(target?.deviceName ?: "添加设备", style = MaterialTheme.typography.titleLarge)
                             val status = when {
                                 state.busy && current == null -> "正在连接…"
-                                current != null -> "已连接 · " + UsbTransport.label(state.activeEndpoint)
+                                current != null && current==target -> "已连接 · " + UsbTransport.label(state.activeEndpoint)
                                 target == null -> "扫码或输入五位配对码"
                                 state.automaticPaused -> "连接已暂停"
                                 else -> deviceConnectionLabel(state, target.deviceId)
@@ -233,10 +234,10 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
                 }
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    val enabled = current != null && !transfer.active
-                    Button(onClick = { onPick(true) }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    val enabled = target!=null && online && !state.busy && !transfer.active
+                    Button(onClick = { target?.let { onPickDevice(it,true) } }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         shape = RoundedCornerShape(14.dp), colors = phoneActionButtonColors()) { Text("发图片和视频") }
-                    FilledTonalButton(onClick = { onPick(false) }, enabled = enabled,
+                    FilledTonalButton(onClick = { target?.let { onPickDevice(it,false) } }, enabled = enabled,
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) { Text("发文件") }
                 }
                 HorizontalDivider(color = colors.surfaceContainerLow)

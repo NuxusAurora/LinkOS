@@ -300,13 +300,13 @@
     {
       "method": "GET",
       "path": "/v1/chat/shared",
-      "result": "Current explicitly selected members, authenticated online members and in-memory shared chat rows, including per-recipient acknowledgements."
+      "result": "All currently authenticated mesh-chat peers and in-memory shared chat rows with per-recipient acknowledgements. The members field mirrors online for compatibility."
     },
     {
-      "method": "PUT",
-      "path": "/v1/chat/shared/members",
-      "body": {"devices": "array of up to eight locally bound device IDs"},
-      "result": "Replace local member selection. Each other device must also opt in on its side."
+      "method": "POST",
+      "path": "/v1/chat/shared/file",
+      "body": {"path":"absolute path to an existing regular file"},
+      "result": "Queues the selected file for the currently authenticated group sessions and returns the recipient count. Transfer status reports individual receipts."
     },
     {
       "method": "POST",

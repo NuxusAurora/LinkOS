@@ -13,10 +13,11 @@ internal class MeshLinks(
     canAccept: (String) -> Boolean,
     acceptSocket: (String, SecureConnection) -> Unit,
     private val sharedChat: SharedChat?,
-    private val onLinksChanged: (Map<String, String>) -> Unit
+    private val onLinksChanged: (Map<String, String>, Set<String>) -> Unit
 ) {
     private data class Link(val socket: SecureConnection, val outgoing: Boolean, val endpoint: String)
     private val links = mutableMapOf<String, Link>()
+    @Volatile private var groupLinks=emptyMap<String,Link>()
     private val dialing = mutableMapOf<String, Job>()
     private val attempts = mutableMapOf<String, Long>()
     private val requested = linkedSetOf<String>()
@@ -25,27 +26,40 @@ internal class MeshLinks(
     private var policy = TransportPolicy(false, false)
     private var enabled = false
     private var localId: String? = null
+    private var localKey=byteArrayOf()
+    private var advertised=Long.MIN_VALUE
+    private val routes=MeshGroupRoutes(::monotonic)
     private val endpoint = MeshEndpoint(identity, crypto, { devices[it] }, ::send, canAccept, acceptSocket, ::monotonic)
 
     private val group = sharedChat?.let { chat ->
-        MeshEndpoint(identity, crypto, { devices[it] }, ::send, { it in chat.state.value.members }, chat::accept, ::monotonic, group = true)
+        MeshEndpoint(identity, crypto, { routes.route(it)?.peer }, ::sendGroup, { routes.route(it)?.role in 1..2 }, chat::accept, ::monotonic, group = true)
     }
     private val groupDials = mutableMapOf<String, Long>()
     suspend fun connect(peer: String): SecureConnection = endpoint.open(peer)
 
     fun tick() {
         endpoint.tick()
+        if(enabled && links.isNotEmpty() && (advertised==Long.MIN_VALUE || monotonic()-advertised>=4_000)) {
+            val source=localId ?: return
+            val beacon=MeshGroupRoutes.beacon(localKey,name(),sharedChat!=null)
+            val id=NotificationProtocol.id()
+            links.forEach { (dest,link) ->
+                if(!link.outgoing && routes.route(dest)?.via!=dest) return@forEach
+                runCatching {
+                link.socket.sendBinary(MeshRelayFrame(source,dest,id,8,beacon).encode())
+            } }
+            advertised=monotonic()
+        }
         val group = group ?: return
         val chat = checkNotNull(sharedChat)
         chat.tick()
-        val members = chat.state.value.members.intersect(devices.keys)
-        if (members != chat.state.value.members && enabled) chat.select(members)
+        val members = routes.members()
         group.restrict(members)
         group.tick()
         groupDials.keys.retainAll(members)
         if (!enabled || links.isEmpty()) return
         val now = monotonic()
-        val next = members.firstOrNull { !group.busy(it) && (groupDials[it]?.let { deadline -> now >= deadline } ?: true) } ?: return
+        val next = members.firstOrNull { (routes.route(it)?.role==2 || localId.orEmpty()<it) && !group.busy(it) && (groupDials[it]?.let { deadline -> now >= deadline } ?: true) } ?: return
         groupDials[next] = now + 15_000
         scope.launch {
             try {
@@ -55,6 +69,14 @@ internal class MeshLinks(
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { /* Recheck on the next route attempt. */ }
         }
+    }
+
+    private fun sendGroup(target:String,payload:ByteArray):Boolean {
+        val src=localId ?: return false
+        val via=routes.route(target)?.via ?: return false
+        val link=groupLinks[via] ?: return false
+        val packet=MeshRelayFrame(src,target,NotificationProtocol.id(),8,payload)
+        return runCatching { link.socket.sendBinary(packet.encode()) }.isSuccess
     }
 
     private fun send(target: String, payload: ByteArray): Boolean {
@@ -70,7 +92,10 @@ internal class MeshLinks(
         attempts.remove(peer)
     }
 
-    private fun publishLinks() = onLinksChanged(links.mapValues { it.value.endpoint })
+    private fun publishLinks() {
+        groupLinks=links.toMap()
+        onLinksChanged(links.mapValues { it.value.endpoint },links.filterValues { it.socket.androidPeerV1 }.keys.toSet())
+    }
 
     fun configure(active: Boolean, state: PairingState) {
         enabled = active && state.loaded && !state.automaticPaused && (state.policy.wifi || state.policy.bluetooth)
@@ -79,7 +104,7 @@ internal class MeshLinks(
         val obsolete = links.entries.filter { (id, link) ->
             !enabled || id !in devices || !policy.allows(link.endpoint)
         }.map { it.key }
-        obsolete.forEach { links.remove(it)?.socket?.close() }
+        obsolete.forEach { routes.removeLink(it);links.remove(it)?.socket?.close() }
         if (obsolete.isNotEmpty()) publishLinks()
         if (!enabled) {
             dialing.values.forEach(Job::cancel)
@@ -89,6 +114,7 @@ internal class MeshLinks(
             seen.clear()
             endpoint.stop()
             group?.stop()
+            routes.clear();advertised=Long.MIN_VALUE
             groupDials.clear()
         }
         attempts.keys.retainAll(devices.keys)
@@ -170,7 +196,8 @@ internal class MeshLinks(
         onRegistered: () -> Unit = {}
     ) {
         if (!allowed(peer, endpoint)) return
-        val local = withContext(crypto) { PairingProtocol.fingerprint(identity.publicKey(true)) }
+        val key=withContext(crypto) { identity.publicKey(true) }
+        val local=PairingProtocol.fingerprint(key)
         if (!allowed(peer, endpoint) || peer.deviceId == local) return
         val previous = links[peer.deviceId]
         if (previous == null && links.size >= MAX_LINKS) return
@@ -179,6 +206,7 @@ internal class MeshLinks(
         val link = Link(socket, outgoing, endpoint)
         links[peer.deviceId] = link
         localId = local
+        localKey=key;advertised=Long.MIN_VALUE
         previous?.socket?.close()
         if (outgoing) dialing.remove(peer.deviceId)
         try {
@@ -188,20 +216,46 @@ internal class MeshLinks(
             var count = 0
             while (allowed(peer, endpoint) && links[peer.deviceId] === link) {
                 val incoming = socket.receiveFrame() as? SessionFrame.Binary ?: break
+                if(!allowed(peer,endpoint) || links[peer.deviceId]!==link) break
                 val now = monotonic()
                 if (now - rateAt >= 1000) { rateAt = now; count = 0 }
-                if (++count > 40) break
                 val packet = MeshRelayFrame.read(incoming.value) ?: break
-                if (packet.source == local || !mark(packet, now)) continue
+                if(packet.source==local)continue
+                if(packet.groupData) {
+                    if(routes.route(peer.deviceId)?.via!=peer.deviceId)continue
+                    if(packet.destination==local) group?.receive(packet.source,packet.payload)
+                    else if(packet.hops>1) {
+                        val next=routes.route(packet.destination)?.via
+                        if(next!=peer.deviceId) links[next]?.let { target -> runCatching {
+                            target.socket.sendBinary(packet.copy(hops=packet.hops-1).encode())
+                        } }
+                    }
+                    continue
+                }
+                if (++count > 40) break
+                if (!mark(packet, now)) {
+                    if(packet.destination==local && packet.hops==8 && packet.source==peer.deviceId && packet.payload[0]==20.toByte())
+                        routes.learn(packet,peer.deviceId)
+                    continue
+                }
+                if(packet.destination==local && packet.payload[0]==20.toByte()){
+                    if(routes.learn(packet,peer.deviceId) && packet.hops>1){
+                        links.forEach { (id,target) ->
+                            if(id!=peer.deviceId && id!=packet.source && routes.route(id)?.via==id)
+                                runCatching { target.socket.sendBinary(packet.copy(destination=id,hops=packet.hops-1).encode()) }
+                        }
+                    }
+                    continue
+                }
                 if (packet.destination == local) {
-                    val stream = if (packet.payload.first().toInt() in 11..13) group else this.endpoint
-                    stream?.receive(packet.source, packet.payload)
+                    this.endpoint.receive(packet.source, packet.payload)
                 }
                 else if (packet.hops > 1) forward(packet.copy(hops = packet.hops - 1), peer.deviceId)
             }
         } finally {
             if (links[peer.deviceId] === link) {
                 links.remove(peer.deviceId)
+                routes.removeLink(peer.deviceId)
                 publishLinks()
             }
         }

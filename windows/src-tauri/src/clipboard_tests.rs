@@ -34,10 +34,10 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     assert_eq!(access.writes.lock().unwrap().len(),1);
     assert!(hub.route("session",&incoming(&"b".repeat(32),"conflict")).is_err());
     while out.try_recv().is_ok(){}
-    hub.tick();assert!(out.try_recv().is_err());
-    access.copied("new PC text");hub.tick();
+    let _=hub.poll();assert!(out.try_recv().is_err());
+    access.copied("new PC text");let _=hub.poll();
     assert!(matches!(out.try_recv().unwrap(),Message::Text(t) if matches!(Control::parse(&t).unwrap(),Control::Text{..})));
-    hub.select(None).unwrap();out.try_recv().unwrap();access.copied("private");hub.tick();assert!(out.try_recv().is_err());
+    hub.select(None).unwrap();out.try_recv().unwrap();access.copied("private");let _=hub.poll();assert!(out.try_recv().is_err());
     drop(guard);assert!(hub.route("session",&text).is_err());assert!(!hub.snapshot().ready);
 }
 #[test] fn either_end_sets_one_persisted_peer_without_echo_or_cross_phone_takeover(){
@@ -73,11 +73,11 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
 #[test] fn no_reconnect_replay_failure_ack_and_no_cross_phone_forward(){
     let access=Arc::new(Memory::default());let hub=Hub::new(access.clone());hub.select(Some("phone".into())).unwrap();
     access.copied("old before connect");let (_g,mut out)=hub.attach("s".into(),"phone".into());out.try_recv().unwrap();
-    hub.route("s",&mode()).unwrap();out.try_recv().unwrap();hub.tick();assert!(out.try_recv().is_err());
+    hub.route("s",&mode()).unwrap();out.try_recv().unwrap();let _=hub.poll();assert!(out.try_recv().is_err());
     let (_g2,mut other)=hub.attach("other".into(),"other-phone".into());hub.route("other",&mode()).unwrap();other.try_recv().unwrap();
     access.fail.store(true,Ordering::Relaxed);hub.route("s",&incoming(&"c".repeat(32),"new")).unwrap();
     assert!(matches!(out.try_recv().unwrap(),Message::Text(t) if matches!(Control::parse(&t).unwrap(),Control::Ack{status,..} if status=="failed")));
-    access.fail.store(false,Ordering::Relaxed);hub.route("s",&incoming(&"c".repeat(32),"new")).unwrap();out.try_recv().unwrap();hub.tick();assert!(other.try_recv().is_err());
+    access.fail.store(false,Ordering::Relaxed);hub.route("s",&incoming(&"c".repeat(32),"new")).unwrap();out.try_recv().unwrap();let _=hub.poll();assert!(other.try_recv().is_err());
     hub.revoke("phone").unwrap();assert!(hub.snapshot().device.is_none());assert!(hub.route("s",&mode()).is_err());
 }
 #[test] fn revoke_storage_failure_disables_memory_and_reports_error(){
@@ -89,4 +89,32 @@ fn incoming(id:&str,text:&str)->String{serde_json::to_string(&Control::Text{v:1,
     std::fs::create_dir(&pending).unwrap();
     assert!(hub.revoke(&id).is_err());assert!(hub.snapshot().device.is_none());
     std::fs::remove_dir(pending).unwrap();std::fs::remove_file(dir.join("clipboard-settings.json")).unwrap();std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+fn group_fanout_respects_independent_modes_and_filters_private_controls(){
+    let access=Arc::new(Memory::default());
+    let hub=Hub::new(access.clone());
+    hub.select(Some("b".repeat(64))).unwrap();
+    let (_legacy,mut direct)=hub.attach("legacy".into(),"b".repeat(64));
+    hub.route("legacy",&mode()).unwrap();
+    while direct.try_recv().is_ok(){}
+    let (_b,mut b)=hub.attach_group("b".into(),"b".repeat(64));
+    let (_c,mut c)=hub.attach_group("c".into(),"c".repeat(64));
+    let (_d,mut d)=hub.attach_group("d".into(),"d".repeat(64));
+    for rx in [&mut b,&mut c,&mut d]{rx.try_recv().unwrap();}
+    hub.route("b",&mode()).unwrap();hub.route("c",&mode()).unwrap();
+    access.copied("ordinary copy");let _=hub.poll();
+    assert_eq!(b.try_recv().unwrap(),c.try_recv().unwrap());
+    assert!(d.try_recv().is_err());assert!(direct.try_recv().is_err());
+    let remote=incoming(&"e".repeat(32),"received copy");
+    hub.route("c",&remote).unwrap();hub.route("c",&remote).unwrap();let _=hub.poll();
+    assert_eq!(access.writes.lock().unwrap().len(),1);
+    assert!(b.try_recv().is_err());assert!(direct.try_recv().is_err());
+    assert!(hub.route("c",r#"{"type":"clipboard_set","v":1,"enabled":"on"}"#).is_err());
+    assert!(hub.route("c",&remote.replace(r#""kind":"text""#,r#""kind":"otp""#)).is_err());
+    hub.select(None).unwrap();
+    assert!(!hub.snapshot().ready);
+    hub.route("b",&incoming(&"f".repeat(32),"disabled")).unwrap();
+    assert_eq!(access.writes.lock().unwrap().len(),1);
 }

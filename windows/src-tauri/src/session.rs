@@ -239,17 +239,10 @@ impl SessionService {
         state.mesh.group_chat.snapshot()
     }
 
-    pub(crate) fn select_shared_chat(&mut self, devices: Vec<String>) -> Result<(), String> {
-        let prev = self.shared_state()?;
-        let state = prev.lock().map_err(|_| "共享会话不可用")?;
-        let selected = devices.into_iter().collect::<std::collections::BTreeSet<_>>();
-        if selected.len() > 8 || !selected.iter().all(|id| state.trust.contains(id)) {
-            return Err("请选择最多八台已绑定设备".into());
-        }
-        for id in state.mesh.group_chat.snapshot()?.members.difference(&selected) {
-            state.mesh.group_endpoints.revoke(id);
-        }
-        state.mesh.group_chat.select(selected)
+    pub(crate) fn send_shared_files(&mut self,paths:Vec<PathBuf>)->Result<usize,String>{
+        let state=self.shared_state()?;
+        let state=state.lock().map_err(|_|"共享会话不可用")?;
+        state.mesh.group_chat.send_files(state.files.clone(),paths)
     }
 
     pub(crate) fn send_shared_chat(&mut self, text: &str) -> Result<(), String> {
@@ -964,16 +957,17 @@ fn accept_mesh_record(
     let opened = {
         let Ok(mut state) = shared.lock() else { return };
         if state.fault.is_some() { return; }
+        if body.first().is_some_and(|b| (21..=24).contains(b)) {
+            let Some(key)=mesh.group_key(origin) else{return};
+            if let Ok(Some(connection))=mesh.group_endpoints.receive(mesh,local,origin,&key,body,true,true){
+                let mesh=mesh.clone();
+                let shared=shared.clone();
+                tokio::spawn(async move {let _=serve_shared_chat(connection,mesh,shared).await;});
+            }
+            return
+        }
         let Some(trusted) = state.trust.list().into_iter().find(|p| p.device_id == origin) else { return };
         let Ok(pinned) = protocol::decode(&trusted.public_key) else { return };
-        if body.first().is_some_and(|b| (11..=13).contains(b)) {
-            if !mesh.group_chat.contains(origin) { return; }
-            if let Ok(Some(connection)) = mesh.group_endpoints.receive(mesh, local, origin, &pinned, body, true, true) {
-                let mesh = mesh.clone();
-                tokio::spawn(async move { let _ = serve_shared_chat(connection, mesh).await; });
-            }
-            return;
-        }
         let available = !state.sessions.values().any(|p| p.id == origin);
         let Ok(Some(connection)) = mesh.endpoints.receive(mesh, local, origin, &pinned, body, available, false) else { return };
         let (ended, finished) = watch::channel(false);
@@ -994,26 +988,62 @@ fn accept_mesh_record(
     });
 }
 
-async fn serve_shared_chat(mut connection: crate::mesh_endpoint::Accepted, mesh: Arc<crate::mesh_relay::Relay>) -> Result<(), String> {
-    if !mesh.group_chat.contains(&connection.peer) { return Ok(()); }
-    let chat = &mesh.group_chat.chat;
-    let (_guard, mut outgoing) = chat.attach(connection.id.clone(), connection.peer.clone());
-    let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+async fn serve_shared_chat(mut connection:crate::mesh_endpoint::Accepted, mesh:Arc<crate::mesh_relay::Relay>,
+    shared:Arc<Mutex<Shared>>)->Result<(),String>{
+    let (files,clipboard,name,auto_receive)={
+        let state=shared.lock().map_err(|_|"状态不可用")?;
+        if state.fault.is_some(){return Err("信任存储不可用".into());}
+        let name=state.trust.list().into_iter().find(|device|device.device_id==connection.peer)
+            .map(|device|device.device_name).unwrap_or_else(||format!("组网设备 {}",&connection.peer[..6]));
+        (state.files.clone(),state.clipboard.clone(),name,state.trust.receives_automatically(&connection.peer))
+    };
+    let id=connection.id.clone();
+    let peer=connection.peer.clone();
+    let chat=&mesh.group_chat.chat;
+    let (_chat,mut chats)=chat.attach(id.clone(),peer.clone());
+    let (_files,mut file_output)=files.attach_group(id.clone(),peer.clone(),name,auto_receive);
+    let (_clipboard,mut clips)=clipboard.attach_group(id.clone(),peer.clone());
+    let mut progress=files.subscribe();
+    let mut heartbeat=tokio::time::interval(Duration::from_secs(10));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     loop {
-        if !mesh.group_chat.contains(&connection.peer) { return Ok(()); }
-        tokio::select! {
-            text = connection.input.recv() => {
-                if let Some(text) = text { chat.route(&connection.id, &text)?; } else { return Ok(()); }
-            }
-            item = outgoing.recv() => match item {
-                Some(Message::Text(text)) => connection.send(&text)?,
-                Some(_) => continue,
-                None => return Ok(()),
+        let output=tokio::select! {
+            message=connection.input.recv()=>{
+                match message {
+                    Some(Message::Text(text)) if crate::chat::handles(&text)=>chat.route(&id,&text)?,
+                    Some(Message::Text(text)) if crate::clipboard::handles(&text)=>clipboard.route(&id,&text)?,
+                    Some(frame @ Message::Binary(_))=>files.route_wait(&id,frame).await?,
+                    Some(Message::Text(text))=>{
+                        let control=crate::transfer_protocol::Control::parse(&text)?;
+                        if control.content().is_some_and(|c|c.purpose!="clipboard"){return Err("组网文件用途无效".into());}
+                        files.route_wait(&id,Message::Text(text)).await?;
+                    },
+                    _=>return Ok(())
+                }
+                continue;
             },
-            _ = heartbeat.tick() => {
-                if !connection.alive() || !mesh.connected() { return Ok(()); }
+            Some(message)=chats.recv()=>message,
+            Some(message)=file_output.recv()=>message,
+            Some(message)=clips.recv()=>{
+                if !clipboard.allows_output(&id,&message){continue;}
+                message
+            },
+            Ok(row)=progress.recv()=>{
+                if row.group && row.device_id==peer && row.direction=="receive" && row.purpose!="clipboard" && row.phase=="completed" {
+                    chat.file_status(&peer,&row.id,&row.name,false,"received");
+                }
+                continue;
+            },
+            _=heartbeat.tick()=>{
+                if !connection.alive() || !mesh.connected(){return Ok(());}
                 connection.send(crate::mesh_crypto::HEARTBEAT)?;
-            },
+                continue;
+            }
+        };
+        match output {
+            Message::Text(text)=>connection.send(&text)?,
+            Message::Binary(data)=>connection.send_binary(&data)?,
+            _=>return Err("无效组网输出".into())
         }
     }
 }
@@ -1047,7 +1077,7 @@ async fn serve_mesh_business(
         let message = tokio::select! {
             _ = changes.changed() => continue,
             text = connection.input.recv() => {
-                let Some(text) = text else { return Ok(()) };
+                let Some(Message::Text(text)) = text else { return Ok(()) };
                 let state = shared.lock().map_err(|_| "状态不可用")?;
                 if state.fault.is_some() || !state.trust.contains(&device) || !state.sessions.contains_key(&id) { return Ok(()); }
                 if crate::chat::handles(&text) { chat.route(&id, &text)?; }
@@ -1085,9 +1115,20 @@ async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     session: String,
     mut output: tokio::sync::mpsc::Receiver<Message>,
 ) -> Result<(), String> {
+    let public=mesh.group_endpoints.public_key();
+    let mut advertise=tokio::time::interval(Duration::from_secs(4));
+    advertise.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         if !mesh.active(&peer, &session) { return Ok(()); }
         let message = tokio::select! {
+            _=advertise.tick()=>{
+                if let Some(key)=public.as_deref(){
+                    let name=shared.lock().map_err(|_|"状态不可用")?.own_name.borrow().clone();
+                    mesh.advertise(&local,&peer,key,&name);
+                    for dest in mesh.desktops(&local){let _=mesh.group_endpoints.dial(&mesh,&local,&dest);}
+                }
+                continue
+            }
             message = output.recv() => match message {
                 Some(frame) => frame,
                 None => return Ok(()),

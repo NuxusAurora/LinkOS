@@ -8,6 +8,7 @@ use tokio_tungstenite::tungstenite::Message;
 
 #[derive(Clone,Serialize,Default)]
 pub struct Progress {
+    pub group:bool,
     pub id:String, pub device_id:String, pub device_name:String, pub name:String, pub direction:String,
     pub phase:String, pub size:u64, pub bytes:u64, pub elapsed_ms:u64, pub updated_at:u64, pub detail:String,
     pub location:String,
@@ -22,11 +23,12 @@ pub type SourceValid=Arc<dyn Fn()->bool+Send+Sync>;
 pub trait ContentLease:Send+Sync {fn directory(&self)->PathBuf;fn file_name(&self,original:&str,_id:&str)->Result<String,String>{Ok(original.into())}fn apply(&self,path:&Path)->Result<(),String>;}
 pub trait ContentAccess:Send+Sync {fn reserve(self:Arc<Self>,session:&str,content:&protocol::Content)->Result<Arc<dyn ContentLease>,String>;}
 pub type TrackedProgress=Arc<Mutex<Option<Progress>>>;
-pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>,TrackedProgress), Content(PathBuf,protocol::Content,SourceValid,Option<(u64,u32)>), Accept(String), Reject(String), Cancel(String), Pump }
+const PEER_BUSY:&str="该手机正在传输，请完成后再发送";
+pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>,TrackedProgress), Content(PathBuf,protocol::Content,SourceValid,Option<(u64,u32)>), ReservedContent(PathBuf,protocol::Content,SourceValid,(u64,u32),OwnedSemaphorePermit), Accept(String), Reject(String), Cancel(String), Pump }
 struct BenchmarkReturn {
     name:String, folder:std::sync::Weak<tempfile::TempDir>, done:Option<tokio::sync::oneshot::Sender<()>>,
 }
-struct Peer { benchmark:Option<BenchmarkReturn>, device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool>,content_v1:bool,stream_v1:bool }
+struct Peer { benchmark:Option<BenchmarkReturn>, group:bool, device:String, input:mpsc::Sender<Input>, cancel:Arc<AtomicBool>,auto_receive:Arc<AtomicBool>,live:Arc<Mutex<bool>>,send_pending:Arc<AtomicBool>,content_v1:bool,stream_v1:bool }
 pub struct SendHandle {pub id:String,cancel:Arc<AtomicBool>,connection:Arc<Mutex<bool>>,progress:TrackedProgress}
 impl SendHandle {pub fn connected(&self)->bool{self.connection.lock().is_ok_and(|live|*live)}pub fn snapshot(&self)->Option<Progress>{self.progress.lock().ok().and_then(|p|p.clone())}}
 impl Drop for SendHandle {fn drop(&mut self){self.cancel.store(true,Ordering::Release);}}
@@ -70,7 +72,7 @@ impl Hub {
         let mut recent=self.recent.lock().map_err(|_|"重传记录不可用")?;
         let pos=recent.iter().position(|(r,_)|r.device_id==device && r.id==id).ok_or("找不到可重传的文件")?;
         let (row,path)=&recent[pos];
-        if row.purpose=="save"{self.save_to_phone(device,path.clone())?}else{self.send_path(device,path.clone())?}
+        if row.group { self.validate_send_path(path)?;self.group_request(device,Input::Send(path.clone()))? } else if row.purpose=="save"{self.save_to_phone(device,path.clone())?}else{self.send_path(device,path.clone())?}
         recent.remove(pos);
         Ok(())
     }
@@ -134,7 +136,7 @@ impl Hub {
             self.save_to_phone(device,path)
         } else { self.send_path(device,path) }
     }
-    fn validate_send_path(&self,path:&Path)->Result<(),String>{
+    pub(crate) fn validate_send_path(&self,path:&Path)->Result<(),String>{
         if !path.is_absolute() || !path.is_file(){return Err("请选择有效文件".into())}
         if let Some(root)=&self.confined {
             crate::runtime_config::reject_links(&path)?;
@@ -145,10 +147,13 @@ impl Hub {
     }
     /// A unique cancel token also covers the interval before the worker publishes its ID.
     pub fn send_tracked(&self,device:&str,path:PathBuf)->Result<SendHandle,String>{
+        self.tracked_on(device,path,None)
+    }
+    pub(crate) fn tracked_on(&self,device:&str,path:PathBuf,group_session:Option<&str>)->Result<SendHandle,String>{
         self.validate_send_path(&path)?;let mut bytes=[0u8;16];getrandom::fill(&mut bytes).map_err(|_|"文件随机数不可用")?;
         let id:String=bytes.iter().map(|b|format!("{b:02x}")).collect();let cancel=Arc::new(AtomicBool::new(false));
         let progress=Arc::new(Mutex::new(Some(Progress{id:id.clone(),device_id:device.into(),name:path.file_name().unwrap_or_default().to_string_lossy().into(),direction:"send".into(),phase:"preparing".into(),..Default::default()})));
-        let connection=self.enqueue(device,Input::TrackedSend(path,id.clone(),cancel.clone(),progress.clone()))?;Ok(SendHandle{id,cancel,connection,progress})
+        let connection=self.enqueue_route(device,Input::TrackedSend(path,id.clone(),cancel.clone(),progress.clone()),group_session.is_some(),group_session)?;Ok(SendHandle{id,cancel,connection,progress})
     }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
         let live={let s=self.state.lock().map_err(|_|"传输状态不可用")?;s.tasks.values().find(|t|t.device_id==device&&t.id==id&&t.direction=="receive"&&t.phase=="completed"&&!t.location.is_empty()).map(|t|PathBuf::from(&t.location))};
@@ -174,17 +179,47 @@ impl Hub {
         self.enqueue(device,input).map(|_|())
     }
     fn enqueue(&self,device:&str,input:Input)->Result<Arc<Mutex<bool>>,String> {
-        let s=self.state.lock().map_err(|_|"传输状态不可用")?;
-        if matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..) | Input::Accept(_)){if let Some(e)=&s.config_error{return Err(e.clone())}}
-        let peers:Vec<_>=s.peers.values().filter(|p|p.device==device).collect();
-        if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
-        let peer=peers[0];
-        if matches!(&input,Input::Content(..)) && !peer.content_v1{return Err("双方更新后才能保存媒体或同步媒体剪贴板".into())}
-        let sending=matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..));
-        if sending {
-            if s.tasks.values().any(|p|p.device_id==device && ["preparing","waiting","offered","transferring","verifying"].contains(&p.phase.as_str())) || peer.send_pending.compare_exchange(false,true,Ordering::SeqCst,Ordering::SeqCst).is_err() {return Err("该手机正在传输，请完成后再发送".into());}
+        self.enqueue_route(device,input,false,None)
+    }
+    pub(crate) fn group_request(&self,device:&str,input:Input)->Result<(),String> {
+        self.enqueue_route(device,input,true,None).map(|_|())
+    }
+    /// Each endpoint receives the same snapshot, waiting for a global slot while its copy is still current.
+    pub async fn request_clipboard(&self,device:&str,group:bool,input:Input)->Result<(),String>{
+        let Input::Content(path,content,valid,Some(tag))=input else{return Err("媒体剪贴板请求无效".into())};
+        loop {
+            if !valid(){return Err("复制内容已变化或共享已关闭".into())}
+            let slot=match tokio::time::timeout(Duration::from_millis(500),self.slots.clone().acquire_owned()).await {
+                Ok(result)=>result.map_err(|_|"传输已关闭")?,
+                Err(_)=>continue,
+            };
+            let queued=Input::ReservedContent(path.clone(),content.clone(),valid.clone(),tag,slot);
+            match self.enqueue_route(device,queued,group,None) {
+                Ok(_)=>return Ok(()),
+                Err(reason) if reason==PEER_BUSY=>tokio::time::sleep(Duration::from_millis(100)).await,
+                Err(reason)=>return Err(reason),
+            }
         }
-        if let Input::Cancel(id)=&input {if s.tasks.values().any(|p|p.device_id==device && p.id==*id) {peer.cancel.store(true,Ordering::Relaxed);}}
+    }
+    fn enqueue_route(&self,device:&str,input:Input,group:bool,session:Option<&str>)->Result<Arc<Mutex<bool>>,String> {
+        let s=self.state.lock().map_err(|_|"传输状态不可用")?;
+        if matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..) | Input::ReservedContent(..) | Input::Accept(_)){if let Some(e)=&s.config_error{return Err(e.clone())}}
+        let task_id=match &input { Input::Accept(id)|Input::Reject(id)|Input::Cancel(id)=>Some(id), _=>None };
+        let peers:Vec<_>=s.peers.iter().filter(|(key,peer)|{
+            peer.device==device && session.is_none_or(|wanted|wanted==key.as_str()) &&
+            match task_id {
+                Some(id)=>s.tasks.get(*key).is_some_and(|row| &row.id==id),
+                None=>peer.group==group,
+            }
+        }).collect();
+        if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
+        let (session_key,peer)=peers[0];
+        if matches!(&input,Input::Content(..)|Input::ReservedContent(..)) && !peer.content_v1{return Err("双方更新后才能保存媒体或同步媒体剪贴板".into())}
+        let sending=matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..) | Input::ReservedContent(..));
+        if sending {
+            if s.tasks.get(session_key).is_some_and(|p|["preparing","waiting","offered","transferring","verifying"].contains(&p.phase.as_str())) || peer.send_pending.compare_exchange(false,true,Ordering::SeqCst,Ordering::SeqCst).is_err() {return Err(PEER_BUSY.into());}
+        }
+        if let Input::Cancel(id)=&input {if s.tasks.get(session_key).is_some_and(|p|p.id==*id) {peer.cancel.store(true,Ordering::Relaxed);}}
         peer.input.try_send(input).map_err(|_|{if sending {peer.send_pending.store(false,Ordering::SeqCst)};"文件任务繁忙，请稍后重试".to_string()})?;
         Ok(peer.live.clone())
     }
@@ -222,10 +257,17 @@ impl Hub {
         self.attach_resume(session,device,name,auto_receive,content_v1,window_v1,stream_v1,protocol::ResumeCapability::None)
     }
     pub fn attach_resume(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool,resume_capability:protocol::ResumeCapability)->(Guard,mpsc::Receiver<Message>) {
+        self.attach_route(session,device,name,auto_receive,content_v1,window_v1,stream_v1,resume_capability,false)
+    }
+    pub(crate) fn attach_group(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool)->(Guard,mpsc::Receiver<Message>) {
+        self.attach_route(session,device,name,auto_receive,true,false,false,protocol::ResumeCapability::None,true)
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn attach_route(self:&Arc<Self>,session:String,device:String,name:String,auto_receive:bool,content_v1:bool,window_v1:bool,stream_v1:bool,resume_capability:protocol::ResumeCapability,group:bool)->(Guard,mpsc::Receiver<Message>) {
         let (tx,rx)=mpsc::channel(if window_v1 || stream_v1 {32}else{8});let (output,out)=mpsc::channel(8);let cancel=Arc::new(AtomicBool::new(false));let auto_receive=Arc::new(AtomicBool::new(auto_receive));let live=Arc::new(Mutex::new(true));let send_pending=Arc::new(AtomicBool::new(false));
-        {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {benchmark:None,device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone(),content_v1,stream_v1});
+        {let mut s=self.state.lock().unwrap();s.peers.insert(session.clone(),Peer {benchmark:None,group,device:device.clone(),input:tx,cancel:cancel.clone(),auto_receive:auto_receive.clone(),live:live.clone(),send_pending:send_pending.clone(),content_v1,stream_v1});
          if s.tasks.len()>=16 { if let Some(key)=s.tasks.iter().find(|(k,_)|!s.peers.contains_key(*k)).map(|(k,_)|k.clone()) {s.tasks.remove(&key);} }}
-        let engine=Engine {resume_capability,retry_path:None,tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
+        let engine=Engine {group,resume_capability,retry_path:None,tracked_progress:None,tracked_cancel:None,tracked_id:None,hub:self.clone(),session:session.clone(),device,name,auto_receive,output,cancel:cancel.clone(),live:live.clone(),active:None,permit:None,started:Instant::now(),send_pending,content_v1,window_v1,stream_v1};
         let task=tokio::spawn(engine.run(rx));
         (Guard {hub:self.clone(),session,cancel,live,task},out)
     }
@@ -259,7 +301,7 @@ async fn file_work<T:Send+'static>(live:Arc<Mutex<bool>>,cancel:Arc<AtomicBool>,
 }
 struct Sending {file:File,offset:u64,awaiting:u64,accepted:bool,finished:bool}
 struct Active {benchmark:Option<(Arc<tempfile::TempDir>,tokio::sync::oneshot::Sender<()>)>,offer:Control,resume_receive:bool,receive:Option<Receiving>,send:Option<Sending>,deadline:Instant,source_valid:Option<SourceValid>,source_tag:Option<(u64,u32)>,content_lease:Option<Arc<dyn ContentLease>>}
-struct Engine {resume_capability:protocol::ResumeCapability,retry_path:Option<PathBuf>,tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
+struct Engine {group:bool,resume_capability:protocol::ResumeCapability,retry_path:Option<PathBuf>,tracked_progress:Option<TrackedProgress>,tracked_cancel:Option<Arc<AtomicBool>>,tracked_id:Option<String>,hub:Arc<Hub>,session:String,device:String,name:String,auto_receive:Arc<AtomicBool>,output:mpsc::Sender<Message>,cancel:Arc<AtomicBool>,live:Arc<Mutex<bool>>,active:Option<Active>,permit:Option<OwnedSemaphorePermit>,started:Instant,send_pending:Arc<AtomicBool>,content_v1:bool,window_v1:bool,stream_v1:bool}
 impl Engine {
     fn progress(&self,phase:&str,bytes:u64,detail:&str) {
         let mut s=self.hub.state.lock().unwrap();let previous=self.tracked_progress.as_ref().and_then(|p|p.lock().ok().and_then(|p|p.clone())).or_else(||s.tasks.get(&self.session).cloned()).unwrap_or_default();
@@ -268,7 +310,7 @@ impl Engine {
         s.sequence=s.sequence.max(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_millis() as u64).saturating_add(1);let updated_at=s.sequence;
         let purpose=self.active.as_ref().and_then(|a|a.offer.content()).map(|c|c.purpose.clone()).unwrap_or(previous.purpose);
         let source_tag=self.active.as_ref().and_then(|a|a.source_tag).or(previous.source_tag);
-        let row=Progress {id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag,history:false,retryable:false};
+        let row=Progress {group:self.group,id,device_id:self.device.clone(),device_name:self.name.clone(),name,direction:direction.into(),phase:phase.into(),size,bytes,elapsed_ms:self.started.elapsed().as_millis() as u64,updated_at,detail:detail.into(),location:previous.location,purpose,source_tag,history:false,retryable:false};
         if let Some(progress)=&self.tracked_progress{*progress.lock().unwrap()=Some(row.clone());}
         s.tasks.insert(self.session.clone(),row.clone());let _=self.hub.progress_tx.send(row);
     }
@@ -295,7 +337,7 @@ impl Engine {
                 continue;
             }};
             let Some(next)=next else {break};
-            let sending=matches!(&next,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..));
+            let sending=matches!(&next,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..) | Input::ReservedContent(..));
             let handled=self.handle(next).await;
             if sending {self.send_pending.store(false,Ordering::SeqCst);}
             if let Err(detail)=handled {self.fail("invalid",&detail).await;}
@@ -307,7 +349,10 @@ impl Engine {
             let access=self.hub.content_access.lock().unwrap().clone().ok_or("媒体接收不可用")?;
             Some(access.reserve(&self.session,content)?)
         }else{None}}else{None};
-        let permit=self.hub.slots.clone().try_acquire_owned().map_err(|_|"最多同时传输两个文件")?;
+        let permit=match self.permit.take(){
+            Some(reserved)=>reserved,
+            None=>self.hub.slots.clone().try_acquire_owned().map_err(|_|"最多同时传输两个文件")?,
+        };
         self.cancel.store(false,Ordering::Relaxed);self.started=Instant::now();
         let resume_receive = direction == "receive" && match self.resume_capability {
             protocol::ResumeCapability::None => false,
@@ -332,6 +377,19 @@ impl Engine {
     async fn handle(&mut self,input:Input)->Result<(),String> {
         if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}
         let input=match input {Input::TrackedSend(path,id,cancel,progress)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let row=Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"手机已有文件任务".into(),..Default::default()};*progress.lock().unwrap()=Some(row.clone());let _=self.hub.progress_tx.send(row);return Ok(())}self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);self.tracked_progress=Some(progress);Input::Send(path)},other=>other};
+        let input=match input {
+            Input::ReservedContent(path,content,valid,tag,slot)=>{
+                if self.active.is_some() || !valid(){
+                    let row=Progress{group:self.group,device_id:self.device.clone(),direction:"send".into(),
+                        phase:"failed".into(),purpose:"clipboard".into(),source_tag:Some(tag),..Default::default()};
+                    let _=self.hub.progress_tx.send(row);
+                    return Ok(())
+                }
+                self.permit=Some(slot);
+                Input::Content(path,content,valid,Some(tag))
+            }
+            other=>other
+        };
         let mut source_content=None;
         let input=match input{Input::Content(path,content,valid,tag)=>{if !self.content_v1 || !valid(){return Err("媒体复制已失效或对端需更新".into())}source_content=Some((content,valid,tag));Input::Send(path)},other=>other};
         match input {
@@ -369,7 +427,7 @@ impl Engine {
             Input::Wire(Message::Text(text))=>self.control(Control::parse(&text)?).await?,
             Input::Wire(Message::Binary(bytes))=>self.receive(&bytes).await?,
             Input::Wire(_)=>return Err("不支持的文件消息".into())
-            ,Input::TrackedSend(..)|Input::Content(..)=>unreachable!()
+            ,Input::TrackedSend(..)|Input::Content(..)|Input::ReservedContent(..)=>unreachable!()
         } Ok(())
     }
     async fn control(&mut self,c:Control)->Result<(),String> {
@@ -538,6 +596,45 @@ pub fn commit(temp:&Path,dir:&Path,name:&str)->Result<PathBuf,String> {
 #[cfg(test)] #[path="transfer_window_tests.rs"] mod window_tests;
 #[cfg(test)] mod tests {
     use super::*;
+    #[tokio::test]
+    async fn shared_offer_uses_its_own_session_and_explicit_receive_confirmation() {
+        let root=std::env::temp_dir().join(format!("linkos-group-file-{}",crate::peripheral_protocol::random_id()));
+        let inbox=root.join("received");
+        std::fs::create_dir_all(&inbox).unwrap();
+        let hub=Hub::new(root.join("state"),inbox.clone());
+        let peer="a".repeat(64);
+        let (private,mut private_wire)=hub.attach("private".into(),peer.clone(),"Device".into(),true);
+        let (group,mut group_wire)=hub.attach_group("group".into(),peer.clone(),"Device".into(),false);
+        async fn next(wire:&mut mpsc::Receiver<Message>)->Control {
+            let frame=tokio::time::timeout(Duration::from_secs(3),wire.recv()).await.unwrap().unwrap();
+            Control::parse(frame.to_text().unwrap()).unwrap()
+        }
+        for name in ["LICENSE","报告.custom-format"] {
+            let bytes=name.as_bytes();
+            let id=crate::peripheral_protocol::random_id();
+            let offer=Control::Offer {v:1,id:id.clone(),name:name.into(),size:bytes.len() as u64,
+                sha256:format!("{:x}",Sha256::digest(bytes)),content:None,resume:false};
+            hub.route("group",Message::Text(offer.text().into())).unwrap();
+            tokio::time::timeout(Duration::from_secs(3),async {
+                while !hub.snapshot().tasks.iter().any(|r|r.group && r.id==id && r.phase=="offered") {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+            }).await.unwrap();
+            assert!(group_wire.try_recv().is_err());
+            assert!(!inbox.join(name).exists());
+            hub.request(&peer,Input::Accept(id.clone())).unwrap();
+            assert!(matches!(next(&mut group_wire).await,Control::Accept{..}));
+            hub.route("group",Message::Binary(protocol::chunk(&id,0,bytes).unwrap().into())).unwrap();
+            assert!(matches!(next(&mut group_wire).await,Control::Ack{..}));
+            hub.route("group",Message::Text(Control::Finish{v:1,id}.text().into())).unwrap();
+            assert!(matches!(next(&mut group_wire).await,Control::Complete{..}));
+            assert_eq!(std::fs::read(inbox.join(name)).unwrap(),bytes);
+            assert!(private_wire.try_recv().is_err());
+        }
+        drop((group,private));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[tokio::test]
     async fn next_offer_uses_current_preference_on_a_live_connection() {
         use protocol::ResumeCapability::PerTransfer;

@@ -27,6 +27,16 @@ pub(crate) struct Relay {
 struct State {
     neighbours: BTreeMap<String, Neighbour>,
     seen: BTreeMap<Vec<u8>, Instant>,
+    routes: BTreeMap<String,GroupRoute>,
+}
+
+#[derive(Clone)]
+struct GroupRoute {
+    key:Vec<u8>,
+    via:String,
+    hops:u8,
+    role:u8,
+    seen:Instant,
 }
 
 struct Neighbour {
@@ -47,6 +57,7 @@ impl Drop for LinkGuard {
         if let Ok(mut state) = self.hub.state.lock() {
             if state.neighbours.get(&self.peer).is_some_and(|link| link.session == self.session) {
                 state.neighbours.remove(&self.peer);
+                state.routes.retain(|_,r| r.via!=self.peer);
             }
         }
     }
@@ -79,6 +90,7 @@ impl Relay {
         self.group_chat.remove(peer);
         if let Ok(mut state) = self.state.lock() {
             state.neighbours.remove(peer);
+            state.routes.retain(|_,r| r.via!=peer);
         }
     }
 
@@ -87,30 +99,60 @@ impl Relay {
     }
 
     pub(crate) fn originate(&self, local: &str, destination: &str, payload: &[u8]) -> Result<(), String> {
-        if payload.is_empty() || payload.len() > MAX_PAYLOAD || local.len() != 64 || destination.len() != 64 ||
-            !is_hex(local.as_bytes()) || !is_hex(destination.as_bytes()) || local == destination {
-            return Err("中继消息无效".into());
+        let group=payload.first().is_some_and(|b|(21..=24).contains(b));
+        if payload.is_empty() || payload.len()>if group{33_000}else{MAX_PAYLOAD} || local.len()!=64 || destination.len()!=64 ||
+            !is_hex(local.as_bytes()) || !is_hex(destination.as_bytes()) || local==destination {return Err("中继消息无效".into());}
+        let frame=encode(local,destination,payload,group)?;
+        let state=self.state.lock().map_err(|_|"中继状态不可用")?;
+        let sent=if group {send_group(&state,destination,"",frame)} else {relay(&state,destination,"",frame)};
+        if sent{Ok(())}else{Err("暂无中继链路".into())}
+    }
+
+    pub(crate) fn group_key(&self,id:&str)->Option<Vec<u8>> {
+        let s=self.state.lock().ok()?;
+        s.routes.get(id).filter(|r|r.role!=0 && r.seen.elapsed()<Duration::from_secs(20)
+            && s.neighbours.contains_key(&r.via)).map(|r|r.key.clone())
+    }
+
+    pub(crate) fn desktops(&self,local:&str)->Vec<String> {
+        let Ok(s)=self.state.lock() else {return Vec::new()};
+        s.routes.iter().filter(|(id,r)|local<id.as_str() && r.role==2 && r.seen.elapsed()<Duration::from_secs(20))
+            .map(|(id,_)|id.clone()).collect()
+    }
+
+    pub(crate) fn advertise(&self,local:&str,peer:&str,key:&[u8],name:&str) {
+        let Ok(s)=self.state.lock() else{return};
+        // The Android dialler probes first, so old relay-only clients never receive new traffic.
+        if !s.routes.get(peer).is_some_and(|r|r.via==peer && r.seen.elapsed()<Duration::from_secs(20)){return}
+        if let Some(link)=s.neighbours.get(peer){
+            let body=[&[20,2,key.len() as u8][..],key,name.as_bytes()].concat();
+            if let Ok(frame)=encode(local,peer,&body,false){let _=link.output.try_send(Message::Binary(frame.into()));}
         }
-        let mut nonce = [0u8; 16];
-        getrandom::fill(&mut nonce).map_err(|_| "中继随机数不可用")?;
-        let id: String = nonce.iter().map(|byte| format!("{byte:02x}")).collect();
-        let frame = [b"LMR1".as_slice(), &[8], local.as_bytes(), destination.as_bytes(), id.as_bytes(), payload].concat();
-        let state = self.state.lock().map_err(|_| "中继状态不可用")?;
-        if relay(&state, destination, "", frame) { Ok(()) } else { Err("暂无中继链路".into()) }
     }
 
     pub(crate) fn receive(
         &self, local: &str, peer: &str, session: &str, bytes: &[u8],
     ) -> Result<Option<(String, Vec<u8>)>, String> {
-        if !(HEADER + 1..=HEADER + MAX_PAYLOAD).contains(&bytes.len()) ||
-            &bytes[..4] != b"LMR1" || !(1..=8).contains(&bytes[4]) ||
-            !is_hex(&bytes[5..HEADER]) || bytes[5..69] == bytes[69..133] {
-            return Err("中继帧无效".into());
-        }
+        if bytes.len()<=HEADER{return Err("中继帧过短".into())}
+        let group=&bytes[..4]==b"LMG2" && (21..=24).contains(&bytes[HEADER]);
+        if bytes.len()>HEADER+(if group{33_000}else{MAX_PAYLOAD}) ||
+            (!group && (&bytes[..4]!=b"LMR1" || (21..=24).contains(&bytes[HEADER]))) || !(1..=8).contains(&bytes[4]) ||
+            !is_hex(&bytes[5..HEADER]) || bytes[5..69]==bytes[69..133]{return Err("中继帧无效".into())}
         let mut state = self.state.lock().map_err(|_| "中继状态不可用")?;
         let link = state.neighbours.get_mut(peer).filter(|link| link.session == session)
             .ok_or("中继连接已关闭")?;
         let now = Instant::now();
+        if group {
+            if !state.routes.get(peer).is_some_and(|r|r.via==peer && r.seen.elapsed()<Duration::from_secs(20)){
+                return Ok(None)
+            }
+            let dst=std::str::from_utf8(&bytes[69..133]).map_err(|_|"无效目标")?;
+            let src=std::str::from_utf8(&bytes[5..69]).map_err(|_|"无效来源")?;
+            if src==local{return Ok(None)}
+            if dst==local{return Ok(Some((src.into(),bytes[HEADER..].to_vec())))}
+            if bytes[4]>1 {let mut frame=bytes.to_vec();frame[4]-=1;send_group(&state,dst,peer,frame);}
+            return Ok(None)
+        }
         if now.duration_since(link.rate_at) >= Duration::from_secs(1) {
             link.rate_at = now;
             link.rate = 0;
@@ -126,6 +168,28 @@ impl Relay {
         let destination = std::str::from_utf8(&bytes[69..133]).map_err(|_| "中继目标无效")?;
         if destination == local {
             let source = std::str::from_utf8(&bytes[5..69]).map_err(|_| "中继来源无效")?;
+            if bytes[HEADER]==20 {
+                let body=&bytes[HEADER..];
+                if body.len()<5 || body.len()>360 || body[1]>2{return Ok(None)}
+                let len=body[2] as usize;
+                if !(64..=128).contains(&len) || body.len()<=3+len{return Ok(None)}
+                let public=&body[3..3+len];
+                let Ok(name)=std::str::from_utf8(&body[3+len..]) else{return Ok(None)};
+                if !crate::session_protocol::valid_name(name) || crate::session_protocol::fingerprint(public)!=source{return Ok(None)}
+                if bytes[4]==8 && source!=peer || bytes[4]<8 && !state.routes.get(peer).is_some_and(|r|r.via==peer){return Ok(None)}
+                state.routes.retain(|_,r|r.seen.elapsed()<Duration::from_secs(20));
+                if state.routes.len()>=64 && !state.routes.contains_key(source){return Ok(None)}
+                if state.routes.get(source).is_some_and(|r|r.via!=peer && r.hops>bytes[4] && r.seen.elapsed()<Duration::from_secs(8)){return Ok(None)}
+                state.routes.insert(source.into(),GroupRoute{key:public.into(),via:peer.into(),hops:bytes[4],role:body[1],seen:now});
+                if bytes[4]>1 {
+                    for (id,link) in &state.neighbours {
+                        if id==source || id==peer || !state.routes.get(id).is_some_and(|r|r.via==*id){continue}
+                        let mut next=bytes.to_vec();next[4]-=1;next[69..133].copy_from_slice(id.as_bytes());
+                        let _=link.output.try_send(Message::Binary(next.into()));
+                    }
+                }
+                return Ok(None)
+            }
             return Ok(Some((source.into(), bytes[HEADER..].to_vec())));
         }
         if bytes[4] > 1 {
@@ -135,6 +199,16 @@ impl Relay {
         }
         Ok(None)
     }
+}
+
+fn encode(local:&str,destination:&str,data:&[u8],group:bool)->Result<Vec<u8>,String>{
+    let mut nonce=[0u8;16];getrandom::fill(&mut nonce).map_err(|_|"中继随机数不可用")?;
+    let id:String=nonce.iter().map(|byte|format!("{byte:02x}")).collect();
+    Ok([(if group{b"LMG2"}else{b"LMR1"}).as_slice(),&[8],local.as_bytes(),destination.as_bytes(),id.as_bytes(),data].concat())
+}
+fn send_group(state:&State,dest:&str,ingress:&str,frame:Vec<u8>)->bool{
+    state.routes.get(dest).filter(|r|r.via!=ingress && r.seen.elapsed()<Duration::from_secs(20))
+        .and_then(|r|state.neighbours.get(&r.via)).is_some_and(|l|l.output.try_send(Message::Binary(frame.into())).is_ok())
 }
 
 fn relay(state: &State, destination: &str, ingress: &str, frame: Vec<u8>) -> bool {

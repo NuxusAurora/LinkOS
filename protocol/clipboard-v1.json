@@ -1,6 +1,13 @@
 {
   "version": 1,
-  "transport": "Authenticated pairing-v1 session over TLS 1.3/WSS or RFCOMM; either end explicitly sets shared clipboard for the current trusted peer",
+  "transport": "Direct pairing-v1 session or an authenticated end-to-end group endpoint across the trusted LinkOS mesh.",
+  "group": {
+    "membership": "Participating online endpoints include those reachable through authenticated intermediate neighbours. Endpoints advertise their local sharing state separately in each group connection.",
+    "controls": ["clipboard_mode", "clipboard (kind=text)", "clipboard_ack"],
+    "consent": "Group endpoints accept mode advertisements only. Reject clipboard_set and OTP frames on group sessions. Legacy direct-session setting commands cannot grant a new local group opt-in.",
+    "delivery": "A new copy fans out to the currently subscribed endpoints. Prefer the group subscription if private and group sessions coexist. A received native write is marked as remote and never becomes a new broadcast. No offline replay.",
+    "media": "Use one bounded native snapshot and independent transfer-v1 content offers and receipts. Only purpose=clipboard with an existing supported image/video MIME is a clipboard operation. Recheck the specific subscription, consent generation and local clipboard revision on commit. Revoking one recipient invalidates its lease."
+  },
   "media": "When transfer-v1 content capability is negotiated, the existing shared clipboard setting also permits one newly copied image/video via transfer-v1 offer.content purpose=clipboard. No change to text/OTP frames. Native adapters snapshot bounded media outside authorization locks, suppress remote writes, and invalidate late receives when local clipboard or consent/session changes. Windows uses PNG/DIB plus CF_HDROP for images and CF_HDROP for videos; Android uses read-only content URI with system clipboard grants. Private backing files remain while needed for paste; explicit save is a separate purpose and does not depend on clipboard consent.",
   "limits": {
     "text_utf8_bytes": 2048,
@@ -38,8 +45,8 @@
   },
   "rules": [
     "No messages before authenticated ready; both modes on required for data apply/send",
-    "Default off; one selected trusted phone per Windows clipboard",
-    "A user toggle sends clipboard_set. Desktop serializes either-end commands, persists the chosen phone and sends the actual setting back. Phone persists that result and replies with clipboard_mode, never another set. Mode advertisements on reconnect do not grant permission.",
+    "For the private compatibility session Windows retains one selected trusted phone. The group uses the local sharing preference, and a previously saved explicit off remains off",
+    "On the private session a user toggle sends clipboard_set. Desktop serializes either-end commands, persists the chosen phone and sends the actual setting back. Phone persists that result and replies with clipboard_mode, never another set. Mode advertisements on reconnect do not grant permission.",
     "A phone cannot replace another selected phone or disable its sharing. Failure to persist never enables sharing. Reconnect sends only mode advertisements, not new user commands.",
     "Unknown/duplicate fields and wrong JSON field types rejected",
     "Mode on responses only on transition to prevent negotiation loops",

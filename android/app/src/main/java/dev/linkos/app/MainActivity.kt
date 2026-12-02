@@ -48,6 +48,15 @@ class MainActivity : ComponentActivity() {
     private val pairing: PairingViewModel by viewModels()
     private var scanningQr = false
     private var pickingFile=false
+    private var pickingShared=false
+    private var pickRecipients=emptySet<String>()
+    private val chatCamera=dev.linkos.app.chat.ChatCamera(this,::sendAttachment) { failure ->
+        pickingFile=false
+        pickingShared=false
+        pickRecipients=emptySet()
+        if(failure!=null)pairing.controller.message(failure)
+        releaseIfStopped()
+    }
     private var pendingBackground=false
     private var backgroundPrompted=false
     private var chatRequest by mutableStateOf(0)
@@ -82,6 +91,9 @@ class MainActivity : ComponentActivity() {
         requested = savedInstanceState?.getBoolean("permissionRequested") ?: false
         scanningQr = savedInstanceState?.getBoolean("scanningQr") ?: false
         if (scanningQr) pairing.runtime.foregroundStarted(this, true)
+        chatCamera.restore(savedInstanceState)
+        pickRecipients=savedInstanceState?.getStringArrayList("chatRecipients")?.toSet().orEmpty()
+        pickingShared = savedInstanceState?.getBoolean("pickingShared") ?: false
         pickingFile = savedInstanceState?.getBoolean("pickingFile") ?: false
         pendingBackground = savedInstanceState?.getBoolean("pendingBackground") ?: false
         backgroundPrompted = savedInstanceState?.getBoolean("backgroundPrompted") ?: false
@@ -108,6 +120,15 @@ class MainActivity : ComponentActivity() {
             val captureActive by captureFlow.collectAsStateWithLifecycle(initialValue=false)
             var tab by rememberSaveable { mutableStateOf(0) }
             var page by rememberSaveable { mutableStateOf<PhoneAction?>(null) }
+            var pickTarget by rememberSaveable { mutableStateOf<String?>(null) }
+            var pickImage by rememberSaveable { mutableStateOf(false) }
+            androidx.compose.runtime.LaunchedEffect(pickTarget,pairingState.connectedId,pairingState.busy) {
+                val target=pickTarget ?: return@LaunchedEffect
+                if(pairingState.connectedId==target) {
+                    pickTarget=null
+                    pickFile(pickImage)
+                } else if(!pairingState.busy){pickTarget=null}
+            }
             var returnToDeviceManager by rememberSaveable { mutableStateOf(false) }
             val closePage = {
                 page = if (page == PhoneAction.Add && returnToDeviceManager) PhoneAction.Devices else null
@@ -243,6 +264,10 @@ class MainActivity : ComponentActivity() {
                             permissions=permissionStates,onPermission=::openPermissionSettings)
                         else if(tab==0)DeviceHome(pairingState,transferState,clipboard,notifications,navigate,::pickFile,
                             remoteNotifications = remoteNotifications, onClipboard = pairing.runtime::setClipboard,
+                            onPickDevice={device,image ->
+                                if(device.deviceId==pairingState.connectedId)pickFile(image)
+                                else {pickImage=image;pickTarget=device.deviceId;pairing.controller.resume(device)}
+                            },
                             onNotifications = { enabled ->
                                 runCatching { pairing.runtime.notificationAccess.setEnabled(enabled) }
                                     .onFailure { pairing.controller.message("通知设置无法保存") }
@@ -251,7 +276,7 @@ class MainActivity : ComponentActivity() {
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
                             onConnection={page=PhoneAction.Devices},transfer=transferState,receivedFilesRequest=receivedFilesRequest,
-                            shared=sharedChatState,onMembers=pairing.runtime.sharedChat::select,
+                            onTakePhoto=::takeChatPhoto,onPickShared={pickAttachment(it,true)},shared=sharedChatState,onSwitchPeer=pairing.controller::resume,
                             onCancelConnection=pairing.controller::cancelPairingAttempt,
                             onSendShared={try { pairing.runtime.sharedChat.send(it); true }
                                 catch(e: Exception) { pairing.controller.message(e.message ?: "消息发送失败"); false }})
@@ -262,7 +287,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
-                ReceiveFileSheet(transferState,onAccept=pairing.files::accept,onReject=pairing.files::reject)
+                if(transferState.phase=="offered")ReceiveFileSheet(transferState,onAccept=pairing.files::accept,onReject=pairing.files::reject)
+                else sharedChatState.offers.firstOrNull()?.let { offer ->
+                    ReceiveFileSheet(offer,onAccept={pairing.runtime.sharedChat.receiveDecision(offer,true)},
+                        onReject={pairing.runtime.sharedChat.receiveDecision(offer,false)})
+                }
             }
         }
     }
@@ -309,9 +338,9 @@ class MainActivity : ComponentActivity() {
         restoreBackground()
     }
     override fun onStop() { if (pairing.state.value.bluetoothPairingQr) pairing.controller.cancelPairing(); foreground = false; if(!scanningQr && !pickingFile && !pendingBackground && !permissionSetup.busy) pairing.runtime.foregroundStarted(this,false); super.onStop() }
-    override fun onDestroy(){pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
+    override fun onDestroy(){if(isFinishing)chatCamera.discard();pairing.runtime.foregroundStarted(this,false);super.onDestroy()}
     private fun releaseIfStopped(){if(!foreground && !scanningQr && !pickingFile && !pendingBackground && !permissionSetup.busy)pairing.runtime.foregroundStarted(this,false)}
-    override fun onSaveInstanceState(outState: Bundle) { outState.putBoolean("scanningQr",scanningQr); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
+    override fun onSaveInstanceState(outState: Bundle) { chatCamera.save(outState);outState.putStringArrayList("chatRecipients",ArrayList(pickRecipients)); outState.putBoolean("scanningQr",scanningQr); outState.putBoolean("permissionRequested", requested); outState.putBoolean("pickingFile",pickingFile); outState.putBoolean("pickingShared",pickingShared); outState.putBoolean("pendingBackground",pendingBackground); outState.putBoolean("backgroundPrompted",backgroundPrompted); super.onSaveInstanceState(outState) }
 
     private fun hasPermissions() = permissions.all { ContextCompat.checkSelfPermission(this, it) == PackageManager.PERMISSION_GRANTED }
     private fun hasSmsPermission()=ContextCompat.checkSelfPermission(this,Manifest.permission.RECEIVE_SMS)==PackageManager.PERMISSION_GRANTED
@@ -320,14 +349,39 @@ class MainActivity : ComponentActivity() {
         if(hasSmsPermission()){pairing.runtime.setOtp(true);return}
         smsPermission.launch(Manifest.permission.RECEIVE_SMS)
     }
-    private fun sendSelected(uri:Uri?){
-        pickingFile=false
-        if(uri!=null) try {pairing.files.send(pairing.fileAccess.selected(uri))} catch(e:Exception) {val message=e.message?:"无法读取所选文件，请重新选择";pairing.files.message(message);pairing.controller.message(message)}
-        if(!foreground)pairing.runtime.foregroundStarted(this,false)
+    private fun sendAttachment(open:()->dev.linkos.core.SelectedFile) {
+        if(pickingShared)pairing.runtime.sharedChat.sendFile(pickRecipients,open)
+        else {
+            val recipient=pickRecipients.singleOrNull() ?: error("原会话已结束")
+            val file=open()
+            try {pairing.files.sendTo(recipient,file)}catch(e:Exception){file.release();throw e}
+        }
     }
-    private fun pickFile(image:Boolean){
-        if(pickingFile)return
-        pickingFile=true
+    private fun sendSelected(uri:Uri?){
+        try {
+            if(uri!=null)sendAttachment { pairing.fileAccess.selected(uri) }
+        } catch(e:Exception) {
+            val message=e.message?:"无法读取所选文件，请重新选择"
+            pairing.files.message(message);pairing.controller.message(message)
+        } finally {
+            pickingFile=false;pickingShared=false;pickRecipients=emptySet()
+            releaseIfStopped()
+        }
+    }
+    private fun startAttachment(shared:Boolean):Boolean {
+        if(pickingFile)return false
+        pickRecipients=if(shared)pairing.runtime.sharedChat.state.value.online.toSet()
+            else setOfNotNull(pairing.files.state.value.connectedId)
+        if(pickRecipients.isEmpty()){pairing.controller.message("请先连接聊天设备");return false}
+        pickingFile=true;pickingShared=shared
+        return true
+    }
+    private fun takeChatPhoto(shared:Boolean) {
+        if(startAttachment(shared))chatCamera.start()
+    }
+    private fun pickFile(image:Boolean)=pickAttachment(image,false)
+    private fun pickAttachment(image:Boolean,shared:Boolean){
+        if(!startAttachment(shared))return
         try {
             if(image)imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             else filePicker.launch(arrayOf("*/*"))
