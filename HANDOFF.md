@@ -1,3 +1,5 @@
+2026-12-02 本地试用分发 #1573 完成。源码 `7201daae` 已覆盖安装至日常 Windows 和小米 M786BC，均为 0.2.41，手机为 code44。两端原绑定已通过 Wi-Fi 重连，Windows 主窗口和本机 API、手机启动通过。摘要与清理见[试用安装记录](docs/verification/Screen_Quick_Options_2026-12-02.md#本地试用安装)。[RD-136](docs/verification/Real_Device_Pending.md#rd-136--屏幕投屏选项与反向桌面中文键盘待用户集中真机测试) 保留实际功能验收。
+
 2026-12-02 安卓屏幕投屏支持单击进入系统确认、长按调整默认开启的控制和声音并打开控制权限。反向桌面的紧凑键盘支持离线拼音和电脑端退格，实现 `07973afe`。#1570 API36 首页、真实 TLS 与 Windows 原生输入联测通过。全量 lint 仍报既有的耳机权限问题，实体待 [RD-136](docs/verification/Real_Device_Pending.md#rd-136--屏幕投屏选项与反向桌面中文键盘待用户集中真机测试)。[验证与解耦记录](docs/verification/Screen_Quick_Options_2026-12-02.md)
 
 2026-12-01 移除 Android 和 Windows「任务接力」页面及电脑本机 `/v1/relay`。最初实现 `b7c7463`，集成 `964262d`。系统分享「LinkOS 发送到设备」沿用原组件标识，文本走聊天，文件走收件。限定解耦复核通过，分享页仅负责确认目标和分享批次，认证、回执、存储及取消归原控制器。两端保留现有导航和控件，API36 及 Edge 已检查受影响界面。
