@@ -24,7 +24,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
     onBluetooth: (TrustedComputer) -> Unit, onAutomatic: () -> Unit, onPermission: () -> Unit,
     onSettings: () -> Unit, hasPermissions: Boolean, onKey: (String) -> Unit,
     ownName:String="我的手机",onOwnName:(String)->Unit={},onRename:(String,String)->Unit={_,_->},showConfiguration:Boolean=true,
-    onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onUsb:(TrustedComputer)->Unit={},onShowPairing:()->Unit={},onHidePairing:()->Unit={},onShowBluetoothPairing:()->Unit={},speedPanel:@Composable ()->Unit={}) {
+    onTransport:(TrustedComputer,Boolean)->Unit={_,_->},onUsb:(TrustedComputer)->Unit={},onShowPairing:()->Unit={},onHidePairing:()->Unit={},speedPanel:@Composable ()->Unit={}) {
     if (state.pairingQr.isNotEmpty()) {
         val hint = if (!state.bluetoothPairingQr) "同一 Wi-Fi 下也可输入配对码 ${state.peerCode}" else when {
             !state.policy.bluetooth -> "连接前请开启 LinkOS 蓝牙通道"
@@ -90,8 +90,7 @@ fun PairingScreen(state: PairingState, onScan: () -> Unit, onConnect: (TrustedCo
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onScan, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("扫码绑定") }
                 OutlinedButton(onClick = { keyGeneration++; keyDialog = true }, enabled = !state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)) { Text("输入配对码") }
-                OutlinedButton(onClick=onShowPairing,enabled=!state.busy && state.loaded && state.policy.wifi){Text("显示二维码")}
-                OutlinedButton(onClick=onShowBluetoothPairing, enabled=state.loaded) { Text("蓝牙二维码") }
+                OutlinedButton(onClick=onShowPairing,enabled=!state.busy && state.loaded && (state.policy.wifi || state.policy.bluetooth)){Text("显示二维码")}
                 if(state.devices.isNotEmpty()) TextButton(onClick = if(state.automaticPaused) onAutomatic else onDisconnect) {
                     Text(if(state.automaticPaused) "恢复自动连接" else "暂停连接")
                 }

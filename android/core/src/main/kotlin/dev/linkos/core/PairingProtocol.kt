@@ -91,7 +91,7 @@ object PairingProtocol {
             validateEndpoint(t.endpoint)
         }
         if ("alternate_endpoint" in f) {
-            validateEndpoint(t.alternateEndpoint)
+            if (t.alternateEndpoint == ANDROID_PEER_BLUETOOTH_INVITE) require(t.endpoint.startsWith("wss://")) else validateEndpoint(t.alternateEndpoint)
             require(UsbTransport.kind(t.endpoint) != UsbTransport.kind(t.alternateEndpoint)) { "备用地址必须使用另一种通道" }
         }
         require(t.expires > now && t.expires <= now + 120) { "二维码已过期或时间不一致，请在电脑重新生成" }
@@ -101,7 +101,7 @@ object PairingProtocol {
         require(validName(t.name) && validId(t.serverId) && decode(t.token).size == 32)
         validateEndpoint(t.endpoint)
         if(t.alternateEndpoint.isNotEmpty()) {
-            validateEndpoint(t.alternateEndpoint)
+            if (t.alternateEndpoint == ANDROID_PEER_BLUETOOTH_INVITE) require(t.endpoint.startsWith("wss://")) else validateEndpoint(t.alternateEndpoint)
             require(UsbTransport.kind(t.endpoint) != UsbTransport.kind(t.alternateEndpoint))
         }
         require(t.expires > now && t.expires <= now + 120) { "绑定凭据已过期" }

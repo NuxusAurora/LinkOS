@@ -56,3 +56,6 @@ incoming认证Job由Controller登记；解绑先取消并join迟到可信库写�
 ## Android Wi-Fi 五位码
 
 PairingController 在 Wi-Fi 二维码邀请生成时同时签发随机五位码，关闭时一并撤销。PeerCodeDiscovery 在原 UDP 53318 监听内处理有界 SPAKE2 消息，复用 PairingKeyProtocol 双向证明与加密邀请，一票五次启动。PairingKeyClient 完成查找后走原 TLS pin、签名、Room 信任与单次令牌流程。蓝牙二维码和 Windows 数字码仍走原入口。API36 AndroidPeerDeviceTest 在两个独立身份间用五位码配对，再验证双向数据、重连和撤销。
+
+### 统一配对二维码
+手机的「显示二维码」按当前通道创建一次性邀请。Wi-Fi 可用且蓝牙开启时，LAN 为 endpoint，alternate_endpoint 为 Android 蓝牙邀请标记。PairingProbe 并发打开两条启用的链路并核对设备指纹，凭据只提交给选定链路。PeerPairingTicket 固定票据可接受的传输方式，蓝牙邀请标记不得写入可信地址。在 PairingControllerTest 复测取消、身份错误、慢 Wi-Fi 和重连；API36 PeerPairingUiDeviceTest 从屏幕图像解码。#1467 通过，实体双无线并发待集中验收。

@@ -50,9 +50,9 @@ class PeerPairingUiDeviceTest {
             click("＋ 添加");node("添加设备")
             val originalPolicy = runtime.controller.state.value.policy
             try {
-                i.runOnMainSync { runtime.setTransports(originalPolicy.wifi, false) }
-                click("蓝牙二维码")
-                node("连接前请开启 LinkOS 蓝牙通道")
+                i.runOnMainSync { runtime.setTransports(false, true) }
+                click("显示二维码")
+                node("LinkOS 绑定二维码")
                 val state = runtime.controller.state.value
                 val address = PairingProtocol.parseQr(state.pairingQr, System.currentTimeMillis()/1000).endpoint
                 assertEquals(PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE, address)

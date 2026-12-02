@@ -6,18 +6,28 @@ import java.security.SecureRandom
 /** Ephemeral invitation; wall time is display/interoperability only, expiry is monotonic. */
 class PeerPairingTicket(private val nanos:()->Long=System::nanoTime) {
     private var token=""
+    private var acceptsWifi=false
+    private var acceptsBluetooth=false
     private var deadline=0L
-    fun create(name:String,id:String,endpoint:String,now:Long):String {
+    fun create(name:String,id:String,endpoint:String,now:Long, bluetoothAlternate:Boolean=false):String {
         require(PairingProtocol.validName(name) && PairingProtocol.validId(id))
         if (endpoint != PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE) {
             PairingProtocol.validateEndpoint(endpoint)
             require(endpoint.startsWith("wss://"))
         }
+        acceptsWifi=endpoint.startsWith("wss://")
+        acceptsBluetooth=bluetoothAlternate || endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
         token=nonce();deadline=nanos()+120_000_000_000L
-        return Gson().toJson(mapOf("v" to 1,"name" to name,"server_id" to id,"endpoint" to endpoint,"token" to token,"expires" to now+120))
+        val fields = mutableMapOf<String,Any>("v" to 1,"name" to name,"server_id" to id,"endpoint" to endpoint,"token" to token,"expires" to now+120)
+        if (bluetoothAlternate) fields["alternate_endpoint"] = PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
+        return Gson().toJson(fields)
     }
     fun expired() = token.isNotEmpty() && nanos() >= deadline
     fun valid()=token.isNotEmpty() && !expired()
+    fun consume(value:String, bluetooth:Boolean):Boolean {
+        if (!(if (bluetooth) acceptsBluetooth else acceptsWifi)) return false
+        return consume(value)
+    }
     fun consume(value:String):Boolean {
         if(!valid() || !java.security.MessageDigest.isEqual(value.toByteArray(),token.toByteArray()))return false
         clear();return true

@@ -72,7 +72,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         mutable.value = state.value.copy(localBluetoothReady = ready)
         if (!ready && state.value.bluetoothPairingQr) issuePairing(PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE)
     }
-    fun showPairing() = showPairing(bluetooth = false)
+    fun showPairing() = showPairing(bluetooth = !state.value.policy.wifi || state.value.localEndpoint.isEmpty())
     fun showBluetoothPairing() = showPairing(bluetooth = true)
     private fun showPairing(bluetooth: Boolean) {
         val snapshot = state.value
@@ -96,7 +96,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             try {
                 val key=withContext(cryptoDispatcher){identity.publicKey(checkedDevices().isNotEmpty())}
                 if (current != offerGeneration) return@launch
-                val qr=peerTicket.create(deviceName(),PairingProtocol.fingerprint(key),endpoint,now())
+                val qr=peerTicket.create(deviceName(),PairingProtocol.fingerprint(key),endpoint,now(), endpoint.startsWith("wss://") && state.value.policy.bluetooth)
                 offerPending=false
                 val code = if (endpoint.startsWith("wss://")) java.security.SecureRandom().nextInt(100000).toString().padStart(5, '0') else ""
                 mutable.value=state.value.copy(pairingQr=qr,peerCode=code,message="等待另一台设备扫码")
@@ -153,7 +153,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 require(saved!=null || devices.size<64)
                 if(auth.mode=="resume")require(saved!=null && saved.publicKey==auth.public_key && !state.value.automaticPaused)
                 else require(auth.mode=="pair" && invitation==offerGeneration &&
-                    state.value.bluetoothPairingQr==bluetooth && peerTicket.consume(auth.token))
+                    peerTicket.consume(auth.token, bluetooth))
                 val addresses = TransportPolicy.endpoints(saved?.endpoint.orEmpty(), saved?.alternateEndpoint.orEmpty(), endpoint)
                 TrustedComputer(id,auth.name,auth.public_key,endpoint,now(),addresses.firstOrNull { it != endpoint }.orEmpty())
             }
@@ -404,10 +404,23 @@ class PairingController(private val store: ComputerStore, private val identity: 
               }
               return@launch
           }
+          val race = target.token.isNotEmpty() && routes.size == 2 &&
+              routes.any { it.endpoint.startsWith("wss://") } && routes.any { it.endpoint.startsWith("bt://") }
+          val selected = if (race) try {
+              openPairingRoute(routes, transport)
+          } catch (e: CancellationException) { throw e }
+          catch (e: Exception) {
+              if (current == generation) {
+                  activeTarget = null
+                  mutable.value = state.value.copy(busy = false, message = e.message ?: "连接失败")
+              }
+              return@launch
+          } else null
+          val attempts = selected?.let { listOf(it.first) + routes.filter { route -> route != it.first && route.endpoint != PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE } } ?: routes
           var resumeTarget = target
-          for ((index, candidate) in routes.withIndex()) {
+          for ((index, candidate) in attempts.withIndex()) {
             val route = candidate.copy(token = resumeTarget.token, expires = resumeTarget.expires)
-            var opened: SecureConnection? = null
+            var opened: SecureConnection? = if (index == 0) selected?.second else null
             var credentialsSent = false
             var authenticated = false
             var attached = false
@@ -421,7 +434,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 val key = withContext(cryptoDispatcher) { identity.publicKey(devices.isNotEmpty()) }
                 val bluetoothInvite = route.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE
                 val bluetoothPeer = bluetoothInvite || PairingProtocol.isAndroidPeerBluetooth(route.endpoint)
-                val socket = withTimeout(if (bluetoothInvite) 33_000L else 15_000L) { transport.open(route) }
+                val socket = opened ?: withTimeout(if (bluetoothInvite) 33_000L else 15_000L) { transport.open(route) }
                 opened = socket; connection = socket
                 val endpoint = if (bluetoothInvite) {
                     require(PairingProtocol.isAndroidPeerBluetooth(socket.observedEndpoint))
@@ -451,7 +464,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 }
                 val old = devices.find { it.deviceId == target.serverId }
                 val addresses = TransportPolicy.endpoints(old?.endpoint.orEmpty(), old?.alternateEndpoint.orEmpty(),
-                    target.endpoint.takeUnless { bluetoothInvite }.orEmpty(), target.alternateEndpoint, endpoint)
+                    target.endpoint.takeUnless { bluetoothInvite }.orEmpty(), target.alternateEndpoint.takeUnless { it == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE }.orEmpty(), endpoint)
                 store.save(TrustedComputer(target.serverId, old?.deviceName ?: target.name, PairingProtocol.b64(socket.serverPublicKey), addresses.first(), now(), addresses.getOrElse(1) { "" }))
                 val saved = checkedDevices()
                 ensureActive()
@@ -489,8 +502,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 opened?.close()
                 if (generation == current) { connection = null; mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false,androidPeer=false) }
             }
-            if (retry && generation == current && index == routes.lastIndex) softBus.recoverableFailure(target.serverId)
-            if (!retry || generation != current || index == routes.lastIndex) break
+            if (retry && generation == current && index == attempts.lastIndex) softBus.recoverableFailure(target.serverId)
+            if (selected != null && !authenticated || !retry || generation != current || index == attempts.lastIndex) break
             message("当前通道不可用，正在尝试另一已开启通道；中断的文件需重新发送")
           }
           if (generation == current) activeTarget = null

@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
                             onSettings={startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))},hasPermissions=hasPermissions(),
                             onKey=pairing.controller::pairKey,ownName=deviceName,onOwnName=pairing.runtime::setDeviceName,onRename=pairing.controller::rename,showConfiguration=false,onTransport=::switchTransport,onUsb={pairing.controller.switchUsb(it)},
                             onShowPairing=pairing.controller::showPairing,onHidePairing=pairing.controller::cancelPairing,
-                            onShowBluetoothPairing=pairing.controller::showBluetoothPairing,speedPanel={
+                            speedPanel={
                                 val runtime=pairing.runtime
                                 val resume=runtime.resumeEnabled.collectAsStateWithLifecycle().value
                                 Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
