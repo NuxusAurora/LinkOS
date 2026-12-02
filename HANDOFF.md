@@ -1217,3 +1217,9 @@ Windows 文件记录的接收设置、Android 设备管理提供测速与大文�
 第一阶段最终票 #1461，官方 API36 模拟器及 Windows 隔离宿主。两个真实 Keystore/Room 身份以五位码配对并互传、重连、解绑。电脑发起内存基准及同文件往返，两端收到结果。80 MiB 手机上传与电脑下载分别中断并从非零偏移重传，均完成 SHA-256 校验。独立桌面 EXE 的 API 默认关闭续传，设为开启后回读一致。配套 Android 两 APK、216 项 core、26 项 Windows 传输及 6 项 API 回归、前端构建和 39 项测试通过。#1458 修正应用层 JSON 依赖，#1459 补好模拟视频及隔离收件目录后通过单向恢复；#1460 修正新增仪器方法返回类型后以 #1461 为准。安卓出码界面已检查；实体无线速率、真实双手机及不同桌面 DPI 待集中。源码职责复核覆盖配对控制器、发现适配器、测速专用会话及现有文件引擎；UI 仅读取结果并发起命令。
 
 统一配对码在 codex/mixed-mesh 第一阶段 #1467 通过。四节点转发仅核心夹具通过，剪贴板和通知的实际多跳收发仍在开发。
+
+混合链路中继的 Android 和 Windows 端点协议已通过同一互操作向量。#1470 Windows 293 通过、31 忽略。#1471 Android 221 通过，含四节点内存链路。工作位于 codex/mixed-mesh，真实无线多链路和现有剪贴板及通知控制器尚未接通。维护见 .agents/skills/linkos-feature-maintenance/references/softbus-core.md。
+
+会话消息也纳入中继开发。#1472 通过 Android 四节点内存消息、回执和去重验证，Windows 协议回归 294 通过、31 忽略。开发入口及实际范围见 .agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md 的多设备共享会话消息节。
+
+混合中继在 Android 与 Windows 的正式 TLS 会话入口接入。#1475 Windows 294 项通过，#1476 Android API36 四项通过，包括同时保持两个真实回环 WSS、密文转发、去重和撤销关链。限定解耦通过。端点业务发起、本机业务投递、聊天成员分发和实体蓝牙加 Wi-Fi 四机尚待验证和接入，详见软总线指导。

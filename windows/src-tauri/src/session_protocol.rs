@@ -9,6 +9,7 @@ pub const QR_TTL: u64 = 120;
 pub const NAME_SYNC_ALPN: &[u8] = b"linkos-name-sync-v1";
 pub const CONTENT_ALPN: &[u8] = b"linkos-content-v1";
 pub const CALL_NOTIFICATIONS_ALPN: &[u8] = b"linkos-call-notifications-v1";
+pub const MESH_ALPN: &[u8] = b"linkos-mesh-v1";
 pub const ROUTE_SWITCH_ALPN: &[u8] = b"linkos-route-switch-v1";
 #[derive(Serialize,Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -99,8 +100,20 @@ pub fn transcript(server_id: &str, challenge: &str, auth: &Auth) -> Vec<u8> {
     format!("LinkOS/auth/v1\n{}\n{}\n{}\n{}\n{}\n{}\n", server_id, challenge, auth.mode, auth.public_key, b64(auth.name.as_bytes()), auth.token).into_bytes()
 }
 pub fn verify(server_id: &str, challenge: &str, auth: &Auth) -> Result<String, String> {
-    if auth.v != 1 || !valid_name(&auth.name) || !matches!(auth.mode.as_str(), "pair" | "resume") ||
-        (auth.mode == "resume" && !auth.token.is_empty()) || (auth.mode == "pair" && decode(&auth.token)?.len() != 32) {
+    verify_mode(server_id, challenge, auth, false)
+}
+pub fn verify_mesh(server_id: &str, challenge: &str, auth: &Auth) -> Result<String, String> {
+    if auth.mode != "mesh_resume" { return Err("无效中继认证".into()); }
+    verify_mode(server_id, challenge, auth, true)
+}
+fn verify_mode(server_id: &str, challenge: &str, auth: &Auth, mesh: bool) -> Result<String, String> {
+    let token_valid = match auth.mode.as_str() {
+        "pair" => decode(&auth.token)?.len() == 32,
+        "resume" => auth.token.is_empty(),
+        "mesh_resume" => mesh && auth.token.is_empty(),
+        _ => false,
+    };
+    if auth.v != 1 || !valid_name(&auth.name) || !token_valid {
         return Err("无效认证消息".into());
     }
     let key = public_key(&auth.public_key)?;

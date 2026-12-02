@@ -1648,3 +1648,9 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 安卓互配时一端生成 Wi-Fi 绑定二维码和五位码，另一端选择输入配对码。功能和复测入口见文件维护及 Android 互连指导。
 
 模拟器复验用 API36 和 Windows 隔离测试宿主。运行 Rust 忽略用例 session::tests::android_lan_speed_resume_host，LINKOS_BRIDGE_OUTPUT 指向本轮专用目录，将生成的 bridge.json 复制到模拟器应用私有 files/lan-transfer-bridge.json。运行 LanTransferDeviceTest#speedAndInterruptedUpload；结束后在宿主目录创建 stop 并检查宿主退出码。AndroidPeerDeviceTest 的双身份用例需预置合法短视频 files/album-test.mp4。
+
+混合链路中继开发中。纯协议回归在取号后运行 Android `:core:test` 和 Windows `cargo test --manifest-path windows/src-tauri/Cargo.toml --bin linkos`。互操作向量见 `protocol/mesh-crypto-v1.json`，当前范围见[软总线指导](.agents/skills/linkos-feature-maintenance/references/softbus-core.md#混合链路中继开发中)。
+
+会话消息中继的 #1472 在同一 Android 核心和 Windows 单元测试入口验证。范围见[聊天维护指导](.agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md#多设备共享会话消息开发中)。
+
+中继链路回归使用 Android MeshRelayDeviceTest、PeerPairingUiDeviceTest、AndroidPeerBluetoothDeviceTest，以及 Windows session::tests::real_tls_pair_replay_resume_revoke_and_shutdown。API36 使用 emulator-5580，真实双无线仍须两阶段取号验证。

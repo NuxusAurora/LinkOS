@@ -115,3 +115,9 @@ cd8a50b/#1069实际API36原生两项及面板预览通过；用户本轮仅更�
 原生泵在对端EOF时显式shutdown Duplex写半部，不能只drop split半部使会话等待；WinRT公布地址前复用原endpoint严格校验，非法驱动地址进入后备。官方API语义参考https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-socket-options 与 https://learn.microsoft.com/en-us/windows/win32/bluetooth/bluetooth-and-wsaqueryset-for-set-service 。
 
 Windows 主窗和小球共用 chat.ts 输入框。PNG paste 按收件人暂存，可移除；发送调用 chat_send_screenshot，限制 16 MiB，使用 send_tracked 跟踪普通附件并在终态释放临时目录。文字仍走 chat_send。
+
+### 多设备共享会话消息（开发中）
+
+用户将会话消息纳入多设备中继，与共享剪贴板、通知并行。共享范围按显式加入会话的已绑定设备确定，初始范围为加入后的新文本和逐设备回执。现有私聊记录按原设备保留。中继节点参与转发本身不授予会话成员权限。
+
+端点的 MeshControlSession 与 Windows mesh_crypto 复用 chat-v1 的 chat 和 chat_ack 校验。按原始已认证发送者及消息 ID 去重，回执归原始接收设备。Android 四节点测试经两个中继送达消息并返回回执，同一消息重新加密后再到达仍只显示一次。票 #1472 Android 221 项通过，Windows 294 项通过、31 项忽略。会话成员选择、多端分发、两端聊天页面和真实链路仍待接入。

@@ -19,6 +19,8 @@ object PairingProtocol {
     const val NAME_SYNC_ALPN="linkos-name-sync-v1"
     const val CONTENT_ALPN="linkos-content-v1"
     const val CALL_NOTIFICATIONS_ALPN="linkos-call-notifications-v1"
+    const val MESH_ALPN = "linkos-mesh-v1"
+    const val ANDROID_MESH_ALPN = "linkos-android-mesh-v1"
     const val ROUTE_SWITCH_ALPN="linkos-route-switch-v1"
     const val ANDROID_PEER_BLUETOOTH_ALPN = "linkos-android-peer-bt-v1"
     const val ANDROID_PEER_BLUETOOTH_INVITE = "bt://bonded/linkos-peer"
@@ -116,9 +118,9 @@ object PairingProtocol {
         require(key.params.curve.field.fieldSize == 256)
         return key
     }
-    fun verify(serverId: String, challenge: String, auth: AuthMessage): Boolean = runCatching {
+    fun verify(serverId: String, challenge: String, auth: AuthMessage, allowMesh: Boolean = false): Boolean = runCatching {
         require(auth.v == 1 && validName(auth.name))
-        require((auth.mode == "pair" && decode(auth.token).size == 32) || (auth.mode == "resume" && auth.token.isEmpty()))
+        require((auth.mode == "pair" && decode(auth.token).size == 32) || ((auth.mode == "resume" || allowMesh && auth.mode == "mesh_resume") && auth.token.isEmpty()))
         Signature.getInstance("SHA256withECDSA").run { initVerify(publicKey(auth.public_key)); update(transcript(serverId, challenge, auth)); verify(decode(auth.signature)) }
     }.getOrDefault(false)
 }

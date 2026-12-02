@@ -7,6 +7,9 @@ mod pairing_key;
 mod identity;
 mod trust;
 mod session;
+mod mesh_relay;
+#[cfg(test)]
+mod mesh_crypto;
 mod lan_addresses;
 mod transfer_protocol;
 mod transfer;

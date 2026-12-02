@@ -25,7 +25,7 @@ class AndroidPeerListener(
     private val sockets=ConcurrentHashMap.newKeySet<SSLSocket>()
     private var host=""
     private var certificateAt=0L
-    private val slots=Semaphore(2)
+    private val slots=Semaphore(8)
     fun networkChanged(){if(enabled){active(false);active(true)}}
     fun active(value:Boolean) {
         if(enabled==value)return
@@ -86,6 +86,7 @@ class AndroidPeerListener(
         val pending=java.util.concurrent.atomic.AtomicInteger()
         val raw=object:SecureConnection {
             override val androidPeerV1=true
+            override val meshV1=capabilities.mesh
             override val resumeFilesV1=capabilities.resumeFiles
             override val peerNotificationsV1=capabilities.notifications
             override val nameSyncV1=capabilities.names
@@ -100,9 +101,25 @@ class AndroidPeerListener(
             override suspend fun flush(){withTimeout(1_000){while(pending.get()>0)delay(1)}}
             override fun send(text:String){val bytes=text.toByteArray();require(bytes.size<=4096);enqueue(1,bytes)}
             override fun sendBinary(bytes:ByteArray){require(bytes.size in 1..TransferProtocol.HEADER+TransferProtocol.CHUNK);enqueue(2,bytes.copyOf())}
-            override fun close(){runCatching {socket.close()};inbox.close();outgoing.close()}
+            override fun close() {
+                inbox.close()
+                outgoing.cancel()
+            }
         }
-        val writer=launch {try {for(frame in outgoing){PeerWebSocket.write(output,frame);pending.decrementAndGet()}}finally {raw.close()}}
+        val writer = launch {
+            try {
+                for (frame in outgoing) {
+                    PeerWebSocket.write(output, frame)
+                    pending.decrementAndGet()
+                }
+            } finally {
+                // Closing can be requested from Main (e.g. revoke). Keep TLS
+                // I/O on the socket owner, and explicitly end the WebSocket.
+                raw.close()
+                runCatching { PeerWebSocket.write(output, PeerWebSocket.Frame(8, byteArrayOf(3, -24))) }
+                runCatching { socket.close() }
+            }
+        }
         var owner:Job?=null
         try {
             owner=withContext(Dispatchers.Main.immediate){controller.incoming(raw,socket.inetAddress.hostAddress!!)}

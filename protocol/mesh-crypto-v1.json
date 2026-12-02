@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "status": "Live authenticated transit and endpoint crypto. Live business delivery is pending.",
+  "relay_link": {
+    "capabilities": "Wi-Fi opt-in header X-LinkOS-Mesh: 1. Use linkos-mesh-v1 for Windows RFCOMM and linkos-android-mesh-v1 for Android RFCOMM. Legacy ALPN values remain valid.",
+    "authentication": "Use a fresh LinkOS auth challenge with signed mesh_resume mode and an empty token. Accept only a locally saved identity. Use a dedicated link after ready. No trust writes or business hub attachments.",
+    "frame": "LMR1 magic, one hop-budget byte in 1..8, 64 ASCII lowercase hex source identity, 64 ASCII lowercase hex destination identity, 32 ASCII lowercase hex random packet ID, 1..4400 opaque bytes.",
+    "routing": "Do not revisit the ingress link. Prefer the direct destination; otherwise send to eligible neighbours with a decremented budget. Keep a bounded seen set indexed by source and packet ID. Transport source fields are routing hints only; verify endpoint identity before business delivery."
+  },
+  "handshake": {
+    "identity": "SHA-256 of trusted P-256 SPKI in lowercase hex. Obtain the verification key from local trust.",
+    "points": "Fresh ephemeral P-256, uncompressed SEC1, 65 bytes. All base64 uses standard alphabet and padding.",
+    "signature": "ECDSA P-256 SHA-256, strict ASN.1 DER.",
+    "offer": "Sign ASCII LinkOS/mesh/offer/v1\\n then source ID, destination ID and initiator point in base64, each terminated by LF.",
+    "answer": "Sign ASCII LinkOS/mesh/answer/v1\\n then the complete offer transcript then responder point in base64 and LF.",
+    "session": "SHA-256 of the answer transcript. Establish a fresh handshake when state is lost and never reuse an ephemeral key."
+  },
+  "controls": {
+    "clipboard": "Validate against the existing clipboard protocol.",
+    "notifications": "Validate against the existing notification protocol.",
+    "chat": "Validate chat and chat_ack against chat-v1. Attribute records and receipts to the authenticated endpoint. Conversation membership is local session policy. A route does not add members."
+  },
+  "record": {
+    "kdf": "HKDF-SHA-256 with ECDH secret as IKM, session digest as salt, and LinkOS/mesh/i2r/v1 or LinkOS/mesh/r2i/v1 as info. Expand to 32 bytes per direction.",
+    "encoding": "8 byte big-endian positive sequence followed by AES-256-GCM ciphertext and 16 byte tag. Plaintext is 1 through 4096 bytes.",
+    "aead": "Nonce = four zero bytes then the sequence. AAD = raw session digest. Reject nonincreasing sequence and values above 2^63 minus 1. Advance receive sequence only after verification."
+  },
+  "vector": {
+    "initiator_identity": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEaxfR8uEsQkf4vOblY6RA8ncDfYEt6zOg9KE5RdiYwpZP40Li/hp/m47n60p8D54WK84zV2sxXs7LtkBoN79R9Q==",
+    "responder_identity": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfPJ7GI0DT36KUjgDBLUaw8CJaeJ38hs1pgtI/EdmmXgHd1UQ247QQCk9msafdDDbun2t5jzpgimeBLedInhz0Q==",
+    "initiator_point": "BF7L5NGmMwpEyPfvlR1L8WXmxrch762phftBZhvG5/1shzRkDEmY/343SwbOGmSi7NgqsDY4T7g9mnmxJ6J9UDI=",
+    "responder_point": "BOJTSjUy0I+7oC3eZZ7mK9ADH+LbeFWW71CTAkRrAwhS4PFXWkxjPMcZ3+5f2oYtdk78lsPzDuAFXELCPxhO2MY=",
+    "offer_signature": "MEQCIGlipOrKXm6xfEZAAdVrFrb5PrQ5f04YSr6KepVbUC7SAiA09QKcWaW5b7+YCMFNITzoo7RY70q7mbT/VeXc0CENeA==",
+    "answer_signature": "MEQCIAwQDp1M1Or+fNagN+0RwVbMH0R5Hr3XkMwxsQTfzp5LAiBFz6SpR0VKQwnb021eC4LyTnw3ybeD/EjcIzcPv2IbQA==",
+    "ecdh_secret": "dB3VvagX2V5GJlNzIOXVUXmYMCiy+CyZ1QDF7oYk48Q=",
+    "session_id": "KP9oRtGm7hc18z2TeD5Cr62OkaTH7vLkZtQKNYKkB6w=",
+    "i2r_message": "{\"v\":1,\"type\":\"clipboard_mode\",\"enabled\":\"on\"}",
+    "r2i_message": "{\"v\":1,\"type\":\"notification_mode\",\"enabled\":\"on\"}",
+    "i2r_record": "AAAAAAAAAAFeaUx6FixknAhvS0/s1rEhdL/qQ5mUgnymx1pGM/7heWsEk47cjUxin1xtRhKVNMbz9cUcmksKELl8WVfvMQ==",
+    "r2i_record": "AAAAAAAAAAGPzUTslDg2p9SfqJX94uXPN+Gt+FH/3MboyPtZRaAvMsFFH7RlPrxI/T/zcfzNa7acHJel9F8WJlz4HObT/8RwVQ=="
+  }
+}

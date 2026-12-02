@@ -8,7 +8,7 @@ import java.util.Base64
 /** Deliberately small RFC6455 server adapter: one bounded, unfragmented message per frame. */
 object PeerWebSocket {
     data class Frame(val opcode:Int,val bytes:ByteArray)
-    data class Capabilities(val content:Boolean,val names:Boolean,val notifications:Boolean=false,val resumeFiles:Boolean=false)
+    data class Capabilities(val content:Boolean,val names:Boolean,val notifications:Boolean=false,val resumeFiles:Boolean=false, val mesh:Boolean=false)
     fun upgrade(input:InputStream,output:OutputStream,resumeEnabled:Boolean=false):Capabilities {
         val bytes=java.io.ByteArrayOutputStream()
         var tail=0
@@ -38,10 +38,11 @@ object PeerWebSocket {
         val names=headers["x-linkos-name-sync"]=="1"
         val content=headers["x-linkos-content"]=="1"
         val notifications=headers["x-linkos-peer-notifications"]=="1"
+        val mesh = headers["x-linkos-mesh"] == "1"
         output.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\nX-LinkOS-Android-Peer: 1\r\n"+
-            (if(resumeFiles)"X-LinkOS-File-Resume: 1\r\n" else "")+(if(names)"X-LinkOS-Name-Sync: 1\r\n" else "")+(if(content)"X-LinkOS-Content: 1\r\n" else "")+(if(notifications)"X-LinkOS-Peer-Notifications: 1\r\n" else "")+"\r\n").toByteArray(Charsets.US_ASCII))
+            (if(mesh)"X-LinkOS-Mesh: 1\r\n" else "")+(if(resumeFiles)"X-LinkOS-File-Resume: 1\r\n" else "")+(if(names)"X-LinkOS-Name-Sync: 1\r\n" else "")+(if(content)"X-LinkOS-Content: 1\r\n" else "")+(if(notifications)"X-LinkOS-Peer-Notifications: 1\r\n" else "")+"\r\n").toByteArray(Charsets.US_ASCII))
         output.flush()
-        return Capabilities(content,names,notifications,resumeFiles)
+        return Capabilities(content,names,notifications,resumeFiles,mesh)
     }
     private fun byte(input:InputStream)=input.read().also {require(it>=0){"连接已关闭"}}
     private fun readFully(input:InputStream,bytes:ByteArray) {

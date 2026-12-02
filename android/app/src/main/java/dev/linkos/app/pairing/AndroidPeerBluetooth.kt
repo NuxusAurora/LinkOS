@@ -191,7 +191,7 @@ internal class AndroidPeerBluetoothListener(
             provisional.set(null)
             controller.bluetoothListening(true)
             accept = scope.launch(Dispatchers.IO) {
-                val slots = Semaphore(2)
+                val slots = Semaphore(8)
                 var window = System.nanoTime()
                 var attempts = 0
                 try {
@@ -256,6 +256,7 @@ internal class AndroidPeerBluetoothSession private constructor(
     private val server: Boolean,
     override val observedEndpoint: String,
     override val serverPublicKey: ByteArray,
+    override val meshV1: Boolean,
 ) : SecureConnection {
     override val androidPeerV1 = true
     override val nameSyncV1 = true
@@ -347,20 +348,20 @@ internal class AndroidPeerBluetoothSession private constructor(
     }
 
     companion object {
-        private fun stream(engine: SSLEngine, server: Boolean, input: InputStream, output: OutputStream): BluetoothTlsStream {
+        private fun stream(engine: SSLEngine, server: Boolean, input: InputStream, output: OutputStream): Pair<BluetoothTlsStream, Boolean> {
             engine.useClientMode = !server
             engine.enabledProtocols = arrayOf(TLS_VERSION)
             engine.enabledCipherSuites = arrayOf(TLS_SUITE)
             engine.sslParameters = engine.sslParameters.apply {
-                applicationProtocols = arrayOf(PairingProtocol.ANDROID_PEER_BLUETOOTH_ALPN)
+                applicationProtocols = arrayOf(PairingProtocol.ANDROID_MESH_ALPN, PairingProtocol.ANDROID_PEER_BLUETOOTH_ALPN)
             }
             val tls = BluetoothTlsStream(engine, input, output)
             tls.handshake()
             if (engine.session.protocol != TLS_VERSION || engine.session.cipherSuite != TLS_SUITE ||
-                engine.applicationProtocol != PairingProtocol.ANDROID_PEER_BLUETOOTH_ALPN) {
+                engine.applicationProtocol !in setOf(PairingProtocol.ANDROID_PEER_BLUETOOTH_ALPN, PairingProtocol.ANDROID_MESH_ALPN)) {
                 throw SessionAuthenticationException("安卓蓝牙 TLS 协商失败")
             }
-            return tls
+            return tls to (engine.applicationProtocol == PairingProtocol.ANDROID_MESH_ALPN)
         }
 
         fun openClient(
@@ -370,9 +371,9 @@ internal class AndroidPeerBluetoothSession private constructor(
                 init(null, arrayOf(PinnedTrust(peerId, "", androidPeerBluetooth = true)), null)
             }
             val engine = context.createSSLEngine()
-            val tls = stream(engine, false, input, output)
+            val (tls, mesh) = stream(engine, false, input, output)
             val key = PeerTlsCertificate.identity(engine.session.peerCertificates.map { it as X509Certificate }, peerId)
-            return AndroidPeerBluetoothSession(tls, socket, false, endpoint, key).also { it.start() }
+            return AndroidPeerBluetoothSession(tls, socket, false, endpoint, key, mesh).also { it.start() }
         }
 
         suspend fun serve(
@@ -381,8 +382,8 @@ internal class AndroidPeerBluetoothSession private constructor(
         ) = coroutineScope {
             // RFCOMM has no SO_TIMEOUT. Closing the socket unblocks a stalled handshake.
             val timeout = launch { delay(15_000); runCatching { socket.close() } }
-            val tls = try { stream(context.createSSLEngine(), true, input, output) } finally { timeout.cancel() }
-            val connection = AndroidPeerBluetoothSession(tls, socket, true, endpoint, byteArrayOf())
+            val (tls, mesh) = try { stream(context.createSSLEngine(), true, input, output) } finally { timeout.cancel() }
+            val connection = AndroidPeerBluetoothSession(tls, socket, true, endpoint, byteArrayOf(), mesh)
             try {
                 connection.start()
                 val owner = withContext(Dispatchers.Main.immediate) {

@@ -23,6 +23,7 @@ struct PendingKey {peer:String,deadline:Instant,exchange:crate::pairing_key::Exc
 struct Ticket { qr: PairingQr, deadline: Instant, key: Zeroizing<String>, attempts:u8, pending:BTreeMap<String,PendingKey> }
 struct Shared {
     own_name: watch::Sender<String>,
+    mesh: Arc<crate::mesh_relay::Relay>,
     trust: TrustStore,
     ticket: Option<Ticket>,
     sessions: BTreeMap<String, SessionPeer>,
@@ -102,6 +103,7 @@ impl Shared {
         self.screen.revoke(id);
         self.video.revoke(id);
         self.ticket = None;
+        self.mesh.revoke(id);
         self.sessions.retain(|_, device| device.id != id);
         let result = self.trust.remove(id).and(notification_result);
         if let Err(e) = &result { self.fault = Some(e.clone()); }
@@ -280,7 +282,7 @@ impl SessionService {
         }
         if self.notifications.snapshot().device.as_ref().is_some_and(|id|!trust.contains(id)){self.notifications.select(None)?;}
         let own_name=watch::channel(crate::device_name::load(&self.dir)?).0;
-        let shared=Arc::new(Mutex::new(Shared {reverse_desktop:self.reverse_desktop.clone(),own_name,trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),notifications:self.notifications.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),mirror:self.mirror.clone(),audio:self.audio.clone(),modules:self.modules.clone(),games:self.games.clone(),slots:Arc::new(Semaphore::new(16))}));
+        let shared=Arc::new(Mutex::new(Shared {mesh:Arc::default(),reverse_desktop:self.reverse_desktop.clone(),own_name,trust,ticket:None,sessions:BTreeMap::new(),fault:None,files:self.files.clone(),chat:self.chat.clone(),clipboard:self.clipboard.clone(),notifications:self.notifications.clone(),peripherals:self.peripherals.clone(),screen:self.screen.clone(),video:self.video.clone(),mirror:self.mirror.clone(),audio:self.audio.clone(),modules:self.modules.clone(),games:self.games.clone(),slots:Arc::new(Semaphore::new(16))}));
         self.shared=Some(shared.clone()); Ok(shared)
     }
     fn invalidate_qr(&self) {if let Some(shared)=&self.shared {if let Ok(mut s)=shared.lock(){s.ticket=None;}}}
@@ -315,7 +317,7 @@ impl SessionService {
         if self.bluetooth_task.as_ref().is_some_and(ServiceTask::running) {return Err("蓝牙服务已经开启".into());}
         self.stop_bluetooth().await;
         let mut identity=Identity::load(&self.dir,vec![])?;
-        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
+        Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::MESH_ALPN.to_vec(),protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
         let shared=self.shared_state()?;
         let(listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
         let(cancel,stop)=watch::channel(false); self.identity=identity.id.clone();
@@ -593,6 +595,7 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
     } else {None};
     let resume_allowed=shared.lock().map_err(|_|"状态不可用")?.files.resume_enabled();
     let mut resume_files=false;
+    let mut mesh=false;
     let mut speed_enabled=false;
     let (ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch)=timeout(Duration::from_secs(15),async {
         let stream = tls.accept(socket).await.map_err(|_| "TLS 认证失败")?;
@@ -614,6 +617,8 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
             if !matches!(path,Some("/linkos")|Some("/linkos/media")) || req.headers().contains_key("origin") {
                 return Err(tokio_tungstenite::tungstenite::http::Response::builder().status(403).body(Some("Forbidden".into())).unwrap());
             }
+            mesh=transport == "Wi-Fi" && !media_path && req.headers().get("x-linkos-mesh").is_some_and(|v| v == "1");
+            if mesh { response.headers_mut().insert("x-linkos-mesh","1".parse().unwrap()); }
             automatic_audio=!media_path && req.headers().get("x-linkos-experience").is_some_and(|v|v=="1");
             route_switch=!media_path && req.headers().get("x-linkos-route-switch").is_some_and(|v|v=="1");
             if route_switch {response.headers_mut().insert("x-linkos-route-switch","1".parse().unwrap());}
@@ -649,7 +654,7 @@ async fn connection_transport(socket: TcpStream, tls: TlsAcceptor, server_id: St
         }, Some(config)).await.map_err(|_| "WebSocket 握手失败")?;
         Ok::<_,String>((ws,media_path,automatic_audio,name_sync,content_v1,mirror,mirror_audio,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch))
     }).await.map_err(|_|"握手超时")??;
-    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch,lan.filter(|_|speed_enabled),resume_files).await}
+    if media_path {if mirror_audio {mirror_audio_authenticated(ws,server_id,shared,changes).await}else{media_authenticated(ws,server_id,shared,changes).await}} else {authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror,call_notifications,transfer_window,transfer_stream,optional_modules,games_v1,reverse_desktop_v1,route_switch,lan.filter(|_|speed_enabled),resume_files,mesh).await}
 }
 async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm::Connection>,tls:TlsAcceptor,server_id:String,shared:Arc<Mutex<Shared>>,mut cancel:watch::Receiver<bool>,changes:watch::Sender<u64>){
     let mut tasks=JoinSet::new();let slots=match shared.lock(){Ok(s)=>s.slots.clone(),Err(_)=>return};
@@ -662,13 +667,14 @@ async fn serve_bluetooth(mut receiver:tokio::sync::mpsc::Receiver<crate::rfcomm:
                 let(stream,_bridge)=crate::rfcomm::bridge(socket)?;
                 let Some(stream)=timeout(Duration::from_secs(15),bluetooth_bootstrap(stream,&shared)).await.map_err(|_|"蓝牙查找超时")?? else {return Ok(());};
                 let stream=timeout(Duration::from_secs(15),tls.accept(stream)).await.map_err(|_|"蓝牙 TLS 超时")?.map_err(|_|"蓝牙 TLS 失败")?;
-                let route_switch=stream.get_ref().1.alpn_protocol()==Some(protocol::ROUTE_SWITCH_ALPN);
+                let mesh=stream.get_ref().1.alpn_protocol()==Some(protocol::MESH_ALPN);
+                let route_switch=mesh || stream.get_ref().1.alpn_protocol()==Some(protocol::ROUTE_SWITCH_ALPN);
                 let call_notifications=route_switch || stream.get_ref().1.alpn_protocol()==Some(protocol::CALL_NOTIFICATIONS_ALPN);
                 let content_v1=call_notifications || stream.get_ref().1.alpn_protocol()==Some(protocol::CONTENT_ALPN);
                 let name_sync=content_v1 || stream.get_ref().1.alpn_protocol()==Some(protocol::NAME_SYNC_ALPN);
                 let config=WebSocketConfig::default().max_message_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER)).max_frame_size(Some(crate::transfer_protocol::CHUNK+crate::transfer_protocol::HEADER));
                 let ws=tokio_tungstenite::WebSocketStream::from_raw_socket(stream,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
-                authenticated_modules(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications,false,false,false,false,0,route_switch,None,false).await
+                authenticated_modules(ws,server,shared,changes,"蓝牙",false,name_sync,content_v1,false,call_notifications,false,false,false,false,0,route_switch,None,false,mesh).await
             };let _=run.await;});
             tokio::select!{_=cancel.changed()=>break,_=tokio::time::sleep(Duration::from_millis(100))=>{}}
         }
@@ -688,19 +694,40 @@ async fn authenticated_call_capabilities<S:tokio::io::AsyncRead+tokio::io::Async
     authenticated_transfer_window(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,false,false).await
 }
 async fn authenticated_transfer_window<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool)->Result<(),String>{
-    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false,0,false,None,false).await
+    authenticated_modules(ws,server_id,shared,changes,transport,automatic_audio,name_sync,content_v1,mirror_enabled,call_notifications,transfer_window,transfer_stream,false,false,0,false,None,false,false).await
 }
-async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool,reverse_desktop_v1:u8,route_switch:bool,lan:Option<crate::lan_speed::Route>,resume_files:bool)->Result<(),String>{
+async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>,transport:&'static str,automatic_audio:bool,name_sync:bool,content_v1:bool,mirror_enabled:bool,call_notifications:bool,transfer_window:bool,transfer_stream:bool,optional_modules:bool,games_v1:bool,reverse_desktop_v1:u8,route_switch:bool,lan:Option<crate::lan_speed::Route>,resume_files:bool,mesh_enabled:bool)->Result<(),String>{
     let mut changed=changes.subscribe();
     let (speed_tx,mut speed_rx)=watch::channel(0u64);
     let (route_tx,mut route_rx)=watch::channel(None::<&'static str>);
     let (ended,finished)=watch::channel(false);
-    let (id,session_id,previous)=timeout(Duration::from_secs(15),async{
+    let (auth, challenge)=timeout(Duration::from_secs(15),async{
         let challenge = protocol::random()?;
         ws.send(Message::Text(serde_json::json!({"v":1,"type":"challenge","server_id":server_id,"challenge":challenge}).to_string().into())).await.map_err(|_| "连接中断")?;
         let text = match ws.next().await { Some(Ok(Message::Text(t))) => t, _ => return Err("缺少认证消息".into()) };
         if text.len()>protocol::MAX_MESSAGE {return Err("认证消息过大".into());}
         let auth: Auth = serde_json::from_str(&text).map_err(|_| "认证格式错误")?;
+        Ok::<_, String>((auth, challenge))
+    }).await.map_err(|_| "认证超时")??;
+    if auth.mode == "mesh_resume" {
+        if !mesh_enabled { return Err("此连接没有协商中继".into()); }
+        let id = protocol::verify_mesh(&server_id, &challenge, &auth)?;
+        let session = protocol::random()?;
+        let (mesh, _guard, output) = {
+            let state = shared.lock().map_err(|_| "状态不可用")?;
+            if state.fault.is_some() || !state.trust.list().iter().any(|d| d.device_id == id && d.public_key == auth.public_key) {
+                return Err("中继设备未绑定".into());
+            }
+            let mesh = state.mesh.clone();
+            let (guard, output) = mesh.attach(id.clone(), session.clone())?;
+            (mesh, guard, output)
+        };
+        timeout(Duration::from_secs(3), ws.send(Message::Text(
+            serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session}).to_string().into()
+        ))).await.map_err(|_| "中继应答超时")?.map_err(|_| "中继链路已断开")?;
+        return relay_session(ws, mesh, server_id, id, session, output).await;
+    }
+    let (id, session_id, previous) = {
         let id = protocol::verify(&server_id, &challenge, &auth)?;
         let session_id = protocol::random()?;
         let previous = {
@@ -715,8 +742,8 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
             s.sessions.insert(session_id.clone(),SessionPeer {speed:lan.is_some().then_some(speed_tx),speed_detail:String::new(),id:id.clone(),transport,ended:finished,route_switch:route_switch.then_some(route_tx)});
             previous
         };
-        Ok::<_, String>((id, session_id, previous))
-    }).await.map_err(|_| "认证超时")??;
+        (id, session_id, previous)
+    };
     let _active = Active { shared: shared.clone(), session_id: session_id.clone(), ended };
     if !previous.is_empty() {
         changes.send_modify(|v|*v=v.wrapping_add(1));
@@ -881,6 +908,38 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         }
     }
     Ok(())
+}
+
+async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
+    mut socket: tokio_tungstenite::WebSocketStream<S>,
+    mesh: Arc<crate::mesh_relay::Relay>,
+    local: String,
+    peer: String,
+    session: String,
+    mut output: tokio::sync::mpsc::Receiver<Message>,
+) -> Result<(), String> {
+    loop {
+        if !mesh.active(&peer, &session) { return Ok(()); }
+        let message = tokio::select! {
+            message = output.recv() => match message {
+                Some(frame) => frame,
+                None => return Ok(()),
+            },
+            next = timeout(Duration::from_secs(45), socket.next()) => match next {
+                Ok(Some(Ok(Message::Binary(bytes)))) => {
+                    mesh.receive(&local, &peer, &session, &bytes)?;
+                    continue;
+                }
+                Ok(Some(Ok(Message::Ping(bytes)))) => Message::Pong(bytes),
+                Ok(Some(Ok(Message::Pong(_)))) => continue,
+                Ok(Some(Ok(Message::Close(_)))) | Ok(None) => return Ok(()),
+                _ => return Err("中继连接已结束或收到无效消息".into()),
+            },
+        };
+        if !mesh.active(&peer, &session) { return Ok(()); }
+        timeout(Duration::from_secs(3), socket.send(message)).await
+            .map_err(|_| "中继发送超时")?.map_err(|_| "中继发送失败")?;
+    }
 }
 
 enum WriterControl {
