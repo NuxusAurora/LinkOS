@@ -156,3 +156,5 @@ FIFO冻结后跑Python差分/发布契约、Kotlin核心和Rust交叉向量/错�
 当前新官网证据：0.2.34/code37源3fae954，#1379应用/AVD、#1384 Linux差分Rust补验与主发布、#1388公告注入适配/四公网完整SHA通过，正式摘要/失败更正/清理及实体限制集中 docs/verification/Release_0.2.34_2026-11-06.md；原生/OEM安装体验仍RD-059/060/066/114/115待用户集中。
 
 0.2.38/code41 原签名与精确 0.2.37 双端差分维护见 [本版验证](../../../../docs/verification/Release_0.2.38_2026-12-01.md)。Windows 公告与 Android 资产使用同一个 LF 文档，打包前按仓库 .gitattributes 检查原始换行。
+
+0.2.39/code42 复用既有版本入口、原签名、公开 0.2.38 精确差分及双端公告。核对 API 36 覆装和更新、正式 NSIS 的签名与重建、隔离 EXE API。证据和 SHA-256 见 [发布记录](../../../../docs/verification/Release_0.2.39_2026-12-01.md)。

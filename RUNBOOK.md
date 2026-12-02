@@ -1656,3 +1656,5 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 中继链路回归使用 Android MeshRelayDeviceTest、PeerPairingUiDeviceTest、AndroidPeerBluetoothDeviceTest，以及 Windows session::tests::real_tls_pair_replay_resume_revoke_and_shutdown。API36 使用 emulator-5580，真实双无线仍须两阶段取号验证。
 
 混合中继供已绑定设备在直连不可达时自动使用。剪贴板和通知仍按原功能开关。聊天页打开「共享会话」，从「成员」选最多八台已绑定设备，并在对方设备添加本机。在线成员接收新文本，消息行显示回执数。Windows 用已认证本机 API 查询、配置和发送共享消息。复验入口为 MeshBusinessDeviceTest、Windows real_tls_pair_replay_resume_revoke_and_shutdown 和现有配对回归。先领测试票。
+
+0.2.39/code42 使用原签名工具和公开 0.2.38 载荷重建双端差分。候选与验收命令对应的证据见 [0.2.39 记录](docs/verification/Release_0.2.39_2026-12-01.md)。
