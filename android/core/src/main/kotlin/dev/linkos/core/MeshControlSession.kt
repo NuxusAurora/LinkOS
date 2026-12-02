@@ -9,6 +9,8 @@ internal class MeshControlSession private constructor(
     private val trustedPeer: (String) -> TrustedComputer?,
     private val channel: MeshCrypto.Channel
 ) {
+    val sessionId get() = channel.sessionId
+
     class Pending internal constructor(
         private val peer: TrustedComputer,
         private val trustedPeer: (String) -> TrustedComputer?,
@@ -26,6 +28,15 @@ internal class MeshControlSession private constructor(
     data class Accepted(val answer: MeshCrypto.Handshake, val session: MeshControlSession)
 
     companion object {
+        const val OPEN = "mesh_open_android"
+        const val READY_ANDROID = "mesh_ready_android"
+        const val READY_DESKTOP = "mesh_ready_desktop"
+        const val CLOSE = "mesh_close"
+        const val HEARTBEAT = "mesh_heartbeat"
+        const val OPEN_GROUP = "mesh_open_group"
+        const val READY_GROUP = "mesh_ready_group"
+        private val lifecycle = setOf(OPEN, READY_ANDROID, READY_DESKTOP, CLOSE, HEARTBEAT, OPEN_GROUP, READY_GROUP)
+
         fun initiate(
             local: String, destination: String, trustedPeer: (String) -> TrustedComputer?,
             sign: (ByteArray) -> ByteArray
@@ -63,6 +74,7 @@ internal class MeshControlSession private constructor(
     private fun isStillTrusted(): Boolean = trustedPeer(peer.deviceId)?.publicKey == peer.publicKey
 
     private fun checkControl(text: String) {
+        if (text in lifecycle) return
         val frame = SessionFrame.Text(text)
         when {
             ClipboardProtocol.handles(frame) -> ClipboardProtocol.parse(text)

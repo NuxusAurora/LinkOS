@@ -18,14 +18,16 @@
 
 当前结果以 `docs/verification/SoftBus_Core_2026-10-28.md` 为准；未执行项不能标记通过。文件续传、消息去重重发、多路并发、无损链路切换均未实现。
 
-### 混合链路中继（开发中）
+### 混合链路中继
 
 剪贴板和通知是首批中继业务。端点用本地可信设备公钥验证对方的临时 P-256 密钥，之后使用两把方向独立的 AES-GCM 会话密钥。Android 的 MeshControlSession 在握手、发送和接收阶段核对本地绑定，并复用 ClipboardProtocol 与 NotificationProtocol 解析文本控制帧。MeshForwarder 只依赖路径、密文及已认证邻居。授权与系统副作用仍由已有业务控制器负责。
 
-双端握手、派生、帧长度和互操作向量集中在 protocol/mesh-crypto-v1.json。Android 入口是 MeshCrypto.kt、MeshControlSession.kt、MeshForwarder.kt，Windows 对应的 mesh_crypto.rs 目前只进入测试构建。运行 Android :core:test 和 Windows cargo test --bin linkos。#1470 Windows 293 通过、31 忽略。#1471 Android 221 通过，其中四节点内存链路验证了双向业务帧、端点信任撤销和业务类型隔离。
+双端握手、派生、帧长度和互操作向量集中在 protocol/mesh-crypto-v1.json。Android 入口是 MeshCrypto.kt、MeshControlSession.kt、MeshForwarder.kt，Windows 对应的 mesh_crypto.rs 与 mesh_endpoint.rs 进入实际会话。运行 Android :core:test 和 Windows cargo test --bin linkos。#1470 Windows 293 通过、31 忽略。#1471 Android 221 通过，其中四节点内存链路验证了双向业务帧、端点信任撤销和业务类型隔离。
 
-Android MeshLinks 从 PairingController 的可信快照启动独立中继连接，复用 TLS 和签名校验，最多维护八个不同邻居。Wi-Fi 用协商标头，RFCOMM 用 ALPN，专用会话用 mesh_resume。撤销、停用或通道切换从中继删除受影响邻居。Windows session.rs 在签名及信任检查后交给 mesh_relay.rs，原业务 Hub 不持有中继连接。转发保持密文，只在解析固定头、限跳、去重和选择邻居时读取元数据。收到本机为目标的帧目前终止转发，等待正式端点分派接入。
+Android MeshLinks 从 PairingController 的可信快照启动独立中继连接，复用 TLS 和签名校验，最多维护八个不同邻居。Wi-Fi 用协商标头，RFCOMM 用 ALPN，专用会话用 mesh_resume。撤销、停用或通道切换从中继删除受影响邻居。Windows session.rs 在签名及信任检查后交给 mesh_relay.rs，原业务 Hub 不持有中继连接。转发保持密文，只在解析固定头、限跳、去重和选择邻居时读取元数据。收到本机为目标的帧交给端点，引导签名协商并校验加密的会话就绪证明。
 
 #1475 Windows 294 通过、31 忽略，实际 TLS/WebSocket 测到两条可信链路并行、未绑定拒绝、加密聊天帧转发、重复丢弃和撤销关闭。Android 首测撤销后客户端未及时收到连接结束，改由 AndroidPeerListener 的 IO 写线程发送 WebSocket 关闭帧。#1476 API36 emulator-5580 四项通过，含 Android 三个 Keystore 身份、两个真实回环 WSS、去重、撤销关链、统一二维码和蓝牙兼容回归。APK 532bf8c18b02，仪器包 1636c04ec1e3。
 
-边界检查通过中继链路与既有业务 Hub 相互独立，信任由会话所有者验证，传输层不直接调用系统剪贴板、通知或聊天。两端业务发起及本机接收尚未接入，混合蓝牙和 Wi-Fi 的实体四机尚待整体验收。
+边界检查通过中继链路与既有业务 Hub 相互独立，信任由会话所有者验证，传输层不直接调用系统剪贴板、通知或聊天。普通可信设备连接在直连不可用时可回退到 MeshEndpoint 与 Windows mesh_endpoint 的端到端会话。Android 用受限 SessionRouter，Windows 复用剪贴板、通知和聊天 Hub，继续使用原开关及按设备授权。主动暂停、解除绑定或关闭通道会移除相应链路。中继端点用独立的握手、心跳和关闭记录。原直连身份或协议错误应停止设备连接。
+
+#1479 API36 四个独立 Keystore 身份通过回环真实 WSS 形成中继。共享聊天分别送达两台并有独立回执，普通聊天、文本剪贴板和通知从现有业务入口传到对端。Android 核心 221 通过，仪器 6 通过，lint 和两 APK 通过。Windows Rust 294 通过、31 忽略，真实 TLS 覆盖密文转发以及业务、共享会话和回执。Windows 前端构建、单测、Edge 成员选择及送达状态夹具通过。Android APK 6925e27dbec2，仪器包 5fa79c23c039。实体蓝牙和 Wi-Fi 混合场景见唯一真机清单。

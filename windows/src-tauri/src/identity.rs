@@ -1,5 +1,6 @@
 use crate::{session_protocol::fingerprint, trust::atomic_write};
 use rcgen::{CertificateParams, KeyPair};
+use p256::{ecdsa::SigningKey, pkcs8::DecodePrivateKey};
 use rustls::pki_types::{CertificateDer, PrivatePkcs8KeyDer};
 use std::{fs, path::Path, sync::Arc};
 use zeroize::Zeroizing;
@@ -7,6 +8,7 @@ use crate::protected_storage::{protect, unprotect};
 
 pub struct Identity {
     pub id: String, pub config: Arc<rustls::ServerConfig>,
+    pub signer: Arc<SigningKey>,
     #[cfg(test)] pub certificate: CertificateDer<'static>,
 }
 impl Identity {
@@ -25,6 +27,8 @@ impl Identity {
             atomic_write(&path, &protect(&der)?)?;
             key
         };
+        let serialized = Zeroizing::new(key.serialize_der());
+        let signer = Arc::new(SigningKey::from_pkcs8_der(&serialized).map_err(|_| "电脑中继身份无效")?);
         let id = fingerprint(&key.public_key_der());
         let cert = CertificateParams::new(hosts).map_err(|_| "证书地址无效")?.self_signed(&key).map_err(|_| "无法生成证书")?;
         let mut provider = rustls::crypto::ring::default_provider();
@@ -32,7 +36,7 @@ impl Identity {
         let config = rustls::ServerConfig::builder_with_provider(Arc::new(provider))
             .with_protocol_versions(&[&rustls::version::TLS13]).map_err(|_| "TLS 配置失败")?
             .with_no_client_auth()
-            .with_single_cert(vec![CertificateDer::from(cert.der().to_vec())], PrivatePkcs8KeyDer::from(key.serialize_der()).into()).map_err(|_| "TLS 证书失败")?;
-        Ok(Self { id, config: Arc::new(config), #[cfg(test)] certificate: CertificateDer::from(cert.der().to_vec()) })
+            .with_single_cert(vec![CertificateDer::from(cert.der().to_vec())], PrivatePkcs8KeyDer::from(serialized.to_vec()).into()).map_err(|_| "TLS 证书失败")?;
+        Ok(Self { id, signer, config: Arc::new(config), #[cfg(test)] certificate: CertificateDer::from(cert.der().to_vec()) })
     }
 }

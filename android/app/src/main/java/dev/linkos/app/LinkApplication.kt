@@ -74,12 +74,16 @@ class LinkRuntime(val app:Application) {
     val peripherals=PeripheralController(peripheralAccess).also {peripheralAccess.controller=it}
     private val otpMutable=MutableStateFlow(preferences.getBoolean("otp-enabled",false));val otpEnabled=otpMutable.asStateFlow()
     private val identity=PhoneKey()
+    val sharedChat = SharedChat(scope)
     val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(app,onFailure={error,local->if(screenVideo.state.value.active)dev.linkos.app.screen.ScreenSessionDiagnostics.record(app,"control_transport_failed",error=error,locallyClosing=local)}),scope,
         extension=PeerSessionRouter(
             SessionRouter(listOf(LanSpeed::handles to speed,ReverseDesktopProtocol::handles to reverseDesktop,GameTunnel::handles to games,ModuleTunnel::handles to modules,NotificationProtocol::handles to notifications,AudioShareProtocol::handles to audio,MirrorProtocol::handles to mirror,ScreenVideoController::handles to screenVideo,ScreenProtocol::handles to screen,PeripheralProtocol::handles to peripherals,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,{_:SessionFrame->true} to files)),
             SessionRouter(listOf(NotificationProtocol::handles to peerNotifications,ClipboardProtocol::handles to clipboard,ChatProtocol::handles to chat,TransferProtocol::handles to files))),
         initialPolicy=TransportPolicy(preferences.getBoolean("wifi-enabled",true),preferences.getBoolean("bluetooth-enabled",true)),
-        keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value}, meshEnabled=true)
+        keyResolver=PairingKeyClient(app),trustedResolver=TrustedDeviceClient(app),deviceName={deviceName.value}, meshEnabled=true, sharedChat=sharedChat,
+        meshBusiness=PeerSessionRouter(
+            SessionRouter(listOf(NotificationProtocol::handles to notifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat)),
+            SessionRouter(listOf(NotificationProtocol::handles to peerNotifications, ClipboardProtocol::handles to clipboard, ChatProtocol::handles to chat))))
     val peerListener=AndroidPeerListener(app,controller,identity,scope)
     private val bluetoothPeerListener=dev.linkos.app.pairing.AndroidPeerBluetoothListener(app,controller,identity,scope)
     private val running=MutableStateFlow(false);val background=running.asStateFlow()

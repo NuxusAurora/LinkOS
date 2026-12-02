@@ -18,6 +18,9 @@ fn is_hex(bytes: &[u8]) -> bool {
 #[derive(Default)]
 pub(crate) struct Relay {
     state: Mutex<State>,
+    pub(crate) endpoints: crate::mesh_endpoint::Endpoints,
+    pub(crate) group_endpoints: crate::mesh_endpoint::Endpoints,
+    pub(crate) group_chat: crate::shared_chat::SharedChat,
 }
 
 #[derive(Default)]
@@ -71,14 +74,34 @@ impl Relay {
     }
 
     pub(crate) fn revoke(&self, peer: &str) {
+        self.endpoints.revoke(peer);
+        self.group_endpoints.revoke(peer);
+        self.group_chat.remove(peer);
         if let Ok(mut state) = self.state.lock() {
             state.neighbours.remove(peer);
         }
     }
 
+    pub(crate) fn connected(&self) -> bool {
+        self.state.lock().is_ok_and(|state| !state.neighbours.is_empty())
+    }
+
+    pub(crate) fn originate(&self, local: &str, destination: &str, payload: &[u8]) -> Result<(), String> {
+        if payload.is_empty() || payload.len() > MAX_PAYLOAD || local.len() != 64 || destination.len() != 64 ||
+            !is_hex(local.as_bytes()) || !is_hex(destination.as_bytes()) || local == destination {
+            return Err("中继消息无效".into());
+        }
+        let mut nonce = [0u8; 16];
+        getrandom::fill(&mut nonce).map_err(|_| "中继随机数不可用")?;
+        let id: String = nonce.iter().map(|byte| format!("{byte:02x}")).collect();
+        let frame = [b"LMR1".as_slice(), &[8], local.as_bytes(), destination.as_bytes(), id.as_bytes(), payload].concat();
+        let state = self.state.lock().map_err(|_| "中继状态不可用")?;
+        if relay(&state, destination, "", frame) { Ok(()) } else { Err("暂无中继链路".into()) }
+    }
+
     pub(crate) fn receive(
         &self, local: &str, peer: &str, session: &str, bytes: &[u8],
-    ) -> Result<(), String> {
+    ) -> Result<Option<(String, Vec<u8>)>, String> {
         if !(HEADER + 1..=HEADER + MAX_PAYLOAD).contains(&bytes.len()) ||
             &bytes[..4] != b"LMR1" || !(1..=8).contains(&bytes[4]) ||
             !is_hex(&bytes[5..HEADER]) || bytes[5..69] == bytes[69..133] {
@@ -94,25 +117,34 @@ impl Relay {
         }
         link.rate += 1;
         if link.rate > 40 { return Err("中继消息过于频繁".into()); }
-        if bytes[4] == 1 || &bytes[5..69] == local.as_bytes() || &bytes[69..133] == local.as_bytes() {
-            return Ok(());
-        }
+        if &bytes[5..69] == local.as_bytes() { return Ok(None); }
         let key = [&bytes[5..69], &bytes[133..165]].concat();
         state.seen.retain(|_, at| now.duration_since(*at) < Duration::from_secs(120));
-        if state.seen.contains_key(&key) || state.seen.len() >= 4096 { return Ok(()); }
+        if state.seen.contains_key(&key) || state.seen.len() >= 4096 { return Ok(None); }
         state.seen.insert(key, now);
 
         let destination = std::str::from_utf8(&bytes[69..133]).map_err(|_| "中继目标无效")?;
-        let mut encoded = bytes.to_vec();
-        encoded[4] -= 1;
-        let message = Message::Binary(encoded.into());
-        if let Some(link) = state.neighbours.get(destination).filter(|_| destination != peer) {
-            let _ = link.output.try_send(message);
-        } else {
-            for (id, next) in &state.neighbours {
-                if id != peer { let _ = next.output.try_send(message.clone()); }
-            }
+        if destination == local {
+            let source = std::str::from_utf8(&bytes[5..69]).map_err(|_| "中继来源无效")?;
+            return Ok(Some((source.into(), bytes[HEADER..].to_vec())));
         }
-        Ok(())
+        if bytes[4] > 1 {
+            let mut encoded = bytes.to_vec();
+            encoded[4] -= 1;
+            relay(&state, destination, peer, encoded);
+        }
+        Ok(None)
     }
+}
+
+fn relay(state: &State, destination: &str, ingress: &str, frame: Vec<u8>) -> bool {
+        let message = Message::Binary(frame.into());
+        if let Some(link) = state.neighbours.get(destination).filter(|_| destination != ingress) {
+            return link.output.try_send(message).is_ok();
+        }
+        let mut sent = false;
+        for (id, next) in &state.neighbours {
+            if id != ingress && next.output.try_send(message.clone()).is_ok() { sent = true; }
+        }
+        sent
 }

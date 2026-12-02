@@ -74,4 +74,16 @@ class PeerPairingUiDeviceTest {
             click("关闭");Thread.sleep(150);assertEquals("",runtime.controller.state.value.pairingQr)
         } finally {i.runOnMainSync {runtime.controller.cancelPairing();if(!wasPaused)runtime.controller.allowAutomatic()}}
     }
+    @Test fun sharedChatHasAnExplicitMemberPicker() {
+        val context = i.targetContext
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        click("聊天")
+        click("共享会话")
+        click("成员")
+        node("共享会话成员")
+        node("在对方设备上也选中本机即可共享新消息。")
+        click("取消")
+        node("共享会话")
+    }
 }

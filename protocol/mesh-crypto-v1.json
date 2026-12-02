@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "Live authenticated transit and endpoint crypto. Live business delivery is pending.",
+  "status": "Authenticated relay links and end-to-end business sessions.",
   "relay_link": {
     "capabilities": "Wi-Fi opt-in header X-LinkOS-Mesh: 1. Use linkos-mesh-v1 for Windows RFCOMM and linkos-android-mesh-v1 for Android RFCOMM. Legacy ALPN values remain valid.",
     "authentication": "Use a fresh LinkOS auth challenge with signed mesh_resume mode and an empty token. Accept only a locally saved identity. Use a dedicated link after ready. No trust writes or business hub attachments.",
@@ -14,6 +14,13 @@
     "offer": "Sign ASCII LinkOS/mesh/offer/v1\\n then source ID, destination ID and initiator point in base64, each terminated by LF.",
     "answer": "Sign ASCII LinkOS/mesh/answer/v1\\n then the complete offer transcript then responder point in base64 and LF.",
     "session": "SHA-256 of the answer transcript. Establish a fresh handshake when state is lost and never reuse an ephemeral key."
+  },
+  "endpoint_packets": {
+    "offer": "Byte 1 followed by the 88-character base64 point, LF and base64 signature.",
+    "answer": "Same encoding with byte 2. Verify against the outstanding offer and locally saved peer key.",
+    "data": "Byte 3 followed by the 44-character base64 session ID and ciphertext record.",
+    "shared_chat": "Kinds 11, 12, 13 use the same formats but a separate ephemeral session and encrypted mesh_open_group / mesh_ready_group proof. Both sides must select the original peer. This channel admits only chat and chat_ack.",
+    "lifecycle": "Authenticated plaintext mesh_open_android confirms possession of the offer key. The responder returns mesh_ready_android or mesh_ready_desktop before any control frames. mesh_close terminates a session; mesh_heartbeat refreshes its idle budget."
   },
   "controls": {
     "clipboard": "Validate against the existing clipboard protocol.",

@@ -1223,3 +1223,5 @@ Windows 文件记录的接收设置、Android 设备管理提供测速与大文�
 会话消息也纳入中继开发。#1472 通过 Android 四节点内存消息、回执和去重验证，Windows 协议回归 294 通过、31 忽略。开发入口及实际范围见 .agents/skills/linkos-feature-maintenance/references/chat-bluetooth.md 的多设备共享会话消息节。
 
 混合中继在 Android 与 Windows 的正式 TLS 会话入口接入。#1475 Windows 294 项通过，#1476 Android API36 四项通过，包括同时保持两个真实回环 WSS、密文转发、去重和撤销关链。限定解耦通过。端点业务发起、本机业务投递、聊天成员分发和实体蓝牙加 Wi-Fi 四机尚待验证和接入，详见软总线指导。
+
+混合中继的业务入口和共享会话成员选择已完成。#1479 Android API36 四身份真实回环链路及三项业务通过，Windows 真实 TLS 中继及共享回执通过。两侧界面沿用聊天页，现有单设备会话隔离，实体蓝牙/Wi-Fi 待 RD-125。维护见软总线及聊天指导。

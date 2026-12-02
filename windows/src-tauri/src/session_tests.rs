@@ -369,6 +369,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let files=crate::transfer::Hub::new(dir.clone(),dir.join("Received"));
     let test_video=Arc::new(crate::screen_video::Hub::default());
     let shared = Arc::new(Mutex::new(Shared { mesh:Arc::default(), reverse_desktop:crate::reverse_desktop::Hub::new(), games:crate::games::Hub::new(dir.clone()), modules:crate::optional_modules::Hub::new(dir.clone()), own_name:watch::channel("Test PC".into()).0, notifications:crate::notifications::Hub::new(), audio:Arc::new(crate::audio_share::Hub::default()), video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video), screen:Arc::new(crate::screen::Hub::default()), peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)), slots:Arc::new(Semaphore::new(16)), chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None }));
+    shared.lock().unwrap().mesh.endpoints.set_signer(identity.signer.clone()).unwrap();
+    shared.lock().unwrap().mesh.group_endpoints.set_signer(identity.signer.clone()).unwrap();
+    let desktop_id = identity.id.clone();
+    let desktop_key = identity.signer.verifying_key().to_public_key_der().unwrap();
     let (cancel, receiver) = watch::channel(false); let changes = watch::channel(0).0;
     let task = tokio::spawn(serve(listener,TlsAcceptor::from(identity.config),identity.id,shared.clone(),receiver,changes.clone(),None));
     // Protocol downgrade and wrong IP SAN fail during TLS, before any auth message.
@@ -442,6 +446,94 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     assert_eq!(endpoint.open_control(&relayed[165..]).unwrap(), text);
     first_relay.send(Message::Binary(packet.into())).await.unwrap();
     assert!(timeout(Duration::from_millis(100), second_relay.next()).await.is_err());
+
+    // Use the same live relay sockets to establish an end-to-end Windows business session.
+    let mut nonce = 0u128;
+    let mut frame = |body: Vec<u8>| {
+        nonce += 1;
+        let mut packet = format!("LMR1x{second_id}{desktop_id}{nonce:032x}").into_bytes();
+        packet[4] = 8;
+        packet.extend(body);
+        Message::Binary(packet.into())
+    };
+    let opening = crate::mesh_crypto::initiate(&second_id, &desktop_id, |bytes| sign(&second, bytes)).unwrap();
+    let hello = [&[1], opening.hello.key.as_bytes(), b"\n", opening.hello.signature.as_bytes()].concat();
+    second_relay.send(frame(hello)).await.unwrap();
+    let answer = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    assert_eq!(answer[165], 2);
+    let (key_text, sig_text) = std::str::from_utf8(&answer[166..]).unwrap().split_once('\n').unwrap();
+    let mut channel = opening.finish(desktop_key.as_bytes(), &crate::mesh_crypto::Handshake {
+        key: key_text.into(), signature: sig_text.into(),
+    }).unwrap();
+    let stream = channel.session_id();
+    let encode = |channel: &mut crate::mesh_crypto::Channel, text: &str| {
+        [&[3], stream.as_bytes(), &channel.seal_control(text).unwrap()].concat()
+    };
+    second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::OPEN))).await.unwrap();
+    let ready = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    assert_eq!(channel.open_control(&ready[210..]).unwrap(), crate::mesh_crypto::READY_DESKTOP);
+    assert!(shared.lock().unwrap().sessions.values().any(|p| p.id == second_id && p.transport == "中继"));
+    second_relay.send(frame(encode(&mut channel, text))).await.unwrap();
+    let receipt = timeout(Duration::from_secs(3), async {
+        loop {
+            let record = second_relay.next().await.unwrap().unwrap().into_data();
+            let text = channel.open_control(&record[210..]).unwrap();
+            if let Ok(crate::chat::Control::Ack { id, .. }) = crate::chat::Control::parse(&text) { break id; }
+        }
+    }).await.unwrap();
+    assert_eq!(receipt, "00112233445566778899aabbccddeeff");
+    assert!(chat.snapshot().iter().any(|row| row.peer_id == second_id && row.text == "验证码 654321"));
+    second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::CLOSE))).await.unwrap();
+    timeout(Duration::from_secs(3), async {
+        while shared.lock().unwrap().sessions.values().any(|p| p.id == second_id) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
+
+    let group_mesh = shared.lock().unwrap().mesh.clone();
+    group_mesh.group_chat.select([second_id.clone()].into()).unwrap();
+    let shared_opening = crate::mesh_crypto::initiate(&second_id, &desktop_id, |bytes| sign(&second, bytes)).unwrap();
+    let shared_hello = [&[11], shared_opening.hello.key.as_bytes(), b"\n", shared_opening.hello.signature.as_bytes()].concat();
+    second_relay.send(frame(shared_hello)).await.unwrap();
+    let answer = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    assert_eq!(answer[165], 12);
+    let (key_text, sig_text) = std::str::from_utf8(&answer[166..]).unwrap().split_once('\n').unwrap();
+    let mut channel = shared_opening.finish(desktop_key.as_bytes(), &crate::mesh_crypto::Handshake {
+        key: key_text.into(), signature: sig_text.into(),
+    }).unwrap();
+    let stream = channel.session_id();
+    let encode = |channel: &mut crate::mesh_crypto::Channel, text: &str| {
+        [&[13], stream.as_bytes(), &channel.seal_control(text).unwrap()].concat()
+    };
+    second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::OPEN_GROUP))).await.unwrap();
+    let answer = timeout(Duration::from_secs(3), second_relay.next()).await.unwrap().unwrap().unwrap().into_data();
+    assert_eq!(answer[165], 13);
+    assert_eq!(channel.open_control(&answer[210..]).unwrap(), crate::mesh_crypto::READY_GROUP);
+    timeout(Duration::from_secs(3), async {
+        while !group_mesh.group_chat.chat.connected_peers().contains(&second_id) {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
+    group_mesh.group_chat.send("在共享会话发出").unwrap();
+    let id = timeout(Duration::from_secs(3), async {
+        loop {
+            let packet = second_relay.next().await.unwrap().unwrap().into_data();
+            let body = channel.open_control(&packet[210..]).unwrap();
+            if let Ok(crate::chat::Control::Chat { id, text, .. }) = crate::chat::Control::parse(&body) {
+                assert_eq!(text, "在共享会话发出");
+                break id;
+            }
+        }
+    }).await.unwrap();
+    let ack = serde_json::json!({"v":1,"type":"chat_ack","id":id}).to_string();
+    second_relay.send(frame(encode(&mut channel, &ack))).await.unwrap();
+    timeout(Duration::from_secs(3), async {
+        while !group_mesh.group_chat.chat.snapshot().iter().any(|row| row.status == "delivered") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
+    assert!(!chat.snapshot().iter().any(|row| row.text == "在共享会话发出"));
+    second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::CLOSE))).await.unwrap();
 
     let mut resume = connect(port,identity.certificate.clone()).await; authenticate(&mut resume,&key,"").await;
     assert!(resume.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));

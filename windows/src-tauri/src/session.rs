@@ -232,6 +232,31 @@ impl SessionService {
         service.album=crate::album_backup::Hub::confined(service.peripherals.clone(),dir.parent().unwrap_or(&dir).to_path_buf());
         service
     }
+    pub(crate) fn shared_chat(&mut self) -> Result<crate::shared_chat::Snapshot, String> {
+        let state = self.shared_state()?;
+        let state = state.lock().map_err(|_| "共享会话不可用")?;
+        state.mesh.group_chat.snapshot()
+    }
+
+    pub(crate) fn select_shared_chat(&mut self, devices: Vec<String>) -> Result<(), String> {
+        let prev = self.shared_state()?;
+        let state = prev.lock().map_err(|_| "共享会话不可用")?;
+        let selected = devices.into_iter().collect::<std::collections::BTreeSet<_>>();
+        if selected.len() > 8 || !selected.iter().all(|id| state.trust.contains(id)) {
+            return Err("请选择最多八台已绑定设备".into());
+        }
+        for id in state.mesh.group_chat.snapshot()?.members.difference(&selected) {
+            state.mesh.group_endpoints.revoke(id);
+        }
+        state.mesh.group_chat.select(selected)
+    }
+
+    pub(crate) fn send_shared_chat(&mut self, text: &str) -> Result<(), String> {
+        let state = self.shared_state()?;
+        let state = state.lock().map_err(|_| "共享会话不可用")?;
+        state.mesh.group_chat.send(text)
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let mut devices=vec![]; let mut qr_expires=None; let mut key_attempts_remaining=None;
         let wifi_running=self.wifi_task.as_ref().is_some_and(ServiceTask::running);
@@ -295,6 +320,11 @@ impl SessionService {
         let hosts=if self.loopback_only {vec![ip.clone(),"10.0.2.2".into()]}else{vec![ip.clone()]};
         let identity=Identity::load(&self.dir,hosts)?;
         let shared=self.shared_state()?;
+        {
+            let state = shared.lock().map_err(|_|"状态不可用")?;
+            state.mesh.endpoints.set_signer(identity.signer.clone())?;
+            state.mesh.group_endpoints.set_signer(identity.signer.clone())?;
+        }
         // A production LAN listener survives address changes. Accepted interfaces are checked below.
         let listener=TcpListener::bind((if parsed.is_loopback(){parsed}else{Ipv4Addr::UNSPECIFIED},self.port)).await.map_err(|_|format!("无法监听端口 {}，请检查占用",self.port))?;
         let port=listener.local_addr().map_err(|_|"无法读取监听地址")?.port();
@@ -319,6 +349,11 @@ impl SessionService {
         let mut identity=Identity::load(&self.dir,vec![])?;
         Arc::make_mut(&mut identity.config).alpn_protocols=vec![protocol::MESH_ALPN.to_vec(),protocol::ROUTE_SWITCH_ALPN.to_vec(),protocol::CALL_NOTIFICATIONS_ALPN.to_vec(),protocol::CONTENT_ALPN.to_vec(),protocol::NAME_SYNC_ALPN.to_vec()];
         let shared=self.shared_state()?;
+        {
+            let state = shared.lock().map_err(|_|"状态不可用")?;
+            state.mesh.endpoints.set_signer(identity.signer.clone())?;
+            state.mesh.group_endpoints.set_signer(identity.signer.clone())?;
+        }
         let(listener,receiver,endpoint)=crate::rfcomm::Listener::start().await?;
         let(cancel,stop)=watch::channel(false); self.identity=identity.id.clone();
         let task=tokio::spawn(serve_bluetooth(receiver,TlsAcceptor::from(identity.config),identity.id,shared,stop,self.changes.clone()));
@@ -725,7 +760,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         timeout(Duration::from_secs(3), ws.send(Message::Text(
             serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session}).to_string().into()
         ))).await.map_err(|_| "中继应答超时")?.map_err(|_| "中继链路已断开")?;
-        return relay_session(ws, mesh, server_id, id, session, output).await;
+        return relay_session(ws, mesh, shared, changes, server_id, id, session, output).await;
     }
     let (id, session_id, previous) = {
         let id = protocol::verify(&server_id, &challenge, &auth)?;
@@ -910,9 +945,129 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     Ok(())
 }
 
+fn accept_mesh_record(
+    mesh: &Arc<crate::mesh_relay::Relay>, shared: &Arc<Mutex<Shared>>,
+    changes: &watch::Sender<u64>, local: &str, origin: &str, body: &[u8],
+) {
+    let opened = {
+        let Ok(mut state) = shared.lock() else { return };
+        if state.fault.is_some() { return; }
+        let Some(trusted) = state.trust.list().into_iter().find(|p| p.device_id == origin) else { return };
+        let Ok(pinned) = protocol::decode(&trusted.public_key) else { return };
+        if body.first().is_some_and(|b| (11..=13).contains(b)) {
+            if !mesh.group_chat.contains(origin) { return; }
+            if let Ok(Some(connection)) = mesh.group_endpoints.receive(mesh, local, origin, &pinned, body, true, true) {
+                let mesh = mesh.clone();
+                tokio::spawn(async move { let _ = serve_shared_chat(connection, mesh).await; });
+            }
+            return;
+        }
+        let available = !state.sessions.values().any(|p| p.id == origin);
+        let Ok(Some(connection)) = mesh.endpoints.receive(mesh, local, origin, &pinned, body, available, false) else { return };
+        let (ended, finished) = watch::channel(false);
+        state.sessions.insert(connection.id.clone(), SessionPeer {
+            speed: None, speed_detail: String::new(), id: origin.into(),
+            transport: "中继", ended: finished, route_switch: None,
+        });
+        (connection, ended)
+    };
+    let shared = shared.clone();
+    let mesh = mesh.clone();
+    let changes = changes.clone();
+    changes.send_modify(|v| *v = v.wrapping_add(1));
+    tokio::spawn(async move {
+        let result = serve_mesh_business(opened.0, mesh, shared, changes.clone(), opened.1).await;
+        let _ = result;
+        changes.send_modify(|v| *v = v.wrapping_add(1));
+    });
+}
+
+async fn serve_shared_chat(mut connection: crate::mesh_endpoint::Accepted, mesh: Arc<crate::mesh_relay::Relay>) -> Result<(), String> {
+    if !mesh.group_chat.contains(&connection.peer) { return Ok(()); }
+    let chat = &mesh.group_chat.chat;
+    let (_guard, mut outgoing) = chat.attach(connection.id.clone(), connection.peer.clone());
+    let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+    loop {
+        if !mesh.group_chat.contains(&connection.peer) { return Ok(()); }
+        tokio::select! {
+            text = connection.input.recv() => {
+                if let Some(text) = text { chat.route(&connection.id, &text)?; } else { return Ok(()); }
+            }
+            item = outgoing.recv() => match item {
+                Some(Message::Text(text)) => connection.send(&text)?,
+                Some(_) => continue,
+                None => return Ok(()),
+            },
+            _ = heartbeat.tick() => {
+                if !connection.alive() || !mesh.connected() { return Ok(()); }
+                connection.send(crate::mesh_crypto::HEARTBEAT)?;
+            },
+        }
+    }
+}
+
+async fn serve_mesh_business(
+    mut connection: crate::mesh_endpoint::Accepted, mesh: Arc<crate::mesh_relay::Relay>,
+    shared: Arc<Mutex<Shared>>, changes: watch::Sender<u64>, ended: watch::Sender<bool>,
+) -> Result<(), String> {
+    let id = connection.id.clone();
+    let device = connection.peer.clone();
+    let _active = Active { shared: shared.clone(), session_id: id.clone(), ended };
+    let mut changes = changes.subscribe();
+    let (chat, clipboard, notifications) = {
+        let state = shared.lock().map_err(|_| "状态不可用")?;
+        (state.chat.clone(), state.clipboard.clone(), state.notifications.clone())
+    };
+    let (_chat, mut chats) = chat.attach(id.clone(), device.clone());
+    let (_clipboard, mut clips) = clipboard.attach(id.clone(), device.clone());
+    let (_notification, mut notices) = notifications.attach_experience(id.clone(), device.clone(), true);
+    let mut heartbeat = tokio::time::interval(Duration::from_secs(10));
+    heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
+    loop {
+        {
+            let state = shared.lock().map_err(|_| "状态不可用")?;
+            if state.fault.is_some() || !state.trust.contains(&device) || !state.sessions.contains_key(&id) {
+                let _ = connection.send(crate::mesh_crypto::CLOSE);
+                return Ok(());
+            }
+        }
+        let message = tokio::select! {
+            _ = changes.changed() => continue,
+            text = connection.input.recv() => {
+                let Some(text) = text else { return Ok(()) };
+                let state = shared.lock().map_err(|_| "状态不可用")?;
+                if state.fault.is_some() || !state.trust.contains(&device) || !state.sessions.contains_key(&id) { return Ok(()); }
+                if crate::chat::handles(&text) { chat.route(&id, &text)?; }
+                else if crate::clipboard::handles(&text) { clipboard.route(&id, &text)?; }
+                else if crate::notifications::handles(&text) { notifications.route(&id, &text)?; }
+                continue;
+            },
+            Some(message) = chats.recv() => message,
+            Some(message) = clips.recv() => {
+                if !clipboard.allows_output(&id, &message) { continue; }
+                message
+            }
+            Some(message) = notices.recv() => {
+                if !notifications.allows_output(&id, &message) { continue; }
+                message
+            }
+            _ = heartbeat.tick() => {
+                if !connection.alive() || !mesh.connected() { return Ok(()); }
+                Message::Text(crate::mesh_crypto::HEARTBEAT.into())
+            },
+        };
+        let state = shared.lock().map_err(|_| "状态不可用")?;
+        if state.fault.is_some() || !state.trust.contains(&device) || !state.sessions.contains_key(&id) { return Ok(()); }
+        if let Message::Text(text) = message { connection.send(&text)?; }
+    }
+}
+
 async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
     mut socket: tokio_tungstenite::WebSocketStream<S>,
     mesh: Arc<crate::mesh_relay::Relay>,
+    shared: Arc<Mutex<Shared>>,
+    changes: watch::Sender<u64>,
     local: String,
     peer: String,
     session: String,
@@ -927,7 +1082,9 @@ async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
             },
             next = timeout(Duration::from_secs(45), socket.next()) => match next {
                 Ok(Some(Ok(Message::Binary(bytes)))) => {
-                    mesh.receive(&local, &peer, &session, &bytes)?;
+                    if let Some((origin, body)) = mesh.receive(&local, &peer, &session, &bytes)? {
+                        accept_mesh_record(&mesh, &shared, &changes, &local, &origin, &body);
+                    }
                     continue;
                 }
                 Ok(Some(Ok(Message::Ping(bytes)))) => Message::Pong(bytes),

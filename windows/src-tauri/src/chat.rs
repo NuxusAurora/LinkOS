@@ -44,6 +44,28 @@ impl Hub {
         peer.output.try_send(Control::Chat{v:1,id:key.clone(),text:text.clone()}.message()).map_err(|_|"聊天队列已满或连接已断开")?;
         append(&mut s,id,Entry{id:key,peer_id:id.into(),text,outgoing:true,status:"sending".into(),received_at:now_ms(),sent_at:Some(Instant::now())});Ok(())
     }
+    pub(crate) fn connected_peers(&self) -> std::collections::BTreeSet<String> {
+        self.state.lock().unwrap().peers.values().map(|p| p.id.clone()).collect()
+    }
+    pub(crate) fn send_shared(&self, members: &std::collections::BTreeSet<String>, text: &str) -> Result<(), String> {
+        if !valid_text(text) { return Err("消息需为 1–2048 字节".into()); }
+        let mut s = self.state.lock().map_err(|_| "聊天状态不可用")?;
+        if !s.peers.values().any(|p| members.contains(&p.id)) { return Err("没有在线的共享会话成员".into()); }
+        let mut random = [0u8; 16];
+        getrandom::fill(&mut random).map_err(|_| "随机数不可用")?;
+        let key: String = random.iter().map(|byte| format!("{byte:02x}")).collect();
+        let content = Control::Chat { v: 1, id: key.clone(), text: text.to_owned() }.message();
+        for device in members {
+            let sent = s.peers.values().find(|p| &p.id == device)
+                .is_some_and(|p| p.output.try_send(content.clone()).is_ok());
+            append(&mut s, device, Entry {
+                id: key.clone(), peer_id: device.clone(), text: text.into(), outgoing: true,
+                status: if sent { "sending" } else { "failed" }.into(),
+                received_at: now_ms(), sent_at: sent.then(Instant::now),
+            });
+        }
+        Ok(())
+    }
     pub fn route(&self,session:&str,text:&str)->Result<(),String> {
         let c=Control::parse(text)?;let mut s=self.state.lock().map_err(|_|"聊天状态不可用")?;
         let peer=s.peers.get_mut(session).ok_or("未认证的消息")?;let id=peer.id.clone();

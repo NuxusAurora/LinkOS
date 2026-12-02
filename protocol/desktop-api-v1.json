@@ -322,6 +322,23 @@
     },
     {
       "method": "GET",
+      "path": "/v1/chat/shared",
+      "result": "Current explicitly selected members, authenticated online members and in-memory shared chat rows, including per-recipient acknowledgements."
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/chat/shared/members",
+      "body": {"devices": "array of up to eight locally bound device IDs"},
+      "result": "Replace local member selection. Each other device must also opt in on its side."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/chat/shared",
+      "body": {"text": "1–2048 UTF-8 bytes"},
+      "result": "Send new text to currently connected shared-chat members. No queued replay for offline devices."
+    },
+    {
+      "method": "GET",
       "path": "/v1/chat",
       "result": "Latest 200 existing chat entries across peers, in timestamp order, with acknowledgement state."
     },

@@ -84,6 +84,7 @@ class MainActivity : ComponentActivity() {
             val deviceName by pairing.runtime.deviceName.collectAsStateWithLifecycle()
             val transferState by pairing.files.state.collectAsStateWithLifecycle()
             val chatState by pairing.chat.state.collectAsStateWithLifecycle()
+            val sharedChatState by pairing.runtime.sharedChat.state.collectAsStateWithLifecycle()
             val background by pairing.runtime.background.collectAsStateWithLifecycle()
             val backgroundEnabled by pairing.runtime.backgroundEnabled.collectAsStateWithLifecycle()
             val automatic by pairing.runtime.automatic.collectAsStateWithLifecycle()
@@ -209,7 +210,10 @@ class MainActivity : ComponentActivity() {
                         else ChatScreen(pairingState,chatState,received,
                             onSend={try{pairing.chat.send(it);true}catch(e:Exception){pairing.controller.message(e.message?:"消息发送失败");false}},
                             onCopy={copyMessage(this@MainActivity,it)},onPick=::pickFile,onOpen=::openReceived,
-                            onConnection={page=PhoneAction.Devices},transfer=transferState,receivedFilesRequest=receivedFilesRequest)
+                            onConnection={page=PhoneAction.Devices},transfer=transferState,receivedFilesRequest=receivedFilesRequest,
+                            shared=sharedChatState,onMembers=pairing.runtime.sharedChat::select,
+                            onSendShared={try { pairing.runtime.sharedChat.send(it); true }
+                                catch(e: Exception) { pairing.controller.message(e.message ?: "消息发送失败"); false }})
                         }
                     }
                     if(!WindowInsets.isImeVisible) NavigationBar(containerColor=MaterialTheme.colorScheme.surface) {

@@ -116,8 +116,10 @@ cd8a50b/#1069实际API36原生两项及面板预览通过；用户本轮仅更�
 
 Windows 主窗和小球共用 chat.ts 输入框。PNG paste 按收件人暂存，可移除；发送调用 chat_send_screenshot，限制 16 MiB，使用 send_tracked 跟踪普通附件并在终态释放临时目录。文字仍走 chat_send。
 
-### 多设备共享会话消息（开发中）
+### 多设备共享会话消息
 
 用户将会话消息纳入多设备中继，与共享剪贴板、通知并行。共享范围按显式加入会话的已绑定设备确定，初始范围为加入后的新文本和逐设备回执。现有私聊记录按原设备保留。中继节点参与转发本身不授予会话成员权限。
 
-端点的 MeshControlSession 与 Windows mesh_crypto 复用 chat-v1 的 chat 和 chat_ack 校验。按原始已认证发送者及消息 ID 去重，回执归原始接收设备。Android 四节点测试经两个中继送达消息并返回回执，同一消息重新加密后再到达仍只显示一次。票 #1472 Android 221 项通过，Windows 294 项通过、31 项忽略。会话成员选择、多端分发、两端聊天页面和真实链路仍待接入。
+端点的 MeshControlSession 与 Windows mesh_crypto 复用 chat-v1 的 chat 和 chat_ack 校验。按原始已认证发送者及消息 ID 去重，回执归原始接收设备。Android 四节点测试经两个中继送达消息并返回回执，同一消息重新加密后再到达仍只显示一次。票 #1472 Android 221 项通过，Windows 294 项通过、31 项忽略。后续 #1479 验证双端聊天页、独立的组会话握手、文本分发和每台设备的回执。成员在两端相互勾选后在线。单设备聊天和共享会话各自拥有消息列表及草稿。设置及共享记录按本次运行维护，离线成员在该条消息下显示未送达。
+
+Android SharedChat.kt 拥有成员、连接和回执，ChatScreen.kt + MainActivity.kt 呈现。Windows shared_chat.rs 复用 chat::Hub，chat.ts 负责成员对话框，调试用本机认证 API 位于 GET/POST /v1/chat/shared 和 PUT /v1/chat/shared/members。能力协商和端点隔离见 protocol/mesh-crypto-v1.json，Android MeshBusinessDeviceTest 与 Windows real_tls_pair_replay_resume_revoke_and_shutdown 覆盖真实回环路径。
