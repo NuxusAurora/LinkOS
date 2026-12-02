@@ -48,13 +48,14 @@ class SingleEndDeviceTest {
             context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             withContext(Dispatchers.Main){runtime.controller.pair(qr)}
             withTimeout(20000){runtime.peripherals.state.first {it.connectedId==peer}}
-            context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            click("拍照给电脑")
+            withContext(Dispatchers.Main){runtime.peripherals.startLocal("photo")}
             val photo=withTimeout(10000){runtime.peripherals.state.first {it.requests.any {r->r.op=="photo"}}}.requests.single {it.op=="photo"}
             systemPhoto()
             withTimeout(30000){runtime.files.state.first {it.phase=="completed" && it.direction=="send"}}
             withTimeout(10000){runtime.peripherals.state.first {it.requests.none {r->r.id==photo.id}}}
             assertTrue(java.io.File(context.cacheDir,"system-photo").listFiles().orEmpty().isEmpty())
+            context.startActivity(Intent(context,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            click("设备")
             click("开启麦克风")
             withTimeout(10000){runtime.peripherals.state.first {it.audioChoices.isNotEmpty() || it.requests.any {r->r.op=="microphone" && runtime.peripherals.active(r.id)}}}
             runtime.peripherals.state.value.audioChoices.takeIf {it.isNotEmpty()}?.let {choices->

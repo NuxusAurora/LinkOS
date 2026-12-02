@@ -78,7 +78,7 @@ class FolderSharingLayoutDeviceTest {
         try {
             instrument.waitForIdleSync();instrument.uiAutomation.waitForIdle(100,1000);instrument.uiAutomation.clearCache()
             val texts=tree(instrument.uiAutomation.rootInActiveWindow).mapNotNull {it.text?.toString()}
-            assertTrue(texts.contains("开启摄像头"));assertTrue(texts.contains("开启麦克风"))
+            assertTrue(texts.contains("设备请求"));assertFalse(texts.contains("摄像头与麦克风"))
             assertFalse(texts.any {it in setOf("共享文件夹","向这台电脑共享所有目录","选择共享文件夹")})
         } finally {instrument.runOnMainSync {activity.finish()}}
     }

@@ -19,7 +19,7 @@ class PeripheralDeviceTest {
     @Test fun disconnectedScreenDoesNotStartSensorsAndCannotGrantFolders() {
         val runtime=(context.applicationContext as LinkApplication).runtime
         assertNull("Test requires isolated, unpaired emulator",runtime.peripherals.state.value.connectedId)
-        context.startActivity(Intent(context,PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent(context,PeripheralActivity::class.java).putExtra("section","folders").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         val until=System.currentTimeMillis()+15000
         var nodes=emptyList<AccessibilityNodeInfo>()
         do {
@@ -28,8 +28,8 @@ class PeripheralDeviceTest {
             if(nodes.any {it.text?.toString()=="选择共享文件夹"})break
             Thread.sleep(100)
         }while(System.currentTimeMillis()<until)
-        assertTrue(nodes.any {it.text?.toString()=="手机外设"})
-        assertTrue(nodes.any {it.text?.toString()?.contains("电脑上的修改另存电脑")==true})
+        assertTrue(nodes.any {it.text?.toString()=="共享文件夹"})
+        assertTrue(nodes.any {it.text?.toString()=="仅供电脑读取"})
         val label=nodes.firstOrNull {it.text?.toString()=="选择共享文件夹"}
         assertNotNull(label)
         var button=label!!
@@ -55,6 +55,14 @@ class PeripheralDeviceTest {
         assertFails {folders.share(peer,Uri.parse("file:///sdcard/Documents"))}
         assertFails {folders.share(peer,Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ADocuments"))}
         assertTrue(folders.roots(peer).isEmpty())
+        folders.setAll(peer,true)
+        folders.pause(peer,true)
+        assertTrue(folders.paused(peer))
+        assertFalse(folders.allEnabled(peer))
+        assertTrue(folders.roots(peer).isEmpty())
+        folders.pause(peer,false)
+        assertTrue(folders.allEnabled(peer))
+        folders.remove(peer)
         folders.clearSession()
     }
     private fun assertFails(block:()->Unit){try{block();fail("Unauthorized operation succeeded")}catch(e:Exception){assertTrue(e is FolderFailure || e is IllegalArgumentException || e is IllegalStateException || e is SecurityException)}}

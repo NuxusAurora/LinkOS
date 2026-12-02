@@ -25,7 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
+enum class PhoneAction { Devices, Add, Screen, Audio, Camera, Microphone, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 private val lightActionBlue = Color(0xff0066cc)
@@ -106,6 +106,7 @@ data class PhonePreferences(
         when(kind) {
             "chat"->{box(3f,3f,18f,14f);line(7f,17f,7f,21f);line(7f,21f,11f,17f)}
             "settings"->{line(3f,6f,21f,6f);line(3f,12f,21f,12f);line(3f,18f,21f,18f);box(7f,4f,3f,4f);box(15f,10f,3f,4f);box(8f,16f,3f,4f)}
+            "microphone"->{box(8f,2f,8f,13f);drawArc(color,0f,180f,false,Offset(5*u,7*u),Size(14*u,12*u),style=Stroke(1.6f*u));line(12f,19f,12f,22f);line(8f,22f,16f,22f)}
             "audio"->{drawArc(color,180f,180f,false,Offset(4*u,3*u),Size(16*u,18*u),style=Stroke(1.6f*u));box(3f,11f,4f,9f);box(17f,11f,4f,9f)}
             "camera"->{box(2f,6f,20f,14f);box(8f,3f,8f,3f);drawCircle(color,4*u,Offset(12*u,13*u),style=Stroke(1.6f*u))}
             "folder"->{val p=Path().apply{moveTo(2*u,6*u);lineTo(9*u,6*u);lineTo(11*u,9*u);lineTo(22*u,9*u);lineTo(20*u,20*u);lineTo(2*u,20*u);close()};drawPath(p,color,style=Stroke(1.6f*u))}
@@ -199,7 +200,8 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
     remoteNotifications: RemoteNotificationState = RemoteNotificationState(),
     onClipboard: (Boolean) -> Unit = {},
     onNotifications: (Boolean) -> Unit = {},
-    onPickDevice: (TrustedComputer,Boolean) -> Unit = { _,image -> onPick(image) }
+    onPickDevice: (TrustedComputer,Boolean) -> Unit = { _,image -> onPick(image) },
+    quickControls: @Composable () -> Unit = {}
 ) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.fillMaxSize()) {
@@ -255,25 +257,7 @@ internal fun deviceConnectionLabel(state: PairingState, id: String): String {
             }
             if (!state.androidPeer) {
                 PhoneSection("电脑协同")
-                val tools = listOf(
-                    Triple(PhoneAction.Desktop, "使用我的电脑", "device"), Triple(PhoneAction.Games, "游戏", "game"),
-                    Triple(PhoneAction.Screen, "屏幕投屏", "cast"), Triple(PhoneAction.Audio, "共享耳机", "audio"),
-                    Triple(PhoneAction.Peripheral, "摄像头与麦克风", "camera"), Triple(PhoneAction.Folders, "共享文件夹", "folder")
-                )
-                tools.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { (action, title, icon) ->
-                            Surface(onClick = { onAction(action) }, shape = RoundedCornerShape(14.dp),
-                                color = colors.surface, modifier = Modifier.weight(1f)) {
-                                Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    DeviceIcon(icon, modifier = Modifier.size(36.dp))
-                                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                    }
-                }
+                quickControls()
             }
             PhoneSection("同步")
             PhoneGroup {

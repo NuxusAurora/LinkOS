@@ -28,6 +28,7 @@ import dev.linkos.app.ui.PhoneTheme
 
 class AudioShareActivity:ComponentActivity() {
     private val runtime get()=(application as LinkApplication).runtime
+    private var quickRequest by mutableStateOf("")
     private var pending=""
     private var selectedHeadphone=-1
     private var automaticRequest=false
@@ -42,6 +43,7 @@ class AudioShareActivity:ComponentActivity() {
     private fun start(id:String,intent:Intent){try {ContextCompat.startForegroundService(this,intent)}catch(_:Exception){runtime.audio.fail(id,"系统未允许开始共享，请回到本页重试")}}
     override fun onCreate(savedInstanceState:Bundle?) {
         super.onCreate(savedInstanceState);pending=savedInstanceState?.getString("audioRequest")?:"";selectedHeadphone=savedInstanceState?.getInt("audioHeadphone",-1)?:-1;enableEdgeToEdge()
+        quickRequest=savedInstanceState?.getString("quickRequest").orEmpty()
         automaticRequest=savedInstanceState==null && intent.hasExtra("autoRoute")
         setContent {
             val row by runtime.audio.state.collectAsStateWithLifecycle()
@@ -50,6 +52,7 @@ class AudioShareActivity:ComponentActivity() {
             var devices by remember {mutableStateOf(AudioShareService.headphones(this))}
             var headphone by rememberSaveable {mutableIntStateOf(selectedHeadphone)}
             var problem by remember {mutableStateOf("")}
+            LaunchedEffect(quickRequest,row.id,row.phase){if(quickRequest==row.id && row.phase=="streaming")finish()}
             LaunchedEffect(row.id,row.active){if(row.active)anchor=row.anchor}
             PhoneTheme {
                 Surface(Modifier.fillMaxSize()) {
@@ -92,8 +95,29 @@ class AudioShareActivity:ComponentActivity() {
             }
         }
     }
+    private fun startQuick(anchor:String,headphone:Int) {
+        val row=runtime.audio.state.value
+        if(row.active)return
+        runCatching {
+            check(row.peer!=null && row.peer==intent.getStringExtra("quickPeer") && row.wifi){"设备已断开"}
+            if(anchor=="computer")check(!runtime.screenVideo.state.value.active && !runtime.screen.state.value.active){"请先结束投屏"}
+            if(anchor=="phone")check(AudioShareService.headphones(this).any { it.id==headphone }){"请选择已连接的耳机"}
+            pending=runtime.audio.prepare(anchor)
+            quickRequest=pending
+            if(anchor=="phone"){
+                val id=pending;pending=""
+                runtime.automaticAudio.rememberHeadphone(headphone)
+                start(id,Intent(this,AudioShareService::class.java).putExtra("id",id).putExtra("headphone",headphone))
+            } else if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED)captureConsent()
+            else permission.launch(Manifest.permission.RECORD_AUDIO)
+        }.onFailure { android.widget.Toast.makeText(this,it.message?:"无法共享耳机",android.widget.Toast.LENGTH_LONG).show() }
+    }
     override fun onStart(){super.onStart();runtime.foregroundStarted(this,true)}
-    override fun onResume(){super.onResume();if(automaticRequest){automaticRequest=false;val row=runtime.audio.state.value
+    override fun onResume(){super.onResume()
+        intent.getStringExtra("quickAnchor")?.let {anchor->
+            intent.removeExtra("quickAnchor");startQuick(anchor,intent.getIntExtra("quickHeadphone",-1))
+        }
+        if(automaticRequest){automaticRequest=false;val row=runtime.audio.state.value
         if(runtime.automaticAudio.enabled.value && row.peer==intent.getStringExtra("autoPeer") && row.route==intent.getStringExtra("autoRoute") && !row.active){
             if(intent.getStringExtra("autoAnchor")=="phone"){
                 val headphone=intent.getIntExtra("autoHeadphone",-1)
@@ -105,5 +129,5 @@ class AudioShareActivity:ComponentActivity() {
     }}
     override fun onStop(){runtime.foregroundStarted(this,false);super.onStop()}
     override fun onDestroy(){if(isFinishing && pending.isNotEmpty())runtime.audio.stop(pending);runtime.foregroundStarted(this,false);super.onDestroy()}
-    override fun onSaveInstanceState(outState:Bundle){outState.putString("audioRequest",pending);outState.putInt("audioHeadphone",selectedHeadphone);super.onSaveInstanceState(outState)}
+    override fun onSaveInstanceState(outState:Bundle){outState.putString("quickRequest",quickRequest);outState.putString("audioRequest",pending);outState.putInt("audioHeadphone",selectedHeadphone);super.onSaveInstanceState(outState)}
 }

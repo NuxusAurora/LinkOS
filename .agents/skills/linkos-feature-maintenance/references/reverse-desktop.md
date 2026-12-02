@@ -1,5 +1,7 @@
 2026-11-05 USB 调试模式新增独立宽带路由，原 Wi-Fi 能力判定允许已认证 USB，保留各功能系统确认/权限与断开清理；入口与两阶段证据统一见 [USB 有线连接](usb-wired.md)。手机连接处改为48dp的三项菜单（Wi-Fi/蓝牙/USB），取代旧双 FilterChip；UI 显示实际通道。实体 USB/媒体观感仍待集中。
 
+设备首页的「使用我的电脑」进入 ReverseDesktopActivity 时首次获焦即申请传统模式。恢复 Activity 时保留已消费标记，失焦/离开停止；未连接时显示连接状态。Android 用户界面只展示传统模式。旧协议模式仍用于兼容已有客户端。运行 PhoneLayoutDeviceTest 和 ReverseDesktopControllerTest，真机确认首帧、退出和授权断开。
+
 # 使用我的电脑：反向链路
 
 2026-11-01慢/模糊修复第一阶段#1363通过，复用#1355未变自动回归和#1361优化编码基准。最终实际1920×1200/30帧median102.282ms，竖屏720×1199中文实绘/触控/切窗/停止恢复通过；源SHA、失败更正与限制集中`docs/verification/Reverse_Desktop_Performance_2026-11-01.md`。本轮修复尚未发布，实体RD-114重开受影响项待集中；不能把0.2.33服务器旧包算成修复版本。
