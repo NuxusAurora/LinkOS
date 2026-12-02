@@ -5,16 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 import kotlinx.coroutines.test.runTest
 
-class TaskRelayTest {
-    @Test fun sharedUrlContract(){
-        val v=JsonParser.parseString(javaClass.classLoader!!.getResource("task-relay-v1.json")!!.readText()).asJsonObject
-        v["valid_urls"].asJsonArray.forEach {assertEquals(it.asString,TaskRelay.url(it.asString))}
-        v["invalid_urls"].asJsonArray.forEach {assertNull(it.asString,TaskRelay.url(it.asString))}
-        assertEquals("https://example.com/a",TaskRelay.sharedUrl("报告标题\nhttps://example.com/a"))
-        assertNull(TaskRelay.sharedUrl("https://a.example\nhttps://b.example"))
-        assertNull(TaskRelay.sharedUrl("标题\n副标题\nhttps://example.com"))
-        assertNull(TaskRelay.url("https://example.com/"+"x".repeat(2048)))
-        assertTrue(TaskRelay.file("Report.PDF"));assertTrue(TaskRelay.file("photo.heic"));assertFalse(TaskRelay.file("report.pdf.exe"))
+class SharedWebLinkTest {
+    @Test fun validatesAndExtractsSharedUrls(){
+        val v=JsonParser.parseString(javaClass.classLoader!!.getResource("direct-share-urls.json")!!.readText()).asJsonObject
+        v["valid_urls"].asJsonArray.forEach {assertEquals(it.asString,SharedWebLink.url(it.asString))}
+        v["invalid_urls"].asJsonArray.forEach {assertNull(it.asString,SharedWebLink.url(it.asString))}
+        assertEquals("https://example.com/a",SharedWebLink.extract("报告标题\nhttps://example.com/a"))
+        assertNull(SharedWebLink.extract("https://a.example\nhttps://b.example"))
+        assertNull(SharedWebLink.extract("标题\n副标题\nhttps://example.com"))
+        assertNull(SharedWebLink.url("https://example.com/"+"x".repeat(2048)))
     }
     @Test fun sendsAreBoundToTheExpectedAuthenticatedPeer()=runTest {
         val sent=mutableListOf<String>();val socket=object:SecureConnection {override val serverPublicKey=byteArrayOf();override suspend fun receive()=error("unused");override fun send(text:String){sent+=text};override fun close(){}}

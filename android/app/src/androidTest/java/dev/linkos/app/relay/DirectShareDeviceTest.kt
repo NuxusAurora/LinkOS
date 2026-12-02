@@ -10,16 +10,17 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
-class TaskRelayDeviceTest {
+class DirectShareDeviceTest {
     private val instrumentation=InstrumentationRegistry.getInstrumentation()
     private val context get()=instrumentation.targetContext
     @Test fun sharesRequireExplicitSafeContent(){
         fun read(intent:Intent)=ShareInput.read(intent,context.packageName)
         assertEquals("https://example.com/a",read(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"网页标题\nhttps://example.com/a")).text)
+        assertTrue(read(Intent().putExtra(Intent.EXTRA_TEXT,"ignored")).error.isNotEmpty())
         assertEquals("普通消息",read(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"普通消息")).text)
         assertTrue(read(Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_TEXT,"a".repeat(2049))).error.isNotEmpty())
         for(uri in listOf("file:///data/local/a.pdf","content://${context.packageName}.photo/private.jpg"))assertTrue(read(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,Uri.parse(uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)).error.isNotEmpty())
-        val uri=Uri.parse("content://test.relay/report.pdf")
+        val uri=Uri.parse("content://test.share/report.pdf")
         assertTrue(read(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri)).error.isNotEmpty())
         assertEquals(listOf(uri),read(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)).uris)
         assertTrue(read(Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM,ArrayList(List(21){uri})).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)).error.isNotEmpty())

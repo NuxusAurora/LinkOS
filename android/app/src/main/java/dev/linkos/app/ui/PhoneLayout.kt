@@ -22,7 +22,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.linkos.core.*
 
-enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Relay, Modules, Games, Adb, Desktop }
+enum class PhoneAction { Devices, Add, Screen, Audio, Peripheral, Folders, Clipboard, Notifications, PeerNotifications, Connection, Background, Permissions, Name, Update, Modules, Games, Adb, Desktop }
 enum class PhoneSetting { Clipboard, Otp, Background, Automatic, Wifi, Bluetooth, OpenAfterReceive }
 
 @Composable fun PhoneTheme(content:@Composable ()->Unit) {
@@ -148,7 +148,6 @@ internal fun clipboardLabel(state:ClipboardState)=when {
             }
             PhoneSection("同步")
             PhoneGroup {
-                PhoneRow("任务接力","","folder"){onAction(PhoneAction.Relay)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)
                 PhoneRow("共享剪贴板",clipboardLabel(clipboard),"clipboard"){onAction(PhoneAction.Clipboard)}
                 HorizontalDivider(color=MaterialTheme.colorScheme.surfaceContainerLow)

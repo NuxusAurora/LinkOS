@@ -14,11 +14,11 @@ launcher=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(launcher)
 
 class ProcessIdentityTests(unittest.TestCase):
-    def test_relay_driver_rejects_paused_ticket_before_device_access(self):
-        spec=importlib.util.spec_from_file_location('relay_driver',Path(__file__).with_name('task-relay-device-test.py'))
+    def test_direct_share_driver_rejects_paused_ticket_before_device_access(self):
+        spec=importlib.util.spec_from_file_location('share_driver',Path(__file__).with_name('direct-share-device-test.py'))
         driver=importlib.util.module_from_spec(spec);spec.loader.exec_module(driver)
         row=dict(ticket=1,owner='test',state='active',ready=False,worktree=str(driver.ROOT),resources=['global-exclusive'])
-        with tempfile.TemporaryDirectory(prefix='relay-guard-') as output:
+        with tempfile.TemporaryDirectory(prefix='direct-share-guard-') as output:
             with patch.object(sys,'argv',['relay','--ticket','1','--owner','test','--out',output]), patch.object(driver.subprocess,'run',return_value=SimpleNamespace(stdout=json.dumps({'tickets':[row]}))) as run:
                 with self.assertRaisesRegex(RuntimeError,'Active ready'):driver.main()
                 self.assertEqual(run.call_count,1)

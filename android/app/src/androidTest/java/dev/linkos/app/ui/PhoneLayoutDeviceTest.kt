@@ -56,6 +56,7 @@ class PhoneLayoutDeviceTest {
         for((entry,title) in listOf("屏幕投屏" to "屏幕投屏","共享耳机" to "共享耳机","摄像头与麦克风" to "摄像头与麦克风","共享文件夹" to "共享文件夹","通知同步" to "与可信设备同步")) {
             click(entry);assertNotNull(find(title));click("返回");assertNotNull(find("发文件"))
         }
+        assertNull(find("任务接力",false))
         assertNull(find("拍照",false))
         click("设置");click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))

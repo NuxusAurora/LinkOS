@@ -1005,11 +1005,11 @@ async fn blocked_writer_keeps_reader_and_revocation_responsive(){
 }
 
 #[tokio::test]
-#[ignore = "First-stage real API36 TaskRelayBridgeDeviceTest, queue required"]
-async fn android_task_relay_host(){
-    let root=bridge_root("task-relay-device");std::fs::create_dir_all(root.join("received")).unwrap();
+#[ignore = "First-stage real API36 DirectShareBridgeDeviceTest, queue required"]
+async fn android_direct_share_host(){
+    let root=bridge_root("direct-share-device");std::fs::create_dir_all(root.join("received")).unwrap();
     let mut service=SessionService::isolated(root.join("state"),root.join("received"));service.port=0;
-    service.start("127.0.0.1".into()).await.unwrap();service.qr("Task Relay Test PC".into()).unwrap();
+    service.start("127.0.0.1".into()).await.unwrap();service.qr("Direct Share Test PC".into()).unwrap();
     let qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
     crate::trust::atomic_write(&root.join("qr.json"),&serde_json::to_vec(&qr).unwrap()).unwrap();
     let state=Arc::new(tokio::sync::Mutex::new(service));
@@ -1017,10 +1017,10 @@ async fn android_task_relay_host(){
     let api=crate::local_api::Server::start(root.join("state"),handler).await.unwrap();
     crate::trust::atomic_write(&root.join("ready.json"),br#"{"ready":true}"#).unwrap();
     let result=timeout(Duration::from_secs(180),async{while !root.join("host-finish").exists(){tokio::time::sleep(Duration::from_millis(100)).await;}}).await;
-    let valid={let s=state.lock().await;let links=crate::task_relay::snapshot(&s.chat);let files=s.files.snapshot();
-        links.iter().any(|l|!l.outgoing && l.url=="https://example.com/phone-relay") && links.iter().any(|l|l.outgoing && l.url=="https://example.com/desktop-relay" && l.status=="delivered") && files.tasks.iter().filter(|t|t.direction=="receive" && t.phase=="completed").count()==2};
+    let valid={let s=state.lock().await;let links=s.chat.snapshot();let files=s.files.snapshot();
+        links.iter().any(|l|!l.outgoing && l.text=="https://example.com/phone-share") && links.iter().any(|l|l.outgoing && l.text=="https://example.com/desktop-share" && l.status=="delivered") && files.tasks.iter().filter(|t|t.direction=="receive" && t.phase=="completed").count()==2};
     api.stop().await;state.lock().await.stop().await;let _=std::fs::remove_file(root.join("qr.json"));
-    result.expect("relay host timed out");assert!(valid,"relay transport did not finish");
+    result.expect("direct share host timed out");assert!(valid,"direct share transport did not finish");
 }
 
 #[tokio::test]

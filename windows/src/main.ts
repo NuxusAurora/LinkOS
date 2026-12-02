@@ -18,7 +18,6 @@ import {mountChat} from "./chat";
 import "./chat.css";
 import "./modules.css";
 import {mountAlbumBackup} from "./album-backup";
-import {mountTaskRelay} from "./task-relay";
 import {mountPeripherals} from "./peripherals";
 import {mountScreen} from "./screen-panel";
 import {mountAudioShare} from "./audio-share";
@@ -74,7 +73,7 @@ root.innerHTML=`
           <button data-open="folders">${symbol("folder")}<span>共享文件夹</span></button>
         </div>
         <h2 class="shell-section-title">同步</h2>
-        <div class="shell-group">${row("任务接力","task-relay","folder")}${row("共享剪贴板","clipboard-tools","clipboard","读取中")}${row("通知同步","notifications","bell","读取中")}</div>
+        <div class="shell-group">${row("共享剪贴板","clipboard-tools","clipboard","读取中")}${row("通知同步","notifications","bell","读取中")}</div>
         </div>
       </div>
     </section>
@@ -88,7 +87,7 @@ root.innerHTML=`
     </section>
     <section id="detail" class="shell-page" aria-labelledby="detail-title" hidden>
       <header class="shell-header detail-header"><button class="shell-back" aria-label="返回">${symbol("back")}</button><h1 id="detail-title" tabindex="-1"></h1><button class="shell-text target-switch" data-select-device>选择手机</button></header>
-      <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="album-backup" hidden></div><div id="task-relay" hidden></div><div id="games" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
+      <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="album-backup" hidden></div><div id="games" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
     </section>
   </main>
   <nav class="bottom-nav" aria-label="功能"><div class="shell-brand" aria-hidden="true"><span class="shell-brand-mark">L</span>LinkOS</div>${[["devices","设备","device"],["conversation","聊天","chat"],["settings","设置","settings"]].map(([view,title,icon])=>`<button data-view="${view}" ${view==="devices"?'aria-current="page"':''}>${symbol(icon)}<span>${title}</span></button>`).join("")}</nav>
@@ -106,7 +105,7 @@ function navigate(next:string){
   document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(b=>{if(b.dataset.view===(next==="detail"?returnView:next))b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");});
   window.scrollTo({top:0});el<HTMLElement>(`#${next} h1`).focus({preventScroll:true});
 }
-const titles:Record<string,string>={games:"游戏","task-relay":"任务接力","album-backup":"相册备份","screen-tools":"屏幕投屏","audio-tools":"共享耳机",peripherals:"摄像头与麦克风",folders:"共享文件夹",files:"收到的文件","clipboard-tools":"共享剪贴板",notifications:"通知同步","pairing-page":"设备管理","connection-options":"连接方式与本机名称","phone-update":"手机应用更新","desktop-update":"电脑应用更新"};
+const titles:Record<string,string>={games:"游戏","album-backup":"相册备份","screen-tools":"屏幕投屏","audio-tools":"共享耳机",peripherals:"摄像头与麦克风",folders:"共享文件夹",files:"收到的文件","clipboard-tools":"共享剪贴板",notifications:"通知同步","pairing-page":"设备管理","connection-options":"连接方式与本机名称","phone-update":"手机应用更新","desktop-update":"电脑应用更新"};
 function openTool(target:string,trigger:HTMLElement|null=null){
   if(view!=="detail")returnView=view;
   lastTrigger=trigger;const panel=target==="folders"?"peripherals":target==="connection-options"?"pairing-page":target;
@@ -155,7 +154,6 @@ mountPairing(el("#pairing"),toast);mountPhoneUpdate(el("#phone-update"),toast);m
 mountNotifications(el("#notifications"),toast,context,label=>summary("notifications",label));
 mountTransfers(el("#files"),toast,context);
 mountAlbumBackup(el("#album-backup"),context,toast);
-mountTaskRelay(el("#task-relay"),context,toast);
 const peripherals=mountPeripherals(el("#peripherals"),toast,context,()=>{
   openTool("peripherals");const position=()=>el("#peripherals .phone-photo").scrollIntoView({block:"start"});
   if(isTauri())void(async()=>{const window=getCurrentWindow();await window.show();await window.unminimize();await window.setFocus();requestAnimationFrame(position);})().catch(e=>{position();toast(String(e));});

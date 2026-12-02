@@ -55,7 +55,7 @@ USB 调试有线模式实现ecf10a1，第一阶段最终#1373及#1370/#1371有�
 
 2026-10-24 Wi-Fi文件传输窗口d2735f8已由#1054固定1fdbc4f合入：#1050/#1052通过，1MiB在途/256KiB累计ACK；API36双向100MiB最终SHA一致，实体RD-097待集中。入口见[文件指导](references/files.md#wi-fi-传输窗口2026-10-24)，准确基准/环境/限制/原始缓存已清及primary保护保留集中 `docs/verification/Transfer_Window_2026-10-24.md`，不把模拟器当Wi-Fi；双端日常已由#1058本地同版本覆盖，安装/保全见docs/verification/Transfer_Deploy_2026-10-24.md，未发布/推送。
 
-Android 系统分享直发可信手机、平板、电脑及轻量任务接力的维护入口见[任务接力](references/task-relay.md)。复用聊天/文件的HTTP链接与显式分享profile，双端入口和本机API、阶段/限制见该指导及Task_Relay记录。
+Android 系统分享直发可信手机、平板和电脑的维护见[系统分享直发](references/direct-share.md)，沿用聊天与文件收件。
 
 2026-10-24两端设置更新页的离线公告、本次更新提示/下载说明、版本绑定/旧Android清单兼容及发布notes入口见[公告维护](references/package-delta.md#应用内公告与本次更新说明2026-10-24)；实际阶段按Update_Announcements_2026-10-24与唯一真机清单，不以接入当验收。
 
