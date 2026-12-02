@@ -4,6 +4,8 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 data class TrustedComputer(val deviceId: String, val deviceName: String, val publicKey: String, val endpoint: String, val lastSeen: Long, val alternateEndpoint: String = "")
 interface ComputerStore {
@@ -49,11 +51,21 @@ interface SessionExtension {
 }
 interface PairingTransport { suspend fun open(target: PairingTarget): SecureConnection }
 data class PairingState(val devices: List<TrustedComputer> = emptyList(), val connectedId: String? = null, val busy: Boolean = false, val loaded: Boolean = false, val message: String = "正在读取设备…", val policy: TransportPolicy = TransportPolicy(), val activeEndpoint: String = "", val automaticPaused: Boolean = false, val keySearching: Boolean = false, val localEndpoint:String="", val pairingQr:String="",val androidPeer:Boolean=false, val localBluetoothReady:Boolean=false, val bluetoothPairingQr:Boolean=false, val peerCode:String="", val meshEndpoints: Map<String,String> = emptyMap(), val pairingRevision: Int = 0,
-    val connectingId: String? = null, val connectingName: String = "", val mobileNeighbours:Set<String> = emptySet(), val connectionEnabled:Boolean=true) {
+    val connectingId: String? = null, val connectingName: String = "", val mobileNeighbours:Set<String> = emptySet(), val connectionEnabled:Boolean=true,
+    val primaryRelayed: Boolean = false, val groupOnline: Set<String> = emptySet()) {
     fun isMobile(id:String) = if(id==connectedId) androidPeer else id in mobileNeighbours
-    fun preferredOnline() = devices.filter { it.deviceId in onlineIds }.minWithOrNull(
+    fun preferredOnline(ids: Set<String> = onlineIds) = devices.filter { it.deviceId in ids }.minWithOrNull(
         compareBy<TrustedComputer> { isMobile(it.deviceId) }.thenBy { it.deviceId!=connectedId })
-    val onlineIds: Set<String> get() = meshEndpoints.keys + listOfNotNull(connectedId)
+    val primaryAndNeighbourIds: Set<String> get() = if (connectionEnabled) meshEndpoints.keys + listOfNotNull(connectedId) else emptySet()
+    val onlineIds: Set<String> get() = if (connectionEnabled) meshEndpoints.keys + listOfNotNull(connectedId) +
+        devices.mapNotNull { it.deviceId.takeIf(groupOnline::contains) } else emptySet()
+
+    fun connectedTransport(id: String): String? {
+        if (!connectionEnabled) return null
+        if (id == connectedId) return if (primaryRelayed) "中继" else activeEndpoint.takeIf(String::isNotEmpty)?.let(UsbTransport::label).orEmpty()
+        meshEndpoints[id]?.let { return UsbTransport.label(it) }
+        return if (id in groupOnline && devices.any { it.deviceId == id }) "中继" else null
+    }
 }
 
 class PairingController(private val store: ComputerStore, private val identity: PhoneIdentity, private val transport: PairingTransport, private val scope: CoroutineScope, private val cryptoDispatcher: CoroutineDispatcher = Dispatchers.IO, private val extension:SessionExtension? = null, initialPolicy: TransportPolicy = TransportPolicy(), private val keyResolver: PairingKeyResolver? = null, private val trustedResolver:TrustedDeviceResolver? = null, private val deviceName:()->String = {"我的手机"},private val onIncomingFailure:(Throwable)->Unit={}, private val softBus: SoftBusCore = SoftBusCore(), private val peerTicket: PeerPairingTicket = PeerPairingTicket(), meshEnabled: Boolean = false, private val meshBusiness: SessionExtension? = null, sharedChat: SharedChat? = null, meshAudio: ((String, SecureConnection) -> Unit)? = null, private val now: () -> Long = { System.currentTimeMillis()/1000 }) {
@@ -74,9 +86,15 @@ class PairingController(private val store: ComputerStore, private val identity: 
         canAccept = { automaticActive && !removing && !state.value.automaticPaused &&
             meshBusiness != null && connection == null && (activeTarget == null || meshWaiting == it) },
         acceptSocket = ::acceptRelayed, sharedChat = sharedChat, audioAccept = meshAudio,
+        onDirectName = ::rememberNeighbourName,
         onLinksChanged = { endpoints, mobile -> mutable.value = state.value.copy(meshEndpoints = endpoints, mobileNeighbours = mobile) }) else null
     init {
         if (mesh != null) {
+            if (sharedChat != null) scope.launch {
+                sharedChat.state.map { it.online }.distinctUntilChanged().collect {
+                    mutable.value = state.value.copy(groupOnline = it)
+                }
+            }
             scope.launch { state.collect { mesh.configure(automaticActive, it) } }
             scope.launch { while (isActive) { mesh.schedule(); mesh.tick(); delay(1_000) } }
         }
@@ -175,7 +193,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if (auth.mode == "mesh_resume") {
                     val saved = checkedDevices().firstOrNull { it.deviceId == id }
                     require(saved != null && saved.publicKey == auth.public_key && !state.value.automaticPaused)
-                    return@withTimeout saved to true
+                    return@withTimeout saved.copy(deviceName = auth.name) to true
                 }
                 val endpoint = if (bluetooth) {
                     require(PairingProtocol.isAndroidPeerBluetooth(source))
@@ -202,6 +220,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 incomingPending.remove(incomingJob)
                 val endpoint = if (bluetooth) source else "wss://$source:53317/linkos"
                 checkNotNull(mesh).serve(raw, peer, endpoint, outgoing = false) {
+                    rememberNeighbourName(peer.deviceId, peer.deviceName)
                     raw.send(readyMessage(ownId))
                 }
                 return@launch
@@ -236,7 +255,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             hidePairing();automaticBlocked.remove(peer.deviceId);softBus.connected(peer.deviceId,peer.endpoint)
             raw.send(readyMessage(ownId))
             extension?.connected(activeTarget!!,socket)
-            mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,busy = false, connectingId = null, connectingName = "",automaticPaused=false,androidPeer=true,message="已连接 · "+UsbTransport.label(peer.endpoint))
+            mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,primaryRelayed=false,busy = false, connectingId = null, connectingName = "",automaticPaused=false,androidPeer=true,message="已连接 · "+UsbTransport.label(peer.endpoint))
             if(socket.nameSyncV1)socket.send(PairingProtocol.encodeName(deviceName()))
             receiveSession(socket,peer.deviceId,current)
         } catch(e:CancellationException){throw e}
@@ -246,6 +265,16 @@ class PairingController(private val store: ComputerStore, private val identity: 
             adopted?.let {extension?.disconnected(it)};raw.close()
             if(current==generation){connection=null;activeTarget=null;publishPrimaryClosed()}
         }
+    }
+
+    private suspend fun rememberNeighbourName(peerId: String, name: String) {
+        val saved = state.value.devices.firstOrNull { it.deviceId == peerId } ?: return
+        if (saved.deviceName == name) return
+        store.rename(peerId, name)
+        val devices = checkedDevices()
+        if (activeTarget?.serverId == peerId) activeTarget = activeTarget?.copy(name = name)
+        extension?.renamed(peerId, name)
+        mutable.value = state.value.copy(devices = devices)
     }
 
     private fun readyMessage(id: String) =
@@ -326,7 +355,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         connection = socket
         try {
             business.connected(target, socket)
-            mutable.value = state.value.copy(connectedId = target.serverId, activeEndpoint = target.endpoint,
+            mutable.value = state.value.copy(connectedId = target.serverId, activeEndpoint = target.endpoint, primaryRelayed = true,
                 busy = false, connectingId = null, connectingName = "", androidPeer = socket.androidPeerV1, message = "已连接 · 中继")
             receiveSession(socket, target.serverId, current, business)
         } catch (e: CancellationException) { throw e }
@@ -345,7 +374,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private fun publishPrimaryClosed(detail: String = state.value.message) {
         val before = state.value
         val pairing = extraPairJob?.isActive == true || retainingForKey
-        mutable.value = before.copy(connectedId = null, activeEndpoint = "", androidPeer = false,
+        mutable.value = before.copy(connectedId = null, activeEndpoint = "", primaryRelayed = false, androidPeer = false,
             busy = pairing, connectingId = before.connectingId.takeIf { pairing },
             connectingName = if (pairing) before.connectingName else "",
             message = if (pairing) before.message else detail)
@@ -655,7 +684,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             var retry = false
             try {
                 ensureActive()
-                mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", message = "正在连接并验证 · " + UsbTransport.label(route.endpoint))
+                mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", primaryRelayed = false, message = "正在连接并验证 · " + UsbTransport.label(route.endpoint))
                 val verified = authenticateRoute(route, target, opened, onOpened = { socket ->
                     opened = socket
                     connection = socket
@@ -667,7 +696,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
                 activeTarget = resumeTarget
                 attached = true; extension?.connected(route.copy(endpoint = endpoint),socket)
-                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = endpoint, busy = false, connectingId = null, connectingName = "", androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(endpoint),
+                mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = endpoint, primaryRelayed = false, busy = false, connectingId = null, connectingName = "", androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(endpoint),
                     pairingRevision = state.value.pairingRevision + if (route.token.isNotEmpty()) 1 else 0)
                 if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
                 receiveSession(socket,target.serverId,current)
@@ -829,7 +858,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         connection?.close()
         connection = null
         activeTarget = null
-        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", busy = false, connectingId = null, connectingName = "", keySearching = false,androidPeer=false, message = "安全会话已断开；可信记录已保留")
+        mutable.value = state.value.copy(connectedId = null, activeEndpoint = "", primaryRelayed = false, busy = false, connectingId = null, connectingName = "", keySearching = false,androidPeer=false, message = "安全会话已断开；可信记录已保留")
     }
     fun remove(id: String) {
         if (!state.value.loaded || removing) return
@@ -866,20 +895,5 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if(state.value.connectedId==null || !socket.nameSyncV1) return
         try {socket.send(PairingProtocol.encodeName(deviceName()))}
         catch(_:Exception){socket.close()}
-    }
-    fun rename(id:String,name:String) {
-        if(!state.value.loaded || state.value.busy || removing) return
-        if(!PairingProtocol.validName(name)){message("请输入较短的单行设备名称");return}
-        mutable.value=state.value.copy(busy=true)
-        scope.launch {
-            try {
-                require(checkedDevices().any {it.deviceId==id})
-                store.rename(id,name)
-                val devices = checkedDevices()
-                mutable.value = state.value.copy(devices = devices, message = "设备名称已保存")
-            } catch(e:CancellationException){throw e}
-            catch(_:Exception){message("名称无法保存，请检查存储")}
-            finally {mutable.value=state.value.copy(busy = false, connectingId = null, connectingName = "")}
-        }
     }
 }

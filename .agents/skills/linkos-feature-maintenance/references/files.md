@@ -155,3 +155,5 @@ Android 首页 TransferIsland 用 Compose 双向 SwipeToDismissBox 跟随拖动�
 `windows/src/transfer.ts` 仅对当前失败任务启用 `transfer-failure-swipe.ts`。鼠标或触屏左右拖过阈值可关闭，短拖回弹，纵向拖动交还滚动；聚焦标题后也可按 Esc 关闭。已关闭的提示按设备、任务和阶段记忆，轮询不会重新打开。传输记录、重传、接收确认及新任务继续使用原业务状态。布局用 padding-top 过渡释放顶部空间，系统“减少动态效果”会立即归位。
 
 在已取票的隔离 Vite 服务运行 `node windows/tests/transfer-failure-swipe.check.cjs`，沿用 LINKOS_UI_URL、PLAYWRIGHT_MODULE 和 LINKOS_BROWSER。用例覆盖双向拖动、短拖、布局归位、失败历史、新任务、活动传输和键盘关闭。实际 Windows 触屏手感另行实机确认。
+
+设备管理中的 LanSpeedControl 只读 LanSpeed.state。开始后立即显示旋转指示与真实阶段（准备、网络基准、接收、回传），运行中仅取消按钮可操作；完成、超时、失败或取消显示全文。ConnectionSwitchDeviceTest 覆盖窄屏阶段文案和独立取消。

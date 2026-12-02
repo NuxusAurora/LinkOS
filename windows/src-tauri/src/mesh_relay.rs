@@ -49,6 +49,7 @@ struct GroupRoute {
 }
 
 struct Neighbour {
+    transport: &'static str,
     session: String,
     output: mpsc::Sender<Message>,
     rate_at: Instant,
@@ -74,7 +75,7 @@ impl Drop for LinkGuard {
 
 impl Relay {
     pub(crate) fn attach(
-        self: &Arc<Self>, peer: String, session: String,
+        self: &Arc<Self>, peer: String, session: String, transport: &'static str,
     ) -> Result<(LinkGuard, mpsc::Receiver<Message>), String> {
         let (output, receiver) = mpsc::channel(16);
         let mut state = self.state.lock().map_err(|_| "中继状态不可用")?;
@@ -82,9 +83,13 @@ impl Relay {
             return Err("中继连接已达上限".into());
         }
         state.neighbours.insert(peer.clone(), Neighbour {
-            session: session.clone(), output, rate_at: Instant::now(), rate: 0,
+            session: session.clone(), transport, output, rate_at: Instant::now(), rate: 0,
         });
         Ok((LinkGuard { hub: self.clone(), peer, session }, receiver))
+    }
+
+    pub(crate) fn neighbour_transports(&self) -> BTreeMap<String,&'static str> {
+        self.state.lock().map(|s|s.neighbours.iter().map(|(id,n)|(id.clone(),n.transport)).collect()).unwrap_or_default()
     }
 
     pub(crate) fn active(&self, peer: &str, session: &str) -> bool {

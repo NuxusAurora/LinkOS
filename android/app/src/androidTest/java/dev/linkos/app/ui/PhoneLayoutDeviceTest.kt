@@ -68,6 +68,12 @@ class PhoneLayoutDeviceTest {
             }
             automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
         }
+        for (entry in listOf("使用我的电脑","屏幕投屏")) {
+            val button = clickable(entry) ?: error("缺少 $entry")
+            assertTrue(button.isClickable)
+            assertFalse(button.isLongClickable)
+        }
+        assertNull(find("游戏", false))
         options("共享耳机","耳机连接位置")
         options("开启麦克风","手机输入设备")
         assertNull(find("摄像头与麦克风",false))
@@ -75,7 +81,14 @@ class PhoneLayoutDeviceTest {
         click("使用我的电脑");assertNotNull(find("开启摄像头"))
         assertNull(find("开始使用",false));assertNull(find("手机模式",false))
         assertNull(find("拍照",false))
-        click("设置");click("系统权限")
+        click("设置")
+        assertNull(find("游戏", false))
+        click("可选组件");click("游戏")
+        assertNotNull(find("空岛枪战"))
+        automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        assertNotNull(find("手机手柄"))
+        automation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        click("系统权限")
         assertNotNull(find("附近设备"));assertNotNull(find("悬浮显示"));assertNotNull(find("文件访问"))
     }
 

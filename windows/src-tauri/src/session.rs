@@ -44,10 +44,25 @@ struct Shared {
     slots: Arc<Semaphore>,
 }
 impl Shared {
+    fn device_snapshots(&self, running:bool)->Vec<DeviceSnapshot> {
+        let authenticated_group=self.mesh.group_chat.chat.connected_peers();
+        let neighbours=self.mesh.neighbour_transports();
+        self.trust.list().into_iter().map(|device| {
+            let transport=self.sessions.values().find(|peer|peer.id==device.device_id).map(|peer|peer.transport.to_string());
+            let speed_detail=self.sessions.values().find(|peer|peer.id==device.device_id && peer.speed.is_some()).map(|peer|peer.speed_detail.clone());
+            let network_transport=if running {
+                neighbours.get(&device.device_id).copied().or_else(||authenticated_group.contains(&device.device_id).then_some("中继"))
+            } else {None};
+            DeviceSnapshot {connected:running && transport.is_some(),network_transport,speed_detail,transport,device}
+        }).collect()
+    }
     fn rename_peer(&mut self,session:&str,name:String)->Result<(),String> {
         if self.fault.is_some() {return Err("信任存储不可用".into())}
-        let id=&self.sessions.get(session).ok_or("会话已结束")?.id;
-        let mut device=self.trust.list().into_iter().find(|d|&d.device_id==id).ok_or("设备已撤销")?;
+        let id=self.sessions.get(session).ok_or("会话已结束")?.id.clone();
+        self.remember_peer_name(&id, name)
+    }
+    fn remember_peer_name(&mut self,id:&str,name:String)->Result<(),String> {
+        let mut device=self.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?;
         if device.device_name==name {return Ok(())}
         device.device_name=name;
         let result=self.trust.save(device);
@@ -112,7 +127,7 @@ impl Shared {
     }
 }
 #[derive(Serialize)]
-pub struct DeviceSnapshot { pub speed_detail:Option<String>, #[serde(flatten)] device: TrustedDevice, connected: bool, transport: Option<String> }
+pub struct DeviceSnapshot { pub speed_detail:Option<String>, #[serde(flatten)] device: TrustedDevice, connected: bool, transport: Option<String>, network_transport: Option<&'static str> }
 #[derive(Serialize)]
 pub struct Snapshot {
     running: bool, server_id: String, endpoint: String, pub addresses: Vec<String>, device_name: String,
@@ -270,11 +285,7 @@ impl SessionService {
         };
         if usb_running {detail=if wifi_running||bluetooth_running{format!("{detail}；USB 已就绪")}else{"USB 已就绪".into()};}
         if let Some(shared)=&self.shared { if let Ok(s)=shared.lock() {
-            devices=s.trust.list().into_iter().map(|device| {
-                let transport=s.sessions.values().find(|peer|peer.id==device.device_id).map(|peer|peer.transport.to_string());
-                let speed_detail=s.sessions.values().find(|p|p.id==device.device_id && p.speed.is_some()).map(|p|p.speed_detail.clone());
-                DeviceSnapshot {speed_detail,connected:running && transport.is_some(),transport,device}
-            }).collect();
+            devices=s.device_snapshots(running);
             qr_expires=s.ticket.as_ref().filter(|t|Instant::now()<t.deadline && now()<t.qr.expires).map(|t|t.qr.expires);
             key_attempts_remaining=s.ticket.as_ref().filter(|t|Instant::now()<t.deadline && now()<t.qr.expires).map(|t|crate::pairing_key::ATTEMPTS.saturating_sub(t.attempts));
             if let Some(e)=&s.fault {detail=e.clone();}
@@ -757,12 +768,13 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         let id = protocol::verify_mesh(&server_id, &challenge, &auth)?;
         let session = protocol::random()?;
         let (mesh, _guard, output) = {
-            let state = shared.lock().map_err(|_| "状态不可用")?;
+            let mut state = shared.lock().map_err(|_| "状态不可用")?;
             if state.fault.is_some() || !state.trust.list().iter().any(|d| d.device_id == id && d.public_key == auth.public_key) {
                 return Err("中继设备未绑定".into());
             }
             let mesh = state.mesh.clone();
-            let (guard, output) = mesh.attach(id.clone(), session.clone())?;
+            let (guard, output) = mesh.attach(id.clone(), session.clone(), transport)?;
+            state.remember_peer_name(&id, auth.name.clone())?;
             (mesh, guard, output)
         };
         timeout(Duration::from_secs(3), ws.send(Message::Text(

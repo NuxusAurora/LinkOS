@@ -184,10 +184,11 @@ class PairingControllerTest {
     @Test fun trustedLookupUpdatesRouteOnlyAfterReadyAndKeepsIdentityAndCustomName() = runTest {
         val store=trustedStore();val original=store.data.single();val socket=Socket();var lookups=0
         val newAddress="wss://192.168.43.93:53317/linkos"
+        store.rename(serverId,"工作站")
         val controller=PairingController(store,identity,object:PairingTransport {
             override suspend fun open(target:PairingTarget):SecureConnection {assertEquals(serverId,target.serverId);assertEquals(newAddress,target.endpoint);return socket}
         },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime},trustedResolver=TrustedDeviceResolver {id->assertEquals(serverId,id);lookups++;listOf(newAddress)},deviceName={"我的华为"}) {100}
-        runCurrent();controller.rename(serverId,"工作站");runCurrent();controller.resume(controller.state.value.devices.single());socket.challenge();runCurrent()
+        runCurrent();controller.resume(controller.state.value.devices.single());socket.challenge();runCurrent()
         assertEquals(1,lookups);assertEquals(original.endpoint,store.data.single().endpoint)
         assertEquals("我的华为",PairingProtocol.fields(socket.sent.single())["name"])
         socket.ready();runCurrent();assertEquals(serverId,controller.state.value.connectedId)

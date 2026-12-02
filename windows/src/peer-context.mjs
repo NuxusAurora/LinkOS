@@ -1,4 +1,4 @@
-/** @typedef {{device_id:string,device_name:string,connected:boolean,transport?:string|null}} Peer */
+/** @typedef {{device_id:string,device_name:string,connected:boolean,transport?:string|null,network_transport?:string|null}} Peer */
 /** @typedef {{selected:string,devices:ReadonlyArray<Readonly<Peer>>}} PeerSnapshot */
 
 /** Presentation selection only. Selecting a phone never enables a business feature. */

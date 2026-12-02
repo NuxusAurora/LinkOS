@@ -35,7 +35,9 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
     }
     override fun disconnected(connection:SecureConnection) {
         if(this.connection!==connection)return
-        this.connection=null;cancel();target=null;mutable.value=SpeedState()
+        val interrupted = mutable.value.running
+        this.connection=null;cancel();target=null
+        mutable.value=SpeedState(detail=if(interrupted) "连接已断开，测速已停止" else "")
     }
     override suspend fun frame(frame:SessionFrame) {
         val fields=PairingProtocol.fields((frame as SessionFrame.Text).value)

@@ -425,9 +425,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     mesh_authenticate(&mut first_relay, &key).await;
     assert!(first_relay.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
     let mut second_relay = connect_with_features(port, identity.certificate.clone(), false, true).await;
-    mesh_authenticate(&mut second_relay, &second).await;
+    let resumed = mesh_authenticate(&mut second_relay, &second).await;
     assert!(second_relay.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
     assert_eq!(shared.lock().unwrap().sessions.len(), 1);
+    assert_eq!(shared.lock().unwrap().trust.list().into_iter().find(|d| d.device_id == second_id).unwrap().device_name, resumed.name);
 
     let first_der = key.verifying_key().to_public_key_der().unwrap();
     let sign = |identity: &SigningKey, bytes: &[u8]| {
@@ -539,6 +540,9 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
     }).await.unwrap();
+    let status=shared.lock().unwrap().device_snapshots(true).into_iter().find(|row|row.device.device_id==second_id).unwrap();
+    assert_eq!(status.network_transport, Some("Wi-Fi"));
+    assert!(!status.connected && status.transport.is_none(), "a shared endpoint must not enable private commands");
     group_mesh.group_chat.send("在共享会话发出").unwrap();
     let id = timeout(Duration::from_secs(3), async {
         loop {
@@ -560,6 +564,10 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     }).await.unwrap();
     assert!(!chat.snapshot().iter().any(|row| row.text == "在共享会话发出"));
     second_relay.send(frame(encode(&mut channel, crate::mesh_crypto::CLOSE))).await.unwrap();
+    timeout(Duration::from_secs(3),async {
+        while group_mesh.group_chat.chat.connected_peers().contains(&second_id) {tokio::time::sleep(Duration::from_millis(10)).await;}
+    }).await.unwrap();
+    assert_eq!(shared.lock().unwrap().device_snapshots(true).into_iter().find(|r|r.device.device_id==second_id).unwrap().network_transport,Some("Wi-Fi"));
 
     let mut resume = connect(port,identity.certificate.clone()).await; authenticate(&mut resume,&key,"").await;
     assert!(resume.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));

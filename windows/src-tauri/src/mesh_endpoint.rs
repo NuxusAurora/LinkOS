@@ -248,7 +248,7 @@ mod group_tests {
         let mut edges=Vec::new();
         let mut guards=Vec::new();
         for (from,to) in [(0,1),(1,0),(1,2),(2,1)] {
-            let (guard,rx)=nodes[from].0.attach(nodes[to].1.clone(),"link".into()).unwrap();
+            let (guard,rx)=nodes[from].0.attach(nodes[to].1.clone(),"link".into(),"Wi-Fi").unwrap();
             guards.push(guard);edges.push((from,to,rx));
         }
         let mut sessions:BTreeMap<usize,Accepted>=BTreeMap::new();

@@ -43,7 +43,6 @@ import java.time.format.DateTimeFormatter
     onTransport: (TrustedComputer, Boolean) -> Unit,
     onUsb: (TrustedComputer) -> Unit,
     onBluetooth: (TrustedComputer) -> Unit,
-    onRename: (String, String) -> Unit,
     onRemove: (String) -> Unit,
     onConnectionSettings: () -> Unit,
     disconnectTimes: Map<String,Long> = emptyMap(),
@@ -72,12 +71,12 @@ import java.time.format.DateTimeFormatter
                         ordered.forEachIndexed { index,device ->
                             key(device.deviceId) {
                                 if(index>0)HorizontalDivider(color=colors.outlineVariant.copy(alpha=0.5f))
-                                val endpoint=if(state.connectedId==device.deviceId)state.activeEndpoint else state.meshEndpoints[device.deviceId]
+                                val route=state.connectedTransport(device.deviceId)
                                 val online=device.deviceId in state.onlineIds
                                 val mobile=state.isMobile(device.deviceId) || device.deviceId in mobileDevices ||
                                     PairingProtocol.isAndroidPeerBluetooth(device.endpoint) || PairingProtocol.isAndroidPeerBluetooth(device.alternateEndpoint)
                                 val status=if(online) {
-                                    endpoint?.takeIf {it.isNotBlank()}?.let {"已连接 · " + dev.linkos.core.UsbTransport.label(it)} ?: "已连接"
+                                    route?.takeIf {it.isNotBlank()}?.let {"已连接 · $it"} ?: "已连接"
                                 }else disconnectTimes[device.deviceId]?.let(::deviceDisconnectTime)?.let {"$it 断开"} ?: "已断开"
                                 Row(Modifier.fillMaxWidth().heightIn(min=74.dp),
                                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
@@ -130,23 +129,12 @@ import java.time.format.DateTimeFormatter
 
     val selected = state.devices.firstOrNull { it.deviceId == detailId }
     if (selected != null) key(selected.deviceId) {
-        var name by rememberSaveable(selected.deviceName) { mutableStateOf(selected.deviceName) }
         var address by rememberSaveable(selected.endpoint) { mutableStateOf(selected.endpoint) }
         var troubleshooting by rememberSaveable { mutableStateOf(false) }
         AlertDialog(onDismissRequest = { detailId = null }, title = { Text(selected.deviceName) }, text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 DeviceStatus(deviceConnectionLabel(state, selected.deviceId), selected.deviceId in state.onlineIds)
                 if(selected.deviceId==state.connectedId)ConnectionTransportPicker(state,selected,onTransport,onUsb=onUsb)
-                if (selected.deviceId != state.connectedId) {
-                    TextButton(enabled = !state.busy, onClick = {
-                        detailId = null
-                        onConnect(selected, selected.endpoint)
-                    }) { Text("设为当前设备") }
-                }
-                OutlinedTextField(name, { name = it }, label = { Text("设备名称") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    isError = !PairingProtocol.validName(name))
-                TextButton(enabled = !state.busy && name != selected.deviceName && PairingProtocol.validName(name),
-                    onClick = { onRename(selected.deviceId, name) }) { Text("保存名称") }
                 TextButton(onClick = { troubleshooting = !troubleshooting }) {
                     Text(if (troubleshooting) "收起故障排查" else "连接故障排查")
                 }

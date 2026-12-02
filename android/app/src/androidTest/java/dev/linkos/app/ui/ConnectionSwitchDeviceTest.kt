@@ -135,7 +135,6 @@ class ConnectionSwitchDeviceTest {
         var localPower:Boolean?=null
         var pickedDevice:TrustedComputer?=null
         var added = false
-        var selected: TrustedComputer? = null
 
         fun tree(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
             if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { tree(node.getChild(it)) }
@@ -185,7 +184,8 @@ class ConnectionSwitchDeviceTest {
             }
         }
 
-        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false, light:Boolean=false) {
+        val speed = androidx.compose.runtime.mutableStateOf(dev.linkos.app.pairing.SpeedState(available = true))
+        fun show(home: Boolean, compact: Boolean = false, busy: Boolean = false, meshOnline: Boolean = false, light:Boolean=false, groupOnly:Boolean=false) {
             val snapshot = PairingState(
                 devices = listOf(primary, peer),
                 loaded = true,
@@ -194,6 +194,7 @@ class ConnectionSwitchDeviceTest {
                 connectedId = primary.deviceId,
                 activeEndpoint = primary.endpoint,
                 localEndpoint = primary.endpoint,
+                groupOnline = if(groupOnly) setOf(peer.deviceId) else emptySet(),
                 meshEndpoints = if (meshOnline) mapOf(peer.deviceId to peer.endpoint) else emptyMap()
             )
             instrument.runOnMainSync {
@@ -218,17 +219,20 @@ class ConnectionSwitchDeviceTest {
                                         } else {
                                             DeviceManagementScreen(
                                                 snapshot, onBack = {}, onAdd = { added = true },
-                                                onJoin = { joined = it }, onConnect = { device, _ -> selected = device },
+                                                onJoin = { joined = it }, onConnect = { _, _ -> },
                                                 onTransport = { device, bluetooth ->
                                                     assertEquals(primary, device)
                                                     pickedRoute = if (bluetooth) "蓝牙" else "Wi-Fi"
                                                 },
                                                 onUsb = { device -> assertEquals(primary, device); pickedRoute = "USB" },
-                                                onBluetooth = {}, onRename = { _, _ -> }, onRemove = {}, onConnectionSettings = {},
+                                                onBluetooth = {}, onRemove = {}, onConnectionSettings = {},
                                                 disconnectTimes=if(compact)mapOf(peer.deviceId to 1_790_000_000L) else emptyMap()
                                             ) {
                                                 PhoneRow("大文件断点续传") {}
-                                                PhoneRow("局域网测速") {}
+                                                LanSpeedControl(speed.value,
+                                                    onStart = { speed.value = speed.value.copy(running = true, detail = "正在接收 16 MiB 测试文件") },
+                                                    onCancel = { speed.value = speed.value.copy(running = false, detail = "已取消测速") })
+
                                             }
                                         }
                                     }
@@ -281,6 +285,11 @@ class ConnectionSwitchDeviceTest {
             val lastTransfer=Rect().also(node("局域网测速",scroll=true)::getBoundsInScreen)
             val helpRow=Rect().also(node("查看连接帮助",scroll=true)::getBoundsInScreen)
             assertTrue("帮助行应位于所有传输入口之后",helpRow.top>=lastTransfer.bottom)
+            tap("局域网测速", scroll = true)
+            node("正在测速", scroll = true)
+            node("正在接收 16 MiB 测试文件", scroll = true)
+            tap("取消测速", scroll = true)
+            node("已取消测速", scroll = true)
             tap("重新连接")
             assertEquals(peer, joined)
 
@@ -303,13 +312,20 @@ class ConnectionSwitchDeviceTest {
             assertCannotClick("选择连接方式")
             tap("关闭")
 
+            show(home = false, groupOnly = true)
+            node("已连接 · 中继")
+            tap("极光 设备详情")
+            node("已连接 · 中继")
+            tap("关闭")
             show(home = false, meshOnline = true)
             node("已连接 · Wi-Fi")
             node("已连接 · 蓝牙")
             screenshot("connection-multi-device.png")
             tap("极光 设备详情")
-            tap("设为当前设备")
-            assertEquals(peer, selected)
+            node("极光")
+            val detail = tree(ui.rootInActiveWindow)
+            assertFalse(detail.any { it.isEditable || it.text?.toString() in setOf("设为当前设备", "保存名称") })
+            tap("关闭")
             tap("查看连接帮助", scroll = true)
             node("连接帮助")
         } finally {

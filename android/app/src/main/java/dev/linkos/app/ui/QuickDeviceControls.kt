@@ -37,11 +37,10 @@ import dev.linkos.app.audio.AudioShareService
 import dev.linkos.app.peripherals.CaptureService
 import dev.linkos.app.peripherals.MicrophoneSource
 
-private enum class Quick(val title:String,val icon:String,val page:PhoneAction) {
-    Desktop("使用我的电脑","device",PhoneAction.Desktop), Games("游戏","game",PhoneAction.Games),
-    Screen("屏幕投屏","cast",PhoneAction.Screen), Audio("共享耳机","audio",PhoneAction.Audio),
-    Camera("开启摄像头","camera",PhoneAction.Camera), Microphone("开启麦克风","microphone",PhoneAction.Microphone),
-    Folders("共享文件夹","folder",PhoneAction.Folders)
+private enum class Quick(val title:String,val icon:String,val hasOptions:Boolean=false) {
+    Desktop("使用我的电脑","device"), Screen("屏幕投屏","cast"),
+    Audio("共享耳机","audio",true), Camera("开启摄像头","camera"),
+    Microphone("开启麦克风","microphone",true), Folders("共享文件夹","folder",true)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -112,7 +111,6 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
         Quick.Folders -> folderOn
         Quick.Screen -> screen.phase=="streaming" || legacy.phase=="streaming"
         Quick.Desktop -> desktop.phase=="ready"
-        Quick.Games -> false
     }
     fun startAudio(requested:String?,replacing:Boolean=false):Boolean {
         val available=AudioShareService.headphones(context)
@@ -193,8 +191,7 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
                 }
                 Quick.Screen -> if(screen.active) runtime.screenVideo.stop(screen.id) else if(legacy.active) runtime.screen.stop(legacy.id)
                     else context.startActivity(Intent(context,dev.linkos.app.screen.ScreenActivity::class.java).putExtra("quickPeer",devices.connectedId))
-                Quick.Desktop -> if(desktop.active)runtime.reverseDesktop.stop() else navigate(item.page)
-                else -> navigate(item.page)
+                Quick.Desktop -> if(desktop.active)runtime.reverseDesktop.stop() else navigate(PhoneAction.Desktop)
             }
         }.onFailure { Toast.makeText(context,it.message ?: "设备暂时不可用",Toast.LENGTH_LONG).show() }
     }
@@ -207,12 +204,12 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
                 Surface(modifier=Modifier.weight(1f),shape=RoundedCornerShape(16.dp),
                     color=if(on)phoneActionBlue() else MaterialTheme.colorScheme.surface,
                     contentColor=if(on)Color.White else MaterialTheme.colorScheme.onSurface) {
-                    val action = if (item == Quick.Camera) {
+                    val action = if (!item.hasOptions) {
                         Modifier.clickable { click(item) }
                     } else {
                         Modifier.combinedClickable(onClick={click(item)},onLongClickLabel="选项",onLongClick={menu=item})
                     }
-                    Row(action.semantics { if(item!=Quick.Games)stateDescription=if(on)"已开启" else "未开启" }
+                    Row(action.semantics { stateDescription=if(on)"已开启" else "未开启" }
                         .heightIn(min=64.dp).padding(12.dp),verticalAlignment=Alignment.CenterVertically,
                         horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         PhoneSymbol(item.icon,Modifier.size(26.dp))
@@ -247,7 +244,7 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
             Column(Modifier.fillMaxWidth().heightIn(max=androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp*0.85f).padding(20.dp)){
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text(item.title,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                    if(item!=Quick.Games) Switch(checked=active(item),onCheckedChange={click(item)},colors=phoneActionSwitchColors())
+                    Switch(checked=active(item),onCheckedChange={click(item)},colors=phoneActionSwitchColors())
                 }
                 Column(Modifier.fillMaxWidth().weight(1f,fill=false).verticalScroll(rememberScrollState())){
                 val current=devices.devices.firstOrNull {it.deviceId==devices.connectedId}
@@ -324,11 +321,6 @@ private enum class Quick(val title:String,val icon:String,val page:PhoneAction) 
                     if(peripherals.audioChoices.isNotEmpty()){
                         Text("电脑接收设备",style=MaterialTheme.typography.titleSmall)
                         peripherals.audioChoices.forEach { output->Option(output.name,false,true){runtime.peripherals.selectAudio(output.id);menu=null} }
-                    }
-                }
-                if(item in setOf(Quick.Screen,Quick.Games)){
-                    TextButton(onClick={menu=null;navigate(item.page)},modifier=Modifier.fillMaxWidth()){
-                        Text(if(item==Quick.Games)"打开游戏" else "更多设置")
                     }
                 }
                 }

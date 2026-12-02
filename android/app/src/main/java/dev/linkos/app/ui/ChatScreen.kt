@@ -1,6 +1,23 @@
 package dev.linkos.app.ui
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.zIndex
+import kotlin.math.roundToInt
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -49,7 +66,6 @@ fun ChatScreen(
     var drafts by rememberSaveable { mutableStateOf(android.os.Bundle()) }
     var sharedDraft by rememberSaveable { mutableStateOf("") }
     var sharedError by remember { mutableStateOf(false) }
-    var peerMenu by remember { mutableStateOf(false) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     var attachments by remember { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -90,17 +106,12 @@ fun ChatScreen(
         PhoneHeader("聊天", prominent = true)
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
             if (!typing) {
-                Box {
-                    ChatConnectionCard(pairing, peer, connecting, {
-                        if (pairing.devices.isEmpty()) onConnection() else peerMenu=true
-                    }, onCancelConnection)
-                    DropdownMenu(expanded=peerMenu,onDismissRequest={peerMenu=false}) {
-                        pairing.devices.sortedBy { pairing.isMobile(it.deviceId) }.forEach { device ->
-                            DropdownMenuItem(text={Text(device.deviceName)},onClick={
-                                peerMenu=false;chosen=device.deviceId;tab=0
-                                if (pairing.connectedId!=device.deviceId) onSwitchPeer(device)
-                            })
-                        }
+                key(tab) {
+                    ChatPeerSwitcher(pairing, peer, connecting, onConnection, onCancelConnection) { device ->
+                        attachments = false
+                        chosen = device.deviceId
+                        tab = 0
+                        if (pairing.connectedId != device.deviceId) onSwitchPeer(device)
                     }
                 }
                 ChatTabs(tab) { selected ->
@@ -108,20 +119,7 @@ fun ChatScreen(
                     attachments = false
                 }
             }
-            if (showShared) {
-                if (sharedError) Text("消息未发送，请重试", color = MaterialTheme.colorScheme.error)
-                if (!typing) Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        "${shared.online.size} / ${shared.members.size} 台在线",
-                        Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            if (showShared && sharedError) Text("消息未发送，请重试", color = MaterialTheme.colorScheme.error)
             val empty = when (tab) {
                 1 -> shared.messages.isEmpty()
                 2 -> files.isEmpty() && (transfer.phase != "completed" || transfer.location.isEmpty())
@@ -245,6 +243,67 @@ fun ChatScreen(
     }
 }
 
+private data class MovingChatRow(val device: TrustedComputer, val offset: Float)
+
+@Composable
+private fun ChatPeerSwitcher(
+    pairing: PairingState, peer: TrustedComputer?, connecting: Boolean,
+    onManage: () -> Unit, onCancel: () -> Unit,
+    onSelect: (TrustedComputer) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<MovingChatRow?>(null) }
+    var top by remember { mutableFloatStateOf(0f) }
+    val currentSelect by rememberUpdatedState(onSelect)
+    val currentPairing by rememberUpdatedState(pairing)
+    BackHandler(expanded) { expanded = false }
+    Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp).zIndex(1f)
+        .clip(RoundedCornerShape(14.dp)).onGloballyPositioned { top = it.positionInRoot().y }) {
+        Column {
+            ChatConnectionCard(pairing, peer, connecting, {
+                if (pairing.devices.isEmpty()) onManage() else if (moving == null) expanded = !expanded
+            }, onCancel, if (expanded || moving != null) "收起" else if (peer == null && !connecting) "连接设备" else "切换")
+            AnimatedVisibility(
+                expanded, enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top, animationSpec = tween(230)) + fadeOut(tween(170)),
+            ) {
+                Column(Modifier.heightIn(max = (LocalConfiguration.current.screenHeightDp * .42f).dp)
+                    .verticalScroll(rememberScrollState())) {
+                    val devices = pairing.devices.sortedBy { pairing.isMobile(it.deviceId) }
+                    // The current row already occupies the top position.
+                    val choices = devices.filter { it.deviceId != peer?.deviceId }
+                    choices.forEach { option ->
+                        key(option.deviceId) {
+                            var y by remember { mutableFloatStateOf(0f) }
+                            val leaving = moving?.let { it.device.deviceId == option.deviceId } == true
+                            Box(Modifier.onGloballyPositioned { y = it.positionInRoot().y }.alpha(if (leaving) 0f else 1f)) {
+                                ChatConnectionCard(pairing, option, false, {
+                                    if (expanded && moving == null) {
+                                        moving = MovingChatRow(option, (y - top).coerceAtLeast(0f))
+                                        expanded = false
+                                    }
+                                }, onCancel, "选择", optionRow = true)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        moving?.let { selection ->
+            val offset = remember(selection) { Animatable(selection.offset) }
+            LaunchedEffect(selection) {
+                offset.animateTo(0f, tween(250))
+                currentPairing.devices.firstOrNull { it.deviceId == selection.device.deviceId }?.let(currentSelect)
+                moving = null
+            }
+            Box(Modifier.offset { IntOffset(0, offset.value.roundToInt()) }.clearAndSetSemantics {}) {
+                ChatConnectionCard(pairing, selection.device, false, {}, {},
+                    "切换", optionRow = true)
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChatConnectionCard(
     pairing: PairingState,
@@ -252,43 +311,50 @@ private fun ChatConnectionCard(
     connecting: Boolean,
     onManage: () -> Unit,
     onCancel: () -> Unit,
+    actionLabel: String,
+    optionRow: Boolean = false,
 ) {
     val colors = MaterialTheme.colorScheme
     val pendingDevice = pairing.devices.firstOrNull { it.deviceId == pairing.connectingId }
     val pendingName = pairing.connectingName.ifBlank { pendingDevice?.deviceName ?: "设备" }
     val connected = peer!=null && pairing.connectedId==peer.deviceId
-    val connectingOnly = connecting && !connected
-    val meshEndpoint = peer?.deviceId?.let { pairing.meshEndpoints[it] }
+    val connectingOnly = connecting && !connected &&
+        (peer == null || pairing.connectingId == null || pairing.connectingId == peer.deviceId)
+    val route = peer?.deviceId?.let(pairing::connectedTransport)
+    val online = route != null
     val title = when {
         connected -> peer?.deviceName ?: "当前设备"
         connectingOnly -> pendingName
         else -> peer?.deviceName ?: "未连接设备"
     }
     val detail = when {
-        connected && pairing.message == "已连接 · 中继" -> pairing.message
-        connected -> "已连接".let { if (pairing.activeEndpoint.isNotBlank()) "$it · ${UsbTransport.label(pairing.activeEndpoint)}" else it }
+        route == "中继" -> "已连接 · 中继"
+        connected && route != null -> if (route.isEmpty()) "已连接" else "已连接 · $route"
         connectingOnly -> pairing.message.takeIf { it.startsWith("正在") } ?: "正在连接并验证"
         pairing.automaticPaused -> "连接已暂停"
-        meshEndpoint != null -> "组网在线 · ${UsbTransport.label(meshEndpoint)}"
+        route != null -> "组网在线 · $route"
+        optionRow -> "离线"
+        peer != null && peer.deviceId != pairing.connectedId && pairing.connectedId != null -> "离线"
         else -> pairing.message.takeUnless { it == "等待设备连接" } ?: "等待设备连接"
     }
     Surface(
-        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
-        shape = RoundedCornerShape(14.dp),
+        onClick = onManage,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RectangleShape,
         color = colors.surface,
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 ChatIconTile(
-                    if ((peer!=null && pairing.isMobile(peer.deviceId)) || connectingOnly) "phone" else "device",
+                    if (peer != null && pairing.isMobile(peer.deviceId)) "phone" else "device",
                     Modifier.size(48.dp),
                 )
-                Column(Modifier.weight(1f).clickable(onClickLabel="切换聊天设备",onClick=onManage), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (connectingOnly) CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 2.dp)
-                        if (connected || !connectingOnly && meshEndpoint != null) Canvas(Modifier.size(6.dp)) { drawCircle(colors.primary) }
+                        if (online) Canvas(Modifier.size(6.dp)) { drawCircle(colors.primary) }
                         Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
                 }
@@ -298,11 +364,8 @@ private fun ChatConnectionCard(
                     shape = RoundedCornerShape(12.dp),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                 ) { Text("取消") }
-                else TextButton(
-                    onClick = onManage,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                ) { Text(if (pairing.devices.isNotEmpty()) "切换" else "连接设备") }
+                else Text(actionLabel, color = colors.primary, style = MaterialTheme.typography.labelLarge)
+
             }
             if (connecting && connected) {
                 HorizontalDivider(Modifier.padding(top = 6.dp), color = colors.surfaceContainerLow)

@@ -43,3 +43,5 @@ PairingController 复用 TLS、二维码单次消费、签名与可信存储。�
 ## 全组网会话与剪贴板
 
 MeshGroupRoutes / mesh_relay 仅在已认证邻居连接上交换短期可达身份，按指纹学习下一跳。组端点复用临时 ECDH、双方签名和方向独立的 AES-GCM 密钥；邻居离开时清除经其学习的路由，无持久绑定写入。MeshEndpoint、mesh_endpoint 的新组会话给聊天和剪贴板提供独立文本/有界二进制通道；私聊与外设沿用本机固定绑定校验。报文、分片、限额与版本见 protocol/mesh-crypto-v1.json 的 network_group_v2。回归覆盖 AndroidMultiDeviceTest 的星形非互绑叶节点和 Windows real_tls_pair_replay_resume_revoke_and_shutdown。设备类型取认证握手能力，首页优先在线电脑，聊天切换仅替换当前业务连接。
+
+安卓 PairingState.connectedTransport 优先展示当前业务会话，再取直接邻居通道，最后取已认证共享端点的中继；临时消息不参与判断。groupOnline 仅将已有绑定投影至设备列表。Windows /v1/status 中 network_transport 取已认证邻居通道或多跳组端点，connected/transport 保留私聊业务能力，直连恢复自动优先。路由公告不会将设备标为已连接。检查 MeshBusinessDeviceTest、ConnectionSwitchDeviceTest、Rust real_tls_pair_replay_resume_revoke_and_shutdown 与 Windows connection-presentation.test.mjs。

@@ -39,8 +39,9 @@ class ChatConnectionLayoutDeviceTest {
         instrument.removeMonitor(monitor)
         val phone = TrustedComputer("phone", "测试手机", "", "wss://192.168.1.2:53317/linkos", 0)
         val tablet = TrustedComputer("tablet", "测试平板", "", "wss://192.168.1.3:53317/linkos", 0)
+        val offline = TrustedComputer("offline", "离线电脑", "", tablet.endpoint, 0)
         val state = mutableStateOf(PairingState(
-            devices = listOf(phone, tablet), loaded = true, busy = true,
+            devices = listOf(phone, tablet, offline), loaded = true, busy = true,
             message = "正在连接并验证 · Wi-Fi", connectingId = phone.deviceId, connectingName = phone.deviceName,
         ))
         val online=mutableStateOf(emptySet<String>())
@@ -162,8 +163,21 @@ class ChatConnectionLayoutDeviceTest {
             }
             node("测试平板")
             assertEquals("首选在线电脑",tablet.deviceId,switched.get())
-            click("切换")
+            val currentRow = generateSequence(node("测试平板")) { it.parent }.first { it.isClickable }
+            val bounds = android.graphics.Rect().also(currentRow::getBoundsInScreen)
+            // Tap the icon side of the row, away from both the title and trailing action.
+            ui.executeShellCommand("input tap ${bounds.left + 5} ${bounds.centerY()}").use {
+                java.io.FileInputStream(it.fileDescriptor).readBytes()
+            }
             node("测试手机")
+            node("离线电脑")
+            ui.waitForIdle(350,3000)
+            val rows = listOf("测试平板","测试手机","离线电脑").map { label ->
+                val row = generateSequence(node(label)) { it.parent }.first { it.isClickable }
+                android.graphics.Rect().also(row::getBoundsInScreen)
+            }.sortedBy { it.top }
+            rows.zipWithNext().forEach { (a,b) -> assertEquals("设备行紧贴排列",a.bottom,b.top) }
+            assertEquals("共享会话仅在页签出现",1,tree(ui.rootInActiveWindow).count { it.text?.toString()=="共享会话" })
             ui.takeScreenshot()?.let { screenshot ->
                 val directory = instrument.targetContext.cacheDir
                 File(directory, "chat-device-menu.png").outputStream().use {
@@ -173,7 +187,17 @@ class ChatConnectionLayoutDeviceTest {
             }
             click("测试手机")
             node("测试手机")
+            node("切换")
             assertEquals("切回已连接手机不重复发起连接", tablet.deviceId, switched.get())
+            click("切换")
+            click("离线电脑")
+            node("切换")
+            assertEquals(offline.deviceId, switched.get())
+            assertFalse(hasSendAction())
+            click("切换")
+            click("共享会话")
+            node("还没有共享消息")
+            node("切换")
         } finally {
             instrument.runOnMainSync { activity.finish() }
         }

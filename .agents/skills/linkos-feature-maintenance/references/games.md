@@ -100,3 +100,5 @@ game-v1输入扩展为严格成对可选aimX/Y；主Kotlin/Rust桥仍转发不�
 测试：Node engine.test.mjs+aim.test.mjs共25；JVM SkyGyroMotionTest10读取protocol共享向量；模块SkyInputDeviceTest3+SkyAimSettingsDeviceTest1。精确已发布0.2.28宿主可用scripts/fixtures/sky-gyro-host独立测试APK：指定-PtestOutput与-PfixtureAssets，依赖必须匹配生产已解析图，避免打入旧Lifecycle；源码runner测试已包含生产签名安装/界面/实际原生传感器。scripts/check-sky-gyro.py要求当前worktree active票与显式AVD，注入yaw/pitch/roll并恢复；不当成实体或联网测试。最终第一阶段#1217与复用范围/失败更正见Sky_Island_Gyro_2026-10-26，实体仍RD105–107。
 
 仅游戏组件两端升1.2/code3，主程序/手柄不升级。发布器现支持成对同版组件公告：release-notes.md来自docs/game-releases/sky-island/1.2.0.md，release-notes.json仅version/platform=all/date/notes_sha256/page_base_sha256；两清单版本必须相同，旧公告字节必须保持；主发布版本仍须匹配publication.json app_version。原子更新两latest/官网对应双平台公告并校验，失败恢复自有latest与页面，不覆盖不可变版本。发布前验证原签名与全部文件集合，发布后读回JSON/签名/完整载荷和公告，12项发布器回归是离线检查，不能代替线上结果。
+
+安卓游戏目录入口为「设置 → 可选组件 → 游戏」，由 OptionalModuleActivity 打开 GamesActivity；游戏的下载、房间及已有安装状态仍由原模块管理。首页和设置一级列表不再列出游戏。
