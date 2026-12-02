@@ -314,3 +314,5 @@ acceptance-desktop-api-20261016已合入并管理归档，必要证据稳定保�
 2026-12-02 安卓快捷投屏与紧凑中文键盘完成第一阶段 #1570，实现 `07973afe`，实体待 RD-136。结果见 [验证记录](docs/verification/Screen_Quick_Options_2026-12-02.md)。
 
 2026-12-02 #1573 已将快捷投屏与紧凑中文键盘试用版装到日常 Windows 和小米 M786BC，原绑定重连通过。载荷、安装与收尾见 [试用安装记录](docs/verification/Screen_Quick_Options_2026-12-02.md#本地试用安装)。
+
+2026-12-02 #1577 正式发布 Windows 与 Android 0.2.41/code44，公网清单、公告和四载荷已核验。独占缓存与工作树已清理，摘要见[正式发布记录](docs/verification/Release_0.2.41_2026-12-02.md)。

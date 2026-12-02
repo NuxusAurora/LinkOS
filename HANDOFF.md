@@ -1,3 +1,5 @@
+2026-12-02 LinkOS 0.2.41/code44 已发布官网。#1575 验证双端原签名、0.2.40 差分与更新公告，#1577 执行主发布和公告发布，并核对公网五份清单及四份载荷完整 SHA-256。实体功能仍按 RD-136 等条目验收。见[正式发布记录](docs/verification/Release_0.2.41_2026-12-02.md)。
+
 2026-12-02 本地试用分发 #1573 完成。源码 `7201daae` 已覆盖安装至日常 Windows 和小米 M786BC，均为 0.2.41，手机为 code44。两端原绑定已通过 Wi-Fi 重连，Windows 主窗口和本机 API、手机启动通过。摘要与清理见[试用安装记录](docs/verification/Screen_Quick_Options_2026-12-02.md#本地试用安装)。[RD-136](docs/verification/Real_Device_Pending.md#rd-136--屏幕投屏选项与反向桌面中文键盘待用户集中真机测试) 保留实际功能验收。
 
 2026-12-02 安卓屏幕投屏支持单击进入系统确认、长按调整默认开启的控制和声音并打开控制权限。反向桌面的紧凑键盘支持离线拼音和电脑端退格，实现 `07973afe`。#1570 API36 首页、真实 TLS 与 Windows 原生输入联测通过。全量 lint 仍报既有的耳机权限问题，实体待 [RD-136](docs/verification/Real_Device_Pending.md#rd-136--屏幕投屏选项与反向桌面中文键盘待用户集中真机测试)。[验证与解耦记录](docs/verification/Screen_Quick_Options_2026-12-02.md)
