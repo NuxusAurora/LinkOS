@@ -1,5 +1,15 @@
 # Android 四边灵动岛维护
 
+## 系统实时通知优先（2026-12-01）
+
+后台胶囊启用时，手机发起的文件传输和手动接收的文件优先交给系统展示。`TransferController` 在只读 `TransferState.userInitiated` 标注发起或手动接收。`dynamicisland/SystemTransferIsland.kt` 只将准备、等候、传输及校验映射为通用文案和实际百分比。自动接收、媒体剪贴板、聊天、空闲连接和传输终态都没有实时通知。通知点按回到应用内传输卡片，文件名、设备名、路径和聊天内容留在各自原入口。
+
+顺序为已配置且允许焦点通知的 HyperOS 3 超级岛、Android 16 Live Updates、已获悬浮权限的 LinkOS 四边胶囊。`XiaomiTransferIsland.kt` 用公开设置与厂商 provider 识别协议和权限，在本地通知附带模板数据。通知进入活动列表只能证明 Android 已收下通知，小米设备是否真实上岛须实机验证。Android 16 额外按系统 `FLAG_PROMOTED_ONGOING` 确认。系统呈现时暂停收起胶囊，已展开编辑及短时剪贴板操作可先结束。系统拒绝/降级、结束或断连后按现有权限恢复胶囊。隐藏或停止后台服务会移除传输通知。应用内传输详情、取消、胶囊草稿和原剪贴板焦点仍由原入口管理。
+
+小米接入需为 `dev.linkos.app` 的对应签名开通并通过文件传输场景审核。以 Gradle 属性 `linkosXiaomiIslandAppId` 和 `linkosXiaomiIslandBusiness` 提供官方 App ID 与获批的场景标识。默认构建不配置这两个值，调试包和正式包使用各自登记的签名。运行依赖普通通知权限、未关闭的“文件传输进度”通道及系统对应开关。系统已为 LinkOS 开放 Live Updates，或设备符合超级岛版本及配置要求时，可在未授权悬浮窗的情况下开启后台服务。可从应用“系统权限”授予悬浮窗权限，再由后台服务通知的“显示胶囊”恢复四边胶囊。[小米开发指南](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2131) · [小米接入流程](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=2132) · [Android Live Updates](https://developer.android.com/develop/ui/views/notifications/live-update)
+
+复验时在测试队列内运行 Android `:core:test`、两个调试 APK、`SystemTransferIslandDeviceTest` 和原胶囊几何、边线与应用内传输装饰测试。API 36 的无权限分支检查回退，已开放实时通知的系统用仪器参数 `-e requireLiveUpdate true` 核对系统标志、更新和回收。小米认证、上岛外观、降级策略及其他厂商的状态栏表现按唯一真机清单验收。
+
 2026-10-28当前手动点击回退：无新内容/空/不支持/读取失败或短焦点超时，释放紧凑焦点并展开聊天，保留共享开启/草稿；新内容发送保持紧凑，自动失败不展开。入口/清理/验证及限制集中[剪贴板指导](clipboard.md#无新内容时展开聊天2026-10-28)，替代下方旧无内容不展开约束。
 
 2026-10-23最新用户交互覆盖下方历史手势：展开时单击胶囊收起（显示“点击收起”），不再使用展开双击打开主窗；共享ready时收起胶囊为“点击粘贴至电脑”，粘贴/空/重复/失败不展开正文，未就绪仍可点开聊天。成功仅原电脑applied ACK/媒体完成后显示“粘贴成功”，本地读取/发送接受不算成功；状态停留后回动作提示。ChatService拥有短反馈/取消，窗口与几何层不读ClipboardController，44dp触区及尺寸/动效不改。相关CopyGestureDeviceTest覆盖ACK前后、手动成功/空重复、展开点收起，IslandClipboardScenario草稿改在关闭共享时验证；准确证据集中Daily_Copy_Paste_2026-10-23记录，未据此修复RD-089的Chrome自动触发失败。

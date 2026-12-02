@@ -86,6 +86,7 @@ class TransferControllerTest {
             val bytes=ByteArray(100000){(it%251).toByte()}
             sender.send(object:SelectedFile {override val name="自动接收.txt";override fun open()=ByteArrayInputStream(bytes)})
             withTimeout(5000){sender.state.first {it.phase=="completed"}};assertArrayEquals(bytes,sink.committed)
+            assertTrue(sender.state.value.userInitiated);assertFalse(receiver.state.value.userInitiated)
         }finally {sender.disconnected(a);receiver.disconnected(b);scope.cancel()}
     }
     @Test fun chunksRequireAcceptanceAndBothDirectionsCompleteWithMatchingContent()= runBlocking {
@@ -97,8 +98,10 @@ class TransferControllerTest {
                 val sender=if(reverse) right else left;val receiver=if(reverse) left else right;val sink=if(reverse) leftSink else rightSink
                 val bytes=ByteArray(200000) {(it%251).toByte()}
                 sender.send(object:SelectedFile {override val name="视频.mp4";override fun open()=ByteArrayInputStream(bytes)})
-                withTimeout(5000) {receiver.state.first {it.phase=="offered"}};assertNull(sink.committed)
+                val offered=withTimeout(5000) {receiver.state.first {it.phase=="offered"}}
+                assertFalse(offered.userInitiated);assertNull(sink.committed)
                 receiver.accept();withTimeout(5000) {sender.state.first {it.phase=="completed"}}
+                assertTrue(receiver.state.value.userInitiated)
                 assertArrayEquals(bytes,sink.committed);assertEquals(bytes.size.toLong(),receiver.state.value.bytes)
             }
             assertTrue(a.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER);assertTrue(b.largestFrame<=TransferProtocol.CHUNK+TransferProtocol.HEADER)

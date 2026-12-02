@@ -35,6 +35,7 @@ import dev.linkos.app.transfer.ReceivedFile
 import dev.linkos.app.transfer.ImagePickerContract
 import dev.linkos.app.chat.ChatService
 import dev.linkos.app.chat.copyMessage
+import dev.linkos.app.dynamicisland.SystemTransferIsland
 import dev.linkos.app.ui.*
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -293,7 +294,7 @@ class MainActivity : ComponentActivity() {
         backgroundPrompted=true
         pendingBackground=true
         if(!hasPermissions()){pendingBackground=true;requestScan();return}
-        if(!Settings.canDrawOverlays(this)){pendingBackground=true;overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
+        if(!canStartBackgroundIsland()){overlayPermission.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:$packageName")));return}
         if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         else {pendingBackground=false;releaseIfStopped();startChatService()}
     }
@@ -301,10 +302,11 @@ class MainActivity : ComponentActivity() {
         if(permissionSetup.busy || !foreground || pendingBackground || !pairing.runtime.backgroundEnabled.value || pairing.runtime.background.value || !hasPermissions())return
         // Restoring the app must not launch a permission cascade. Explicitly enabling
         // the capsule still uses setBackground() and its individual system requests.
-        if(pairing.state.value.devices.isEmpty() || !Settings.canDrawOverlays(this))return
+        if(pairing.state.value.devices.isEmpty() || !canStartBackgroundIsland())return
         if(android.os.Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(this,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)return
         setBackground(true)
     }
+    private fun canStartBackgroundIsland()=Settings.canDrawOverlays(this) || SystemTransferIsland.canUseWithoutOverlay(this)
     private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}
     private fun openReceived(file:ReceivedFile){
         try{val view=Intent(Intent.ACTION_VIEW).setDataAndType(file.uri,file.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
