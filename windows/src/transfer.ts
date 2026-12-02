@@ -106,7 +106,14 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
         const retry=document.createElement("button");retry.className="secondary history-action";retry.textContent="重传";
         retry.onclick=()=>void command("transfer_action",{device:t.device_id,id:t.id,action:"retry"});content.append(retry);
       }
-      if(t.direction==="receive" && t.phase==="completed" && t.location){const actions=document.createElement("div");actions.className="history-actions";for(const [label,name]of [["打开文件","transfer_open_file"],["所在文件夹","transfer_open_location"]]){const button=document.createElement("button");button.className="secondary history-action";button.textContent=label;button.onclick=()=>void command(name,{device:t.device_id,id:t.id});actions.append(button);}content.append(actions);}
+      if(t.direction==="receive" && t.phase==="completed" && t.location){
+        const reveal=()=>void command("transfer_open_location",{device:t.device_id,id:t.id});
+        const fileButton=document.createElement("button");
+        fileButton.className="received-file-name";fileButton.textContent=t.name;
+        fileButton.setAttribute("aria-label",`在文件夹中显示 ${t.name}`);fileButton.onclick=reveal;
+        title.replaceWith(fileButton);
+        row.onclick=event=>{if(event.target instanceof Element && !event.target.closest("button"))reveal();};
+        const actions=document.createElement("div");actions.className="history-actions";for(const [label,name]of [["打开文件","transfer_open_file"],["所在文件夹","transfer_open_location"]]){const button=document.createElement("button");button.className="secondary history-action";button.textContent=label;button.onclick=()=>void command(name,{device:t.device_id,id:t.id});actions.append(button);}content.append(actions);}
       list.append(row);}}
     controls();
   }

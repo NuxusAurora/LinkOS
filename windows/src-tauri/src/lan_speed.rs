@@ -19,12 +19,12 @@ impl Responder {
         (Self{output,job:None,last:None},rx)
     }
     pub fn stop(&mut self) { if let Some(job)=self.job.take(){job.abort()} }
-    pub fn start(&mut self, route:Route, files:Arc<Hub>, device:String) {
+    pub fn start(&mut self, route:Route, files:Arc<Hub>, device:String, session:String) {
         if self.job.as_ref().is_some_and(|job| !job.is_finished()) || self.last.is_some_and(|t|t.elapsed()<Duration::from_secs(5)) {return}
         self.last=Some(Instant::now());
         let output=self.output.clone();
         self.job=Some(tokio::spawn(async move {
-            if !matches!(tokio::time::timeout(Duration::from_secs(180), run(route,files,device,&output)).await,Ok(Ok(()))){
+            if !matches!(tokio::time::timeout(Duration::from_secs(180), run(route,files,device,session,&output)).await,Ok(Ok(()))){
                 let _=output.send(Message::Text(r#"{"type":"speed_error"}"#.into())).await;
             }
         }));
@@ -32,7 +32,7 @@ impl Responder {
 }
 impl Drop for Responder {fn drop(&mut self){self.stop();}}
 
-async fn run((local,peer,tls):Route,files:Arc<Hub>,device:String,output:&mpsc::Sender<Message>)->io::Result<()> {
+async fn run((local,peer,tls):Route,files:Arc<Hub>,device:String,session:String,output:&mpsc::Sender<Message>)->io::Result<()> {
     let listener=TcpListener::bind((local,0)).await?;
     let mut secret=[0u8;32];
     getrandom::fill(&mut secret).map_err(|_|io::Error::other("随机数不可用"))?;
@@ -54,6 +54,8 @@ async fn run((local,peer,tls):Route,files:Arc<Hub>,device:String,output:&mpsc::S
     let mut receipt=[0];stream.read_exact(&mut receipt).await?;
     if receipt!=[1]{return Err(io::Error::other("invalid receipt"))}
     let dir=files.benchmark_directory()?;
+    let dir=Arc::new(dir);
+    let returned=files.expect_benchmark(&session,&name,&dir)?;
     let path=dir.path().join(name);
     let mut fixture=tokio::fs::File::create_new(&path).await?;
     for _ in 0..BLOCKS {fixture.write_all(&block).await?;}
@@ -62,7 +64,10 @@ async fn run((local,peer,tls):Route,files:Arc<Hub>,device:String,output:&mpsc::S
     while handle.connected() {
         if let Some(state)=handle.snapshot(){
             match state.phase.as_str(){
-                "completed"=>return Ok(()),
+                "completed"=>{
+                    returned.await.map_err(io::Error::other)?;
+                    return Ok(())
+                },
                 "failed"|"cancelled"|"rejected"=>break,
                 _=>{}
             }

@@ -627,6 +627,7 @@ async fn android_lan_speed_resume_host(){
     let source=fixtures.join("pc-retry-test.bin");
     std::fs::File::create(&source).unwrap().set_len(80*1024*1024).unwrap();
     let mut service=SessionService::isolated(root.join("state"),received);
+    service.files.set_resume(true).unwrap();
     service.start("127.0.0.1".into()).await.unwrap();service.qr("Speed Test PC".into()).unwrap();
     let mut qr=service.shared.as_ref().unwrap().lock().unwrap().ticket.as_ref().unwrap().qr.clone();
     qr.endpoint=qr.endpoint.replace("127.0.0.1","10.0.2.2");
@@ -652,6 +653,7 @@ async fn android_lan_speed_resume_host(){
         }
     }).await;
     service.stop().await;
+    assert!(!root.join("received").read_dir().unwrap().flatten().any(|entry| entry.file_name().to_string_lossy().starts_with("LinkOS-speed-")));
     assert!(result.is_ok() && requested && displayed && sent && retried,"requested {requested}, displayed {displayed}, sent {sent}, retried {retried}");
 }
 

@@ -1,5 +1,11 @@
 package dev.linkos.app.ui
 
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import android.content.Intent
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -39,6 +45,52 @@ class ReceiveFileOpenDeviceTest {
         click("设备");launch(true);assertNotNull(find("暂无收到的文件"))
     }
 
+    @Test fun completedBannerReturnsThePageThroughIntermediatePositions() {
+        val monitor=instrumentation.addMonitor(MainActivity::class.java.name,null,false)
+        context.startActivity(Intent(context,MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val activity=requireNotNull(monitor.waitForActivityWithTimeout(8000)) as MainActivity
+        instrumentation.removeMonitor(monitor)
+        val positions=java.util.concurrent.CopyOnWriteArrayList<Int>()
+        try {
+            main { activity.setContent {
+                PhoneTheme(monochrome=true) {
+                    Column {
+                        TransferIsland(completion("animation").copy(name="文件.bin",size=16,bytes=16)) {}
+                        Text("设备管理",Modifier.onGloballyPositioned { positions.add(it.positionInRoot().y.toInt()) })
+                    }
+                }
+            } }
+            val until=android.os.SystemClock.elapsedRealtime()+9000
+            while(android.os.SystemClock.elapsedRealtime()<until && (positions.size<3 || positions.lastOrNull()!=0))Thread.sleep(50)
+            assertTrue("退场位置 $positions",positions.distinct().size>=3 && positions.first()>0 && positions.last()==0)
+        } finally {main { activity.finish() }}
+    }
+
+    @Test fun tappedReceiptShowsTheFileInItsFolder() {
+        val name="位置-"+System.nanoTime()+".unknown"
+        val pending=runtime.fileAccess.create(name)
+        val location=pending.commit()
+        val receipt=requireNotNull(runtime.fileAccess.completed(location))
+        try {
+            runtime.refreshReceived()
+            launch(true)
+            click(name)
+            var visible=false
+            val deadline=android.os.SystemClock.elapsedRealtime()+10000
+            while(android.os.SystemClock.elapsedRealtime()<deadline && !visible) {
+                val root=instrumentation.uiAutomation.rootInActiveWindow
+                visible=root!=null && root.packageName!=context.packageName &&
+                    tree(root).any { it.text?.toString()==name || it.contentDescription?.contains(name)==true }
+                if(!visible)Thread.sleep(100)
+            }
+            assertTrue("文件管理器应展示这个收件",visible)
+        } finally {
+            context.contentResolver.delete(receipt.uri,null,null)
+            runtime.refreshReceived()
+        }
+    }
+
     @Test fun settingPersistsAndCompletionOnlyPresentsOnce() {
         val original=runtime.receivedPresentation.enabled.value
         try {
@@ -53,7 +105,7 @@ class ReceiveFileOpenDeviceTest {
             // Enabling later must not replay a receipt already handled with the switch off.
             main {runtime.receivedPresentation.completed(receipt,true)}
             assertNotNull(find("同步与接收"))
-            for(state in listOf(completion(purpose="clipboard"),completion(phase="failed"),completion(direction="send"))) {
+            for(state in listOf(completion(purpose="benchmark"),completion(purpose="clipboard"),completion(phase="failed"),completion(direction="send"))) {
                 main {runtime.receivedPresentation.completed(state,true)}
                 assertNotNull(find("同步与接收"))
             }

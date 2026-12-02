@@ -60,7 +60,7 @@ class LinkRuntime(val app:Application) {
         preferences.edit().putBoolean("file-resume",value).apply()
         resumeEnabled.value=value
     }
-    val speed=LanSpeed(scope,files,fileAccess)
+    val speed=LanSpeed(scope,files,app.cacheDir)
     val peripheralAccess=dev.linkos.app.peripherals.PhonePeripherals(app,files,fileAccess,scope,open={
         val intent=Intent(app,dev.linkos.app.peripherals.PeripheralActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         android.app.PendingIntent.getActivity(app,0,intent,android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)

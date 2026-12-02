@@ -906,7 +906,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
                             continue;
                         }
                         if text.as_str()==r#"{"type":"speed_start"}"# {
-                            if let Some(route)=lan.clone(){speed.start(route,files.clone(),id.clone())}
+                            if let Some(route)=lan.clone(){speed.start(route,files.clone(),id.clone(),session_id.clone())}
                             continue;
                         }
                         if text.as_str()==r#"{"type":"speed_stop"}"# {speed.stop();continue;}

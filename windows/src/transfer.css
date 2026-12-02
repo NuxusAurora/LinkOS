@@ -68,3 +68,6 @@ button {transition:background 150ms ease,opacity 150ms ease,transform 150ms ease
 
 .inbox-settings{border-bottom:1px solid var(--line);padding-bottom:16px}.inbox-settings summary{cursor:pointer;font-size:13px;min-height:36px;align-content:center}.inbox-toolbar label{white-space:nowrap;flex-shrink:0}.inbox-toolbar .inbox-search{flex:0 1 240px}.inbox-search input{width:0;flex:1}.phone-shell .history-action:hover:enabled{color:var(--shell-ink);background:var(--shell-bg)}.inbox-settings summary:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media(max-width:600px){.inbox-toolbar .inbox-search{flex:1 1 100%}}
+
+.received-file-name { background:transparent; border:0; padding:0; color:inherit; text-align:start; font:inherit; font-weight:600; overflow-wrap:anywhere; cursor:pointer; }
+.received-file-name:hover { text-decoration:underline; }

@@ -26,7 +26,7 @@ class ReceivedFilePresentation(private val context:Context) {
         if(!value)context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION)
     }
     fun completed(state:TransferState,foreground:Boolean) {
-        if(state.phase!="completed" || state.direction!="receive" || state.purpose=="clipboard" || state.id.isEmpty() || state.id==lastId)return
+        if(state.phase!="completed" || state.direction!="receive" || state.purpose in setOf("clipboard","benchmark") || state.id.isEmpty() || state.id==lastId)return
         lastId=state.id
         if(!enabled.value)return
         val intent=Intent(context,MainActivity::class.java)

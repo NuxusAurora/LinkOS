@@ -73,6 +73,17 @@ class TransferController(private val destination:ReceiveDestination,private val 
         check(!state.value.active && current.sendPending.compareAndSet(false,true)) {"已有文件任务，请完成后再发送"}
         if(current.queue.trySend(Input.Send(file,started)).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
     }
+    /** Reserve one exact incoming offer on the current authenticated connection. */
+    fun expectTemporary(connection:SecureConnection, name:String, size:Long, destination:ReceiveDestination):AutoCloseable {
+        val current=synchronized(lifecycle) {
+            check(socket===connection)
+            requireNotNull(engine).also { it.temporary=Temporary(name,size,destination) }
+        }
+        return AutoCloseable { synchronized(lifecycle) {
+            if(current.temporary?.destination===destination) current.temporary=Temporary(name,size,null)
+        } }
+    }
+    private data class Temporary(val name:String,val size:Long,val destination:ReceiveDestination?)
     fun accept()=enqueue(Input.Accept)
     fun reject()=enqueue(Input.Reject)
     fun cancel() {engine?.cancelled?.set(true);enqueue(Input.Cancel)}
@@ -81,6 +92,8 @@ class TransferController(private val destination:ReceiveDestination,private val 
     private inner class Engine(val connection:SecureConnection,val peer:String) {
         val queue=Channel<Input>(if(connection.transferWindowV1 || connection.transferStreamV1)32 else 8);val cancelled=AtomicBoolean(false);val sendPending=AtomicBoolean(false)
         var offer:FileControl?=null;var source:InputStream?=null;var pending:PendingFile?=null;var hash:MessageDigest?=null
+        @Volatile var temporary:Temporary?=null
+        var temporaryDestination:ReceiveDestination?=null
         var selected:SelectedFile?=null
         var receiveResumable = false
         var offset=0L;var awaiting=0L;var acknowledged=0L;var accepted=false;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
@@ -91,6 +104,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun emit(c:FileControl)=synchronized(lifecycle) {check(live());connection.send(TransferProtocol.encode(c))}
         fun cleanup() {
+            temporaryDestination=null
             val oldSource=source;val oldPending=pending;val oldSelected=selected;selected=null
             source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false
             try {oldSource?.close()} finally {try{oldPending?.discard()}finally{oldSelected?.release()}}
@@ -119,7 +133,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         }
         fun begin(o:FileControl,direction:String) {
             check(offer==null);cancelled.set(false);offer=o;receiveResumable=false;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false;started=nanos();deadline=nanos()+120_000_000_000
-            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=o.content?.purpose?:"",userInitiated=direction=="send" && o.content?.purpose!="clipboard")}
+            synchronized(lifecycle) {if(live())mutable.value=state.value.copy(direction=direction,location="",purpose=if(temporaryDestination!=null)"benchmark" else o.content?.purpose?:"",userInitiated=direction=="send" && o.content?.purpose!="clipboard")}
         }
         suspend fun handle(input:Input) {
             when(input) {
@@ -150,7 +164,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         fun accept(userInitiated:Boolean=false) {
             val o=offer!!;check(live() && !cancelled.get())
             val created=if(receiveResumable && resumeDir!=null && TransferProtocol.resumeEligible(o))
-                ResumeFile.open(resumeDir,peer,o,destination) else destination.create(o)
+                ResumeFile.open(resumeDir,peer,o,destination) else (temporaryDestination ?: destination).create(o)
             pending=created;check(live() && !cancelled.get())
             hash=(created as? ResumeFile)?.digest?:MessageDigest.getInstance("SHA-256");offset=(created as? ResumeFile)?.offset?:0L;acknowledged=offset;deadline=nanos()+30_000_000_000
             emit(if(offset>0) FileControl("resume_accept",o.id,offset=offset) else FileControl("accept",o.id));publish("transferring",offset,"正在接收",userInitiated=userInitiated)
@@ -163,10 +177,19 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     emit(FileControl("error", c.id, code = "busy"))
                     return
                 }
+                synchronized(lifecycle) {
+                    temporary?.takeIf { it.name==c.name }?.let { slot ->
+                        if(slot.destination==null || c.content!=null || slot.size!=c.size) {
+                            emit(FileControl("reject",c.id));return
+                        }
+                        temporaryDestination=slot.destination
+                        temporary=slot.copy(destination=null)
+                    }
+                }
                 begin(c, "receive")
                 receiveResumable = if (connection.resumeOfferV1) c.resume || resumeEnabled() else connection.resumeFilesV1
                 publish("offered", 0, "请求向你发送文件")
-                if (autoReceive() || c.content?.purpose == "clipboard") accept()
+                if (temporaryDestination!=null || autoReceive() || c.content?.purpose == "clipboard") accept()
                 return
             }
             val o=offer?:return;require(c.id==o.id) {"文件任务标识不匹配"}

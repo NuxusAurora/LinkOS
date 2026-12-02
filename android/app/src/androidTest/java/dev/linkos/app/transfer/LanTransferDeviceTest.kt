@@ -28,8 +28,9 @@ class LanTransferDeviceTest {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
         val db=Room.inMemoryDatabaseBuilder(ctx,TrustDatabase::class.java).build()
         val access=AndroidFileAccess(ctx,"Download/LinkOS/TestSpeed/")
-        val files=TransferController(access,scope,autoReceive={true},resumeDir=ctx.cacheDir.resolve("test-resume"))
-        val speed=LanSpeed(scope,files,access)
+        val files=TransferController(access,scope,autoReceive={true},resumeDir=ctx.cacheDir.resolve("test-resume"), resumeEnabled={true})
+        val previousReceipts=access.received().map { it.uri }.toSet()
+        val speed=LanSpeed(scope,files,ctx.cacheDir)
         val resumed=AtomicLong(0)
         val router=SessionRouter(listOf(LanSpeed::handles to speed,TransferProtocol::handles to files))
         val ext=object:SessionExtension by router {
@@ -61,6 +62,8 @@ class LanTransferDeviceTest {
             withTimeout(10000){speed.state.first {it.running}}
             val result=withTimeout(150000){speed.state.first {!it.running && it.detail.isNotBlank()}}
             assertTrue(result.detail,result.detail.contains("手机下载") && result.detail.contains("手机上传"))
+            assertEquals(previousReceipts,access.received().map { it.uri }.toSet())
+            assertTrue(ctx.cacheDir.listFiles().orEmpty().none { it.name.startsWith("linkos-speed-") })
             RandomAccessFile(local,"rw").use {it.setLength(80L*1024*1024)}
             withContext(Dispatchers.Main){files.sendTo(peer,access.selected(Uri.fromFile(local)))}
             withTimeout(40000){files.state.first {it.name==local.name && it.bytes>=1048576 && it.active}}
@@ -80,7 +83,6 @@ class LanTransferDeviceTest {
             access.completed(returned.location)?.let {ctx.contentResolver.delete(it.uri,null,null)}
         } finally {
             withContext(Dispatchers.Main){owner.disconnect()};scope.cancel();db.close();local.delete()
-            access.received().filter {it.name.startsWith("LinkOS-speed-")}.forEach {ctx.contentResolver.delete(it.uri,null,null)}
             prefs.edit().putBoolean("file-resume",old).commit()
             KeyStore.getInstance("AndroidKeyStore").apply {load(null);deleteEntry(alias)}
         }

@@ -1645,7 +1645,7 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 ## Wi-Fi 测速与中断重传
 
-电脑文件记录 → 接收设置 → 局域网测速，或手机设备管理 → 已连电脑 → 局域网测速。两端均需更新；结果以手机方向标注，16 MiB 测试文件经普通收件流程校验。桌面 API 以 POST /v1/files/speed 发起，GET /v1/status 的设备 speed_detail 提供结果。文件失败后原发送端的失败记录可重传。至少一端单独启用“大文件断点续传”后重连 Wi-Fi；64 MiB 起生效。Windows API 使用 PUT /v1/files/resume 和 POST /v1/files/action 的 retry。原文件无法读取时需要重新选择。
+电脑文件记录 → 接收设置 → 局域网测速，或手机设备管理 → 已连电脑 → 局域网测速。两端均需更新；结果以手机方向标注，16 MiB 测试文件经普通传输引擎校验并在临时目录回收。手机的完整结果显示在测速按钮下方，完成时停留在当前页。桌面 API 以 POST /v1/files/speed 发起，GET /v1/status 的设备 speed_detail 提供结果。文件失败后原发送端的失败记录可重传。至少一端单独启用“大文件断点续传”后重连 Wi-Fi；64 MiB 起生效。Windows API 使用 PUT /v1/files/resume 和 POST /v1/files/action 的 retry。原文件无法读取时需要重新选择。
 
 安卓互配时一端生成 Wi-Fi 绑定二维码和五位码，另一端选择输入配对码。功能和复测入口见文件维护及 Android 互连指导。
 

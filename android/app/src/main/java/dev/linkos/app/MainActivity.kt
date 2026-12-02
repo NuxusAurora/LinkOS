@@ -203,8 +203,12 @@ class MainActivity : ComponentActivity() {
                                 val speed = runtime.speed
                                 val status = speed.state.collectAsStateWithLifecycle().value
                                 if (status.available) {
-                                    PhoneRow(if (status.running) "取消测速" else "局域网测速", status.detail) {
+                                    PhoneRow(if (status.running) "取消测速" else "局域网测速") {
                                         if (status.running) speed.cancel() else speed.start()
+                                    }
+                                    if (status.detail.isNotEmpty()) {
+                                        Text(status.detail, Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                                            style = MaterialTheme.typography.bodyMedium)
                                     }
                                 } else {
                                     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 16.dp),
@@ -358,11 +362,24 @@ class MainActivity : ComponentActivity() {
     private fun canStartBackgroundIsland()=Settings.canDrawOverlays(this) || SystemTransferIsland.canUseWithoutOverlay(this)
     private fun startChatService(){try{ContextCompat.startForegroundService(this,Intent(this,ChatService::class.java))}catch(_:Exception){pairing.controller.message("后台服务未能启动，请重新打开 LinkOS 后尝试")}}
     private fun openReceived(file:ReceivedFile){
-        try{val view=Intent(Intent.ACTION_VIEW).setDataAndType(file.uri,file.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if(view.resolveActivity(packageManager)==null)throw android.content.ActivityNotFoundException()
-            startActivity(Intent.createChooser(view,"打开 ${file.name}"))}
-        catch(_:android.content.ActivityNotFoundException){android.widget.Toast.makeText(this,"手机还没有可打开此类文件的应用，文件已安全保存",android.widget.Toast.LENGTH_LONG).show()}
-        catch(_:Exception){android.widget.Toast.makeText(this,"暂时无法打开文件，请检查文件是否仍存在",android.widget.Toast.LENGTH_LONG).show()}
+        try {
+            val columns=arrayOf(android.provider.MediaStore.MediaColumns.VOLUME_NAME,
+                android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.provider.MediaStore.MediaColumns.DISPLAY_NAME)
+            val document=contentResolver.query(file.uri,columns,null,null,null)?.use { row ->
+                check(row.moveToFirst())
+                val volume=row.getString(0).let { if(it=="external_primary") "primary" else it }
+                val id="$volume:${row.getString(1).trimEnd('/')}/${row.getString(2)}"
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents",id)
+            } ?: error("收件已移动")
+            val browse=Intent(Intent.ACTION_VIEW).setDataAndType(document,
+                android.provider.DocumentsContract.Document.MIME_TYPE_DIR)
+            try { startActivity(browse) } catch (_:android.content.ActivityNotFoundException) {
+                startActivity(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*").putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,document))
+            }
+        } catch(_:Exception) {
+            android.widget.Toast.makeText(this,"无法定位文件，请检查文件是否仍在收件目录",android.widget.Toast.LENGTH_LONG).show()
+        }
     }
     private fun switchTransport(device:dev.linkos.core.TrustedComputer,bluetooth:Boolean){
         if(bluetooth && !hasPermissions()){requestScan();return}

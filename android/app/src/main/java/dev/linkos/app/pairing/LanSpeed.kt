@@ -1,6 +1,6 @@
 package dev.linkos.app.pairing
 
-import dev.linkos.app.transfer.AndroidFileAccess
+import java.io.File
 import dev.linkos.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -14,7 +14,7 @@ import javax.net.ssl.*
 
 data class SpeedState(val available:Boolean=false,val running:Boolean=false,val detail:String="")
 
-class LanSpeed(private val scope:CoroutineScope,private val files:TransferController,private val access:AndroidFileAccess):SessionExtension {
+class LanSpeed(private val scope:CoroutineScope,private val files:TransferController,private val cache:File):SessionExtension {
     private val mutable=MutableStateFlow(SpeedState())
     val state=mutable.asStateFlow()
     private var target:PairingTarget?=null
@@ -47,7 +47,7 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
     }
     private fun publish(value:SpeedState) {
         mutable.value=value
-        if(value.detail.isNotEmpty())runCatching {connection?.send(org.json.JSONObject().put("type","speed_status").put("detail",value.detail.take(220)).toString())}
+        if(value.detail.isNotEmpty())runCatching {connection?.send(org.json.JSONObject().put("type","speed_status").put("detail",value.detail).toString())}
     }
     fun cancel() {
         cancelTestFile();work?.cancel();work=null;ready=null
@@ -64,6 +64,8 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
         ready=response
         publish(SpeedState(true,true,"正在准备局域网测速"))
         work=scope.launch {
+            var fixture:File?=null
+            var reservation:AutoCloseable?=null
             try {
                 withTimeout(180_000) {
                     link.send("""{"type":"speed_start"}""")
@@ -72,6 +74,17 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
                     require(token.matches(Regex("[0-9a-f]{64}")))
                     val name="LinkOS-speed-"+token.take(12)+".bin"
                     require(f["name"]==name);testName=name
+                    val path=File.createTempFile("linkos-speed-", ".tmp", cache)
+                    fixture=path
+                    reservation=files.expectTemporary(link,name,SIZE,ReceiveDestination {
+                        // Open only the existing inode. A cancelled run cannot recreate it.
+                        val stream=java.nio.file.Files.newOutputStream(path.toPath(), java.nio.file.StandardOpenOption.WRITE)
+                        object:PendingFile {
+                            override val stream=stream
+                            override fun commit():String { stream.close();return "" }
+                            override fun abort(){stream.close()}
+                        }
+                    })
                     val host=URI(peer.endpoint).host
                     val port=f.getValue("port").toInt().also {require(it in 1..65535)}
                     publish(SpeedState(true,true,"正在测量局域网上传和下载"))
@@ -80,10 +93,9 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
                     val network=withContext(Dispatchers.IO) {socket.use {baseline(it,host,port,peer.serverId,token)}}
                     publish(SpeedState(true,true,"正在接收 16 MiB 测试文件"))
                     val down=waitFile(peer.serverId,name,"receive")
-                    val file=withContext(Dispatchers.IO) {
-                        val received=requireNotNull(access.completed(down.location))
-                        require(received.size==SIZE && received.name==name)
-                        access.selected(received.uri)
+                    val file=object:SelectedFile {
+                        override val name=name
+                        override fun open()=path.inputStream()
                     }
                     publish(SpeedState(true,true,"正在回传已校验的测试文件"))
                     files.sendTo(peer.serverId,file)
@@ -97,7 +109,7 @@ class LanSpeed(private val scope:CoroutineScope,private val files:TransferContro
             } catch(e:TimeoutCancellationException){publish(SpeedState(true,false,"测速超时，请检查连接或接收确认"))}
             catch(e:CancellationException){throw e}
             catch(e:Exception){publish(SpeedState(true,false,e.message?:"测速中断"))}
-            finally {if(ready===response){cancelTestFile();ready=null;benchmarkSocket=null;runCatching {link.send("""{"type":"speed_stop"}""")}}}
+            finally {reservation?.close();fixture?.delete();if(ready===response){cancelTestFile();ready=null;benchmarkSocket=null;runCatching {link.send("""{"type":"speed_stop"}""")}}}
         }
     }
     private suspend fun waitFile(peer:String,name:String,direction:String):TransferState {
