@@ -1,7 +1,6 @@
 package dev.linkos.core
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -100,6 +99,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         }
     }
     private val incomingPending=mutableSetOf<Job>()
+    private val incomingPairings=mutableSetOf<Job>()
     private var offerGeneration=0
     private var offerWasPaused=false
     private var offerPending=false
@@ -149,7 +149,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
     fun hidePairing(){offerGeneration++;offerPending=false;peerTicket.clear();mutable.value=state.value.copy(pairingQr="", peerCode="", bluetoothPairingQr=false)}
     fun cancelPairing() {
         if (!offerPending && state.value.pairingQr.isEmpty()) return
-        incomingPending.toList().forEach { it.cancel() }
+        incomingPairings.toList().forEach { it.cancel() }
         hidePairing()
         if (!offerWasPaused && state.value.automaticPaused) allowAutomatic()
     }
@@ -209,6 +209,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 else {
                     require(auth.mode == "pair" && invitation == offerGeneration &&
                         peerTicket.consume(auth.token, bluetooth))
+                    incomingPairings.add(incomingJob)
                     newBinding = true
                 }
                 val addresses = TransportPolicy.endpoints(saved?.endpoint.orEmpty(), saved?.alternateEndpoint.orEmpty(), endpoint)
@@ -237,14 +238,14 @@ class PairingController(private val store: ComputerStore, private val identity: 
             require(listening())
             require(generation==lifecycleGeneration || preferredIncoming(peer.deviceId,ownId))
             incomingPending.remove(incomingJob)
+            incomingPairings.remove(incomingJob)
             if (addToMesh) {
                 hidePairing()
-                automaticBlocked.remove(peer.deviceId)
                 mutable.value = state.value.copy(devices = saved, automaticPaused = false,
                     message = "已绑定 ${peer.deviceName}")
                 raw.send(readyMessage(ownId))
                 raw.flush()
-                refreshMesh(peer.deviceId)
+                joinNeighbour(peer.deviceId)
                 return@launch
             }
             closeConnection()
@@ -252,16 +253,18 @@ class PairingController(private val store: ComputerStore, private val identity: 
             val socket=object:SecureConnection by raw {override val serverPublicKey=PairingProtocol.decode(peer.publicKey)}
             adopted=socket;connection=socket;job=incomingJob
             activeTarget=PairingTarget(peer.deviceName,peer.deviceId,peer.endpoint,alternateEndpoint=peer.alternateEndpoint)
-            hidePairing();automaticBlocked.remove(peer.deviceId);softBus.connected(peer.deviceId,peer.endpoint)
+            hidePairing();softBus.connected(peer.deviceId,peer.endpoint)
             raw.send(readyMessage(ownId))
             extension?.connected(activeTarget!!,socket)
             mutable.value=state.value.copy(devices=saved,connectedId=peer.deviceId,activeEndpoint=peer.endpoint,primaryRelayed=false,busy = false, connectingId = null, connectingName = "",automaticPaused=false,androidPeer=true,message="已连接 · "+UsbTransport.label(peer.endpoint))
+            if (socket.meshV1) joinNeighbour(peer.deviceId)
             if(socket.nameSyncV1)socket.send(PairingProtocol.encodeName(deviceName()))
             receiveSession(socket,peer.deviceId,current)
         } catch(e:CancellationException){throw e}
         catch(error:Exception){runCatching {onIncomingFailure(error)};if(current==generation)message("设备连接已结束，请检查网络或重新绑定")}
         finally {
             incomingPending.remove(incomingJob)
+            incomingPairings.remove(incomingJob)
             adopted?.let {extension?.disconnected(it)};raw.close()
             if(current==generation){connection=null;activeTarget=null;publishPrimaryClosed()}
         }
@@ -292,7 +295,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if(ownsRemoval)removing=true
                 try {
                     val pending=incomingPending.toList();pending.forEach {it.cancel()};pending.joinAll()
-                    store.remove(peerId);extension?.removed(peerId);automaticBlocked.add(peerId)
+                    store.remove(peerId);extension?.removed(peerId)
                     val devices = checkedDevices()
                     mutable.value = state.value.copy(devices = devices, message = "对端已解除绑定")
                     socket.send("{\"type\":\"revoked\"}");socket.flush();revoked?.complete(Unit);activeTarget=null;return
@@ -300,7 +303,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             }
             if(frame is SessionFrame.Text && frame.value=="{\"type\":\"revoked\"}") {
                 revoked?.complete(Unit)
-                if(generation==current){activeTarget=null;automaticBlocked.add(peerId);message("对端已解除绑定，请重新扫码")}
+                if(generation==current){activeTarget=null;message("对端已解除绑定，请重新扫码")}
                 return
             }
             if (frame is SessionFrame.Text && socket.routeSwitchV1 && frame.value in setOf("{\"type\":\"route_switch\",\"transport\":\"wifi\"}", "{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}")) {
@@ -336,7 +339,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         job?.start()
     }
 
-    private suspend fun useMesh(target: PairingTarget, current: Int): Boolean {
+    private suspend fun useMesh(target: PairingTarget, current: Int, claim: () -> Int): Boolean {
         val service = mesh ?: return false
         if (meshBusiness == null || target.token.isNotEmpty() || generation != current || !automaticActive) return false
         meshWaiting = target.serverId
@@ -346,12 +349,13 @@ class PairingController(private val store: ComputerStore, private val identity: 
         catch (_: Exception) { return false }
         finally { if (meshWaiting == target.serverId) meshWaiting = null }
         if (generation != current) { socket.close(); return false }
-        runRelayed(target, current, socket)
+        runRelayed(target, claim(), socket)
         return true
     }
 
     private suspend fun runRelayed(target: PairingTarget, current: Int, socket: SecureConnection) {
         val business = checkNotNull(meshBusiness)
+        activeTarget = target
         connection = socket
         try {
             business.connected(target, socket)
@@ -359,7 +363,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 busy = false, connectingId = null, connectingName = "", androidPeer = socket.androidPeerV1, message = "已连接 · 中继")
             receiveSession(socket, target.serverId, current, business)
         } catch (e: CancellationException) { throw e }
-        catch (_: Exception) { /* The old route must finish before an automatic retry. */ }
+        catch (_: Exception) { /* Only this peer’s relayed session ended. */ }
         finally {
             business.disconnected(socket)
             socket.close()
@@ -382,44 +386,16 @@ class PairingController(private val store: ComputerStore, private val identity: 
 
     private suspend fun ensureCurrent(socket:SecureConnection,current:Int){currentCoroutineContext().ensureActive();check(generation==current && connection===socket)}
     private fun preferredIncoming(peerId:String,ownId:String)=ownId>peerId && (state.value.connectedId==peerId || activeTarget?.serverId==peerId)
-    private val automaticBlocked = mutableSetOf<String>()
-    private var automaticIndex = 0
-    private val automaticWake=Channel<Unit>(Channel.CONFLATED)
     init {
         scope.launch {
             try {
                 val devices = checkedDevices()
                 mutable.value = state.value.copy(devices = devices, loaded = true, message = "等待设备连接")
-                automaticWake.trySend(Unit)
             } catch (_: Exception) {
                 mutable.value = state.value.copy(message = "信任数据库无法读取；已停止连接，请保留数据后处理")
             }
         }
     }
-    init { scope.launch {
-        while (isActive) {
-            automaticWake.tryReceive()
-            val snapshot = state.value
-            var waitMillis = 5_000L
-            softBus.retain(snapshot.devices.map { it.deviceId }.toSet())
-            if (automaticActive && !snapshot.automaticPaused && snapshot.loaded && !snapshot.busy && snapshot.connectedId == null && !removing && !offerPending && snapshot.pairingQr.isEmpty()) {
-                val eligible = snapshot.devices.sortedByDescending { it.lastSeen }.filter {
-                    it.deviceId !in automaticBlocked && ((snapshot.policy.wifi && trustedResolver!=null) || snapshot.policy.candidates(PairingTarget(it.deviceName, it.deviceId, it.endpoint, alternateEndpoint = it.alternateEndpoint)).isNotEmpty())
-                }
-                val due = eligible.filter { softBus.remaining(it.deviceId) == 0L }
-                if (due.isNotEmpty()) {
-                    val device = due[automaticIndex % due.size]
-                    automaticIndex = (automaticIndex + 1) % 64
-                    connect(PairingTarget(device.deviceName, device.deviceId, device.endpoint, alternateEndpoint = device.alternateEndpoint))
-                    job?.join()
-                    waitMillis = minOf(30_000L, eligible.minOf { softBus.remaining(it.deviceId) }).coerceAtLeast(5_000L)
-                } else if (eligible.isNotEmpty()) {
-                    waitMillis = eligible.minOf { softBus.remaining(it.deviceId) }.coerceAtLeast(1)
-                }
-            }
-            withTimeoutOrNull(waitMillis){automaticWake.receive()}
-        }
-    } }
     fun setConnectionEnabled(enabled:Boolean) {
         if(state.value.connectionEnabled==enabled)return
         mutable.value=state.value.copy(connectionEnabled=enabled)
@@ -442,21 +418,17 @@ class PairingController(private val store: ComputerStore, private val identity: 
 
     fun setAutomaticActive(active: Boolean) {
         val enabled=active && state.value.connectionEnabled
-        val changed=automaticActive!=enabled
         automaticActive = enabled
         mesh?.configure(enabled, state.value)
-        if(enabled && changed)automaticWake.trySend(Unit)
         if (!enabled && (connection != null || job?.isActive == true || lookupJob?.isActive == true || extraPairJob?.isActive == true || incomingPending.isNotEmpty())) closeConnection()
     }
     fun allowAutomatic() {
         if(!state.value.connectionEnabled)return
-        automaticBlocked.clear()
         softBus.reset()
         mutable.value = state.value.copy(automaticPaused = false, message = "等待设备连接")
-        automaticWake.trySend(Unit)
     }
-    /** Availability is only a scheduling hint; never clears pause/authentication blocks. */
-    fun networkAvailable(){if(softBus.networkChanged())automaticWake.trySend(Unit)}
+    /** Refresh route quality for the next explicit connection. */
+    fun networkAvailable(){softBus.networkChanged()}
     private suspend fun checkedDevices(): List<TrustedComputer> = store.list().also { devices ->
         require(devices.size <= 64 && devices.map { it.deviceId }.distinct().size == devices.size)
         devices.forEach { d ->
@@ -472,7 +444,9 @@ class PairingController(private val store: ComputerStore, private val identity: 
     private fun hasOnlineConnections() =
         mesh != null && (state.value.meshEndpoints.isNotEmpty() || (connection != null && state.value.connectedId != null))
 
-    private fun refreshMesh(id: String) {
+    /** Attach group services to a trusted neighbour selected for this connection. */
+    fun joinNeighbour(id: String) {
+        if (!automaticActive || !state.value.connectionEnabled || state.value.automaticPaused) return
         mesh?.configure(automaticActive, state.value)
         mesh?.retry(id)
     }
@@ -480,7 +454,8 @@ class PairingController(private val store: ComputerStore, private val identity: 
     fun joinDevice(device: TrustedComputer) {
         if(!connectionAllowed())return
         val saved = state.value.devices.firstOrNull { it.deviceId == device.deviceId } ?: return
-        if (!hasOnlineConnections() || state.value.connectedId == saved.deviceId) {
+        if (state.value.connectedId == saved.deviceId) return
+        if (!hasOnlineConnections()) {
             resume(saved)
             return
         }
@@ -492,7 +467,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
             return
         }
         mutable.value = state.value.copy(automaticPaused = false, message = "已请求连接 ${saved.deviceName}")
-        refreshMesh(saved.deviceId)
+        joinNeighbour(saved.deviceId)
     }
 
     fun pair(qr: String) {
@@ -563,7 +538,6 @@ class PairingController(private val store: ComputerStore, private val identity: 
             extraPairJob = null
             mutable.value = state.value.copy(busy = false, connectingId = null, connectingName = "", keySearching = false, message = "已取消绑定")
         } else if (state.value.busy && (lookupJob != null || activeTarget != null)) {
-            activeTarget?.serverId?.let(automaticBlocked::add)
             closeConnection()
             message("已取消连接")
         }
@@ -575,7 +549,6 @@ class PairingController(private val store: ComputerStore, private val identity: 
         try {
             val saved = state.value.devices.first { it.deviceId == device.deviceId }
             val endpoints = TransportPolicy.endpoints(saved.endpoint, saved.alternateEndpoint, address)
-            automaticBlocked.remove(saved.deviceId)
             softBus.retry(saved.deviceId)
             mutable.value = state.value.copy(automaticPaused = false)
             connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }))
@@ -588,7 +561,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         if(!state.value.loaded || state.value.busy || removing)return false
         val saved=state.value.devices.firstOrNull {it.deviceId==device.deviceId}?:return false
         mutable.value=state.value.copy(policy=state.value.policy.copy(usb=true),automaticPaused=false)
-        automaticBlocked.remove(saved.deviceId);softBus.retry(saved.deviceId)
+        softBus.retry(saved.deviceId)
         connect(PairingTarget(saved.deviceName,saved.deviceId,UsbTransport.ENDPOINT,alternateEndpoint=saved.endpoint.takeUnless(UsbTransport::isUsb)?:""),preferredUsb=true)
         return true
     }
@@ -605,7 +578,6 @@ class PairingController(private val store: ComputerStore, private val identity: 
         val policy = if (bluetooth) previous.copy(bluetooth = true) else previous.copy(wifi = true)
         if (state.value.connectedId == saved.deviceId && !UsbTransport.isUsb(state.value.activeEndpoint) && state.value.activeEndpoint.startsWith("bt://") == bluetooth && previous == policy) return true
         mutable.value = state.value.copy(policy = policy, automaticPaused = false)
-        automaticBlocked.remove(saved.deviceId)
         softBus.retry(saved.deviceId)
         connect(PairingTarget(saved.deviceName, saved.deviceId, endpoints.first(), alternateEndpoint = endpoints.getOrElse(1) { "" }), bluetooth)
         return true
@@ -617,26 +589,40 @@ class PairingController(private val store: ComputerStore, private val identity: 
         mutable.value = state.value.copy(policy = policy)
         if (!state.value.bluetoothPairingQr && !policy.wifi) cancelPairing()
         softBus.reset()
-        automaticWake.trySend(Unit)
         if (extraPairJob != null || retainingForKey) cancelPairingAttempt()
         if(state.value.keySearching) {closeConnection(); message("配对码查找已取消；请重新输入配对码"); return}
         if (state.value.busy && target?.token?.isNotEmpty() == true) {
             closeConnection(); message("绑定已取消；请重新扫码或输入配对码"); return
         }
         // Explicit settings changes cancel pending work before selecting a new route.
-        if (target != null && !removing && (state.value.busy || !policy.allows(state.value.activeEndpoint) || (!previous.wifi && policy.wifi && state.value.activeEndpoint.startsWith("bt://")))) connect(target)
+        if (target != null && (state.value.busy || !policy.allows(state.value.activeEndpoint))) {
+            closeConnection(); message("通道已变更，请手动连接")
+        }
         if (!policy.wifi && !policy.bluetooth && !policy.usb) { closeConnection(); message("连接通道均已关闭") }
     }
     private fun connect(target: PairingTarget, preferredBluetooth: Boolean? = null, preferredUsb:Boolean=false) {
         if(!connectionAllowed())return
-        closeConnection(cancelIncoming=false)
+        var retaining = state.value.connectedId?.let { it != target.serverId } == true
+        if (retaining) cancelPairingAttempt() else closeConnection(cancelIncoming=false)
         val candidates = state.value.policy.candidates(target)
         if (candidates.isEmpty() && !(target.token.isEmpty() && (meshBusiness != null || state.value.policy.wifi && trustedResolver!=null))) { message("没有已开启且有地址的通道，请开启 Wi-Fi 或蓝牙并设置地址"); return }
-        activeTarget = target
-        val current = generation
+        if (!retaining) activeTarget = target
+        var current = generation
         mutable.value = state.value.copy(busy = true, message = "正在验证设备身份…",
             connectingId = target.serverId, connectingName = target.name)
-        job = scope.launch {
+        val pending = scope.launch(start = CoroutineStart.LAZY) {
+          val owner = currentCoroutineContext().job
+          fun claim(): Int {
+              if (retaining) {
+                  check(extraPairJob === owner && current == generation)
+                  extraPairJob = null
+                  closeConnection(cancelIncoming=false)
+                  current = generation
+                  job = owner
+                  retaining = false
+              }
+              return current
+          }
           // Only already trusted identities are eligible. Discovery cannot grant trust or permissions.
           val discovered = if(target.token.isEmpty() && state.value.policy.wifi && trustedResolver!=null) {
             try {
@@ -652,11 +638,10 @@ class PairingController(private val store: ComputerStore, private val identity: 
               else if (preferredBluetooth == null) candidates else candidates.sortedBy { UsbTransport.isUsb(it.endpoint) || it.endpoint.startsWith("bt://") != preferredBluetooth }
           }
           if(routes.isEmpty()) {
-              if (preferredBluetooth == null && !preferredUsb && useMesh(target, current)) return@launch
+              if (preferredBluetooth == null && !preferredUsb && useMesh(target, current, ::claim)) return@launch
               if(generation==current) {
-                  activeTarget=null
-                  softBus.recoverableFailure(target.serverId)
-                  mutable.value=state.value.copy(busy = false, connectingId = null, connectingName = "",message="暂未找到设备，等待网络恢复后重连")
+                  if (!retaining) activeTarget=null
+                  mutable.value=state.value.copy(busy = false, connectingId = null, connectingName = "",message="暂未找到设备，请在设备可达后手动连接")
               }
               return@launch
           }
@@ -667,7 +652,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
           } catch (e: CancellationException) { throw e }
           catch (e: Exception) {
               if (current == generation) {
-                  activeTarget = null
+                  if (!retaining) activeTarget = null
                   mutable.value = state.value.copy(busy = false, connectingId = null, connectingName = "", message = e.message ?: "连接失败")
               }
               return@launch
@@ -684,13 +669,15 @@ class PairingController(private val store: ComputerStore, private val identity: 
             var retry = false
             try {
                 ensureActive()
-                mutable.value = state.value.copy(busy = true, connectedId = null, activeEndpoint = "", primaryRelayed = false, message = "正在连接并验证 · " + UsbTransport.label(route.endpoint))
+                mutable.value = state.value.copy(busy = true, message = "正在连接并验证 · " + UsbTransport.label(route.endpoint))
                 val verified = authenticateRoute(route, target, opened, onOpened = { socket ->
                     opened = socket
-                    connection = socket
+                    if (!retaining) connection = socket
                 }, onCredentials = { credentialsSent = true })
                 val socket = checkNotNull(opened)
                 val (endpoint, addresses, saved) = verified
+                claim()
+                connection = socket
                 authenticated = true
                 softBus.connected(target.serverId,endpoint)
                 resumeTarget = target.copy(token = "", expires = 0,endpoint=addresses.first(),alternateEndpoint=addresses.getOrElse(1){""})
@@ -698,23 +685,23 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 attached = true; extension?.connected(route.copy(endpoint = endpoint),socket)
                 mutable.value = state.value.copy(devices = saved, connectedId = target.serverId, activeEndpoint = endpoint, primaryRelayed = false, busy = false, connectingId = null, connectingName = "", androidPeer=socket.androidPeerV1, message = "已连接 · "+UsbTransport.label(endpoint),
                     pairingRevision = state.value.pairingRevision + if (route.token.isNotEmpty()) 1 else 0)
+                if(socket.meshV1 && !UsbTransport.isUsb(endpoint)) joinNeighbour(target.serverId)
                 if(socket.nameSyncV1) socket.send(PairingProtocol.encodeName(deviceName()))
                 receiveSession(socket,target.serverId,current)
             } catch (_: TimeoutCancellationException) {
-                retry = !credentialsSent
+                retry = !authenticated && !credentialsSent
                 if (retry && generation == current) softBus.routeUnavailable(target.serverId,route.endpoint)
-                if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message("连接或身份验证超时，请检查对端与网络")
             } catch (e: CancellationException) { throw e }
             catch (error: Exception) {
-                retry = !removing && error is TransportUnavailableException && (!credentialsSent || authenticated)
+                retry = !removing && !authenticated && !credentialsSent && error is TransportUnavailableException
                 // A dropped authenticated route is still a better hint than an address that never opened.
                 if (retry && !authenticated && generation == current) softBus.routeUnavailable(target.serverId,route.endpoint)
-                if (generation == current && !retry) automaticBlocked.add(target.serverId)
                 if (generation == current) message(when(error) {
                     is TransportUnavailableException -> when {
                         route.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE -> error.message ?: "请检查两台设备的系统蓝牙配对"
-                        retry -> "设备暂不可达，等待重连"
+                        authenticated -> "连接已断开，请手动连接"
+                        retry -> "设备暂不可达，请手动连接"
                         else -> "验证未完成，请重试连接"
                     }
                     is SessionAuthenticationException -> "设备身份或 TLS 校验失败；已停止连接，请检查绑定"
@@ -724,16 +711,25 @@ class PairingController(private val store: ComputerStore, private val identity: 
             } finally {
                 if (attached) opened?.let { extension?.disconnected(it) }
                 opened?.close()
-                if (generation == current) { connection = null; publishPrimaryClosed() }
+                if (!retaining && generation == current) { connection = null; publishPrimaryClosed() }
             }
             allowRelay = retry && !authenticated
-            if (retry && generation == current && index == attempts.lastIndex) softBus.recoverableFailure(target.serverId)
             if (selected != null && !authenticated || !retry || generation != current || index == attempts.lastIndex) break
             message("当前通道不可用，正在尝试另一已开启通道；中断的文件需重新发送")
           }
-          if (allowRelay && preferredBluetooth == null && !preferredUsb && useMesh(target, current)) return@launch
-          if (generation == current) activeTarget = null
+          if (allowRelay && preferredBluetooth == null && !preferredUsb && useMesh(target, current, ::claim)) return@launch
+          if (!retaining && generation == current) activeTarget = null
         }
+        if (retaining) {
+            extraPairJob = pending
+            pending.invokeOnCompletion {
+                if (extraPairJob === pending) {
+                    extraPairJob = null
+                    mutable.value = state.value.copy(busy=false, connectingId=null, connectingName="")
+                }
+            }
+        } else job = pending
+        pending.start()
     }
     private data class VerifiedRoute(val endpoint: String, val addresses: List<String>, val devices: List<TrustedComputer>)
 
@@ -810,7 +806,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
                         mutable.value = state.value.copy(devices = verified.devices, automaticPaused = false,
                             pairingRevision = state.value.pairingRevision + 1,
                             message = "已绑定 ${target.name}")
-                        refreshMesh(target.serverId)
+                        joinNeighbour(target.serverId)
                         return@launch
                     } catch (e: TransportUnavailableException) {
                         if (credentialsSent || index == candidates.lastIndex) throw e
@@ -828,7 +824,6 @@ class PairingController(private val store: ComputerStore, private val identity: 
                 if (extraPairJob === currentCoroutineContext().job) {
                     extraPairJob = null
                     mutable.value = state.value.copy(busy = false, connectingId = null, connectingName = "")
-                    automaticWake.trySend(Unit)
                 }
             }
         }
@@ -842,7 +837,7 @@ class PairingController(private val store: ComputerStore, private val identity: 
         hidePairing()
         mutable.value = state.value.copy(automaticPaused = true)
         closeConnection()
-        message("自动连接已暂停")
+        message("设备连接已断开")
     }
     private fun closeConnection(cancelIncoming:Boolean=true) {
         if(cancelIncoming)incomingPending.toList().forEach {it.cancel()}
@@ -865,7 +860,6 @@ class PairingController(private val store: ComputerStore, private val identity: 
         removing = true
         val pending = incomingPending.toList() + listOfNotNull(extraPairJob, lookupJob)
         pending.forEach { it.cancel() }
-        automaticBlocked.add(id)
         if(state.value.busy && activeTarget?.serverId==id) closeConnection()
         scope.launch {
             var remote = false

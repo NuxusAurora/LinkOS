@@ -24,7 +24,7 @@ pub trait ContentLease:Send+Sync {fn directory(&self)->PathBuf;fn file_name(&sel
 pub trait ContentAccess:Send+Sync {fn reserve(self:Arc<Self>,session:&str,content:&protocol::Content)->Result<Arc<dyn ContentLease>,String>;}
 pub type TrackedProgress=Arc<Mutex<Option<Progress>>>;
 const PEER_BUSY:&str="该手机正在传输，请完成后再发送";
-pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>,TrackedProgress), Content(PathBuf,protocol::Content,SourceValid,Option<(u64,u32)>), ReservedContent(PathBuf,protocol::Content,SourceValid,(u64,u32),OwnedSemaphorePermit), Accept(String), Reject(String), Cancel(String), Pump }
+pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>,TrackedProgress,Option<OwnedSemaphorePermit>), Content(PathBuf,protocol::Content,SourceValid,Option<(u64,u32)>), ReservedContent(PathBuf,protocol::Content,SourceValid,(u64,u32),OwnedSemaphorePermit), Accept(String), Reject(String), Cancel(String), Pump }
 struct BenchmarkReturn {
     name:String, folder:std::sync::Weak<tempfile::TempDir>, done:Option<tokio::sync::oneshot::Sender<()>>,
 }
@@ -147,13 +147,17 @@ impl Hub {
     }
     /// A unique cancel token also covers the interval before the worker publishes its ID.
     pub fn send_tracked(&self,device:&str,path:PathBuf)->Result<SendHandle,String>{
-        self.tracked_on(device,path,None)
+        self.tracked_on(device,path,None,None)
     }
-    pub(crate) fn tracked_on(&self,device:&str,path:PathBuf,group_session:Option<&str>)->Result<SendHandle,String>{
+    pub(crate) async fn tracked_group(&self,device:&str,path:PathBuf,session:&str)->Result<SendHandle,String>{
+        let slot=self.slots.clone().acquire_owned().await.map_err(|_|"传输已关闭")?;
+        self.tracked_on(device,path,Some(session),Some(slot))
+    }
+    fn tracked_on(&self,device:&str,path:PathBuf,group_session:Option<&str>,slot:Option<OwnedSemaphorePermit>)->Result<SendHandle,String>{
         self.validate_send_path(&path)?;let mut bytes=[0u8;16];getrandom::fill(&mut bytes).map_err(|_|"文件随机数不可用")?;
         let id:String=bytes.iter().map(|b|format!("{b:02x}")).collect();let cancel=Arc::new(AtomicBool::new(false));
         let progress=Arc::new(Mutex::new(Some(Progress{id:id.clone(),device_id:device.into(),name:path.file_name().unwrap_or_default().to_string_lossy().into(),direction:"send".into(),phase:"preparing".into(),..Default::default()})));
-        let connection=self.enqueue_route(device,Input::TrackedSend(path,id.clone(),cancel.clone(),progress.clone()),group_session.is_some(),group_session)?;Ok(SendHandle{id,cancel,connection,progress})
+        let connection=self.enqueue_route(device,Input::TrackedSend(path,id.clone(),cancel.clone(),progress.clone(),slot),group_session.is_some(),group_session)?;Ok(SendHandle{id,cancel,connection,progress})
     }
     pub fn received_location(&self,device:&str,id:&str)->Result<PathBuf,String> {
         let live={let s=self.state.lock().map_err(|_|"传输状态不可用")?;s.tasks.values().find(|t|t.device_id==device&&t.id==id&&t.direction=="receive"&&t.phase=="completed"&&!t.location.is_empty()).map(|t|PathBuf::from(&t.location))};
@@ -376,7 +380,7 @@ impl Engine {
     }
     async fn handle(&mut self,input:Input)->Result<(),String> {
         if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}
-        let input=match input {Input::TrackedSend(path,id,cancel,progress)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let row=Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"手机已有文件任务".into(),..Default::default()};*progress.lock().unwrap()=Some(row.clone());let _=self.hub.progress_tx.send(row);return Ok(())}self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);self.tracked_progress=Some(progress);Input::Send(path)},other=>other};
+        let input=match input {Input::TrackedSend(path,id,cancel,progress,slot)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let row=Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"手机已有文件任务".into(),..Default::default()};*progress.lock().unwrap()=Some(row.clone());let _=self.hub.progress_tx.send(row);return Ok(())}self.permit=slot;self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);self.tracked_progress=Some(progress);Input::Send(path)},other=>other};
         let input=match input {
             Input::ReservedContent(path,content,valid,tag,slot)=>{
                 if self.active.is_some() || !valid(){

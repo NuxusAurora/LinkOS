@@ -188,7 +188,11 @@ class AndroidMultiDeviceTest {
 
             assertTrue(controllers[1].state.value.devices.none {it.deviceId==ids[2]})
             assertTrue(controllers[3].state.value.devices.none {it.deviceId==ids[2]})
-            withContext(Dispatchers.Main) { checkAudioAcrossStar(audioNodes) }
+            try {
+                withContext(Dispatchers.Main) { checkAudioAcrossStar(audioNodes) }
+            } catch (e: IllegalStateException) {
+                error("${e.message}, neighbours=${controllers.map { c -> c.state.value.meshEndpoints.keys.map(ids::indexOf) }}, group=${groups.map { g -> g.state.value.online.map(ids::indexOf) }}")
+            }
 
             withContext(Dispatchers.Main) {
                 chats[0].send("原会话继续收发")
@@ -267,6 +271,10 @@ class AndroidMultiDeviceTest {
                 }
                 await("group file requests acceptance on leaf") {
                     groups[3].state.value.offers.any { it.name==name && it.connectedId==ids[1] }
+                }
+                await("other recipients finish while one waits for confirmation") {
+                    val delivery = groups[1].state.value.messages.singleOrNull { it.text=="文件 · $name" }?.delivery
+                    delivery?.get(ids[0])=="delivered" && delivery[ids[2]]=="delivered"
                 }
                 assertTrue(name !in receipts[3].keys)
                 withContext(Dispatchers.Main) {

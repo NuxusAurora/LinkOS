@@ -1,5 +1,7 @@
 # 自动体验与 Aurora 更新
 
+2026-12-03 起，已绑定设备采用手动连接。关闭应用、掉线或网络变化后由用户选择设备；监听和通知/耳机设置仍遵循原开关。当前排查与回归入口见[软总线](softbus-core.md)。
+
 2026-10-18 FileProvider隔离修复8063233：AppUpdates仍用原.update authority、updates/私有root及系统安装确认，Manifest改为update/UpdateFileProvider.kt独立组件；照片用peripherals/PhotoFileProvider.kt，禁止同一组件注册两个不同root。回归FileProviderIsolationDeviceTest实际双root读写/互拒，#516与实体状态/限制见docs/verification/Photo_Provider_Recovery_2026-10-18.md、RD-063；本轮不改更新网络/签名/包版本，不重发旧公开载荷。
 
 2026-10-18 用户授权四项自动化及 nuxusaurora.cn 发布；消息范围明确为全部普通应用通知。设计/解耦约定见 `docs/plans/Automatic_Experience.md`；第一阶段#473通过，准确证据及限定解耦审查见 `docs/verification/Automatic_Experience_2026-10-18.md`。实体/下一版本安装待集中，发布结果单独记录，不能以历史证据代替。

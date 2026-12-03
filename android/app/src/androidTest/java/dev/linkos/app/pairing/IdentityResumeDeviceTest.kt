@@ -39,7 +39,7 @@ class IdentityResumeDeviceTest {
         }finally{scope.cancel();db.close()}
     }
 
-    @Test fun automaticallyResumeOriginalAfterProcessRestartOrCoverInstall()=runBlocking {
+    @Test fun manuallyResumeOriginalAfterProcessRestartOrCoverInstall()=runBlocking {
         val info=JSONObject(bridge.readText());bridge.delete()
         assertTrue("Restarted host must not offer a new QR",info.isNull("qr"))
         val owned=JSONObject(metadata.readText());assertEquals(owned.getString("server_id"),info.getString("server_id"))
@@ -51,7 +51,7 @@ class IdentityResumeDeviceTest {
             val resolver=TrustedDeviceClient(context,listOf(InetSocketAddress("10.0.2.2",info.getInt("discovery_port"))))
             val controller=PairingController(RoomComputerStore(db.computers()),identity,PairingClient(context),scope,initialPolicy=TransportPolicy(true,false),trustedResolver=resolver,now={System.currentTimeMillis()/1000+3*24*60*60})
             withTimeout(5_000){controller.state.first{it.loaded}}
-            withContext(Dispatchers.Main){controller.setAutomaticActive(true)}
+            withContext(Dispatchers.Main){controller.setAutomaticActive(true);assertNull(controller.state.value.connectedId);controller.resume(original)}
             val ready=withTimeout(30_000){controller.state.first{it.connectedId==original.deviceId}}
             assertEquals(1,ready.devices.size);assertEquals(original.publicKey,ready.devices.single().publicKey)
             assertEquals(info.getString("endpoint"),ready.activeEndpoint)

@@ -2,13 +2,14 @@ package dev.linkos.app.pairing
 
 import dev.linkos.core.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.*
 import org.junit.Test
 import java.security.KeyPairGenerator
 
 /** Native-runtime scheduling test; no simulated device is added to production state or UI. */
 class SoftBusDeviceTest {
-    @Test fun networkWakeRecoversSchedulerAndLifecycleCancelsPendingOpen() = runBlocking {
+    @Test fun onlyManualSelectionConnectsAndLifecycleCancelsPendingOpen() = runBlocking {
         val pair=KeyPairGenerator.getInstance("EC").apply {initialize(256)}.generateKeyPair()
         val peer=PairingProtocol.fingerprint(pair.public.encoded)
         val saved=TrustedComputer(peer,"Test",PairingProtocol.b64(pair.public.encoded),"wss://127.0.0.1:53317/linkos",0)
@@ -34,8 +35,12 @@ class SoftBusDeviceTest {
         },scope)
         try {
             withContext(Dispatchers.Main) {controller.setAutomaticActive(true)}
+            withTimeout(3_000){controller.state.first { it.loaded }}
+            withContext(Dispatchers.Main){controller.networkAvailable();assertEquals(0,attempts);controller.resume(saved)}
             withTimeout(3_000){first.await()}
             withContext(Dispatchers.Main) {assertFalse(controller.state.value.busy);controller.networkAvailable()}
+            delay(250)
+            withContext(Dispatchers.Main){assertEquals(1,attempts);controller.resume(saved)}
             withTimeout(3_000){second.await()}
             withContext(Dispatchers.Main) {controller.setAutomaticActive(false)}
             withTimeout(3_000){cancelled.await()}

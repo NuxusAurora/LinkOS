@@ -33,23 +33,17 @@ class SoftBusCoreTest {
         assertThrows(IllegalArgumentException::class.java) { bus.routes(target, TransportPolicy(), List(9) { changed }) }
     }
 
-    @Test fun backoffIsBoundedPerPeerAndSuccessResetsOnlyThatPeer() {
-        var now = 0L; val bus = SoftBusCore { now }
-        for (delay in listOf(5_000L, 10_000L, 20_000L, 30_000L, 30_000L)) {
-            bus.recoverableFailure("a"); assertEquals(delay, bus.remaining("a")); assertEquals(0L, bus.remaining("b"))
-            now += delay; assertEquals(0L, bus.remaining("a"))
-        }
-        bus.recoverableFailure("b"); bus.connected("a", wifi)
-        assertEquals(5_000L, bus.remaining("b")); bus.recoverableFailure("a"); assertEquals(5_000L, bus.remaining("a"))
-    }
-
-    @Test fun networkStormIsCoalescedAndRemovedPeersAreForgotten() {
-        var now = 0L; val bus = SoftBusCore { now }
-        bus.recoverableFailure("a"); assertTrue(bus.networkChanged()); assertEquals(0L, bus.remaining("a"))
-        bus.recoverableFailure("a")
-        repeat(100) { assertFalse(bus.networkChanged()) }; assertEquals(10_000L, bus.remaining("a"))
-        now = 1_000; assertTrue(bus.networkChanged()); assertEquals(0L, bus.remaining("a"))
-        bus.retain(emptySet()); bus.recoverableFailure("a"); assertEquals(5_000L, bus.remaining("a"))
-        bus.retry("a"); assertEquals(0L, bus.remaining("a"))
+    @Test fun networkHintsAreCoalescedAndRetryClearsOnlySelectedPeer() {
+        var now = 0L
+        val bus = SoftBusCore { now }
+        assertTrue(bus.networkChanged())
+        val other = target.copy(serverId="b".repeat(64))
+        for (peer in listOf(target,other)) bus.routeUnavailable(peer.serverId,wifi)
+        bus.retry(target.serverId)
+        assertEquals(wifi,bus.routes(target,TransportPolicy(),emptyList()).first().endpoint)
+        assertFalse(bus.networkChanged())
+        assertEquals(bt,bus.routes(other,TransportPolicy(),emptyList()).first().endpoint)
+        now=1_000;assertTrue(bus.networkChanged())
+        assertEquals(wifi,bus.routes(other,TransportPolicy(),emptyList()).first().endpoint)
     }
 }

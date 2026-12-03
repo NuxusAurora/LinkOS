@@ -70,7 +70,7 @@ def main():
                     phone("push", output / "bridge.json", "/data/local/tmp/linkos-identity-resume.json")
                     phone("shell", "run-as", "dev.linkos.app", "cp", "/data/local/tmp/linkos-identity-resume.json", "files/identity-resume-bridge.json")
                     phone("shell", "rm", "-f", "/data/local/tmp/linkos-identity-resume.json")
-                    instrument("pairOriginalIdentityOnce" if stage == 0 else "automaticallyResumeOriginalAfterProcessRestartOrCoverInstall")
+                    instrument("pairOriginalIdentityOnce" if stage == 0 else "manuallyResumeOriginalAfterProcessRestartOrCoverInstall")
                 finally:
                     (output / "stop").write_text("stop", "utf-8")
                     code = host.wait(25)

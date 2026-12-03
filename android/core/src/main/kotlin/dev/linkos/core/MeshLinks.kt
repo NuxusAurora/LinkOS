@@ -21,7 +21,6 @@ internal class MeshLinks(
     private val links = mutableMapOf<String, Link>()
     @Volatile private var groupLinks=emptyMap<String,Link>()
     private val dialing = mutableMapOf<String, Job>()
-    private val attempts = mutableMapOf<String, Long>()
     private val requested = linkedSetOf<String>()
     private val seen = LinkedHashMap<String, Long>()
     @Volatile private var devices = emptyMap<String, TrustedComputer>()
@@ -41,8 +40,9 @@ internal class MeshLinks(
             { target, payload -> sendGroup(target, AUDIO_ENVELOPE + payload) },
             { routes.route(it)?.role in 1..2 }, accept, ::monotonic, group = true, audio = true)
     }
-    private val audioDials = mutableMapOf<String, Long>()
-    private val groupDials = mutableMapOf<String, Long>()
+    private data class Opening(val membership: Long, var offers: Int = 0, var next: Long = 0, var established: Boolean = false)
+    private val audioDials = mutableMapOf<String, Opening>()
+    private val groupDials = mutableMapOf<String, Opening>()
     suspend fun connect(peer: String): SecureConnection = endpoint.open(peer)
 
     fun tick() {
@@ -64,22 +64,32 @@ internal class MeshLinks(
         audio?.let { maintainGroup(it, members, audioDials, checkNotNull(audioAccept)) }
     }
 
-    private fun maintainGroup(group: MeshEndpoint, members: Set<String>, attempts: MutableMap<String,Long>,
+    private fun maintainGroup(group: MeshEndpoint, members: Set<String>, attempts: MutableMap<String, Opening>,
                               accept: (String, SecureConnection) -> Unit) {
         group.restrict(members)
         group.tick()
         attempts.keys.retainAll(members)
         if (!enabled || links.isEmpty()) return
         val now = monotonic()
-        val next = members.firstOrNull { (routes.route(it)?.role==2 || localId.orEmpty()<it) && !group.busy(it) && (attempts[it]?.let { deadline -> now >= deadline } ?: true) } ?: return
-        attempts[next] = now + 15_000
-        scope.launch {
-            try {
-                val socket = group.open(next)
-                if (enabled) accept(next, socket) else socket.close()
-            } catch (_: TimeoutCancellationException) {
-            } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { /* Recheck on the next route attempt. */ }
+        for (peer in members) {
+            val route = routes.route(peer) ?: continue
+            if (route.role != 2 && localId.orEmpty() >= peer || group.busy(peer)) continue
+            val opening = attempts[peer]?.takeIf { it.membership == route.learnedAt }
+                ?: Opening(route.learnedAt).also { attempts[peer] = it }
+            // A new route needs announcements in both directions before the peer can verify an offer.
+            // Negotiate on the existing transport only; never reopen an established endpoint here.
+            if (route.at - route.learnedAt < 4_000 || opening.established || opening.offers >= MAX_INITIAL_OFFERS || now < opening.next) continue
+            opening.offers++
+            opening.next = now + 12_000
+            scope.launch {
+                try {
+                    val socket = group.open(peer)
+                    opening.established = true
+                    if (enabled) accept(peer, socket) else socket.close()
+                } catch (_: TimeoutCancellationException) {
+                } catch (e: CancellationException) { throw e }
+                catch (_: Exception) { /* Other members negotiate independently. */ }
+            }
         }
     }
 
@@ -101,7 +111,7 @@ internal class MeshLinks(
     fun retry(peer: String) {
         if (peer !in devices || peer in links || peer in dialing) return
         requested.add(peer)
-        attempts.remove(peer)
+        schedule()
     }
 
     private fun publishLinks() {
@@ -121,7 +131,6 @@ internal class MeshLinks(
         if (!enabled) {
             dialing.values.forEach(Job::cancel)
             dialing.clear()
-            attempts.clear()
             requested.clear()
             seen.clear()
             endpoint.stop()
@@ -130,40 +139,37 @@ internal class MeshLinks(
             routes.clear();advertised=Long.MIN_VALUE
             groupDials.clear()
         }
-        attempts.keys.retainAll(devices.keys)
         requested.retainAll(devices.keys)
     }
 
     fun schedule() {
-        if (!enabled || dialing.isNotEmpty() || links.size >= MAX_LINKS) return
-        val now = monotonic()
-        val eligible = devices.values.filter {
-            it.deviceId !in links && (attempts[it.deviceId]?.let { deadline -> deadline <= now } ?: true)
-        }
-        val peer = eligible.firstOrNull { it.deviceId in requested }
-            ?: eligible.minByOrNull { attempts[it.deviceId] ?: Long.MIN_VALUE } ?: return
-        requested.remove(peer.deviceId)
-        attempts[peer.deviceId] = now + 30_000
+        if (!enabled || links.size + dialing.size >= MAX_LINKS) return
+        val id = requested.firstOrNull() ?: return
+        requested.remove(id)
+        val peer = devices[id] ?: return
+        if (id in links || id in dialing) return
         val task = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val target = PairingTarget(peer.deviceName, peer.deviceId, peer.endpoint, alternateEndpoint = peer.alternateEndpoint)
                 for (candidate in policy.candidates(target).filterNot { UsbTransport.isUsb(it.endpoint) }) {
                     if (!allowed(peer, candidate.endpoint)) break
                     var socket: SecureConnection? = null
+                    var authenticated = false
                     try {
                         withTimeout(15_000) {
                             socket = transport.open(candidate)
                             require(allowed(peer, candidate.endpoint))
                             authenticate(checkNotNull(socket), peer)
                         }
+                        authenticated = true
                         serve(checkNotNull(socket), peer, candidate.endpoint, outgoing = true)
                         break
                     } catch (_: TimeoutCancellationException) {
-                        // A stalled route permits trying the other pinned address.
+                        if (authenticated) break
                     } catch (e: CancellationException) {
                         throw e
                     } catch (_: TransportUnavailableException) {
-                        // The next enabled address has the same pinned identity.
+                        if (authenticated) break
                     } catch (_: Exception) {
                         break
                     } finally {
@@ -307,6 +313,7 @@ internal class MeshLinks(
     private fun monotonic() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
     private companion object {
+        const val MAX_INITIAL_OFFERS = 3
         const val MAX_LINKS = 8
         // Invalid as a base64 session ID. Older group endpoints safely ignore this stream.
         val AUDIO_ENVELOPE = byteArrayOf(24) + ByteArray(44) { '!'.code.toByte() }

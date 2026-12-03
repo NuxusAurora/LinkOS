@@ -1,5 +1,7 @@
 2026-11-05 USB 调试模式新增独立宽带路由，原 Wi-Fi 能力判定允许已认证 USB，保留各功能系统确认/权限与断开清理；入口与两阶段证据统一见 [USB 有线连接](usb-wired.md)。手机连接处改为48dp的三项菜单（Wi-Fi/蓝牙/USB），取代旧双 FilterChip；UI 显示实际通道。实体 USB/媒体观感仍待集中。
 
+共享会话发送文件时，Windows `shared_chat.rs` 按已认证会话启动独立任务；每个会话按文件顺序使用 `transfer.rs` 的两个全局传输名额。会话断开只标记该收件人的结果，后续新连接须重新选择文件。回归 `stalled_recipient_does_not_delay_other_file_offers` 和 AndroidMultiDeviceTest。
+
 # 双向文件与动态界面更新指导
 
 ## 单文件 100 GB（2026-11-19）

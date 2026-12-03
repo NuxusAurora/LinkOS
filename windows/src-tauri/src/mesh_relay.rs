@@ -46,6 +46,8 @@ struct GroupRoute {
     hops:u8,
     role:u8,
     seen:Instant,
+    learned:Instant,
+    desktop_attempted:bool,
 }
 
 struct Neighbour {
@@ -131,10 +133,13 @@ impl Relay {
             && s.neighbours.contains_key(&r.via)).map(|r|r.key.clone())
     }
 
-    pub(crate) fn desktops(&self,local:&str)->Vec<String> {
-        let Ok(s)=self.state.lock() else {return Vec::new()};
-        s.routes.iter().filter(|(id,r)|local<id.as_str() && r.role==2 && r.seen.elapsed()<Duration::from_secs(20))
-            .map(|(id,_)|id.clone()).collect()
+    pub(crate) fn new_desktops(&self,local:&str)->Vec<String> {
+        let Ok(mut state)=self.state.lock() else {return Vec::new()};
+        state.routes.iter_mut().filter_map(|(id,route)|{
+            if local >= id.as_str() || route.role!=2 || route.desktop_attempted || route.seen.duration_since(route.learned)<Duration::from_secs(4) || route.seen.elapsed()>=Duration::from_secs(20){return None}
+            route.desktop_attempted=true;
+            Some(id.clone())
+        }).collect()
     }
 
     pub(crate) fn advertise(&self,local:&str,peer:&str,key:&[u8],name:&str) {
@@ -197,7 +202,10 @@ impl Relay {
                 state.routes.retain(|_,r|r.seen.elapsed()<Duration::from_secs(20));
                 if state.routes.len()>=64 && !state.routes.contains_key(source){return Ok(None)}
                 if state.routes.get(source).is_some_and(|r|r.via!=peer && r.hops>bytes[4] && r.seen.elapsed()<Duration::from_secs(8)){return Ok(None)}
-                state.routes.insert(source.into(),GroupRoute{key:public.into(),via:peer.into(),hops:bytes[4],role:body[1],seen:now});
+                let old=state.routes.get(source).filter(|r|r.via==peer && r.role==body[1]);
+                let learned=old.map_or(now,|r|r.learned);
+                let desktop_attempted=old.is_some_and(|r|r.desktop_attempted);
+                state.routes.insert(source.into(),GroupRoute{learned,desktop_attempted,key:public.into(),via:peer.into(),hops:bytes[4],role:body[1],seen:now});
                 if bytes[4]>1 {
                     for (id,link) in &state.neighbours {
                         if id==source || id==peer || !state.routes.get(id).is_some_and(|r|r.via==*id){continue}

@@ -79,13 +79,10 @@ fun ChatScreen(
     }
 
     val connecting = pairing.connectingId != null || pairing.connectingName.isNotBlank()
-    val preferred=pairing.preferredOnline()
+    val preferred=pairing.devices.firstOrNull { it.deviceId==pairing.connectedId } ?: pairing.preferredOnline()
     val peer=pairing.devices.firstOrNull { it.deviceId==chosen } ?: preferred
         ?: pairing.devices.firstOrNull { it.deviceId==pairing.connectingId } ?: pairing.devices.firstOrNull()
     val peerId=peer?.deviceId
-    LaunchedEffect(peerId, chosen, peerId in pairing.onlineIds) {
-        if(chosen==null && peer!=null && peerId in pairing.onlineIds && peerId!=pairing.connectedId && !connecting) onSwitchPeer(peer)
-    }
     val draft=drafts.getString(peerId.orEmpty()).orEmpty()
     fun setDraft(value:String){drafts=android.os.Bundle(drafts).apply {if(value.isEmpty())remove(peerId.orEmpty()) else putString(peerId.orEmpty(),value)}}
     val messages = chat.messages.filter { it.peerId == peerId }

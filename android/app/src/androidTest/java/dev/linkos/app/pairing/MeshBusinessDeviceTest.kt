@@ -77,6 +77,8 @@ class MeshBusinessDeviceTest {
                     notifications[index].configure(enabled = true, available = true)
                 }
             }
+            waitFor("Relay listener and trusted identities") { controllers[0].state.value.localEndpoint.isNotEmpty() && controllers.all { it.state.value.loaded } }
+            withContext(Dispatchers.Main) { for(index in 1..3) controllers[index].joinNeighbour(ids[0]) }
             waitFor("Shared subscriptions") { (1..3).all { groups[it].state.value.online.size == 2 } }
             waitFor("Authenticated group route") { controllers[1].state.value.connectedTransport(ids[2]) == "中继" }
             assertTrue(controllers[1].state.value.connectedTransport(ids[0]) == "Wi-Fi")

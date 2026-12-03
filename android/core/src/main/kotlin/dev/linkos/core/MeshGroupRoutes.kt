@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /** Volatile routes learned on authenticated mesh links. Never used for private device authorizations. */
 internal class MeshGroupRoutes(private val clock:()->Long) {
-    data class Route(val peer:TrustedComputer,val via:String,val remaining:Int,val role:Int,val at:Long)
+    data class Route(val peer:TrustedComputer,val via:String,val remaining:Int,val role:Int,val at:Long,val learnedAt:Long)
     private val routes=ConcurrentHashMap<String,Route>()
     fun route(id:String)=routes[id]?.takeIf { clock()-it.at<20_000 }
     fun members()=routes.keys.filter { route(it)?.role in 1..2 }.toSet()
@@ -27,7 +27,7 @@ internal class MeshGroupRoutes(private val clock:()->Long) {
         val old=route(frame.source)
         if(old==null && routes.size>=64 || old!=null && old.via!=ingress && old.remaining>frame.hops && now-old.at<8_000)return false
         routes[frame.source]=Route(TrustedComputer(frame.source,name,PairingProtocol.b64(key),"",0),
-            ingress,frame.hops,role,now)
+            ingress,frame.hops,role,now,old?.takeIf { it.via==ingress && it.role==role }?.learnedAt ?: now)
         return true
     }
 

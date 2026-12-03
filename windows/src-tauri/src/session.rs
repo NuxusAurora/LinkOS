@@ -1150,7 +1150,7 @@ async fn relay_session<S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin>(
                 if let Some(key)=public.as_deref(){
                     let name=shared.lock().map_err(|_|"状态不可用")?.own_name.borrow().clone();
                     mesh.advertise(&local,&peer,key,&name);
-                    for dest in mesh.desktops(&local){
+                    for dest in mesh.new_desktops(&local){
                         let _=mesh.group_endpoints.dial(&mesh,&local,&dest);
                         let _=mesh.audio_endpoints.dial(&mesh,&local,&dest);
                     }

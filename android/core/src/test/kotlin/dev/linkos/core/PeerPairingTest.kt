@@ -214,14 +214,14 @@ class PeerPairingTest {
         assertEquals(1,removed);assertTrue(backing.rows.isEmpty());assertTrue(owner.state.value.devices.isEmpty())
         assertNull(owner.state.value.connectedId);assertFalse(attached);assertNull(client.messages.tryReceive().getOrNull())
     }
-    @Test fun preferredAuthenticatedIncomingSurvivesSamePeerAutomaticDialStartingDuringAuthentication()=runTest {
+    @Test fun preferredAuthenticatedIncomingSurvivesSamePeerExplicitDialStartingDuringAuthentication()=runTest {
         val keys=listOf(Identity(),Identity()).sortedBy {PairingProtocol.fingerprint(it.publicKey(false))}
         val peer=keys.first();val host=keys.last();val id=PairingProtocol.fingerprint(peer.publicKey(false))
         val store=Store().apply {rows[id]=TrustedComputer(id,"平板",PairingProtocol.b64(peer.publicKey(false)),"wss://127.0.0.2:53317/linkos",1)}
         val owner=PairingController(store,host,object:PairingTransport {override suspend fun open(target:PairingTarget):SecureConnection=awaitCancellation()},backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime})
         runCurrent();owner.listening("wss://127.0.0.1:53317/linkos")
         val server=Pipe(byteArrayOf());val client=Pipe(host.publicKey(false));server.other=client;client.other=server
-        owner.incoming(server,"127.0.0.2");owner.setAutomaticActive(true);runCurrent()
+        owner.incoming(server,"127.0.0.2");owner.setAutomaticActive(true);owner.resume(store.rows.getValue(id));runCurrent()
         assertTrue(owner.state.value.busy)
         val nonce=PairingProtocol.fields(client.receive()).getValue("challenge")
         val own=PairingProtocol.fingerprint(host.publicKey(false))

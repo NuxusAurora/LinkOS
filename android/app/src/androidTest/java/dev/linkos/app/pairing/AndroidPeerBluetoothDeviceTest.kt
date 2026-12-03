@@ -136,6 +136,7 @@ class AndroidPeerBluetoothDeviceTest {
                 names[0] = "组网手机"
                 names[1] = "组网平板"
                 owners[1].setAutomaticActive(true)
+                owners[1].joinNeighbour(ids[0])
             }
             withTimeout(40_000) {
                 owners.forEachIndexed { index, _ ->
