@@ -1,4 +1,4 @@
-2026-12-03 LinkOS 0.2.42/code45 已签名验证并暂存源站，等待恢复发布授权。官网仍为 0.2.41，Space 和 Profile 三个入口未改。见[暂存与恢复记录](docs/verification/Release_0.2.42_2026-12-03.md)。
+2026-12-03 LinkOS 0.2.42/code45 已经原有 SSH 中继和 sudo 正式发布。#1591 公网五份清单、四份载荷和公告通过，#1592 移除 Space 和 Profile 三个 Aurora 入口并通过公网核验。见[发布与恢复记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 
 2026-12-03 手动重连与多设备传输隔离试用版已装到小米 M786BC 与日常 Windows，显示 0.2.41。#1583 核对手机 base.apk、签名 NSIS 内的实际 EXE、双端启动及电脑原绑定。详细摘要与后续真机范围见 [RD-137](docs/verification/Real_Device_Pending.md#rd-137--手动连接及多设备传输隔离待用户集中真机测试)。
 
