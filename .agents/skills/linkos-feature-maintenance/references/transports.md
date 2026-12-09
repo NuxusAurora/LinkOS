@@ -4,6 +4,13 @@
 
 # Wi-Fi / 蓝牙双通道维护
 
+## 2026-12-08 无线切换与聊天连续性
+
+- `PairingController.kt` 保留同一已绑定设备的主连接，待目标通道验证公钥、完成挑战并收到 `ready` 后交接。Android 接收方先写出并冲刷 `ready`，旧通道在交接后最多留 3 秒供发起方收尾，期间不再分发业务。连接状态只发布当前已认证通道。手动连接有已知蓝牙地址时，蓝牙可与 Wi-Fi 发现和打开并行，一次只在选中通道发送身份认证。
+- Windows `session.rs` 在异种无线通道完成验证及写出 `ready` 后切换设备状态，并原子换绑 `chat.rs` 的出站队列。旧会话释放业务守卫，旧套接字等待对端关闭最多 3 秒。蓝牙、Wi-Fi 和信任记录的原有启用策略及协议字段沿用。
+- Android `PeerSessionRouter` 和 `SessionRouter` 分发同设备连接替换。聊天模块只接管发送绑定和旧回执状态。待回执的旧消息沿用失败状态，其余会话模块按各自生命周期清理。目标不可达时可继续用仍在线的原通道。
+- 在队列下运行 Android `:core:test :app:assembleDebug :app:assembleDebugAndroidTest`、API36 的 `AndroidPeerBluetoothDeviceTest` 与 `TransportFailureDeviceTest`，以及 Windows `cargo test --bin linkos`。实体射频与旧版矩阵见 [RD-138](../../../../docs/verification/Real_Device_Pending.md#rd-138--wi-fi-与蓝牙切换待用户集中真机测试)。
+
 2026-10-07 会话所有权、慢操作/锁、合法拥塞与可选配置故障隔离更新见 [专项维护指导](feature-isolation.md)。本功能修改需核对其中对应入口、取消约束和回归；当前证据以 Feature_Isolation_2026-10-07 验证文档为准。
 
 ## 自动排除虚拟网卡（2026-10-01）

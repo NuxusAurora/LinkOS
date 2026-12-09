@@ -1414,7 +1414,7 @@ windows-compile 执行 TypeScript/Vite 和 cargo check --tests；android-build �
 
 使用步骤：
 
-1. 连接操作使用上节“双通道”：两端可独立开关 Wi-Fi/蓝牙，电脑可同时监听。蓝牙先系统配对；首次扫码或已有绑定设置蓝牙地址，继续验证原公钥。单开独立使用，双开自动优先 Wi-Fi；不再停止另一服务才可开启。
+1. 两端可独立开关 Wi-Fi 和蓝牙，电脑可同时监听。蓝牙需先完成系统配对，扫码或选择已配对设备后仍验证绑定公钥。手动连接时可用的无线通道均可建立会话，先完成安全连接的通道用于认证和聊天。
 2. 两端聊天页发送文本，点“复制”手动复制消息/验证码；＋可选图片/文件。聊天仅内存保存每设备最近 200 条，进程退出丢弃，没有离线队列；“已送达”仅表示对端收到，30 秒无确认/断连显示未送达。
 3. 手机“后台灵动胶囊”默认开启，按系统操作允许附近设备与悬浮权限，Android 13+ 请求通知权限；前台服务实际启动后，离开/关闭主界面仍维持会话。按住胶囊/展开面板标题拖动，轻点展开可输入、发送或打开文件选择器；展开后的四动作是＋、发送、收起、隐藏，复制在软件聊天页使用。连接蓝色外圈动画及具体状态见上节。“收起”回到胶囊，入口、草稿及服务保留；通知“停止连接”保存关闭偏好并停服务清理。强行停止/OEM 杀进程不保证继续收发。
 4. 电脑默认显示蓝色可拖动小球（逻辑窗口 96×96），按钮最大直径 64 CSS px，按实际视口宽/高减 24px 适配并居中，给四边和阴影留出空间。点击展开 320×560 的聊天窗口，发送框随窗口宽度收窄，选择接收手机；拖入最多 20 个文件会依次发送到拖入时选定的在线设备，失败/断连停止剩余。×隐藏，小球隐藏至本进程退出；托盘可恢复小球/主窗。关闭主窗保留连接，托盘“退出 LinkOS”真正结束。颜色/视口布局入口 `windows/src/floating.css`，窗口尺寸/屏幕边缘定位入口 `windows/src-tauri/src/floating.rs`，`BALL_WINDOW_SIZE` 同时用于创建和 `ball_layout` 收起；改动后运行 `windows-build`，启动新 EXE 核对启动及展开后收起的小球四边、输入/＋/发送按钮无裁切。
@@ -1624,7 +1624,7 @@ windows/src/floating.ts更新预览直接替换内容，同mode不重复ball_lay
 
 连接设置→局域网防火墙：重新检查/授权放行。用户确认及UAC后仅当前EXE的TCP53317、UDP53318入站，本地子网、专用/公用配置；不会因系统蓝牙配对自动放行。状态含策略/可能阻止和关闭提示，不代表真实网络可达。GET /v1/firewall、POST /v1/firewall/allow（严格{}，原生确认仍由用户处理）；测试实例拒绝写入。源码、生命周期与复跑范围见[维护指导](.agents/skills/linkos-feature-maintenance/references/firewall.md)。第一阶段#964 Windows隔离/自动及界面通过（后端有效子范围#963复用），实际UAC写入与手机联通待集中；准确版本/失败更正见docs/verification/Firewall_Consent_2026-10-23.md，不替换日常。
 
-连接处切换：手机设备首页/设备管理直接点 Wi-Fi 或蓝牙；电脑设备连接状态旁选择。PUT /v1/connection/transport，JSON {"transport":"wifi"} 或 {"transport":"bluetooth"}，可用 scripts/desktop-api.py 调用；目标开启失败保留原电脑通道，实际状态轮询 /v1/status。维护和限制见双通道指导，阶段见 docs/verification/Connection_Switch_2026-10-23.md。
+手机设备首页、设备管理和电脑设备连接状态旁可选择 Wi-Fi 或蓝牙。电脑可用 `scripts/desktop-api.py` 调用 `PUT /v1/connection/transport`，提交 `{"transport":"wifi"}` 或 `{"transport":"bluetooth"}`，通过 `GET /v1/status` 查看生效通道。验证目标期间，现有通道仍可聊天。目标认证就绪后，设备保持在线并切换发送通道。目标不可达时沿用仍可用的原会话。设备离线后按原手动重连流程恢复。源码、复验入口和射频边界见[双通道指导](.agents/skills/linkos-feature-maintenance/references/transports.md)。
 
 切换回归：按FIFO执行 Android :core:test、ConnectionSwitchDeviceTest（仅UI夹具）；Windows cargo test --release --config profile.release.package.linkos.opt-level=0 transport_selection，以及 LINKOS_PLAYWRIGHT_PATH 指向现有playwright后 node scripts/check-connection-switch.mjs <repo> <独占输出>。最终#980前端/Edge与#978 API2/API36 UI1、#977 core149和双端构建有效子范围通过；RD-094真实双端待集中，准确边界见专项记录。
 

@@ -1,3 +1,5 @@
+2026-12-08 Wi-Fi 和蓝牙均可维持已认证连接和聊天。切换时新通道确认就绪后接手，目标不可达时继续使用仍可用的旧会话。实现 `a0d20256b8f0`。#1595 通过 Android 核心 215 项、双 APK、API36 仪器 5 项及 Windows 304 项。实体双无线、旧版互通及切换边界见 [RD-138](docs/verification/Real_Device_Pending.md#rd-138--wi-fi-与蓝牙切换待用户集中真机测试)。
+
 2026-12-03 LinkOS 0.2.42/code45 已经原有 SSH 中继和 sudo 正式发布。#1591 公网五份清单、四份载荷和公告通过，#1592 移除 Space 和 Profile 三个 Aurora 入口并通过公网核验。见[发布与恢复记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 
 2026-12-03 手动重连与多设备传输隔离试用版已装到小米 M786BC 与日常 Windows，显示 0.2.41。#1583 核对手机 base.apk、签名 NSIS 内的实际 EXE、双端启动及电脑原绑定。详细摘要与后续真机范围见 [RD-137](docs/verification/Real_Device_Pending.md#rd-137--手动连接及多设备传输隔离待用户集中真机测试)。
