@@ -2,6 +2,8 @@
 
 0.2.43/code46 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见[0.2.43 发布记录](docs/verification/Release_0.2.43_2026-12-08.md)。
 
+腾讯云上海镜像目前是 0.2.43/code46。上海的 `/etc/nginx/snippets/linkos-updates.conf` 包含 [镜像清单片段](scripts/server/linkos-tencent-mirror.conf)，复用 `/opt/linkos-updates/{windows,android}/<版本>`。随新版本补镜像时，先核对正式载荷与精确基线的 SHA-256；可用 `scripts/delta-package.py` 的 `apply` 重建。持上海 `/run/lock/aurora-release.lock` 先放置完整的版本目录，再更新独立镜像清单。清单仅改完整包 URL 的域名，保留其余字段；保留旧站 `windows/latest.json` 与 `android/latest.json` 的迁移版本。运行 `nginx -t`，新增或变更配置时重载 Nginx，再验证公网清单、四份全量 SHA-256 和旧清单字节。验收入口见[上海镜像记录](docs/verification/Release_0.2.43_2026-12-08.md#腾讯云上海镜像)。
+
 0.2.42 曾在最新清单回退后用 `--resume-staged` 恢复发布。Profile 源站健康检查访问 `127.0.0.1:18782/api/session` 时带 `Host: profile.nuxusaurora.com`。见[0.2.42 发布记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 
 0.2.41/code44 双端从官网原始 0.2.40/code43 生成并验证差分，使用现有签名及发布流程。已发布包、同版公告和验收记录见[0.2.41 发布记录](docs/verification/Release_0.2.41_2026-12-02.md)。
