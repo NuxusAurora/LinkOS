@@ -1,3 +1,5 @@
+2026-12-08 LinkOS 0.2.43/code46 签名候选 `4d30a69249e9` 已通过 #1597。包含 Wi-Fi 和蓝牙切换、蓝牙聊天。源站及公网发布状态见 [0.2.43 发布记录](docs/verification/Release_0.2.43_2026-12-08.md)。
+
 2026-12-08 Wi-Fi 和蓝牙均可维持已认证连接和聊天。切换时新通道确认就绪后接手，目标不可达时继续使用仍可用的旧会话。实现 `a0d20256b8f0`。#1595 通过 Android 核心 215 项、双 APK、API36 仪器 5 项及 Windows 304 项。实体双无线、旧版互通及切换边界见 [RD-138](docs/verification/Real_Device_Pending.md#rd-138--wi-fi-与蓝牙切换待用户集中真机测试)。
 
 2026-12-03 LinkOS 0.2.42/code45 已经原有 SSH 中继和 sudo 正式发布。#1591 公网五份清单、四份载荷和公告通过，#1592 移除 Space 和 Profile 三个 Aurora 入口并通过公网核验。见[发布与恢复记录](docs/verification/Release_0.2.42_2026-12-03.md)。
