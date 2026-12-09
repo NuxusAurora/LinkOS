@@ -1,6 +1,8 @@
 手动连接（2026-12-03）：在设备列表选择已绑定设备连接。检查掉线后重新打开聊天页、切换网络时能否保持断开。多设备发同一文件时，让其中一台等待确认或中途断开，核对其余设备的文件字节与独立回执。回归入口为 PairingControllerTest、SoftBusDeviceTest、AndroidMultiDeviceTest 和 Windows shared_chat 的收件人隔离测试。
 
-0.2.42/code45 已发布官网。沿用原有 SSH 中继、源站 sudo 和发布锁。运行发布器时用 `umask 022` 创建 nginx 可读取的版本目录。本次在最新清单回退后核对了暂存字节，再用 `--resume-staged` 恢复发布。Profile 源站健康检查访问 `127.0.0.1:18782/api/session` 时带 `Host: profile.nuxusaurora.com`。产物与验证见[0.2.42 发布记录](docs/verification/Release_0.2.42_2026-12-03.md)。
+0.2.43/code46 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见[0.2.43 发布记录](docs/verification/Release_0.2.43_2026-12-08.md)。
+
+0.2.42 曾在最新清单回退后用 `--resume-staged` 恢复发布。Profile 源站健康检查访问 `127.0.0.1:18782/api/session` 时带 `Host: profile.nuxusaurora.com`。见[0.2.42 发布记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 
 0.2.41/code44 双端从官网原始 0.2.40/code43 生成并验证差分，使用现有签名及发布流程。已发布包、同版公告和验收记录见[0.2.41 发布记录](docs/verification/Release_0.2.41_2026-12-02.md)。
 
