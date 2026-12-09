@@ -852,10 +852,18 @@ async fn dual_routes_share_trust_replace_stale_session_and_stop_independently() 
     let cfg=rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
     let tls=TlsConnector::from(Arc::new(cfg)).connect(ServerName::try_from("127.0.0.1").unwrap(),client).await.unwrap();
     let mut bt=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Client,None).await;
+    let peer = service.snapshot().devices[0].device.device_id.clone();
+    service.chat.send(&peer, "Wi-Fi while the target is opening".into()).unwrap();
+    assert!(wifi.next().await.unwrap().unwrap().into_text().unwrap().contains("Wi-Fi while the target is opening"));
+    assert_eq!(service.snapshot().devices[0].transport.as_deref(), Some("Wi-Fi"));
     authenticate(&mut bt,&key,"").await;
     assert!(bt.next().await.unwrap().unwrap().into_text().unwrap().contains("ready"));
     assert_eq!(shared.lock().unwrap().sessions.len(),1);
     assert_eq!(service.snapshot().devices[0].transport.as_deref(),Some("蓝牙"));
+    assert!(timeout(Duration::from_millis(50), wifi.next()).await.is_err());
+    let _ = wifi.close(None).await;
+    bt.send(Message::Text(r#"{"v":1,"type":"chat","id":"1234567890abcdef1234567890abcdef","text":"蓝牙接续"}"#.into())).await.unwrap();
+    assert!(matches!(crate::chat::Control::parse(&bt.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(), crate::chat::Control::Ack { .. }));
     service.stop_wifi().await;
     assert!(!service.snapshot().wifi_running && service.snapshot().bluetooth_running);
     assert!(service.snapshot().devices[0].connected);

@@ -472,16 +472,68 @@ class PairingControllerTest {
         assertFalse(controller.switchTransport(store.data.single(),true));runCurrent()
         assertFalse(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertEquals(TransportPolicy(),controller.state.value.policy)
     }
-    @Test fun directSelectionFailureFallsBackToEnabledWifi() = runTest {
-        val store=Store();val socket=Socket();val fallback=Socket();val attempts=mutableListOf<String>()
+    @Test fun failedSwitchKeepsOriginalSocketAndChat() = runTest {
+        val store=Store();val socket=Socket();val attempts=mutableListOf<String>()
+        val chat=ChatController()
         val controller=PairingController(store,identity,object:PairingTransport {
-            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return if(attempts.size==1) socket else fallback}
-        },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
+            override suspend fun open(target:PairingTarget):SecureConnection {attempts.add(target.endpoint);if(target.endpoint==bt)throw TransportUnavailableException("off");return socket}
+        },backgroundScope,StandardTestDispatcher(testScheduler),extension=chat,softBus=SoftBusCore{testScheduler.currentTime}){100}
         runCurrent();controller.pair(dualQr());socket.challenge();socket.ready();runCurrent()
-        fallback.challenge();fallback.ready()
         assertTrue(controller.switchTransport(store.data.single(),true));runCurrent()
-        assertTrue(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertFalse(controller.state.value.busy)
-        assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt,bt,"wss://127.0.0.1:53317/linkos"),attempts);assertEquals(1,store.data.size)
+        assertFalse(socket.closed);assertEquals(serverId,controller.state.value.connectedId);assertFalse(controller.state.value.busy)
+        assertEquals(listOf("wss://127.0.0.1:53317/linkos",bt,bt),attempts);assertEquals(1,store.data.size)
+        chat.send("仍走原连接")
+        assertEquals("仍走原连接", ChatProtocol.parse(socket.sent.last()).text)
+    }
+
+    @Test fun switchingBothWaysKeepsOnlineAndMovesChatOnlyAfterReady() = runTest {
+        val store = trustedStore().apply { data[0] = data.single().copy(alternateEndpoint = bt) }
+        val device = store.data.single()
+        val sockets = ArrayDeque(listOf(Socket(), Socket(), Socket()))
+        val wifi = sockets[0]; val bluetooth = sockets[1]; val nextWifi = sockets[2]
+        val chat = ChatController()
+        val router = SessionRouter(listOf(ChatProtocol::handles to chat))
+        val controller = PairingController(store, identity, object : PairingTransport {
+            override suspend fun open(target: PairingTarget): SecureConnection = sockets.removeFirst()
+        }, backgroundScope, StandardTestDispatcher(testScheduler), extension = PeerSessionRouter(router, router)) { 100 }
+        runCurrent()
+        controller.switchTransport(device, false)
+        wifi.challenge(); wifi.ready(); runCurrent()
+        val pairingIds = mutableListOf<String?>()
+        val chatIds = mutableListOf<String?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { controller.state.collect { pairingIds.add(it.connectedId) } }
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { chat.state.collect { chatIds.add(it.connectedId) } }
+
+        for ((old, target, useBluetooth) in listOf(Triple(wifi, bluetooth, true), Triple(bluetooth, nextWifi, false))) {
+            assertTrue(controller.switchTransport(device, useBluetooth))
+            target.challenge(); runCurrent()
+            assertFalse(old.closed)
+            assertEquals(serverId, controller.state.value.connectedId)
+            assertEquals(if (useBluetooth) device.endpoint else bt, controller.state.value.activeEndpoint)
+            chat.send("换路验证期间")
+            val pending = ChatProtocol.parse(old.sent.last())
+            old.incoming.send(ChatProtocol.encode(ChatControl(type = "chat_ack", id = pending.id)))
+            runCurrent()
+            assertEquals("delivered", chat.state.value.messages.last().status)
+
+            target.ready(); runCurrent()
+            assertTrue(old.closed)
+            assertEquals(if (useBluetooth) bt else device.endpoint, controller.state.value.activeEndpoint)
+            chat.send("新通道")
+            val sent = ChatProtocol.parse(target.sent.last())
+            target.incoming.send(ChatProtocol.encode(ChatControl(type = "chat_ack", id = sent.id)))
+            val replyId = (if (useBluetooth) "c" else "d").repeat(32)
+            target.incoming.send(ChatProtocol.encode(ChatControl(type = "chat", id = replyId, text = "对端回复")))
+            runCurrent()
+            assertEquals("delivered", chat.state.value.messages.first { it.id == sent.id }.status)
+            assertEquals("对端回复", chat.state.value.messages.last().text)
+            assertEquals("chat_ack", ChatProtocol.parse(target.sent.last()).type)
+        }
+        assertTrue(pairingIds.isNotEmpty() && pairingIds.all { it == serverId })
+        assertTrue(chatIds.isNotEmpty() && chatIds.all { it == serverId })
+        controller.disconnect(); runCurrent()
+        assertNull(controller.state.value.connectedId)
+        assertNull(chat.state.value.connectedId)
     }
     @Test fun authenticatedRemoteSwitchPreservesEnabledRoutesAndTriesRequestedFirst() = runTest {
         val store=trustedStore().apply { data[0]=data.single().copy(alternateEndpoint=bt) }
@@ -490,7 +542,7 @@ class PairingControllerTest {
             override suspend fun open(target:PairingTarget):SecureConnection { attempts.add(target.endpoint);return if(target.endpoint==bt) bluetooth else wifi }
         },backgroundScope,StandardTestDispatcher(testScheduler),softBus=SoftBusCore{testScheduler.currentTime}){100}
         wifi.challenge();wifi.ready();bluetooth.challenge();bluetooth.ready()
-        controller.setAutomaticActive(true);runCurrent();controller.resume(store.data.single());runCurrent()
+        controller.setAutomaticActive(true);runCurrent();controller.switchTransport(store.data.single(),false);runCurrent()
         wifi.incoming.send("{\"type\":\"route_switch\",\"transport\":\"bluetooth\"}");runCurrent()
         assertEquals(listOf(store.data.single().endpoint,bt),attempts)
         assertEquals(bt,controller.state.value.activeEndpoint)
@@ -526,6 +578,32 @@ class PairingControllerTest {
         assertTrue(wifiCancelled)
         assertEquals(bt, controller.state.value.activeEndpoint)
         assertEquals(1, bluetooth.sent.size)
+    }
+
+    @Test fun trustedBluetoothDoesNotWaitForWifiDiscoveryOrUpgradeLater() = runTest {
+        val store = trustedStore().apply { data[0] = data.single().copy(endpoint = bt) }
+        val bluetooth = Socket()
+        var lookupCancelled = false
+        val attempts = mutableListOf<String>()
+        val controller = PairingController(store, identity, object : PairingTransport {
+            override suspend fun open(target: PairingTarget): SecureConnection {
+                attempts.add(target.endpoint)
+                assertEquals(bt, target.endpoint)
+                return bluetooth
+            }
+        }, backgroundScope, StandardTestDispatcher(testScheduler), trustedResolver = TrustedDeviceResolver {
+            try { awaitCancellation() } finally { lookupCancelled = true }
+        }) { 100 }
+        runCurrent()
+        controller.resume(store.data.single())
+        bluetooth.challenge(); bluetooth.ready(); runCurrent()
+        assertEquals(bt, controller.state.value.activeEndpoint)
+        assertTrue(lookupCancelled)
+        controller.networkAvailable()
+        controller.resume(store.data.single())
+        advanceTimeBy(20_000); runCurrent()
+        assertEquals(listOf(bt), attempts)
+        assertEquals(serverId, controller.state.value.connectedId)
     }
     @Test fun bothDisabledAndCancellationCannotOpenAnotherRoute() = runTest {
         var attempts=0

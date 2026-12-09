@@ -33,6 +33,96 @@ class PeerPairingTest {
         override fun sendBinary(bytes:ByteArray){check(other.messages.trySend(SessionFrame.Binary(bytes)).isSuccess)}
         override fun close(){messages.close();other.messages.close()}
     }
+    @Test fun androidPeerKeepsWifiChatWhileBluetoothReadyIsStillQueued() = runTest {
+        val keys = List(2) { Identity() }.sortedBy { PairingProtocol.fingerprint(it.publicKey(false)) }
+        val ids = keys.map { PairingProtocol.fingerprint(it.publicKey(false)) }
+        val wifi = listOf("wss://127.0.0.1:53317/linkos", "wss://127.0.0.2:53317/linkos")
+        val bluetooth = listOf("bt://02:00:00:00:00:01/linkos-peer", "bt://02:00:00:00:00:02/linkos-peer")
+        val devices = keys.indices.map { TrustedComputer(ids[it], "Android ${it + 1}",
+            PairingProtocol.b64(keys[it].publicKey(false)), wifi[it], 100, bluetooth[it]) }
+        val stores = keys.indices.map { index -> Store().apply { rows[ids[1 - index]] = devices[1 - index] } }
+        val chats = List(2) { ChatController() }
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val releaseReady = CompletableDeferred<Unit>()
+        val readyWasQueued = CompletableDeferred<Unit>()
+        val persistBluetooth = CompletableDeferred<Unit>()
+        var switching = false
+        val dialerStore = object : ComputerStore by stores[1] {
+            override suspend fun save(device: TrustedComputer) {
+                if (switching) persistBluetooth.await()
+                stores[1].save(device)
+            }
+        }
+        val host = PairingController(stores[0], keys[0], object : PairingTransport {
+            override suspend fun open(target: PairingTarget): SecureConnection = error("The host only accepts connections")
+        }, backgroundScope, dispatcher, extension = chats[0])
+        val dialer = PairingController(dialerStore, keys[1], object : PairingTransport {
+            override suspend fun open(target: PairingTarget): SecureConnection {
+                val client = Pipe(keys[0].publicKey(false))
+                val server = Pipe(keys[1].publicKey(false))
+                client.other = server
+                server.other = client
+                if (target.endpoint == bluetooth[0]) {
+                    val queued = object : SecureConnection by server {
+                        private var ready: String? = null
+                        override fun send(text: String) {
+                            if (PairingProtocol.fields(text)["type"] == "ready") {
+                                ready = text
+                                readyWasQueued.complete(Unit)
+                            } else server.send(text)
+                        }
+                        override suspend fun flush() {
+                            releaseReady.await()
+                            ready?.let(server::send)
+                        }
+                    }
+                    host.incomingBluetooth(queued, bluetooth[1])
+                } else host.incoming(server, "127.0.0.2")
+                return client
+            }
+        }, backgroundScope, dispatcher, extension = chats[1])
+        host.setAutomaticActive(true)
+        host.bluetoothListening(true)
+        dialer.listening(wifi[1])
+        runCurrent()
+
+        assertTrue(dialer.switchTransport(devices[0], false))
+        runCurrent()
+        assertEquals(ids[1], host.state.value.connectedId)
+        assertEquals(ids[0], dialer.state.value.connectedId)
+        val online = MutableList(2) { mutableListOf<String?>() }
+        listOf(host, dialer).forEachIndexed { index, owner ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+                owner.state.collect { online[index].add(it.connectedId) }
+            }
+        }
+        switching = true
+        assertTrue(dialer.switchTransport(devices[0], true))
+        runCurrent()
+        assertTrue(readyWasQueued.isCompleted)
+        assertEquals(wifi[1], host.state.value.activeEndpoint)
+        assertEquals(wifi[0], dialer.state.value.activeEndpoint)
+        chats[0].send("等待蓝牙就绪")
+        runCurrent()
+        assertEquals("delivered", chats[0].state.value.messages.last().status)
+
+        releaseReady.complete(Unit)
+        runCurrent()
+        assertEquals(bluetooth[1], host.state.value.activeEndpoint)
+        assertEquals(wifi[0], dialer.state.value.activeEndpoint)
+        persistBluetooth.complete(Unit)
+        runCurrent()
+        assertEquals(bluetooth[0], dialer.state.value.activeEndpoint)
+        assertTrue(online[0].isNotEmpty() && online[0].all { it == ids[1] })
+        assertTrue(online[1].isNotEmpty() && online[1].all { it == ids[0] })
+        chats[1].send("蓝牙聊天")
+        runCurrent()
+        assertEquals("蓝牙聊天", chats[0].state.value.messages.last().text)
+        assertEquals("delivered", chats[1].state.value.messages.last().status)
+        dialer.disconnect()
+        host.disconnect()
+        runCurrent()
+    }
     @Test fun ticketUsesMonotonicExpiryOneUseAndEndpointSource() {
         var time=0L;val ticket=PeerPairingTicket {time}
         val id="a".repeat(64)

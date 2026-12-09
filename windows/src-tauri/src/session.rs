@@ -548,6 +548,10 @@ async fn serve_transport(listener: TcpListener, mut tls: TlsAcceptor, server_id:
 struct Active { shared: Arc<Mutex<Shared>>, session_id: String, ended: watch::Sender<bool> }
 impl Drop for Active { fn drop(&mut self) { if let Ok(mut s) = self.shared.lock() { s.sessions.remove(&self.session_id); } let _ = self.ended.send(true); } }
 
+fn different_radio(current: &str, target: &str) -> bool {
+    matches!((current, target), ("Wi-Fi", "蓝牙") | ("蓝牙", "Wi-Fi"))
+}
+
 // Dedicated media socket: a fresh challenge signature plus exact live control/request binding.
 // This never attaches file/chat hubs, mutates trust, pairs, or replaces the original session.
 async fn media_authenticated<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>(mut ws:tokio_tungstenite::WebSocketStream<S>,server_id:String,shared:Arc<Mutex<Shared>>,changes:watch::Sender<u64>)->Result<(),String> {
@@ -782,24 +786,42 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         ))).await.map_err(|_| "中继应答超时")?.map_err(|_| "中继链路已断开")?;
         return relay_session(ws, mesh, shared, changes, server_id, id, session, output).await;
     }
-    let (id, session_id, previous) = {
+    let (id, session_id, handoff_from) = {
         let id = protocol::verify(&server_id, &challenge, &auth)?;
         let session_id = protocol::random()?;
-        let previous = {
-            let mut s = shared.lock().map_err(|_| "状态不可用")?;
-            if let Err(error) = s.authorize(&auth, id.clone(), Instant::now()) {
-                if s.fault.is_some() { changes.send_modify(|v| *v = v.wrapping_add(1)); }
-                return Err(error);
-            }
-            // An authenticated replacement closes the stale route before attaching business hubs.
-            let previous = s.sessions.values().filter(|peer|peer.id==id).map(|peer|peer.ended.clone()).collect::<Vec<_>>();
-            s.sessions.retain(|_,peer|peer.id!=id);
-            s.sessions.insert(session_id.clone(),SessionPeer {speed:lan.is_some().then_some(speed_tx),speed_detail:String::new(),id:id.clone(),transport,ended:finished,route_switch:route_switch.then_some(route_tx)});
-            previous
-        };
-        (id, session_id, previous)
+        let mut s = shared.lock().map_err(|_| "状态不可用")?;
+        if let Err(error) = s.authorize(&auth, id.clone(), Instant::now()) {
+            if s.fault.is_some() { changes.send_modify(|v| *v = v.wrapping_add(1)); }
+            return Err(error);
+        }
+        let handoff_from = if auth.mode == "resume" {
+            s.sessions.iter().find(|(_, peer)| peer.id == id && different_radio(peer.transport, transport))
+                .map(|(session, _)| session.clone())
+        } else { None };
+        (id, session_id, handoff_from)
     };
-    let _active = Active { shared: shared.clone(), session_id: session_id.clone(), ended };
+    let ready = || Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into());
+    if handoff_from.is_some() {
+        // A failed write on the candidate must leave the current business session intact.
+        bounded_send(&mut ws, ready()).await?;
+    }
+    let (previous, chat, handoff_chat) = {
+        let mut s = shared.lock().map_err(|_| "状态不可用")?;
+        if s.fault.is_some() || !s.trust.contains(&id) { return Err("设备已撤销".into()); }
+        if let Some(old) = &handoff_from {
+            if s.sessions.iter().any(|(key, peer)| peer.id == id && key != old) {
+                return Err("设备已切换到其他安全连接".into());
+            }
+        }
+        let previous = s.sessions.values().filter(|peer|peer.id==id).map(|peer|peer.ended.clone()).collect::<Vec<_>>();
+        let chat = s.chat.clone();
+        let handoff_chat = handoff_from.as_deref().map(|old| chat.attach_replacing(session_id.clone(), id.clone(), Some(old)));
+        s.sessions.retain(|_,peer|peer.id!=id);
+        s.sessions.insert(session_id.clone(),SessionPeer {speed:lan.is_some().then_some(speed_tx),speed_detail:String::new(),id:id.clone(),transport,ended:finished,route_switch:route_switch.then_some(route_tx)});
+        (previous, chat, handoff_chat)
+    };
+    let active = Active { shared: shared.clone(), session_id: session_id.clone(), ended };
+    let result = async {
     if !previous.is_empty() {
         changes.send_modify(|v|*v=v.wrapping_add(1));
         timeout(Duration::from_secs(3),async {for mut closed in previous {if !*closed.borrow(){let _=closed.changed().await;}}}).await.map_err(|_|"旧通道尚未清理，请重试连接")?;
@@ -807,8 +829,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let files=shared.lock().map_err(|_|"状态不可用")?.files.clone();
     let (name,auto_receive)={let s=shared.lock().map_err(|_|"状态不可用")?;(s.trust.list().into_iter().find(|d|d.device_id==id).ok_or("设备已撤销")?.device_name,s.trust.receives_automatically(&id))};
     let (_files_guard,mut output)=files.attach_resume(session_id.clone(),id.clone(),name,auto_receive,content_v1,transfer_window && protocol::broadband(transport),transfer_stream && protocol::broadband(transport),resume_capability);
-    let chat=shared.lock().map_err(|_|"状态不可用")?.chat.clone();
-    let (_chat_guard,mut chat_output)=chat.attach(session_id.clone(),id.clone());
+    let (_chat_guard,mut chat_output)=handoff_chat.unwrap_or_else(||chat.attach(session_id.clone(),id.clone()));
     let notifications=shared.lock().map_err(|_|"状态不可用")?.notifications.clone();
     let (_notifications_guard,mut notifications_output)=notifications.attach_calls(session_id.clone(),id.clone(),automatic_audio,call_notifications);
     let clipboard=shared.lock().map_err(|_|"状态不可用")?.clipboard.clone();
@@ -827,7 +848,9 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let mut names=shared.lock().map_err(|_|"状态不可用")?.own_name.subscribe();
     let name=shared.lock().map_err(|_|"状态不可用")?.trust.list().into_iter().find(|d|d.device_id==id).map(|d|d.device_name).unwrap_or_else(||"手机".into());
     let (_audio_guard,mut audio_output)=audio.attach_experience(session_id.clone(),id.clone(),name,protocol::broadband(transport),automatic_audio);
-    timeout(Duration::from_secs(15),ws.send(Message::Text(serde_json::json!({"v":1,"type":"ready","server_id":server_id,"session_id":session_id}).to_string().into()))).await.map_err(|_|"写入超时")?.map_err(|_| "连接中断")?;
+    if handoff_from.is_none() {
+        timeout(Duration::from_secs(15),ws.send(ready())).await.map_err(|_|"写入超时")?.map_err(|_| "连接中断")?;
+    }
     if name_sync {
         let name=names.borrow_and_update().clone();
         bounded_send(&mut ws,Message::Text(protocol::name_message(&name).into())).await?;
@@ -840,7 +863,7 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
     let reverse_desktop=shared.lock().map_err(|_|"状态不可用")?.reverse_desktop.clone();
     let (_desktop_guard,mut desktop_output)=if reverse_desktop_v1!=0 && protocol::broadband(transport) {let profile=if reverse_desktop_v1 & 2 !=0{crate::reverse_desktop::Profile::Hd}else{crate::reverse_desktop::Profile::Legacy};let(g,r)=reverse_desktop.attach_controls(session_id.clone(),profile,reverse_desktop_v1 & 4 !=0);(Some(g),r)}else{let(_t,r)=tokio::sync::mpsc::channel(1);(None,r)};
     let (mut speed,mut speed_output)=crate::lan_speed::Responder::new();
-    let (mut sink,mut reader)=ws.split();
+    let (mut sink,mut reader)=(&mut ws).split();
     let (controls,mut control_output)=tokio::sync::mpsc::channel::<WriterControl>(8);
     let writer=async {
         loop {
@@ -963,6 +986,20 @@ async fn authenticated_modules<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpi
         }
     }
     Ok(())
+    }.await;
+    drop(active);
+    // Let the peer consume ready and close its old socket first. Retired sockets
+    // hold no session or business guards and never dispatch additional frames.
+    let switched = shared.lock().ok().is_some_and(|s|
+        s.sessions.values().any(|peer| peer.id == id && different_radio(transport, peer.transport)));
+    if switched {
+        let _ = timeout(Duration::from_secs(3), async {
+            while let Some(Ok(message)) = ws.next().await {
+                if message.is_close() { break; }
+            }
+        }).await;
+    }
+    result
 }
 
 fn accept_mesh_record(

@@ -62,6 +62,16 @@ class PeerSessionRouter(private val desktop:SessionExtension,private val android
         val route=if(connection.androidPeerV1)android else desktop
         current=connection to route;route.connected(target,connection)
     }
+    override fun replaced(target: PairingTarget, previous: SecureConnection, connection: SecureConnection) {
+        val route = if (connection.androidPeerV1) android else desktop
+        val old = current
+        if (old?.first !== previous || old.second !== route) {
+            super.replaced(target, previous, connection)
+            return
+        }
+        current = connection to route
+        route.replaced(target, previous, connection)
+    }
     override suspend fun frame(frame:SessionFrame){checkNotNull(current).second.frame(frame)}
     override fun disconnected(connection:SecureConnection){current?.takeIf {it.first===connection}?.let {current=null;it.second.disconnected(connection)}}
     override fun removed(peerId:String){desktop.removed(peerId);android.removed(peerId)}

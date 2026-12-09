@@ -185,7 +185,7 @@
   },
   "routing": {
     "policy": "Independent application transport switches. LinkOS local SoftBus ranks recently unavailable peer/address routes last for 30 seconds; otherwise prefer enabled WSS for expected throughput, then RFCOMM on availability failure before credentials are sent. After ready, loss of the session ends that connection. A new outbound connection requires an explicit selection. Authentication, protocol, trust-store failures stop. No resending chat or resuming interrupted files.",
-    "concurrency": "Both listeners share trust, single-use ticket and a 16-slot admission cap. An authenticated replacement waits for the previous route to close before attaching business hubs.",
+    "concurrency": "Both listeners share trust, single-use ticket and a 16-slot admission cap. For a trusted Wi-Fi/RFCOMM handoff, write ready before replacing the old route and move chat with the authenticated route. Other session-bound business hubs attach after the previous route releases its guards.",
     "live_upgrade": "Starting the app, enabling a transport, receiving a network hint, or losing a session does not initiate a connection. An explicit selection may try another enabled route before sending credentials. A failed attempt to select another device leaves the existing authenticated session available."
   },
   "qr_vectors": [

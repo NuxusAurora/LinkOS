@@ -27,10 +27,33 @@ struct Peer {id:String,output:mpsc::Sender<Message>,rate_at:Instant,rate:u32}
 #[derive(Default)] struct State {peers:BTreeMap<String,Peer>,messages:BTreeMap<String,VecDeque<Entry>>}
 #[derive(Default)] pub struct Hub {state:Mutex<State>}
 pub struct Guard {hub:Arc<Hub>,session:String}
-impl Drop for Guard {fn drop(&mut self){if let Ok(mut s)=self.hub.state.lock(){if let Some(peer)=s.peers.remove(&self.session){if let Some(rows)=s.messages.get_mut(&peer.id){for row in rows {if row.outgoing && row.status=="sending" {row.status="failed".into()}}}}}}}
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if let Ok(mut state) = self.hub.state.lock() { state.detach(&self.session); }
+    }
+}
+impl State {
+    fn detach(&mut self, session: &str) {
+        if let Some(peer) = self.peers.remove(session) {
+            if let Some(rows) = self.messages.get_mut(&peer.id) {
+                for row in rows.iter_mut().filter(|row| row.outgoing && row.status == "sending") {
+                    row.status = "failed".into();
+                    row.sent_at = None;
+                }
+            }
+        }
+    }
+}
 impl Hub {
     pub fn attach(self:&Arc<Self>,session:String,id:String)->(Guard,mpsc::Receiver<Message>) {
-        let (tx,rx)=mpsc::channel(32);self.state.lock().unwrap().peers.insert(session.clone(),Peer{id,output:tx,rate_at:Instant::now(),rate:0});(Guard{hub:self.clone(),session},rx)
+        self.attach_replacing(session, id, None)
+    }
+    pub(crate) fn attach_replacing(self: &Arc<Self>, session: String, id: String, previous: Option<&str>) -> (Guard, mpsc::Receiver<Message>) {
+        let (output, receiver) = mpsc::channel(32);
+        let mut state = self.state.lock().unwrap();
+        if let Some(previous) = previous { state.detach(previous); }
+        state.peers.insert(session.clone(), Peer { id, output, rate_at: Instant::now(), rate: 0 });
+        (Guard { hub: self.clone(), session }, receiver)
     }
     pub fn snapshot(&self)->Vec<Entry> {let mut state=self.state.lock().unwrap();for rows in state.messages.values_mut(){for row in rows {if row.status=="sending" && row.sent_at.is_some_and(|at|at.elapsed().as_secs()>=30){row.status="failed".into();row.sent_at=None;}}}state.messages.values().flat_map(|v|v.iter().cloned()).collect()}
     pub fn send(&self,id:&str,text:String)->Result<(),String> {

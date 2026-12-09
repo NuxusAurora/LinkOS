@@ -32,10 +32,21 @@ class ChatController(private val now:()->Long=System::currentTimeMillis):Session
         this.connection?.let {disconnected(it)};this.connection=connection;rate=0;rateAt=now()
         mutable.value=state.value.copy(connectedId=target.serverId,detail="安全连接已就绪")
     }
+    @Synchronized override fun replaced(target: PairingTarget, previous: SecureConnection, connection: SecureConnection) {
+        if (this.connection !== previous || state.value.connectedId != target.serverId) {
+            super.replaced(target, previous, connection)
+            return
+        }
+        this.connection = connection
+        rate = 0
+        rateAt = now()
+        mutable.value = state.value.copy(messages = failPending(), detail = "安全连接已就绪")
+    }
     @Synchronized override fun disconnected(connection:SecureConnection) {
         if(this.connection!==connection)return
-        this.connection=null;mutable.value=state.value.copy(connectedId=null,messages=state.value.messages.map {if(it.status=="sending")it.copy(status="failed")else it},detail="连接已断开")
+        this.connection=null;mutable.value=state.value.copy(connectedId=null,messages=failPending(),detail="连接已断开")
     }
+    private fun failPending() = state.value.messages.map { if (it.status == "sending") it.copy(status = "failed") else it }
     @Synchronized fun sendTo(peerId:String,text:String):String {check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"};send(text);return state.value.messages.last().id}
     @Synchronized fun send(text:String) {
         require(ChatProtocol.validText(text)) {"消息需为 1–2048 字节"}
@@ -87,6 +98,9 @@ class SessionRouter(private val routes:List<Pair<(SessionFrame)->Boolean,Session
         }
     }
     override fun connected(target:PairingTarget,connection:SecureConnection) {routes.forEach {it.second.connected(target,connection)}}
+    override fun replaced(target: PairingTarget, previous: SecureConnection, connection: SecureConnection) {
+        routes.forEach { it.second.replaced(target, previous, connection) }
+    }
     override suspend fun frame(frame:SessionFrame) {val route=routes.firstOrNull {it.first(frame)}?:error("不支持的消息");route.second.frame(frame)}
     override fun disconnected(connection:SecureConnection) {routes.forEach {it.second.disconnected(connection)}}
     override fun removed(peerId:String) {routes.forEach {it.second.removed(peerId)}}

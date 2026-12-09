@@ -6,24 +6,29 @@ import kotlinx.coroutines.selects.select
 /** Both probes stop before authentication sends the single-use token. */
 internal suspend fun openPairingRoute(
     routes: List<PairingTarget>,
-    transport: PairingTransport
+    transport: PairingTransport,
+    wifiRoutes: (suspend () -> List<PairingTarget>)? = null
 ): Pair<PairingTarget, SecureConnection> {
     val sockets = java.util.concurrent.ConcurrentLinkedQueue<SecureConnection>()
     var delivered: SecureConnection? = null
     try {
         val result = coroutineScope {
-            val probes = routes.sortedBy { !it.endpoint.startsWith("wss://") }.map { route ->
-                async {
-                    try {
-                        val socket = withTimeoutOrNull(if (route.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE) 33_000L else 15_000L) {
-                            transport.open(route).also { sockets.add(it) }
-                        } ?: return@async null
-                        if (PairingProtocol.fingerprint(socket.serverPublicKey) != route.serverId)
-                            throw SessionAuthenticationException("设备身份不匹配")
-                        route to socket
-                    } catch (_: TransportUnavailableException) { null }
+            suspend fun probe(candidates: List<PairingTarget>): Pair<PairingTarget, SecureConnection>? {
+                for (candidate in candidates) {
+                    val socket = try {
+                        withTimeoutOrNull(if (candidate.endpoint == PairingProtocol.ANDROID_PEER_BLUETOOTH_INVITE) 33_000L else 15_000L) {
+                            transport.open(candidate).also { sockets.add(it) }
+                        }
+                    } catch (_: TransportUnavailableException) { null } ?: continue
+                    if (PairingProtocol.fingerprint(socket.serverPublicKey) != candidate.serverId)
+                        throw SessionAuthenticationException("设备身份不匹配")
+                    return candidate to socket
                 }
-            }.toMutableList()
+                return null
+            }
+            val probes = routes.filterNot { wifiRoutes != null && it.endpoint.startsWith("wss://") }
+                .map { route -> async { probe(listOf(route)) } }.toMutableList()
+            if (wifiRoutes != null) probes.add(async { probe(wifiRoutes()) })
             while (probes.isNotEmpty()) {
                 val (probe, candidate) = select<Pair<Deferred<Pair<PairingTarget, SecureConnection>?>, Pair<PairingTarget, SecureConnection>?>> {
                     probes.forEach { task -> task.onAwait { value -> task to value } }
