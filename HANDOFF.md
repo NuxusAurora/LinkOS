@@ -1,3 +1,5 @@
+2026-12-09 Windows 蓝牙配对码答复等待手机读完，WinRT 写入能续写剩余字节。Windows 主窗口各页可拖放给当前在线手机。实现 `08837da9ed59`，第一阶段 #1607 与复用的 #1605 Android 项通过。实体蓝牙、原生 Explorer 拖放与复跑说明见 [RD-139](docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
+
 2026-12-08 LinkOS 0.2.43/code46 已正式发布。#1601 确认 Space 双端公网清单、下载卡片、源站四份载荷完整哈希及统一门户公告。#1603 上线腾讯云上海镜像，双端清单和四份公网载荷完整 SHA-256 通过，Windows 完整包采用分段读取。实测范围见 [0.2.43 发布记录](docs/verification/Release_0.2.43_2026-12-08.md#腾讯云上海镜像)。
 
 2026-12-08 Wi-Fi 和蓝牙均可维持已认证连接和聊天。切换时新通道确认就绪后接手，目标不可达时继续使用仍可用的旧会话。实现 `a0d20256b8f0`。#1595 通过 Android 核心 215 项、双 APK、API36 仪器 5 项及 Windows 304 项。实体双无线、旧版互通及切换边界见 [RD-138](docs/verification/Real_Device_Pending.md#rd-138--wi-fi-与蓝牙切换待用户集中真机测试)。

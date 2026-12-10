@@ -1642,3 +1642,13 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 - 让目标通道不可达或关闭目标权限，显式切换并确认仍可用的原通道继续收发。验证取消、解除绑定、两条链路均不可用及旧版对端。记录实际设备、双端版本、请求时机、实际通道、回执与测试票。复验命令见[双通道维护指导](../../.agents/skills/linkos-feature-maintenance/references/transports.md)。
 
 - 2026-12-03 本地试用安装 #1583。固定源码 `81e5fb57`，小米 M786BC 原签覆盖后为 0.2.41/code44，首次安装时间保留，启动 MainActivity 成功，设备 base.apk SHA-256 为 `d11247d720c5fa18feb02f418cdff1215068e7fbb0385fad12a6cde903817739`。Windows 同版签名 NSIS 为 `f44d1d67b405d61f617e584c0816cf10c8c83f0268c45a62f8e151b9ef9cf285`，经原公钥和版本验证。安装及启动 EXE 与 NSIS 实际载荷一致，SHA-256 为 `4ee38ae7f33b6a1d464e17529a4446bc5fe1f8e6ccf4609ef987d24d42f90414`；打包前后二进制仅相差 Tauri 的三字节 NSIS 标识。窗口、本机 API、原身份和一台设备绑定均已核对。实体断线、跨设备文件及剪贴板行为仍待用户试用。本轮独立构建工作树和 2,316,430,210 逻辑字节安装缓存已清理。
+
+## RD-139 · Windows 蓝牙传输与主窗口拖放（待用户集中真机测试）
+
+- 实现 `08837da9ed5969f2fe7eb89bf79c4fe7e4370e65`，基线 `643abbd0`。本机日常记录中的两次发送在文件偏移 0 断开，文件大小为 122,187 字节。现场未捕获射频或驱动回执。Windows 源码中确认了配对答复可能随缓冲区关闭丢失、WinRT 短写被当作断开的两条路径。
+- #1607 Windows Rust 305 项通过，31 项忽略。回归覆盖蓝牙配对码答复及 EOF、短写续写和零进展、蓝牙分帧的真实 TLS 回环双向 122,187 字节与完成回执、传输后聊天。Node 40 项、TS/Vite 构建、Edge 夹具 22 项通过，并查看设置页传输状态卡存在时的拖放提示。Edge 使用测试事件与专用数据。
+- #1605 Android 16/API 36 `LinkOS_API36`（`emulator-5580`）构建双 APK 并通过仪器 7 项，APK SHA-256 前缀 `790bfc72b087`、`47cbe8f9a758`。Android 运行和测试输入在后续候选中一致，复用该结果。蓝牙仪器使用本地字节流。#1605 首轮 TS 和 WinRT 编译失败，#1606 WinRT 闭包生命周期失败且截图发现收件人提示被状态卡盖住，均在 #1607 修正。最终源码差异 SHA-256 `0a93f46ce0f3910b93fc85e72f37509fe8622fa43607a81853cf290f2162c673`。
+- 限定解耦复核通过。拖放适配器锁定现有收件手机并在离开时丢弃状态。聊天入口传递路径和固定收件人，沿用原可信会话及文件引擎。配对查询单独关闭，字节泵内处理短写，不交给文件状态机判定。构建、APK、原始测试输出及截图共 10,670 文件、2,157,116,982 逻辑字节已清理。
+- 复跑按 FIFO 取号。Windows 在任务 worktree 运行 `npm test`、`npm run build`，按工作台指导运行 `windows/tests/desktop-shell.check.cjs`，并执行 `cargo test --offline --locked --manifest-path windows/src-tauri/Cargo.toml --config profile.test.package.sha2.opt-level=3 --bin linkos`。API36 构建双 APK 后，在指定模拟器运行 `AndroidPeerBluetoothDeviceTest`、`PinnedTrustDeviceTest`、`TransportFailureDeviceTest`。
+- 实体准备 Windows 候选版与已系统蓝牙配对的手机，打开 LinkOS 蓝牙通道并关闭 Wi-Fi 通道。用独立测试身份从「添加手机」生成五位配对码，在手机输入，核对正确码、错码后重试、过期、查找取消和手动重连。正确码应完成 LinkOS 可信绑定，错码或取消不得新增绑定。保留日常绑定。
+- 仅通过蓝牙双向发送约 119 KiB 文件和较大文件，从桌面主窗口设备、聊天、设置、详情的中央及边缘分别拖入，再在悬浮小球复验。核对提示与实际收件手机一致、图片视频入相册、普通文件入 Download/LinkOS、字节与 SHA-256 一致、文件完成后聊天保持。测试多件、取消、收件人切换、传输中断和恢复重传。记录双方版本、硬件、Windows 蓝牙后端、实际通道、比例缩放和失败偏移。待用户集中真机测试。

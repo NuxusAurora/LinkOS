@@ -1,3 +1,5 @@
+Windows 仅蓝牙与全窗口拖放（2026-12-09）。系统蓝牙配对后，从「添加手机」取得电脑的五位配对码，在手机 LinkOS 输入。设备已绑定时手动选择连接。Windows 主窗口的设备、聊天、设置和工具详情都能拖入文件，松手时发给提示中的手机。复跑命令与实体步骤见 [RD-139](docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
+
 手动连接（2026-12-03）：在设备列表选择已绑定设备连接。检查掉线后重新打开聊天页、切换网络时能否保持断开。多设备发同一文件时，让其中一台等待确认或中途断开，核对其余设备的文件字节与独立回执。回归入口为 PairingControllerTest、SoftBusDeviceTest、AndroidMultiDeviceTest 和 Windows shared_chat 的收件人隔离测试。
 
 0.2.43/code46 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见[0.2.43 发布记录](docs/verification/Release_0.2.43_2026-12-08.md)。

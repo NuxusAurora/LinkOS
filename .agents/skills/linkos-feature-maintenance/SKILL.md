@@ -14,6 +14,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-12-09 Windows 蓝牙五位码、文件传输和主窗口拖放变更见[五位码](references/pairing-key.md)、[仅蓝牙](references/chat-bluetooth.md#仅蓝牙真正加密数据通道)和[电脑工作台](references/desktop-workspace.md)。验证与实体步骤见 RD-139。
+
 2026-12-01 安卓后台文件传输系统优先，HyperOS 3 超级岛、Android 16 Live Updates 与四边胶囊回退的源码、开通条件和验证入口见[系统实时通知](references/island-overlay.md#系统实时通知优先2026-12-01)。
 
 2026-11-06电脑通知回复完善：原动作/Wearable回复优先、原contentIntent的系统确认投屏接续和“仅查看”提示，维护见[通知指导](references/notifications.md#2026-11-06-回复入口与原通知投屏接续)；实现/实际阶段以Notification_Reply_Completion_2026-11-06记录为准，不能把开发状态或夹具当微信/QQ真机送达通过。

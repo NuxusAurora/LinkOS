@@ -87,6 +87,8 @@ Wi-Fi/蓝牙独立开关、同时监听、双地址保存和自动选路以 [双
 
 ## 仅蓝牙：真正加密数据通道
 
+Windows 的 WinRT 输出通过 `rfcomm_winrt.rs` 小块写入 RFCOMM。驱动报告部分写入时从已写偏移续写，遇到零进展或实际错误结束。输入泵遇到 EOF 通知会话。TLS、传输帧大小和 ACK 由原会话与传输引擎维护。复跑 `short_socket_writes_send_the_unwritten_suffix` 和 `raw_tls_without_http_sends_and_receives_full_file_chunks_and_keeps_chat`。真实驱动表现、双向实收和原生拖放登记在 [RD-139](../../../../docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
+
 - 契约 `protocol/bluetooth-session-v1.json`，Classic RFCOMM UUID `4c696e6b-4f53-4001-8001-000000000001`。地址严格为 bt://大写单播非零MAC/linkos；PairingProtocol/session_protocol 两端共享合法/非法向量，QR 支持此地址。
 - Windows `rfcomm.rs`统一字节连接边界，原WinRT provider/listener/event token由`rfcomm_winrt.rs`拥有；BindServiceNameWithProtectionLevelAsync 使用 BluetoothEncryptionWithAuthentication，StopAdvertising/解绑事件/Close 在 Drop；读写泵与 DuplexStream 有界，任一失败关闭 socket，Guard abort 两泵。session.rs 仅蓝牙启动不监听 TCP/IP；Wi-Fi 与蓝牙监听可同时开启，共享身份、信任、一次性票据和全局 16 个名额，单独停止一个通道不清除另一通道的会话。
 - Android `pairing/BluetoothClient.kt` 从 BluetoothSocket 流接入 core `BluetoothTlsStream`；Socket connect/读写在 IO，取消直接 close 中断阻塞。TLS 1.3 + TLS_AES_256_GCM_SHA384、固定 SPKI、自签名与有效期必须保留；蓝牙没有 IP SAN，地址不能当信任依据。证书后仍使用原挑战/签名/一次性票据认证。

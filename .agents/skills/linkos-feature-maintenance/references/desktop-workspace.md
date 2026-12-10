@@ -6,14 +6,14 @@
 
 - `windows/src/main.ts`组合唯一导航/目标与已挂载的聊天、传输、剪贴板等模块。`phone-shell.css`仍是主窗专用样式：≥860px左侧导航、设备与内容主区/工具次区；窄屏底部导航。主窗样式不控制小球或媒体窗口。
 - `peer-context.mjs`仍拥有不可变呈现选择；导航、设备切换、hover不启用功能或发起采集。长设备名两行截断，title保留全文；现有短状态与无障碍名称保持。
-- `device-drop.mjs`只拥有原生拖入的命中检测、发起目标和高亮。Tauri位置为物理像素，除以devicePixelRatio后与设备卡DOM bounds比较；离开/取消/销毁清高亮，卡片外或页面隐藏/模态打开时不发送。拖动中目标变化必须重新拖入。上限沿用1–20件，原生路径不通过HTML/消息注入。
-- 主窗`onDragDropEvent`仅注册一次，beforeunload取消；迟到注册的promise同样被解除。发送调用唯一`mountChat().dropped(paths,true)`，复用已有顺序、任务终态/断连/错误停止与save_file_path分流，不复制传输状态机。小球原路径保持。
+- 主窗口使用 Tauri 原生 WebView 拖放事件，设备、聊天、设置和工具详情均可接收。适配器 `device-drop.mjs` 在文件进入时固定当前在线手机，悬停时在窗口中央显示收件手机名称。取消、离开或销毁清理高亮，收件手机变化或离线时须重新拖入。每次 1–20 件。
+- 主窗口只注册一次 `onDragDropEvent`，关闭时解绑。发送将固定收件手机交给 `mountChat().dropped(paths,true,device)`，复用原顺序、终态、断连和错误处理以及 `save_file_path`。悬浮小球沿用同一发送器，投屏窗口由自己的文件入口处理。
 - `recent-files.ts`只读取原`recent_files`最多5项元信息，显示文件后缀、名称、大小与发送按钮；文件正文不读取，不增自动索引。显式刷新；失败清旧列表并可重试；离线禁发，名称用textContent。发起时固定当前手机，通过同一聊天发送器调用原send_file_path；原文件上限/可信会话/路径校验在业务层执行。
 - `transfer.ts`既有快照与打开命令保持，历史按updated_at降序，增加已发送/已接收/未完成/取消/拒绝的文字终态。打开/定位仍仅完成接收且具location时可用，不接受UI任意路径。
 
 ## 更新与验证
 
-先按测试队列取号；Windows Node回归包含`tests/device-drop.test.mjs`的物理坐标、卡片外释放、取消、目标变化、离线、批量上限、销毁和失败。`npm run build`验证所有前端入口与TS。
+先按测试队列取号。用 `tests/device-drop.test.mjs` 验证窗口各处、取消、目标变化、离线、批量上限、销毁和失败，用 `npm run build` 验证 TS 和生产打包。Edge 夹具覆盖四类页面并查看传输状态卡出现时的收件人提示。实体原生 Explorer 拖放见 [RD-139](../../../../docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
 
 `tests/desktop-shell.check.cjs`对明确标记的`tests/ux-preview.html`夹具执行真实前端：侧栏/三入口、草稿与目标隔离、最近文件发送/失败/文本安全、原生事件适配、收件结果排序、360/720/1440、长名称、深浅/缩放/减少动态效果。PLAYWRIGHT_MODULE、LINKOS_BROWSER、LINKOS_UI_URL、LINKOS_UI_OUTPUT均使用本任务路径。夹具原生事件是模拟回调，不证明Windows OLE拖入/真手机实收通过；不得把夹具设备放入正式入口。
 
