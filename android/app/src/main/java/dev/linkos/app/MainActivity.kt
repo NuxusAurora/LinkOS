@@ -70,7 +70,7 @@ class MainActivity : ComponentActivity() {
     private val overlayPermission=registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value && Settings.canDrawOverlays(this);pendingBackground=false;releaseIfStopped();if(resume)setBackground(true)else pairing.controller.message("灵动岛需要悬浮权限，可在聊天页授权并开启")}
     private val notificationPermission=registerForActivityResult(ActivityResultContracts.RequestPermission()) {val resume=pendingBackground && pairing.runtime.backgroundEnabled.value;pendingBackground=false;releaseIfStopped();if(resume)startChatService()}
     private val filePicker=registerForActivityResult(ActivityResultContracts.OpenDocument(),::sendSelected)
-    private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelected)
+    private val imagePicker=registerForActivityResult(ImagePickerContract(),::sendSelectedMedia)
     private val qrScan = registerForActivityResult(ScanContract()) { result ->
         scanningQr = false
         result.contents?.let { pairing.controller.pair(it) }
@@ -362,15 +362,31 @@ class MainActivity : ComponentActivity() {
         try {
             if(uri!=null)sendAttachment { pairing.fileAccess.selected(uri) }
         } catch(e:Exception) {
-            val message=e.message?:"无法读取所选文件，请重新选择"
-            pairing.files.message(message);pairing.controller.message(message)
+            attachmentError(e.message?:"无法读取所选文件，请重新选择")
         } finally {
-            pickingFile=false;pickingShared=false;pickRecipients=emptySet()
-            releaseIfStopped()
+            finishPicking()
         }
+    }
+    private fun sendSelectedMedia(uris:List<Uri>) {
+        if(uris.size<=1){sendSelected(uris.singleOrNull());return}
+        try {
+            pairing.mediaBatch.send(uris,pickingShared,pickRecipients)
+        } catch(e:Exception) {
+            attachmentError(e.message?:"无法发送所选照片或视频")
+        } finally {
+            finishPicking()
+        }
+    }
+    private fun attachmentError(message:String) {
+        pairing.files.message(message);pairing.controller.message(message)
+    }
+    private fun finishPicking() {
+        pickingFile=false;pickingShared=false;pickRecipients=emptySet()
+        releaseIfStopped()
     }
     private fun startAttachment(shared:Boolean):Boolean {
         if(pickingFile)return false
+        if(pairing.mediaBatch.active){pairing.controller.message("请等待本批文件发送完成");return false}
         pickRecipients=if(shared)pairing.runtime.sharedChat.state.value.online.toSet()
             else setOfNotNull(pairing.files.state.value.connectedId)
         if(pickRecipients.isEmpty()){pairing.controller.message("请先连接聊天设备");return false}
@@ -387,13 +403,11 @@ class MainActivity : ComponentActivity() {
             if(image)imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
             else filePicker.launch(arrayOf("*/*"))
         }catch(_:android.content.ActivityNotFoundException){
-            pickingFile=false
-            val message=if(image)"手机没有可选择图片和视频的应用" else "手机没有可选择文件的应用"
-            pairing.files.message(message);pairing.controller.message(message)
+            finishPicking()
+            attachmentError(if(image)"手机没有可选择图片和视频的应用" else "手机没有可选择文件的应用")
         }catch(_:Exception){
-            pickingFile=false
-            val message="暂时无法打开选择器，请重试"
-            pairing.files.message(message);pairing.controller.message(message)
+            finishPicking()
+            attachmentError("暂时无法打开选择器，请重试")
         }
     }
     private fun setBackground(enabled:Boolean){

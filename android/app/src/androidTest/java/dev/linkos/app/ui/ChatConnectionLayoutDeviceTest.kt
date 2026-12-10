@@ -2,6 +2,7 @@ package dev.linkos.app.ui
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.activity.compose.setContent
@@ -14,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.linkos.app.MainActivity
+import dev.linkos.core.ChatMessage
 import dev.linkos.core.ChatState
 import dev.linkos.core.PairingState
 import dev.linkos.core.TransferState
@@ -45,10 +47,12 @@ class ChatConnectionLayoutDeviceTest {
             message = "正在连接并验证 · Wi-Fi", connectingId = phone.deviceId, connectingName = phone.deviceName,
         ))
         val online=mutableStateOf(emptySet<String>())
+        val messages = mutableStateOf(emptyList<ChatMessage>())
         val camera=AtomicReference<Boolean?>()
         val switched=AtomicReference<String?>()
         val cancelled = AtomicInteger()
         val sent = AtomicReference<String?>()
+        val copied = AtomicReference<String?>()
 
         fun tree(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
             if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { tree(node.getChild(it)) }
@@ -97,8 +101,8 @@ class ChatConnectionLayoutDeviceTest {
                         Surface(Modifier.fillMaxSize().safeDrawingPadding(), color = MaterialTheme.colorScheme.surfaceContainerLow) {
                             val current = state.value
                             ChatScreen(
-                                current, ChatState(connectedId = current.connectedId), emptyList(),
-                                onSend = { sent.set(it); true }, onCopy = {}, onPick = {}, onOpen = {},
+                                current, ChatState(connectedId = current.connectedId, messages = messages.value), emptyList(),
+                                onSend = { sent.set(it); true }, onCopy = { copied.set(it) }, onPick = {}, onOpen = {},
                                 onTakePhoto={camera.set(it)},
                                 shared=dev.linkos.core.SharedChatState(members=online.value,online=online.value),
                                 onSwitchPeer={switched.set(it.deviceId)}, onConnection = {}, transfer = TransferState(connectedId = current.connectedId),
@@ -157,12 +161,56 @@ class ChatConnectionLayoutDeviceTest {
             click("发送")
             assertNotEquals("当前会话仍可发送", editableInput().text?.toString())
             assertEquals("当前会话仍可发送", sent.get())
+
+            val multiline = "文件已经准备好了。\n这一行用于检查复制按钮的位置。\n最后一行"
             instrument.runOnMainSync {
+                messages.value = listOf(
+                    ChatMessage("short", phone.deviceId, "你好", false, "received", 1),
+                    ChatMessage("long", phone.deviceId, multiline, false, "received", 2),
+                    ChatMessage("failed", phone.deviceId, "我发的消息", true, "failed", 3),
+                )
+            }
+            val shortBody = Rect().also(node("你好")::getBoundsInScreen)
+            val longBody = Rect().also(node("最后一行")::getBoundsInScreen)
+            node("未送达")
+            ui.clearCache()
+            val chatNodes = tree(ui.rootInActiveWindow)
+            assertEquals("私聊收件气泡无需重复显示设备名", 1, chatNodes.count { it.text?.toString() == phone.deviceName })
+            assertTrue("复制应显示为有无障碍名称的图标", chatNodes.none { it.text?.toString() == "复制" })
+            val copyTargets = chatNodes.filter { it.contentDescription?.toString() == "复制消息" && it.isClickable }
+                .map { it to Rect().also(it::getBoundsInScreen) }.sortedBy { it.second.centerY() }
+            assertEquals(3, copyTargets.size)
+            assertTrue(copyTargets[0].second.centerX() > shortBody.centerX())
+            assertTrue(copyTargets[0].second.centerY() in shortBody.top..shortBody.bottom)
+            assertTrue("多行消息的复制按钮应贴近最后一行", copyTargets[1].second.centerY() > longBody.centerY())
+            ui.takeScreenshot()?.let { screenshot ->
+                File(instrument.targetContext.cacheDir, "chat-copy-bubble.png").outputStream().use {
+                    screenshot.compress(Bitmap.CompressFormat.PNG, 100, it)
+                }
+                screenshot.recycle()
+            }
+            assertTrue(copyTargets[0].first.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            instrument.waitForIdleSync()
+            assertEquals("你好", copied.get())
+            val longCopy = copyTargets[1].second
+            ui.executeShellCommand("input tap ${longCopy.centerX()} ${longCopy.centerY()}").use {
+                java.io.FileInputStream(it.fileDescriptor).readBytes()
+            }
+            instrument.waitForIdleSync()
+            assertEquals(multiline, copied.get())
+
+            instrument.runOnMainSync {
+                messages.value = emptyList()
                 state.value=state.value.copy(androidPeer=true,connectingId=null,connectingName="",busy=false,
                     meshEndpoints=mapOf(tablet.deviceId to tablet.endpoint),mobileNeighbours=emptySet())
             }
+            node("测试手机")
+            assertNull("看到其他在线设备时继续保留当前会话", switched.get())
+            click("切换")
+            click("测试平板")
+            node("切换")
             node("测试平板")
-            assertEquals("首选在线电脑",tablet.deviceId,switched.get())
+            assertEquals("手动选择在线电脑",tablet.deviceId,switched.get())
             val currentRow = generateSequence(node("测试平板")) { it.parent }.first { it.isClickable }
             val bounds = android.graphics.Rect().also(currentRow::getBoundsInScreen)
             // Tap the icon side of the row, away from both the title and trailing action.

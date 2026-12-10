@@ -111,6 +111,7 @@ data class PhonePreferences(
             "camera"->{box(2f,6f,20f,14f);box(8f,3f,8f,3f);drawCircle(color,4*u,Offset(12*u,13*u),style=Stroke(1.6f*u))}
             "folder"->{val p=Path().apply{moveTo(2*u,6*u);lineTo(9*u,6*u);lineTo(11*u,9*u);lineTo(22*u,9*u);lineTo(20*u,20*u);lineTo(2*u,20*u);close()};drawPath(p,color,style=Stroke(1.6f*u))}
             "clipboard"->{box(5f,4f,14f,18f);box(9f,2f,6f,4f);line(9f,11f,15f,11f);line(9f,15f,15f,15f)}
+            "copy"->{box(8f,8f,12f,12f);line(4f,4f,16f,4f);line(4f,4f,4f,16f);line(4f,16f,8f,16f);line(16f,4f,16f,8f)}
             "bell"->{val p=Path().apply{moveTo(4*u,17*u);lineTo(6*u,14*u);lineTo(6*u,8*u);cubicTo(6*u,1*u,18*u,1*u,18*u,8*u);lineTo(18*u,14*u);lineTo(20*u,17*u);close()};drawPath(p,color,style=Stroke(1.6f*u));drawArc(color,0f,180f,false,Offset(10*u,18*u),Size(4*u,3*u),style=Stroke(1.6f*u))}
             "phone"->{box(6f,2f,12f,20f);line(10f,18f,14f,18f)}
             "next"->{line(9f,5f,16f,12f);line(16f,12f,9f,19f)}

@@ -1,8 +1,12 @@
 package dev.linkos.app.ui
 
+import android.app.Activity
+import android.content.ClipData
 import android.content.Intent
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -26,10 +30,24 @@ class PhoneLayoutDeviceTest {
         assertTrue(bounds.width()>0 && bounds.height()>0)
         assertNotNull(find("发文件"))
         val context=instrumentation.targetContext
-        val picker=ImagePickerContract().createIntent(context,PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        val contract=ImagePickerContract()
+        val picker=contract.createIntent(context,PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
         assertNotEquals("image/*",picker.type)
         assertNotEquals("video/*",picker.type)
         if(picker.type=="*/*")assertArrayEquals(arrayOf("image/*","video/*"),picker.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+        @Suppress("NewApi")
+        when(picker.action) {
+            MediaStore.ACTION_PICK_IMAGES -> assertEquals(ImagePickerContract.MAX_ITEMS,picker.getIntExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,-1))
+            Intent.ACTION_GET_CONTENT -> assertTrue(picker.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE,false))
+            else -> assertEquals(ImagePickerContract.MAX_ITEMS,picker.getIntExtra(ActivityResultContracts.PickVisualMedia.EXTRA_SYSTEM_FALLBACK_PICK_IMAGES_MAX,-1))
+        }
+        val first=Uri.parse("content://photos/1")
+        val second=Uri.parse("content://photos/2")
+        val selection=Intent().apply {
+            clipData=ClipData.newRawUri("照片",first).apply {addItem(ClipData.Item(second))}
+        }
+        assertEquals(listOf(first,second),contract.parseResult(Activity.RESULT_OK,selection))
+        assertTrue(contract.parseResult(Activity.RESULT_CANCELED,selection).isEmpty())
         assertNotNull(picker.resolveActivity(context.packageManager))
         context.startActivity(picker.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         automation.waitForIdle(300,5000)

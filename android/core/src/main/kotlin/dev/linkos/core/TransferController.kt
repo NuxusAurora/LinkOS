@@ -48,7 +48,14 @@ class TransferController(private val destination:ReceiveDestination,private val 
     @Volatile private var socket:SecureConnection?=null
     @Volatile private var engine:Engine?=null
     private var worker:Job?=null
-    private sealed interface Input {data class Frame(val frame:SessionFrame):Input;data class Send(val file:SelectedFile,val started:(String)->Unit):Input;data object Accept:Input;data object Reject:Input;data object Cancel:Input;data object Pump:Input}
+    private sealed interface Input {
+        data class Frame(val frame:SessionFrame):Input
+        data class Send(val file:SelectedFile,val started:(String)->Unit,val result:CompletableDeferred<TransferState>?=null):Input
+        data object Accept:Input
+        data object Reject:Input
+        data object Cancel:Input
+        data object Pump:Input
+    }
     override fun connected(target:PairingTarget,connection:SecureConnection)=synchronized(lifecycle) {
         socket?.let { disconnected(it) };socket=connection
         mutable.value=state.value.copy(connectedId=target.serverId,deviceName=target.name,detail="安全连接已就绪，选择文件发送")
@@ -69,9 +76,29 @@ class TransferController(private val destination:ReceiveDestination,private val 
         check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"};send(file,started)
     }
     fun send(file:SelectedFile,started:(String)->Unit={})=synchronized(lifecycle) {
+        queueSend(Input.Send(file,started))
+    }
+    /** Wait for the terminal state of this file, including receive confirmation. */
+    suspend fun sendToAndWait(peerId:String,file:SelectedFile):TransferState {
+        val result=CompletableDeferred<TransferState>()
+        val caller=currentCoroutineContext()
+        try {
+            synchronized(lifecycle) {
+                caller.ensureActive()
+                check(state.value.connectedId==peerId){"接收电脑已变化，请重新选择"}
+                queueSend(Input.Send(file,{},result))
+            }
+        } catch(e:Exception) {
+            file.release()
+            result.cancel()
+            throw e
+        }
+        try {return result.await()} finally {result.cancel()}
+    }
+    private fun queueSend(input:Input.Send) {
         val current=engine?:error("请先建立安全连接，再传输文件")
         check(!state.value.active && current.sendPending.compareAndSet(false,true)) {"已有文件任务，请完成后再发送"}
-        if(current.queue.trySend(Input.Send(file,started)).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
+        if(current.queue.trySend(input).isFailure){current.sendPending.set(false);error("文件队列已满，请稍后重试")}
     }
     /** Reserve one exact incoming offer on the current authenticated connection. */
     fun expectTemporary(connection:SecureConnection, name:String, size:Long, destination:ReceiveDestination):AutoCloseable {
@@ -95,6 +122,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
         @Volatile var temporary:Temporary?=null
         var temporaryDestination:ReceiveDestination?=null
         var selected:SelectedFile?=null
+        var sendResult:CompletableDeferred<TransferState>?=null
         var receiveResumable = false
         var offset=0L;var awaiting=0L;var acknowledged=0L;var accepted=false;var finished=false;var started=nanos();var deadline=Long.MAX_VALUE
         fun live()=engine===this && socket===connection
@@ -109,9 +137,21 @@ class TransferController(private val destination:ReceiveDestination,private val 
             source=null;pending=null;hash=null;offer=null;deadline=Long.MAX_VALUE;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false
             try {oldSource?.close()} finally {try{oldPending?.discard()}finally{oldSelected?.release()}}
         }
-        fun end(phase:String,detail:String) {
+        fun end(phase:String,detail:String,bytes:Long=offset) {
             if(phase=="failed")selected?.let {f->offer?.let {rememberFailure(peer,it.id,f)}}
-            publish(phase,detail=detail);cleanup()}
+            val result=sendResult
+            sendResult=null
+            val terminal=synchronized(lifecycle) {
+                if(live()) {
+                    publish(phase,bytes,detail)
+                    state.value
+                } else null
+            }
+            try {cleanup()} finally {
+                if(terminal!=null)result?.complete(terminal)
+                else result?.completeExceptionally(TransportUnavailableException("连接已断开，请重新选择"))
+            }
+        }
         fun fail(code:String,detail:String) {offer?.let {runCatching {emit(FileControl("error",it.id,code=code))}};end("failed",detail)}
         fun streaming()=connection.transferStreamV1 && accepted && source!=null && !finished
         fun writable()=connection.queuedBytes+TransferProtocol.CHUNK+TransferProtocol.HEADER<=TransferProtocol.WINDOW_BYTES
@@ -129,7 +169,11 @@ class TransferController(private val destination:ReceiveDestination,private val 
                     selected?.let {f->offer?.let {rememberFailure(peer,it.id,f)}}
                     (pending as? ResumeFile)?.let {runCatching {it.suspendFile()};pending=null}
                 }
-                runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send)runCatching{queued.file.release()}}}
+                val disconnected=TransportUnavailableException("连接已断开，请重新选择")
+                sendResult?.completeExceptionally(disconnected)
+                runCatching {cleanup()};queue.close();while(true){val queued=queue.tryReceive().getOrNull()?:break;if(queued is Input.Send){
+                    runCatching{queued.file.release()};queued.result?.completeExceptionally(disconnected)
+                }}}
         }
         fun begin(o:FileControl,direction:String) {
             check(offer==null);cancelled.set(false);offer=o;receiveResumable=false;offset=0;awaiting=0;acknowledged=0;accepted=false;finished=false;started=nanos();deadline=nanos()+120_000_000_000
@@ -139,8 +183,14 @@ class TransferController(private val destination:ReceiveDestination,private val 
             when(input) {
                 Input.Pump -> if(streaming() && writable())pump()
                 is Input.Send -> {
-                    if(offer!=null){input.file.release();return}
+                    if(input.result?.isActive==false){input.file.release();return}
+                    if(offer!=null){
+                        input.file.release()
+                        input.result?.completeExceptionally(IllegalStateException("已有文件任务，请完成后再发送"))
+                        return
+                    }
                     selected=input.file
+                    sendResult=input.result
                     check(input.file.valid()) {"复制内容已变化，请重新复制"}
                     require(input.file.content==null || connection.contentV1){"双方更新后才能同步媒体"}
                     require(TransferProtocol.validName(input.file.name)) {"文件名称不支持，请重命名后重试"}
@@ -204,7 +254,7 @@ class TransferController(private val destination:ReceiveDestination,private val 
                 "accept" -> {require(source!=null && !accepted && offset==0L && awaiting==0L && !finished);accepted=true;if(!connection.transferStreamV1 || writable())pump()}
                 "ack" -> {require(source!=null && (!finished || connection.transferStreamV1) && TransferProtocol.validAck(c.offset,offset,awaiting,o.size,connection.transferWindowV1 || connection.transferStreamV1)) {"文件确认偏移无效"};offset=c.offset;if(!finished)publish("transferring",detail="正在发送");if(!connection.transferStreamV1)pump()}
                 "finish" -> finish()
-                "complete" -> {require(source!=null && finished);publish("completed",o.size,"发送完成 · 校验一致");cleanup()}
+                "complete" -> {require(source!=null && finished);end("completed","发送完成 · 校验一致",o.size)}
                 "reject" -> end("rejected","对方未接收此文件")
                 "cancel" -> end("cancelled","对方取消了传输，未完成文件已清理")
                 "error" -> end("failed","传输失败：${c.code}，请重试")

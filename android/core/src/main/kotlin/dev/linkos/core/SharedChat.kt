@@ -48,7 +48,7 @@ class SharedChat(private val scope: CoroutineScope,
         if(accept)worker.accept() else worker.reject()
     }
 
-    fun sendFile(recipients:Set<String> = state.value.online,open:()->SelectedFile) {
+    fun sendFile(recipients:Set<String> = state.value.online,open:()->SelectedFile):String {
         val targets=links.filter { (peer,link) -> peer in recipients && link.services!=null }
         check(targets.isNotEmpty()) { "没有在线的组网设备" }
         val first=open()
@@ -73,6 +73,7 @@ class SharedChat(private val scope: CoroutineScope,
             }
         }
         check(sent>0) { "文件未能发送，请等待当前传输完成" }
+        return batch
     }
 
     internal fun accept(peer: String, socket: SecureConnection) {

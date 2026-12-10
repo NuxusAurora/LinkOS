@@ -9,6 +9,48 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 
 class TransferControllerTest {
+    @Test fun awaitedAttachmentsStartNextFileOnlyAfterReceiptAndReportRejection()=runBlocking {
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Default)
+        val controller=TransferController(Sink(),scope)
+        val socket=Connection()
+        val peer="a".repeat(64)
+        fun file(name:String)=object:SelectedFile {
+            override val name=name
+            override fun open()=ByteArrayInputStream(byteArrayOf(7))
+        }
+        suspend fun nextControl()=TransferProtocol.parse((socket.outgoing.receive() as SessionFrame.Text).value)
+        suspend fun reply(control:FileControl)=controller.frame(SessionFrame.Text(TransferProtocol.encode(control)))
+        try {
+            controller.connected(PairingTarget("PC",peer,""),socket)
+            withTimeout(5_000) {
+                val batch=async {
+                    val first=controller.sendToAndWait(peer,file("first.jpg"))
+                    check(first.phase=="completed")
+                    listOf(first,controller.sendToAndWait(peer,file("second.jpg")))
+                }
+                val first=nextControl()
+                assertEquals("first.jpg",first.name)
+                reply(FileControl("accept",first.id))
+                assertTrue(socket.outgoing.receive() is SessionFrame.Binary)
+                reply(FileControl("ack",first.id,offset=1))
+                assertEquals(FileControl("finish",first.id),nextControl())
+                assertFalse(batch.isCompleted)
+                assertTrue(socket.outgoing.tryReceive().isFailure)
+                reply(FileControl("complete",first.id))
+                val second=nextControl()
+                assertEquals("second.jpg",second.name)
+                assertNotEquals(first.id,second.id)
+                reply(FileControl("reject",second.id))
+                val terminals=batch.await()
+                assertEquals(listOf(first.id,second.id),terminals.map {it.id})
+                assertEquals(listOf("completed","rejected"),terminals.map {it.phase})
+            }
+        } finally {
+            controller.disconnected(socket)
+            scope.coroutineContext.job.cancelAndJoin()
+        }
+    }
+
     @Test fun blockedStorageCannotBlockDisconnectOrPublishLate()=runBlocking {
         for(stage in listOf("create","write","commit")) {
             val entered=java.util.concurrent.CountDownLatch(1);val release=java.util.concurrent.CountDownLatch(1)

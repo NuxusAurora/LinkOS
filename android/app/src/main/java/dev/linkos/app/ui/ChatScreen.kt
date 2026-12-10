@@ -166,7 +166,7 @@ fun ChatScreen(
                                 "delivered" -> "已送达"
                                 "failed" -> "未送达"
                                 else -> "发送中"
-                            } else pairing.devices.firstOrNull { it.deviceId == message.peerId }?.deviceName ?: "对端"
+                            } else null
                             ChatBubble(message.text, status, message.outgoing, onCopy = { onCopy(message.text) })
                         }
                     }
@@ -432,21 +432,29 @@ private fun ChatEmptyState(symbol: String, title: String, description: String, c
 }
 
 @Composable
-private fun ChatBubble(text: String, status: String, sent: Boolean, onCopy: (() -> Unit)? = null) {
+private fun ChatBubble(text: String, status: String?, sent: Boolean, onCopy: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (sent) Arrangement.End else Arrangement.Start) {
         Surface(
             Modifier.widthIn(max = 340.dp),
             shape = RoundedCornerShape(16.dp),
             color = if (sent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
         ) {
-            Column(Modifier.padding(12.dp)) {
-                Text(text)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(status, style = MaterialTheme.typography.labelSmall)
-                    if (onCopy != null) TextButton(onClick = onCopy, contentPadding = PaddingValues(horizontal = 8.dp)) {
-                        Text("复制")
+            Column(Modifier.padding(horizontal = 12.dp, vertical = if (onCopy == null) 12.dp else 8.dp)) {
+                Box {
+                    Text(text, modifier = Modifier.padding(end = if (onCopy == null) 0.dp else 32.dp))
+                    if (onCopy != null) {
+                        Box(Modifier.matchParentSize()) {
+                            IconButton(
+                                onClick = onCopy,
+                                modifier = Modifier.align(Alignment.BottomEnd).size(28.dp)
+                                    .semantics { contentDescription = "复制消息" },
+                            ) {
+                                PhoneSymbol("copy", Modifier.size(16.dp))
+                            }
+                        }
                     }
                 }
+                if (status != null) Text(status, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
