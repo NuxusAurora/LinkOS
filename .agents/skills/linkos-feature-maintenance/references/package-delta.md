@@ -10,6 +10,8 @@
 
 # 双端完整包与差分更新
 
+2026-12-10，0.2.44/code47 已由 #1613 发布至 Space 主站和腾讯云上海镜像。#1609 复验原签名、0.2.43 差分与 Android 模拟器同签覆盖。两站公网清单、完整包和差分的完整哈希已核对。见 [0.2.44 发布记录](../../../../docs/verification/Release_0.2.44_2026-12-09.md#正式发布)。
+
 2026-12-08 腾讯云上海上线 0.2.43/code46 的独立更新镜像。只在上海使用 [Nginx 镜像片段](../../../../scripts/server/linkos-tencent-mirror.conf)，复用已签名版本目录。镜像清单仅改载荷域名，现有客户端与旧站迁移清单沿用各自入口。发布顺序及核验见 [RUNBOOK](../../../../RUNBOOK.md)，实测见 [上海镜像记录](../../../../docs/verification/Release_0.2.43_2026-12-08.md#腾讯云上海镜像)。
 
 2026-11-06 新站迁移发布准备0.2.34/code37：主程序固定更新源为 `https://space.nuxusaurora.com/updates/linkos/`，六字段Android、原签名/包名和差分格式不变。可选组件保留旧canonical manifest URL与签名记录，下载适配仅把原固定LinkOS根替换为新站镜像；不修改已签名清单。新版发布器使用ubuntu-server、`/home/jacky/linkos-release-*`、原`aurora-release.lock`，nginx片段在`/etc/aurora-space/nginx/`，只检查/重载`aurora-space-nginx`，本地回执探测18787带固定Host，新站公网另核验。不要运行旧服务器的nginx路径或更改SSO/Aurora控制域名。准确阶段集中Release_0.2.34_2026-11-06，尚未发布时不当通过。

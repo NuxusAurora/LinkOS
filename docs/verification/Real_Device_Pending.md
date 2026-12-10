@@ -1652,3 +1652,5 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 - 复跑按 FIFO 取号。Windows 在任务 worktree 运行 `npm test`、`npm run build`，按工作台指导运行 `windows/tests/desktop-shell.check.cjs`，并执行 `cargo test --offline --locked --manifest-path windows/src-tauri/Cargo.toml --config profile.test.package.sha2.opt-level=3 --bin linkos`。API36 构建双 APK 后，在指定模拟器运行 `AndroidPeerBluetoothDeviceTest`、`PinnedTrustDeviceTest`、`TransportFailureDeviceTest`。
 - 实体准备 Windows 候选版与已系统蓝牙配对的手机，打开 LinkOS 蓝牙通道并关闭 Wi-Fi 通道。用独立测试身份从「添加手机」生成五位配对码，在手机输入，核对正确码、错码后重试、过期、查找取消和手动重连。正确码应完成 LinkOS 可信绑定，错码或取消不得新增绑定。保留日常绑定。
 - 仅通过蓝牙双向发送约 119 KiB 文件和较大文件，从桌面主窗口设备、聊天、设置、详情的中央及边缘分别拖入，再在悬浮小球复验。核对提示与实际收件手机一致、图片视频入相册、普通文件入 Download/LinkOS、字节与 SHA-256 一致、文件完成后聊天保持。测试多件、取消、收件人切换、传输中断和恢复重传。记录双方版本、硬件、Windows 蓝牙后端、实际通道、比例缩放和失败偏移。待用户集中真机测试。
+
+- #1613 正式 0.2.44/code47 已在 Space 主站和上海镜像发布。使用此版安装包执行上述实体步骤，公网载荷验收见 [0.2.44 发布记录](Release_0.2.44_2026-12-09.md#正式发布)。

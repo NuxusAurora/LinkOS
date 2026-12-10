@@ -13,4 +13,13 @@
 
 #1610 把签名候选及记录快进到本地 main。#1611 经 LA2 中继在 jackysvr1 以及腾讯云上海各用已发布 0.2.43 文件重建双端完整包。两边全部 11 项包和配置 SHA-256 通过，上传和暂存票已关闭。
 
-待源站 sudo 授权后运行原发布器、在统一门户追加公告，再切换上海镜像。两个公网最新 Android 清单仍返回 0.2.43/code46。两个服务器的私有暂存路径分别为 `/home/jacky/linkos-release-044-20261209` 和 `/home/ubuntu/linkos-release-044-20261209`，本地固定发布导出位于 `D:/tool/LinkOS/.builds/release-044-20261209/release`。已清理 15,484 个编译及测试文件，共 4,111,970,867 逻辑字节。保留待发布的签名载荷、暂存和必要回执。
+## 正式发布
+
+2026-12-10（太平洋时间），#1613 使用原发布器一次发布 0.2.44/code47，更新 Space 下载卡片和统一门户公告。门户旧页保留，追加条目后页面 SHA-256 为 `2aea479dd89ca1d642cd4cc11d2e872700c635d9f65e85ea6a64cd6cd0576ab6`。旧公告地址跳转统一门户，未登录请求按预期转登录。主站五份公网清单、两份完整包和两份差分的完整 SHA-256 均通过，源站 HTTP 另核对四份载荷。首次 Python HTTP 客户端返回 403，随后用 curl 的有界区间请求取得全部字节。
+
+- [Space Windows](https://space.nuxusaurora.com/updates/linkos/windows/0.2.44/LinkOS-0.2.44-setup.exe) · [Space Android](https://space.nuxusaurora.com/updates/linkos/android/47/LinkOS.apk)
+- [上海 Windows](https://nuxusaurora.cn/updates/linkos/windows/0.2.44/LinkOS-0.2.44-setup.exe) · [上海 Android](https://nuxusaurora.cn/updates/linkos/android/47/LinkOS.apk)
+
+同票更新上海镜像，`nginx -t`、HTTPS 回环、五份公网清单与四份公网载荷的完整 SHA-256 均通过。旧站迁移清单的文件哈希保持，公网仍返回 Windows 0.2.33 与 Android 0.2.34。应用内更新沿用 Space 主站，上海提供同签名载荷的镜像入口。实体蓝牙和原生拖放仍待 RD-139 验收。
+
+已删除源站暂存和本轮回滚副本 26 个文件、104,231,194 逻辑字节，上海暂存 17 个文件、104,160,202 逻辑字节。本地合计清理 15,547 个候选包、构建缓存、隔离状态和原始验证文件，共 4,451,781,533 逻辑字节。正式载荷保留，原始测试输出已清理。
