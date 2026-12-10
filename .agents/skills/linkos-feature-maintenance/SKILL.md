@@ -188,7 +188,7 @@ LinkOS公告维护见[更新指导](references/package-delta.md)与LinkOS_Announ
 | 五位数字密码绑定、局域网/RFCOMM 查询与共享票据 | [密码绑定指导](references/pairing-key.md) | 新增协议/两端入口；证据见 Pairing_Key_2026-09-29，硬件留唯一真机清单 |
 | 自动连接、附近功能移除、界面精简 | [自动连接指导](references/automatic-connection.md) | 当前实现/验证见专项证据；旧BLE运行入口已移除 |
 | 配对协议、二维码、密钥、信任存储、WSS、重连、撤销 | [绑定专项指导](references/pairing.md) | 自动测试、USB 真机互通、实际扫码及 Wi-Fi 重启重连通过；设备矩阵限制见验收记录 |
-| Compose / Tauri 页面、卡片、倒计时和错误恢复 | 界面、绑定专项指导的两端界面 | 已接入绑定页面；视觉与功能验收分别记录 |
+| Compose / Tauri 页面、卡片、倒计时和错误恢复 | [电脑设备管理](references/desktop-workspace.md#设备管理)及两端[绑定指导](references/pairing.md) | 界面、自动回归和实体范围分别记录 |
 | 构建、图标、ADB、官方 Android 模拟器、协议向量与证据 | 开发工具 | 官方 AVD 为后续默认可覆盖测试环境；配置/命令与真实硬件待测边界见 RUNBOOK |
 | 新设计 worktree、两阶段测试/FIFO、真机清单与 main 合入 | [测试队列技能](../linkos-test-queue/SKILL.md) 及 [worktree 合入指导](../linkos-test-queue/references/worktree-integration.md) | v1/v2资源表、外部阻塞/安全schema3、工作区校验与显式关闭恢复及py入口见技能；队列工具回归仅临时仓库，不扩展业务/设备证据 |
 | 双向文件、接收授权、存储、动态进度、完成收件打开位置/Alt+O、设备测试 | [文件专项指导](references/files.md) | 原互传实测保留；位置入口#134自动/浏览器通过，原生选中及真机见RD-042 |

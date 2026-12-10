@@ -13,11 +13,6 @@
 .pairing p { color: var(--muted); font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 .pairing-layout { display: grid; grid-template-columns: minmax(250px, 1fr) minmax(220px, 1fr); gap: 28px; margin-top: 24px; }
 .pairing img { max-width: 100%; height: auto; background: white; }
-.trusted-panel h3 { font-size: 14px; margin-top: 0; }
-.trusted-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
-.trusted-row strong { display: block; overflow-wrap: anywhere; }
-.trusted-row small { display: block; margin-top: 8px; font-size: 11px; color: var(--muted); }
-.trusted-row button { padding: 8px; font-size: 12px; min-height: 44px; }
 #qr-hint { font-variant-numeric: tabular-nums; }
 .key-pairing { margin: 20px 0; }
 .key-pairing h3 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }

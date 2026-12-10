@@ -1,0 +1,191 @@
+.device-management {
+  --manage-positive: #236840;
+  --manage-danger: #a22824;
+  --manage-backdrop: rgb(0 0 0 / .46);
+  container: device-management / inline-size;
+}
+
+#pairing-page[data-mode="manage"] {
+  padding: 0;
+  background: transparent;
+}
+
+.device-management .device-transports {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px;
+  border: 1px solid var(--shell-line);
+  border-radius: 12px;
+  background: var(--shell-surface);
+}
+
+.device-management .device-transports button {
+  min-width: 74px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-secondary);
+}
+
+.device-management .device-transports button:is([aria-pressed="true"], [data-enabled="true"], [aria-expanded="true"], :hover:enabled) {
+  background: var(--shell-tonal);
+  color: var(--shell-accent);
+}
+
+.device-management .device-transports button::before,
+.device-management .manage-device-status::before {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-inline-end: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.device-management #session-detail { margin: 10px 0 20px; }
+
+.manage-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+}
+
+.manage-surface {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--shell-line);
+  border-radius: 16px;
+  background: var(--shell-surface);
+}
+
+.device-management #usb-panel { margin-bottom: 18px; }
+.device-management h2,
+.device-management h3 { margin: 0; overflow-wrap: anywhere; }
+.trusted-panel h2 { font-size: 15px; }
+.device-management #trusted-devices { margin: 12px 0; padding: 0; list-style: none; }
+.device-management #trusted-devices li + li { margin-top: 4px; }
+
+.device-management .trusted-panel .manage-device {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 9px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--shell-ink);
+  text-align: start;
+}
+
+.device-management .trusted-panel .manage-device:is([aria-pressed="true"], :hover) {
+  background: var(--shell-tonal);
+}
+
+.device-management .trusted-panel .manage-device[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--shell-accent) 28%, var(--shell-tonal));
+}
+
+.manage-device svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  fill: none;
+  stroke: var(--shell-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+
+.manage-device-label { min-width: 0; }
+.manage-device-label strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-management .manage-device-status {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--shell-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.device-management .manage-device-status[data-connected="true"] { color: var(--manage-positive); }
+
+.device-management #qr-create {
+  width: 100%;
+  min-height: 44px;
+  border: 1px dashed var(--shell-line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--shell-accent);
+}
+.device-management #qr-create:not([aria-expanded="true"])::before { content: "+ "; }
+.device-management #qr-create:hover:enabled { background: var(--shell-tonal); }
+.device-management #qr-panel { margin-top: 16px; }
+
+.manage-tips {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid var(--shell-line);
+  color: var(--shell-secondary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.manage-tips h3 { color: var(--shell-ink); font-size: 13px; }
+.manage-tips dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; margin: 8px 0 0; }
+.manage-tips dt { font-weight: 600; }
+.manage-tips dd { margin: 0; overflow-wrap: anywhere; }
+
+.manage-detail { min-height: 158px; }
+.manage-detail h2 { font-size: clamp(18px, 3vw, 24px); line-height: 1.35; }
+.device-management #manage-status { margin-top: 6px; font-size: 13px; }
+.device-management #manage-connect-help { margin: 8px 0 0; }
+.manage-facts {
+  display: grid;
+  grid-template-columns: minmax(65px, .45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 16px;
+  margin: 22px 0;
+}
+.manage-facts dt { color: var(--shell-secondary); }
+.manage-facts dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; min-width: 0; }
+.manage-facts code { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.device-management #manage-copy { min-height: 44px; padding: 6px 12px; border: 0; color: var(--shell-accent); background: transparent; }
+.device-management #manage-copy:hover:enabled { background: var(--shell-tonal); }
+.manage-danger { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding-top: 14px; border-top: 1px solid var(--shell-line); }
+.manage-danger p { margin: 0; }
+.device-management #manage-revoke,
+.device-management .manage-dialog .manage-confirm { border-color: currentColor; color: var(--manage-danger); background: transparent; }
+.device-management :is(#manage-revoke, .manage-dialog .manage-confirm):hover:enabled {
+  background: color-mix(in srgb, var(--manage-danger) 9%, var(--shell-surface));
+}
+.device-management .manage-dialog {
+  width: min(420px, calc(100% - 32px));
+  padding: 22px;
+  border: 1px solid var(--shell-line);
+  border-radius: 16px;
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+}
+.manage-dialog::backdrop { background: var(--manage-backdrop); }
+.manage-dialog form { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 18px; }
+
+@container device-management (min-width: 650px) {
+  .manage-columns { grid-template-columns: minmax(220px, .8fr) minmax(0, 1.2fr); gap: 22px; }
+  .manage-surface { padding: 22px; }
+}
+
+@media (prefers-color-scheme: dark) {
+  .device-management {
+    --manage-positive: #92d4a7;
+    --manage-danger: #ffaaa5;
+  }
+}

@@ -375,6 +375,8 @@ Manifest使用peripherals/PhotoFileProvider.kt、update/UpdateFileProvider.kt独
 
 Windows主窗为设备/聊天/设置三个底部入口；设备卡提供发图片/发文件，四个协同入口和同步行均打开独立详情。多台手机时在设备卡切换；聊天/详情右上手机名返回设备页。设置分组打开设备管理、连接方式/名称、双端更新。main.ts/phone-shell.css只管呈现，业务模块挂载一次，切页不自动请求权限或停止任务；send_file可选image只影响系统图片过滤，旧调用兼容。
 
+Windows 设备管理支持开关 Wi-Fi 和蓝牙服务、展开 USB 面板、选择已绑定设备及复制 ID。解除绑定需要确认。已连接设备的通道切换在「设置 → 连接方式与本机名称」。按 FIFO 运行 `scripts/check-connection-switch.mjs` 和 `windows/tests/desktop-shell.check.cjs`。源码及测试范围见[设备管理维护指导](.agents/skills/linkos-feature-maintenance/references/desktop-workspace.md#设备管理)。
+
 更新/验证见[维护指导](.agents/skills/linkos-feature-maintenance/references/ux-simplification.md)，原#506/#507证据集中[开发记录](docs/verification/Desktop_Phone_UI_2026-10-18.md)，本机#511/#512部署见上方。浏览器入口windows/tests/desktop-shell.check.cjs，参数见指导；需任务独占Vite端口/证据目录与FIFO资格。RD-062其余实体场景继续待测。
 
 #508已将23e07fb快进main并核对156输入及升级脚本；原开发worktree和独占缓存已清理。原dev验证EXE/前端在.builds/desktop-phone-ui-20261018保留；日常使用的是上方#512的完整release本地构建。真实图片选择/跨页业务/DPI按RD-062，正式对外包须递增版本。

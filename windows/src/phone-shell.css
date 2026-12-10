@@ -49,7 +49,7 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
 .detail-content > #notifications > h1,.detail-content > #clipboard-tools > h2,.detail-content .phone-tools-header,.detail-content .audio-heading h3,.detail-content .screen-panel h3 { display:none; }
 #pairing-page .pairing { margin:0;padding:0;border:0; }
 #pairing-page[data-mode="manage"] .t-acc { display:none; }
-#pairing-page[data-mode="connection"] .trusted-panel,#pairing-page[data-mode="connection"] .pairing-actions,#pairing-page[data-mode="connection"] #qr-panel,#pairing-page[data-mode="connection"] #session-detail,#pairing-page[data-mode="connection"] .t-acc-head { display:none; }
+#pairing-page[data-mode="connection"] .device-management,#pairing-page[data-mode="connection"] .t-acc-head { display:none; }
 #pairing-page[data-mode="connection"] .t-acc { margin:0;border:0; }
 #peripherals[data-mode="media"] [data-op="roots"],#peripherals[data-mode="media"] .phone-browser,#peripherals[data-mode="folders"] [data-op]:not([data-op="roots"]),#peripherals[data-mode="folders"] .phone-route,#peripherals[data-mode="folders"] .phone-system-note,#peripherals[data-mode="folders"] .phone-advanced,#peripherals[data-mode="folders"] .phone-preview { display:none; }
 #peripherals[data-mode="folders"] .phone-task[data-task-op="camera"],#peripherals[data-mode="folders"] .phone-task[data-task-op="microphone"],#peripherals[data-mode="folders"] .phone-task[data-task-op="photo"],#peripherals[data-mode="media"] .phone-task[data-task-op="fetch"] { display:none; }

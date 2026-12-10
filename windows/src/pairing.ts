@@ -1,56 +1,182 @@
 import { mountFirewall } from "./firewall";
 import {mountUsb} from "./usb";
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import {connectionLabel,visibleTransport} from "./connection-presentation.mjs";
+import {visibleTransport} from "./connection-presentation.mjs";
+import "./device-management.css";
 
-type Device = { device_id: string; device_name: string; connected: boolean; network_transport?: string | null; transport: string | null };
-type SessionSnapshot = { running: boolean; server_id: string; endpoint: string; addresses: string[]; device_name:string; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; wifi_endpoint: string; bluetooth_endpoint: string; key_attempts_remaining: number | null };
+type Device = { device_id: string; device_name: string; connected: boolean; network_transport?: string | null; transport: string | null; last_seen?: number };
+type SessionSnapshot = { running: boolean; addresses: string[]; device_name:string; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; usb_running: boolean; wifi_endpoint: string; key_attempts_remaining: number | null };
 type Qr = { svg: string; expires: number; key: string };
+const phoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>';
+const lastSeenFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
+
+function deviceStatus(device: Device) {
+  const route = visibleTransport(device);
+  return route ? `已连接（${route}）` : "未连接";
+}
 
 export function mountPairing(host: HTMLElement, notify: (message: string) => void) {
-  host.innerHTML = `<p id="session-detail" role="status" aria-live="polite">正在读取连接…</p>
-    <div class="pairing-actions transport-switch" role="group" aria-label="切换连接方式"><button id="connect-wifi" class="secondary" disabled>Wi-Fi</button><button id="connect-bluetooth" class="secondary" disabled>蓝牙</button><button id="connect-usb" class="secondary" aria-expanded="false" aria-controls="usb-panel">USB</button></div>
-    <section id="usb-panel" aria-label="USB 有线连接" hidden></section>
-    <div class="trusted-panel"><h3>已绑定设备</h3><div id="trusted-devices">正在读取…</div></div>
-    <div class="pairing-actions"><button id="qr-create" disabled>添加手机</button></div>
-    <div id="qr-panel" hidden><p id="qr-hint" role="status"></p><div class="key-pairing"><h3>在手机输入 5 位配对码</h3><div id="pairing-key" aria-label="配对码"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
+  host.innerHTML = `<div class="device-management">
+    <div class="device-transports" role="group" aria-label="连接方式">
+      <button type="button" id="manage-wifi" class="secondary" aria-pressed="false" disabled>Wi-Fi</button>
+      <button type="button" id="manage-bluetooth" class="secondary" aria-pressed="false" disabled>蓝牙</button>
+      <button type="button" id="connect-usb" class="secondary" aria-expanded="false" aria-controls="usb-panel" disabled>USB</button>
+    </div>
+    <p id="session-detail" role="status">正在读取连接…</p>
+    <section id="usb-panel" class="manage-surface" aria-label="USB 有线连接" hidden></section>
+    <div class="manage-columns">
+      <section class="trusted-panel manage-surface" aria-labelledby="trusted-heading">
+        <h2 id="trusted-heading">已绑定设备</h2>
+        <p id="trusted-empty">正在读取…</p>
+        <ul id="trusted-devices" aria-labelledby="trusted-heading"></ul>
+        <button type="button" id="qr-create" class="secondary" aria-expanded="false" aria-controls="qr-panel" disabled>添加手机</button>
+        <div id="qr-panel" hidden><p id="qr-hint"></p><div class="key-pairing"><h3>在手机输入 5 位配对码</h3><div id="pairing-key" aria-label="配对码"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
+        <aside class="manage-tips" aria-labelledby="manage-tips-heading">
+          <h3 id="manage-tips-heading">连接建议</h3>
+          <dl><dt>Wi-Fi</dt><dd>手机和电脑使用同一网络。</dd><dt>蓝牙</dt><dd>先在系统设置中配对。</dd><dt>USB</dt><dd>连接数据线，在手机确认 USB 调试。</dd></dl>
+        </aside>
+      </section>
+      <section class="manage-surface manage-detail" aria-label="设备详情">
+        <p id="manage-empty" tabindex="-1">正在读取设备详情…</p>
+        <div id="manage-selected" hidden>
+          <h2 id="manage-name"></h2>
+          <p id="manage-status" class="manage-device-status" role="status"></p>
+          <p id="manage-connect-help">在手机的 LinkOS 中选择这台电脑连接。</p>
+          <dl class="manage-facts">
+            <dt>设备 ID</dt><dd><code id="manage-identity"></code><button type="button" id="manage-copy" class="secondary" aria-label="复制设备 ID">复制</button></dd>
+            <dt>上次连接</dt><dd id="manage-last-seen"></dd>
+          </dl>
+          <div class="manage-danger"><p>解除绑定后，需要重新配对才能连接。</p><button type="button" id="manage-revoke" class="secondary">解除绑定</button></div>
+        </div>
+      </section>
+    </div>
+    <dialog id="manage-revoke-dialog" class="manage-dialog" aria-labelledby="manage-dialog-heading" aria-describedby="manage-dialog-description">
+      <h2 id="manage-dialog-heading">解除绑定</h2>
+      <p id="manage-dialog-description"></p>
+      <form method="dialog"><button class="secondary" value="cancel" autofocus>取消</button><button class="secondary manage-confirm" id="manage-revoke-confirm" value="revoke">解除绑定</button></form>
+    </dialog>
+    </div>
     <div class="t-acc" data-open="false"><button class="t-acc-head secondary" aria-expanded="false" aria-controls="connection-options">连接设置<span class="t-acc-chevron"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6.5L8 10.5L12 6.5"/></svg></span></button>
     <div id="connection-options" class="t-acc-panel" inert aria-hidden="true"><div class="t-acc-panel-inner">
     <label for="computer-name">电脑名称</label><input id="computer-name" value="我的电脑" maxlength="64" autocomplete="off"><button id="computer-name-save" class="secondary">保存名称</button>
     <label for="local-ip">Wi-Fi 地址</label><select id="local-ip" aria-label="电脑的局域网地址"></select>
     <div class="transport-options"><label><span>Wi-Fi</span><input id="wifi-enabled" type="checkbox" role="switch" aria-label="开启 Wi-Fi 连接服务"><small id="wifi-status">读取中</small></label><label><span>蓝牙</span><input id="bluetooth-enabled" type="checkbox" role="switch" aria-label="开启蓝牙连接服务"><small id="bluetooth-status">读取中</small></label></div>
+    <div class="pairing-actions transport-switch" role="group" aria-label="切换已连接设备的通道"><button id="connect-wifi" class="secondary" disabled>切换至 Wi-Fi</button><button id="connect-bluetooth" class="secondary" disabled>切换至蓝牙</button></div>
     <div id="firewall-settings"></div><p>蓝牙首次使用需在系统设置中配对。</p><p id="connection-diagnostic" role="status"></p>
     </div></div></div>`;
   const el = <T extends HTMLElement>(id: string) => host.querySelector<T>(`#${id}`)!;
   mountFirewall(el("firewall-settings"), notify);
   mountUsb(el("usb-panel"),notify);
-  el("connect-usb").addEventListener("click",()=>{const panel=el("usb-panel");panel.hidden=!panel.hidden;el("connect-usb").setAttribute("aria-expanded",String(!panel.hidden));});
+  const usbToggle = el<HTMLButtonElement>("connect-usb");
+  usbToggle.addEventListener("click", () => {
+    const panel = el("usb-panel");
+    panel.hidden = !panel.hidden;
+    usbToggle.setAttribute("aria-expanded", String(!panel.hidden));
+  });
   const ip = el<HTMLSelectElement>("local-ip");
   const qrImage = el<HTMLImageElement>("pairing-qr");
+  const qrButton = el<HTMLButtonElement>("qr-create");
+  const list = el("trusted-devices");
+  const revoke = el<HTMLButtonElement>("manage-revoke");
+  const revokeDialog = el<HTMLDialogElement>("manage-revoke-dialog");
   let snapshot: SessionSnapshot | undefined;
   let busy = false;
+  let reading = false;
+  let revision = 0;
   let expiry = 0;
   let lastDevices = "";
+  let selected = "";
+  let revokeTarget = "";
   let loadedName = false;
   const native = isTauri();
-  function clearQr() { expiry = 0; qrImage.hidden = true; qrImage.removeAttribute("src"); el("pairing-key").replaceChildren(); el("qr-hint").textContent = ""; el("qr-panel").hidden = true; }
+  const pickDevice = () => snapshot?.devices.find(device => device.device_id === selected);
+  function clearQr() {
+    expiry = 0;
+    qrImage.hidden = true;
+    qrImage.removeAttribute("src");
+    el("pairing-key").replaceChildren();
+    el("qr-hint").textContent = "";
+    el("qr-panel").hidden = true;
+    qrButton.setAttribute("aria-expanded", "false");
+  }
   function controls() {
     const wifi = el<HTMLInputElement>("wifi-enabled"), bluetooth = el<HTMLInputElement>("bluetooth-enabled");
     if (snapshot) { wifi.checked = snapshot.wifi_running; bluetooth.checked = snapshot.bluetooth_running; }
     wifi.disabled = !native || busy || !snapshot || (!snapshot.wifi_running && !ip.value);
     bluetooth.disabled = !native || busy || !snapshot;
+    const wifiToggle = el<HTMLButtonElement>("manage-wifi");
+    const bluetoothToggle = el<HTMLButtonElement>("manage-bluetooth");
+    wifiToggle.disabled = wifi.disabled;
+    bluetoothToggle.disabled = bluetooth.disabled;
+    wifiToggle.setAttribute("aria-pressed", String(Boolean(snapshot?.wifi_running)));
+    bluetoothToggle.setAttribute("aria-pressed", String(Boolean(snapshot?.bluetooth_running)));
+    usbToggle.disabled = !native;
+    usbToggle.dataset.enabled = String(Boolean(snapshot?.usb_running));
+    usbToggle.setAttribute("aria-label", snapshot?.usb_running ? "USB 已开启，查看连接设置" : "USB 连接设置");
     for(const [id,transport] of [["connect-wifi","Wi-Fi"],["connect-bluetooth","蓝牙"]]) {
       const button=el<HTMLButtonElement>(id);
       button.disabled=!native || busy || !snapshot || (transport==="Wi-Fi" && !snapshot.wifi_running && !ip.value);
       button.setAttribute("aria-pressed",String(!!snapshot?.devices.some(d=>d.connected && d.transport===transport)));
-      button.textContent=busy?"切换中…":transport;
     }
-    el<HTMLButtonElement>("qr-create").disabled = !native || busy || !snapshot?.running;
+    qrButton.disabled = !native || busy || !snapshot?.running;
     el<HTMLButtonElement>("computer-name-save").disabled=!native || busy || !snapshot;
     el<HTMLInputElement>("computer-name").disabled=!native || busy;
-    el("qr-create").textContent = expiry ? "重新生成" : "添加手机";
+    qrButton.textContent = expiry ? "重新生成配对码" : "添加手机";
     ip.disabled = busy || !snapshot || snapshot.wifi_running;
-    host.querySelectorAll<HTMLButtonElement>("[data-revoke]").forEach(b => b.disabled = busy);
+    revoke.disabled = busy || !pickDevice();
+    el<HTMLButtonElement>("manage-copy").disabled = !pickDevice();
+    el<HTMLButtonElement>("manage-revoke-confirm").disabled = busy || !snapshot?.devices.some(device => device.device_id === revokeTarget);
+  }
+  function renderSelection() {
+    const device = pickDevice();
+    list.querySelectorAll<HTMLButtonElement>("[data-device]").forEach(button => {
+      button.setAttribute("aria-pressed", String(button.dataset.device === selected));
+    });
+    el("manage-empty").hidden = !!device;
+    el("manage-selected").hidden = !device;
+    if (!device) return;
+    const status = el("manage-status");
+    const label = deviceStatus(device);
+    el("manage-name").textContent = device.device_name;
+    if (status.textContent !== label) status.textContent = label;
+    const connected = Boolean(visibleTransport(device));
+    status.dataset.connected = String(connected);
+    el("manage-connect-help").hidden = connected;
+    el("manage-identity").textContent = device.device_id.slice(0, 12);
+    const date = new Date((device.last_seen ?? 0) * 1000);
+    el("manage-last-seen").textContent = date.getTime() > 0 ? lastSeenFormat.format(date) : "暂无记录";
+  }
+  function renderDevices(devices: Device[], empty: string) {
+    el("trusted-empty").hidden = devices.length > 0;
+    el("trusted-empty").textContent = empty;
+    el("manage-empty").textContent = devices.length ? "选择设备查看详情" : empty === "还没有绑定手机" ? "绑定手机后可查看详情" : empty;
+    if (snapshot && !pickDevice()) selected = devices[0]?.device_id ?? "";
+    const key = JSON.stringify(devices.map(device => [device.device_id, device.device_name, deviceStatus(device)]));
+    if (key !== lastDevices) {
+      const focusedDevice = list.contains(document.activeElement) ? (document.activeElement as HTMLButtonElement).dataset.device : undefined;
+      lastDevices = key;
+      list.replaceChildren(...devices.map(device => {
+        const row = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary manage-device";
+        button.dataset.device = device.device_id;
+        button.innerHTML = `${phoneIcon}<span class="manage-device-label"><strong></strong><small class="manage-device-status"></small></span>`;
+        const name = button.querySelector("strong")!;
+        name.textContent = device.device_name;
+        name.title = device.device_name;
+        const status = button.querySelector("small")!;
+        status.textContent = deviceStatus(device);
+        status.dataset.connected = String(Boolean(visibleTransport(device)));
+        row.append(button);
+        return row;
+      }));
+      if (focusedDevice) {
+        const buttons = Array.from(list.querySelectorAll<HTMLButtonElement>("[data-device]"));
+        (buttons.find(button => button.dataset.device === focusedDevice) ?? buttons[0] ?? qrButton).focus({preventScroll: true});
+      }
+    }
+    renderSelection();
   }
   function render(value: SessionSnapshot) {
     snapshot = value;
@@ -63,37 +189,42 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       ip.dataset.addresses = addresses;
     }
     if(value.wifi_running && value.wifi_endpoint) ip.value = new URL(value.wifi_endpoint).hostname;
-    el("session-detail").textContent = connectionLabel(value);
-    el("connection-diagnostic").textContent = value.devices.some(d=>d.connected)?`连接诊断：${value.detail}`:"";
+    const enabled = [value.wifi_running && "Wi-Fi", value.bluetooth_running && "蓝牙", value.usb_running && "USB"].filter(Boolean);
+    const status = enabled.length ? `已启用：${enabled.join("、")}` : "所有连接方式均已关闭";
+    if (el("session-detail").textContent !== status) el("session-detail").textContent = status;
+    el("connection-diagnostic").textContent = value.detail;
     el("wifi-status").textContent = value.wifi_running ? "已开启" : "已关闭";
     el("bluetooth-status").textContent = value.bluetooth_running ? "已开启" : "已关闭";
-    if (!value.running || value.qr_expires !== expiry) clearQr();
-    const devices = JSON.stringify(value.devices);
-    if (devices !== lastDevices) {
-      lastDevices = devices; const list = el("trusted-devices"); list.replaceChildren();
-      if (!value.devices.length) list.textContent = "还没有绑定手机";
-      for (const device of value.devices) {
-        const row = document.createElement("div"); row.className = "trusted-row";
-        const text = document.createElement("div"); const name = document.createElement("strong"); name.textContent = device.device_name;
-        const route=visibleTransport(device);
-        const status = document.createElement("small"); status.textContent = route ? `已连接 · ${route}` : "未连接";
-        text.append(name,status);
-        const remove = document.createElement("button"); remove.className = "secondary"; remove.textContent = "解除绑定"; remove.dataset.revoke = device.device_id;
-        remove.addEventListener("click", () => void command("revoke_device", { id: device.device_id }));
-        const details = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = "详情";
-        const identity = document.createElement("small"); identity.textContent = `身份 ${device.device_id.slice(0,12)}`;
-        details.append(summary, identity, remove); row.append(text,details); list.append(row);
-      }
-    }
+    if (expiry && (!value.running || value.qr_expires !== expiry)) clearQr();
+    renderDevices(value.devices, "还没有绑定手机");
     controls();
   }
   async function refresh() {
-    if (!native || busy) return;
-    try { render(await invoke<SessionSnapshot>("session_status")); }
-    catch { snapshot = undefined; clearQr(); el("session-detail").textContent = "无法读取安全连接状态，请等待恢复"; el("wifi-status").textContent = "状态未知"; el("bluetooth-status").textContent = "状态未知"; controls(); }
+    if (!native || busy || reading) return;
+    reading = true;
+    const requestedRevision = revision;
+    try {
+      const value = await invoke<SessionSnapshot>("session_status");
+      if (requestedRevision === revision) render(value);
+    } catch {
+      if (requestedRevision !== revision) return;
+      snapshot = undefined;
+      clearQr();
+      el("session-detail").textContent = "无法读取连接状态";
+      el("wifi-status").textContent = "状态未知";
+      el("bluetooth-status").textContent = "状态未知";
+      el("connection-diagnostic").textContent = "";
+      renderDevices([], "设备状态暂不可用");
+      controls();
+    } finally {
+      reading = false;
+    }
   }
   async function command(name: string, args?: Record<string, unknown>) {
-    if (busy) return; busy = true; controls();
+    if (busy) return;
+    revision++;
+    busy = true;
+    controls();
     try {
       if (name === "pairing_qr") {
         clearQr();
@@ -101,24 +232,76 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
         for (const group of qr.key.split("-")) { const text = document.createElement("span"); text.textContent = group; el("pairing-key").append(text); }
         el("qr-hint").textContent = "120 秒后失效，请勿分享";
         qrImage.src = `data:image/svg+xml;base64,${btoa(qr.svg)}`; qrImage.hidden = false; el("qr-panel").hidden = false;
-      } else render(await invoke<SessionSnapshot>(name,args));
+        qrButton.setAttribute("aria-expanded", "true");
+      } else {
+        render(await invoke<SessionSnapshot>(name,args));
+        if (name === "revoke_device") {
+          const next = list.querySelector<HTMLButtonElement>('[aria-pressed="true"]') ?? el("manage-empty");
+          next.focus({preventScroll: true});
+        }
+      }
     } catch (error) { notify(String(error)); }
     finally { busy = false; controls(); await refresh(); }
   }
-  el<HTMLInputElement>("wifi-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_session" : "stop_wifi_session", { ip: ip.value }));
+  function setWifi(enabled: boolean) {
+    return enabled ? command("start_session", { ip: ip.value }) : command("stop_wifi_session");
+  }
+  function setBluetooth(enabled: boolean) {
+    return command(enabled ? "start_bluetooth_session" : "stop_bluetooth_session");
+  }
+  list.addEventListener("click", event => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>("button[data-device]");
+    if (!button?.dataset.device || !snapshot) return;
+    selected = button.dataset.device;
+    renderSelection();
+  });
+  el("manage-wifi").addEventListener("click", () => {
+    if (snapshot) void setWifi(!snapshot.wifi_running);
+  });
+  el("manage-bluetooth").addEventListener("click", () => {
+    if (snapshot) void setBluetooth(!snapshot.bluetooth_running);
+  });
+  el("manage-copy").addEventListener("click", async () => {
+    const device = pickDevice();
+    if (!device) return;
+    try {
+      await invoke("copy_chat_text", { text: device.device_id });
+      notify("已复制设备 ID");
+    } catch (error) { notify(String(error)); }
+  });
+  revoke.addEventListener("click", () => {
+    const device = pickDevice();
+    if (!device || busy) return;
+    revokeTarget = device.device_id;
+    revokeDialog.returnValue = "";
+    el("manage-dialog-description").textContent = `解除与「${device.device_name}」的绑定？再次连接时需要重新配对。`;
+    controls();
+    revokeDialog.showModal();
+  });
+  revokeDialog.addEventListener("close", () => {
+    const id = revokeTarget;
+    revokeTarget = "";
+    if (revokeDialog.returnValue === "revoke" && snapshot?.devices.some(device => device.device_id === id)) {
+      void command("revoke_device", { id });
+    }
+  });
+  el<HTMLInputElement>("wifi-enabled").addEventListener("change", event => void setWifi((event.target as HTMLInputElement).checked));
   el("connect-wifi").addEventListener("click",()=>void command("select_transport",{selection:{transport:"wifi",ip:ip.value || null}}));
   el("connect-bluetooth").addEventListener("click",()=>void command("select_transport",{selection:{transport:"bluetooth",ip:null}}));
-  el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void command((event.target as HTMLInputElement).checked ? "start_bluetooth_session" : "stop_bluetooth_session"));
-  el("qr-create").addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
+  el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void setBluetooth((event.target as HTMLInputElement).checked));
+  qrButton.addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
   el("computer-name-save").addEventListener("click",()=>void command("set_device_name",{name:el<HTMLInputElement>("computer-name").value}));
   ip.addEventListener("change", controls);
   const timer = setInterval(() => {
     const remaining = expiry - Math.floor(Date.now()/1000);
     if (expiry && remaining <= 0) clearQr();
-    el("qr-hint").textContent = expiry ? (snapshot?.key_attempts_remaining === 0 ? "配对码查找次数已用完，请重新生成；二维码仍可使用" : `${remaining} 秒后失效，请勿分享`) : "";
+    el("qr-hint").textContent = expiry ? (snapshot?.key_attempts_remaining === 0 ? "配对码查找次数已用完，仍可扫码绑定" : `${remaining} 秒后失效，请勿分享`) : "";
     void refresh();
   },1000);
   window.addEventListener("beforeunload", () => clearInterval(timer), { once:true });
-  if (!native) { el("session-detail").textContent = "界面预览：请使用 Windows 桌面客户端开启连接服务"; el("trusted-devices").textContent = "预览中不读取可信设备"; }
+  if (!native) {
+    el("session-detail").textContent = "连接服务需使用 Windows 客户端";
+    renderDevices([], "无法在浏览器中读取设备");
+  }
   controls(); void refresh();
 }
