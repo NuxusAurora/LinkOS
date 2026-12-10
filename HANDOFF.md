@@ -1,4 +1,4 @@
-2026-12-09 LinkOS 0.2.44/code47 签名候选已通过 #1609。发布状态与载荷摘要见 [0.2.44 发布记录](docs/verification/Release_0.2.44_2026-12-09.md)。
+2026-12-09 LinkOS 0.2.44/code47 签名候选已通过 #1609，主站源站和上海镜像已由 #1611 私有暂存核验。待源站 sudo 授权后切换正式清单。载荷摘要、暂存位置及范围见 [0.2.44 发布记录](docs/verification/Release_0.2.44_2026-12-09.md)。
 
 2026-12-09 Windows 蓝牙配对码答复等待手机读完，WinRT 写入能续写剩余字节。Windows 主窗口各页可拖放给当前在线手机。实现 `08837da9ed59`，第一阶段 #1607 与复用的 #1605 Android 项通过。实体蓝牙、原生 Explorer 拖放与复跑说明见 [RD-139](docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
 
