@@ -1,3 +1,5 @@
+Android 私聊气泡与照片多选（2026-12-10）。在聊天气泡末尾右侧点双方框复制正文。打开「＋ → 图片和视频」，在系统选择器选择最多 20 项并确认。私聊逐项等待收件回执，共享会话向仍成功接收的本批成员继续发送。相关回归使用 `TransferControllerTest`、`ChatConnectionLayoutDeviceTest` 和 `PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos`，复跑命令和实体步骤见 [RD-140](docs/verification/Real_Device_Pending.md#rd-140-android-聊天气泡复制与媒体多选待用户集中真机测试)。
+
 Windows 仅蓝牙与全窗口拖放（2026-12-09）。系统蓝牙配对后，从「添加手机」取得电脑的五位配对码，在手机 LinkOS 输入。设备已绑定时手动选择连接。Windows 主窗口的设备、聊天、设置和工具详情都能拖入文件，松手时发给提示中的手机。复跑命令与实体步骤见 [RD-139](docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
 
 手动连接（2026-12-03）：在设备列表选择已绑定设备连接。检查掉线后重新打开聊天页、切换网络时能否保持断开。多设备发同一文件时，让其中一台等待确认或中途断开，核对其余设备的文件字节与独立回执。回归入口为 PairingControllerTest、SoftBusDeviceTest、AndroidMultiDeviceTest 和 Windows shared_chat 的收件人隔离测试。

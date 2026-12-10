@@ -1654,3 +1654,12 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 - 仅通过蓝牙双向发送约 119 KiB 文件和较大文件，从桌面主窗口设备、聊天、设置、详情的中央及边缘分别拖入，再在悬浮小球复验。核对提示与实际收件手机一致、图片视频入相册、普通文件入 Download/LinkOS、字节与 SHA-256 一致、文件完成后聊天保持。测试多件、取消、收件人切换、传输中断和恢复重传。记录双方版本、硬件、Windows 蓝牙后端、实际通道、比例缩放和失败偏移。待用户集中真机测试。
 
 - #1613 正式 0.2.44/code47 已在 Space 主站和上海镜像发布。使用此版安装包执行上述实体步骤，公网载荷验收见 [0.2.44 发布记录](Release_0.2.44_2026-12-09.md#正式发布)。
+
+## RD-140 Android 聊天气泡复制与媒体多选（待用户集中真机测试）
+
+- 实现 `f43ac62b0757d82eaf2165aed38b8d00bb7fc6ef`，基线 `3e7a17e3`。#1617 通过核心 216 项、双 APK 构建及官方 `LinkOS_API36`（Android 16/API 36，`emulator-5580`）仪器 2 项。运行 `:core:test :app:assembleDebug :app:assembleDebugAndroidTest` 后用 `adb -s emulator-5580 shell am instrument -w -r -e class "dev.linkos.app.ui.ChatConnectionLayoutDeviceTest,dev.linkos.app.ui.PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos" dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。`TransferControllerTest` 检查第二项等待首项确认，以及第二项拒收终态。
+- 深色截图已查看，短句气泡无额外操作行，多行小图标位于最后一行右侧，触摸和无障碍点击交付完整原文。检查了真实系统选择器打开、双项 URI 返回契约及取消。#1615 首轮在旧的自动切设备预期处失败，测试按照现行手动选择规则修订。#1616 随媒体多选范围追加在开测前释放。
+- 被测源码差异 SHA-256 为 `05f536ae4a775e1ecd4f1255ad090c5cf3dd35f0780abcc1824b94188746c004`，双 APK 摘要前缀 `c8b7814fcd77`、`ced38361b6bf`。模拟器已恢复夜间模式后关闭。任务构建、原始记录与截图共 6,425 文件、160,171,406 逻辑字节已清理。
+- 限定解耦复核通过。Compose 仅布局及调用复制回调。选择器管理结果和原收件人，批次只等既有可信文件工作器或共享会话的终态。文件协议、存储和认证仍由原组件管理。
+- 在装有本实现的手机连接已绑定电脑或其他手机，接收短句、换行和长中文消息。在深色、浅色、窄屏和大字号查看气泡，预期复制图标在正文末尾右侧且无单独操作行。点击并粘贴检查完整原文，检查发件状态仍可读。
+- 分别从首页、私聊、共享会话和后台入口打开「图片和视频」，在实体系统相册选中两张照片及一段视频，再确认。对照实际收件数量、目标和 SHA-256，验证取消、仅选一项、共享会话成员拒收或切换窗口。尝试在厂商图库超额选择，预期系统限制或应用显示最多 20 项。私聊中断后确认未发送项停住；共享会话仍向成功接收的成员发送剩余项。记录机型、系统版本、图库、收件设备与实际测试票。

@@ -140,3 +140,9 @@ Android SharedChat.kt 和 Windows shared_chat.rs 面向本次已认证的全部�
 共享会话独立于当前私聊对象。Android `MeshLinks` 按启用的通道建立已绑定邻居连接，蓝牙握手协商 mesh 后再由 `SharedChat` 对各在线组端点发送。Windows `serve_bluetooth` 同样把协商的组网能力交给认证会话路由。用 API36 的 `AndroidPeerBluetoothDeviceTest` 复测关闭 Wi-Fi 策略时的两端私聊、共享文本及各自回执。该测试用本地字节流承载生产蓝牙 TLS/分帧；实体 RFCOMM 射频和 Windows 适配器需另测。
 
 安卓聊天设备栏由 ChatScreen.kt 的 ChatPeerSwitcher 展开。整块顶部 Surface 可切换，正在连接时保留独立取消按钮。顶部即当前项，列表复用同一设备卡，以同一圆角容器连续列出其余已绑定设备（含离线）。共享会话只从页签进入。列表限高可滚动；选中卡按实测坐标移到顶部，列表淡出收起，动画结束重新核对绑定后才切换草稿和会话。返回键可收起。仪器 ChatConnectionLayoutDeviceTest 从图标侧点击，核对离线、已连接与共享会话切换。
+
+### 安卓私聊复制与媒体多选
+
+`ChatScreen.kt` 中的 `ChatBubble` 在消息正文末尾右侧叠放复制按钮。`PhoneLayout.kt` 的 `PhoneSymbol("copy")` 绘制两个方框，按钮使用「复制消息」无障碍名称。右侧避让防止长消息遮挡图标。私聊收件由顶部设备栏标识，私聊发件的送达状态和共享会话的发送者信息沿现有位置显示。更新样式时复用 `onCopy`，由现有应用入口写入剪贴板。消息收发和回执仍由聊天控制器负责。#1617 在 Android 16 深色环境检查了短句、多行末尾与复制回调，实体尺寸和主题见 RD-140。
+
+`MainActivity` 在打开图片和视频选择器前固定私聊或共享会话的收件人。媒体多选的批次生命周期、原始 URI 与逐项回执见 [文件传输](files.md#安卓媒体多选)。

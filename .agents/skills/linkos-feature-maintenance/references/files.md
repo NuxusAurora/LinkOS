@@ -98,7 +98,7 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 
 ## Android 引擎、SAF 与 MediaStore
 
-- 图片和视频入口统一复用 `transfer/ImagePickerContract.kt`：MainActivity 使用 `PickVisualMedia.ImageAndVideo`，优先 AndroidX 原生/系统回退选择器；仅 AndroidX 最终 ACTION_OPEN_DOCUMENT 改为 ACTION_GET_CONTENT + CATEGORY_OPENABLE，保留其 image/*、video/* 双 MIME 限制，避免旧 ACTION_PICK + Images URI 只列照片。普通文件仍 OpenDocument。所有结果共用 sendSelected→AndroidFileAccess.selected→TransferController，不转磁盘路径、不增加媒体读取权限；取消/启动失败复位 pickingFile，保留选择期间会话/草稿与重建规则。Windows `main.rs::send_file(image=true)` 的兼容标志现表示图片和视频，原生标题/合并筛选含原图片格式及 mp4/mov/m4v/mkv/avi/webm/3gp/3g2/mpeg/mpg/wmv/ts/mts/m2ts；结果/取消沿原Hub。不新增协议或状态。聚焦验收仅覆盖 PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos 与双端媒体入口；旧OEM真实图库/双端实收哈希待唯一真机清单。历史2026-09-28图库与会话限制仍见 Floating_Gallery_2026-09-28.md，不自动算作新选择器通过。
+- 图片和视频入口统一复用 `transfer/ImagePickerContract.kt`。Android 选取、发送顺序与回归见 [安卓媒体多选](#安卓媒体多选)。Windows `main.rs::send_file(image=true)` 的兼容标志表示图片和视频，原生标题和合并筛选涵盖原图片格式及 mp4/mov/m4v/mkv/avi/webm/3gp/3g2/mpeg/mpg/wmv/ts/mts/m2ts，结果和取消经原 Hub。
 
 - core `TransferController.kt` 实现可选 SessionExtension；注入 SelectedFile、ReceiveDestination/PendingFile、IO dispatcher/时钟与 autoReceive 策略。通过只读 StateFlow 暴露；不导入 Android ContentResolver 或 Compose。app LinkRuntime 组合，PairingViewModel 借用。
 - 与聊天共享会话时，ChatProtocol.handles 必须经 SessionRouter.controlType 仅读严格信封/type，不得用 PairingProtocol.fields 提前验证文件 size/offset。2026-09-28 真机复现此错误导致 offer/ack 分派前断连；混合 offer/聊天/chunk/ack 回归和修复后双向附件已通过，入口/约束见 chat-bluetooth.md。只组合文件扩展的 USB 引擎测试不覆盖该组合边界。
@@ -123,6 +123,13 @@ UI延续96px小球、现有收件进度及44px操作，不新增设置/长说明
 - `make-transfer-fixture.mjs` 用 ffmpeg 生成 4 秒 MP4 并合法 free atom 填充到 100 MiB。测试 Android `TransferDeviceTest.kt` 使用独立 alias/数据库、私有发送文件与专门 Download/LinkOS/TestReceived；双向保存后核对 SHA，记录耗时、端到端平均吞吐（包括准备/确认/保存）、基线/峰值 PSS（采样100ms）。Windows `sample-transfer-memory.ps1` 每200ms记录测试进程 WorkingSet/Private。
 - 输出 artifacts/sprint3-device：视频、测试主机日志、benchmark.json、windows-memory.csv，均忽略；finally 移除专用 reverse/QR/私有测试文件与测试媒体，不重启 ADB。USB 成功不证明 Wi-Fi、SAF 手动操作或 Compose 外观，三者另行验收。
 - 交付同步 HANDOFF/RUNBOOK/验证文件，按实际证据列未测矩阵：100 MiB USB/Wi-Fi、手机预览/大字体/横屏、系统选择器、磁盘满、掉电残留、网络故障、更多设备。不得提前承诺网速或把构建描述成真机成功。
+
+### 安卓媒体多选
+
+- `ImagePickerContract` 使用 AndroidX `PickMultipleVisualMedia(20)` 和 `ImageAndVideo`，优先系统媒体选择器。最终 `ACTION_OPEN_DOCUMENT` 回退改为 `ACTION_GET_CONTENT`，保留图片、视频 MIME 条件及 `EXTRA_ALLOW_MULTIPLE`。旧图库返回超额时在应用内拒绝整批。普通附件沿用 `OpenDocument`，单项媒体及取消复用 `MainActivity.sendSelected`。
+- `MainActivity` 在启动选择器时记住会话和收件人，处理结果后复位选择器状态。`PairingViewModel` 中的 `MediaSendBatch` 通过 `AndroidFileAccess` 读取已选 URI，持有独立前台 owner 直到本批结束。批次等待期间旋转可保留任务。URI 留在系统授权范围内，文件流、认证会话和中止清理仍由原业务组件管理。界面与批次均使用既有状态和协议。
+- 私聊每项等待 `TransferController.sendToAndWait` 返回当前文件工作器的终态。收到 `complete` 后继续下一项，失败或拒收后停止剩余项。共享会话按 `SharedChat.sendFile` 返回的消息 ID 等待各成员结果，下一项只发给本批仍有成功回执的成员。停止批次等待时，已开始的传输仍由文件控制器按既有方式结束。
+- 更新时按 FIFO 运行 `TransferControllerTest` 和 `PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos`。#1617 验证 Android 16 系统选择器实际可见、两项 URI 结果及取消，核心回归验证等待当前文件收件回执后才提交下一项，以及第二项拒收。厂商图库多选手势、选图后切页和实体文件相同字节验收见 RD-140。
 - 本轮开始联测：USB 双向各 100 MiB 通过（在混合分派修复前）；修复后正式 Wi-Fi txt/PNG/手机回传与蓝牙双向 131073 字节（三块）通过，源/实收 SHA-256 一致，默认免确认。原广播方式蓝牙再次回传生成 `(1)` 且原/新哈希一致、图片同样重名另存；实际图片图库打开已验证。完整 evidence 与剩余项在 `docs/verification/Chat_Bluetooth_2026-09-28.md`，不将小文件结果扩展为蓝牙大文件吞吐保证。
 
 2026-10-01 完成提示：Android TransferIsland与Windows transfer.ts/transfer.css成功状态停留2500ms后淡出1200ms并移除；任务id/phase变化取消旧计时并重新显示，不更改引擎完成状态/文件记录。失败/取消/拒绝仅收起供查看。Windows移除后释放activity-space，淡出时inert，减少动态效果时立即移除；Compose遵循系统动画缩放。保持现有弹性宽度、信息层级和可访问按钮。验证真实Camera2桥的无相册/缓存清理/提示消失及Windows夹具完成→活动恢复，证据Photo_Transfer_Fade_2026-10-01。
