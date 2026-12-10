@@ -4,9 +4,9 @@ Windows 仅蓝牙与全窗口拖放（2026-12-09）。系统蓝牙配对后，�
 
 手动连接（2026-12-03）：在设备列表选择已绑定设备连接。检查掉线后重新打开聊天页、切换网络时能否保持断开。多设备发同一文件时，让其中一台等待确认或中途断开，核对其余设备的文件字节与独立回执。回归入口为 PairingControllerTest、SoftBusDeviceTest、AndroidMultiDeviceTest 和 Windows shared_chat 的收件人隔离测试。
 
-0.2.44/code47 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见 [0.2.44 发布记录](docs/verification/Release_0.2.44_2026-12-09.md#正式发布)。
+0.2.45/code48 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
 
-腾讯云上海镜像目前是 0.2.44/code47。上海的 `/etc/nginx/snippets/linkos-updates.conf` 包含 [镜像清单片段](scripts/server/linkos-tencent-mirror.conf)，复用 `/opt/linkos-updates/{windows,android}/<版本>`。随新版本补镜像时，先核对正式载荷与精确基线的 SHA-256，可用 `scripts/delta-package.py` 的 `apply` 重建。持上海 `/run/lock/aurora-release.lock` 先放置完整的版本目录，再更新独立镜像清单。镜像清单仅改完整包 URL 的域名，旧站 `windows/latest.json` 与 `android/latest.json` 继续分发迁移版本。运行 `nginx -t`，新增或变更配置时重载 Nginx，再验证公网清单、四份全量 SHA-256 和旧清单字节。验收见 [0.2.44 发布记录](docs/verification/Release_0.2.44_2026-12-09.md#正式发布)。
+腾讯云上海镜像目前是 0.2.45/code48。上海的 `/etc/nginx/snippets/linkos-updates.conf` 包含 [镜像清单片段](scripts/server/linkos-tencent-mirror.conf)，复用 `/opt/linkos-updates/{windows,android}/<版本>`。随新版本补镜像时，先核对正式载荷与精确基线的 SHA-256，可用 `scripts/delta-package.py` 的 `apply` 重建。持上海 `/run/lock/aurora-release.lock` 先放置完整的版本目录，再更新独立镜像清单。镜像清单仅改完整包 URL 的域名，旧站 `windows/latest.json` 与 `android/latest.json` 继续分发迁移版本。运行 `nginx -t`，新增或变更配置时重载 Nginx，再验证公网清单、四份全量 SHA-256 和旧清单字节。验收见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
 
 0.2.42 曾在最新清单回退后用 `--resume-staged` 恢复发布。Profile 源站健康检查访问 `127.0.0.1:18782/api/session` 时带 `Host: profile.nuxusaurora.com`。见[0.2.42 发布记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 

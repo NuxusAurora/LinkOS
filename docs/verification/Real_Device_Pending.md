@@ -1657,6 +1657,8 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 
 ## RD-140 Android 聊天气泡复制与媒体多选（待用户集中真机测试）
 
+- 已随正式 [0.2.45/code48](Release_0.2.45_2026-12-10.md#正式发布) 上线，可用该版 APK 进行实体集中验收。
+
 - 实现 `f43ac62b0757d82eaf2165aed38b8d00bb7fc6ef`，基线 `3e7a17e3`。#1617 通过核心 216 项、双 APK 构建及官方 `LinkOS_API36`（Android 16/API 36，`emulator-5580`）仪器 2 项。运行 `:core:test :app:assembleDebug :app:assembleDebugAndroidTest` 后用 `adb -s emulator-5580 shell am instrument -w -r -e class "dev.linkos.app.ui.ChatConnectionLayoutDeviceTest,dev.linkos.app.ui.PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos" dev.linkos.app.test/androidx.test.runner.AndroidJUnitRunner`。`TransferControllerTest` 检查第二项等待首项确认，以及第二项拒收终态。
 - 深色截图已查看，短句气泡无额外操作行，多行小图标位于最后一行右侧，触摸和无障碍点击交付完整原文。检查了真实系统选择器打开、双项 URI 返回契约及取消。#1615 首轮在旧的自动切设备预期处失败，测试按照现行手动选择规则修订。#1616 随媒体多选范围追加在开测前释放。
 - 被测源码差异 SHA-256 为 `05f536ae4a775e1ecd4f1255ad090c5cf3dd35f0780abcc1824b94188746c004`，双 APK 摘要前缀 `c8b7814fcd77`、`ced38361b6bf`。模拟器已恢复夜间模式后关闭。任务构建、原始记录与截图共 6,425 文件、160,171,406 逻辑字节已清理。
@@ -1665,6 +1667,8 @@ API36图片剪贴板是prepared-image验证回调；不算Windows OS粘贴成功
 - 分别从首页、私聊、共享会话和后台入口打开「图片和视频」，在实体系统相册选中两张照片及一段视频，再确认。对照实际收件数量、目标和 SHA-256，验证取消、仅选一项、共享会话成员拒收或切换窗口。尝试在厂商图库超额选择，预期系统限制或应用显示最多 20 项。私聊中断后确认未发送项停住；共享会话仍向成功接收的成员发送剩余项。记录机型、系统版本、图库、收件设备与实际测试票。
 
 ## RD-141 Windows 设备管理（待用户集中真机测试）
+
+- 已随正式 [0.2.45](Release_0.2.45_2026-12-10.md#正式发布) 上线，可用该版 Windows 安装包进行实体集中验收。
 
 - 实现 `58ca9597ab4751972c3add1c0ebcdd6e66e9bcdf`，基线 `8e790ffbe9aa`。#1620 在 Windows 11（构建 26300）及 Edge 158.0.4370.61 上通过 40 项 Node 回归、TS/Vite 生产构建、360/1000px 深浅色四组设备管理夹具及 23 项主窗回归。已查看截图。#1619 的 TypeScript DOM 迭代和夹具加载时序问题在该票修正。七个变更的运行与测试文件综合 SHA-256 `61d63c00c372c0c29c25a0cd3d9d5a6f94751d97bc0708126a9cd64dd5854748`，构建主 JS/CSS 摘要前缀 `9282f33677ea`、`4fd55a09a7a9`。
 - 限定解耦复核通过。页面选择只影响详情，快照由原会话服务提供。开关、配对、复制与解绑沿用现有命令。确认框固定并复核设备 ID，较早的异步快照无法覆盖新命令结果。Edge 夹具覆盖命令调用与视觉，Windows 原生 WebView、系统剪贴板及实体连接待测。
