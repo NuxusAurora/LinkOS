@@ -92,6 +92,7 @@ root.innerHTML=`
     </section>
   </main>
   <nav class="bottom-nav" aria-label="功能"><div class="shell-brand" aria-hidden="true"><span class="shell-brand-mark">L</span>LinkOS</div>${[["devices","设备","device"],["conversation","聊天","chat"],["settings","设置","settings"]].map(([view,title,icon])=>`<button data-view="${view}" ${view==="devices"?'aria-current="page"':''}>${symbol(icon)}<span>${title}</span></button>`).join("")}</nav>
+  <div class="window-drop-target" hidden role="status"></div>
   <div id="toast" class="t-toast toast" role="status" aria-live="polite"></div>`;
 function el<T extends HTMLElement>(selector:string){return document.querySelector<T>(selector)!;}
 const context=createPeerContext();
@@ -137,8 +138,7 @@ function renderDevice(){
   document.querySelectorAll<HTMLElement>(".target-switch").forEach(b=>b.textContent=peer?.device_name??"选择手机");
   document.querySelectorAll<HTMLButtonElement>("[data-send]").forEach(b=>b.disabled=!isTauri()||!available||!peer?.connected||picking);
   el(".home-device").dataset.connected=String(available&&Boolean(route));
-  el(".home-device").dataset.canDrop=String(available&&Boolean(peer?.connected));
-  if(!el(".home-device").classList.contains("drag-over"))el(".device-drop-status").textContent=available&&peer?.connected?"拖入文件，发送到此手机":"连接手机后可拖入文件";
+  el(".device-drop-status").textContent=available&&peer?.connected?"拖入窗口即可发送":"连接手机后可拖入文件";
   updateRecent();
 }
 let peerKey="";
@@ -168,11 +168,15 @@ const chat=mountChat(el("#chat"),toast,false,undefined,()=>openTool("pairing-pag
 const recent=mountRecentFiles(el("#home-recent-files"),el<HTMLButtonElement>(".recent-refresh"),context,paths=>chat.dropped(paths),toast,()=>available);
 updateRecent=recent.update;
 const drop=createDeviceDrop({
-  target:()=>{const peer=context.snapshot();return view==="devices"&&!document.querySelector("dialog[open]")&&available&&peer.devices.some(d=>d.device_id===peer.selected&&d.connected)?peer.selected:"";},
-  bounds:()=>el(".home-device").getBoundingClientRect(),
-  scale:()=>window.devicePixelRatio,
-  highlight:active=>{el(".home-device").classList.toggle("drag-over",active);el(".device-drop-status").textContent=active?"松开发送到此手机":el(".home-device").dataset.canDrop==="true"?"拖入文件，发送到此手机":"连接手机后可拖入文件";},
-  send:async(paths,device)=>{if(context.snapshot().selected!==device){toast("接收手机已变化，请重新拖入");return;}await chat.dropped(paths,true);},
+  target:()=>{const peer=context.snapshot();return available&&peer.devices.some(d=>d.device_id===peer.selected&&d.connected)?peer.selected:"";},
+  highlight:active=>{
+    const hint=el(".window-drop-target");
+    hint.hidden=!active;
+    const {devices,selected}=context.snapshot();
+    const message=active?`松开发送到 ${devices.find(d=>d.device_id===selected)?.device_name??"当前手机"}`:"";
+    if(hint.textContent!==message)hint.textContent=message;
+  },
+  send:(paths,device)=>chat.dropped(paths,true,device),
   notify:toast
 });
 const stopDrop=isTauri()?getCurrentWebviewWindow().onDragDropEvent(event=>drop.handle(event.payload)).catch(e=>{toast(String(e));return()=>{};}):Promise.resolve(()=>{});

@@ -26,6 +26,7 @@
     ]
   },
   "routing_contract": "pairing-v1.json routing and optional alternate_endpoint; application switches do not toggle OS radios.",
+  "windows_numeric_lookup": "The separate RFCOMM key lookup socket carries the existing two line-delimited PAKE rounds. After writing the offer, keep the socket alive until client EOF or the existing 15-second bootstrap deadline. A local buffer flush alone does not confirm delivery. The client closes the lookup socket after reading the offer and establishes pinned TLS on a fresh socket.",
   "listing_contract": "Authenticated directory pages, including the complete envelope, remain within the 4096-byte text limit. Large directories use next-offset pagination; other controls and authentication retain the same limit.",
   "optional_name_sync": "Pinned TLS ALPN linkos-name-sync-v1 or linkos-content-v1; only if selected, exchange authenticated device_name per pairing-v1.json after ready and after local rename. New clients prefer content then name-sync; old clients retain original frames. Content ALPN additionally permits transfer-v1 offer.content under existing clipboard/receive consent; no identity/permission changes.",
   "optional_resume_offer": "Prefer linkos-mesh-resume-offer-v1 on PC-phone and linkos-android-mesh-resume-offer-v1 on Android peers. Each implies its prior mesh capabilities, then falls back to prior ALPN entries. Only authenticated ordinary transfer-v1 offers use the new resume flag. Framing, permissions, limits and pinning are unchanged.",

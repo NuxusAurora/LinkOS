@@ -510,6 +510,14 @@ async fn bluetooth_bootstrap<S:tokio::io::AsyncRead+tokio::io::AsyncWrite+Unpin>
         stream.write_all(format!("{offer}\n").as_bytes()).await.map_err(|_|"蓝牙查找中断")?;
         stream.flush().await.map_err(|_|"蓝牙查找中断")?;
     }
+    // The duplex flush only reaches the local RFCOMM bridge. Keep the bridge
+    // alive until the client has read the offer and closed this lookup socket.
+    let mut extra = [0u8; 1];
+    match stream.read(&mut extra).await {
+        Ok(0) => {}
+        Ok(_) => return Err("蓝牙查找已结束".into()),
+        Err(_) => return Err("蓝牙查找中断".into()),
+    }
     Ok(None)
 }
 

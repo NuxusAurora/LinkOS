@@ -135,14 +135,17 @@ async fn bluetooth_key_bootstrap_and_quota_share_the_ticket() {
     let mut t=ticket(&"a".repeat(64),"bt://02:12:34:56:78:9A/linkos");t.key=Zeroizing::new("01234".into());
     shared.lock().unwrap().ticket=Some(t);
     let(client,server)=tokio::io::duplex(4096);let state=shared.clone();
-    let task=tokio::spawn(async move {assert!(bluetooth_bootstrap(server,&state).await.unwrap().is_none());});
+    let mut task=tokio::spawn(async move {assert!(bluetooth_bootstrap(server,&state).await.unwrap().is_none());});
     let mut client=BufReader::new(client);
     let c=kp::Client::new("01234",&protocol::random().unwrap());
     client.write_all(format!("{}\n",c.request()).as_bytes()).await.unwrap();client.flush().await.unwrap();
     let mut challenge=String::new();client.read_line(&mut challenge).await.unwrap();
     client.write_all(format!("{}\n",c.finish(&challenge)).as_bytes()).await.unwrap();client.flush().await.unwrap();
     let mut offer=String::new();client.read_line(&mut offer).await.unwrap();
-    assert_eq!(c.open(&challenge,&offer).endpoint,"bt://02:12:34:56:78:9A/linkos");task.await.unwrap();
+    assert_eq!(c.open(&challenge,&offer).endpoint,"bt://02:12:34:56:78:9A/linkos");
+    assert!(timeout(Duration::from_millis(25), &mut task).await.is_err());
+    drop(client);
+    timeout(Duration::from_secs(2), task).await.unwrap().unwrap();
     // Wrong password and source cannot release the pin/token; all transports share five starts.
     for i in 0..4 {
         let wrong=kp::Client::new("01235",&protocol::random().unwrap());let request=wrong.request();
@@ -159,7 +162,7 @@ async fn bluetooth_key_bootstrap_and_quota_share_the_ticket() {
     assert!(shared.lock().unwrap().key_message(&c.request(),"udp-peer").is_err());
     shared.lock().unwrap().fault=Some("disk fault".into());
     assert!(shared.lock().unwrap().key_message(&c.request(),"udp-peer").is_err());
-    drop(client);drop(service);drop(shared);std::fs::remove_dir_all(dir).unwrap();
+    drop(service);drop(shared);std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[tokio::test]
@@ -876,21 +879,23 @@ async fn dual_routes_share_trust_replace_stale_session_and_stop_independently() 
 }
 
 #[tokio::test]
-async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
+async fn raw_tls_without_http_sends_and_receives_full_file_chunks_and_keeps_chat() {
     use crate::transfer_protocol::{self as fp,Control};
     use sha2::{Digest,Sha256};
     let dir=temp_dir("raw-tls");let received=dir.join("Received");
     let identity=Identity::load(&dir,vec!["127.0.0.1".into()]).unwrap();
     let ticket=ticket(&identity.id,"bt://02:12:34:56:78:9A/linkos");let token=ticket.qr.token.clone();
     let files=crate::transfer::Hub::new(dir.clone(),received.clone());
+    let sender=files.clone();
     let test_video=Arc::new(crate::screen_video::Hub::default());
     let shared=Arc::new(Mutex::new(Shared{mesh:Arc::default(),reverse_desktop:crate::reverse_desktop::Hub::new(),games:crate::games::Hub::new(dir.clone()),modules:crate::optional_modules::Hub::new(dir.clone()),own_name:watch::channel("Test PC".into()).0,notifications:crate::notifications::Hub::new(),audio:Arc::new(crate::audio_share::Hub::default()),video:test_video.clone(),mirror:crate::mirror::Hub::new(test_video),screen:Arc::new(crate::screen::Hub::default()),peripherals:crate::peripherals::Hub::new(dir.clone(),files.clone()),clipboard:crate::clipboard::Hub::new(Arc::new(crate::clipboard::Unavailable)),slots:Arc::new(Semaphore::new(16)),chat:Arc::new(crate::chat::Hub::default()),files,trust:TrustStore::open(dir.join("trusted_devices.json")).unwrap(),ticket:Some(ticket),sessions:BTreeMap::new(),fault:None}));
     let (client,server)=tokio::io::duplex(131072);let acceptor=TlsAcceptor::from(identity.config);let server_id=identity.id.clone();let shared_server=shared.clone();
     let task=tokio::spawn(async move {
         let stream=bluetooth_bootstrap(server,&shared_server).await.unwrap().unwrap();
         let tls=acceptor.accept(stream).await.unwrap();
-        let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,None).await;
-        authenticated(ws,server_id,shared_server,watch::channel(0).0,"蓝牙").await
+        let config=WebSocketConfig::default().max_message_size(Some(fp::CHUNK+fp::HEADER)).max_frame_size(Some(fp::CHUNK+fp::HEADER));
+        let ws=WebSocketStream::from_raw_socket(tls,tokio_tungstenite::tungstenite::protocol::Role::Server,Some(config)).await;
+        authenticated_experience(ws,server_id,shared_server,watch::channel(0).0,"蓝牙",false,false,true).await
     });
     let mut roots=rustls::RootCertStore::empty();roots.add(identity.certificate).unwrap();
     let cfg=rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider())).with_protocol_versions(&[&rustls::version::TLS13]).unwrap().with_root_certificates(roots).with_no_client_auth();
@@ -901,12 +906,43 @@ async fn raw_tls_without_http_authenticates_chats_and_auto_receives() {
     let device=protocol::fingerprint(&protocol::decode(&auth.public_key).unwrap());assert!(shared.lock().unwrap().trust.receives_automatically(&device));
     ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"00112233445566778899aabbccddeeff","text":"蓝牙会话文本"}).to_string().into())).await.unwrap();
     assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
-    let id="a".repeat(32);let bytes=b"trusted auto receive";
-    ws.send(Message::Text(Control::Offer{resume:false, content:None,v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(bytes))}.text().into())).await.unwrap();
+    let id="a".repeat(32);
+    let bytes: Vec<u8>=(0..122_187).map(|n| (n % 251) as u8).collect();
+    ws.send(Message::Text(Control::Offer{resume:false, content:None,v:1,id:id.clone(),name:"auto.txt".into(),size:bytes.len() as u64,sha256:format!("{:x}",Sha256::digest(&bytes))}.text().into())).await.unwrap();
     assert!(matches!(file_control(&mut ws).await,Control::Accept{..}));
-    ws.send(Message::Binary(fp::chunk(&id,0,bytes).unwrap().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Ack{..}));
+    for (index, payload) in bytes.chunks(fp::CHUNK).enumerate() {
+        let offset=(index*fp::CHUNK) as u64;
+        ws.send(Message::Binary(fp::chunk(&id,offset,payload).unwrap().into())).await.unwrap();
+        assert!(matches!(file_control(&mut ws).await,Control::Ack{offset: ack,..} if ack==offset+payload.len() as u64));
+    }
     ws.send(Message::Text(Control::Finish{v:1,id}.text().into())).await.unwrap();assert!(matches!(file_control(&mut ws).await,Control::Complete{..}));
     assert_eq!(std::fs::read(received.join("auto.txt")).unwrap(),bytes);
+    let source=dir.join("send.txt");
+    std::fs::write(&source,&bytes).unwrap();
+    sender.save_to_phone(&device,source).unwrap();
+    let Control::Offer{id,size,content:Some(content),..}=file_control(&mut ws).await else {panic!("expected outgoing save offer")};
+    assert_eq!(size,bytes.len() as u64);
+    assert_eq!(content.purpose,"save");
+    ws.send(Message::Text(Control::Accept{v:1,id:id.clone()}.text().into())).await.unwrap();
+    let mut written=0;
+    while written<bytes.len() {
+        let frame=timeout(Duration::from_secs(5),ws.next()).await.unwrap().unwrap().unwrap().into_data();
+        let (chunk_id,offset,payload)=fp::decode(&frame).unwrap();
+        assert_eq!(chunk_id,id);
+        assert_eq!(offset,written as u64);
+        assert_eq!(payload,&bytes[written..written+payload.len()]);
+        written+=payload.len();
+        ws.send(Message::Text(Control::Ack{v:1,id:id.clone(),offset:written as u64}.text().into())).await.unwrap();
+    }
+    assert!(matches!(file_control(&mut ws).await,Control::Finish{..}));
+    ws.send(Message::Text(Control::Complete{v:1,id}.text().into())).await.unwrap();
+    timeout(Duration::from_secs(5),async {
+        while !sender.snapshot().tasks.iter().any(|row|row.name=="send.txt"&&row.phase=="completed") {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }).await.unwrap();
+    ws.send(Message::Text(serde_json::json!({"v":1,"type":"chat","id":"10112233445566778899aabbccddeeff","text":"传完文件后继续聊天"}).to_string().into())).await.unwrap();
+    assert!(matches!(crate::chat::Control::parse(&ws.next().await.unwrap().unwrap().into_text().unwrap()).unwrap(),crate::chat::Control::Ack{..}));
     ws.close(None).await.unwrap();timeout(Duration::from_secs(5),task).await.unwrap().unwrap().unwrap();
     assert!(dir.starts_with(std::env::temp_dir()) && dir.file_name().unwrap().to_string_lossy().starts_with("linkos-raw-tls-"));std::fs::remove_dir_all(dir).unwrap();
 }

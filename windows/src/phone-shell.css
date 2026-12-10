@@ -64,9 +64,9 @@ main.phone-shell { width:100%;max-width:720px;margin:0 auto;padding:12px 0 108px
 .shell-brand { display:none; }
 .workspace-primary,.workspace-secondary { min-width:0; }
 .device-drop-status { margin:0 20px 18px;color:var(--shell-secondary);font-size:12px;line-height:1.5; }
-.home-device { border:1px solid var(--shell-line);transition:border-color 120ms,background-color 120ms; }
-.home-device.drag-over { border:2px solid var(--shell-accent);background:var(--shell-tonal); }
-.home-device.drag-over .device-drop-status { color:var(--shell-accent);font-weight:600; }
+.home-device { border:1px solid var(--shell-line); }
+.window-drop-target { position:fixed;inset:8px;z-index:21;pointer-events:none;display:flex;align-items:center;justify-content:center;padding:16px;border:2px solid var(--shell-accent);border-radius:14px;background:color-mix(in srgb,var(--shell-bg) 85%,transparent);color:var(--shell-ink);font-size:16px;font-weight:600;text-align:center;overflow-wrap:anywhere; }
+.window-drop-target[hidden] { display:none; }
 .home-device[data-connected="true"] .current-device-status { color:#267046; }
 .home-recent { margin-top:26px; }
 .workspace-heading { display:flex;align-items:center;gap:16px;min-height:44px;margin-bottom:6px; }

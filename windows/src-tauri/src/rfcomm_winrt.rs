@@ -1,3 +1,4 @@
+use std::future::Future;
 use tokio::{io::{AsyncReadExt,AsyncWriteExt,DuplexStream},sync::mpsc,task::JoinHandle};
 use windows::{core::{GUID,HSTRING},Devices::{Bluetooth::{BluetoothAdapter,Rfcomm::{RfcommServiceId,RfcommServiceProvider}},Radios::RadioState},Foundation::TypedEventHandler,Networking::Sockets::{StreamSocket,StreamSocketListener,StreamSocketListenerConnectionReceivedEventArgs,SocketProtectionLevel},Storage::Streams::{DataReader,DataWriter,InputStreamOptions}};
 pub struct Listener {provider:RfcommServiceProvider,listener:StreamSocketListener,token:i64}
@@ -24,16 +25,68 @@ impl Listener {
 }
 pub struct Bridge {socket:StreamSocket,tasks:Vec<JoinHandle<()>>}
 impl Drop for Bridge {fn drop(&mut self){for t in &self.tasks {t.abort()};let _=self.socket.Close();}}
+
+async fn write_all<F: Future<Output = Result<usize, String>>>(
+    mut bytes: &[u8],
+    mut write: impl FnMut(&[u8]) -> F,
+) -> Result<(), String> {
+    while !bytes.is_empty() {
+        let written = write(bytes).await?;
+        if written == 0 || written > bytes.len() {
+            return Err("蓝牙输出未能继续".into());
+        }
+        bytes = &bytes[written..];
+    }
+    Ok(())
+}
+
 pub fn bridge(socket:StreamSocket)->Result<(DuplexStream,Bridge),String>{
     let reader=DataReader::CreateDataReader(&socket.InputStream().map_err(|e|format!("蓝牙输入不可用（0x{:08X}）", e.code().0 as u32))?).map_err(|e|format!("蓝牙输入不可用（0x{:08X}）", e.code().0 as u32))?;
     reader.SetInputStreamOptions(InputStreamOptions::Partial).map_err(|e|format!("蓝牙输入配置失败（0x{:08X}）", e.code().0 as u32))?;
-    let writer=DataWriter::CreateDataWriter(&socket.OutputStream().map_err(|e|format!("蓝牙输出不可用（0x{:08X}）", e.code().0 as u32))?).map_err(|e|format!("蓝牙输出不可用（0x{:08X}）", e.code().0 as u32))?;
+    socket.OutputStream().map_err(|e|format!("蓝牙输出不可用（0x{:08X}）", e.code().0 as u32))?;
     let(stream,pump)=tokio::io::duplex(131072);let(mut read,mut write)=tokio::io::split(pump);let incoming=socket.clone();let outgoing=socket.clone();
     let a=tokio::spawn(async move{let run=async{
         loop {let n=reader.LoadAsync(65536)?.await?;if n==0 {break}let mut data=vec![0;n as usize];reader.ReadBytes(&mut data)?;if write.write_all(&data).await.is_err(){break}}
-        Ok::<_,windows::core::Error>(())};let _=run.await;let _=incoming.Close();});
-    let b=tokio::spawn(async move{let run=async{
-        let mut data=vec![0;65536];loop{let Ok(n)=read.read(&mut data).await else{break};if n==0 {break}writer.WriteBytes(&data[..n])?;if writer.StoreAsync()?.await?!=n as u32 {break}}
-        Ok::<_,windows::core::Error>(())};let _=run.await;let _=outgoing.Close();});
+        Ok::<_,windows::core::Error>(())};let _=run.await;let _=write.shutdown().await;let _=incoming.Close();});
+    let b = tokio::spawn(async move {
+        let mut data = vec![0; 16 * 1024];
+        while let Ok(n) = read.read(&mut data).await {
+            if n == 0 { break; }
+            let result = write_all(&data[..n], |remaining| {
+                // Only the operation outlives the synchronous, apartment-bound interfaces.
+                let begin_write = || {
+                    let writer = DataWriter::new()?;
+                    writer.WriteBytes(remaining)?;
+                    let buffer = writer.DetachBuffer()?;
+                    outgoing.OutputStream()?.WriteAsync(&buffer)
+                };
+                let operation = begin_write().map_err(|error| error.to_string());
+                async move {
+                    operation?.await.map(|count| count as usize).map_err(|error| error.to_string())
+                }
+            }).await;
+            if result.is_err() { break; }
+        }
+        let _ = outgoing.Close();
+    });
     Ok((stream,Bridge{socket,tasks:vec![a,b]}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_all;
+    use std::future::ready;
+
+    #[tokio::test]
+    async fn short_socket_writes_send_the_unwritten_suffix() {
+        let input: Vec<u8> = (0..16 * 1024).map(|n| (n % 251) as u8).collect();
+        let mut received = Vec::new();
+        write_all(&input, |remaining| {
+            let written = remaining.len().min(997);
+            received.extend_from_slice(&remaining[..written]);
+            ready(Ok(written))
+        }).await.unwrap();
+        assert_eq!(received, input);
+        assert!(write_all(&input, |_| ready(Ok(0))).await.is_err());
+    }
 }
