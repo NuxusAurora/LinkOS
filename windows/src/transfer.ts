@@ -70,7 +70,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
         const wrapper=document.createElement("div");wrapper.className="receive-policy";
         const name=document.createElement("strong");name.textContent=d.device_name;
         const auto=document.createElement("label");auto.className="auto-receive";const checkbox=document.createElement("input");checkbox.type="checkbox";checkbox.checked=!d.permissions.includes("files_require_confirmation");checkbox.disabled=busy;
-        checkbox.onchange=()=>void command("file_auto_receive",{id:d.device_id,enabled:checkbox.checked});auto.append(checkbox,document.createTextNode("自动接收此手机"));wrapper.append(name,auto);list.append(wrapper);
+        checkbox.onchange=()=>void command("file_auto_receive",{id:d.device_id,enabled:checkbox.checked});auto.append(checkbox,document.createTextNode("自动接收此设备"));wrapper.append(name,auto);list.append(wrapper);
         if(d.speed_detail!=null){
           const button=document.createElement("button");button.className="secondary";button.textContent="局域网测速";
           button.onclick=()=>void command("lan_speed_start",{device:d.device_id});wrapper.append(button);
@@ -78,8 +78,8 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
         }
       }
     }
-    if(!shownDevices.length)el("file-devices").textContent="绑定手机后可设置自动接收。";
-    el("file-device-count").textContent=selected===undefined?`${devices.filter(d=>d.connected).length} 台已连接`:shownDevices[0]?.device_name??"尚未选择手机";
+    if(!shownDevices.length)el("file-devices").textContent="绑定设备后可设置自动接收。";
+    el("file-device-count").textContent=selected===undefined?`${devices.filter(d=>d.connected).length} 台已连接`:shownDevices[0]?.device_name??"尚未选择设备";
     el("received-path").textContent=files.received_dir;
     el("history-error").hidden=!files.detail;el("history-error").textContent=files.detail??"";
     focused=tasks.filter(t=>t.id&&!t.history).sort((a,b)=>Number(active(b))-Number(active(a)) || b.updated_at-a.updated_at)[0];
@@ -137,7 +137,7 @@ export function mountTransfers(host:HTMLElement,notify:(s:string)=>void,context?
     controls();
   }
   async function refresh() {if(!native)return;try {const [session,files]=await Promise.all([invoke<{devices:Device[]}>("session_status"),invoke<Files>("transfer_status")]);render(session.devices,files);}catch {devices=[];controls();el("file-device-count").textContent="状态读取失败";}}
-  if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定手机后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
+  if(!native) {el("received-path").textContent="请在 Windows 桌面客户端中查看";el("file-device-count").textContent="界面预览";el("file-devices").textContent="绑定设备后可设置自动接收。";el("file-history").textContent="还没有文件记录";}
   const unsubscribe=context?.subscribe(()=>{deviceKey="";historyKey="";render(devices,latestFiles);});
   controls();void refresh();const timer=setInterval(()=>void refresh(),500);
   window.addEventListener("beforeunload",()=>{thumbnails.dispose();window.removeEventListener("keydown",locationShortcut);spacing.disconnect();clearInterval(timer);clearTimeout(collapse);clearTimeout(dismiss);clearTimeout(closeTimer);unsubscribe?.();},{once:true});

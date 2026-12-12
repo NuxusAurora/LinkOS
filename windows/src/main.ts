@@ -50,14 +50,14 @@ const root=document.querySelector<HTMLDivElement>("#app")!;
 root.innerHTML=`
   <main id="main" class="phone-shell">
     <section id="devices" class="shell-page" aria-label="设备">
-      <header class="shell-header"><h1 tabindex="-1">设备</h1><button class="shell-text" data-add>＋ 添加手机</button></header>
+      <header class="shell-header"><h1 tabindex="-1">设备</h1><button class="shell-text" data-add>＋ 添加设备</button></header>
       <div class="shell-content home-workspace">
         <div class="workspace-primary">
-        <div class="home-device" aria-label="当前接收手机">
-          <button class="device-summary" data-open="pairing-page">${symbol("phone")}<span><strong id="device-name">添加手机</strong><small class="current-device-status" role="status" aria-live="polite">扫码或输入五位配对码</small></span><span class="shell-chevron" aria-hidden="true">›</span></button>
-          <label class="device-choice" hidden>当前手机<select id="current-device" aria-label="当前手机"></select></label>
+        <div class="home-device" aria-label="当前接收设备">
+          <button class="device-summary" data-open="pairing-page">${symbol("phone")}<span><strong id="device-name">添加设备</strong><small class="current-device-status" role="status" aria-live="polite">扫码或输入五位配对码</small></span><span class="shell-chevron" aria-hidden="true">›</span></button>
+          <label class="device-choice" hidden>当前设备<select id="current-device" aria-label="当前设备"></select></label>
           <div class="home-send"><button data-send="image">发图片和视频</button><button class="secondary" data-send="file">发文件</button></div>
-          <p class="device-drop-status" role="status">连接手机后可拖入文件</p>
+          <p class="device-drop-status" role="status">连接设备后可拖入文件</p>
         </div>
         <div id="reverse-desktop"></div>
         <section class="home-recent" aria-labelledby="recent-title"><div class="workspace-heading"><h2 id="recent-title">最近文件</h2><button class="shell-text recent-refresh" aria-label="刷新最近文件">刷新</button></div><div id="home-recent-files"></div></section>
@@ -79,7 +79,7 @@ root.innerHTML=`
       </div>
     </section>
     <section id="conversation" class="shell-page" aria-label="聊天" hidden>
-      <header class="shell-header"><h1 tabindex="-1">聊天</h1><button class="shell-text target-switch" data-select-device>选择手机</button></header><div class="shell-content"><div id="chat"></div></div>
+      <header class="shell-header"><h1 tabindex="-1">聊天</h1><button class="shell-text target-switch" data-select-device>选择设备</button></header><div class="shell-content"><div id="chat"></div></div>
     </section>
     <section id="settings" class="shell-page" aria-label="设置" hidden>
       <header class="shell-header"><h1 tabindex="-1">设置</h1></header>
@@ -87,7 +87,7 @@ root.innerHTML=`
       <h2 class="shell-section-title">应用</h2><div class="shell-group">${row("手机应用更新","phone-update","phone")}${row("电脑应用更新","desktop-update","update")}</div><h2 class="shell-section-title">启动与控制</h2><div class="shell-group" id="system-settings"></div><h2 class="shell-section-title">可选组件</h2><div class="shell-group" id="optional-modules"></div><h2 class="shell-section-title">系统集成</h2><div class="shell-group" id="shell-send-settings"></div></div>
     </section>
     <section id="detail" class="shell-page" aria-labelledby="detail-title" hidden>
-      <header class="shell-header detail-header"><button class="shell-back" aria-label="返回">${symbol("back")}</button><h1 id="detail-title" tabindex="-1"></h1><button class="shell-text target-switch" data-select-device>选择手机</button></header>
+      <header class="shell-header detail-header"><button class="shell-back" aria-label="返回">${symbol("back")}</button><h1 id="detail-title" tabindex="-1"></h1><button class="shell-text target-switch" data-select-device>选择设备</button></header>
       <div class="shell-content detail-content"><div id="screen-tools" hidden></div><div id="audio-tools" hidden></div><div id="album-backup" hidden></div><div id="games" hidden></div><div id="peripherals" hidden></div><div id="files" hidden></div><div id="clipboard-tools" hidden></div><div id="notifications" hidden></div><div id="pairing-page" hidden><section id="pairing" class="pairing" aria-label="绑定与安全连接"></section></div><div id="phone-update" hidden></div><div id="desktop-update" hidden></div></div>
     </section>
   </main>
@@ -130,15 +130,18 @@ el("[data-add]").onclick=()=>{openTool("pairing-page",el("[data-add]"));el<HTMLB
 document.querySelectorAll<HTMLButtonElement>("[data-select-device]").forEach(b=>b.onclick=()=>{navigate("devices");if(!el(".device-choice").hidden)select.focus();else el(".device-summary").focus();});
 function renderDevice(){
   const {devices,selected}=context.snapshot(),peer=devices.find(d=>d.device_id===selected);
-  el("#device-name").textContent=peer?.device_name??"添加手机";
-  el("#device-name").title=peer?.device_name??"添加手机";
+  const icon=el(".device-summary .shell-symbol");
+  const kind=peer?.pc_address?"device":"phone";
+  if(icon.dataset.kind!==kind){icon.innerHTML=paths[kind];icon.dataset.kind=kind;}
+  el("#device-name").textContent=peer?.device_name??"添加设备";
+  el("#device-name").title=peer?.device_name??"添加设备";
   const route=visibleTransport(peer);
-  el(".current-device-status").textContent=!available&&isTauri()?"连接状态暂不可用":route?`已连接 · ${route}`:peer?"未连接":"扫码或输入五位配对码";
+  el(".current-device-status").textContent=!available&&isTauri()?"连接状态暂不可用":route?`${peer?.pc_address?"电脑 · ":""}已连接 · ${route}`:peer?"未连接":"扫码或输入五位配对码";
   el(".device-choice").hidden=devices.length<2;
-  document.querySelectorAll<HTMLElement>(".target-switch").forEach(b=>b.textContent=peer?.device_name??"选择手机");
+  document.querySelectorAll<HTMLElement>(".target-switch").forEach(b=>b.textContent=peer?.device_name??"选择设备");
   document.querySelectorAll<HTMLButtonElement>("[data-send]").forEach(b=>b.disabled=!isTauri()||!available||!peer?.connected||picking);
   el(".home-device").dataset.connected=String(available&&Boolean(route));
-  el(".device-drop-status").textContent=available&&peer?.connected?"拖入窗口即可发送":"连接手机后可拖入文件";
+  el(".device-drop-status").textContent=available&&peer?.connected?"拖入窗口即可发送":"连接设备后可拖入文件";
   updateRecent();
 }
 let peerKey="";
@@ -173,7 +176,7 @@ const drop=createDeviceDrop({
     const hint=el(".window-drop-target");
     hint.hidden=!active;
     const {devices,selected}=context.snapshot();
-    const message=active?`松开发送到 ${devices.find(d=>d.device_id===selected)?.device_name??"当前手机"}`:"";
+    const message=active?`松开发送到 ${devices.find(d=>d.device_id===selected)?.device_name??"当前设备"}`:"";
     if(hint.textContent!==message)hint.textContent=message;
   },
   send:(paths,device)=>chat.dropped(paths,true,device),

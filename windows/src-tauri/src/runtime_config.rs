@@ -32,7 +32,7 @@ impl RuntimeConfig {
         for name in ["state","webview","received","fixtures","logs"] {
             let path=root.join(name);reject_links(&path)?;fs::create_dir_all(&path).map_err(|e|e.to_string())?;
         }
-        for name in ["state/identity.dpapi","state/trusted_devices.json","state/transfer-settings.json","state/connection-settings.json","runtime.json","runtime.pending"] {reject_links(&root.join(name))?;}
+        for name in ["state/identity.dpapi","state/trusted_devices.json","state/trusted_computers.json","state/trusted_computers.pending","state/transfer-settings.json","state/connection-settings.json","runtime.json","runtime.pending"] {reject_links(&root.join(name))?;}
         Ok(Some(guard))
     }
 }

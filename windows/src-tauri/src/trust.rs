@@ -7,6 +7,8 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 pub struct TrustedDevice {
     pub device_id: String,
     pub device_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pc_address: Option<std::net::Ipv4Addr>,
     pub public_key: String,
     pub last_seen: u64,
     // User-authorized default is automatic reception for authenticated trusted peers.
@@ -19,12 +21,14 @@ pub struct TrustStore { path: PathBuf, devices: BTreeMap<String, TrustedDevice> 
 impl TrustStore {
     pub fn open(path: PathBuf) -> Result<Self, String> {
         let mut devices = BTreeMap::new();
-        if path.exists() {
-            if fs::metadata(&path).map_err(|_| "信任文件无法读取")?.len() > 131072 { return Err("信任文件过大".into()); }
-            let file: FileData = serde_json::from_slice(&fs::read(&path).map_err(|_| "信任文件无法读取")?).map_err(|_| "信任文件损坏；服务已关闭，请保留文件后处理")?;
+        // Keep desktop-only grants out of the mobile file, including for older releases.
+        for (file_path,desktop) in [(path.clone(),false),(path.with_file_name("trusted_computers.json"),true)] {
+            if !file_path.try_exists().map_err(|_|"信任文件无法读取")? { continue; }
+            if fs::metadata(&file_path).map_err(|_| "信任文件无法读取")?.len() > 131072 { return Err("信任文件过大".into()); }
+            let file: FileData = serde_json::from_slice(&fs::read(&file_path).map_err(|_| "信任文件无法读取")?).map_err(|_| "信任文件损坏；服务已关闭，请保留文件后处理")?;
             if file.version != 1 || file.devices.len() > 64 { return Err("不支持的信任文件".into()); }
             for d in file.devices {
-                if fingerprint(&public_key(&d.public_key)?) != d.device_id || !valid_name(&d.device_name) || !(d.permissions.is_empty() || d.permissions==["files_auto_receive"] || d.permissions==["files_require_confirmation"]) || devices.contains_key(&d.device_id) {
+                if desktop != d.pc_address.is_some() || devices.len()>=64 || fingerprint(&public_key(&d.public_key)?) != d.device_id || !valid_name(&d.device_name) || !(d.permissions.is_empty() || d.permissions==["files_auto_receive"] || d.permissions==["files_require_confirmation"]) || devices.contains_key(&d.device_id) {
                     return Err("信任文件校验失败".into());
                 }
                 devices.insert(d.device_id.clone(), d);
@@ -33,6 +37,7 @@ impl TrustStore {
         Ok(Self { path, devices })
     }
     pub fn list(&self) -> Vec<TrustedDevice> { self.devices.values().cloned().collect() }
+    pub fn mobile(&self, id:&str)->bool { self.devices.get(id).is_some_and(|d|d.pc_address.is_none()) }
     pub fn contains(&self, id: &str) -> bool { self.devices.contains_key(id) }
     pub fn permissions(&self,id:&str)->Vec<String> {self.devices.get(id).map(|d|d.permissions.clone()).unwrap_or_default()}
     pub fn receives_automatically(&self,id:&str)->bool {self.contains(id) && !self.permissions(id).iter().any(|p|p=="files_require_confirmation")}
@@ -41,16 +46,22 @@ impl TrustStore {
     }
     pub fn save(&mut self, device: TrustedDevice) -> Result<(), String> {
         let mut next = self.devices.clone();
+        let desktop=device.pc_address.is_some();
+        if self.devices.get(&device.device_id).is_some_and(|old|old.pc_address.is_some()!=desktop) {return Err("设备类型不匹配".into())}
         next.insert(device.device_id.clone(), device);
         if next.len() > 64 { return Err("最多绑定 64 个设备".into()); }
-        self.persist(&next)?; self.devices = next; Ok(())
+        self.persist(&next,desktop)?; self.devices = next; Ok(())
     }
     pub fn remove(&mut self, id: &str) -> Result<(), String> {
-        let mut next = self.devices.clone(); next.remove(id);
-        self.persist(&next)?; self.devices = next; Ok(())
+        let mut next = self.devices.clone();
+        let Some(removed)=next.remove(id) else {return Ok(())};
+        let desktop=removed.pc_address.is_some();
+        self.persist(&next,desktop)?; self.devices = next; Ok(())
     }
-    fn persist(&self, devices: &BTreeMap<String, TrustedDevice>) -> Result<(), String> {
-        atomic_write(&self.path, &serde_json::to_vec_pretty(&FileData { version: 1, devices: devices.values().cloned().collect() }).map_err(|_| "信任编码失败")?)
+    fn persist(&self, devices: &BTreeMap<String, TrustedDevice>, desktop:bool) -> Result<(), String> {
+        let path=if desktop {self.path.with_file_name("trusted_computers.json")} else {self.path.clone()};
+        let devices=devices.values().filter(|d|d.pc_address.is_some()==desktop).cloned().collect();
+        atomic_write(&path, &serde_json::to_vec_pretty(&FileData { version: 1, devices }).map_err(|_| "信任编码失败")?)
     }
 }
 pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {

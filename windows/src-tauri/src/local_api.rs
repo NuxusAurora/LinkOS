@@ -116,6 +116,8 @@ fn route(request:&Request,body:&[u8])->Result<Command,u16>{
         ("PUT","/v1/notifications/configuration")=>serde_json::from_slice(body).map(Command::NotificationConfigure).map_err(|_|400),
         ("POST","/v1/notifications/action")=>serde_json::from_slice(body).map(Command::NotificationAction).map_err(|_|400),
         ("GET","/v1/chat")=>Ok(Command::ChatStatus),
+        ("POST","/v1/pc/invite")=>serde_json::from_slice::<serde_json::Map<String,Value>>(body).map_err(|_|400).and_then(|m|if m.is_empty(){Ok(Command::PcInvite)}else{Err(400)}),
+        ("POST","/v1/pc/connect")=>serde_json::from_slice(body).map(Command::PcConnect).map_err(|_|400),
         ("GET","/v1/chat/shared")=>Ok(Command::SharedChatStatus),
         ("POST","/v1/chat/shared/file")=>{
             let file:crate::desktop_control::SharedChatFile=serde_json::from_slice(body).map_err(|_|400u16)?;

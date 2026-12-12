@@ -170,3 +170,49 @@ mod tests {
         assert!(exchange.finish(&changed,&qr).is_err());
     }
 }
+
+// Initiator for the existing five-digit exchange. No test-only decoding or unchecked wire fields.
+pub(crate) struct Initiator {
+    nonce: String,
+    x: Scalar,
+    w: Scalar,
+    pa: ProjectivePoint,
+}
+pub(crate) struct Confirmed { nonce: String, keys: Keys }
+impl Initiator {
+    pub fn start(code: &str) -> Result<(Self, String), String> {
+        let nonce = protocol::random()?;
+        let x = random_scalar()?;
+        let w = password(code)?;
+        let pa = ProjectivePoint::GENERATOR * x + point(&hex(M))? * w;
+        let request = serde_json::to_string(&Start {
+            v:1, r#type:"key_start".into(), nonce:nonce.clone(), element:protocol::b64(&encoded(pa))
+        }).map_err(|_|"配对请求失败")?;
+        Ok((Self{nonce,x,w,pa},request))
+    }
+    pub fn confirm(self, text: &str) -> Result<(Confirmed, String), String> {
+        let r: Challenge = serde_json::from_str(text).map_err(|_|"配对应答无效")?;
+        if r.v!=1 || r.r#type!="key_challenge" || r.nonce!=self.nonce {return Err("配对应答不匹配".into())}
+        let pb = wire_point(&r.element)?;
+        let z = (pb - point(&hex(N))? * self.w) * self.x;
+        if z==ProjectivePoint::IDENTITY {return Err("无效共享点".into())}
+        let keys = schedule(format!("LinkOS/key/phone/v1\n{}",self.nonce).as_bytes(),b"LinkOS/key/computer/v1",
+            &encoded(self.pa),&encoded(pb),&encoded(z),&self.w.to_bytes());
+        if protocol::decode(&r.proof)? != keys.server_confirmation {return Err("配对码不正确，请重新输入".into())}
+        let finish = serde_json::to_string(&Finish {
+            v:1, r#type:"key_finish".into(), nonce:self.nonce.clone(), proof:protocol::b64(&keys.client_confirmation)
+        }).map_err(|_|"配对确认失败")?;
+        Ok((Confirmed{nonce:self.nonce,keys},finish))
+    }
+}
+impl Confirmed {
+    pub fn open(self, text:&str)->Result<PairingQr,String>{
+        let r: Offer = serde_json::from_str(text).map_err(|_|"邀请无效")?;
+        if r.v!=1 || r.r#type!="key_offer" || r.nonce!=self.nonce {return Err("邀请不匹配".into())}
+        let iv: [u8;12]=protocol::decode(&r.iv)?.try_into().map_err(|_|"邀请无效")?;
+        let mut bytes=protocol::decode(&r.sealed)?;
+        let cipher=aead::LessSafeKey::new(aead::UnboundKey::new(&aead::AES_128_GCM,&self.keys.encryption).map_err(|_|"密钥无效")?);
+        let qr=cipher.open_in_place(aead::Nonce::assume_unique_for_key(iv),aead::Aad::from(format!("LinkOS/key/offer/v1\n{}\n",self.nonce)),&mut bytes).map_err(|_|"邀请验证失败")?;
+        serde_json::from_slice(qr).map_err(|_|"邀请无效".into())
+    }
+}

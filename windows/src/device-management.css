@@ -119,7 +119,7 @@
 }
 .device-management .manage-device-status[data-connected="true"] { color: var(--manage-positive); }
 
-.device-management #qr-create {
+.device-management :is(#qr-create, #pc-add) {
   width: 100%;
   min-height: 44px;
   border: 1px dashed var(--shell-line);
@@ -127,7 +127,12 @@
   background: transparent;
   color: var(--shell-accent);
 }
-.device-management #qr-create:not([aria-expanded="true"])::before { content: "+ "; }
+#pc-add, #pc-send { margin-top: 10px; }
+.device-management .pc-fields:not([hidden]) { display: grid; gap: 12px; margin: 14px 0; min-width: 0; }
+.device-management .pc-fields label { display: grid; gap: 5px; min-width: 0; font-size: 13px; color: var(--shell-secondary); }
+.device-management .pc-fields input { width: 100%; min-width: 0; min-height: 44px; font-variant-numeric: tabular-nums; }
+#pc-feedback:empty { display: none; }
+#pc-local { display: block; font-variant-numeric: tabular-nums; }
 .device-management #qr-create:hover:enabled { background: var(--shell-tonal); }
 .device-management #qr-panel { margin-top: 16px; }
 

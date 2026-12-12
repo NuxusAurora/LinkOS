@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "scope": "Windows to Windows only. No changes to Android routes or messages.",
+  "invitation": "Use existing pairing-v1 key_start, key_challenge, key_finish and key_offer by unicast UDP 53318 to a user-entered LAN IPv4. Require a Wi-Fi invitation, check freshness, ignore advertised destinations. Consume the existing single-use ticket on successful pair authentication.",
+  "connection": "TLS 1.3 with pinned P-256 SPKI SHA-256 and CertificateVerify. TCP 53317 at the entered address, WebSocket /linkos/pc without Origin. No redirects. Resume only by explicit user action and stored identity.",
+  "handshake": [
+    "Host sends JSON {challenge,name}, using a fresh 32-byte base64 challenge.",
+    "Client sends pairing-v1 Auth signed over the existing transcript with server_id equal to pc/v1/ followed by the host fingerprint. Pair uses the invitation token. Resume has an empty token and requires existing computer trust.",
+    "Host sends the JSON string pc_ready. Each side records the authenticated key, name and observed IPv4. A desktop binding cannot resume a mobile session."
+  ],
+  "data": "transfer-v1 regular files with window and stream enabled. No content extension, resume, chat, mesh or media controls. Ping every 10 seconds, inbound idle timeout 45 seconds."
+}

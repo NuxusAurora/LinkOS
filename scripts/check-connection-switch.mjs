@@ -31,6 +31,13 @@ window.__TAURI_INTERNALS__={invoke:async(name,args)=>{
     case 'start_session': s.wifi_running=true;break;
     case 'start_bluetooth_session': s.bluetooth_running=true;break;
     case 'stop_bluetooth_session': s.bluetooth_running=false;break;
+    case 'connect_pc': {
+      const r=args.request;
+      if(r.action==='pair') s.devices.push({device_id:'pc',device_name:'测试电脑',pc_address:r.address,connected:true,transport:'Wi-Fi'});
+      else Object.assign(s.devices.find(d=>d.device_id===r.device),{connected:true,transport:'Wi-Fi',pc_address:r.address});
+      break;
+    }
+    case 'send_file':return true;
     case 'copy_chat_text': return;
     case 'pairing_qr': s.qr_expires=Math.floor(Date.now()/1000)+120;return {svg:'<svg xmlns="http://www.w3.org/2000/svg"/>',expires:s.qr_expires,key:'12345'};
     case 'revoke_device': s.devices=s.devices.filter(d=>d.device_id!==args.id);break;
@@ -130,8 +137,28 @@ try {
   assert.equal(await page.locator('#manage-selected').isVisible(),false);
   assert.equal(await manageWifi.isDisabled(),true);
   await page.evaluate(()=>{window.fixture.failRead=false;window.fixture.state.devices=[];});
-  await page.waitForFunction(()=>document.querySelector('#trusted-empty').textContent==='还没有绑定手机');
-  assert.equal(await page.locator('#manage-empty').innerText(),'绑定手机后可查看详情');
+  await page.waitForFunction(()=>document.querySelector('#trusted-empty').textContent==='还没有绑定设备');
+  assert.equal(await page.locator('#manage-empty').innerText(),'绑定设备后可查看详情');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await page.locator('#pc-add').click();
+  assert(await page.locator('#pc-address').evaluate(e=>e===document.activeElement));
+  await page.locator('#pc-address').fill('192.168.1.21');
+  await page.locator('#pc-code').fill('01234');
+  await page.locator('#pc-code').screenshot({path:path.join(out,`code-${width}-${colorScheme}.png`)});
+  await page.locator('.trusted-panel').screenshot({path:path.join(out,`pc-${width}-${colorScheme}.png`)});
+  await page.locator('#pc-code').press('Enter');
+  await page.locator('#pc-send').waitFor();
+  assert.equal(await page.locator('#pc-code').inputValue(),'');
+  await page.locator('#pc-send').click();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.calls.find(c=>c.name==='send_file').args),{device:'pc'});
+  await page.evaluate(()=>Object.assign(window.fixture.state.devices[0],{connected:false,transport:null}));
+  await page.locator('#pc-host').waitFor();
+  await page.locator('#pc-host').fill('192.168.1.22');
+  await page.locator('#pc-reconnect').click();
+  await page.locator('#pc-send').waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.fixture.calls.filter(c=>c.name==='connect_pc').map(c=>c.args.request)),[
+    {action:'pair',address:'192.168.1.21',code:'01234'},{action:'connect',device:'pc',address:'192.168.1.22'}
+  ]);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   assert.deepEqual(errors,[]);
   await context.close();

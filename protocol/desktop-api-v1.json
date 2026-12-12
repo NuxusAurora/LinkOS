@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "desktop_peer": {
+    "invite": "POST /v1/pc/invite {} requires Wi-Fi. Replaces the existing invitation. Returns address (IPv4), code and expires. Never log credentials.",
+    "connect": "POST /v1/pc/connect with action pair, address IPv4, code five digits OR action connect, address IPv4, device saved fingerprint. Returns the session snapshot. No port, path or URL inputs.",
+    "files": "pc_address in status identifies a file-only computer. Use POST /v1/files/send for one device."
+  },
   "reverse_desktop": {
     "status": "GET /v1/reverse-desktop returns {id,active,phase,detail} from the existing reverse desktop Hub",
     "stop": "POST /v1/reverse-desktop/stop accepts exactly {id:32 lowercase hex}. Cancels only a matching lease, stale id is no-op; accepted indicates cancellation requested, observe active=false after worker cleanup. Does not start capture or control. Same loopback/DPAPI authentication and instance isolation."

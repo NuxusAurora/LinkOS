@@ -278,3 +278,18 @@ fn reverse_desktop_routes_only_observe_or_stop_matching_id(){
     assert!(matches!(route(&post,br#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#),Ok(Command::ReverseDesktopStop(_))));
     for body in [r#"{}"#,r#"{"id":"x"}"#,r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","start":true}"#,r#"{"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}"#]{assert!(route(&post,body.as_bytes()).is_err());}
 }
+
+#[test]
+fn pc_api_rejects_extra_fields_and_arbitrary_destinations() {
+    let post=parse_header(b"POST /v1/pc/connect HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    assert!(matches!(route(&post,br#"{"action":"pair","address":"192.168.1.2","code":"01234"}"#),Ok(Command::PcConnect(_))));
+    for body in [r#"{"action":"pair","address":"192.168.1.2","code":"01234","port":80}"#,
+        r#"{"action":"pair","address":"https://host","code":"01234"}"#,
+        r#"{"action":"connect","address":"192.168.1.2","code":"01234"}"#] {
+        assert!(route(&post,body.as_bytes()).is_err());
+    }
+    let invite=parse_header(b"POST /v1/pc/invite HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n").unwrap();
+    assert!(matches!(route(&invite,b"{}"),Ok(Command::PcInvite)));
+    assert!(route(&invite,b"[]").is_err());
+    assert!(route(&invite,br#"{"name":"test"}"#).is_err());
+}

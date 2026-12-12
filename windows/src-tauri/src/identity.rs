@@ -21,7 +21,7 @@ impl Identity {
             let der = Zeroizing::new(unprotect(&protected)?);
             KeyPair::try_from(&PrivatePkcs8KeyDer::from(der.to_vec())).map_err(|_| "电脑身份损坏")?
         } else {
-            if dir.join("trusted_devices.json").exists() { return Err("电脑私钥丢失；不能静默替换已有身份".into()); }
+            if dir.join("trusted_devices.json").exists() || dir.join("trusted_computers.json").exists() { return Err("电脑私钥丢失；不能静默替换已有身份".into()); }
             let key = KeyPair::generate().map_err(|_| "无法创建电脑身份")?;
             let der = Zeroizing::new(key.serialize_der());
             atomic_write(&path, &protect(&der)?)?;

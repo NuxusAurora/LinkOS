@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import {visibleTransport} from "./connection-presentation.mjs";
 import {createPeerContext} from "./peer-context.mjs";
-type Device={device_id:string;device_name:string;connected:boolean;network_transport?:string|null;transport?:string|null};
+type Device={pc_address?:string;device_id:string;device_name:string;connected:boolean;network_transport?:string|null;transport?:string|null};
 type Message={id:string;peer_id:string;text:string;outgoing:boolean;status:string;received_at:number};
 type SharedChat={members:string[];online:string[];messages:Message[]};
 type FileEntry={name:string;path:string;directory:boolean;size:number;modified:number};
@@ -37,7 +37,12 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   const unsubscribe=context?.subscribe(state=>changeRecipient(state.selected));
   function notice(text:string){el(".chat-notice").textContent=text;notify(text)}
   async function action(command:string,args?:Record<string,unknown>){try{return await invoke(command,args)}catch(e){notice(String(e));return undefined}}
-  function controls(){const screenshot=!shared&&screenshots.has(selected);el(".chat-screenshot").hidden=!screenshot;const online=shared?group.online.length>0:devices.some(d=>d.device_id===selected && d.connected);el(".chat-shared-toggle").setAttribute("aria-pressed",String(shared));el<HTMLButtonElement>(".chat-send").disabled=!native||!online||uploading||(!screenshot&&!el<HTMLTextAreaElement>(".chat-draft").value.trim());el<HTMLButtonElement>(".chat-attach").disabled=!native||!online;el<HTMLButtonElement>(".system-picker").disabled=!native||picking||uploading;}
+  function controls(){
+    const pc = !shared && devices.some(d=>d.device_id===selected && !!d.pc_address);
+    const input=el<HTMLTextAreaElement>(".chat-draft");
+    input.disabled=pc;
+    input.placeholder=pc?"电脑互传请点 ＋ 选择文件":"输入消息";
+    const screenshot=!shared&&screenshots.has(selected);el(".chat-screenshot").hidden=!screenshot;const online=shared?group.online.length>0:devices.some(d=>d.device_id===selected && d.connected);el(".chat-shared-toggle").setAttribute("aria-pressed",String(shared));el<HTMLButtonElement>(".chat-send").disabled=pc||!native||!online||uploading||(!screenshot&&!el<HTMLTextAreaElement>(".chat-draft").value.trim());el<HTMLButtonElement>(".chat-attach").disabled=!native||!online;el<HTMLButtonElement>(".system-picker").disabled=!native||picking||uploading;}
   const draft=el<HTMLTextAreaElement>(".chat-draft");draft.addEventListener("input",controls);
   const draftKey=()=>shared?"shared":selected;
   el<HTMLButtonElement>(".chat-shared-toggle").onclick=()=>{
@@ -110,7 +115,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     else if(!devices.some(d=>d.device_id===selected))changeRecipient(devices.find(d=>d.connected)?.device_id??devices[0]?.device_id??"");
     const key=JSON.stringify(devices)+selected;if(key!==deviceKey){deviceKey=key;const select=el<HTMLSelectElement>(".chat-peer");select.replaceChildren();for(const d of devices){const o=document.createElement("option");o.value=d.device_id;const route=visibleTransport(d);o.textContent=d.device_name+(route?` · 已连接 · ${route}`:" · 离线");select.append(o)}select.value=selected;}
     const route=visibleTransport(devices.find(d=>d.device_id===selected));
-    el(".chat-connection").textContent=shared?`${group.online.length} 台设备在线`:route?`已连接 · ${route}`:"等待手机连接";
+    el(".chat-connection").textContent=shared?`${group.online.length} 台设备在线`:route?`已连接 · ${route}`:"等待设备连接";
     renderMessages();onMessages?.(messages);controls();
     const box=el(".chat-file-status");box.replaceChildren();if(shared)return;const task=tasks.filter(t=>t.device_id===selected&&t.id).sort((a,b)=>a.updated_at-b.updated_at).at(-1);if(task){const title=document.createElement("span");title.textContent=`${task.name} · ${active(task)?Math.floor(task.bytes/Math.max(task.size,1)*100)+"%":({completed:"已完成",failed:"未完成",cancelled:"已取消",rejected:"未接收"}[task.phase]??task.phase)}`;box.append(title);if(active(task)){const cancel=document.createElement("button");cancel.className="secondary";cancel.textContent="取消";cancel.onclick=()=>void action("transfer_action",{device:selected,id:task.id,action:"cancel"});box.append(cancel)}}
   }catch(e){if(disposed)return;el(".chat-connection").textContent="连接状态不可用";devices=[];controls()}}
@@ -120,7 +125,7 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
     await refresh();
     return recipients>0;
   }
-  async function sendPath(path:string){if(shared){try{await shareFiles([path]);}catch(e){notice(String(e));}return;}if(!devices.some(d=>d.device_id===selected&&d.connected)){notice("先连接并选择接收手机");return}if(tasks.some(t=>t.device_id===selected&&active(t))){notice("当前文件传输结束后再发送");return}try{await invoke("send_file_path",{device:selected,path});el(".attachment-panel").hidden=true;notice("正在发送文件");await refresh()}catch(e){notice(String(e))}}
+  async function sendPath(path:string){if(shared){try{await shareFiles([path]);}catch(e){notice(String(e));}return;}if(!devices.some(d=>d.device_id===selected&&d.connected)){notice("先连接并选择接收设备");return}if(tasks.some(t=>t.device_id===selected&&active(t))){notice("当前文件传输结束后再发送");return}try{await invoke("send_file_path",{device:selected,path});el(".attachment-panel").hidden=true;notice("正在发送文件");await refresh()}catch(e){notice(String(e))}}
   function fileButton(file:FileEntry){const button=document.createElement("button");button.className="file-browser-row";const name=document.createElement("span");name.textContent=file.name;const meta=document.createElement("small");meta.textContent=`${(file.size/1048576).toFixed(1)} MB`;button.append(name,meta);button.title=file.path;button.onclick=()=>void sendPath(file.path);return button}
   async function attachments(){const panel=el(".attachment-panel");panel.hidden=!panel.hidden;if(panel.hidden)return;el(".recent-files").textContent="正在检索最近文件…";
     try{const recent=await invoke<{files:FileEntry[];truncated:boolean}>("recent_files");const list=el(".recent-files");list.replaceChildren();for(const file of recent.files)list.append(fileButton(file));if(!recent.files.length)list.textContent="没有可发送的最近文件";
@@ -137,11 +142,11 @@ export function mountChat(host:HTMLElement,notify:(s:string)=>void,compact=false
   el(".chat-attach").onclick=()=>void attachments();el(".attachment-close").onclick=()=>{el(".attachment-panel").hidden=true};el(".system-picker").onclick=()=>void pickFile();
   async function dropped(paths:string[],saveToPhone=false,recipient=selected){
     if(disposed)return false;
-    if(shared && !saveToPhone){try{return await shareFiles(paths);}catch(e){notice(String(e));return false;}}
+    if ((context?.snapshot().devices??devices).some(d=>d.device_id===recipient&&d.pc_address)) saveToPhone=false;
     const connected=()=> (context?.snapshot().devices??devices).some(d=>d.device_id===recipient&&d.connected);
-    if(uploading){notice("拖入文件正在发送，请稍后");return false}if(!connected()){notice("先连接并选择接收手机");return false}if(paths.length>20){notice("每次最多拖入 20 个文件");return false}
+    if(uploading){notice("拖入文件正在发送，请稍后");return false}if(!connected()){notice("先连接并选择接收设备");return false}if(paths.length>20){notice("每次最多拖入 20 个文件");return false}
     uploading=true;
-    try{for(const path of paths){if(disposed)return false;if(tasks.some(t=>t.device_id===recipient&&active(t)))throw new Error("当前手机已有文件任务，请完成后重试");const old=tasks.filter(t=>t.device_id===recipient).sort((a,b)=>a.updated_at-b.updated_at).at(-1)?.id;
+    try{for(const path of paths){if(disposed)return false;if(tasks.some(t=>t.device_id===recipient&&active(t)))throw new Error("当前设备已有文件任务，请完成后重试");const old=tasks.filter(t=>t.device_id===recipient).sort((a,b)=>a.updated_at-b.updated_at).at(-1)?.id;
       await invoke(saveToPhone?"save_file_path":"send_file_path",{device:recipient,path});if(disposed)return false;notice(saveToPhone?"正在保存到手机":"已拖入文件，正在发送");const start=Date.now();let done=false;
       while(Date.now()-start<7200000){await new Promise(r=>setTimeout(r,500));if(disposed)return false;tasks=(await invoke<{tasks:Task[]}>("transfer_status")).tasks;if(disposed)return false;const current=tasks.filter(t=>t.device_id===recipient).sort((a,b)=>a.updated_at-b.updated_at).at(-1);
         if((!current||current.id===old)&&Date.now()-start>30000)throw new Error("文件任务未能开始，请重试");if(current&&current.id!==old&&!active(current)){if(current.phase!=="completed")throw new Error("文件未完成，剩余拖入文件已停止");done=true;break}if(!connected())throw new Error("连接已断开，剩余文件未发送");}

@@ -39,7 +39,7 @@ impl Hub{
         *s=Some(Pending{row:row.clone(),paths:paths.into_iter().map(PathBuf::from).collect(),cancel:Arc::new(AtomicBool::new(false)),created:Instant::now()});Ok(row)
     }
     fn begin(&self,id:&str,device:&str)->Result<(Vec<PathBuf>,Arc<AtomicBool>),String>{
-        if device.len()!=64||!device.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){return Err("请选择接收手机".into())}
+        if device.len()!=64||!device.bytes().all(|c|c.is_ascii_hexdigit()&&!c.is_ascii_uppercase()){return Err("请选择接收设备".into())}
         let mut s=self.state.lock().map_err(|_|"发送状态不可用")?;let p=s.as_mut().filter(|p|p.row.id==id).ok_or("文件选择已失效")?;Self::expire(p);
         if p.row.phase!="pending"{return Err("此批文件已处理，请勿重复发送".into())}
         validate(&p.paths.iter().map(|p|p.to_string_lossy().into_owned()).collect::<Vec<_>>(),self.fixtures.as_deref())?;
@@ -63,7 +63,7 @@ impl Hub{
             let deadline=Instant::now()+Duration::from_secs(7200);self.update(id,index,"preparing",0,"正在准备发送");
             loop{
                 if cancel.load(Ordering::Acquire){return Err("已取消，剩余文件未发送".into())}
-                if !handle.connected(){return Err("接收手机已断开，剩余文件未发送".into())}
+                if !handle.connected(){return Err("接收设备已断开，剩余文件未发送".into())}
                 if Instant::now()>deadline{return Err("传输超时，剩余文件未发送".into())}
                 let row=handle.snapshot();
                 let Some(row)=row.filter(|p|p.device_id==device&&p.id==handle.id&&p.direction=="send")else{tokio::time::sleep(Duration::from_millis(100)).await;continue};

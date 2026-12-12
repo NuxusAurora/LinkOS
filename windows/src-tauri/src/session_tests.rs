@@ -418,7 +418,7 @@ async fn real_tls_pair_replay_resume_revoke_and_shutdown() {
     let second_proof = mesh_authenticate(&mut unbound, &second).await;
     assert!(!matches!(unbound.next().await, Some(Ok(Message::Text(_)))));
     shared.lock().unwrap().trust.save(TrustedDevice {
-        device_id: second_id.clone(),
+        pc_address:None, device_id: second_id.clone(),
         device_name: "Second phone".into(),
         public_key: second_proof.public_key,
         permissions: vec![],

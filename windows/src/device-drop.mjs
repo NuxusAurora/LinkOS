@@ -17,8 +17,8 @@ export function createDeviceDrop(ports){
       if(event.type!=="drop")return;
       const selected=recipient;clear();
       if(selected===null)return;
-      if(!selected){ports.notify("先连接并选择接收手机");return;}
-      if(selected!==target){ports.notify("接收手机已变化，请重新拖入");return;}
+      if(!selected){ports.notify("先连接并选择接收设备");return;}
+      if(selected!==target){ports.notify("接收设备已变化，请重新拖入");return;}
       if(!event.paths?.length||event.paths.length>20){ports.notify("每次拖入 1–20 个文件");return;}
       void ports.send([...event.paths],selected).catch(error=>{if(!disposed)ports.notify(String(error));});
     },

@@ -4,9 +4,10 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import {visibleTransport} from "./connection-presentation.mjs";
 import "./device-management.css";
 
-type Device = { device_id: string; device_name: string; connected: boolean; network_transport?: string | null; transport: string | null; last_seen?: number };
+type Device = { pc_address?:string; device_id: string; device_name: string; connected: boolean; network_transport?: string | null; transport: string | null; last_seen?: number };
 type SessionSnapshot = { running: boolean; addresses: string[]; device_name:string; devices: Device[]; detail: string; qr_expires: number | null; wifi_running: boolean; bluetooth_running: boolean; usb_running: boolean; wifi_endpoint: string; key_attempts_remaining: number | null };
 type Qr = { svg: string; expires: number; key: string };
+const computerIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></svg>';
 const phoneIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>';
 const lastSeenFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
@@ -29,11 +30,19 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
         <h2 id="trusted-heading">已绑定设备</h2>
         <p id="trusted-empty">正在读取…</p>
         <ul id="trusted-devices" aria-labelledby="trusted-heading"></ul>
-        <button type="button" id="qr-create" class="secondary" aria-expanded="false" aria-controls="qr-panel" disabled>添加手机</button>
-        <div id="qr-panel" hidden><p id="qr-hint"></p><div class="key-pairing"><h3>在手机输入 5 位配对码</h3><div id="pairing-key" aria-label="配对码"></div><p>同一 Wi-Fi，或已在系统中配对蓝牙。也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
+        <button type="button" id="qr-create" class="secondary" aria-expanded="false" aria-controls="qr-panel" disabled>显示配对码</button>
+        <div id="qr-panel" hidden><p id="qr-hint"></p><div class="key-pairing"><h3>在另一台设备输入配对码</h3><div id="pairing-key" aria-label="配对码"></div><p><span id="pc-local"></span>手机也可以扫码绑定。</p></div><img id="pairing-qr" alt="使用手机 LinkOS 扫码绑定" width="320" height="320" hidden></div>
+        <button type="button" id="pc-add" class="secondary" aria-expanded="false" aria-controls="pc-pair">连接电脑</button>
+        <form id="pc-pair" class="pc-fields" hidden>
+          <p>两台电脑连接同一局域网，开启 Wi-Fi 服务。在对方电脑点「显示配对码」。</p>
+          <label>对方 IPv4 地址<input id="pc-address" required maxlength="15" autocomplete="off" placeholder="192.168.1.20"></label>
+          <label>五位配对码<input id="pc-code" required inputmode="numeric" autocomplete="off" maxlength="5" pattern="[0-9]{5}"></label>
+          <button id="pc-submit" type="submit">配对并连接</button>
+        </form>
+        <p id="pc-feedback" role="status"></p>
         <aside class="manage-tips" aria-labelledby="manage-tips-heading">
           <h3 id="manage-tips-heading">连接建议</h3>
-          <dl><dt>Wi-Fi</dt><dd>手机和电脑使用同一网络。</dd><dt>蓝牙</dt><dd>先在系统设置中配对。</dd><dt>USB</dt><dd>连接数据线，在手机确认 USB 调试。</dd></dl>
+          <dl><dt>Wi-Fi</dt><dd>两台设备使用同一网络。</dd><dt>蓝牙</dt><dd>先在系统设置中配对。</dd><dt>USB</dt><dd>连接数据线，在手机确认 USB 调试。</dd></dl>
         </aside>
       </section>
       <section class="manage-surface manage-detail" aria-label="设备详情">
@@ -42,6 +51,11 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
           <h2 id="manage-name"></h2>
           <p id="manage-status" class="manage-device-status" role="status"></p>
           <p id="manage-connect-help">在手机的 LinkOS 中选择这台电脑连接。</p>
+          <form id="pc-resume" class="pc-fields" hidden>
+            <label>对方 IPv4 地址<input id="pc-host" required maxlength="15" autocomplete="off"></label>
+            <button id="pc-reconnect" type="submit">重新连接</button>
+          </form>
+          <button type="button" id="pc-send" hidden>发文件</button>
           <dl class="manage-facts">
             <dt>设备 ID</dt><dd><code id="manage-identity"></code><button type="button" id="manage-copy" class="secondary" aria-label="复制设备 ID">复制</button></dd>
             <dt>上次连接</dt><dd id="manage-last-seen"></dd>
@@ -118,10 +132,12 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       button.disabled=!native || busy || !snapshot || (transport==="Wi-Fi" && !snapshot.wifi_running && !ip.value);
       button.setAttribute("aria-pressed",String(!!snapshot?.devices.some(d=>d.connected && d.transport===transport)));
     }
+    for (const id of ["pc-submit","pc-reconnect","pc-send"]) el<HTMLButtonElement>(id).disabled = !native || busy || !snapshot?.wifi_running;
+    el<HTMLButtonElement>("pc-add").disabled = busy;
     qrButton.disabled = !native || busy || !snapshot?.running;
     el<HTMLButtonElement>("computer-name-save").disabled=!native || busy || !snapshot;
     el<HTMLInputElement>("computer-name").disabled=!native || busy;
-    qrButton.textContent = expiry ? "重新生成配对码" : "添加手机";
+    qrButton.textContent = expiry ? "重新生成配对码" : "显示配对码";
     ip.disabled = busy || !snapshot || snapshot.wifi_running;
     revoke.disabled = busy || !pickDevice();
     el<HTMLButtonElement>("manage-copy").disabled = !pickDevice();
@@ -141,7 +157,15 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     if (status.textContent !== label) status.textContent = label;
     const connected = Boolean(visibleTransport(device));
     status.dataset.connected = String(connected);
-    el("manage-connect-help").hidden = connected;
+    el("manage-connect-help").hidden = connected || !!device.pc_address;
+    el("pc-resume").hidden = !device.pc_address || device.connected;
+    el("pc-send").hidden = !device.pc_address || !device.connected;
+    const host = el<HTMLInputElement>("pc-host");
+    if(host.dataset.peer !== device.device_id || device.connected){
+      host.dataset.peer = device.device_id;
+      host.value = device.pc_address ?? "";
+    }
+    if(device.pc_address) status.textContent = "电脑 · " + device.pc_address + " · " + label;
     el("manage-identity").textContent = device.device_id.slice(0, 12);
     const date = new Date((device.last_seen ?? 0) * 1000);
     el("manage-last-seen").textContent = date.getTime() > 0 ? lastSeenFormat.format(date) : "暂无记录";
@@ -149,9 +173,9 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   function renderDevices(devices: Device[], empty: string) {
     el("trusted-empty").hidden = devices.length > 0;
     el("trusted-empty").textContent = empty;
-    el("manage-empty").textContent = devices.length ? "选择设备查看详情" : empty === "还没有绑定手机" ? "绑定手机后可查看详情" : empty;
+    el("manage-empty").textContent = devices.length ? "选择设备查看详情" : empty === "还没有绑定设备" ? "绑定设备后可查看详情" : empty;
     if (snapshot && !pickDevice()) selected = devices[0]?.device_id ?? "";
-    const key = JSON.stringify(devices.map(device => [device.device_id, device.device_name, deviceStatus(device)]));
+    const key = JSON.stringify(devices.map(device => [device.device_id, device.device_name, device.pc_address, deviceStatus(device)]));
     if (key !== lastDevices) {
       const focusedDevice = list.contains(document.activeElement) ? (document.activeElement as HTMLButtonElement).dataset.device : undefined;
       lastDevices = key;
@@ -161,12 +185,12 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
         button.type = "button";
         button.className = "secondary manage-device";
         button.dataset.device = device.device_id;
-        button.innerHTML = `${phoneIcon}<span class="manage-device-label"><strong></strong><small class="manage-device-status"></small></span>`;
+        button.innerHTML = `${device.pc_address ? computerIcon : phoneIcon}<span class="manage-device-label"><strong></strong><small class="manage-device-status"></small></span>`;
         const name = button.querySelector("strong")!;
         name.textContent = device.device_name;
         name.title = device.device_name;
         const status = button.querySelector("small")!;
-        status.textContent = deviceStatus(device);
+        status.textContent = (device.pc_address ? device.pc_address + " · " : "") + deviceStatus(device);
         status.dataset.connected = String(Boolean(visibleTransport(device)));
         row.append(button);
         return row;
@@ -189,6 +213,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
       ip.dataset.addresses = addresses;
     }
     if(value.wifi_running && value.wifi_endpoint) ip.value = new URL(value.wifi_endpoint).hostname;
+    el("pc-local").textContent = value.wifi_running && ip.value ? "本机 IPv4 地址 " + ip.value + "。" : "";
     const enabled = [value.wifi_running && "Wi-Fi", value.bluetooth_running && "蓝牙", value.usb_running && "USB"].filter(Boolean);
     const status = enabled.length ? `已启用：${enabled.join("、")}` : "所有连接方式均已关闭";
     if (el("session-detail").textContent !== status) el("session-detail").textContent = status;
@@ -196,7 +221,7 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
     el("wifi-status").textContent = value.wifi_running ? "已开启" : "已关闭";
     el("bluetooth-status").textContent = value.bluetooth_running ? "已开启" : "已关闭";
     if (expiry && (!value.running || value.qr_expires !== expiry)) clearQr();
-    renderDevices(value.devices, "还没有绑定手机");
+    renderDevices(value.devices, "还没有绑定设备");
     controls();
   }
   async function refresh() {
@@ -289,6 +314,43 @@ export function mountPairing(host: HTMLElement, notify: (message: string) => voi
   el("connect-wifi").addEventListener("click",()=>void command("select_transport",{selection:{transport:"wifi",ip:ip.value || null}}));
   el("connect-bluetooth").addEventListener("click",()=>void command("select_transport",{selection:{transport:"bluetooth",ip:null}}));
   el<HTMLInputElement>("bluetooth-enabled").addEventListener("change", event => void setBluetooth((event.target as HTMLInputElement).checked));
+  const pcCode = el<HTMLInputElement>("pc-code");
+  const pcPanel = el<HTMLFormElement>("pc-pair");
+  const pcFeedback = el("pc-feedback");
+  function showPair(open:boolean) {
+    pcPanel.hidden = !open;
+    el("pc-add").setAttribute("aria-expanded",String(open));
+    if(open) el("pc-address").focus();
+    else pcCode.value = "";
+  }
+  el("pc-add").onclick=()=>{pcFeedback.textContent="";showPair(pcPanel.hidden);};
+  async function connectPc(pair:boolean) {
+    if (busy || !snapshot?.wifi_running) return;
+    const address=el<HTMLInputElement>(pair?"pc-address":"pc-host").value.trim();
+    const request=pair ? {action:"pair",address,code:pcCode.value} : {action:"connect",address,device:selected};
+    if(!/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(address) || address.split(".").some(part=>Number(part)>255)){
+      notify("请输入有效的 IPv4 地址");return;
+    }
+    revision++;busy=true;controls();
+    pcFeedback.textContent="正在连接电脑…";
+    try {
+      const value=await invoke<SessionSnapshot>("connect_pc",{request});
+      selected=value.devices.find(d=>d.pc_address===address&&d.connected)?.device_id??selected;
+      showPair(false);render(value);
+      notify("电脑已连接，可以发送文件");
+    } catch(error){notify(String(error));}
+    finally{busy=false;pcFeedback.textContent="";controls();await refresh();}
+  }
+  pcPanel.onsubmit=event=>{event.preventDefault();void connectPc(true);};
+  el<HTMLFormElement>("pc-resume").onsubmit=event=>{event.preventDefault();void connectPc(false);};
+  el("pc-send").onclick=async()=>{
+    const device=pickDevice();
+    if(!device?.pc_address || !device.connected || busy)return;
+    busy=true;controls();
+    try{if(await invoke<boolean>("send_file",{device:device.device_id}))notify("正在发送文件");}
+    catch(error){notify(String(error));}
+    finally{busy=false;controls();await refresh();}
+  };
   qrButton.addEventListener("click", () => void command("pairing_qr", { name: el<HTMLInputElement>("computer-name").value }));
   el("computer-name-save").addEventListener("click",()=>void command("set_device_name",{name:el<HTMLInputElement>("computer-name").value}));
   ip.addEventListener("change", controls);

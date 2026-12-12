@@ -23,7 +23,7 @@ pub type SourceValid=Arc<dyn Fn()->bool+Send+Sync>;
 pub trait ContentLease:Send+Sync {fn directory(&self)->PathBuf;fn file_name(&self,original:&str,_id:&str)->Result<String,String>{Ok(original.into())}fn apply(&self,path:&Path)->Result<(),String>;}
 pub trait ContentAccess:Send+Sync {fn reserve(self:Arc<Self>,session:&str,content:&protocol::Content)->Result<Arc<dyn ContentLease>,String>;}
 pub type TrackedProgress=Arc<Mutex<Option<Progress>>>;
-const PEER_BUSY:&str="该手机正在传输，请完成后再发送";
+const PEER_BUSY:&str="该设备正在传输，请完成后再发送";
 pub enum Input { Wire(Message), Send(PathBuf), TrackedSend(PathBuf,String,Arc<AtomicBool>,TrackedProgress,Option<OwnedSemaphorePermit>), Content(PathBuf,protocol::Content,SourceValid,Option<(u64,u32)>), ReservedContent(PathBuf,protocol::Content,SourceValid,(u64,u32),OwnedSemaphorePermit), Accept(String), Reject(String), Cancel(String), Pump }
 struct BenchmarkReturn {
     name:String, folder:std::sync::Weak<tempfile::TempDir>, done:Option<tokio::sync::oneshot::Sender<()>>,
@@ -216,7 +216,7 @@ impl Hub {
                 None=>peer.group==group,
             }
         }).collect();
-        if peers.len()!=1 {return Err("请保持该手机的唯一安全连接，再传输文件".into());}
+        if peers.len()!=1 {return Err("请保持该设备的唯一安全连接，再传输文件".into());}
         let (session_key,peer)=peers[0];
         if matches!(&input,Input::Content(..)|Input::ReservedContent(..)) && !peer.content_v1{return Err("双方更新后才能保存媒体或同步媒体剪贴板".into())}
         let sending=matches!(&input,Input::Send(_) | Input::TrackedSend(..) | Input::Content(..) | Input::ReservedContent(..));
@@ -380,7 +380,7 @@ impl Engine {
     }
     async fn handle(&mut self,input:Input)->Result<(),String> {
         if !*self.live.lock().map_err(|_|"会话不可用")? {return Err("设备已撤销或连接关闭".into());}
-        let input=match input {Input::TrackedSend(path,id,cancel,progress,slot)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let row=Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"手机已有文件任务".into(),..Default::default()};*progress.lock().unwrap()=Some(row.clone());let _=self.hub.progress_tx.send(row);return Ok(())}self.permit=slot;self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);self.tracked_progress=Some(progress);Input::Send(path)},other=>other};
+        let input=match input {Input::TrackedSend(path,id,cancel,progress,slot)=>{if cancel.load(Ordering::Acquire){return Ok(())}if self.active.is_some(){let row=Progress{id,device_id:self.device.clone(),direction:"send".into(),phase:"failed".into(),detail:"设备已有文件任务".into(),..Default::default()};*progress.lock().unwrap()=Some(row.clone());let _=self.hub.progress_tx.send(row);return Ok(())}self.permit=slot;self.tracked_id=Some(id);self.tracked_cancel=Some(cancel);self.tracked_progress=Some(progress);Input::Send(path)},other=>other};
         let input=match input {
             Input::ReservedContent(path,content,valid,tag,slot)=>{
                 if self.active.is_some() || !valid(){
