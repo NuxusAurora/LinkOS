@@ -14,6 +14,8 @@ description: 更新 LinkOS 功能时使用，提供发现、绑定、安全会�
 
 # LinkOS 功能更新
 
+2026-12-12 [Windows 电脑直连文件互传](references/desktop-peer.md)覆盖局域网五位码、独立电脑信任、双向文件、手动重连、界面和本机 API。实体双机待 RD-142。
+
 2026-12-09 Windows 蓝牙五位码、文件传输和主窗口拖放变更见[五位码](references/pairing-key.md)、[仅蓝牙](references/chat-bluetooth.md#仅蓝牙真正加密数据通道)和[电脑工作台](references/desktop-workspace.md)。验证与实体步骤见 RD-139。
 
 2026-12-01 安卓后台文件传输系统优先，HyperOS 3 超级岛、Android 16 Live Updates 与四边胶囊回退的源码、开通条件和验证入口见[系统实时通知](references/island-overlay.md#系统实时通知优先2026-12-01)。

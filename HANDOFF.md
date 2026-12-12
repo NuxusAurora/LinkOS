@@ -1,3 +1,5 @@
+2026-12-12 Windows 同局域网电脑可直接绑定、双向传文件并手动重连。实现 `fa0b18f7`，#1628 双服务回环与 Edge 回归通过。未发布、未安装，实体双机待 [RD-142](docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
+
 2026-12-10 LinkOS 0.2.45/code48 已发布 Space 主站与上海镜像。#1622 验证双端原签名及实际 0.2.44 差分，#1624 核对 10 份公网清单、8 份载荷的完整 SHA-256 和统一门户公告。Windows 设备管理与 Android 聊天复制、媒体多选的实体验收见 RD-140 和 RD-141。下载及验收见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
 
 2026-12-10 Windows 设备管理按原型调整为连接方式、设备列表及详情。实现 `58ca9597ab47`。#1620 通过 Node 40 项、生产构建、四组 Edge 设备管理夹具和主窗 23 项，已查看深浅宽窄截图。Windows 原生窗口及真实手机待 [RD-141](docs/verification/Real_Device_Pending.md#rd-141-windows-设备管理待用户集中真机测试)。

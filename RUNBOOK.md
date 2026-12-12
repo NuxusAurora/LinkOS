@@ -1,3 +1,11 @@
+## 两台 Windows 电脑直接互传
+
+两台电脑都需要含 `fa0b18f7` 的版本。使用同一可互访的 IPv4 局域网，在两端「设置 → 设备管理」开启 Wi-Fi 服务。甲点「显示配对码」，乙点「连接电脑」，输入甲显示的 IPv4 地址及五位码，再点「配对并连接」。邀请 120 秒有效，重新生成会替换上一次邀请。若无法连接，请检查两端是否允许局域网互访、UDP 53318 和 TCP 53317 是否可达。不要在公网开放端口。
+
+两端均可在设备管理选中对方后点「发文件」，也可回首页选择目标后发送或拖入文件。图片和视频按普通文件保存。自动接收可在文件设置中关闭。断开后从电脑详情点「重新连接」，对方 IP 改变时先改地址。电脑连接只支持文件，断线后需重新发送。本机接口见 [电脑直连维护](.agents/skills/linkos-feature-maintenance/references/desktop-peer.md) 与 [契约](protocol/desktop-api-v1.json)。
+
+复验先从任务 worktree 取测试票，使用独立 CARGO_TARGET_DIR。执行 `npm --prefix windows ci`、`npm --prefix windows test`、`npm --prefix windows run build`、`cargo test --offline --locked --manifest-path windows/src-tauri/Cargo.toml --config profile.test.package.sha2.opt-level=3 --bin linkos`、`cargo build --offline --locked --manifest-path windows/src-tauri/Cargo.toml --bin linkos`。直连用例为 `session::desktop_peer::tests::pc_pair_send_both_ways_restart_reverse_resume_and_revoke`。Edge 定向运行 `node scripts/check-connection-switch.mjs . <独立输出目录>` 与 `node scripts/check-shell-send.mjs . <另一输出目录>`，主窗按电脑工作台指导运行 `windows/tests/desktop-shell.check.cjs`。实体范围见 [RD-142](docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
+
 Android 私聊气泡与照片多选（2026-12-10）。在聊天气泡末尾右侧点双方框复制正文。打开「＋ → 图片和视频」，在系统选择器选择最多 20 项并确认。私聊逐项等待收件回执，共享会话向仍成功接收的本批成员继续发送。相关回归使用 `TransferControllerTest`、`ChatConnectionLayoutDeviceTest` 和 `PhoneLayoutDeviceTest#mediaSendEntryAndSystemPickerAcceptImagesAndVideos`，复跑命令和实体步骤见 [RD-140](docs/verification/Real_Device_Pending.md#rd-140-android-聊天气泡复制与媒体多选待用户集中真机测试)。
 
 Windows 仅蓝牙与全窗口拖放（2026-12-09）。系统蓝牙配对后，从「添加手机」取得电脑的五位配对码，在手机 LinkOS 输入。设备已绑定时手动选择连接。Windows 主窗口的设备、聊天、设置和工具详情都能拖入文件，松手时发给提示中的手机。复跑命令与实体步骤见 [RD-139](docs/verification/Real_Device_Pending.md#rd-139--windows-蓝牙传输与主窗口拖放待用户集中真机测试)。
