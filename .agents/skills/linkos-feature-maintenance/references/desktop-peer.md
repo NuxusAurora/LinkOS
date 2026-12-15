@@ -1,6 +1,6 @@
 # Windows 电脑直连文件互传
 
-2026-12-12 实现 `fa0b18f7`。仅同一可互访的 IPv4 局域网，两端需要含此实现的 Windows 客户端。正式 0.2.45 不含此功能。使用和复验见 [RUNBOOK](../../../../RUNBOOK.md#两台-windows-电脑直接互传)，第一阶段结果和实体限制见 [RD-142](../../../../docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
+2026-12-12 实现 `fa0b18f7`。仅同一可互访的 IPv4 局域网，两端需要含此实现的 Windows 客户端。从正式版 0.2.46 起提供，0.2.45 及之前的版本需要升级。使用和复验见 [RUNBOOK](../../../../RUNBOOK.md#两台-windows-电脑直接互传)，第一阶段结果和实体限制见 [RD-142](../../../../docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
 
 ## 更新边界
 

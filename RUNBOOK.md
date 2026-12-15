@@ -1,6 +1,6 @@
 ## 两台 Windows 电脑直接互传
 
-两台电脑都需要含 `fa0b18f7` 的版本。使用同一可互访的 IPv4 局域网，在两端「设置 → 设备管理」开启 Wi-Fi 服务。甲点「显示配对码」，乙点「连接电脑」，输入甲显示的 IPv4 地址及五位码，再点「配对并连接」。邀请 120 秒有效，重新生成会替换上一次邀请。若无法连接，请检查两端是否允许局域网互访、UDP 53318 和 TCP 53317 是否可达。不要在公网开放端口。
+两台电脑都需要 0.2.46 或更新版本（实现 `fa0b18f7`）。使用同一可互访的 IPv4 局域网，在两端「设置 → 设备管理」开启 Wi-Fi 服务。甲点「显示配对码」，乙点「连接电脑」，输入甲显示的 IPv4 地址及五位码，再点「配对并连接」。邀请 120 秒有效，重新生成会替换上一次邀请。若无法连接，请检查两端是否允许局域网互访、UDP 53318 和 TCP 53317 是否可达。不要在公网开放端口。
 
 两端均可在设备管理选中对方后点「发文件」，也可回首页选择目标后发送或拖入文件。图片和视频按普通文件保存。自动接收可在文件设置中关闭。断开后从电脑详情点「重新连接」，对方 IP 改变时先改地址。电脑连接只支持文件，断线后需重新发送。本机接口见 [电脑直连维护](.agents/skills/linkos-feature-maintenance/references/desktop-peer.md) 与 [契约](protocol/desktop-api-v1.json)。
 
@@ -12,9 +12,9 @@ Windows 仅蓝牙与全窗口拖放（2026-12-09）。系统蓝牙配对后，�
 
 手动连接（2026-12-03）：在设备列表选择已绑定设备连接。检查掉线后重新打开聊天页、切换网络时能否保持断开。多设备发同一文件时，让其中一台等待确认或中途断开，核对其余设备的文件字节与独立回执。回归入口为 PairingControllerTest、SoftBusDeviceTest、AndroidMultiDeviceTest 和 Windows shared_chat 的收件人隔离测试。
 
-0.2.45/code48 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。版本摘要见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
+0.2.46/code49 已发布官网。双端更新继续由原发布器、SSH 中继和发布锁管理，发布进程使用 `umask 022`。旧公告入口转向统一门户，现行公告文件位于 `/var/www/aurora-public-portal/current/space/projects/linkos/updates/index.html`，来源由统一门户的 `/space/` 路由读取。发布公告前先核对当前门户目录及旧页 SHA-256，发布后核对新条目、历史条目和登录跳转。旧站脚本与统一门户不同步，必须另核对统一门户 current/space 下 index.html、portal/app.js 和 portal/tools-view.js 的脚本版本与 LinkOS 卡片。下载用 https://space.nuxusaurora.com/updates/linkos/ 下的版本绝对地址，统一门户根域名的同名相对地址会返回 404。持发布锁校验原文件摘要，原子替换，保留其他项目与旧发布目录。版本摘要见 [0.2.46 发布记录](docs/verification/Release_0.2.46_2026-12-12.md#正式发布)。
 
-腾讯云上海镜像目前是 0.2.45/code48。上海的 `/etc/nginx/snippets/linkos-updates.conf` 包含 [镜像清单片段](scripts/server/linkos-tencent-mirror.conf)，复用 `/opt/linkos-updates/{windows,android}/<版本>`。随新版本补镜像时，先核对正式载荷与精确基线的 SHA-256，可用 `scripts/delta-package.py` 的 `apply` 重建。持上海 `/run/lock/aurora-release.lock` 先放置完整的版本目录，再更新独立镜像清单。镜像清单仅改完整包 URL 的域名，旧站 `windows/latest.json` 与 `android/latest.json` 继续分发迁移版本。运行 `nginx -t`，新增或变更配置时重载 Nginx，再验证公网清单、四份全量 SHA-256 和旧清单字节。验收见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
+腾讯云上海镜像目前是 0.2.46/code49。上海的 `/etc/nginx/snippets/linkos-updates.conf` 包含 [镜像清单片段](scripts/server/linkos-tencent-mirror.conf)，复用 `/opt/linkos-updates/{windows,android}/<版本>`。随新版本补镜像时，先核对正式载荷与精确基线的 SHA-256，可用 `scripts/delta-package.py` 的 `apply` 重建。持上海 `/run/lock/aurora-release.lock` 先放置完整的版本目录，再更新独立镜像清单。镜像清单仅改完整包 URL 的域名，旧站 `windows/latest.json` 与 `android/latest.json` 继续分发迁移版本。运行 `nginx -t`，新增或变更配置时重载 Nginx，再验证公网清单、四份全量 SHA-256 和旧清单字节。验收见 [0.2.46 发布记录](docs/verification/Release_0.2.46_2026-12-12.md#正式发布)。
 
 0.2.42 曾在最新清单回退后用 `--resume-staged` 恢复发布。Profile 源站健康检查访问 `127.0.0.1:18782/api/session` 时带 `Host: profile.nuxusaurora.com`。见[0.2.42 发布记录](docs/verification/Release_0.2.42_2026-12-03.md)。
 
@@ -221,7 +221,7 @@ LinkOS公告入口为/projects/linkos/updates/；GitHub v0.2.11已正式发布�
 
 此前正式0.2.11/code14已发布：ed50e20/#731签名完整包及0.2.10差分通过，#732合入/#733一次发布和公网清单/HEAD及服务器SHA通过。沿用build-release.ps1/package-release.py/publish-linkos.py，Windows预校验用Python -X utf8。准确SHA、限制/清理集中[记录](docs/verification/Release_0.2.11_2026-10-21.md)，真实桌面/手机和安装仍唯一清单；当轮未手动更新日常。
 
-GitHub 手动下载入口为 `NuxusAurora/LinkOS_release`，源码仍私有；流程与实际状态见 [GitHub 发布记录](docs/verification/GitHub_Release_2026-10-21.md)。应用内更新继续使用官网服务。
+GitHub 手动下载使用 [NuxusAurora/LinkOS Releases](https://github.com/NuxusAurora/LinkOS/releases)。发布前核对远端目标提交的双端版本，按[发布记录](docs/verification/GitHub_Release_2026-10-21.md)核对草稿、附件和公开标签。旧仓库只保留历史链接。应用内更新继续使用官网服务。
 
 此前正式0.2.10/code13已发布，日常电脑已用同一签名NSIS更新：#719必要构建/签名/真实差分、#720合入、#721一次发布与实际安装核对通过，身份/绑定/收件保持。沿用 build-release.ps1、package-release.py、scripts/server/publish-linkos.py；桌面维护须经 standalone-process.py 正常上下文，核对真实EXE/状态与API，避免Codex/MSIX影子路径。用户要求不追加业务回归/AVD，准确摘要及清理见 docs/verification/Release_0.2.10_2026-10-20.md。
 

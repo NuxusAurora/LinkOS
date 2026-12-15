@@ -1,5 +1,21 @@
 # GitHub 安装包发布
 
+## 2026-12-15 迁入公开主仓库
+
+[主仓库 Releases](https://github.com/NuxusAurora/LinkOS/releases) 现为公开手动下载入口。[旧仓库](https://github.com/NuxusAurora/LinkOS_release/releases)保留原发布、附件及下载链接。迁入的标签分别指向当时的打包源码。下方 10 月记录中的私有仓库描述为当时状态。
+
+| 版本 | 主仓库 Release ID | 源码提交 | 附件 |
+| --- | --- | --- | --- |
+| [v0.2.12](https://github.com/NuxusAurora/LinkOS/releases/tag/v0.2.12) | 483291807 | `6f9cbf563ad4d9f1ec79b3c039043b072b2a080f` | Windows、Android 和 SHA256SUMS.txt |
+| [v0.2.11](https://github.com/NuxusAurora/LinkOS/releases/tag/v0.2.11) | 483290804 | `ed50e2048e4ec5fc9ea91eee2d3a24d7702e5524` | 原公告无附件，两个官网包的 HEAD 均为 200 |
+| [v0.2.10](https://github.com/NuxusAurora/LinkOS/releases/tag/v0.2.10) | 483291667 | `9603d62eeda58471db67dd2acaa8f5bb49abad98` | Windows、Android 和 SHA256SUMS.txt |
+
+#1635 核对远端标签、Windows 版本及 Android code 13、14、15。完整下载旧库六个文件，共 114,937,671 字节，核对原发布记录和校验文件。新旧库长度与 GitHub SHA-256 全部匹配。转正式后用匿名 API 和 Git 核验，还分别读取新库四个安装包的前 4 KiB 和两份完整校验文件。两个仓库的 Latest 都返回 v0.2.12。已删除本次下载、临时脚本和回执共 12 个文件，逻辑大小 114,973,664 字节。
+
+此次未推送分支，远端 main 为 `5c7df9d5`。官网 [0.2.46](Release_0.2.46_2026-12-12.md) 的版本提交仍在本地。未改变应用更新服务、签名、差分和安装状态，未重建或新增设备验收。
+
+后续经授权在 `NuxusAurora/LinkOS` 创建发布。先核对远端完整提交号、双端版本、已有标签及草稿。若有同名标签，先确认它指向正确提交。使用对应版本的说明和正式载荷，先上传草稿，对照原始字节数、SHA-256 与 GitHub 的 `digest` 再公开。中断后重新读取草稿和已上传附件，复用核对一致的内容。发布后匿名核对源码标签、下载和 Latest。应用内更新继续沿用官网。
+
 ## 0.2.12更新（本地2026-10-22）
 
 [v0.2.12](https://github.com/NuxusAurora/LinkOS_release/releases/tag/v0.2.12)已正式发布，Release ID420402523，#769先上传Windows/Android/SHA256SUMS三个附件并逐项核对服务端digest与长度，再从草稿转正式，匿名读取通过。复用同一已验证官网载荷，完整SHA集中[0.2.12记录](Release_0.2.12_2026-10-21.md)，说明源docs/releases/0.2.12.md；旧v0.2.11/0.2.10保持，私有源码没有推送。GitHub连接器无Release附件操作，沿用原Credential Manager内存认证和REST/curl，不保存凭据；未下载GitHub附件重复验收。当前电脑已更新0.2.12及原数据保持，手机不安装，#769实际范围/公网续读与本轮原始资料清理同版本记录。

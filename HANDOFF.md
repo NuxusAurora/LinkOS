@@ -1,4 +1,8 @@
-2026-12-12 Windows 同局域网电脑可直接绑定、双向传文件并手动重连。实现 `fa0b18f7`，#1628 双服务回环与 Edge 回归通过。未发布、未安装，实体双机待 [RD-142](docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
+2026-12-15 [GitHub Releases](https://github.com/NuxusAurora/LinkOS/releases) 已迁入公开主仓库。#1635 核对三个版本标签和六个附件，旧入口保留。GitHub 最新为 0.2.12，官网为 0.2.46，见[发布记录](docs/verification/GitHub_Release_2026-10-21.md)。
+
+2026-12-12 [LinkOS 0.2.46/code49 正式发布](docs/verification/Release_0.2.46_2026-12-12.md#正式发布)。#1630 验证双端原签名及 0.2.45 差分，#1632 更新 Space 主站、上海镜像和统一门户。未安装到日常设备。电脑直连和实际升级分别待 RD-142、RD-143。
+
+2026-12-12 Windows 同局域网电脑可直接绑定、双向传文件并手动重连。实现 `fa0b18f7`，#1628 双服务回环与 Edge 回归通过。已随 0.2.46 发布，实体双机待 [RD-142](docs/verification/Real_Device_Pending.md#rd-142-windows-电脑直连互传待用户集中真机测试)。
 
 2026-12-10 LinkOS 0.2.45/code48 已发布 Space 主站与上海镜像。#1622 验证双端原签名及实际 0.2.44 差分，#1624 核对 10 份公网清单、8 份载荷的完整 SHA-256 和统一门户公告。Windows 设备管理与 Android 聊天复制、媒体多选的实体验收见 RD-140 和 RD-141。下载及验收见 [0.2.45 发布记录](docs/verification/Release_0.2.45_2026-12-10.md#正式发布)。
 
